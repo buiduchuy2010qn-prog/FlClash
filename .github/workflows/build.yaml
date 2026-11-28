@@ -422,10 +422,10 @@ jobs:
           make_latest: ${{ needs.version.outputs.target_platform != 'windows' }}
           body: |
             <!-- flclash:changelog:begin -->
-            - Chặn triệt để rò rỉ IPv6 và lọt lưu lượng ra ngoài VPN trên cả Windows PC (.exe) lẫn Android (.apk) khi mạng gốc có dual-stack IPv4+IPv6
-            - Tự động bật strict-route (WFP IPv6 block) trên Windows khi tắt IPv6, bỏ system/system:// khỏi DNS và điền sẵn bootstrap DNS trực tiếp để Speedtest/trình duyệt đạt tốc độ cao và tính 100% lưu lượng
-            - Khóa allowBypass và tự động chiếm quyền DNS port 53 trên Android khi tắt IPv6 để tránh app tự nối socket trực tiếp bỏ qua VPN
-            - Sửa các preset Smart Hub (Tối ưu 4G, Tăng tốc mạng, Gia cố 1 chạm, Bảo vệ 1 thiết bị) giữ đồng bộ strict-route, MTU 9000 và DNS nhanh cho từng nền tảng
+            - Hợp nhất toàn bộ nâng cấp từ mã nguồn gốc FlClash v0.9.5 (nhân Mihomo và giao diện Prism UI mới nhất) kết hợp trọn vẹn các tính năng riêng của bản độ
+            - Nâng cấp mục Kết nối thành Yêu cầu (Requests) với thống kê lỗi kết nối, tra cứu DNS liên quan, hiện icon ứng dụng trên Windows/Android và bộ lọc chi tiết
+            - Tối ưu mạnh hiệu năng và pin: ngưng vẽ giao diện trên PC khi tắt/khóa màn hình, giảm hao pin chạy nền Android, cuộn danh sách Proxy mượt hơn và hết văng cửa sổ game Fullscreen trên Windows
+            - Giữ nguyên 100% khóa chống rò rỉ IPv6 dual-stack (strict-route, MTU 9000, khóa allowBypass), tách kênh OTA riêng cho PC/APK và toàn bộ Trung tâm thông minh (Smart Hub)
             <!-- flclash:changelog:end -->
 
             ### Hướng dẫn chọn file tải phù hợp:
