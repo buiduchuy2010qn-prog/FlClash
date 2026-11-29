@@ -1,7 +1,9 @@
 package com.follow.clash.tether
 
 import android.annotation.SuppressLint
+import android.content.AttributionSource
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.LinkAddress
@@ -18,12 +20,17 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.annotation.Keep
+import java.lang.reflect.Field
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
 @Keep
@@ -34,6 +41,8 @@ class TetherUserService() : ITetherService.Stub() {
         runCatching { stopTether() }
     }
 
+    @Volatile
+    private var cachedShellContext: Context? = null
     private var parentToken: IBinder? = null
     private val parentDeathRecipient = IBinder.DeathRecipient {
         runCatching { stopTether() }
@@ -43,6 +52,8 @@ class TetherUserService() : ITetherService.Stub() {
     private var testNetworkManager: Any? = null
     private var testNetworkBinder: Binder? = null
     private var testNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var testTunInterface: Any? = null
+    private var testNetwork: Network? = null
     private var tunPfd: ParcelFileDescriptor? = null
     private var testInterfaceName: String? = null
     private var activeTetheringTypes: MutableSet<Int> = mutableSetOf()
@@ -53,6 +64,12 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     init {
+        runCatching {
+            val vm = Class.forName("dalvik.system.VMRuntime")
+            val rt = vm.getMethod("getRuntime").invoke(null)
+            vm.getMethod("setHiddenApiExemptions", Array<String>::class.java)
+                .invoke(rt, arrayOf("L"))
+        }
         runCatching { Runtime.getRuntime().addShutdownHook(shutdownHook) }
     }
 
@@ -76,7 +93,7 @@ class TetherUserService() : ITetherService.Stub() {
             }
             return try {
                 val context = resolveShellContext()
-                val cm = context.getSystemService(ConnectivityManager::class.java)
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                     ?: error("ConnectivityManager unavailable")
                 val tm = context.getSystemService("tethering")
                     ?: error("TetheringManager unavailable")
@@ -85,24 +102,28 @@ class TetherUserService() : ITetherService.Stub() {
 
                 val linkAddr = createLinkAddress(InetAddress.getByName(TEST_TUN_IP), TEST_TUN_PREFIX)
                 val testIface = createTestTun(tnm, linkAddr)
+                testTunInterface = testIface
                 val pfd = extractTunPfd(testIface)
                 val ifaceName = extractIfaceName(testIface)
                 tunPfd = pfd
                 testInterfaceName = ifaceName
 
                 applyInterfaceMtu(ifaceName, mtu.coerceIn(1280, 1500))
-                val keepalive = registerTestNetworkRequest(cm)
+                val networkSlot = AtomicReference<Network?>(null)
+                val keepalive = registerTestNetworkRequest(cm, networkSlot)
                 testNetworkCallback = keepalive
 
                 val binder = Binder()
                 testNetworkBinder = binder
                 setupTestNetwork(tnm, ifaceName, linkAddr, binder)
+                testNetwork = awaitTestNetwork(cm, ifaceName, networkSlot, 6000L)
 
+                runCatching { setPreferTestNetworks(tm, cm, false) }
                 setPreferTestNetworks(tm, cm, true)
                 startTetheringTypes(context, tm, includeUsb)
-                pfd
+                ParcelFileDescriptor.dup(pfd.fileDescriptor)
             } catch (error: Throwable) {
-                lastErrorMessage = error.message ?: error::class.java.simpleName
+                lastErrorMessage = unwrapThrowableMessage(error)
                 stopTetherLocked()
                 null
             }
@@ -124,20 +145,8 @@ class TetherUserService() : ITetherService.Stub() {
     override fun isWifiHotspotActive(): Boolean {
         return runCatching {
             val context = resolveShellContext()
-            val wifiManager = context.getSystemService(WifiManager::class.java)
-                ?: return false
-            val stateMethod = wifiManager.javaClass.methods.firstOrNull {
-                it.name == "getWifiApState" && it.parameterTypes.isEmpty()
-            }
-            if (stateMethod != null) {
-                val state = (stateMethod.invoke(wifiManager) as? Int) ?: return false
-                // 12 = WIFI_AP_STATE_ENABLING, 13 = WIFI_AP_STATE_ENABLED
-                return state == 12 || state == 13
-            }
-            val enabledMethod = wifiManager.javaClass.methods.firstOrNull {
-                it.name == "isWifiApEnabled" && it.parameterTypes.isEmpty()
-            }
-            (enabledMethod?.invoke(wifiManager) as? Boolean) ?: false
+            val tm = context.getSystemService("tethering")
+            isWifiHotspotActiveInternal(context, tm)
         }.getOrDefault(false)
     }
 
@@ -147,37 +156,198 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
+    private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean {
+        if (hasTetheredIfaces(tm)) return true
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
+        if (hasTetheredIfaces(cm)) return true
+        if (isWifiManagerApActive(context)) return true
+        return hasDownstreamNetworkInterface()
+    }
+
+    private fun hasTetheredIfaces(manager: Any?): Boolean {
+        if (manager == null) return false
+        return runCatching {
+            val method = manager.javaClass.methods.firstOrNull {
+                it.name == "getTetheredIfaces" && it.parameterTypes.isEmpty()
+            } ?: return false
+            method.isAccessible = true
+            when (val value = method.invoke(manager)) {
+                is Array<*> -> value.any { (it as? String)?.isNotBlank() == true }
+                is Collection<*> -> value.any { (it as? String)?.isNotBlank() == true }
+                else -> false
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun isWifiManagerApActive(context: Context): Boolean {
+        return runCatching {
+            val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return false
+            for (methodName in listOf("getWifiApState", "semGetWifiApState")) {
+                val stateMethod = wifiManager.javaClass.methods.firstOrNull {
+                    it.name == methodName && it.parameterTypes.isEmpty()
+                }
+                if (stateMethod != null) {
+                    val state = runCatching { stateMethod.invoke(wifiManager) as? Int }.getOrNull()
+                    if (state == 12 || state == 13) return true
+                }
+            }
+            val enabledMethod = wifiManager.javaClass.methods.firstOrNull {
+                it.name == "isWifiApEnabled" && it.parameterTypes.isEmpty()
+            }
+            (enabledMethod?.invoke(wifiManager) as? Boolean) == true
+        }.getOrDefault(false)
+    }
+
+    private fun hasDownstreamNetworkInterface(): Boolean {
+        return runCatching {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return false
+            while (interfaces.hasMoreElements()) {
+                val ni = interfaces.nextElement()
+                if (!ni.isUp || ni.isLoopback) continue
+                val name = ni.name ?: continue
+                if (isDownstreamHotspotInterfaceName(name)) return true
+                if (name.equals("wlan0", ignoreCase = true)) {
+                    val hasHotspotIp = ni.interfaceAddresses.any { addr ->
+                        val host = (addr.address as? Inet4Address)?.hostAddress.orEmpty()
+                        host.startsWith("192.168.43.") ||
+                            host.startsWith("192.168.42.") ||
+                            host.startsWith("192.168.49.")
+                    }
+                    if (hasHotspotIp) return true
+                }
+            }
+            false
+        }.getOrDefault(false)
+    }
+
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun resolveShellContext(): Context {
+        cachedShellContext?.let { return it }
         if (Looper.getMainLooper() == null) {
             runCatching { Looper.prepareMainLooper() }
         }
-        injectedContext?.let { existing ->
-            if (existing.opPackageName == SHELL_PACKAGE || Process.myUid() == 0) {
-                return existing
-            }
-            runCatching {
-                val pkgCtx = existing.createPackageContext(SHELL_PACKAGE, Context.CONTEXT_IGNORE_SECURITY)
-                return pkgCtx
-            }
+        val base = resolveBaseSystemContext()
+        val uid = Process.myUid()
+        val targetPkg = when (uid) {
+            2000, 0 -> SHELL_PACKAGE
+            1000 -> "android"
+            else -> runCatching {
+                base.packageManager?.getPackagesForUid(uid)?.firstOrNull()
+            }.getOrNull()?.takeIf { it.isNotEmpty() } ?: SHELL_PACKAGE
         }
-        val atClass = Class.forName("android.app.ActivityThread")
-        val thread = runCatching {
-            atClass.getMethod("currentActivityThread").invoke(null)
-        }.getOrNull() ?: atClass.getMethod("systemMain").invoke(null)
-        val systemCtx = atClass.getMethod("getSystemContext").invoke(thread) as Context
-        if (Process.myUid() == 2000) {
-            runCatching {
-                return systemCtx.createPackageContext(SHELL_PACKAGE, Context.CONTEXT_IGNORE_SECURITY)
-            }
+        val pkgCtx = runCatching {
+            base.createPackageContext(targetPkg, Context.CONTEXT_IGNORE_SECURITY)
+        }.getOrDefault(base)
+
+        var impl: Context = pkgCtx
+        while (impl is ContextWrapper) {
+            impl = impl.baseContext ?: break
         }
-        return systemCtx
+        patchContextIdentity(impl, uid, targetPkg)
+        val wrapped = ShellContextWrapper(impl, targetPkg)
+        cachedShellContext = wrapped
+        return wrapped
     }
 
-    @SuppressLint("WrongConstant")
+    @SuppressLint("PrivateApi")
+    private fun resolveBaseSystemContext(): Context {
+        runCatching {
+            val atClass = Class.forName("android.app.ActivityThread")
+            val thread = runCatching {
+                atClass.getMethod("systemMain").invoke(null)
+            }.getOrNull() ?: runCatching {
+                atClass.getMethod("currentActivityThread").invoke(null)
+            }.getOrNull()
+            if (thread != null) {
+                val ctx = atClass.getMethod("getSystemContext").invoke(thread) as? Context
+                if (ctx != null) return ctx
+            }
+        }
+        return injectedContext ?: error("Unable to acquire Android Context in shell process")
+    }
+
+    @SuppressLint("PrivateApi", "NewApi")
+    private fun patchContextIdentity(impl: Context, uid: Int, targetPkg: String) {
+        findDeclaredField(impl.javaClass, "mOpPackageName")?.let { field ->
+            runCatching { field.set(impl, targetPkg) }
+        }
+        findDeclaredField(impl.javaClass, "mBasePackageName")?.let { field ->
+            runCatching { field.set(impl, targetPkg) }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            findDeclaredField(impl.javaClass, "mAttributionSource")?.let { field ->
+                val existing = runCatching { field.get(impl) }.getOrNull()
+                val updated = runCatching {
+                    AttributionSource.Builder(uid)
+                        .setPid(Process.myPid())
+                        .setPackageName(targetPkg)
+                        .build()
+                }.getOrElse {
+                    if (existing == null) null else runCatching {
+                        existing.javaClass.getMethod("withPackageName", String::class.java)
+                            .invoke(existing, targetPkg)
+                    }.getOrNull()
+                }
+                if (updated != null) {
+                    runCatching { field.set(impl, updated) }
+                }
+            }
+        }
+    }
+
+    private fun findDeclaredField(clazz: Class<*>, name: String): Field? {
+        var cur: Class<*>? = clazz
+        while (cur != null) {
+            val field = runCatching { cur.getDeclaredField(name) }.getOrNull()
+            if (field != null) {
+                field.isAccessible = true
+                return field
+            }
+            cur = cur.superclass
+        }
+        return null
+    }
+
+    private class ShellContextWrapper(
+        private val impl: Context,
+        private val targetPkg: String,
+    ) : ContextWrapper(impl) {
+        override fun getOpPackageName(): String = targetPkg
+        override fun getPackageName(): String = targetPkg
+        override fun getSystemService(name: String): Any? = impl.getSystemService(name)
+
+        @SuppressLint("NewApi")
+        override fun getAttributionSource(): AttributionSource {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                impl.attributionSource
+            } else {
+                super.getAttributionSource()
+            }
+        }
+    }
+
+    @SuppressLint("WrongConstant", "PrivateApi")
     private fun resolveTestNetworkManager(context: Context): Any {
         context.getSystemService("test_network")?.let { return it }
-        injectedContext?.getSystemService("test_network")?.let { return it }
+        runCatching {
+            val sm = Class.forName("android.os.ServiceManager")
+            val binder = sm.getMethod("getService", String::class.java)
+                .invoke(null, "test_network") as? IBinder ?: return@runCatching null
+            val stub = Class.forName("android.net.ITestNetworkManager\$Stub")
+            val iface = stub.getMethod("asInterface", IBinder::class.java)
+                .invoke(null, binder) ?: return@runCatching null
+            val mgrClass = Class.forName("android.net.TestNetworkManager")
+            mgrClass.declaredConstructors.firstOrNull { it.parameterTypes.size == 2 }?.let { ctor ->
+                ctor.isAccessible = true
+                return@runCatching ctor.newInstance(context, iface)
+            }
+            mgrClass.declaredConstructors.firstOrNull { it.parameterTypes.size == 1 }?.let { ctor ->
+                ctor.isAccessible = true
+                return@runCatching ctor.newInstance(iface)
+            }
+            null
+        }.getOrNull()?.let { return it }
         error("TestNetworkManager system service unavailable")
     }
 
@@ -186,12 +356,14 @@ class TetherUserService() : ITetherService.Stub() {
         methods.firstOrNull {
             it.parameterTypes.size == 1 && Collection::class.java.isAssignableFrom(it.parameterTypes[0])
         }?.let { method ->
+            method.isAccessible = true
             return method.invoke(tnm, listOf(linkAddr))
                 ?: error("createTunInterface(Collection) returned null")
         }
         methods.firstOrNull {
             it.parameterTypes.size == 1 && it.parameterTypes[0].isArray
         }?.let { method ->
+            method.isAccessible = true
             return method.invoke(tnm, arrayOf(linkAddr))
                 ?: error("createTunInterface(Array) returned null")
         }
@@ -202,6 +374,7 @@ class TetherUserService() : ITetherService.Stub() {
         val method = testIface.javaClass.methods.firstOrNull {
             it.name == "getFileDescriptor" && it.parameterTypes.isEmpty()
         } ?: error("TestNetworkInterface.getFileDescriptor not found")
+        method.isAccessible = true
         return method.invoke(testIface) as? ParcelFileDescriptor
             ?: error("TestNetworkInterface returned null file descriptor")
     }
@@ -210,6 +383,7 @@ class TetherUserService() : ITetherService.Stub() {
         val method = testIface.javaClass.methods.firstOrNull {
             it.name == "getInterfaceName" && it.parameterTypes.isEmpty()
         } ?: error("TestNetworkInterface.getInterfaceName not found")
+        method.isAccessible = true
         return method.invoke(testIface) as? String ?: "test0"
     }
 
@@ -222,7 +396,10 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
-    private fun registerTestNetworkRequest(cm: ConnectivityManager): ConnectivityManager.NetworkCallback {
+    private fun registerTestNetworkRequest(
+        cm: ConnectivityManager,
+        networkSlot: AtomicReference<Network?>,
+    ): ConnectivityManager.NetworkCallback {
         val builder = NetworkRequest.Builder()
         runCatching {
             builder.javaClass.getMethod("clearCapabilities").invoke(builder)
@@ -235,10 +412,37 @@ class TetherUserService() : ITetherService.Stub() {
         }.getOrDefault(TRANSPORT_TEST_FALLBACK)
         builder.addTransportType(transportTest)
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = Unit
+            override fun onAvailable(network: Network) {
+                networkSlot.compareAndSet(null, network)
+            }
         }
         cm.requestNetwork(builder.build(), callback)
         return callback
+    }
+
+    @Suppress("DEPRECATION")
+    private fun awaitTestNetwork(
+        cm: ConnectivityManager,
+        ifaceName: String,
+        networkSlot: AtomicReference<Network?>,
+        timeoutMs: Long,
+    ): Network? {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val matched = runCatching {
+                cm.allNetworks.firstOrNull { net ->
+                    cm.getLinkProperties(net)?.interfaceName == ifaceName
+                }
+            }.getOrNull()
+            if (matched != null) return matched
+            val fromCb = networkSlot.get()
+            if (fromCb != null) {
+                val cbIface = runCatching { cm.getLinkProperties(fromCb)?.interfaceName }.getOrNull()
+                if (cbIface == null || cbIface == ifaceName) return fromCb
+            }
+            runCatching { Thread.sleep(80) }
+        }
+        return networkSlot.get()
     }
 
     private fun setupTestNetwork(
@@ -247,25 +451,45 @@ class TetherUserService() : ITetherService.Stub() {
         linkAddr: LinkAddress,
         binder: Binder,
     ) {
-        val methods = tnm.javaClass.methods.filter { it.name == "setupTestNetwork" }
-        methods.firstOrNull {
-            val p = it.parameterTypes
-            p.size == 2 && p[0] == String::class.java && IBinder::class.java.isAssignableFrom(p[1])
-        }?.let { method ->
-            method.invoke(tnm, ifaceName, binder)
-            return
-        }
         val lp = LinkProperties().apply {
             interfaceName = ifaceName
-            setLinkAddresses(listOf(linkAddr))
-            val anyV4 = Inet4Address.getByAddress(byteArrayOf(0, 0, 0, 0))
-            val ipPrefix = IpPrefix(anyV4, 0)
-            val route = Class.forName("android.net.RouteInfo")
-                .getConstructor(IpPrefix::class.java, InetAddress::class.java, String::class.java)
-                .newInstance(ipPrefix, null, ifaceName) as RouteInfo
-            addRoute(route)
-            setDnsServers(listOf(InetAddress.getByName(TEST_TUN_DNS_IP)))
+            runCatching { setLinkAddresses(listOf(linkAddr)) }
+            runCatching {
+                val anyV4 = Inet4Address.getByAddress(byteArrayOf(0, 0, 0, 0))
+                val ipPrefix = IpPrefix(anyV4, 0)
+                val routeCtor = Class.forName("android.net.RouteInfo")
+                    .getDeclaredConstructor(
+                        IpPrefix::class.java,
+                        InetAddress::class.java,
+                        String::class.java,
+                    )
+                routeCtor.isAccessible = true
+                addRoute(routeCtor.newInstance(ipPrefix, null, ifaceName) as RouteInfo)
+            }
+            setDnsServers(
+                listOf(
+                    InetAddress.getByName(TEST_TUN_DNS_IP),
+                    InetAddress.getByName(FALLBACK_PUBLIC_DNS_IP),
+                ),
+            )
         }
+        val methods = tnm.javaClass.methods.filter { it.name == "setupTestNetwork" }
+        var lastErr: Throwable? = null
+
+        methods.firstOrNull {
+            val p = it.parameterTypes
+            p.size == 3 &&
+                p[0] == LinkProperties::class.java &&
+                p[1] == Boolean::class.javaPrimitiveType &&
+                IBinder::class.java.isAssignableFrom(p[2])
+        }?.let { method ->
+            runCatching {
+                method.isAccessible = true
+                method.invoke(tnm, lp, true, binder)
+                return
+            }.onFailure { lastErr = it }
+        }
+
         methods.firstOrNull {
             val p = it.parameterTypes
             p.size == 4 &&
@@ -273,17 +497,32 @@ class TetherUserService() : ITetherService.Stub() {
                 p[1] == Boolean::class.javaPrimitiveType &&
                 IBinder::class.java.isAssignableFrom(p[3])
         }?.let { method ->
-            method.invoke(tnm, lp, false, intArrayOf(), binder)
+            runCatching {
+                method.isAccessible = true
+                method.invoke(tnm, lp, true, intArrayOf(), binder)
+                return
+            }.onFailure { lastErr = it }
+        }
+
+        methods.firstOrNull {
+            val p = it.parameterTypes
+            p.size == 2 && p[0] == String::class.java && IBinder::class.java.isAssignableFrom(p[1])
+        }?.let { method ->
+            method.isAccessible = true
+            method.invoke(tnm, ifaceName, binder)
             return
         }
+
+        if (lastErr != null) throw lastErr!!
         error("No compatible TestNetworkManager.setupTestNetwork overload found")
     }
 
     private fun createLinkAddress(address: InetAddress, prefixLen: Int): LinkAddress {
-        val ctor = LinkAddress::class.java.getConstructor(
+        val ctor = LinkAddress::class.java.getDeclaredConstructor(
             InetAddress::class.java,
             Int::class.javaPrimitiveType,
         )
+        ctor.isAccessible = true
         return ctor.newInstance(address, prefixLen)
     }
 
@@ -298,6 +537,7 @@ class TetherUserService() : ITetherService.Stub() {
                 it.parameterTypes[0] == Boolean::class.javaPrimitiveType
         }
         if (tmMethod != null) {
+            tmMethod.isAccessible = true
             tmMethod.invoke(tm, prefer)
             return
         }
@@ -307,6 +547,7 @@ class TetherUserService() : ITetherService.Stub() {
                 it.parameterTypes[0] == Boolean::class.javaPrimitiveType
         }
         if (cmMethod != null) {
+            cmMethod.isAccessible = true
             cmMethod.invoke(cm, prefer)
             return
         }
@@ -320,19 +561,34 @@ class TetherUserService() : ITetherService.Stub() {
         tm: Any,
         includeUsb: Boolean,
     ) {
+        if (isWifiHotspotActiveInternal(context, tm)) {
+            stopTetheringType(tm, TETHERING_WIFI)
+            if (includeUsb) stopTetheringType(tm, TETHERING_USB)
+            runCatching { Thread.sleep(450) }
+        }
+
         val directExecutor = Executor { command -> command.run() }
-        val wifiStarted = invokeStartTethering(tm, TETHERING_WIFI, directExecutor)
-        if (wifiStarted) {
+        val exemptErr = invokeStartTethering(tm, TETHERING_WIFI, directExecutor, exemptEntitlement = true)
+        if (exemptErr == null) {
             activeTetheringTypes.add(TETHERING_WIFI)
         } else {
-            val hotspotFallback = startWifiHotspotFallback(context)
-            if (!hotspotFallback) {
-                error("Failed to start Wi-Fi hotspot via TetheringManager or WifiManager")
+            val plainErr = invokeStartTethering(tm, TETHERING_WIFI, directExecutor, exemptEntitlement = false)
+            if (plainErr == null) {
+                activeTetheringTypes.add(TETHERING_WIFI)
+            } else {
+                val wifiErr = startWifiHotspotFallback(context)
+                if (wifiErr != null) {
+                    error("Failed to start Wi-Fi hotspot: exempt[$exemptErr]; plain[$plainErr]; wifi[$wifiErr]")
+                }
+                activeTetheringTypes.add(TETHERING_WIFI)
             }
-            activeTetheringTypes.add(TETHERING_WIFI)
         }
-        if (includeUsb && invokeStartTethering(tm, TETHERING_USB, directExecutor)) {
-            activeTetheringTypes.add(TETHERING_USB)
+        if (includeUsb) {
+            val usbOk = invokeStartTethering(tm, TETHERING_USB, directExecutor, exemptEntitlement = true) == null ||
+                invokeStartTethering(tm, TETHERING_USB, directExecutor, exemptEntitlement = false) == null
+            if (usbOk) {
+                activeTetheringTypes.add(TETHERING_USB)
+            }
         }
     }
 
@@ -340,97 +596,123 @@ class TetherUserService() : ITetherService.Stub() {
         tm: Any,
         type: Int,
         executor: Executor,
-    ): Boolean {
-        return runCatching {
+        exemptEntitlement: Boolean,
+    ): String? {
+        return try {
             val reqBuilderClass = Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
-            val builder = reqBuilderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(type)
-            runCatching {
-                reqBuilderClass.getMethod("setExemptFromEntitlementCheck", Boolean::class.javaPrimitiveType)
-                    .invoke(builder, true)
+            val builder = runCatching {
+                reqBuilderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(type)
+            }.getOrElse {
+                val b = reqBuilderClass.getConstructor().newInstance()
+                reqBuilderClass.getMethod("setTetheringType", Int::class.javaPrimitiveType)
+                    .invoke(b, type)
+                b
             }
-            runCatching {
-                reqBuilderClass.getMethod("setShouldShowEntitlementUi", Boolean::class.javaPrimitiveType)
-                    .invoke(builder, false)
-            }
-            runCatching {
-                reqBuilderClass.getMethod("setConnectivityScope", Int::class.javaPrimitiveType)
-                    .invoke(builder, CONNECTIVITY_SCOPE_GLOBAL)
+            if (exemptEntitlement) {
+                runCatching {
+                    reqBuilderClass.getMethod("setExemptFromEntitlementCheck", Boolean::class.javaPrimitiveType)
+                        .invoke(builder, true)
+                }
+                runCatching {
+                    reqBuilderClass.getMethod("setShouldShowEntitlementUi", Boolean::class.javaPrimitiveType)
+                        .invoke(builder, false)
+                }
             }
             val request = reqBuilderClass.getMethod("build").invoke(builder)
             val callbackClass = Class.forName("android.net.TetheringManager\$StartTetheringCallback")
             val latch = CountDownLatch(1)
-            var started = false
+            var failureReason: String? = "timed out"
             val callback = Proxy.newProxyInstance(
                 callbackClass.classLoader,
                 arrayOf(callbackClass),
-            ) { _, method, _ ->
+            ) { proxy, method, args ->
                 when (method.name) {
                     "onTetheringStarted" -> {
-                        started = true
+                        failureReason = null
                         latch.countDown()
+                        null
                     }
                     "onTetheringFailed" -> {
-                        started = false
+                        val code = args?.firstOrNull()?.toString() ?: "?"
+                        failureReason = "onTetheringFailed(error=$code)"
                         latch.countDown()
+                        null
                     }
+                    "hashCode" -> System.identityHashCode(proxy)
+                    "equals" -> proxy === args?.firstOrNull()
+                    "toString" -> "StartTetheringCallback"
+                    else -> null
                 }
-                null
             }
             val startMethod = tm.javaClass.methods.first {
                 it.name == "startTethering" &&
                     it.parameterTypes.size == 3 &&
                     it.parameterTypes[0].name.endsWith("TetheringRequest")
             }
+            startMethod.isAccessible = true
             startMethod.invoke(tm, request, executor, callback)
-            latch.await(4500, TimeUnit.MILLISECONDS)
-            started
-        }.getOrDefault(false)
+            latch.await(5000, TimeUnit.MILLISECONDS)
+            failureReason
+        } catch (error: Throwable) {
+            unwrapThrowableMessage(error)
+        }
     }
 
-    private fun startWifiHotspotFallback(context: Context): Boolean {
-        return runCatching {
-            val wifiManager = context.getSystemService(WifiManager::class.java) ?: return false
+    private fun startWifiHotspotFallback(context: Context): String? {
+        return try {
+            val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return "wifi service unavailable"
             val method = wifiManager.javaClass.methods.firstOrNull {
                 it.name == "startTetheredHotspot" && it.parameterTypes.size == 1
-            } ?: return false
-            (method.invoke(wifiManager, null) as? Boolean) ?: false
-        }.getOrDefault(false)
+            } ?: return "startTetheredHotspot unavailable"
+            method.isAccessible = true
+            val ok = (method.invoke(wifiManager, null) as? Boolean) == true
+            if (ok) null else "startTetheredHotspot returned false"
+        } catch (error: Throwable) {
+            unwrapThrowableMessage(error)
+        }
+    }
+
+    private fun stopTetheringType(tm: Any, type: Int) {
+        runCatching {
+            val stopMethod = tm.javaClass.methods.firstOrNull {
+                it.name == "stopTethering" &&
+                    it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType
+            }
+            if (stopMethod != null) {
+                stopMethod.isAccessible = true
+                stopMethod.invoke(tm, type)
+            } else {
+                val reqBuilderClass =
+                    Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
+                val builder = reqBuilderClass.getConstructor(Int::class.javaPrimitiveType)
+                    .newInstance(type)
+                val request = reqBuilderClass.getMethod("build").invoke(builder)
+                val cbClass = Class.forName("android.net.TetheringManager\$StopTetheringCallback")
+                val cb = Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { _, _, _ -> null }
+                val stopReqMethod = tm.javaClass.methods.firstOrNull {
+                    it.name == "stopTethering" && it.parameterTypes.size == 3
+                }
+                stopReqMethod?.isAccessible = true
+                stopReqMethod?.invoke(tm, request, Executor { it.run() }, cb)
+            }
+        }
     }
 
     private fun stopTetherLocked() {
         val context = runCatching { resolveShellContext() }.getOrNull()
         val tm = context?.getSystemService("tethering")
-        val cm = context?.getSystemService(ConnectivityManager::class.java)
+        val cm = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
         if (tm != null) {
             for (type in activeTetheringTypes.toList()) {
-                runCatching {
-                    val stopMethod = tm.javaClass.methods.firstOrNull {
-                        it.name == "stopTethering" &&
-                            it.parameterTypes.size == 1 &&
-                            it.parameterTypes[0] == Int::class.javaPrimitiveType
-                    }
-                    if (stopMethod != null) {
-                        stopMethod.invoke(tm, type)
-                    } else {
-                        val reqBuilderClass =
-                            Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
-                        val builder = reqBuilderClass.getConstructor(Int::class.javaPrimitiveType)
-                            .newInstance(type)
-                        val request = reqBuilderClass.getMethod("build").invoke(builder)
-                        val cbClass = Class.forName("android.net.TetheringManager\$StopTetheringCallback")
-                        val cb = Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { _, _, _ -> null }
-                        val stopReqMethod = tm.javaClass.methods.firstOrNull {
-                            it.name == "stopTethering" && it.parameterTypes.size == 3
-                        }
-                        stopReqMethod?.invoke(tm, request, Executor { it.run() }, cb)
-                    }
-                }
+                stopTetheringType(tm, type)
             }
         }
         if (context != null && TETHERING_WIFI in activeTetheringTypes) {
             runCatching {
-                val wifiManager = context.getSystemService(WifiManager::class.java)
+                val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
                 wifiManager?.javaClass?.methods?.firstOrNull {
                     it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
                 }?.invoke(wifiManager)
@@ -442,27 +724,50 @@ class TetherUserService() : ITetherService.Stub() {
             runCatching { setPreferTestNetworks(tm, cm, false) }
         }
 
-        val ifaceName = testInterfaceName
-        val tnm = testNetworkManager
-        val binder = testNetworkBinder
-        if (tnm != null && binder != null) {
-            runCatching {
-                val teardown = tnm.javaClass.methods.firstOrNull {
-                    it.name == "teardownTestNetwork" &&
-                        it.parameterTypes.size == 1 &&
-                        IBinder::class.java.isAssignableFrom(it.parameterTypes[0])
-                }
-                teardown?.invoke(tnm, binder)
-            }
-        }
-        testNetworkBinder = null
-        testNetworkManager = null
-        testInterfaceName = null
-
         testNetworkCallback?.let { cb ->
             runCatching { cm?.unregisterNetworkCallback(cb) }
         }
         testNetworkCallback = null
+
+        (testTunInterface as? AutoCloseable)?.let { closeable ->
+            runCatching { closeable.close() }
+        }
+        testTunInterface = null
+
+        val ifaceName = testInterfaceName
+        val tnm = testNetworkManager
+        val net = testNetwork
+        val binder = testNetworkBinder
+        if (tnm != null) {
+            var tornDown = false
+            if (net != null) {
+                tornDown = runCatching {
+                    val teardown = tnm.javaClass.methods.firstOrNull {
+                        it.name == "teardownTestNetwork" &&
+                            it.parameterTypes.size == 1 &&
+                            it.parameterTypes[0] == Network::class.java
+                    } ?: return@runCatching false
+                    teardown.isAccessible = true
+                    teardown.invoke(tnm, net)
+                    true
+                }.getOrDefault(false)
+            }
+            if (!tornDown && binder != null) {
+                runCatching {
+                    val teardown = tnm.javaClass.methods.firstOrNull {
+                        it.name == "teardownTestNetwork" &&
+                            it.parameterTypes.size == 1 &&
+                            IBinder::class.java.isAssignableFrom(it.parameterTypes[0])
+                    }
+                    teardown?.isAccessible = true
+                    teardown?.invoke(tnm, binder)
+                }
+            }
+        }
+        testNetwork = null
+        testNetworkBinder = null
+        testNetworkManager = null
+        testInterfaceName = null
 
         tunPfd?.let { pfd ->
             runCatching { pfd.close() }
@@ -475,14 +780,49 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
+        const val FALLBACK_PUBLIC_DNS_IP = "1.1.1.1"
         const val TEST_TUN_PREFIX = 24
         const val TRANSPORT_TEST_FALLBACK = 7
         const val TETHERING_WIFI = 0
         const val TETHERING_USB = 1
-        const val CONNECTIVITY_SCOPE_GLOBAL = 1
+
+        fun unwrapThrowableMessage(error: Throwable): String {
+            var cur: Throwable = error
+            var depth = 0
+            while (depth < 6) {
+                val next = when {
+                    cur is InvocationTargetException && cur.targetException != null -> cur.targetException
+                    cur.cause != null && cur.cause !== cur && cur.message.isNullOrBlank() -> cur.cause
+                    else -> null
+                } ?: break
+                cur = next
+                depth++
+            }
+            return cur.message?.takeIf { it.isNotBlank() } ?: cur::class.java.simpleName
+        }
+
+        fun isDownstreamHotspotInterfaceName(name: String): Boolean {
+            val lower = name.trim().lowercase(Locale.ROOT)
+            if (lower.isEmpty() || lower == "lo") return false
+            if (lower.startsWith("rmnet") ||
+                lower.startsWith("ccmni") ||
+                lower.startsWith("wwan") ||
+                lower.startsWith("tun") ||
+                lower.startsWith("testtun")
+            ) {
+                return false
+            }
+            return lower.startsWith("swlan") ||
+                lower.startsWith("softap") ||
+                lower.startsWith("rndis") ||
+                lower.startsWith("ncm") ||
+                lower == "wlan1" ||
+                lower == "wlan2" ||
+                (lower.startsWith("ap") && lower.length > 2 && lower[2].isDigit())
+        }
     }
 }
