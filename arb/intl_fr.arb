@@ -1520,5 +1520,14 @@
   "autoSortAfterDelayTestDesc": "Switch node ordering to lowest delay automatically whenever ping tests complete",
   "hideTimeoutProxiesLabel": "Hide timed-out servers",
   "hideTimeoutProxiesDesc": "Keep proxy list clean by hiding unreachable nodes",
-  "portalDevicesLabel": "Devices"
+  "portalDevicesLabel": "Devices",
+  "tetherBackendLabel": "Mode",
+  "tetherBackendAdb": "Built-in ADB (No Shizuku)",
+  "tetherBackendShizuku": "Shizuku",
+  "tetherBackendNone": "Pair ADB or start Shizuku",
+  "adbPairedStatus": "Paired",
+  "adbNotPairedStatus": "Not paired",
+  "adbTcpModeTitle": "Keep TCP Port 5555 (Offline 4G)",
+  "adbTcpModeDesc": "Allows restarting hotspot later on 4G without Wi-Fi once started after boot",
+  "adbTcpActiveBadge": "TCP {port} ready (4G offline OK)"
 }

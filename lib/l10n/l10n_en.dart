@@ -5108,14 +5108,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get portalOpenTickets => 'Support Tickets';
 
   @override
-  String get tetherHubTitle => 'Shizuku Wi-Fi Hotspot';
+  String get tetherHubTitle => 'VPN Hotspot (ADB / Shizuku)';
 
   @override
   String get tetherHubSubtitle =>
-      'Share VPN tunnel via Wi-Fi hotspot without root + Wireless ADB pair';
+      'Share VPN via Wireless ADB (no Shizuku needed) or Shizuku';
 
   @override
-  String get shizukuStatusTitle => 'Shizuku Engine';
+  String get shizukuStatusTitle => 'Privilege Engine (ADB / Shizuku)';
 
   @override
   String get shizukuStateNotInstalled => 'Shizuku not installed';
@@ -5139,11 +5139,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shizukuOpenApp => 'Open Shizuku';
 
   @override
-  String get adbPairTitle => 'Wireless ADB Pairing (Built-in)';
+  String get adbPairTitle => 'Wireless Debugging (No Shizuku)';
 
   @override
   String get adbPairSubtitle =>
-      'Pair once on Android 11+ to start Shizuku directly from your phone';
+      'Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku';
 
   @override
   String get adbPairShowNotification => 'Show Pairing Input Notification';
@@ -5179,29 +5179,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tetherHotspotSection => 'Transparent Wi-Fi Hotspot (Zero-Leak)';
 
   @override
-  String get tetherHotspotToggle => 'Start Shizuku Wi-Fi Hotspot';
+  String get tetherHotspotToggle => 'Start VPN Wi-Fi Hotspot';
 
   @override
   String get tetherHotspotToggleDesc =>
-      'Route hotspot & tethered clients through encrypted core tunnel; auto-stops if VPN drops';
+      'Auto-starts VPN if off, routes hotspot through VPN & auto-stops if VPN drops';
 
   @override
   String get tetherVpnRequired =>
-      'Start VPN first before turning on Shizuku Wi-Fi Hotspot';
+      'Could not start VPN before turning on Wi-Fi Hotspot';
 
   @override
   String get tetherAutoShareOnVpn => 'Auto-share Hotspot when VPN connects';
 
   @override
   String get tetherAutoShareOnVpnDesc =>
-      'Automatically start Shizuku transparent hotspot whenever VPN starts';
+      'Automatically start transparent VPN hotspot whenever VPN connects';
 
   @override
-  String get tetherIncludeUsb => 'Include USB Tethering';
+  String get tetherIncludeUsb => 'Include USB & Ethernet Tethering';
 
   @override
   String get tetherIncludeUsbDesc =>
-      'Also bridge USB-tethered PC or devices through the Shizuku VPN tunnel';
+      'Also bridge USB or USB-C Ethernet devices through the VPN tunnel';
+
+  @override
+  String get tetherBackendLabel => 'Mode';
+
+  @override
+  String get tetherBackendAdb => 'Built-in ADB (No Shizuku)';
+
+  @override
+  String get tetherBackendShizuku => 'Shizuku';
+
+  @override
+  String get tetherBackendNone => 'Pair ADB or start Shizuku';
+
+  @override
+  String get adbPairedStatus => 'Paired';
+
+  @override
+  String get adbNotPairedStatus => 'Not paired';
+
+  @override
+  String get adbTcpModeTitle => 'Keep TCP Port 5555 (Offline 4G)';
+
+  @override
+  String get adbTcpModeDesc =>
+      'Allows restarting hotspot later on 4G without Wi-Fi once started after boot';
+
+  @override
+  String adbTcpActiveBadge(Object port) {
+    return 'TCP $port ready (4G offline OK)';
+  }
 
   @override
   String get tetherFallbackSection => 'Fallback LAN Proxy & Root';

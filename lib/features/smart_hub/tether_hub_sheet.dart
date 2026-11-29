@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -72,6 +73,15 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         return;
       }
       final includeUsb = ref.read(tetherIncludeUsbProvider);
+      if (!ref.read(vpnSettingProvider).enable) {
+        ref
+            .read(vpnSettingProvider.notifier)
+            .update((state) => state.copyWith(enable: true));
+      }
+      if (!ref.read(isStartProvider) ||
+          ref.read(coreStatusProvider) != CoreStatus.connected) {
+        await ref.read(setupActionProvider.notifier).setRunning(true);
+      }
       final res = await app!.startShizukuTether(includeUsb: includeUsb);
       if (!mounted) return;
       if (res.ok && res.status != null) {
@@ -204,6 +214,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       ShizukuState.active => (l.shizukuStateActive, colors.success),
     };
 
+    final (backendLabel, backendColor) = switch (_status.privilegeMode) {
+      'adb' => (l.tetherBackendAdb, colors.success),
+      'shizuku' => (l.tetherBackendShizuku, colors.primary),
+      _ => (l.tetherBackendNone, colors.onSurfaceVariant),
+    };
+
     return Scaffold(
       title: l.tetherHubTitle,
       iconActions: [
@@ -235,6 +251,25 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         .copyWith(color: statusColor),
                   ),
                 ),
+                DetailRow(
+                  title: l.tetherBackendLabel,
+                  value: Text(
+                    backendLabel,
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .copyWith(color: backendColor),
+                  ),
+                ),
+                if (_status.adbTcpActivePort > 0)
+                  DetailRow(
+                    title: 'TCP',
+                    value: Text(
+                      l.adbTcpActiveBadge(_status.adbTcpActivePort),
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: colors.success),
+                    ),
+                  ),
                 if (_status.lastError.isNotEmpty)
                   DetailRow(
                     title: l.error,
@@ -254,9 +289,8 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     trailing: const GlyphIcon(AppGlyphs.chevronForward),
                     onTap: () => unawaited(_requestShizukuPermission()),
                   ),
-                if (_status.state == ShizukuState.notRunning ||
-                    _status.state == ShizukuState.ready ||
-                    _status.state == ShizukuState.active)
+                if (_status.privilegeMode == 'shizuku' ||
+                    _status.state == ShizukuState.notRunning)
                   ListItem(
                     leading: const GlyphIcon(AppGlyphs.openExternal),
                     title: Text(l.shizukuOpenApp),
@@ -305,6 +339,32 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
             generateSection(
               title: l.adbPairTitle,
               items: [
+                DetailRow(
+                  title: l.status,
+                  value: Text(
+                    _status.adbPaired
+                        ? l.adbPairedStatus
+                        : l.adbNotPairedStatus,
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: _status.adbPaired
+                              ? colors.success
+                              : colors.warning,
+                        ),
+                  ),
+                ),
+                ListItem.toggle(
+                  title: Text(l.adbTcpModeTitle),
+                  subtitle: Text(l.adbTcpModeDesc),
+                  value: _status.adbTcpMode,
+                  onChanged: (value) => unawaited(() async {
+                    final next = await app?.setAdbTcpMode(enabled: value);
+                    if (mounted && next != null) {
+                      setState(() => _status = next);
+                    }
+                  }()),
+                ),
                 ListItem(
                   leading: const GlyphIcon(AppGlyphs.bolt),
                   title: Text(l.adbPairShowNotification),

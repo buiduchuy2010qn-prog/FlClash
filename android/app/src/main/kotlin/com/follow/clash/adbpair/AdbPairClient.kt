@@ -7,6 +7,8 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.ssl.SSLSockets
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -28,6 +30,7 @@ import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.text.SimpleDateFormat
+import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -59,8 +62,89 @@ data class AdbPairResult(
 
 object AdbPairClient {
     private const val NSD_PAIRING_TYPE = "_adb-tls-pairing._tcp."
+    private const val PREFS_NAME = "flclash_adb_helper"
+    private const val KEY_PAIRED = "adb_paired"
+    private const val KEY_TCP_MODE = "adb_tcp_mode"
+    private const val KEY_TCP_PORT = "adb_tcp_port"
+    private const val KEY_TCP_ACTIVE_PORT = "adb_tcp_active_port"
+    private const val KEY_TCP_BOOT_COUNT = "adb_tcp_boot_count"
+    private const val KEY_LAUNCH_BOOT_COUNT = "adb_launch_boot_count"
+    const val DEFAULT_TCP_PORT = 5555
+
     private val CLIENT_NAME = "adb pair client\u0000".toByteArray(StandardCharsets.US_ASCII)
     private val SERVER_NAME = "adb pair server\u0000".toByteArray(StandardCharsets.US_ASCII)
+
+    private val watcherLock = Any()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private var watcherNsd: NsdManager? = null
+    private var watcherListener: NsdManager.DiscoveryListener? = null
+    private val watcherQueue = ArrayDeque<NsdServiceInfo>()
+    private var watcherResolving = false
+    private var watcherStopRunnable: Runnable? = null
+
+    @Volatile
+    var latestDiscoveredPairingPort: Int = -1
+        private set
+
+    fun isPaired(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PAIRED, false)
+
+    fun markPaired(context: Context, paired: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PAIRED, paired).apply()
+    }
+
+    fun isTcpMode(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_TCP_MODE, true)
+
+    fun setTcpMode(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_TCP_MODE, enabled).apply()
+    }
+
+    fun getTcpPort(context: Context): Int {
+        val port = prefs(context).getInt(KEY_TCP_PORT, DEFAULT_TCP_PORT)
+        return if (port in 1024..65535) port else DEFAULT_TCP_PORT
+    }
+
+    fun setTcpPort(context: Context, port: Int) {
+        if (port in 1024..65535) {
+            prefs(context).edit().putInt(KEY_TCP_PORT, port).apply()
+        }
+    }
+
+    fun getActiveTcpPortThisBoot(context: Context): Int {
+        val p = prefs(context)
+        val savedBoot = p.getInt(KEY_TCP_BOOT_COUNT, -1)
+        val currentBoot = bootCount(context)
+        if (savedBoot < 0 || savedBoot != currentBoot) return 0
+        val port = p.getInt(KEY_TCP_ACTIVE_PORT, 0)
+        return if (port in 1024..65535) port else 0
+    }
+
+    fun setActiveTcpPortThisBoot(context: Context, port: Int) {
+        prefs(context).edit()
+            .putInt(KEY_TCP_ACTIVE_PORT, if (port in 1024..65535) port else 0)
+            .putInt(KEY_TCP_BOOT_COUNT, bootCount(context))
+            .apply()
+    }
+
+    fun wasHelperLaunchedThisBoot(context: Context): Boolean {
+        val saved = prefs(context).getInt(KEY_LAUNCH_BOOT_COUNT, -1)
+        val current = bootCount(context)
+        return saved >= 0 && saved == current
+    }
+
+    fun markHelperLaunchedThisBoot(context: Context) {
+        prefs(context).edit().putInt(KEY_LAUNCH_BOOT_COUNT, bootCount(context)).apply()
+    }
+
+    private fun bootCount(context: Context): Int {
+        return runCatching {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }.getOrDefault(-1)
+    }
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun openWirelessDebuggingSettings(context: Context): Boolean {
         val candidates = listOf(
@@ -79,13 +163,157 @@ object AdbPairClient {
     }
 
     @Suppress("DEPRECATION")
+    fun startPairingPortWatcher(context: Context) {
+        val appCtx = context.applicationContext
+        val nsd = appCtx.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        stopPairingPortWatcher()
+        synchronized(watcherLock) {
+            latestDiscoveredPairingPort = -1
+            watcherNsd = nsd
+            watcherQueue.clear()
+            watcherResolving = false
+            val listener = object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(regType: String) = Unit
+                override fun onDiscoveryStopped(serviceType: String) = Unit
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                    latestDiscoveredPairingPort = -1
+                }
+
+                override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                    synchronized(watcherLock) {
+                        watcherQueue.add(serviceInfo)
+                    }
+                    resolveNextWatcherItem(appCtx)
+                }
+            }
+            watcherListener = listener
+            runCatching {
+                nsd.discoverServices(NSD_PAIRING_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+            }
+            val stopTask = Runnable { stopPairingPortWatcher() }
+            watcherStopRunnable = stopTask
+            mainHandler.postDelayed(stopTask, 180_000L)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveNextWatcherItem(appCtx: Context) {
+        val item: NsdServiceInfo
+        val nsd: NsdManager
+        synchronized(watcherLock) {
+            if (watcherResolving || watcherQueue.isEmpty()) return
+            nsd = watcherNsd ?: return
+            item = watcherQueue.poll() ?: return
+            watcherResolving = true
+        }
+        runCatching {
+            nsd.resolveService(
+                item,
+                object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                        finishWatcherResolve(appCtx, delayed = true)
+                    }
+
+                    override fun onServiceResolved(resolved: NsdServiceInfo) {
+                        val port = resolved.port
+                        if (port in 1..65535) {
+                            latestDiscoveredPairingPort = port
+                            AdbPairInputReceiver.showPairingPromptNotification(
+                                appCtx,
+                                host = "127.0.0.1",
+                                port = port,
+                            )
+                        }
+                        finishWatcherResolve(appCtx, delayed = false)
+                    }
+                },
+            )
+        }.onFailure {
+            finishWatcherResolve(appCtx, delayed = true)
+        }
+    }
+
+    private fun finishWatcherResolve(appCtx: Context, delayed: Boolean) {
+        synchronized(watcherLock) {
+            watcherResolving = false
+        }
+        if (delayed) {
+            mainHandler.postDelayed({ resolveNextWatcherItem(appCtx) }, 250L)
+        } else {
+            resolveNextWatcherItem(appCtx)
+        }
+    }
+
+    fun stopPairingPortWatcher() {
+        synchronized(watcherLock) {
+            watcherStopRunnable?.let { mainHandler.removeCallbacks(it) }
+            watcherStopRunnable = null
+            val nsd = watcherNsd
+            val listener = watcherListener
+            if (nsd != null && listener != null) {
+                runCatching { nsd.stopServiceDiscovery(listener) }
+            }
+            watcherNsd = null
+            watcherListener = null
+            watcherQueue.clear()
+            watcherResolving = false
+        }
+    }
+
+    @Suppress("DEPRECATION")
     fun discoverPairingService(
         context: Context,
         timeoutMs: Long = 4500L,
     ): DiscoveredAdbService? {
+        val cached = latestDiscoveredPairingPort
+        if (cached in 1..65535 && AdbPorts.isPortListening(cached)) {
+            return DiscoveredAdbService("127.0.0.1", cached, "cached")
+        }
         val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return null
         val latch = CountDownLatch(1)
         var discovered: DiscoveredAdbService? = null
+        val queue = ArrayDeque<NsdServiceInfo>()
+        val queueLock = Any()
+        var resolving = false
+
+        fun resolveNext() {
+            val next: NsdServiceInfo
+            synchronized(queueLock) {
+                if (resolving || queue.isEmpty() || latch.count == 0L) return
+                next = queue.poll() ?: return
+                resolving = true
+            }
+            runCatching {
+                nsd.resolveService(
+                    next,
+                    object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                            synchronized(queueLock) { resolving = false }
+                            resolveNext()
+                        }
+
+                        override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            val hostAddr = resolved.host?.hostAddress ?: "127.0.0.1"
+                            if (resolved.port in 1..65535) {
+                                latestDiscoveredPairingPort = resolved.port
+                                discovered = DiscoveredAdbService(
+                                    host = hostAddr,
+                                    port = resolved.port,
+                                    serviceName = resolved.serviceName.orEmpty(),
+                                )
+                                latch.countDown()
+                            }
+                            synchronized(queueLock) { resolving = false }
+                            resolveNext()
+                        }
+                    },
+                )
+            }.onFailure {
+                synchronized(queueLock) { resolving = false }
+            }
+        }
 
         val discoveryListener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(regType: String) = Unit
@@ -97,23 +325,8 @@ object AdbPairClient {
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                nsd.resolveService(
-                    serviceInfo,
-                    object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) = Unit
-                        override fun onServiceResolved(resolved: NsdServiceInfo) {
-                            val hostAddr = resolved.host?.hostAddress
-                            if (!hostAddr.isNullOrBlank() && resolved.port > 0) {
-                                discovered = DiscoveredAdbService(
-                                    host = hostAddr,
-                                    port = resolved.port,
-                                    serviceName = resolved.serviceName.orEmpty(),
-                                )
-                                latch.countDown()
-                            }
-                        }
-                    },
-                )
+                synchronized(queueLock) { queue.add(serviceInfo) }
+                resolveNext()
             }
         }
 
@@ -133,11 +346,20 @@ object AdbPairClient {
         if (cleanCode.length != 6 || !cleanCode.all { it.isDigit() }) {
             return AdbPairResult(ok = false, message = "Pairing code must be 6 digits")
         }
+        val cachedPort = latestDiscoveredPairingPort
+        if (cachedPort in 1..65535 && AdbPorts.isPortListening(cachedPort)) {
+            val localAttempt = pair(context, "127.0.0.1", cachedPort, cleanCode)
+            if (localAttempt.ok) return localAttempt
+        }
         val service = discoverPairingService(context)
             ?: return AdbPairResult(
                 ok = false,
-                message = "No Android Wireless Debugging pairing service discovered on LAN",
+                message = "No Wireless Debugging pairing dialog found. Open Pair device with pairing code first.",
             )
+        val loopbackResult = pair(context, "127.0.0.1", service.port, cleanCode)
+        if (loopbackResult.ok || service.host == "127.0.0.1") {
+            return loopbackResult
+        }
         return pair(context, service.host, service.port, cleanCode)
     }
 
@@ -231,9 +453,11 @@ object AdbPairClient {
                 return AdbPairResult(ok = false, message = "Device returned invalid PeerInfo confirmation")
             }
 
+            markPaired(context, true)
+            stopPairingPortWatcher()
             AdbPairResult(
                 ok = true,
-                message = "Wireless ADB paired cleanly ($host:$port)",
+                message = "Wireless ADB paired cleanly (${host.trim()}:$port)",
                 host = host.trim(),
                 port = port,
             )
@@ -246,7 +470,7 @@ object AdbPairClient {
         }
     }
 
-    private fun buildTlsContext(
+    internal fun buildTlsContext(
         privateKey: PrivateKey,
         certificate: X509Certificate,
     ): SSLContext {
@@ -278,8 +502,8 @@ object AdbPairClient {
         return ctx
     }
 
-    private fun loadOrCreateIdentity(context: Context): Pair<PrivateKey, X509Certificate>? {
-        val dir = File(context.filesDir, "adbpair")
+    internal fun loadOrCreateIdentity(context: Context): Pair<PrivateKey, X509Certificate>? {
+        val dir = File(context.applicationContext.filesDir, "adbpair")
         val keyFile = File(dir, "adbkey_pkcs8.der")
         val certFile = File(dir, "adbcert.der")
         if (keyFile.exists() && keyFile.length() > 0 && certFile.exists() && certFile.length() > 0) {
@@ -301,6 +525,7 @@ object AdbPairClient {
             val certDer = buildSelfSignedX509Der(keyPair)
             keyFile.writeBytes(keyPair.private.encoded)
             certFile.writeBytes(certDer)
+            markPaired(context, false)
             val cf = CertificateFactory.getInstance("X.509")
             val cert = cf.generateCertificate(ByteArrayInputStream(certDer)) as X509Certificate
             keyPair.private to cert

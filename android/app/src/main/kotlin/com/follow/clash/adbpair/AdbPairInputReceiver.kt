@@ -22,18 +22,36 @@ class AdbPairInputReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_SUBMIT_CODE) return
         val results = RemoteInput.getResultsFromIntent(intent) ?: return
         val code = results.getCharSequence(KEY_PAIR_CODE)?.toString()?.trim().orEmpty()
-        val host = intent.getStringExtra(EXTRA_HOST)?.takeIf { it.isNotBlank() }
-        val port = intent.getIntExtra(EXTRA_PORT, -1)
+        val extraHost = intent.getStringExtra(EXTRA_HOST)?.takeIf { it.isNotBlank() }
+        val extraPort = intent.getIntExtra(EXTRA_PORT, -1)
+        val watchedPort = AdbPairClient.latestDiscoveredPairingPort
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val res = if (host != null && port in 1..65535) {
-                    AdbPairClient.pair(context, host, port, code)
-                } else {
-                    AdbPairClient.pairWithAutoDiscovery(context, code)
+                val res = when {
+                    extraHost != null && extraPort in 1..65535 -> {
+                        val localTry = AdbPairClient.pair(context, "127.0.0.1", extraPort, code)
+                        if (localTry.ok || extraHost == "127.0.0.1") localTry
+                        else AdbPairClient.pair(context, extraHost, extraPort, code)
+                    }
+                    watchedPort in 1..65535 -> {
+                        AdbPairClient.pair(context, "127.0.0.1", watchedPort, code)
+                    }
+                    else -> AdbPairClient.pairWithAutoDiscovery(context, code)
                 }
-                showResultNotification(context, res)
+                if (res.ok) {
+                    AdbPairClient.stopPairingPortWatcher()
+                    showResultNotification(context, res)
+                } else {
+                    val retryPort = watchedPort.takeIf { it in 1..65535 } ?: extraPort.takeIf { it in 1..65535 }
+                    showPairingPromptNotification(
+                        context,
+                        host = if (retryPort != null) "127.0.0.1" else extraHost,
+                        port = retryPort,
+                        statusOverride = "${res.message} — try again",
+                    )
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -52,6 +70,7 @@ class AdbPairInputReceiver : BroadcastReceiver() {
             context: Context,
             host: String? = null,
             port: Int? = null,
+            statusOverride: String? = null,
         ): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -81,8 +100,8 @@ class AdbPairInputReceiver : BroadcastReceiver() {
                 .addRemoteInput(remoteInput)
                 .build()
 
-            val targetHint = if (!host.isNullOrBlank() && port != null && port > 0) {
-                "Target detected: $host:$port"
+            val targetHint = statusOverride ?: if (!host.isNullOrBlank() && port != null && port > 0) {
+                "Pairing port detected ($port) — tap Enter pairing code"
             } else {
                 "Enable Wireless Debugging -> Pair device with pairing code"
             }
@@ -93,7 +112,8 @@ class AdbPairInputReceiver : BroadcastReceiver() {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(targetHint))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .addAction(action)
-                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
                 .build()
 
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)

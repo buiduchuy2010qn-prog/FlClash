@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FlClash</string>
+    <string name="hotspot_tile_label">VPN Hotspot</string>
     <string name="service_channel_name">FlClash Service</string>
     <string name="alert_channel_name">Plan &amp; Security Alerts</string>
     <string name="notification_switch_fastest">Fastest</string>

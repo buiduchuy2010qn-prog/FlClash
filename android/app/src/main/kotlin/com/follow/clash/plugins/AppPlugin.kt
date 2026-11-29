@@ -467,12 +467,20 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             "startShizukuTether" -> reply(result) {
                 val includeUsb = call.argument<Boolean>("includeUsb")
                     ?: ShizukuTetherManager.isIncludeUsb(GlobalState.application)
-                val vpnRunning = ServiceController.runtime?.vpn == true
-                ShizukuTetherManager.start(GlobalState.application, vpnRunning, includeUsb)
+                ShizukuTetherManager.startWithAutoVpn(GlobalState.application, includeUsb)
             }
 
             "stopShizukuTether" -> reply(result) {
                 ShizukuTetherManager.stop(GlobalState.application)
+            }
+
+            "setAdbTcpMode" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                AdbPairClient.setTcpMode(GlobalState.application, enabled)
+                call.argument<Number>("port")?.toInt()?.let { port ->
+                    AdbPairClient.setTcpPort(GlobalState.application, port)
+                }
+                result.success(ShizukuTetherManager.getStatus(GlobalState.application))
             }
 
             "syncAutoShareOnVpn" -> {
@@ -486,17 +494,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             }
 
             "startAdbPairNotification" -> reply(result) {
+                AdbPairClient.startPairingPortWatcher(GlobalState.application)
                 val discovered = withContext(Dispatchers.IO) {
-                    AdbPairClient.discoverPairingService(GlobalState.application, timeoutMs = 2500L)
+                    AdbPairClient.discoverPairingService(GlobalState.application, timeoutMs = 2000L)
                 }
                 val shown = AdbPairInputReceiver.showPairingPromptNotification(
                     GlobalState.application,
-                    host = discovered?.host,
+                    host = discovered?.let { "127.0.0.1" },
                     port = discovered?.port,
                 )
                 mapOf(
                     "shown" to shown,
-                    "host" to discovered?.host,
+                    "host" to discovered?.let { "127.0.0.1" },
                     "port" to discovered?.port,
                 )
             }

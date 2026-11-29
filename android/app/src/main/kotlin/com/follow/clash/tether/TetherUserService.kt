@@ -43,10 +43,14 @@ class TetherUserService() : ITetherService.Stub() {
 
     @Volatile
     private var cachedShellContext: Context? = null
+    @Volatile
+    private var adbDaemonMode = false
     private var parentToken: IBinder? = null
     private val parentDeathRecipient = IBinder.DeathRecipient {
         runCatching { stopTether() }
-        exitProcess(0)
+        if (!adbDaemonMode) {
+            exitProcess(0)
+        }
     }
 
     private var testNetworkManager: Any? = null
@@ -155,6 +159,25 @@ class TetherUserService() : ITetherService.Stub() {
             return lastErrorMessage
         }
     }
+
+    override fun getContractVersion(): Int = CONTRACT_VERSION
+
+    override fun attachClient(client: IBinder?) {
+        if (client != null) {
+            TetherMain.onAttached(client)
+        }
+    }
+
+    override fun destroyService() {
+        runCatching { stopTether() }
+        exitProcess(0)
+    }
+
+    internal fun setAdbDaemonMode(enabled: Boolean) {
+        adbDaemonMode = enabled
+    }
+
+    internal fun shellContextForBroadcast(): Context = resolveShellContext()
 
     private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean {
         if (hasTetheredIfaces(tm)) return true
@@ -589,6 +612,11 @@ class TetherUserService() : ITetherService.Stub() {
             if (usbOk) {
                 activeTetheringTypes.add(TETHERING_USB)
             }
+            val ethOk = invokeStartTethering(tm, TETHERING_ETHERNET, directExecutor, exemptEntitlement = true) == null ||
+                invokeStartTethering(tm, TETHERING_ETHERNET, directExecutor, exemptEntitlement = false) == null
+            if (ethOk) {
+                activeTetheringTypes.add(TETHERING_ETHERNET)
+            }
         }
     }
 
@@ -781,6 +809,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
+        const val CONTRACT_VERSION = 2
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
@@ -789,6 +818,7 @@ class TetherUserService() : ITetherService.Stub() {
         const val TRANSPORT_TEST_FALLBACK = 7
         const val TETHERING_WIFI = 0
         const val TETHERING_USB = 1
+        const val TETHERING_ETHERNET = 5
 
         fun unwrapThrowableMessage(error: Throwable): String {
             var cur: Throwable = error
@@ -820,6 +850,8 @@ class TetherUserService() : ITetherService.Stub() {
                 lower.startsWith("softap") ||
                 lower.startsWith("rndis") ||
                 lower.startsWith("ncm") ||
+                lower == "usb0" ||
+                lower == "eth1" ||
                 lower == "wlan1" ||
                 lower == "wlan2" ||
                 (lower.startsWith("ap") && lower.length > 2 && lower[2].isDigit())

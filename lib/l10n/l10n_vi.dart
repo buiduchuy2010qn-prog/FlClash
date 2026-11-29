@@ -5105,14 +5105,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get portalOpenTickets => 'Hỗ trợ';
 
   @override
-  String get tetherHubTitle => 'Phát Wi-Fi qua Shizuku';
+  String get tetherHubTitle => 'Phát Wi-Fi VPN (ADB / Shizuku)';
 
   @override
   String get tetherHubSubtitle =>
-      'Chia sẻ mạng VPN qua điểm phát Wi-Fi không cần Root + ghép nối ADB';
+      'Phát mạng VPN qua Gỡ lỗi không dây (không cần Shizuku) hoặc Shizuku';
 
   @override
-  String get shizukuStatusTitle => 'Dịch vụ Shizuku';
+  String get shizukuStatusTitle => 'Quyền hệ thống (ADB / Shizuku)';
 
   @override
   String get shizukuStateNotInstalled => 'Chưa cài Shizuku';
@@ -5136,11 +5136,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get shizukuOpenApp => 'Mở ứng dụng Shizuku';
 
   @override
-  String get adbPairTitle => 'Ghép nối gỡ lỗi không dây (ADB)';
+  String get adbPairTitle => 'Gỡ lỗi không dây (Không cần Shizuku)';
 
   @override
   String get adbPairSubtitle =>
-      'Ghép nối 1 lần trên Android 11+ để tự kích hoạt Shizuku ngay trên máy';
+      'Ghép nối 1 lần trên Android 11+ để tự phát Wi-Fi VPN ngay trên máy không cần cài Shizuku';
 
   @override
   String get adbPairShowNotification => 'Hiện thông báo nhập mã 6 số';
@@ -5176,29 +5176,58 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tetherHotspotSection => 'Phát Wi-Fi trong suốt (Chống rò IP)';
 
   @override
-  String get tetherHotspotToggle => 'Bật phát Wi-Fi VPN qua Shizuku';
+  String get tetherHotspotToggle => 'Bật phát Wi-Fi VPN';
 
   @override
   String get tetherHotspotToggleDesc =>
-      'Chuyển toàn bộ lưu lượng điểm phát qua lõi VPN; tự tắt ngay nếu VPN rớt để không lộ 4G';
+      'Tự động bật VPN nếu đang tắt, chuyển toàn bộ điểm phát qua VPN & tự tắt nếu rớt mạng';
 
   @override
-  String get tetherVpnRequired =>
-      'Hãy bật kết nối VPN trước khi phát Wi-Fi qua Shizuku';
+  String get tetherVpnRequired => 'Không thể tự bật VPN trước khi phát Wi-Fi';
 
   @override
   String get tetherAutoShareOnVpn => 'Tự phát Wi-Fi khi bật VPN';
 
   @override
   String get tetherAutoShareOnVpnDesc =>
-      'Tự động kích hoạt phát Wi-Fi Shizuku ngay sau khi bật VPN';
+      'Tự động kích hoạt phát Wi-Fi VPN trong suốt ngay sau khi bật VPN';
 
   @override
-  String get tetherIncludeUsb => 'Chia sẻ kèm USB Tethering';
+  String get tetherIncludeUsb => 'Chia sẻ kèm USB & Ethernet';
 
   @override
   String get tetherIncludeUsbDesc =>
-      'Chia sẻ thêm mạng VPN qua dây USB cho máy tính hoặc thiết bị khác';
+      'Chia sẻ thêm mạng VPN qua dây USB hoặc cáp LAN USB-C cho máy tính và thiết bị khác';
+
+  @override
+  String get tetherBackendLabel => 'Chế độ quyền';
+
+  @override
+  String get tetherBackendAdb => 'ADB nội bộ (Không cần Shizuku)';
+
+  @override
+  String get tetherBackendShizuku => 'Shizuku';
+
+  @override
+  String get tetherBackendNone => 'Ghép ADB hoặc bật Shizuku';
+
+  @override
+  String get adbPairedStatus => 'Đã ghép nối';
+
+  @override
+  String get adbNotPairedStatus => 'Chưa ghép nối';
+
+  @override
+  String get adbTcpModeTitle => 'Giữ cổng TCP 5555 (Phát 4G khi tắt Wi-Fi)';
+
+  @override
+  String get adbTcpModeDesc =>
+      'Tự giữ cổng nội bộ sau lần chạy đầu mỗi khi mở máy để tắt Wi-Fi vẫn bật/tắt phát 4G ngay';
+
+  @override
+  String adbTcpActiveBadge(Object port) {
+    return 'TCP $port sẵn sàng (Tắt Wi-Fi phát 4G OK)';
+  }
 
   @override
   String get tetherFallbackSection => 'Dự phòng LAN Proxy & Root';

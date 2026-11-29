@@ -9,7 +9,11 @@ import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
-import android.os.ParcelFileDescriptor
+import com.follow.clash.RunState
+import com.follow.clash.ServiceController
+import com.follow.clash.ServiceState
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.postAlertNotification
 import com.follow.clash.core.Core
@@ -18,8 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -40,9 +48,14 @@ object ShizukuTetherManager {
     private val lock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val deathToken = Binder()
+    private val mutableActiveFlow = MutableStateFlow(false)
+
+    val activeStateFlow: StateFlow<Boolean> = mutableActiveFlow.asStateFlow()
 
     @Volatile
     private var service: ITetherService? = null
+    @Volatile
+    private var isAdbBound = false
     @Volatile
     private var serviceConnection: ServiceConnection? = null
     @Volatile
@@ -69,25 +82,50 @@ object ShizukuTetherManager {
 
     fun isActive(): Boolean = active && Core.isTetherTunRunning()
 
+    fun isShizukuUsable(): Boolean {
+        val pingOk = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!pingOk) return false
+        return runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+    }
+
+    fun isAdbReady(context: Context): Boolean {
+        if (AdbHelperRegistry.live() != null) return true
+        if (AdbPairClient.isPaired(context)) return true
+        val activePort = AdbPairClient.getActiveTcpPortThisBoot(context)
+        if (activePort in 1024..65535 && AdbPorts.isPortListening(activePort)) return true
+        val configuredPort = AdbPairClient.getTcpPort(context)
+        return AdbPorts.isPortListening(configuredPort)
+    }
+
     fun getStatus(context: Context): Map<String, Any?> {
-        val state = resolveShizukuState(context)
+        val (privilegeMode, state) = resolvePrivilegeAndState(context)
         if ((state == "ready" || state == "active") && lastError.startsWith("Shizuku state is ")) {
             lastError = ""
         }
-        val hotspotUp = runCatching { service?.isWifiHotspotActive == true }.getOrDefault(false)
-        val shizukuVersion = if (state != "not_installed") {
+        val activeHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
+            ?: AdbHelperRegistry.live()
+        val hotspotUp = runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
+        val shizukuVersion = if (privilegeMode == "shizuku") {
             runCatching { Shizuku.getVersion() }.getOrNull()
         } else {
             null
         }
         return mapOf(
             "state" to state,
+            "privilegeMode" to privilegeMode,
             "active" to isActive(),
             "wifiHotspotActive" to hotspotUp,
             "autoShareOnVpn" to isAutoShareOnVpn(context),
             "includeUsb" to isIncludeUsb(context),
             "lastError" to lastError,
             "shizukuVersion" to shizukuVersion,
+            "adbPaired" to AdbPairClient.isPaired(context),
+            "adbHelperRunning" to (AdbHelperRegistry.live() != null),
+            "adbTcpMode" to AdbPairClient.isTcpMode(context),
+            "adbTcpPort" to AdbPairClient.getTcpPort(context),
+            "adbTcpActivePort" to AdbPairClient.getActiveTcpPortThisBoot(context),
         )
     }
 
@@ -130,6 +168,57 @@ object ShizukuTetherManager {
         }.getOrDefault(false)
     }
 
+    suspend fun startWithAutoVpn(
+        context: Context,
+        includeUsb: Boolean = isIncludeUsb(context),
+    ): Map<String, Any?> {
+        val app = context.applicationContext
+        setIncludeUsb(app, includeUsb)
+        if (!isShizukuUsable() && !isAdbReady(app)) {
+            val (_, state) = resolvePrivilegeAndState(app)
+            lastError = "Start Shizuku or pair Wireless Debugging once first ($state)"
+            return mapOf("ok" to false, "error" to state, "message" to lastError)
+        }
+        if (ServiceController.runtime?.vpn != true) {
+            ServiceState.handleStartAction()
+            val startedAt = System.currentTimeMillis()
+            val deadline = startedAt + 15_000L
+            while (System.currentTimeMillis() < deadline) {
+                if (ServiceController.runtime?.vpn == true) break
+                val elapsed = System.currentTimeMillis() - startedAt
+                if (elapsed > 2500L &&
+                    ServiceState.runState.value == RunState.STOPPED &&
+                    !ServiceState.isRunRequested
+                ) {
+                    break
+                }
+                delay(150L)
+            }
+        }
+        val vpnReady = ServiceController.runtime?.vpn == true
+        return withContext(Dispatchers.IO) {
+            start(app, vpnRunning = vpnReady, includeUsb = includeUsb)
+        }
+    }
+
+    suspend fun toggleFromTile(context: Context) {
+        val app = context.applicationContext
+        if (isActive()) {
+            withContext(Dispatchers.IO) { stop(app) }
+            return
+        }
+        val res = startWithAutoVpn(app)
+        if (res["ok"] != true) {
+            val msg = res["message"]?.toString().orEmpty()
+                .ifEmpty { "Could not start VPN hotspot" }
+            app.postAlertNotification(
+                id = WATCHDOG_ALERT_ID,
+                title = "FlClash VPN Hotspot",
+                body = msg,
+            )
+        }
+    }
+
     fun start(
         context: Context,
         vpnRunning: Boolean,
@@ -137,11 +226,11 @@ object ShizukuTetherManager {
     ): Map<String, Any?> {
         setIncludeUsb(context, includeUsb)
         if (!vpnRunning) {
-            lastError = "VPN must be running before starting Shizuku hotspot"
+            lastError = "VPN must be running before starting hotspot sharing"
             return mapOf("ok" to false, "error" to "vpn_not_running", "message" to lastError)
         }
-        val state = resolveShizukuState(context)
-        if (state == "not_installed" || state == "not_running" || state == "no_permission") {
+        val (privilegeMode, state) = resolvePrivilegeAndState(context)
+        if (privilegeMode == "none") {
             lastError = "Shizuku state is $state"
             return mapOf("ok" to false, "error" to state, "message" to lastError)
         }
@@ -151,10 +240,10 @@ object ShizukuTetherManager {
                 return mapOf("ok" to true, "status" to getStatus(context))
             }
             lastError = ""
-            val svc = bindUserService(context)
+            val svc = bindHelperService(context)
             if (svc == null) {
                 if (lastError.isEmpty()) {
-                    lastError = "Timed out binding Shizuku tether service"
+                    lastError = "Timed out binding privileged tether service"
                 }
                 return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
             }
@@ -162,7 +251,7 @@ object ShizukuTetherManager {
             val pfd = runCatching { svc.startTetherTun(includeUsb, 1400) }.getOrNull()
             if (pfd == null) {
                 lastError = runCatching { svc.lastError }.getOrNull().orEmpty()
-                    .ifEmpty { "Failed to start Shizuku test-network hotspot" }
+                    .ifEmpty { "Failed to start test-network hotspot" }
                 stopLocked(notifyLoss = false, context = context)
                 return mapOf("ok" to false, "error" to "tether_start_failed", "message" to lastError)
             }
@@ -180,13 +269,14 @@ object ShizukuTetherManager {
                 options = TETHER_TUN_OPTIONS,
             )
             if (!started) {
-                lastError = "Core rejected Shizuku tether TUN descriptor"
+                lastError = "Core rejected tether TUN descriptor"
                 stopLocked(notifyLoss = false, context = context)
                 return mapOf("ok" to false, "error" to "core_tether_failed", "message" to lastError)
             }
             active = true
+            mutableActiveFlow.value = true
             startWatchdogLocked(context.applicationContext)
-            GlobalState.log("Shizuku tether hotspot started ($TETHER_SUBNET_CIDR)")
+            GlobalState.log("VPN tether hotspot started via $privilegeMode ($TETHER_SUBNET_CIDR)")
             return mapOf("ok" to true, "status" to getStatus(context))
         }
     }
@@ -210,7 +300,6 @@ object ShizukuTetherManager {
     private fun startWatchdogLocked(appContext: Context) {
         watchdogJob?.cancel()
         watchdogJob = scope.launch {
-            // Allow 1 cycle grace for SoftAp state ENABLING -> ENABLED transition.
             var hotspotSeenUp = false
             var cycles = 0
             while (isActive && active) {
@@ -219,14 +308,18 @@ object ShizukuTetherManager {
                 cycles++
                 val coreUp = Core.isTetherTunRunning()
                 val svc = service
-                val shizukuUp = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-                val svcUp = shizukuUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
-                val hotspotUp = svcUp && runCatching { svc!!.isWifiHotspotActive }.getOrDefault(false)
+                val binderUp = if (isAdbBound) {
+                    runCatching { svc?.asBinder()?.pingBinder() == true }.getOrDefault(false)
+                } else {
+                    runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+                }
+                val svcUp = binderUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
+                val hotspotUp = svcUp && svc != null && runCatching { svc.isWifiHotspotActive }.getOrDefault(false)
                 if (hotspotUp) hotspotSeenUp = true
 
                 val broken = !coreUp || !svcUp || (hotspotSeenUp && !hotspotUp) || (cycles >= 5 && !hotspotUp)
                 if (broken) {
-                    GlobalState.log("Shizuku tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
+                    GlobalState.log("Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
                     synchronized(lock) {
                         if (active) {
                             lastError = "Hotspot stopped by watchdog to prevent cellular leak"
@@ -243,16 +336,19 @@ object ShizukuTetherManager {
         watchdogJob?.cancel()
         watchdogJob = null
         active = false
+        mutableActiveFlow.value = false
         runCatching { Core.stopTetherTun() }
         runCatching { service?.stopTether() }
-        val conn = serviceConnection
-        val args = boundArgs
-        if (conn != null && args != null) {
-            runCatching { Shizuku.unbindUserService(args, conn, true) }
+        if (!isAdbBound) {
+            val conn = serviceConnection
+            val args = boundArgs
+            if (conn != null && args != null) {
+                runCatching { Shizuku.unbindUserService(args, conn, true) }
+            }
+            service = null
+            serviceConnection = null
+            boundArgs = null
         }
-        service = null
-        serviceConnection = null
-        boundArgs = null
         if (notifyLoss) {
             context.postAlertNotification(
                 id = WATCHDOG_ALERT_ID,
@@ -262,12 +358,29 @@ object ShizukuTetherManager {
         }
     }
 
-    private fun bindUserService(context: Context): ITetherService? {
+    private fun bindHelperService(context: Context): ITetherService? {
         service?.let { existing ->
-            if (existing.asBinder().pingBinder()) {
+            if (runCatching { existing.asBinder().pingBinder() }.getOrDefault(false)) {
                 return existing
             }
+            service = null
         }
+        if (isShizukuUsable()) {
+            isAdbBound = false
+            return bindShizukuUserService(context)
+        }
+        return runCatching {
+            val adbSvc = AdbTetherLauncher.launchOrAttach(context)
+            isAdbBound = true
+            service = adbSvc
+            adbSvc
+        }.getOrElse { err ->
+            lastError = TetherUserService.unwrapThrowableMessage(err)
+            null
+        }
+    }
+
+    private fun bindShizukuUserService(context: Context): ITetherService? {
         val versionCode = resolveVersionCode(context)
         val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         val args = Shizuku.UserServiceArgs(
@@ -303,7 +416,13 @@ object ShizukuTetherManager {
         return connected
     }
 
-    private fun resolveShizukuState(context: Context): String {
+    private fun resolvePrivilegeAndState(context: Context): Pair<String, String> {
+        if (isShizukuUsable()) {
+            return "shizuku" to (if (isActive()) "active" else "ready")
+        }
+        if (isAdbReady(context)) {
+            return "adb" to (if (isActive()) "active" else "ready")
+        }
         val pingOk = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         if (!pingOk) {
             val installed = runCatching {
@@ -318,13 +437,9 @@ object ShizukuTetherManager {
                 }
                 true
             }.getOrDefault(false)
-            return if (installed) "not_running" else "not_installed"
+            return "none" to (if (installed) "not_running" else "not_installed")
         }
-        val permitted = runCatching {
-            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        }.getOrDefault(false)
-        if (!permitted) return "no_permission"
-        return if (isActive()) "active" else "ready"
+        return "none" to "no_permission"
     }
 
     private fun resolveVersionCode(context: Context): Int {

@@ -516,6 +516,24 @@ class App extends AppIconSource {
     }
   }
 
+  Future<ShizukuTetherStatus> setAdbTcpMode({
+    required bool enabled,
+    int? port,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setAdbTcpMode',
+        {'enabled': enabled, 'port': ?port},
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
   Future<ShizukuTetherStatus> syncAutoShareOnVpn({
     bool? autoShareOnVpn,
     bool? includeUsb,
@@ -601,6 +619,12 @@ class ShizukuTetherStatus {
     required this.autoShareOnVpn,
     required this.includeUsb,
     required this.lastError,
+    this.privilegeMode = 'none',
+    this.adbPaired = false,
+    this.adbHelperRunning = false,
+    this.adbTcpMode = true,
+    this.adbTcpPort = 5555,
+    this.adbTcpActivePort = 0,
     this.shizukuVersion,
   });
 
@@ -611,6 +635,12 @@ class ShizukuTetherStatus {
       autoShareOnVpn = false,
       includeUsb = false,
       lastError = '',
+      privilegeMode = 'none',
+      adbPaired = false,
+      adbHelperRunning = false,
+      adbTcpMode = true,
+      adbTcpPort = 5555,
+      adbTcpActivePort = 0,
       shizukuVersion = null;
 
   factory ShizukuTetherStatus.fromMap(Map<String, dynamic>? raw) {
@@ -629,6 +659,12 @@ class ShizukuTetherStatus {
       autoShareOnVpn: raw['autoShareOnVpn'] == true,
       includeUsb: raw['includeUsb'] == true,
       lastError: raw['lastError']?.toString() ?? '',
+      privilegeMode: raw['privilegeMode']?.toString() ?? 'none',
+      adbPaired: raw['adbPaired'] == true,
+      adbHelperRunning: raw['adbHelperRunning'] == true,
+      adbTcpMode: raw['adbTcpMode'] != false,
+      adbTcpPort: (raw['adbTcpPort'] as num?)?.toInt() ?? 5555,
+      adbTcpActivePort: (raw['adbTcpActivePort'] as num?)?.toInt() ?? 0,
       shizukuVersion: (raw['shizukuVersion'] as num?)?.toInt(),
     );
   }
@@ -639,6 +675,12 @@ class ShizukuTetherStatus {
   final bool autoShareOnVpn;
   final bool includeUsb;
   final String lastError;
+  final String privilegeMode;
+  final bool adbPaired;
+  final bool adbHelperRunning;
+  final bool adbTcpMode;
+  final int adbTcpPort;
+  final int adbTcpActivePort;
   final int? shizukuVersion;
 }
 
