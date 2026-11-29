@@ -1533,5 +1533,7 @@
   "adbPairManualToggle": "Entrada manual (Respaldo)",
   "shizukuOptionalNote": "Shizuku no instalado — opcional usando ADB inalámbrico",
   "smartSharingTrafficSection": "Compartir red y tráfico",
-  "smartDiagnosticsSection": "Diagnóstico y autorreparación"
+  "smartDiagnosticsSection": "Diagnóstico y autorreparación",
+  "tetherBackendRoot": "Root automático (su)",
+  "quotaDailyBudgetLabel": "Presupuesto diario"
 }

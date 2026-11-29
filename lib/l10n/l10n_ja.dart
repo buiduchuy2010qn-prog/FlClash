@@ -5081,4 +5081,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get smartDiagnosticsSection => '診断と自動修復';
+
+  @override
+  String get tetherBackendRoot => '自動 Root (su)';
+
+  @override
+  String get quotaDailyBudgetLabel => '1日の目安';
 }

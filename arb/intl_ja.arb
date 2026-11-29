@@ -1533,5 +1533,7 @@
   "adbPairManualToggle": "手動ペアリング入力 (予備)",
   "shizukuOptionalNote": "Shizuku 未インストール — ワイヤレス ADB 利用時は不要です",
   "smartSharingTrafficSection": "ネットワーク共有と通信量",
-  "smartDiagnosticsSection": "診断と自動修復"
+  "smartDiagnosticsSection": "診断と自動修復",
+  "tetherBackendRoot": "自動 Root (su)",
+  "quotaDailyBudgetLabel": "1日の目安"
 }

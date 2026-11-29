@@ -217,16 +217,24 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       ShizukuState.active => (l.shizukuStateActive, colors.success),
     };
 
-    final (adbStatusLabel, adbStatusColor) = _status.adbTcpActivePort > 0
+    final (adbStatusLabel, adbStatusColor) =
+        _status.privilegeMode == 'root' ||
+            (_status.rootAvailable &&
+                !_status.adbPaired &&
+                _status.adbTcpActivePort <= 0)
+        ? (l.tetherBackendRoot, colors.success)
+        : _status.adbTcpActivePort > 0
         ? (l.adbTcpActiveBadge(_status.adbTcpActivePort), colors.success)
         : _status.adbPaired
         ? (l.adbPairedStatus, colors.success)
         : (l.adbNotPairedStatus, colors.warning);
 
     final activeHotspotSubtitle = _status.active
-        ? (_status.privilegeMode == 'shizuku'
-              ? '${l.shizukuStateActive} · ${l.tetherBackendShizuku}'
-              : '${l.shizukuStateActive} · ${l.tetherBackendAdb}')
+        ? switch (_status.privilegeMode) {
+            'root' => '${l.shizukuStateActive} · ${l.tetherBackendRoot}',
+            'shizuku' => '${l.shizukuStateActive} · ${l.tetherBackendShizuku}',
+            _ => '${l.shizukuStateActive} · ${l.tetherBackendAdb}',
+          }
         : l.tetherHotspotToggleDesc;
 
     return Scaffold(

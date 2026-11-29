@@ -5008,4 +5008,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get smartDiagnosticsSection => '诊断与一键修复';
+
+  @override
+  String get tetherBackendRoot => '自动 Root (su)';
+
+  @override
+  String get quotaDailyBudgetLabel => '每日预算';
 }

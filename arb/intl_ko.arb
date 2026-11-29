@@ -1533,5 +1533,7 @@
   "adbPairManualToggle": "수동 페어링 입력 (예비)",
   "shizukuOptionalNote": "Shizuku 미설치 — 무선 ADB 사용 시 필수 아님",
   "smartSharingTrafficSection": "네트워크 공유 및 트래픽",
-  "smartDiagnosticsSection": "진단 및 자가 복구"
+  "smartDiagnosticsSection": "진단 및 자가 복구",
+  "tetherBackendRoot": "자동 Root (su)",
+  "quotaDailyBudgetLabel": "일일 한도"
 }

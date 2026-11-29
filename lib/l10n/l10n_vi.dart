@@ -5333,4 +5333,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get smartDiagnosticsSection => 'Chẩn đoán & Sửa lỗi';
+
+  @override
+  String get tetherBackendRoot => 'Root tự động (su)';
+
+  @override
+  String get quotaDailyBudgetLabel => 'Ngân sách ngày';
 }

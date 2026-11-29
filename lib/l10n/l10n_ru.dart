@@ -5334,4 +5334,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get smartDiagnosticsSection => 'Диагностика и восстановление';
+
+  @override
+  String get tetherBackendRoot => 'Авто Root (su)';
+
+  @override
+  String get quotaDailyBudgetLabel => 'Дневной лимит';
 }

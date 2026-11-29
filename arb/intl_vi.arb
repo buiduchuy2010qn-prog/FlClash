@@ -1817,5 +1817,7 @@
   "adbPairManualToggle": "Nhập mã thủ công (Dự phòng)",
   "shizukuOptionalNote": "Chưa cài Shizuku — không bắt buộc vì đã có chế độ ADB",
   "smartSharingTrafficSection": "Chia sẻ mạng & Lưu lượng",
-  "smartDiagnosticsSection": "Chẩn đoán & Sửa lỗi"
+  "smartDiagnosticsSection": "Chẩn đoán & Sửa lỗi",
+  "tetherBackendRoot": "Root tự động (su)",
+  "quotaDailyBudgetLabel": "Ngân sách ngày"
 }
