@@ -40,8 +40,11 @@ import androidx.core.view.WindowInsetsCompat
 import com.follow.clash.AutoVpnController
 import com.follow.clash.R
 import com.follow.clash.RootHotspotManager
+import com.follow.clash.ServiceController
 import com.follow.clash.SystemCaStore
 import com.follow.clash.UpdateStorageCleaner
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.adbpair.AdbPairInputReceiver
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.PendingCallback
@@ -53,6 +56,7 @@ import com.follow.clash.common.shortcutId
 import com.follow.clash.getPackageIconPath
 import com.follow.clash.packages.PackageResolver
 import com.follow.clash.showToast
+import com.follow.clash.tether.ShizukuTetherManager
 import com.follow.clash.widget.VpnWidgetController
 import com.follow.clash.widget.VpnWidgetSnapshot
 import com.google.gson.Gson
@@ -68,9 +72,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.resume
 
 class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
 
@@ -440,6 +446,82 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "canPinHomeWidget" -> {
                 result.success(VpnWidgetController.canPinWidget(GlobalState.application))
+            }
+
+            "getShizukuTetherStatus" -> {
+                result.success(ShizukuTetherManager.getStatus(GlobalState.application))
+            }
+
+            "requestShizukuPermission" -> reply(result) {
+                suspendCancellableCoroutine { cont ->
+                    ShizukuTetherManager.requestPermission { granted ->
+                        if (cont.isActive) cont.resume(granted)
+                    }
+                }
+            }
+
+            "openShizukuApp" -> {
+                result.success(ShizukuTetherManager.openShizukuApp(GlobalState.application))
+            }
+
+            "startShizukuTether" -> reply(result) {
+                val includeUsb = call.argument<Boolean>("includeUsb")
+                    ?: ShizukuTetherManager.isIncludeUsb(GlobalState.application)
+                val vpnRunning = ServiceController.runtime?.vpn == true
+                ShizukuTetherManager.start(GlobalState.application, vpnRunning, includeUsb)
+            }
+
+            "stopShizukuTether" -> reply(result) {
+                ShizukuTetherManager.stop(GlobalState.application)
+            }
+
+            "syncAutoShareOnVpn" -> {
+                call.argument<Boolean>("autoShareOnVpn")?.let {
+                    ShizukuTetherManager.setAutoShareOnVpn(GlobalState.application, it)
+                }
+                call.argument<Boolean>("includeUsb")?.let {
+                    ShizukuTetherManager.setIncludeUsb(GlobalState.application, it)
+                }
+                result.success(ShizukuTetherManager.getStatus(GlobalState.application))
+            }
+
+            "startAdbPairNotification" -> reply(result) {
+                val discovered = withContext(Dispatchers.IO) {
+                    AdbPairClient.discoverPairingService(GlobalState.application, timeoutMs = 2500L)
+                }
+                val shown = AdbPairInputReceiver.showPairingPromptNotification(
+                    GlobalState.application,
+                    host = discovered?.host,
+                    port = discovered?.port,
+                )
+                mapOf(
+                    "shown" to shown,
+                    "host" to discovered?.host,
+                    "port" to discovered?.port,
+                )
+            }
+
+            "pairAdbManual" -> reply(result) {
+                val code = call.argument<String>("code").orEmpty()
+                val host = call.argument<String>("host")?.takeIf { it.isNotBlank() }
+                val port = call.argument<Number>("port")?.toInt()
+                val pairResult = withContext(Dispatchers.IO) {
+                    if (host != null && port != null && port in 1..65535) {
+                        AdbPairClient.pair(GlobalState.application, host, port, code)
+                    } else {
+                        AdbPairClient.pairWithAutoDiscovery(GlobalState.application, code)
+                    }
+                }
+                mapOf(
+                    "ok" to pairResult.ok,
+                    "message" to pairResult.message,
+                    "host" to pairResult.host,
+                    "port" to pairResult.port,
+                )
+            }
+
+            "openWirelessDebuggingSettings" -> {
+                result.success(AdbPairClient.openWirelessDebuggingSettings(GlobalState.application))
             }
 
             else -> {

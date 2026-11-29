@@ -70,9 +70,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     }
     final editing = _editing;
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
+    final hasWallpaper = ref.watch(
+      wallpaperProvider.select((state) => state.hasWallpaper),
+    );
     final appLocalizations = context.appLocalizations;
     return Scaffold(
-      backgroundColor: DashboardColors.of(context).page,
+      backgroundColor: hasWallpaper
+          ? const Color(0x00000000)
+          : DashboardColors.of(context).page,
       title: editing
           ? appLocalizations.editDashboard
           : appLocalizations.dashboard,

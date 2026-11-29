@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/app_manager.dart';
@@ -69,8 +71,12 @@ class _HomeShell extends ConsumerWidget {
     final floating = ref.watch(
       appSettingProvider.select((state) => state.floatingNavigationBar),
     );
-    return Surface(
-      color: SurfaceLevel.page.colorOf(context.colorScheme),
+    final wallpaper = ref.watch(wallpaperProvider);
+    final hasWallpaper = wallpaper.hasWallpaper;
+    final pageSurface = Surface(
+      color: hasWallpaper
+          ? const Color(0x00000000)
+          : SurfaceLevel.page.colorOf(context.colorScheme),
       child: Column(
         children: [
           Expanded(
@@ -138,6 +144,49 @@ class _HomeShell extends ConsumerWidget {
           ),
         ],
       ),
+    );
+    if (!hasWallpaper) {
+      return pageSurface;
+    }
+    return _WallpaperBackdrop(wallpaper: wallpaper, child: pageSurface);
+  }
+}
+
+class _WallpaperBackdrop extends StatelessWidget {
+  const _WallpaperBackdrop({required this.wallpaper, required this.child});
+
+  final WallpaperState wallpaper;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = wallpaper.path;
+    if (path == null || path.isEmpty) {
+      return child;
+    }
+    final scrimColor = SurfaceLevel.page
+        .colorOf(context.colorScheme)
+        .withValues(alpha: wallpaper.scrimOpacity);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: Image.file(
+            File(path),
+            key: ValueKey(
+              '$path:${wallpaper.revision}:${wallpaper.quality.maxPixels}',
+            ),
+            cacheWidth: wallpaper.quality.maxPixels,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => ColoredBox(
+              color: SurfaceLevel.page.colorOf(context.colorScheme),
+            ),
+          ),
+        ),
+        Positioned.fill(child: ColoredBox(color: scrimColor)),
+        child,
+      ],
     );
   }
 }

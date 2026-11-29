@@ -83,6 +83,18 @@ func StopTun() {
 	core.StopTun()
 }
 
+func StartTetherTun(fd int32, stack, address, dns, options string) bool {
+	return core.StartTetherTun(int(fd), stack, address, dns, options)
+}
+
+func StopTetherTun() {
+	core.StopTetherTun()
+}
+
+func IsTetherTunRunning() bool {
+	return core.IsTetherTunRunning()
+}
+
 func StartListener() {
 	core.StartListener()
 }

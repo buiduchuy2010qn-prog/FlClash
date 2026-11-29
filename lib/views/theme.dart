@@ -6,6 +6,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/providers/wallpaper.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/font_family.dart';
 import 'package:fl_clash/views/theme_preview.dart';
@@ -34,6 +36,8 @@ class ThemeView extends StatelessWidget {
           const _PureBlackItem(),
           const SizedBox(height: infoSectionSpacing),
           const _PrimaryColorItem(),
+          const SizedBox(height: infoSectionSpacing),
+          const _WallpaperSection(),
           const SizedBox(height: infoSectionSpacing),
           const _NavigationBarItem(),
           const SizedBox(height: infoSectionSpacing),
@@ -603,6 +607,146 @@ class _PureBlackItem extends ConsumerWidget {
             .read(themeSettingProvider.notifier)
             .update((state) => state.copyWith(pureBlack: value));
       },
+    );
+  }
+}
+
+class _WallpaperSection extends ConsumerWidget {
+  const _WallpaperSection();
+
+  Future<void> _pickWallpaper(BuildContext context, WidgetRef ref) async {
+    final bytes = await globalState.safeRun(picker.pickWallpaperImage);
+    if (bytes == null) return;
+    await ref.read(wallpaperProvider.notifier).setWallpaperBytes(bytes);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final wallpaper = ref.watch(wallpaperProvider);
+    final percent = '${(wallpaper.scrimOpacity * 100).round()}%';
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: context.listInsets.margin),
+      child: generateSection(
+        title: l.wallpaperSectionTitle,
+        items: [
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.photos),
+            title: Text(l.wallpaperPickImage),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(_pickWallpaper(context, ref)),
+          ),
+          if (wallpaper.hasWallpaper)
+            ListItem(
+              leading: GlyphIcon(AppGlyphs.delete, color: colors.error),
+              title: Text(
+                l.wallpaperClearImage,
+                style: AppTextStyle.body
+                    .of(context)
+                    .copyWith(color: colors.error),
+              ),
+              onTap: () => unawaited(
+                ref.read(wallpaperProvider.notifier).clearWallpaper(),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.wallpaperQualityTitle,
+                  style: AppTextStyle.subheadline.of(context, emphasized: true),
+                ),
+                const SizedBox(height: 10),
+                ConnectedButtonGroup(
+                  children: [
+                    for (final (index, tier, label) in [
+                      (
+                        0,
+                        WallpaperQuality.standard,
+                        l.wallpaperQualityStandard,
+                      ),
+                      (1, WallpaperQuality.uhd2k, l.wallpaperQuality2k),
+                      (2, WallpaperQuality.ultra8k, l.wallpaperQuality8k),
+                    ])
+                      Expanded(
+                        child: ConnectedButton(
+                          selected: wallpaper.quality == tier,
+                          first: index == 0,
+                          last: index == 2,
+                          outer: 12,
+                          inner: 6,
+                          background: colors.surfaceContainerHighest,
+                          semanticLabel: label,
+                          onTap: () => unawaited(
+                            ref
+                                .read(wallpaperProvider.notifier)
+                                .setQuality(tier),
+                          ),
+                          builder: (foreground) => SizedBox(
+                            height: 36,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyle.footnote
+                                      .of(context, emphasized: true)
+                                      .copyWith(color: foreground),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (wallpaper.hasWallpaper) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l.wallpaperScrimTitle,
+                        style: AppTextStyle.subheadline.of(
+                          context,
+                          emphasized: true,
+                        ),
+                      ),
+                      Text(
+                        percent,
+                        style: AppTextStyle.footnote.of(
+                          context,
+                          emphasized: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    min: 0.35,
+                    max: 0.90,
+                    divisions: 11,
+                    value: wallpaper.scrimOpacity,
+                    label: percent,
+                    onChanged: (value) => unawaited(
+                      ref
+                          .read(wallpaperProvider.notifier)
+                          .setScrimOpacity(value),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

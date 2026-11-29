@@ -4723,4 +4723,247 @@ class AppLocalizationsZh extends AppLocalizations {
   String appTrafficConns(Object count) {
     return '$count 个连接';
   }
+
+  @override
+  String get portalAccountTitle => '网页账户中心';
+
+  @override
+  String get portalAccountSubtitle => '登录门户网站以导入订阅、查看流量限额与活跃会话';
+
+  @override
+  String get portalRememberLogin => '记住门户登录信息';
+
+  @override
+  String get portalRememberLoginDesc => '在本地保存网址和凭据以便快速重新同步';
+
+  @override
+  String get portalSignInSync => '登录并同步套餐';
+
+  @override
+  String get portalSigningIn => '正在登录...';
+
+  @override
+  String get portalNoUrlReturned => '账户已同步，但未返回订阅链接';
+
+  @override
+  String get portalQuotaUsed => '已用流量';
+
+  @override
+  String get portalQuotaRemaining => '剩余流量';
+
+  @override
+  String get portalQuotaResetDay => '每月重置';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return '每月 $day 日';
+  }
+
+  @override
+  String get portalCopySubLink => '复制订阅链接';
+
+  @override
+  String get portalSubLinkCopied => '已复制订阅链接到剪贴板';
+
+  @override
+  String get portalRefreshSync => '刷新套餐与设备';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return '活跃会话 ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions => '该门户未返回活跃会话信息';
+
+  @override
+  String get portalQuickActions => '门户快捷入口';
+
+  @override
+  String get portalOpenPlans => '购买 / 续费套餐';
+
+  @override
+  String get portalOpenOrders => '我的订单';
+
+  @override
+  String get portalOpenInvite => '邀请返利';
+
+  @override
+  String get portalOpenTickets => '工单支持';
+
+  @override
+  String get tetherHubTitle => 'Shizuku 热点共享';
+
+  @override
+  String get tetherHubSubtitle => '无需 Root 通过 Wi-Fi 热点共享 VPN + 内置无线 ADB 配对';
+
+  @override
+  String get shizukuStatusTitle => 'Shizuku 服务状态';
+
+  @override
+  String get shizukuStateNotInstalled => '未安装 Shizuku';
+
+  @override
+  String get shizukuStateNotRunning => '已安装 Shizuku，但服务未运行';
+
+  @override
+  String get shizukuStateNoPermission => '需要授予 FlClash Shizuku 权限';
+
+  @override
+  String get shizukuStateReady => '就绪';
+
+  @override
+  String get shizukuStateActive => '正在通过热点共享 VPN';
+
+  @override
+  String get shizukuRequestPermission => '授予 Shizuku 权限';
+
+  @override
+  String get shizukuOpenApp => '打开 Shizuku 应用';
+
+  @override
+  String get adbPairTitle => '无线 ADB 配对（内置）';
+
+  @override
+  String get adbPairSubtitle => '在 Android 11+ 配对一次即可直接在本机启动 Shizuku';
+
+  @override
+  String get adbPairShowNotification => '显示 6 位配对码输入通知';
+
+  @override
+  String get adbPairNotificationShown => '配对通知已显示在状态栏';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return '已发现 $host:$port — 下拉通知栏输入 6 位配对码';
+  }
+
+  @override
+  String get adbPairOpenSettings => '打开无线调试设置';
+
+  @override
+  String get adbPairHostLabel => 'IP / 主机（可选）';
+
+  @override
+  String get adbPairPortLabel => '配对端口（可选）';
+
+  @override
+  String get adbPairCodeLabel => '6 位配对码';
+
+  @override
+  String get adbPairSubmit => '立即配对';
+
+  @override
+  String get adbPairInvalidCode => '请输入有效的 6 位数字配对码';
+
+  @override
+  String get tetherHotspotSection => '透明 Wi-Fi 热点（防漏流）';
+
+  @override
+  String get tetherHotspotToggle => '开启 Shizuku Wi-Fi 热点';
+
+  @override
+  String get tetherHotspotToggleDesc => '通过核心加密隧道转发热点流量；若 VPN 断开则自动停止以防漏流量';
+
+  @override
+  String get tetherVpnRequired => '请先启动 VPN，然后再开启 Shizuku Wi-Fi 热点';
+
+  @override
+  String get tetherAutoShareOnVpn => '连接 VPN 时自动开启热点共享';
+
+  @override
+  String get tetherAutoShareOnVpnDesc => '每次开启 VPN 后自动启动 Shizuku 透明热点';
+
+  @override
+  String get tetherIncludeUsb => '包含 USB 网络共享';
+
+  @override
+  String get tetherIncludeUsbDesc => '同时通过 Shizuku VPN 隧道共享 USB 连接的电脑或设备';
+
+  @override
+  String get tetherFallbackSection => '备用局域网代理与 Root';
+
+  @override
+  String get dailyTrafficRange7d => '7天';
+
+  @override
+  String get dailyTrafficRange14d => '14天';
+
+  @override
+  String get dailyTrafficRange30d => '30天';
+
+  @override
+  String get dailyTrafficPeriodTotal => '周期总计';
+
+  @override
+  String get dailyTrafficDailyAvg => '日均用量';
+
+  @override
+  String get dailyTrafficPeakDay => '峰值日期';
+
+  @override
+  String get dailyTrafficMonthlyForecast => '30 天预测';
+
+  @override
+  String get dailyTrafficChartTitle => '每日流量趋势图';
+
+  @override
+  String get dailyTrafficClearHistory => '清除流量历史';
+
+  @override
+  String get dailyTrafficClearedTip => '已清除每日流量历史记录';
+
+  @override
+  String get dailyTrafficEmptyChart => '该时间段暂无流量记录';
+
+  @override
+  String get wallpaperSectionTitle => '自定义应用壁纸';
+
+  @override
+  String get wallpaperPickImage => '从本地选择壁纸';
+
+  @override
+  String get wallpaperClearImage => '恢复默认背景';
+
+  @override
+  String get wallpaperQualityTitle => '壁纸清晰度档位';
+
+  @override
+  String get wallpaperQualityStandard => '标准 HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => '高细节 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => '超清原画 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => '文字可读遮罩不透明度';
+
+  @override
+  String get quickControlCenter => '快捷控制中心';
+
+  @override
+  String get automationSectionTitle => '自动化与智能默认';
+
+  @override
+  String get autoTestAfterSubUpdate => '更新订阅后自动测速';
+
+  @override
+  String get autoTestAfterSubUpdateDesc => '配置刷新 2 秒后若已连接 VPN 则自动测量延迟';
+
+  @override
+  String get autoSortAfterDelayTest => '测速后自动按最低延迟排序';
+
+  @override
+  String get autoSortAfterDelayTestDesc => '延迟测速完成后自动将节点切换为按延迟升序排列';
+
+  @override
+  String get hideTimeoutProxiesLabel => '隐藏超时节点';
+
+  @override
+  String get hideTimeoutProxiesDesc => '隐藏无响应的节点以保持代理列表整洁';
+
+  @override
+  String get portalDevicesLabel => '在线设备';
 }

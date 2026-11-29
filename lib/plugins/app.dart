@@ -436,6 +436,246 @@ class App extends AppIconSource {
       return false;
     }
   }
+
+  Future<ShizukuTetherStatus> getShizukuTetherStatus() async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'getShizukuTetherStatus',
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<bool> requestShizukuPermission() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'requestShizukuPermission',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> openShizukuApp() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>('openShizukuApp') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<ShizukuTetherActionResult> startShizukuTether({
+    bool? includeUsb,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherActionResult(ok: false, error: 'unsupported');
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'startShizukuTether',
+        {'includeUsb': ?includeUsb},
+      );
+      final ok = raw?['ok'] == true;
+      final statusRaw = raw?['status'];
+      return ShizukuTetherActionResult(
+        ok: ok,
+        error: raw?['error']?.toString() ?? '',
+        message: raw?['message']?.toString() ?? '',
+        status: statusRaw is Map
+            ? ShizukuTetherStatus.fromMap(Map<String, dynamic>.from(statusRaw))
+            : null,
+      );
+    } catch (e) {
+      return ShizukuTetherActionResult(
+        ok: false,
+        error: 'invoke_failed',
+        message: e.toString(),
+      );
+    }
+  }
+
+  Future<ShizukuTetherStatus> stopShizukuTether() async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'stopShizukuTether',
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<ShizukuTetherStatus> syncAutoShareOnVpn({
+    bool? autoShareOnVpn,
+    bool? includeUsb,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'syncAutoShareOnVpn',
+        {'autoShareOnVpn': ?autoShareOnVpn, 'includeUsb': ?includeUsb},
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<AdbPairNotificationResult> startAdbPairNotification() async {
+    if (!Platform.isAndroid) {
+      return const AdbPairNotificationResult(shown: false);
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'startAdbPairNotification',
+      );
+      return AdbPairNotificationResult(
+        shown: raw?['shown'] == true,
+        host: raw?['host']?.toString(),
+        port: (raw?['port'] as num?)?.toInt(),
+      );
+    } catch (_) {
+      return const AdbPairNotificationResult(shown: false);
+    }
+  }
+
+  Future<AdbPairResultData> pairAdbManual({
+    required String code,
+    String? host,
+    int? port,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const AdbPairResultData(ok: false, message: 'Android only');
+    }
+    try {
+      final raw = await methodChannel
+          .invokeMapMethod<String, dynamic>('pairAdbManual', {
+            'code': code,
+            if (host != null && host.isNotEmpty) 'host': host,
+            if (port != null && port > 0) 'port': port,
+          });
+      return AdbPairResultData(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        host: raw?['host']?.toString(),
+        port: (raw?['port'] as num?)?.toInt(),
+      );
+    } catch (e) {
+      return AdbPairResultData(ok: false, message: e.toString());
+    }
+  }
+
+  Future<bool> openWirelessDebuggingSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'openWirelessDebuggingSettings',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
+
+class ShizukuTetherStatus {
+  const ShizukuTetherStatus({
+    required this.state,
+    required this.active,
+    required this.wifiHotspotActive,
+    required this.autoShareOnVpn,
+    required this.includeUsb,
+    required this.lastError,
+    this.shizukuVersion,
+  });
+
+  const ShizukuTetherStatus.unsupported()
+    : state = ShizukuState.notInstalled,
+      active = false,
+      wifiHotspotActive = false,
+      autoShareOnVpn = false,
+      includeUsb = false,
+      lastError = '',
+      shizukuVersion = null;
+
+  factory ShizukuTetherStatus.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const ShizukuTetherStatus.unsupported();
+    final state = switch (raw['state']?.toString()) {
+      'not_running' => ShizukuState.notRunning,
+      'no_permission' => ShizukuState.noPermission,
+      'ready' => ShizukuState.ready,
+      'active' => ShizukuState.active,
+      _ => ShizukuState.notInstalled,
+    };
+    return ShizukuTetherStatus(
+      state: state,
+      active: raw['active'] == true,
+      wifiHotspotActive: raw['wifiHotspotActive'] == true,
+      autoShareOnVpn: raw['autoShareOnVpn'] == true,
+      includeUsb: raw['includeUsb'] == true,
+      lastError: raw['lastError']?.toString() ?? '',
+      shizukuVersion: (raw['shizukuVersion'] as num?)?.toInt(),
+    );
+  }
+
+  final ShizukuState state;
+  final bool active;
+  final bool wifiHotspotActive;
+  final bool autoShareOnVpn;
+  final bool includeUsb;
+  final String lastError;
+  final int? shizukuVersion;
+}
+
+class ShizukuTetherActionResult {
+  const ShizukuTetherActionResult({
+    required this.ok,
+    this.error = '',
+    this.message = '',
+    this.status,
+  });
+
+  final bool ok;
+  final String error;
+  final String message;
+  final ShizukuTetherStatus? status;
+}
+
+class AdbPairNotificationResult {
+  const AdbPairNotificationResult({required this.shown, this.host, this.port});
+
+  final bool shown;
+  final String? host;
+  final int? port;
+}
+
+class AdbPairResultData {
+  const AdbPairResultData({
+    required this.ok,
+    required this.message,
+    this.host,
+    this.port,
+  });
+
+  final bool ok;
+  final String message;
+  final String? host;
+  final int? port;
 }
 
 List<Package> _parsePackages(String raw) {

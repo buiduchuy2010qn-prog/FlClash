@@ -83,13 +83,31 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
     final items = [
       generateSection(
-        title: context.appLocalizations.smartHubTitle,
+        title: context.appLocalizations.quickControlCenter,
         items: [
           ListItem.open(
             leading: const GlyphIcon(AppGlyphs.sparkle),
             title: Text(context.appLocalizations.smartHubTitle),
             subtitle: Text(context.appLocalizations.smartHubSubtitle),
             widget: const SmartHubSheet(),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.account),
+            title: Text(context.appLocalizations.portalAccountTitle),
+            subtitle: Text(context.appLocalizations.portalAccountSubtitle),
+            widget: const PortalAccountSheet(),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.wifi),
+            title: Text(context.appLocalizations.tetherHubTitle),
+            subtitle: Text(context.appLocalizations.tetherHubSubtitle),
+            widget: const TetherHubSheet(),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.dataUsage),
+            title: Text(context.appLocalizations.dailyTraffic),
+            subtitle: Text(context.appLocalizations.dailyTrafficDesc),
+            widget: const DailyTrafficSheet(),
           ),
         ],
       ),

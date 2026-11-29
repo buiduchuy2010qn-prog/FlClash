@@ -1,17 +1,17 @@
 {
   "minVersionCode": 0,
-  "latestVersion": "0.9.32",
+  "latestVersion": "0.9.33",
   "downloadUrl": "",
   "message": "",
   "android": {
     "minVersionCode": 0,
-    "latestVersion": "0.9.32",
+    "latestVersion": "0.9.33",
     "downloadUrl": "",
     "message": ""
   },
   "windows": {
     "minVersionCode": 0,
-    "latestVersion": "0.9.32",
+    "latestVersion": "0.9.33",
     "downloadUrl": "",
     "message": ""
   }

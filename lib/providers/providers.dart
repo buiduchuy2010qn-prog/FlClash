@@ -13,3 +13,4 @@ export 'smart_proxy.dart';
 export 'state.dart';
 export 'subscription_insights.dart';
 export 'version_gate.dart';
+export 'wallpaper.dart';

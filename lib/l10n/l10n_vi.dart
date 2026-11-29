@@ -5032,4 +5032,263 @@ class AppLocalizationsVi extends AppLocalizations {
   String appTrafficConns(Object count) {
     return '$count luồng';
   }
+
+  @override
+  String get portalAccountTitle => 'Trung tâm tài khoản Web';
+
+  @override
+  String get portalAccountSubtitle =>
+      'Đăng nhập cổng web để nhập gói, xem hạn mức & phiên đang chạy';
+
+  @override
+  String get portalRememberLogin => 'Nhớ thông tin đăng nhập web';
+
+  @override
+  String get portalRememberLoginDesc =>
+      'Lưu địa chỉ web và tài khoản trên máy để đồng bộ lại nhanh';
+
+  @override
+  String get portalSignInSync => 'Đăng nhập & Đồng bộ gói';
+
+  @override
+  String get portalSigningIn => 'Đang đăng nhập...';
+
+  @override
+  String get portalNoUrlReturned =>
+      'Đã đăng nhập, nhưng cổng web không trả về link gói';
+
+  @override
+  String get portalQuotaUsed => 'Đã dùng';
+
+  @override
+  String get portalQuotaRemaining => 'Còn lại';
+
+  @override
+  String get portalQuotaResetDay => 'Đặt lại gói';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return 'Ngày $day';
+  }
+
+  @override
+  String get portalCopySubLink => 'Sao chép link gói cước';
+
+  @override
+  String get portalSubLinkCopied => 'Đã chép link gói cước vào bộ nhớ tạm';
+
+  @override
+  String get portalRefreshSync => 'Làm mới gói & thiết bị';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'Phiên đăng nhập ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions =>
+      'Cổng web chưa trả về danh sách phiên đăng nhập';
+
+  @override
+  String get portalQuickActions => 'Truy cập nhanh cổng web';
+
+  @override
+  String get portalOpenPlans => 'Mua / Gia hạn gói';
+
+  @override
+  String get portalOpenOrders => 'Đơn hàng';
+
+  @override
+  String get portalOpenInvite => 'Giới thiệu';
+
+  @override
+  String get portalOpenTickets => 'Hỗ trợ';
+
+  @override
+  String get tetherHubTitle => 'Phát Wi-Fi qua Shizuku';
+
+  @override
+  String get tetherHubSubtitle =>
+      'Chia sẻ mạng VPN qua điểm phát Wi-Fi không cần Root + ghép nối ADB';
+
+  @override
+  String get shizukuStatusTitle => 'Dịch vụ Shizuku';
+
+  @override
+  String get shizukuStateNotInstalled => 'Chưa cài Shizuku';
+
+  @override
+  String get shizukuStateNotRunning => 'Đã cài Shizuku nhưng chưa chạy';
+
+  @override
+  String get shizukuStateNoPermission => 'Cần cấp quyền Shizuku cho FlClash';
+
+  @override
+  String get shizukuStateReady => 'Sẵn sàng';
+
+  @override
+  String get shizukuStateActive => 'Đang phát Wi-Fi VPN';
+
+  @override
+  String get shizukuRequestPermission => 'Cấp quyền Shizuku';
+
+  @override
+  String get shizukuOpenApp => 'Mở ứng dụng Shizuku';
+
+  @override
+  String get adbPairTitle => 'Ghép nối gỡ lỗi không dây (ADB)';
+
+  @override
+  String get adbPairSubtitle =>
+      'Ghép nối 1 lần trên Android 11+ để tự kích hoạt Shizuku ngay trên máy';
+
+  @override
+  String get adbPairShowNotification => 'Hiện thông báo nhập mã 6 số';
+
+  @override
+  String get adbPairNotificationShown =>
+      'Đã hiện thông báo nhập mã trên thanh trạng thái';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Đã tìm thấy $host:$port — kéo thanh thông báo để nhập mã 6 số';
+  }
+
+  @override
+  String get adbPairOpenSettings => 'Mở Cài đặt Gỡ lỗi không dây';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (tùy chọn)';
+
+  @override
+  String get adbPairPortLabel => 'Cổng ghép nối (tùy chọn)';
+
+  @override
+  String get adbPairCodeLabel => 'Mã ghép nối 6 số';
+
+  @override
+  String get adbPairSubmit => 'Ghép nối ngay';
+
+  @override
+  String get adbPairInvalidCode => 'Vui lòng nhập đủ 6 chữ số mã ghép nối';
+
+  @override
+  String get tetherHotspotSection => 'Phát Wi-Fi trong suốt (Chống rò IP)';
+
+  @override
+  String get tetherHotspotToggle => 'Bật phát Wi-Fi VPN qua Shizuku';
+
+  @override
+  String get tetherHotspotToggleDesc =>
+      'Chuyển toàn bộ lưu lượng điểm phát qua lõi VPN; tự tắt ngay nếu VPN rớt để không lộ 4G';
+
+  @override
+  String get tetherVpnRequired =>
+      'Hãy bật kết nối VPN trước khi phát Wi-Fi qua Shizuku';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Tự phát Wi-Fi khi bật VPN';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Tự động kích hoạt phát Wi-Fi Shizuku ngay sau khi bật VPN';
+
+  @override
+  String get tetherIncludeUsb => 'Chia sẻ kèm USB Tethering';
+
+  @override
+  String get tetherIncludeUsbDesc =>
+      'Chia sẻ thêm mạng VPN qua dây USB cho máy tính hoặc thiết bị khác';
+
+  @override
+  String get tetherFallbackSection => 'Dự phòng LAN Proxy & Root';
+
+  @override
+  String get dailyTrafficRange7d => '7 ngày';
+
+  @override
+  String get dailyTrafficRange14d => '14 ngày';
+
+  @override
+  String get dailyTrafficRange30d => '30 ngày';
+
+  @override
+  String get dailyTrafficPeriodTotal => 'Tổng chu kỳ';
+
+  @override
+  String get dailyTrafficDailyAvg => 'Trung bình / ngày';
+
+  @override
+  String get dailyTrafficPeakDay => 'Ngày cao điểm';
+
+  @override
+  String get dailyTrafficMonthlyForecast => 'Dự báo 30 ngày';
+
+  @override
+  String get dailyTrafficChartTitle => 'Biểu đồ dung lượng theo ngày';
+
+  @override
+  String get dailyTrafficClearHistory => 'Xóa lịch sử lưu lượng';
+
+  @override
+  String get dailyTrafficClearedTip => 'Đã xóa lịch sử dung lượng hàng ngày';
+
+  @override
+  String get dailyTrafficEmptyChart =>
+      'Chưa có dữ liệu dung lượng trong khoảng ngày này';
+
+  @override
+  String get wallpaperSectionTitle => 'Ảnh nền ứng dụng tùy chỉnh';
+
+  @override
+  String get wallpaperPickImage => 'Chọn ảnh nền từ máy';
+
+  @override
+  String get wallpaperClearImage => 'Gỡ ảnh nền về mặc định';
+
+  @override
+  String get wallpaperQualityTitle => 'Độ nét ảnh nền';
+
+  @override
+  String get wallpaperQualityStandard => 'Tiêu chuẩn HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => 'Siêu nét 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => 'Siêu nét 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => 'Độ mờ nền đọc chữ';
+
+  @override
+  String get quickControlCenter => 'Trung tâm điều khiển nhanh';
+
+  @override
+  String get automationSectionTitle => 'Tự động hóa & Mặc định thông minh';
+
+  @override
+  String get autoTestAfterSubUpdate =>
+      'Tự đo ping máy chủ sau khi cập nhật gói';
+
+  @override
+  String get autoTestAfterSubUpdateDesc =>
+      'Chờ 2 giây sau khi làm mới gói rồi tự đo độ trễ toàn bộ máy chủ nếu đang bật VPN';
+
+  @override
+  String get autoSortAfterDelayTest => 'Tự sắp xếp theo ping nhanh nhất';
+
+  @override
+  String get autoSortAfterDelayTestDesc =>
+      'Tự động xếp máy chủ ping thấp lên đầu sau mỗi lần đo độ trễ';
+
+  @override
+  String get hideTimeoutProxiesLabel => 'Ẩn máy chủ quá thời gian (Timeout)';
+
+  @override
+  String get hideTimeoutProxiesDesc =>
+      'Ẩn các máy chủ không phản hồi để danh sách gọn gàng hơn';
+
+  @override
+  String get portalDevicesLabel => 'Thiết bị';
 }

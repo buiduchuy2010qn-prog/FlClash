@@ -744,6 +744,13 @@ class HotspotShareSection extends ConsumerWidget {
     return generateSection(
       title: l.hotspotSectionTitle,
       items: [
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.wifi),
+          title: Text(l.tetherHubTitle),
+          subtitle: Text(l.tetherHubSubtitle),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => unawaited(showTetherHubSheet(context)),
+        ),
         ListItem.toggle(
           title: Text(l.hotspotLanProxy),
           subtitle: Text(l.hotspotLanProxyDesc),

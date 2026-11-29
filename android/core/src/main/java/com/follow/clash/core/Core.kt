@@ -97,6 +97,18 @@ object Core {
 
     fun stopTun() = Mobile.stopTun()
 
+    fun startTetherTun(
+        fd: Int,
+        stack: String,
+        address: String,
+        dns: String,
+        options: String,
+    ): Boolean = Mobile.startTetherTun(fd, stack, address, dns, options)
+
+    fun stopTetherTun() = Mobile.stopTetherTun()
+
+    fun isTetherTunRunning(): Boolean = Mobile.isTetherTunRunning()
+
     fun startListener() = Mobile.startListener()
 
     fun stopListener() = Mobile.stopListener()
