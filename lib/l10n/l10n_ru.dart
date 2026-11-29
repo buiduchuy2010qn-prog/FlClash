@@ -5034,4 +5034,262 @@ class AppLocalizationsRu extends AppLocalizations {
   String appTrafficConns(Object count) {
     return 'Потоков: $count';
   }
+
+  @override
+  String get portalAccountTitle => 'Web Account Center';
+
+  @override
+  String get portalAccountSubtitle =>
+      'Sign in to import plan, quota & active sessions';
+
+  @override
+  String get portalRememberLogin => 'Remember portal login';
+
+  @override
+  String get portalRememberLoginDesc =>
+      'Save website URL and credentials locally for quick re-sync';
+
+  @override
+  String get portalSignInSync => 'Sign In & Sync Plan';
+
+  @override
+  String get portalSigningIn => 'Signing in...';
+
+  @override
+  String get portalNoUrlReturned =>
+      'Account synced, but no subscription URL was returned';
+
+  @override
+  String get portalQuotaUsed => 'Data Used';
+
+  @override
+  String get portalQuotaRemaining => 'Remaining Data';
+
+  @override
+  String get portalQuotaResetDay => 'Monthly Reset';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return 'Day $day';
+  }
+
+  @override
+  String get portalCopySubLink => 'Copy Subscription Link';
+
+  @override
+  String get portalSubLinkCopied => 'Copied subscription link to clipboard';
+
+  @override
+  String get portalRefreshSync => 'Refresh Plan & Devices';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'Active Sessions ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions =>
+      'No active session telemetry reported by this portal';
+
+  @override
+  String get portalQuickActions => 'Portal Shortcuts';
+
+  @override
+  String get portalOpenPlans => 'Buy / Renew Plan';
+
+  @override
+  String get portalOpenOrders => 'Orders';
+
+  @override
+  String get portalOpenInvite => 'Referrals';
+
+  @override
+  String get portalOpenTickets => 'Support Tickets';
+
+  @override
+  String get tetherHubTitle => 'Shizuku Wi-Fi Hotspot';
+
+  @override
+  String get tetherHubSubtitle =>
+      'Share VPN tunnel via Wi-Fi hotspot without root + Wireless ADB pair';
+
+  @override
+  String get shizukuStatusTitle => 'Shizuku Engine';
+
+  @override
+  String get shizukuStateNotInstalled => 'Shizuku not installed';
+
+  @override
+  String get shizukuStateNotRunning => 'Shizuku installed, service stopped';
+
+  @override
+  String get shizukuStateNoPermission => 'Permission required for FlClash';
+
+  @override
+  String get shizukuStateReady => 'Ready';
+
+  @override
+  String get shizukuStateActive => 'Hotspot sharing active';
+
+  @override
+  String get shizukuRequestPermission => 'Grant Shizuku Permission';
+
+  @override
+  String get shizukuOpenApp => 'Open Shizuku';
+
+  @override
+  String get adbPairTitle => 'Wireless ADB Pairing (Built-in)';
+
+  @override
+  String get adbPairSubtitle =>
+      'Pair once on Android 11+ to start Shizuku directly from your phone';
+
+  @override
+  String get adbPairShowNotification => 'Show Pairing Input Notification';
+
+  @override
+  String get adbPairNotificationShown =>
+      'Pairing notification ready in notification shade';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Detected $host:$port — pull down notification to enter 6-digit code';
+  }
+
+  @override
+  String get adbPairOpenSettings => 'Open Wireless Debugging Settings';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (optional)';
+
+  @override
+  String get adbPairPortLabel => 'Pairing Port (optional)';
+
+  @override
+  String get adbPairCodeLabel => '6-digit Pairing Code';
+
+  @override
+  String get adbPairSubmit => 'Pair Now';
+
+  @override
+  String get adbPairInvalidCode => 'Enter a valid 6-digit pairing code';
+
+  @override
+  String get tetherHotspotSection => 'Transparent Wi-Fi Hotspot (Zero-Leak)';
+
+  @override
+  String get tetherHotspotToggle => 'Start Shizuku Wi-Fi Hotspot';
+
+  @override
+  String get tetherHotspotToggleDesc =>
+      'Route hotspot & tethered clients through encrypted core tunnel; auto-stops if VPN drops';
+
+  @override
+  String get tetherVpnRequired =>
+      'Start VPN first before turning on Shizuku Wi-Fi Hotspot';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Auto-share Hotspot when VPN connects';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Automatically start Shizuku transparent hotspot whenever VPN starts';
+
+  @override
+  String get tetherIncludeUsb => 'Include USB Tethering';
+
+  @override
+  String get tetherIncludeUsbDesc =>
+      'Also bridge USB-tethered PC or devices through the Shizuku VPN tunnel';
+
+  @override
+  String get tetherFallbackSection => 'Fallback LAN Proxy & Root';
+
+  @override
+  String get dailyTrafficRange7d => '7D';
+
+  @override
+  String get dailyTrafficRange14d => '14D';
+
+  @override
+  String get dailyTrafficRange30d => '30D';
+
+  @override
+  String get dailyTrafficPeriodTotal => 'Period Total';
+
+  @override
+  String get dailyTrafficDailyAvg => 'Daily Average';
+
+  @override
+  String get dailyTrafficPeakDay => 'Peak Day';
+
+  @override
+  String get dailyTrafficMonthlyForecast => '30-Day Forecast';
+
+  @override
+  String get dailyTrafficChartTitle => 'Daily Usage History';
+
+  @override
+  String get dailyTrafficClearHistory => 'Clear Traffic History';
+
+  @override
+  String get dailyTrafficClearedTip => 'Cleared daily traffic history';
+
+  @override
+  String get dailyTrafficEmptyChart => 'No usage recorded for this window yet';
+
+  @override
+  String get wallpaperSectionTitle => 'Custom App Wallpaper';
+
+  @override
+  String get wallpaperPickImage => 'Choose Wallpaper Image';
+
+  @override
+  String get wallpaperClearImage => 'Reset Default Background';
+
+  @override
+  String get wallpaperQualityTitle => 'Image Clarity Tier';
+
+  @override
+  String get wallpaperQualityStandard => 'Standard HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => 'High Detail 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => 'Ultra Original 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => 'Readability Overlay';
+
+  @override
+  String get quickControlCenter => 'Control Center';
+
+  @override
+  String get automationSectionTitle => 'Automation & Smart Defaults';
+
+  @override
+  String get autoTestAfterSubUpdate =>
+      'Auto ping servers after subscription update';
+
+  @override
+  String get autoTestAfterSubUpdateDesc =>
+      'Wait 2s after profile refresh then measure latencies automatically when connected';
+
+  @override
+  String get autoSortAfterDelayTest => 'Auto sort servers by fastest delay';
+
+  @override
+  String get autoSortAfterDelayTestDesc =>
+      'Switch node ordering to lowest delay automatically whenever ping tests complete';
+
+  @override
+  String get hideTimeoutProxiesLabel => 'Hide timed-out servers';
+
+  @override
+  String get hideTimeoutProxiesDesc =>
+      'Keep proxy list clean by hiding unreachable nodes';
+
+  @override
+  String get portalDevicesLabel => 'Devices';
 }

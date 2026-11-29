@@ -919,10 +919,28 @@ class PortalSubscribeSnapshot {
   const PortalSubscribeSnapshot({
     required this.deviceMeta,
     this.subscriptionInfo,
+    this.subscribeUrl,
+    this.email,
   });
 
   final SubscriptionDeviceMeta deviceMeta;
   final SubscriptionInfo? subscriptionInfo;
+  final String? subscribeUrl;
+  final String? email;
+}
+
+class PortalActiveSession {
+  const PortalActiveSession({
+    required this.id,
+    required this.ip,
+    required this.ua,
+    this.loginAt,
+  });
+
+  final String id;
+  final String ip;
+  final String ua;
+  final DateTime? loginAt;
 }
 
 int? _parseNonNegInt(Object? raw) {
@@ -1041,10 +1059,19 @@ PortalSubscribeSnapshot? parsePortalSubscribeResponse(
         )
       : null;
 
+  final rawSubscribeUrl = data['subscribe_url']?.toString().trim();
+  final subscribeUrl = (rawSubscribeUrl != null && rawSubscribeUrl.isNotEmpty)
+      ? rawSubscribeUrl
+      : null;
+  final rawEmail = data['email']?.toString().trim();
+  final email = (rawEmail != null && rawEmail.isNotEmpty) ? rawEmail : null;
+
   if (onlineDevices == null &&
       deviceLimit == null &&
       planName == null &&
-      subInfo == null) {
+      subInfo == null &&
+      subscribeUrl == null &&
+      email == null) {
     return null;
   }
 
@@ -1059,5 +1086,71 @@ PortalSubscribeSnapshot? parsePortalSubscribeResponse(
       updatedAt: now ?? DateTime.now(),
     ),
     subscriptionInfo: subInfo,
+    subscribeUrl: subscribeUrl,
+    email: email,
   );
+}
+
+DateTime? _parseSessionTime(Object? raw) {
+  if (raw == null) return null;
+  if (raw is num) {
+    final secs = raw.toInt();
+    if (secs <= 0) return null;
+    final millis = secs > 1000000000000 ? secs : secs * 1000;
+    return DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+  final text = raw.toString().trim();
+  if (text.isEmpty) return null;
+  final numVal = num.tryParse(text);
+  if (numVal != null) {
+    final secs = numVal.toInt();
+    if (secs <= 0) return null;
+    final millis = secs > 1000000000000 ? secs : secs * 1000;
+    return DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+  return DateTime.tryParse(text);
+}
+
+List<PortalActiveSession> parsePortalActiveSessionsResponse(dynamic payload) {
+  final root = payload is Map<String, dynamic>
+      ? payload['data'] ?? payload
+      : payload;
+  final sessions = <PortalActiveSession>[];
+
+  void addEntry(String fallbackId, Map<dynamic, dynamic> raw) {
+    final ip = (raw['ip'] ?? raw['address'] ?? '').toString().trim();
+    final ua = (raw['ua'] ?? raw['user_agent'] ?? '').toString().trim();
+    final id = (raw['id'] ?? fallbackId).toString().trim();
+    final loginAt = _parseSessionTime(raw['login_at'] ?? raw['updated_at']);
+    if (ip.isEmpty && ua.isEmpty && id.isEmpty) return;
+    sessions.add(
+      PortalActiveSession(
+        id: id.isEmpty ? fallbackId : id,
+        ip: ip.isEmpty ? '-' : ip,
+        ua: ua.isEmpty ? '-' : ua,
+        loginAt: loginAt,
+      ),
+    );
+  }
+
+  if (root is Map) {
+    for (final entry in root.entries) {
+      if (entry.value is Map) {
+        addEntry(entry.key.toString(), entry.value as Map<dynamic, dynamic>);
+      }
+    }
+  } else if (root is List) {
+    for (var i = 0; i < root.length; i++) {
+      final item = root[i];
+      if (item is Map) {
+        addEntry('${i + 1}', item);
+      }
+    }
+  }
+  sessions.sort((a, b) {
+    final ta = a.loginAt?.millisecondsSinceEpoch ?? 0;
+    final tb = b.loginAt?.millisecondsSinceEpoch ?? 0;
+    return tb.compareTo(ta);
+  });
+  return sessions;
 }

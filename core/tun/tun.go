@@ -30,6 +30,14 @@ type startOptions struct {
 // tun features whose validation runs before tunNew, so New cannot fail
 // before taking ownership of dupFd.
 func Start(fd int, stack, address, dns, rawOptions string) *sing_tun.Listener {
+	return StartNamed(fd, "FlClash", stack, address, dns, rawOptions)
+}
+
+// StartNamed takes ownership of fd on behalf of a named sing_tun listener.
+func StartNamed(fd int, device, stack, address, dns, rawOptions string) *sing_tun.Listener {
+	if device == "" {
+		device = "FlClash"
+	}
 	var settings startOptions
 	if err := json.Unmarshal([]byte(rawOptions), &settings); err != nil {
 		log.Errorln("TUN: %v", err)
@@ -85,7 +93,7 @@ func Start(fd int, stack, address, dns, rawOptions string) *sing_tun.Listener {
 
 	options := LC.Tun{
 		Enable:               true,
-		Device:               "FlClash",
+		Device:               device,
 		Stack:                tunStack,
 		DNSHijack:            dnsHijack,
 		AutoRoute:            false,

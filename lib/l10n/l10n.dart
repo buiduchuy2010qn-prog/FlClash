@@ -8767,6 +8767,480 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} conn'**
   String appTrafficConns(Object count);
+
+  /// No description provided for @portalAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Web Account Center'**
+  String get portalAccountTitle;
+
+  /// No description provided for @portalAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to import plan, quota & active sessions'**
+  String get portalAccountSubtitle;
+
+  /// No description provided for @portalRememberLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember portal login'**
+  String get portalRememberLogin;
+
+  /// No description provided for @portalRememberLoginDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Save website URL and credentials locally for quick re-sync'**
+  String get portalRememberLoginDesc;
+
+  /// No description provided for @portalSignInSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In & Sync Plan'**
+  String get portalSignInSync;
+
+  /// No description provided for @portalSigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in...'**
+  String get portalSigningIn;
+
+  /// No description provided for @portalNoUrlReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Account synced, but no subscription URL was returned'**
+  String get portalNoUrlReturned;
+
+  /// No description provided for @portalQuotaUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Used'**
+  String get portalQuotaUsed;
+
+  /// No description provided for @portalQuotaRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining Data'**
+  String get portalQuotaRemaining;
+
+  /// No description provided for @portalQuotaResetDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Reset'**
+  String get portalQuotaResetDay;
+
+  /// No description provided for @portalResetDayValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day}'**
+  String portalResetDayValue(Object day);
+
+  /// No description provided for @portalCopySubLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Subscription Link'**
+  String get portalCopySubLink;
+
+  /// No description provided for @portalSubLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied subscription link to clipboard'**
+  String get portalSubLinkCopied;
+
+  /// No description provided for @portalRefreshSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Plan & Devices'**
+  String get portalRefreshSync;
+
+  /// No description provided for @portalActiveSessionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions ({count})'**
+  String portalActiveSessionsTitle(Object count);
+
+  /// No description provided for @portalNoActiveSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No active session telemetry reported by this portal'**
+  String get portalNoActiveSessions;
+
+  /// No description provided for @portalQuickActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Shortcuts'**
+  String get portalQuickActions;
+
+  /// No description provided for @portalOpenPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy / Renew Plan'**
+  String get portalOpenPlans;
+
+  /// No description provided for @portalOpenOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get portalOpenOrders;
+
+  /// No description provided for @portalOpenInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Referrals'**
+  String get portalOpenInvite;
+
+  /// No description provided for @portalOpenTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Tickets'**
+  String get portalOpenTickets;
+
+  /// No description provided for @tetherHubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku Wi-Fi Hotspot'**
+  String get tetherHubTitle;
+
+  /// No description provided for @tetherHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share VPN tunnel via Wi-Fi hotspot without root + Wireless ADB pair'**
+  String get tetherHubSubtitle;
+
+  /// No description provided for @shizukuStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku Engine'**
+  String get shizukuStatusTitle;
+
+  /// No description provided for @shizukuStateNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku not installed'**
+  String get shizukuStateNotInstalled;
+
+  /// No description provided for @shizukuStateNotRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku installed, service stopped'**
+  String get shizukuStateNotRunning;
+
+  /// No description provided for @shizukuStateNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission required for FlClash'**
+  String get shizukuStateNoPermission;
+
+  /// No description provided for @shizukuStateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get shizukuStateReady;
+
+  /// No description provided for @shizukuStateActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot sharing active'**
+  String get shizukuStateActive;
+
+  /// No description provided for @shizukuRequestPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant Shizuku Permission'**
+  String get shizukuRequestPermission;
+
+  /// No description provided for @shizukuOpenApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Shizuku'**
+  String get shizukuOpenApp;
+
+  /// No description provided for @adbPairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless ADB Pairing (Built-in)'**
+  String get adbPairTitle;
+
+  /// No description provided for @adbPairSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair once on Android 11+ to start Shizuku directly from your phone'**
+  String get adbPairSubtitle;
+
+  /// No description provided for @adbPairShowNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Pairing Input Notification'**
+  String get adbPairShowNotification;
+
+  /// No description provided for @adbPairNotificationShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing notification ready in notification shade'**
+  String get adbPairNotificationShown;
+
+  /// No description provided for @adbPairNotificationDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {host}:{port} — pull down notification to enter 6-digit code'**
+  String adbPairNotificationDetected(Object host, Object port);
+
+  /// No description provided for @adbPairOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Wireless Debugging Settings'**
+  String get adbPairOpenSettings;
+
+  /// No description provided for @adbPairHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IP / Host (optional)'**
+  String get adbPairHostLabel;
+
+  /// No description provided for @adbPairPortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing Port (optional)'**
+  String get adbPairPortLabel;
+
+  /// No description provided for @adbPairCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit Pairing Code'**
+  String get adbPairCodeLabel;
+
+  /// No description provided for @adbPairSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Now'**
+  String get adbPairSubmit;
+
+  /// No description provided for @adbPairInvalidCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid 6-digit pairing code'**
+  String get adbPairInvalidCode;
+
+  /// No description provided for @tetherHotspotSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Wi-Fi Hotspot (Zero-Leak)'**
+  String get tetherHotspotSection;
+
+  /// No description provided for @tetherHotspotToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Shizuku Wi-Fi Hotspot'**
+  String get tetherHotspotToggle;
+
+  /// No description provided for @tetherHotspotToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Route hotspot & tethered clients through encrypted core tunnel; auto-stops if VPN drops'**
+  String get tetherHotspotToggleDesc;
+
+  /// No description provided for @tetherVpnRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN first before turning on Shizuku Wi-Fi Hotspot'**
+  String get tetherVpnRequired;
+
+  /// No description provided for @tetherAutoShareOnVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-share Hotspot when VPN connects'**
+  String get tetherAutoShareOnVpn;
+
+  /// No description provided for @tetherAutoShareOnVpnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically start Shizuku transparent hotspot whenever VPN starts'**
+  String get tetherAutoShareOnVpnDesc;
+
+  /// No description provided for @tetherIncludeUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'Include USB Tethering'**
+  String get tetherIncludeUsb;
+
+  /// No description provided for @tetherIncludeUsbDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Also bridge USB-tethered PC or devices through the Shizuku VPN tunnel'**
+  String get tetherIncludeUsbDesc;
+
+  /// No description provided for @tetherFallbackSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback LAN Proxy & Root'**
+  String get tetherFallbackSection;
+
+  /// No description provided for @dailyTrafficRange7d.
+  ///
+  /// In en, this message translates to:
+  /// **'7D'**
+  String get dailyTrafficRange7d;
+
+  /// No description provided for @dailyTrafficRange14d.
+  ///
+  /// In en, this message translates to:
+  /// **'14D'**
+  String get dailyTrafficRange14d;
+
+  /// No description provided for @dailyTrafficRange30d.
+  ///
+  /// In en, this message translates to:
+  /// **'30D'**
+  String get dailyTrafficRange30d;
+
+  /// No description provided for @dailyTrafficPeriodTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Period Total'**
+  String get dailyTrafficPeriodTotal;
+
+  /// No description provided for @dailyTrafficDailyAvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Average'**
+  String get dailyTrafficDailyAvg;
+
+  /// No description provided for @dailyTrafficPeakDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak Day'**
+  String get dailyTrafficPeakDay;
+
+  /// No description provided for @dailyTrafficMonthlyForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'30-Day Forecast'**
+  String get dailyTrafficMonthlyForecast;
+
+  /// No description provided for @dailyTrafficChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Usage History'**
+  String get dailyTrafficChartTitle;
+
+  /// No description provided for @dailyTrafficClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Traffic History'**
+  String get dailyTrafficClearHistory;
+
+  /// No description provided for @dailyTrafficClearedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared daily traffic history'**
+  String get dailyTrafficClearedTip;
+
+  /// No description provided for @dailyTrafficEmptyChart.
+  ///
+  /// In en, this message translates to:
+  /// **'No usage recorded for this window yet'**
+  String get dailyTrafficEmptyChart;
+
+  /// No description provided for @wallpaperSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom App Wallpaper'**
+  String get wallpaperSectionTitle;
+
+  /// No description provided for @wallpaperPickImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Wallpaper Image'**
+  String get wallpaperPickImage;
+
+  /// No description provided for @wallpaperClearImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Default Background'**
+  String get wallpaperClearImage;
+
+  /// No description provided for @wallpaperQualityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Clarity Tier'**
+  String get wallpaperQualityTitle;
+
+  /// No description provided for @wallpaperQualityStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard HD (1440p)'**
+  String get wallpaperQualityStandard;
+
+  /// No description provided for @wallpaperQuality2k.
+  ///
+  /// In en, this message translates to:
+  /// **'High Detail 2K (2880p)'**
+  String get wallpaperQuality2k;
+
+  /// No description provided for @wallpaperQuality8k.
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra Original 8K (7680p)'**
+  String get wallpaperQuality8k;
+
+  /// No description provided for @wallpaperScrimTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Readability Overlay'**
+  String get wallpaperScrimTitle;
+
+  /// No description provided for @quickControlCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Control Center'**
+  String get quickControlCenter;
+
+  /// No description provided for @automationSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation & Smart Defaults'**
+  String get automationSectionTitle;
+
+  /// No description provided for @autoTestAfterSubUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto ping servers after subscription update'**
+  String get autoTestAfterSubUpdate;
+
+  /// No description provided for @autoTestAfterSubUpdateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait 2s after profile refresh then measure latencies automatically when connected'**
+  String get autoTestAfterSubUpdateDesc;
+
+  /// No description provided for @autoSortAfterDelayTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto sort servers by fastest delay'**
+  String get autoSortAfterDelayTest;
+
+  /// No description provided for @autoSortAfterDelayTestDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch node ordering to lowest delay automatically whenever ping tests complete'**
+  String get autoSortAfterDelayTestDesc;
+
+  /// No description provided for @hideTimeoutProxiesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide timed-out servers'**
+  String get hideTimeoutProxiesLabel;
+
+  /// No description provided for @hideTimeoutProxiesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep proxy list clean by hiding unreachable nodes'**
+  String get hideTimeoutProxiesDesc;
+
+  /// No description provided for @portalDevicesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get portalDevicesLabel;
 }
 
 class _AppLocalizationsDelegate

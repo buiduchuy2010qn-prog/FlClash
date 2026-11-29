@@ -77,6 +77,17 @@ class Preferences {
   static const _speedBoostPresetKey = 'speed_boost_preset_v1';
   static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
   static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
+  static const _portalRememberLoginKey = 'portal_remember_login_v1';
+  static const _portalSavedOriginKey = 'portal_saved_origin_v1';
+  static const _portalSavedEmailKey = 'portal_saved_email_v1';
+  static const _portalSavedPasswordKey = 'portal_saved_password_v1';
+  static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
+  static const _tetherIncludeUsbKey = 'tether_include_usb_v1';
+  static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
+  static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
+  static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
+  static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
+  static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
   String? _cachedDeviceHwid;
 
@@ -198,6 +209,76 @@ class Preferences {
 
   Future<void> setTrustedSecurityProfiles(String? value) =>
       _setString(_trustedSecurityProfilesKey, value);
+
+  Future<double> _getDouble(String key, double fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getDouble(key) ?? fallback;
+  }
+
+  Future<void> _setDouble(String key, double value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setDouble(key, value);
+  }
+
+  Future<bool> getPortalRememberLogin() =>
+      _getBool(_portalRememberLoginKey, false);
+
+  Future<void> setPortalRememberLogin(bool value) =>
+      _setBool(_portalRememberLoginKey, value);
+
+  Future<String?> getPortalSavedOrigin() => _getString(_portalSavedOriginKey);
+
+  Future<void> setPortalSavedOrigin(String? value) =>
+      _setString(_portalSavedOriginKey, value);
+
+  Future<String?> getPortalSavedEmail() => _getString(_portalSavedEmailKey);
+
+  Future<void> setPortalSavedEmail(String? value) =>
+      _setString(_portalSavedEmailKey, value);
+
+  Future<String?> getPortalSavedPassword() =>
+      _getString(_portalSavedPasswordKey);
+
+  Future<void> setPortalSavedPassword(String? value) =>
+      _setString(_portalSavedPasswordKey, value);
+
+  Future<bool> getAutoShareOnVpn() => _getBool(_autoShareOnVpnKey, false);
+
+  Future<void> setAutoShareOnVpn(bool value) =>
+      _setBool(_autoShareOnVpnKey, value);
+
+  Future<bool> getTetherIncludeUsb() => _getBool(_tetherIncludeUsbKey, false);
+
+  Future<void> setTetherIncludeUsb(bool value) =>
+      _setBool(_tetherIncludeUsbKey, value);
+
+  Future<bool> getAutoTestAfterSubUpdate() =>
+      _getBool(_autoTestAfterSubUpdateKey, false);
+
+  Future<void> setAutoTestAfterSubUpdate(bool value) =>
+      _setBool(_autoTestAfterSubUpdateKey, value);
+
+  Future<bool> getAutoSortAfterDelayTest() =>
+      _getBool(_autoSortAfterDelayTestKey, false);
+
+  Future<void> setAutoSortAfterDelayTest(bool value) =>
+      _setBool(_autoSortAfterDelayTestKey, value);
+
+  Future<String?> getWallpaperPath() => _getString(_wallpaperPathKey);
+
+  Future<void> setWallpaperPath(String? value) =>
+      _setString(_wallpaperPathKey, value);
+
+  Future<String?> getWallpaperQuality() => _getString(_wallpaperQualityKey);
+
+  Future<void> setWallpaperQuality(String? value) =>
+      _setString(_wallpaperQualityKey, value);
+
+  Future<double> getWallpaperScrimOpacity() =>
+      _getDouble(_wallpaperScrimOpacityKey, 0.72);
+
+  Future<void> setWallpaperScrimOpacity(double value) =>
+      _setDouble(_wallpaperScrimOpacityKey, value);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

@@ -163,15 +163,59 @@ func (th *TunHandler) removeHook() {
 }
 
 var (
-	tunLock    sync.Mutex
-	errBlocked = errors.New("blocked: the process is out of file descriptors")
-	tunHandler *TunHandler
+	tunLock           sync.Mutex
+	errBlocked        = errors.New("blocked: the process is out of file descriptors")
+	tunHandler        *TunHandler
+	tetherTunLock     sync.Mutex
+	tetherTunListener *sing_tun.Listener
 )
 
 func handleStopTun() {
+	handleStopTetherTun()
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	stopTunLocked()
+}
+
+func stopTetherTunLocked() {
+	if tetherTunListener != nil {
+		_ = tetherTunListener.Close()
+		tetherTunListener = nil
+	}
+}
+
+func handleStartTetherTun(fd int, stack, address, dns, options string) bool {
+	tetherTunLock.Lock()
+	defer tetherTunLock.Unlock()
+	stopTetherTunLocked()
+	if fd <= 0 {
+		logError("startTetherTun was handed no tun descriptor")
+		return false
+	}
+	if !isRunning.Load() {
+		_ = syscall.Close(fd)
+		logError("startTetherTun refused because core is not running")
+		return false
+	}
+	listener := t.StartNamed(fd, "FlClashTether", stack, address, dns, options)
+	if listener == nil {
+		return false
+	}
+	tetherTunListener = listener
+	log.Infoln("Tether TUN address: %v", listener.Address())
+	return true
+}
+
+func handleStopTetherTun() {
+	tetherTunLock.Lock()
+	defer tetherTunLock.Unlock()
+	stopTetherTunLocked()
+}
+
+func handleIsTetherTunRunning() bool {
+	tetherTunLock.Lock()
+	defer tetherTunLock.Unlock()
+	return tetherTunListener != nil && isRunning.Load()
 }
 
 func stopTunLocked() {
@@ -345,6 +389,21 @@ func StopTun() {
 	}
 }
 
+func StartTetherTun(fd int, stack, address, dns, options string) bool {
+	defer recoverExport("startTetherTun")
+	return handleStartTetherTun(fd, stack, address, dns, options)
+}
+
+func StopTetherTun() {
+	defer recoverExport("stopTetherTun")
+	handleStopTetherTun()
+}
+
+func IsTetherTunRunning() bool {
+	defer recoverExport("isTetherTunRunning")
+	return handleIsTetherTunRunning()
+}
+
 func StartListener() {
 	defer recoverExport("startListener")
 	if !isRunning.Load() {
@@ -354,6 +413,7 @@ func StartListener() {
 
 func StopListener() {
 	defer recoverExport("stopListener")
+	handleStopTetherTun()
 	if isRunning.Load() {
 		handleStopListener()
 	}

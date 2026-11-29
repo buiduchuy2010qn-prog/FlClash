@@ -642,3 +642,80 @@ final privacyScreenShieldProvider =
     NotifierProvider<PrivacyScreenShieldNotifier, bool>(
       PrivacyScreenShieldNotifier.new,
     );
+
+class AutoShareOnVpnNotifier extends _PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoShareOnVpn();
+
+  @override
+  Future<void> writeValue(bool value) async {
+    await preferences.setAutoShareOnVpn(value);
+    if (system.isAndroid) {
+      unawaited(app?.syncAutoShareOnVpn(autoShareOnVpn: value));
+    }
+  }
+
+  @override
+  void onHydrated(bool saved) {
+    if (system.isAndroid) {
+      unawaited(app?.syncAutoShareOnVpn(autoShareOnVpn: saved));
+    }
+  }
+}
+
+final autoShareOnVpnProvider = NotifierProvider<AutoShareOnVpnNotifier, bool>(
+  AutoShareOnVpnNotifier.new,
+);
+
+class TetherIncludeUsbNotifier extends _PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getTetherIncludeUsb();
+
+  @override
+  Future<void> writeValue(bool value) async {
+    await preferences.setTetherIncludeUsb(value);
+    if (system.isAndroid) {
+      unawaited(app?.syncAutoShareOnVpn(includeUsb: value));
+    }
+  }
+
+  @override
+  void onHydrated(bool saved) {
+    if (system.isAndroid) {
+      unawaited(app?.syncAutoShareOnVpn(includeUsb: saved));
+    }
+  }
+}
+
+final tetherIncludeUsbProvider =
+    NotifierProvider<TetherIncludeUsbNotifier, bool>(
+      TetherIncludeUsbNotifier.new,
+    );
+
+class AutoTestAfterSubUpdateNotifier extends _PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoTestAfterSubUpdate();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoTestAfterSubUpdate(value);
+}
+
+final autoTestAfterSubUpdateProvider =
+    NotifierProvider<AutoTestAfterSubUpdateNotifier, bool>(
+      AutoTestAfterSubUpdateNotifier.new,
+    );
+
+class AutoSortAfterDelayTestNotifier extends _PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoSortAfterDelayTest();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoSortAfterDelayTest(value);
+}
+
+final autoSortAfterDelayTestProvider =
+    NotifierProvider<AutoSortAfterDelayTestNotifier, bool>(
+      AutoSortAfterDelayTestNotifier.new,
+    );

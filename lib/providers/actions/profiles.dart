@@ -122,6 +122,91 @@ class ProfilesAction extends _$ProfilesAction {
     return snapshot;
   }
 
+  Future<({Profile? profile, PortalSubscribeSnapshot snapshot})>
+  loginAndSyncPortalAccount({
+    required String origin,
+    required String email,
+    required String password,
+    Profile? existingProfile,
+  }) async {
+    final normalizedOrigin = derivePortalOrigin(origin);
+    if (normalizedOrigin == null) {
+      throw MessageException(currentAppLocalizations.portalInvalidUrl);
+    }
+    final token = await request.loginPlanPortal(
+      origin: normalizedOrigin,
+      email: email,
+      password: password,
+    );
+    final snapshot = await request.fetchPlanPortalStatus(
+      origin: normalizedOrigin,
+      authToken: token,
+    );
+
+    Profile? target = existingProfile != null
+        ? (ref.read(profilesProvider).getProfile(existingProfile.id) ??
+              existingProfile)
+        : null;
+
+    final subUrl = snapshot.subscribeUrl?.trim() ?? '';
+    if (target == null && subUrl.isNotEmpty) {
+      for (final item in ref.read(profilesProvider)) {
+        if (item.url.trim() == subUrl) {
+          target = item;
+          break;
+        }
+      }
+      if (target == null) {
+        final fallbackLabel = email.contains('@')
+            ? email.split('@').first
+            : 'Portal';
+        final label = (snapshot.deviceMeta.planName?.trim().isNotEmpty ?? false)
+            ? snapshot.deviceMeta.planName!.trim()
+            : fallbackLabel;
+        final downloaded = await _withAgeSecretKey(
+          Profile.normal(label: label, url: subUrl),
+          _download,
+        );
+        putProfile(downloaded);
+        target = downloaded;
+        unawaited(
+          ref
+              .read(profileSecurityProvider.notifier)
+              .scanProfile(downloaded, notifyIfDangerous: true),
+        );
+      }
+    }
+
+    if (target != null) {
+      final resolved = target;
+      final binding = PortalAccountBinding(
+        origin: normalizedOrigin,
+        email: (snapshot.email ?? email).trim(),
+        authToken: token,
+        lastSyncedAt: DateTime.now(),
+        authExpired: false,
+      );
+      ref
+          .read(portalAccountsProvider.notifier)
+          .setBinding(resolved.id, binding);
+      ref
+          .read(subscriptionInsightsProvider.notifier)
+          .setMeta(resolved.id, snapshot.deviceMeta);
+      final latest =
+          ref.read(profilesProvider).getProfile(resolved.id) ?? resolved;
+      final nextProfile = snapshot.subscriptionInfo != null
+          ? latest.copyWith(subscriptionInfo: snapshot.subscriptionInfo)
+          : latest;
+      if (snapshot.subscriptionInfo != null) {
+        ref.read(profilesProvider.notifier).put(nextProfile);
+      }
+      unawaited(_maybeNotifySubscriptionHealth(nextProfile));
+      target = nextProfile;
+    }
+
+    return (profile: target, snapshot: snapshot);
+  }
+
   Future<bool> refreshPortalStatus(
     Profile profile, {
     bool force = false,
@@ -376,6 +461,19 @@ class ProfilesAction extends _$ProfilesAction {
         ref
             .read(setupActionProvider.notifier)
             .applyProfileDebounce(silence: true);
+        if (await ref
+                .read(autoTestAfterSubUpdateProvider.notifier)
+                .ensureHydrated() &&
+            ref.read(isStartProvider)) {
+          Future<void>.delayed(const Duration(seconds: 2), () {
+            if (!ref.mounted || !ref.read(isStartProvider)) return;
+            final groups = ref.read(groupsProvider);
+            if (groups.isEmpty) return;
+            unawaited(
+              ref.read(proxiesActionProvider.notifier).delayTestGroups(groups),
+            );
+          });
+        }
       } else {
         final label = ref
             .read(profilesProvider.notifier)

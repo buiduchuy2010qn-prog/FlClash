@@ -309,6 +309,54 @@ class Request {
     return snapshot;
   }
 
+  Future<List<PortalActiveSession>> fetchPlanPortalActiveSessions({
+    required String origin,
+    required String authToken,
+  }) async {
+    final normalizedOrigin = derivePortalOrigin(origin);
+    if (normalizedOrigin == null) {
+      throw const MessageException('Invalid portal URL');
+    }
+    final uri = Uri.parse('$normalizedOrigin/api/v1/user/getActiveSession');
+    Future<Response<Object?>> getWith(String headerAuth) {
+      return _sendPortalRequest<Object?>(
+        uri,
+        (client, cancelToken) => client.getUri<Object?>(
+          uri,
+          options: Options(
+            responseType: ResponseType.json,
+            headers: {
+              'User-Agent': browserUa,
+              'Accept': 'application/json',
+              'Cache-Control': 'no-cache',
+              'Authorization': headerAuth,
+            },
+            validateStatus: (code) => code != null && code < 600,
+          ),
+          cancelToken: cancelToken,
+        ),
+      );
+    }
+
+    var response = await getWith(authToken);
+    var status = response.statusCode ?? 0;
+    if ((status == 401 || status == 403) &&
+        !authToken.toLowerCase().startsWith('bearer ')) {
+      response = await getWith('Bearer $authToken');
+      status = response.statusCode ?? 0;
+    }
+    if (status == 401 || status == 403) {
+      throw const PortalAuthExpiredException();
+    }
+    final payload = _decodeJsonPayload(response.data);
+    if (status >= 400) {
+      throw MessageException(
+        parsePortalErrorMessage(payload) ?? 'HTTP $status',
+      );
+    }
+    return parsePortalActiveSessionsResponse(payload);
+  }
+
   Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
     try {
       return await _download<Uint8List>(url, ResponseType.bytes);

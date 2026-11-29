@@ -17,6 +17,7 @@ import com.follow.clash.service.ProxyService
 import com.follow.clash.service.ServiceConfig
 import com.follow.clash.service.VpnService
 import com.follow.clash.service.models.VpnOptions
+import com.follow.clash.tether.ShizukuTetherManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -133,10 +134,21 @@ object ServiceController {
             vpn = options.enable,
             startedAtMillis = runtime?.startedAtMillis ?: System.currentTimeMillis(),
         )
+        if (!options.enable) {
+            ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
+        } else if (
+            ShizukuTetherManager.isAutoShareOnVpn(GlobalState.application) &&
+            !ShizukuTetherManager.isActive()
+        ) {
+            GlobalState.launch(Dispatchers.IO) {
+                ShizukuTetherManager.start(GlobalState.application, vpnRunning = true)
+            }
+        }
         true
     }
 
     suspend fun stop() = lock.withLock {
+        ShizukuTetherManager.stop(GlobalState.application)
         RootHotspotManager.disableIfActive()
         tearDownServices()
         release()
@@ -178,6 +190,7 @@ object ServiceController {
                 true
             }
             if (wasCurrent) {
+                ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
                 ServiceState.handleServiceLost(token)
             }
         }

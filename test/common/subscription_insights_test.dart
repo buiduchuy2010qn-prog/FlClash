@@ -364,6 +364,38 @@ proxies:
       expect(roundTrip[9]?.email, 'user@example.com');
       expect(roundTrip[9]?.authToken, 'tok_123');
       expect(roundTrip.withoutEntry(9)[9], isNull);
+
+      final portalSnap = parsePortalSubscribeResponse({
+        'data': {
+          'email': 'vip@example.com',
+          'subscribe_url': 'https://sub.example.com/link?token=xyz',
+          'transfer_enable': 1073741824,
+        },
+      }, origin: 'https://panel.example.com');
+      expect(portalSnap?.email, 'vip@example.com');
+      expect(
+        portalSnap?.subscribeUrl,
+        'https://sub.example.com/link?token=xyz',
+      );
+
+      final sessions = parsePortalActiveSessionsResponse({
+        'data': {
+          'sess_a': {
+            'ip': '1.2.3.4',
+            'ua': 'FlClash/0.9.33',
+            'login_at': 1700000000,
+          },
+          'sess_b': {
+            'ip': '5.6.7.8',
+            'ua': 'Chrome Mobile',
+            'login_at': 1700005000,
+          },
+        },
+      });
+      expect(sessions, hasLength(2));
+      expect(sessions.first.id, 'sess_b');
+      expect(sessions.first.ip, '5.6.7.8');
+      expect(sessions.first.ua, 'Chrome Mobile');
     });
   });
 }

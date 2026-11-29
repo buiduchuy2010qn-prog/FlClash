@@ -6,8 +6,11 @@ import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/leak_check_sheet.dart';
 import 'package:fl_clash/features/smart_hub/app_traffic_sheet.dart';
+import 'package:fl_clash/features/smart_hub/daily_traffic_sheet.dart';
+import 'package:fl_clash/features/smart_hub/portal_account_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_connect_sheet.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -740,6 +743,29 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 subtitle: Text(l.appTrafficSubtitle),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: () => unawaited(showAppTrafficSheet(context)),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.clock),
+                title: Text(l.dailyTraffic),
+                subtitle: Text(l.dailyTrafficDesc),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showDailyTrafficSheet(context)),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.account),
+                title: Text(l.portalAccountTitle),
+                subtitle: Text(l.portalAccountSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(
+                  showPortalAccountSheet(context, profile: profile),
+                ),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.wifi),
+                title: Text(l.tetherHubTitle),
+                subtitle: Text(l.tetherHubSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showTetherHubSheet(context)),
               ),
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.radar),
