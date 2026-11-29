@@ -31,7 +31,7 @@ object ShizukuTetherManager {
     private const val KEY_INCLUDE_USB = "tether_include_usb"
     private const val SHIZUKU_PERMISSION_REQ_CODE = 0x5445
     private const val TETHER_SUBNET_CIDR = "10.129.0.1/24"
-    private const val TETHER_TUN_DNS = "10.129.0.2"
+    private const val TETHER_TUN_DNS = "0.0.0.0"
     private const val TETHER_TUN_STACK = "gvisor"
     private const val TETHER_TUN_OPTIONS = """{"mtu":1400,"allow-quic":true}"""
     private const val WATCHDOG_INTERVAL_MS = 4000L
@@ -71,6 +71,9 @@ object ShizukuTetherManager {
 
     fun getStatus(context: Context): Map<String, Any?> {
         val state = resolveShizukuState(context)
+        if ((state == "ready" || state == "active") && lastError.startsWith("Shizuku state is ")) {
+            lastError = ""
+        }
         val hotspotUp = runCatching { service?.isWifiHotspotActive == true }.getOrDefault(false)
         val shizukuVersion = if (state != "not_installed") {
             runCatching { Shizuku.getVersion() }.getOrNull()
@@ -221,7 +224,7 @@ object ShizukuTetherManager {
                 val hotspotUp = svcUp && runCatching { svc!!.isWifiHotspotActive }.getOrDefault(false)
                 if (hotspotUp) hotspotSeenUp = true
 
-                val broken = !coreUp || !svcUp || (hotspotSeenUp && !hotspotUp) || (cycles >= 3 && !hotspotUp)
+                val broken = !coreUp || !svcUp || (hotspotSeenUp && !hotspotUp) || (cycles >= 5 && !hotspotUp)
                 if (broken) {
                     GlobalState.log("Shizuku tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
                     synchronized(lock) {
