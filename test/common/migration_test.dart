@@ -397,6 +397,21 @@ void main() {
         ]);
       });
 
+      test('v6 switches stored find-process-mode to always', () async {
+        final configMap = _createConfigMap()
+          ..['patchClashConfig'] = {'find-process-mode': 'strict'};
+        final store = _FakeMigrationStore(
+          configMap: configMap,
+          version: Migration.currentVersion,
+          upgradeVersion: 5,
+        );
+
+        final config = await Migration(store: store).run();
+
+        expect(config.patchClashConfig.findProcessMode, FindProcessMode.always);
+        expect(store.upgradeVersion, Migration.upgradeVersion);
+      });
+
       test('a new install only records it', () async {
         final store = _FakeMigrationStore(
           configMap: null,

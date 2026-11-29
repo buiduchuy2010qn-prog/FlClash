@@ -459,7 +459,9 @@ func optimizeConfigDocument(document, profile *yaml.Node) {
 		ensureAndroidDNSDefaults(dnsNode)
 	}
 	if !documentHasProcessRule(root) {
-		setMappingValue(root, "find-process-mode", strNode("off"))
+		if modeNode := resolveAlias(mappingValue(root, "find-process-mode")); modeNode == nil || !strings.EqualFold(strings.TrimSpace(modeNode.Value), "always") {
+			setMappingValue(root, "find-process-mode", strNode("off"))
+		}
 	}
 }
 
