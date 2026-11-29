@@ -4140,17 +4140,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get optimize4gTitle => '4G 与全局优化预设';
 
   @override
-  String get optimize4gPreset => '4G 优化 (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset => '免流 / 4G 流畅模式 (全局 · TUN · MTU 1500)';
 
   @override
-  String get optimize4gPresetDesc => '一键启用全局模式、TUN、纯 1.1.1.1 DNS 与 QUIC 放行';
+  String get optimize4gPresetDesc =>
+      '全流量走 VPN、代理 DNS、纯 TUN MTU 1500 与 QUIC/DoT 回落 TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      '启用后将使用 1.1.1.1 / 8.8.8.8 纯 DNS 并移除 UDP/443 QUIC 拦截规则。';
+      '通过代理通道解析 DNS，使用纯 TUN MTU 1500 并拦截 UDP 443/853 以秒级回落 TCP。';
 
   @override
-  String get optimize4gAppliedTip => '已应用 4G 全局与 QUIC 优化预设';
+  String get optimize4gAppliedTip => '已应用 4G 流畅模式';
 
   @override
   String get hotspotSectionTitle => '热点 VPN 共享';
@@ -4828,10 +4829,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adbPairSubtitle => '在 Android 11+ 配对一次即可无需 Shizuku 直接共享 VPN 热点';
 
   @override
-  String get adbPairShowNotification => '显示 6 位配对码输入通知';
+  String get adbPairShowNotification => '开启自动检测配对通知';
 
   @override
-  String get adbPairNotificationShown => '配对通知已显示在状态栏';
+  String get adbPairNotificationShown => '通知栏正在自动扫描配对端口，请打开无线调试并点击使用配对码配对设备';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -4995,4 +4996,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => '在线设备';
+
+  @override
+  String get adbPairManualToggle => '手动输入配对码 (备用)';
+
+  @override
+  String get shizukuOptionalNote => '未安装 Shizuku — 使用无线 ADB 时无需安装';
+
+  @override
+  String get smartSharingTrafficSection => '网络共享与流量';
+
+  @override
+  String get smartDiagnosticsSection => '诊断与一键修复';
 }

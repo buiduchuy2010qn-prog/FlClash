@@ -16,12 +16,15 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+import android.content.res.Configuration
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import org.json.JSONObject
+import java.util.Locale
 import kotlin.reflect.KClass
 
 val KClass<*>.intent: Intent
@@ -188,5 +191,53 @@ fun Context.receiveBroadcastFlow(
             unregisterReceiver(receiver)
         } catch (_: IllegalArgumentException) {
         }
+    }
+}
+
+private const val LOCALE_PREFS_NAME = "flclash_locale_prefs"
+private const val KEY_APP_LOCALE = "app_locale"
+
+fun Context.saveAppLocale(localeTag: String?) {
+    val clean = localeTag?.trim().orEmpty()
+    applicationContext.getSharedPreferences(LOCALE_PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_APP_LOCALE, clean)
+        .apply()
+}
+
+fun Context.localizedContext(): Context {
+    val savedTag = runCatching {
+        applicationContext.getSharedPreferences(LOCALE_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_APP_LOCALE, null)
+            ?.trim()
+            .orEmpty()
+    }.getOrDefault("")
+    val configTag = if (savedTag.isNotEmpty()) {
+        savedTag
+    } else {
+        runCatching {
+            val raw = applicationContext.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .getString("flutter.config", null)
+                .orEmpty()
+            if (raw.isEmpty()) "" else JSONObject(raw).optJSONObject("appSetting")?.optString("locale").orEmpty()
+        }.getOrDefault("")
+    }
+    val resolvedTag = configTag.replace('_', '-').trim()
+    if (resolvedTag.isEmpty()) return this
+    return runCatching {
+        val locale = Locale.forLanguageTag(resolvedTag)
+        if (locale.language.isNullOrBlank()) return this
+        val conf = Configuration(resources.configuration)
+        conf.setLocale(locale)
+        createConfigurationContext(conf)
+    }.getOrDefault(this)
+}
+
+fun Context.localizedString(resId: Int, fallback: String, vararg args: Any): String {
+    return runCatching {
+        val ctx = localizedContext()
+        if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+    }.getOrElse {
+        if (args.isEmpty()) fallback else runCatching { String.format(Locale.US, fallback, *args) }.getOrDefault(fallback)
     }
 }

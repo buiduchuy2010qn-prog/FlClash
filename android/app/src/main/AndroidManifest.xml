@@ -195,6 +195,15 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <service
+            android:name=".adbpair.AdbPairingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="wireless_adb_pairing" />
+        </service>
+
         <receiver
             android:name="com.follow.clash.adbpair.AdbPairInputReceiver"
             android:exported="false" />

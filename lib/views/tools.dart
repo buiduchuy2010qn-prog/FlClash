@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
@@ -65,49 +67,64 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return generateSection(
       title: context.appLocalizations.settings,
       items: [
-        const _LocaleItem(),
-        const _ThemeItem(),
-        if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid) const _AccessItem(),
-        const _BackupItem(),
-        const _AdvancedConfigItem(),
         const _GeneralItem(),
+        if (system.isAndroid) const _AccessItem(),
+        const _AdvancedConfigItem(),
+        const _ThemeItem(),
+        const _LocaleItem(),
+        if (system.isDesktop) const _HotkeyItem(),
+        const _BackupItem(),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
     final items = [
       generateSection(
-        title: context.appLocalizations.quickControlCenter,
+        title: l.quickControlCenter,
         items: [
           ListItem.open(
             leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(context.appLocalizations.smartHubTitle),
-            subtitle: Text(context.appLocalizations.smartHubSubtitle),
+            title: Text(l.smartHubTitle),
+            subtitle: Text(l.smartHubSubtitle),
             widget: const SmartHubSheet(),
           ),
           ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.account),
-            title: Text(context.appLocalizations.portalAccountTitle),
-            subtitle: Text(context.appLocalizations.portalAccountSubtitle),
-            widget: const PortalAccountSheet(),
-          ),
-          ListItem.open(
             leading: const GlyphIcon(AppGlyphs.wifi),
-            title: Text(context.appLocalizations.tetherHubTitle),
-            subtitle: Text(context.appLocalizations.tetherHubSubtitle),
+            title: Text(l.tetherHubTitle),
+            subtitle: Text(l.tetherHubSubtitle),
             widget: const TetherHubSheet(),
+          ),
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.appsList),
+            title: Text(l.appTrafficTitle),
+            subtitle: Text(l.appTrafficSubtitle),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(showAppTrafficSheet(context)),
           ),
           ListItem.open(
             leading: const GlyphIcon(AppGlyphs.dataUsage),
-            title: Text(context.appLocalizations.dailyTraffic),
-            subtitle: Text(context.appLocalizations.dailyTrafficDesc),
+            title: Text(l.dailyTraffic),
+            subtitle: Text(l.dailyTrafficDesc),
             widget: const DailyTrafficSheet(),
+          ),
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.radar),
+            title: Text(l.leakCheckTitle),
+            subtitle: Text(l.leakCheckDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(showLeakCheckSheet(context)),
+          ),
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.account),
+            title: Text(l.portalAccountTitle),
+            subtitle: Text(l.portalAccountSubtitle),
+            widget: const PortalAccountSheet(),
           ),
         ],
       ),

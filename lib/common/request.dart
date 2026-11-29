@@ -17,6 +17,7 @@ import 'package:path/path.dart' show join;
 class Request {
   static const _releasesPerPage = 100;
   static const _releasePages = 5;
+  static const v2raySubscriptionUa = 'v2rayNG/1.10.0';
 
   late final Dio dio;
   late final Dio _clashDio;
@@ -48,10 +49,7 @@ class Request {
     _clashDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final client = HttpClient();
-        client.findProxy = (Uri uri) {
-          client.userAgent = globalState.ua;
-          return _findProxy(uri);
-        };
+        client.findProxy = _findProxy;
         return client;
       },
     );
@@ -59,10 +57,7 @@ class Request {
     directDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final client = HttpClient();
-        client.findProxy = (Uri _) {
-          client.userAgent = globalState.ua;
-          return 'DIRECT';
-        };
+        client.findProxy = (Uri _) => 'DIRECT';
         return client;
       },
     );
@@ -84,6 +79,64 @@ class Request {
     return FlClashHttpOverrides.findProxyForReader(read, uri);
   }
 
+  static bool _hasHeaderIgnoreCase(Map<String, Object> headers, String key) {
+    final target = key.toLowerCase();
+    return headers.keys.any((k) => k.toLowerCase() == target);
+  }
+
+  static final _subSchemePattern = RegExp(
+    r'(vless|vmess|trojan|ss|ssr|hysteria2|hy2|hysteria|tuic|wireguard|wg|anytls|mieru|sudoku)://',
+    caseSensitive: false,
+  );
+
+  static bool _looksLikeDecodedSubscription(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('<!doctype html') || lower.startsWith('<html')) {
+      return false;
+    }
+    if (_subSchemePattern.hasMatch(trimmed)) return true;
+    if (trimmed.contains('proxies:') ||
+        trimmed.contains('proxy-providers:') ||
+        trimmed.contains('"outbounds"') ||
+        (trimmed.contains('[Interface]') && trimmed.contains('[Peer]'))) {
+      return true;
+    }
+    return false;
+  }
+
+  @visibleForTesting
+  static bool looksLikeValidSubscriptionPayload(Uint8List? data) {
+    if (data == null || data.isEmpty) return false;
+    var text = utf8.decode(data, allowMalformed: true);
+    if (text.startsWith('\uFEFF')) {
+      text = text.substring(1);
+    }
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    if (_looksLikeDecodedSubscription(trimmed)) return true;
+    final compact = trimmed.replaceAll(RegExp(r'\s+'), '');
+    if (compact.length < 12) return false;
+    final normalized = compact.replaceAll('-', '+').replaceAll('_', '/');
+    final padded = normalized.padRight(
+      normalized.length + ((4 - normalized.length % 4) % 4),
+      '=',
+    );
+    try {
+      final decoded = utf8.decode(base64.decode(padded), allowMalformed: true);
+      return _looksLikeDecodedSubscription(decoded);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  String get _defaultClashUa {
+    final override = userAgent;
+    if (override != null && override.isNotEmpty) return override;
+    return globalState.ua;
+  }
+
   Future<Response<T>> _downloadWithClient<T>(
     Dio client,
     String url,
@@ -91,9 +144,10 @@ class Request {
     Map<String, Object> extraHeaders = const {},
   }) {
     final target = downloadTarget(url);
-    final headers = extraHeaders.isEmpty
-        ? target.headers
-        : {...target.headers, ...extraHeaders};
+    final headers = <String, Object>{...target.headers, ...extraHeaders};
+    if (!_hasHeaderIgnoreCase(headers, HttpHeaders.userAgentHeader)) {
+      headers[HttpHeaders.userAgentHeader] = _defaultClashUa;
+    }
     final cancelToken = CancelToken();
     return client
         .getUri<T>(
@@ -117,50 +171,117 @@ class Request {
     return _downloadWithClient<T>(_clashDio, url, responseType);
   }
 
+  Future<Response<Uint8List>> _fetchSubscriptionWithHeaders(
+    String url,
+    Uri targetUri,
+    Map<String, Object> extraHeaders,
+  ) async {
+    try {
+      return await _downloadWithClient<Uint8List>(
+        directDio,
+        url,
+        ResponseType.bytes,
+        extraHeaders: extraHeaders,
+      );
+    } on DioException catch (e) {
+      final hasProxyFallback = _findProxy(targetUri) != 'DIRECT';
+      final isNetworkFailure =
+          e.type != DioExceptionType.badResponse &&
+          e.type != DioExceptionType.cancel;
+      if (!isNetworkFailure ||
+          (!hasProxyFallback && !allowProxyFallbackForTesting)) {
+        rethrow;
+      }
+      return _downloadWithClient<Uint8List>(
+        _clashDio,
+        url,
+        ResponseType.bytes,
+        extraHeaders: extraHeaders,
+      );
+    }
+  }
+
   Future<Response<Uint8List>> getSubscriptionResponseForUrl(
     String url, {
     String? hwid,
   }) async {
     final target = downloadTarget(url);
     final deviceHwid = hwid ?? await preferences.getOrCreateDeviceHwid();
-    final subHeaders = <String, Object>{
+    final hasCustomUa = _hasHeaderIgnoreCase(
+      target.headers,
+      HttpHeaders.userAgentHeader,
+    );
+    final baseHeaders = <String, Object>{
       'x-hwid': deviceHwid,
       'x-device-os': Platform.operatingSystem,
     };
-    try {
-      return await _downloadWithClient<Uint8List>(
-        directDio,
-        url,
-        ResponseType.bytes,
-        extraHeaders: subHeaders,
-      );
-    } on DioException catch (e) {
-      final hasProxyFallback = _findProxy(target.uri) != 'DIRECT';
-      final isNetworkFailure =
-          e.type != DioExceptionType.badResponse &&
-          e.type != DioExceptionType.cancel;
-      if (!isNetworkFailure ||
-          (!hasProxyFallback && !allowProxyFallbackForTesting)) {
+    if (hasCustomUa) {
+      try {
+        return await _fetchSubscriptionWithHeaders(
+          url,
+          target.uri,
+          baseHeaders,
+        );
+      } catch (e) {
         commonPrint.log(
           'getSubscriptionResponseForUrl error ${compactError(e)}',
           logLevel: LogLevel.warning,
         );
         rethrow;
       }
-      try {
-        return await _downloadWithClient<Uint8List>(
-          _clashDio,
-          url,
-          ResponseType.bytes,
-          extraHeaders: subHeaders,
-        );
-      } catch (fallbackError) {
-        commonPrint.log(
-          'getSubscriptionResponseForUrl fallback error ${compactError(fallbackError)}',
-          logLevel: LogLevel.warning,
-        );
-        rethrow;
+    }
+
+    final v2rayHeaders = <String, Object>{
+      ...baseHeaders,
+      HttpHeaders.userAgentHeader: v2raySubscriptionUa,
+      'Accept': '*/*',
+    };
+    Map<String, Object> buildClashHeaders() => <String, Object>{
+      ...baseHeaders,
+      HttpHeaders.userAgentHeader: _defaultClashUa,
+    };
+
+    try {
+      final primary = await _fetchSubscriptionWithHeaders(
+        url,
+        target.uri,
+        v2rayHeaders,
+      );
+      if (looksLikeValidSubscriptionPayload(primary.data)) {
+        return primary;
       }
+      try {
+        final fallback = await _fetchSubscriptionWithHeaders(
+          url,
+          target.uri,
+          buildClashHeaders(),
+        );
+        if (looksLikeValidSubscriptionPayload(fallback.data)) {
+          return fallback;
+        }
+      } catch (_) {}
+      return primary;
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.badResponse) {
+        try {
+          return await _fetchSubscriptionWithHeaders(
+            url,
+            target.uri,
+            buildClashHeaders(),
+          );
+        } catch (fallbackError) {
+          commonPrint.log(
+            'getSubscriptionResponseForUrl fallback error ${compactError(fallbackError)}',
+            logLevel: LogLevel.warning,
+          );
+          rethrow;
+        }
+      }
+      commonPrint.log(
+        'getSubscriptionResponseForUrl error ${compactError(e)}',
+        logLevel: LogLevel.warning,
+      );
+      rethrow;
     } catch (e) {
       commonPrint.log(
         'getSubscriptionResponseForUrl error ${compactError(e)}',

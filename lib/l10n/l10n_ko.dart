@@ -4268,18 +4268,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get optimize4gTitle => '4G 및 글로벌 프리셋';
 
   @override
-  String get optimize4gPreset => '4G 최적화 (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset => '4G 쾌적 모드 (Global · TUN · MTU 1500)';
 
   @override
   String get optimize4gPresetDesc =>
-      '글로벌 모드, TUN, 기본 1.1.1.1 DNS 및 QUIC 통과를 한 번에 적용';
+      '전체 VPN 라우팅, 순수 TUN (MTU 1500), 프록시 DNS 및 QUIC/TCP 전환 적용';
 
   @override
   String get optimize4gPresetFooter =>
-      '활성화 시 1.1.1.1 / 8.8.8.8 DNS를 적용하고 UDP/443 QUIC 차단 규칙을 제거합니다.';
+      '프록시 경유 DNS와 순수 TUN MTU 1500을 사용하고 UDP 443/853을 즉시 TCP로 전환합니다.';
 
   @override
-  String get optimize4gAppliedTip => '4G 글로벌 및 QUIC 프리셋이 적용되었습니다';
+  String get optimize4gAppliedTip => '4G 쾌적 모드가 적용되었습니다';
 
   @override
   String get hotspotSectionTitle => '핫스팟 VPN 공유';
@@ -4975,11 +4975,11 @@ class AppLocalizationsKo extends AppLocalizations {
       'Pair once on Android 11+ to start Shizuku directly from your phone';
 
   @override
-  String get adbPairShowNotification => 'Show Pairing Input Notification';
+  String get adbPairShowNotification => '자동 감지 페어링 알림 켜기';
 
   @override
   String get adbPairNotificationShown =>
-      'Pairing notification ready in notification shade';
+      '알림 표시줄에서 자동 감지 중 — 무선 디버깅에서 페어링 코드로 기기 페어링을 누르세요';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -5152,4 +5152,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => 'Devices';
+
+  @override
+  String get adbPairManualToggle => '수동 페어링 입력 (예비)';
+
+  @override
+  String get shizukuOptionalNote => 'Shizuku 미설치 — 무선 ADB 사용 시 필수 아님';
+
+  @override
+  String get smartSharingTrafficSection => '네트워크 공유 및 트래픽';
+
+  @override
+  String get smartDiagnosticsSection => '진단 및 자가 복구';
 }

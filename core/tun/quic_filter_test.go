@@ -54,13 +54,15 @@ func TestQuicBlockingTunnelDropsUDP443WhenEnabled(t *testing.T) {
 		t.Fatal("wrapped tunnel must implement constant/provider.Tunnel for sing_tun")
 	}
 
-	quicPkt := &fakeUDPPacket{}
-	wrapped.HandleUDPPacket(quicPkt, &constant.Metadata{DstPort: 443})
-	if !quicPkt.dropped {
-		t.Fatal("expected UDP/443 QUIC packet to be dropped")
+	for _, blockedPort := range []uint16{443, 853} {
+		quicPkt := &fakeUDPPacket{}
+		wrapped.HandleUDPPacket(quicPkt, &constant.Metadata{DstPort: blockedPort})
+		if !quicPkt.dropped {
+			t.Fatalf("expected UDP/%d QUIC/DoQ packet to be dropped", blockedPort)
+		}
 	}
 	if inner.udpCalls != 0 {
-		t.Fatalf("expected inner HandleUDPPacket not to be called for UDP/443, got %d", inner.udpCalls)
+		t.Fatalf("expected inner HandleUDPPacket not to be called for UDP/443 or UDP/853, got %d", inner.udpCalls)
 	}
 
 	for _, port := range []uint16{53, 123, 3478, 5228, 19302} {

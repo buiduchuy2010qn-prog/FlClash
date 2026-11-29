@@ -1,5 +1,6 @@
 package com.follow.clash.tether
 
+import android.content.ContextWrapper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +17,24 @@ class TetherUserServiceTest {
             "Package com.follow.clash does not belong to 2000",
             TetherUserService.unwrapThrowableMessage(wrapped),
         )
+    }
+
+    @Test
+    fun sanitizeErrorMessageHidesRawShizukuAndUid2000Errors() {
+        val dummyContext = ContextWrapper(null)
+        val shizukuClean = ShizukuTetherManager.sanitizeErrorMessage(
+            dummyContext,
+            "Shizuku state is not_running",
+        )
+        assertFalse(shizukuClean.contains("not_running"))
+        assertTrue(shizukuClean.isNotBlank())
+
+        val uidClean = ShizukuTetherManager.sanitizeErrorMessage(
+            dummyContext,
+            "Package com.follow.clash does not belong to 2000",
+        )
+        assertFalse(uidClean.contains("2000"))
+        assertTrue(uidClean.isNotBlank())
     }
 
     @Test

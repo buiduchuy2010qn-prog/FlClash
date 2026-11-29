@@ -7727,25 +7727,25 @@ abstract class AppLocalizations {
   /// No description provided for @optimize4gPreset.
   ///
   /// In en, this message translates to:
-  /// **'Optimize 4G (Global · TUN · QUIC · 1.1.1.1)'**
+  /// **'0d / 4G Smooth Mode (Global · TUN · MTU 1500)'**
   String get optimize4gPreset;
 
   /// No description provided for @optimize4gPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Apply Global mode, TUN, plain 1.1.1.1 DNS, and QUIC pass-through in one tap'**
+  /// **'Route all traffic over VPN with pure TUN (MTU 1500), proxy DNS, and QUIC/DoT fallback'**
   String get optimize4gPresetDesc;
 
   /// No description provided for @optimize4gPresetFooter.
   ///
   /// In en, this message translates to:
-  /// **'Keeps plain 1.1.1.1 / 8.8.8.8 resolvers and strips UDP/443 QUIC reject rules when enabled.'**
+  /// **'Routes DNS through proxy with pure TUN MTU 1500 and drops UDP 443/853 for instant TCP fallback.'**
   String get optimize4gPresetFooter;
 
   /// No description provided for @optimize4gAppliedTip.
   ///
   /// In en, this message translates to:
-  /// **'4G Global & QUIC preset applied'**
+  /// **'0d / 4G Smooth Mode applied'**
   String get optimize4gAppliedTip;
 
   /// No description provided for @hotspotSectionTitle.
@@ -8969,13 +8969,13 @@ abstract class AppLocalizations {
   /// No description provided for @adbPairShowNotification.
   ///
   /// In en, this message translates to:
-  /// **'Show Pairing Input Notification'**
+  /// **'Enable Auto-Detect Pairing Notification'**
   String get adbPairShowNotification;
 
   /// No description provided for @adbPairNotificationShown.
   ///
   /// In en, this message translates to:
-  /// **'Pairing notification ready in notification shade'**
+  /// **'Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code'**
   String get adbPairNotificationShown;
 
   /// No description provided for @adbPairNotificationDetected.
@@ -9295,6 +9295,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Devices'**
   String get portalDevicesLabel;
+
+  /// No description provided for @adbPairManualToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Pairing Input (Fallback)'**
+  String get adbPairManualToggle;
+
+  /// No description provided for @shizukuOptionalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku not installed — optional when using Wireless ADB'**
+  String get shizukuOptionalNote;
+
+  /// No description provided for @smartSharingTrafficSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Sharing & Traffic'**
+  String get smartSharingTrafficSection;
+
+  /// No description provided for @smartDiagnosticsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics & Self-Heal'**
+  String get smartDiagnosticsSection;
 }
 
 class _AppLocalizationsDelegate

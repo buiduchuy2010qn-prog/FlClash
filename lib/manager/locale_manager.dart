@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +30,7 @@ class _LocaleManagerState extends ConsumerState<LocaleManager> {
         return;
       }
       ref.read(loadedLocaleProvider.notifier).value = locale;
+      unawaited(app?.setAppLocale(locale?.toLanguageTag()));
     });
   }
 

@@ -6,6 +6,8 @@ import android.os.Process
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.adbpair.AdbProtocolClient
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
@@ -28,7 +30,7 @@ object AdbTetherLauncher {
         }
 
         val identity = AdbPairClient.loadOrCreateIdentity(app)
-            ?: error("Failed to load ADB RSA identity")
+            ?: error(app.localizedString(CommonR.string.adb_err_identity_failed, "Failed to load ADB RSA identity"))
         val secret = AdbHelperRegistry.secret(app)
         val binderFuture = AdbHelperRegistry.expectNew()
 
@@ -49,7 +51,13 @@ object AdbTetherLauncher {
                 "echo launched uid=\$(id -u)"
             val reply = client.execShell(cmd)
             if (reply.contains("uid=") && !reply.contains("uid=2000") && !reply.contains("uid=0")) {
-                error("Unexpected shell UID from ADB: ${reply.trim()}")
+                error(
+                    app.localizedString(
+                        CommonR.string.adb_err_unexpected_uid,
+                        "Unexpected shell UID from ADB: %1\$s",
+                        reply.trim(),
+                    ),
+                )
             }
         } finally {
             runCatching { client?.close() }
@@ -61,7 +69,12 @@ object AdbTetherLauncher {
             AdbPairClient.markPaired(app, true)
             ITetherService.Stub.asInterface(binder)
         } catch (_: Throwable) {
-            error("ADB helper launched but did not report back (check $LOG_FILE)")
+            error(
+                app.localizedString(
+                    CommonR.string.adb_err_daemon_no_reply,
+                    "ADB helper launched but did not report back",
+                ),
+            )
         } finally {
             AdbHelperRegistry.cancelWaiting()
         }
@@ -86,7 +99,13 @@ object AdbTetherLauncher {
 
         val tlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = 8000L)
         if (tlsPort !in 1..65535) {
-            error("Wireless Debugging port not found. Enable Wireless Debugging on Wi-Fi once after boot, or open TCP $configuredTcp.")
+            error(
+                app.localizedString(
+                    CommonR.string.adb_err_connect_port_missing,
+                    "Wireless Debugging port not found. Enable Wireless Debugging on Wi-Fi once after boot, or open TCP %1\$d.",
+                    configuredTcp,
+                ),
+            )
         }
         val wireless = AdbProtocolClient.connect(
             host = "127.0.0.1",
@@ -106,7 +125,13 @@ object AdbTetherLauncher {
         }
         val refreshedTlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = 5000L)
         if (refreshedTlsPort !in 1..65535) {
-            error("adbd restarted for TCP $configuredTcp but did not reconnect")
+            error(
+                app.localizedString(
+                    CommonR.string.adb_err_tcp_reconnect_failed,
+                    "adbd restarted for TCP %1\$d but did not reconnect",
+                    configuredTcp,
+                ),
+            )
         }
         return AdbProtocolClient.connect(
             host = "127.0.0.1",

@@ -4402,18 +4402,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get optimize4gTitle => '4G & Global Preset';
 
   @override
-  String get optimize4gPreset => 'Optimize 4G (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset =>
+      '0d / 4G Smooth Mode (Global · TUN · MTU 1500)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Apply Global mode, TUN, plain 1.1.1.1 DNS, and QUIC pass-through in one tap';
+      'Route all traffic over VPN with pure TUN (MTU 1500), proxy DNS, and QUIC/DoT fallback';
 
   @override
   String get optimize4gPresetFooter =>
-      'Keeps plain 1.1.1.1 / 8.8.8.8 resolvers and strips UDP/443 QUIC reject rules when enabled.';
+      'Routes DNS through proxy with pure TUN MTU 1500 and drops UDP 443/853 for instant TCP fallback.';
 
   @override
-  String get optimize4gAppliedTip => '4G Global & QUIC preset applied';
+  String get optimize4gAppliedTip => '0d / 4G Smooth Mode applied';
 
   @override
   String get hotspotSectionTitle => 'Hotspot VPN Sharing';
@@ -5146,11 +5147,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku';
 
   @override
-  String get adbPairShowNotification => 'Show Pairing Input Notification';
+  String get adbPairShowNotification =>
+      'Enable Auto-Detect Pairing Notification';
 
   @override
   String get adbPairNotificationShown =>
-      'Pairing notification ready in notification shade';
+      'Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -5323,4 +5325,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => 'Devices';
+
+  @override
+  String get adbPairManualToggle => 'Manual Pairing Input (Fallback)';
+
+  @override
+  String get shizukuOptionalNote =>
+      'Shizuku not installed — optional when using Wireless ADB';
+
+  @override
+  String get smartSharingTrafficSection => 'Network Sharing & Traffic';
+
+  @override
+  String get smartDiagnosticsSection => 'Diagnostics & Self-Heal';
 }

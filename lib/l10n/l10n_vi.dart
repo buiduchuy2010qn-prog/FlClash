@@ -4394,19 +4394,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get optimize4gTitle => 'Tối ưu 4G & Global';
 
   @override
-  String get optimize4gPreset => 'Tối ưu 4G (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset =>
+      'Chế độ 0đ / 4G Mượt (Global · TUN · MTU 1500)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Bật nhanh chế độ Toàn cầu, TUN, DNS 1.1.1.1 thuần và thông QUIC UDP/443';
+      'Định tuyến toàn bộ qua VPN, DNS qua VPN, thuần TUN MTU 1500 và tự rơi QUIC về TCP mượt';
 
   @override
   String get optimize4gPresetFooter =>
-      'Dùng DNS 1.1.1.1 / 8.8.8.8 thuần cho 4G và loại bỏ rule chặn QUIC UDP/443 khi kích hoạt.';
+      'Định tuyến DNS qua đường hầm VPN, dùng thuần TUN MTU 1500 và chặn UDP 443/853 giúp mạng 0đ mượt ổn định.';
 
   @override
-  String get optimize4gAppliedTip =>
-      'Đã áp dụng cấu hình tối ưu 4G Global & QUIC';
+  String get optimize4gAppliedTip => 'Đã bật chế độ 0đ / 4G Mượt';
 
   @override
   String get hotspotSectionTitle => 'Chia sẻ VPN qua Hotspot';
@@ -5143,11 +5143,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ghép nối 1 lần trên Android 11+ để tự phát Wi-Fi VPN ngay trên máy không cần cài Shizuku';
 
   @override
-  String get adbPairShowNotification => 'Hiện thông báo nhập mã 6 số';
+  String get adbPairShowNotification => 'Bật thông báo tự dò mã 6 số';
 
   @override
   String get adbPairNotificationShown =>
-      'Đã hiện thông báo nhập mã trên thanh trạng thái';
+      'Đang tự dò trên thanh thông báo — hãy mở Gỡ lỗi không dây → chọn Ghép nối thiết bị bằng mã ghép nối';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -5320,4 +5320,17 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => 'Thiết bị';
+
+  @override
+  String get adbPairManualToggle => 'Nhập mã thủ công (Dự phòng)';
+
+  @override
+  String get shizukuOptionalNote =>
+      'Chưa cài Shizuku — không bắt buộc vì đã có chế độ ADB';
+
+  @override
+  String get smartSharingTrafficSection => 'Chia sẻ mạng & Lưu lượng';
+
+  @override
+  String get smartDiagnosticsSection => 'Chẩn đoán & Sửa lỗi';
 }

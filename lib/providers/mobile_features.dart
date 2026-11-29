@@ -138,6 +138,8 @@ final rootHotspotShareProvider =
       RootHotspotShareNotifier.new,
     );
 
+const _androidZeroDongTunMtu = 1500;
+
 List<String> get _presetDnsResolvers => system.isDesktop
     ? const [
         '1.1.1.1',
@@ -146,15 +148,15 @@ List<String> get _presetDnsResolvers => system.isDesktop
         'https://8.8.8.8/dns-query',
       ]
     : const [
-        'https://1.1.1.1/dns-query',
-        'https://8.8.8.8/dns-query',
         'tcp://1.1.1.1:53',
         'tcp://8.8.8.8:53',
+        'https://1.1.1.1/dns-query',
+        'https://8.8.8.8/dns-query',
       ];
 
 List<String> get _presetBootstrapDns => system.isDesktop
     ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-    : const ['1.1.1.1', '8.8.8.8', 'system'];
+    : const ['system', '1.1.1.1', '8.8.8.8'];
 
 const _presetDirectDns = ['1.1.1.1', '8.8.8.8'];
 
@@ -177,7 +179,18 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
   };
 
   @override
-  Future<bool> readValue() => preferences.getOptimize4gPreset();
+  bool get defaultValue => system.isAndroid;
+
+  @override
+  Future<bool> readValue() async {
+    if (system.isAndroid && !(await preferences.getBetltone0dSyncV0936())) {
+      await preferences.setBetltone0dSyncV0936(true);
+      await preferences.setOptimize4gSnapshot(null);
+      await preferences.setOptimize4gPreset(true);
+      return true;
+    }
+    return preferences.getOptimize4gPreset();
+  }
 
   @override
   Future<void> writeValue(bool value) => preferences.setOptimize4gPreset(value);
@@ -298,12 +311,12 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
 
   void applyMobilePreset() {
     if (_disposed) return;
-    final speedBoostOn = ref.read(speedBoostPresetProvider);
+    final targetMtu = system.isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.global,
         ipv6: false,
-        findProcessMode: FindProcessMode.always,
+        findProcessMode: FindProcessMode.strict,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,
           GeneralOverrideKey.ipv6,
@@ -311,25 +324,28 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
         tun: state.tun.copyWith(
           enable: system.isDesktop ? true : state.tun.enable,
           stack: TunStack.mixed,
-          mtu: (speedBoostOn || system.isDesktop) ? defaultTunMtu : 1400,
+          mtu: targetMtu,
         ),
-        tunOverride: system.isDesktop
-            ? state.tunOverride.copyWith(strictRoute: true, mtu: defaultTunMtu)
-            : state.tunOverride,
-        tunOverrideKeys: system.isDesktop
-            ? {...state.tunOverrideKeys, ..._presetTunOverrideKeys}
-            : state.tunOverrideKeys,
+        tunOverride: state.tunOverride.copyWith(
+          strictRoute: system.isDesktop ? true : state.tunOverride.strictRoute,
+          mtu: targetMtu,
+        ),
+        tunOverrideKeys: {
+          ...state.tunOverrideKeys,
+          TunOverrideKey.mtu,
+          if (system.isDesktop) TunOverrideKey.strictRoute,
+        },
         dns: state.dns.copyWith(
           enable: true,
           ipv6: false,
           preferH3: false,
           useHosts: true,
-          respectRules: false,
+          respectRules: true,
           enhancedMode: DnsMode.fakeIp,
           nameserver: _presetDnsResolvers,
           defaultNameserver: _presetBootstrapDns,
           proxyServerNameserver: _presetBootstrapDns,
-          directNameserver: _presetDirectDns,
+          directNameserver: system.isDesktop ? _presetDirectDns : const [],
         ),
         dnsOverrideKeys: {...state.dnsOverrideKeys, ..._presetDnsOverrideKeys},
       );
@@ -340,7 +356,7 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
           .update(
             (state) => state.copyWith(
               enable: true,
-              systemProxy: true,
+              systemProxy: false,
               ipv6: false,
               dnsHijacking: true,
               allowBypass: false,
@@ -535,15 +551,18 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
 
   void applySpeedPreset() {
     if (_disposed) return;
+    final targetMtu = system.isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         ipv6: false,
         unifiedDelay: true,
-        // Keep parallel TCP dial disabled to preserve single-device session limit.
         tcpConcurrent: false,
         disableKeepAlive: false,
         keepAliveInterval: 15,
         keepAliveIdle: 15,
+        findProcessMode: system.isAndroid
+            ? FindProcessMode.strict
+            : state.findProcessMode,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,
           ..._speedGeneralOverrideKeys,
@@ -553,12 +572,12 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
           enable: system.isDesktop ? true : state.tun.enable,
           stack: TunStack.mixed,
           congestionController: defaultCongestionController,
-          mtu: defaultTunMtu,
+          mtu: targetMtu,
         ),
         tunOverride: state.tunOverride.copyWith(
           strictRoute: system.isDesktop ? true : state.tunOverride.strictRoute,
           congestionController: defaultCongestionController,
-          mtu: defaultTunMtu,
+          mtu: targetMtu,
         ),
         tunOverrideKeys: {
           ...state.tunOverrideKeys,
@@ -570,12 +589,12 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
           ipv6: false,
           preferH3: false,
           useHosts: true,
-          respectRules: false,
+          respectRules: true,
           enhancedMode: DnsMode.fakeIp,
           nameserver: _presetDnsResolvers,
           defaultNameserver: _presetBootstrapDns,
           proxyServerNameserver: _presetBootstrapDns,
-          directNameserver: _presetDirectDns,
+          directNameserver: system.isDesktop ? _presetDirectDns : const [],
         ),
         dnsOverrideKeys: {...state.dnsOverrideKeys, ..._speedDnsOverrideKeys},
       );
@@ -586,7 +605,7 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
           .update(
             (state) => state.copyWith(
               enable: true,
-              systemProxy: true,
+              systemProxy: false,
               ipv6: false,
               dnsHijacking: true,
               allowBypass: false,

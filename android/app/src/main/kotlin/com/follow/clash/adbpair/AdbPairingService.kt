@@ -1,0 +1,595 @@
+package com.follow.clash.adbpair
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
+import com.follow.clash.tether.AdbTetherLauncher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.util.ArrayDeque
+import java.util.concurrent.Executors
+
+class AdbPairingService : Service() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val nsdExecutor = Executors.newSingleThreadExecutor()
+    private val queueLock = Any()
+    private val resolveQueue = ArrayDeque<NsdServiceInfo>()
+
+    private var multicastLock: WifiManager.MulticastLock? = null
+    private var nsdManager: NsdManager? = null
+    private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private var activeInfoCallback: Any? = null
+    private var resolving = false
+    private var timeoutRunnable: Runnable? = null
+
+    @Volatile
+    private var detectedPort: Int = -1
+
+    @Volatile
+    private var detectedHost: String = "127.0.0.1"
+
+    @Volatile
+    private var isVerifying: Boolean = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopAndDismiss()
+                return START_NOT_STICKY
+            }
+            ACTION_OPEN_SETTINGS -> {
+                AdbPairClient.openWirelessDebuggingSettings(this)
+                return START_NOT_STICKY
+            }
+            ACTION_SUBMIT_CODE -> {
+                val code = intent.getStringExtra(EXTRA_CODE).orEmpty().trim()
+                val port = intent.getIntExtra(EXTRA_PORT, detectedPort)
+                val host = intent.getStringExtra(EXTRA_HOST)?.takeIf { it.isNotBlank() } ?: detectedHost
+                ensureChannel(this)
+                startForegroundCompat(buildWorkingNotification())
+                handleSubmittedCode(code, host, port)
+                return START_NOT_STICKY
+            }
+            else -> {
+                ensureChannel(this)
+                val cachedPort = AdbPairClient.latestDiscoveredPairingPort
+                    .takeIf { it in 1..65535 && AdbPorts.isPortListening(it) }
+                if (cachedPort != null) {
+                    detectedPort = cachedPort
+                    detectedHost = AdbPairClient.latestDiscoveredPairingHost
+                    startForegroundCompat(buildFoundNotification(cachedPort, detectedHost, null, alert = false))
+                } else {
+                    detectedPort = -1
+                    startForegroundCompat(buildSearchingNotification())
+                }
+                startDiscovery()
+                scheduleAutoTimeout()
+                return START_NOT_STICKY
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        cleanupDiscovery()
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        timeoutRunnable = null
+        serviceScope.cancel()
+        nsdExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun scheduleAutoTimeout() {
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        val task = Runnable { stopAndDismiss() }
+        timeoutRunnable = task
+        mainHandler.postDelayed(task, AUTO_TIMEOUT_MS)
+    }
+
+    private fun stopAndDismiss() {
+        cleanupDiscovery()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
+        stopSelf()
+    }
+
+    @SuppressLint("WifiManagerPotentialLeak")
+    private fun acquireMulticastLock() {
+        if (multicastLock?.isHeld == true) return
+        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+        runCatching {
+            val lock = wm.createMulticastLock("flclash:adb_pair_mdns")
+            lock.setReferenceCounted(false)
+            lock.acquire()
+            multicastLock = lock
+        }
+    }
+
+    private fun releaseMulticastLock() {
+        runCatching {
+            if (multicastLock?.isHeld == true) {
+                multicastLock?.release()
+            }
+        }
+        multicastLock = null
+    }
+
+    private fun startDiscovery() {
+        cleanupDiscovery()
+        acquireMulticastLock()
+        val nsd = applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        nsdManager = nsd
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(regType: String) = Unit
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                detectedPort = -1
+                AdbPairClient.clearDiscoveredPairingEndpoint()
+                if (!isVerifying) {
+                    notifyForeground(buildSearchingNotification())
+                }
+            }
+
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                resolveDiscoveredService(nsd, serviceInfo)
+            }
+        }
+        discoveryListener = listener
+        runCatching {
+            nsd.discoverServices(NSD_PAIRING_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        }
+    }
+
+    private fun resolveDiscoveredService(nsd: NsdManager, info: NsdServiceInfo) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            unregisterActiveInfoCallback(nsd)
+            val callback = object : NsdManager.ServiceInfoCallback {
+                override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) = Unit
+                override fun onServiceInfoCallbackUnregistered() = Unit
+
+                override fun onServiceLost() {
+                    detectedPort = -1
+                    AdbPairClient.clearDiscoveredPairingEndpoint()
+                    if (!isVerifying) {
+                        notifyForeground(buildSearchingNotification())
+                    }
+                }
+
+                override fun onServiceUpdated(updated: NsdServiceInfo) {
+                    val port = updated.port
+                    val host = updated.hostAddresses.firstOrNull()?.hostAddress ?: "127.0.0.1"
+                    if (port in 1..65535) {
+                        onPairingPortDetected(host, port)
+                    }
+                }
+            }
+            activeInfoCallback = callback
+            runCatching {
+                nsd.registerServiceInfoCallback(info, nsdExecutor, callback)
+            }
+            return
+        }
+        synchronized(queueLock) {
+            resolveQueue.add(info)
+        }
+        resolveNextLegacy()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveNextLegacy() {
+        val next: NsdServiceInfo
+        val nsd: NsdManager
+        synchronized(queueLock) {
+            if (resolving || resolveQueue.isEmpty()) return
+            nsd = nsdManager ?: return
+            next = resolveQueue.poll() ?: return
+            resolving = true
+        }
+        runCatching {
+            nsd.resolveService(
+                next,
+                object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                        synchronized(queueLock) { resolving = false }
+                        mainHandler.postDelayed(::resolveNextLegacy, 250L)
+                    }
+
+                    override fun onServiceResolved(resolved: NsdServiceInfo) {
+                        val port = resolved.port
+                        val host = resolved.host?.hostAddress ?: "127.0.0.1"
+                        if (port in 1..65535) {
+                            onPairingPortDetected(host, port)
+                        }
+                        synchronized(queueLock) { resolving = false }
+                        resolveNextLegacy()
+                    }
+                },
+            )
+        }.onFailure {
+            synchronized(queueLock) { resolving = false }
+        }
+    }
+
+    private fun onPairingPortDetected(host: String, port: Int) {
+        val changed = detectedPort != port
+        detectedPort = port
+        detectedHost = host
+        AdbPairClient.setDiscoveredPairingEndpoint(host, port)
+        if (!isVerifying) {
+            notifyForeground(buildFoundNotification(port, host, errorMessage = null, alert = changed))
+        }
+    }
+
+    private fun handleSubmittedCode(code: String, host: String, port: Int) {
+        isVerifying = true
+        serviceScope.launch {
+            try {
+                val effectivePort = when {
+                    detectedPort in 1..65535 -> detectedPort
+                    port in 1..65535 -> port
+                    else -> AdbPairClient.latestDiscoveredPairingPort
+                }
+                val res = if (effectivePort in 1..65535) {
+                    val localTry = AdbPairClient.pair(applicationContext, "127.0.0.1", effectivePort, code)
+                    if (localTry.ok || host == "127.0.0.1") {
+                        localTry
+                    } else {
+                        AdbPairClient.pair(applicationContext, host, effectivePort, code)
+                    }
+                } else {
+                    AdbPairClient.pairWithAutoDiscovery(applicationContext, code)
+                }
+
+                if (res.ok) {
+                    isVerifying = false
+                    CoroutineScope(Dispatchers.IO).launch {
+                        runCatching { AdbTetherLauncher.launchOrAttach(applicationContext) }
+                    }
+                    postSuccessNotification()
+                    mainHandler.post { stopAndDismiss() }
+                } else {
+                    isVerifying = false
+                    val retryPort = detectedPort.takeIf { it in 1..65535 }
+                        ?: effectivePort.takeIf { it in 1..65535 }
+                    val notif = if (retryPort != null) {
+                        buildFoundNotification(retryPort, detectedHost, errorMessage = res.message, alert = true)
+                    } else {
+                        buildRetrySearchingNotification(res.message)
+                    }
+                    notifyForeground(notif)
+                    scheduleAutoTimeout()
+                }
+            } finally {
+                isVerifying = false
+            }
+        }
+    }
+
+    private fun unregisterActiveInfoCallback(nsd: NsdManager) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val cb = activeInfoCallback as? NsdManager.ServiceInfoCallback
+            if (cb != null) {
+                runCatching { nsd.unregisterServiceInfoCallback(cb) }
+            }
+        }
+        activeInfoCallback = null
+    }
+
+    private fun cleanupDiscovery() {
+        val nsd = nsdManager
+        if (nsd != null) {
+            unregisterActiveInfoCallback(nsd)
+            discoveryListener?.let { listener ->
+                runCatching { nsd.stopServiceDiscovery(listener) }
+            }
+        }
+        discoveryListener = null
+        nsdManager = null
+        synchronized(queueLock) {
+            resolveQueue.clear()
+            resolving = false
+        }
+        releaseMulticastLock()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun notifyForeground(notification: Notification) {
+        if (!hasNotificationPermission(this)) return
+        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun postSuccessNotification() {
+        if (!hasNotificationPermission(this)) return
+        ensureChannel(this)
+        val title = localizedString(CommonR.string.adb_pair_success_title, "Wireless ADB paired!")
+        val body = localizedString(
+            CommonR.string.adb_pair_success_body,
+            "Ready to share VPN Wi-Fi hotspot directly without Shizuku.",
+        )
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(CommonR.drawable.ic_alert_shield)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(this).notify(NOTIFICATION_SUCCESS_ID, notif)
+    }
+
+    private fun buildSearchingNotification(): Notification {
+        val title = localizedString(
+            CommonR.string.adb_pair_searching_title,
+            "Searching for Wireless Debugging pairing code…",
+        )
+        val body = localizedString(
+            CommonR.string.adb_pair_searching_body,
+            "Open Wireless Debugging and tap Pair device with pairing code.",
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(CommonR.drawable.ic_alert_shield)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                0,
+                localizedString(CommonR.string.adb_pair_action_open_settings, "Open Wireless Debugging"),
+                buildServicePendingIntent(ACTION_OPEN_SETTINGS, REQ_OPEN_SETTINGS),
+            )
+            .addAction(
+                0,
+                localizedString(CommonR.string.adb_pair_action_stop, "Stop"),
+                buildServicePendingIntent(ACTION_STOP, REQ_STOP),
+            )
+            .build()
+    }
+
+    private fun buildFoundNotification(
+        port: Int,
+        host: String,
+        errorMessage: String?,
+        alert: Boolean,
+    ): Notification {
+        val replyIntent = Intent(this, AdbPairInputReceiver::class.java).apply {
+            action = AdbPairInputReceiver.ACTION_SUBMIT_CODE
+            putExtra(AdbPairInputReceiver.EXTRA_HOST, host)
+            putExtra(AdbPairInputReceiver.EXTRA_PORT, port)
+        }
+        val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val replyPending = PendingIntent.getBroadcast(this, REQ_REPLY, replyIntent, replyFlags)
+
+        val remoteInput = RemoteInput.Builder(AdbPairInputReceiver.KEY_PAIR_CODE)
+            .setLabel(localizedString(CommonR.string.adb_pair_input_hint, "Enter 6-digit pairing code"))
+            .build()
+        val replyAction = NotificationCompat.Action.Builder(
+            android.R.drawable.ic_menu_send,
+            localizedString(CommonR.string.adb_pair_action_enter_code, "Enter 6-digit code"),
+            replyPending,
+        )
+            .addRemoteInput(remoteInput)
+            .build()
+
+        val title = if (errorMessage.isNullOrBlank()) {
+            localizedString(CommonR.string.adb_pair_found_title, "Pairing code detected! (Port %1\$d)", port)
+        } else {
+            localizedString(CommonR.string.adb_pair_retry_title, "Pairing failed — try again")
+        }
+        val body = if (errorMessage.isNullOrBlank()) {
+            localizedString(
+                CommonR.string.adb_pair_found_body,
+                "Tap Enter 6-digit code below and type the 6 digits shown on screen.",
+            )
+        } else {
+            localizedString(
+                CommonR.string.adb_pair_retry_body,
+                "%1\$s. Check the 6-digit pairing code and enter it again.",
+                errorMessage,
+            )
+        }
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(CommonR.drawable.ic_alert_shield)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setOngoing(true)
+            .setOnlyAlertOnce(!alert)
+            .addAction(replyAction)
+            .addAction(
+                0,
+                localizedString(CommonR.string.adb_pair_action_stop, "Stop"),
+                buildServicePendingIntent(ACTION_STOP, REQ_STOP),
+            )
+            .build()
+    }
+
+    private fun buildRetrySearchingNotification(errorMessage: String): Notification {
+        val title = localizedString(CommonR.string.adb_pair_retry_title, "Pairing failed — try again")
+        val body = localizedString(
+            CommonR.string.adb_pair_retry_body,
+            "%1\$s. Check the 6-digit pairing code and enter it again.",
+            errorMessage,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(CommonR.drawable.ic_alert_shield)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setOngoing(true)
+            .setOnlyAlertOnce(false)
+            .addAction(
+                0,
+                localizedString(CommonR.string.adb_pair_action_open_settings, "Open Wireless Debugging"),
+                buildServicePendingIntent(ACTION_OPEN_SETTINGS, REQ_OPEN_SETTINGS),
+            )
+            .addAction(
+                0,
+                localizedString(CommonR.string.adb_pair_action_stop, "Stop"),
+                buildServicePendingIntent(ACTION_STOP, REQ_STOP),
+            )
+            .build()
+    }
+
+    private fun buildWorkingNotification(): Notification {
+        val title = localizedString(CommonR.string.adb_pair_working_title, "Verifying ADB pairing code…")
+        val body = localizedString(
+            CommonR.string.adb_pair_working_body,
+            "Please keep the Wireless Debugging screen open for a moment…",
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(CommonR.drawable.ic_alert_shield)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    private fun buildServicePendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(this, AdbPairingService::class.java).apply { this.action = action }
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    companion object {
+        private const val NSD_PAIRING_TYPE = "_adb-tls-pairing._tcp"
+        private const val CHANNEL_ID = "flclash_adb_pair_v2"
+        private const val NOTIFICATION_ID = 9332
+        private const val NOTIFICATION_SUCCESS_ID = 9333
+        private const val REQ_REPLY = 9340
+        private const val REQ_OPEN_SETTINGS = 9341
+        private const val REQ_STOP = 9342
+        private const val AUTO_TIMEOUT_MS = 300_000L
+
+        const val ACTION_START = "com.follow.clash.adbpair.SERVICE_START"
+        const val ACTION_STOP = "com.follow.clash.adbpair.SERVICE_STOP"
+        const val ACTION_OPEN_SETTINGS = "com.follow.clash.adbpair.SERVICE_OPEN_SETTINGS"
+        const val ACTION_SUBMIT_CODE = "com.follow.clash.adbpair.SERVICE_SUBMIT_CODE"
+        const val EXTRA_CODE = "extra_code"
+        const val EXTRA_HOST = "extra_host"
+        const val EXTRA_PORT = "extra_port"
+
+        fun hasNotificationPermission(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+
+        fun start(context: Context): Boolean {
+            if (!hasNotificationPermission(context)) return false
+            val app = context.applicationContext
+            ensureChannel(app)
+            val intent = Intent(app, AdbPairingService::class.java).apply {
+                action = ACTION_START
+            }
+            return runCatching {
+                ContextCompat.startForegroundService(app, intent)
+                true
+            }.getOrDefault(false)
+        }
+
+        fun submitCode(context: Context, code: String, host: String?, port: Int) {
+            val app = context.applicationContext
+            val intent = Intent(app, AdbPairingService::class.java).apply {
+                action = ACTION_SUBMIT_CODE
+                putExtra(EXTRA_CODE, code)
+                if (!host.isNullOrBlank()) putExtra(EXTRA_HOST, host)
+                if (port in 1..65535) putExtra(EXTRA_PORT, port)
+            }
+            runCatching {
+                ContextCompat.startForegroundService(app, intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            val app = context.applicationContext
+            val intent = Intent(app, AdbPairingService::class.java).apply {
+                action = ACTION_STOP
+            }
+            runCatching { app.startService(intent) }
+        }
+
+        fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val name = context.localizedString(CommonR.string.adb_pair_channel_name, "Wireless ADB Pairing")
+            val desc = context.localizedString(
+                CommonR.string.adb_pair_channel_desc,
+                "Auto-detect Wireless Debugging pairing port and enter 6-digit code",
+            )
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                name,
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = desc
+                enableVibration(true)
+            }
+            nm.createNotificationChannel(channel)
+        }
+    }
+}

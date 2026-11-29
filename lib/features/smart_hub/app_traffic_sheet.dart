@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -30,12 +31,29 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
   Timer? _timer;
   bool _sortBySpeed = true;
   bool _polling = false;
+  FindProcessMode? _previousProcessMode;
+  void Function(PatchClashConfig Function(PatchClashConfig))?
+  _updateClashConfig;
 
   @override
   void initState() {
     super.initState();
-    if (system.isAndroid && ref.read(packagesProvider).isEmpty) {
-      unawaited(ref.read(systemActionProvider.notifier).getPackages());
+    if (system.isAndroid) {
+      final configNotifier = ref.read(patchClashConfigProvider.notifier);
+      final currentMode = ref.read(patchClashConfigProvider).findProcessMode;
+      if (currentMode != FindProcessMode.always) {
+        _previousProcessMode = currentMode;
+        _updateClashConfig = configNotifier.update;
+        Future<void>.microtask(() {
+          if (!mounted) return;
+          configNotifier.update(
+            (state) => state.copyWith(findProcessMode: FindProcessMode.always),
+          );
+        });
+      }
+      if (ref.read(packagesProvider).isEmpty) {
+        unawaited(ref.read(systemActionProvider.notifier).getPackages());
+      }
     }
     unawaited(_pollNow());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -46,6 +64,13 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
   @override
   void dispose() {
     _timer?.cancel();
+    final restoreMode = _previousProcessMode;
+    final updateFn = _updateClashConfig;
+    if (restoreMode != null && updateFn != null) {
+      Future<void>.microtask(() {
+        updateFn((state) => state.copyWith(findProcessMode: restoreMode));
+      });
+    }
     super.dispose();
   }
 

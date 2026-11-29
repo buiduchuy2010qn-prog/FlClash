@@ -404,10 +404,10 @@ var androidFakeIPBypass = []string{
 }
 
 var androidTCPDNSResolvers = []string{
-	"https://1.1.1.1/dns-query",
-	"https://8.8.8.8/dns-query",
 	"tcp://1.1.1.1:53",
 	"tcp://8.8.8.8:53",
+	"https://1.1.1.1/dns-query",
+	"https://8.8.8.8/dns-query",
 }
 
 func isLegacyAndroidNameserver(raw string) bool {
@@ -706,7 +706,9 @@ func ensureAndroidDNSDefaults(dnsNode *yaml.Node) {
 	}
 	ensureSystemDNSNode(dnsNode, "default-nameserver")
 	ensureSystemDNSNode(dnsNode, "proxy-server-nameserver")
-	ensureSystemDNSNode(dnsNode, "direct-nameserver")
+	if dn := resolveAlias(mappingValue(dnsNode, "direct-nameserver")); dn == nil || isNull(dn) || dn.Kind != yaml.SequenceNode || len(dn.Content) > 0 {
+		ensureSystemDNSNode(dnsNode, "direct-nameserver")
+	}
 	if nsSeq := resolveAlias(mappingValue(dnsNode, "nameserver")); nsSeq != nil && nsSeq.Kind == yaml.SequenceNode {
 		var kept []*yaml.Node
 		for _, item := range nsSeq.Content {

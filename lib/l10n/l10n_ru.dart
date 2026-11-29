@@ -4399,19 +4399,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get optimize4gTitle => 'Пресет 4G и Global';
 
   @override
-  String get optimize4gPreset =>
-      'Оптимизация 4G (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset => 'Плавный 4G режим (Global · TUN · MTU 1500)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Включает Global, TUN, обычный DNS 1.1.1.1 и пропуск QUIC в одно нажатие';
+      'Весь трафик через VPN, чистый TUN (MTU 1500), DNS через прокси и переход QUIC на TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      'Использует открытые DNS 1.1.1.1 / 8.8.8.8 и убирает блокировку QUIC UDP/443.';
+      'Маршрутизирует DNS через прокси, использует чистый TUN MTU 1500 и отключает UDP 443/853.';
 
   @override
-  String get optimize4gAppliedTip => 'Пресет 4G Global и QUIC применён';
+  String get optimize4gAppliedTip => 'Плавный 4G режим применён';
 
   @override
   String get hotspotSectionTitle => 'Раздача VPN по Hotspot';
@@ -5145,11 +5144,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Pair once on Android 11+ to start Shizuku directly from your phone';
 
   @override
-  String get adbPairShowNotification => 'Show Pairing Input Notification';
+  String get adbPairShowNotification => 'Включить автопоиск кода сопряжения';
 
   @override
   String get adbPairNotificationShown =>
-      'Pairing notification ready in notification shade';
+      'Уведомление автопоиска активно — откройте Беспроводную отладку и выберите сопряжение по коду';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -5322,4 +5321,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => 'Devices';
+
+  @override
+  String get adbPairManualToggle => 'Ручной ввод кода (Резерв)';
+
+  @override
+  String get shizukuOptionalNote =>
+      'Shizuku не установлен — не требуется при использовании ADB';
+
+  @override
+  String get smartSharingTrafficSection => 'Раздача сети и трафик';
+
+  @override
+  String get smartDiagnosticsSection => 'Диагностика и восстановление';
 }

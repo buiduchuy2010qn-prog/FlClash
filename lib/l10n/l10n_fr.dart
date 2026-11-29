@@ -4452,18 +4452,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get optimize4gTitle => 'Préréglage 4G & Global';
 
   @override
-  String get optimize4gPreset => 'Optimiser 4G (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset => 'Mode Fluide 4G (Global · TUN · MTU 1500)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Activer Global, TUN, DNS 1.1.1.1 simple et QUIC en un geste';
+      'Route tout le trafic via VPN en TUN pur (MTU 1500), DNS proxy et repli TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      'Utilise les DNS 1.1.1.1 / 8.8.8.8 simples et autorise QUIC UDP/443.';
+      'Route le DNS via le proxy avec TUN MTU 1500 et bloque UDP 443/853 pour un repli TCP immédiat.';
 
   @override
-  String get optimize4gAppliedTip => 'Préréglage 4G Global & QUIC appliqué';
+  String get optimize4gAppliedTip => 'Mode Fluide 4G appliqué';
 
   @override
   String get hotspotSectionTitle => 'Partage VPN Hotspot';
@@ -5202,11 +5202,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pair once on Android 11+ to start Shizuku directly from your phone';
 
   @override
-  String get adbPairShowNotification => 'Show Pairing Input Notification';
+  String get adbPairShowNotification =>
+      'Activer la notification d’auto-détection';
 
   @override
   String get adbPairNotificationShown =>
-      'Pairing notification ready in notification shade';
+      'Notification active : ouvrez Débogage sans fil puis Associer avec un code';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -5379,4 +5380,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => 'Devices';
+
+  @override
+  String get adbPairManualToggle => 'Saisie manuelle (Secours)';
+
+  @override
+  String get shizukuOptionalNote =>
+      'Shizuku non installé — facultatif avec ADB sans fil';
+
+  @override
+  String get smartSharingTrafficSection => 'Partage réseau et trafic';
+
+  @override
+  String get smartDiagnosticsSection => 'Diagnostic et réparation';
 }
