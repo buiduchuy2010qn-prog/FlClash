@@ -18,6 +18,55 @@ Future<void> showProfileSecuritySheet(BuildContext context, Profile profile) {
   );
 }
 
+Widget buildProfileSecurityAuditItem({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Profile profile,
+  required ProfileSecurityReport? securityReport,
+}) {
+  final l = context.appLocalizations;
+  final colors = context.colorScheme;
+  final trustedMap = ref.watch(trustedProfileSecurityProvider);
+  final isTrusted =
+      securityReport != null &&
+      isProfileReportTrusted(trustedMap, profile.id, securityReport);
+  final iconColor = isTrusted
+      ? colors.success
+      : switch (securityReport?.level) {
+          ProfileRiskLevel.danger => colors.error,
+          ProfileRiskLevel.caution => colors.warning,
+          ProfileRiskLevel.safe => colors.success,
+          null => null,
+        };
+  final levelLabel = securityReport == null
+      ? null
+      : isTrusted
+      ? l.securityLevelTrusted
+      : switch (securityReport.level) {
+          ProfileRiskLevel.danger => l.securityLevelDanger,
+          ProfileRiskLevel.caution => l.securityLevelCaution,
+          ProfileRiskLevel.safe => l.securityLevelSafe,
+        };
+  return ListItem(
+    leading: GlyphIcon(
+      (!isTrusted && securityReport?.isDangerous == true)
+          ? AppGlyphs.warning
+          : AppGlyphs.verified,
+      color: iconColor,
+    ),
+    title: Text(l.securityAuditTitle),
+    subtitle: Text(
+      securityReport == null
+          ? l.securityAuditSubtitle
+          : l.securityAuditSummary(securityReport.score, levelLabel!),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    ),
+    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+    onTap: () => unawaited(showProfileSecuritySheet(context, profile)),
+  );
+}
+
 class _ProfileSecuritySheet extends ConsumerStatefulWidget {
   const _ProfileSecuritySheet({required this.profile});
 
@@ -183,6 +232,8 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
       SecurityFindingCode.plaintextNodes => l.securityFindingPlaintextTitle,
       SecurityFindingCode.skipCertVerifyNodes =>
         l.securityFindingSkipVerifyTitle,
+      SecurityFindingCode.carrierSniTunnelNodes =>
+        l.securityFindingCarrierSniTitle,
       SecurityFindingCode.insecureSubscriptionUrl =>
         l.securityFindingHttpSubTitle,
       SecurityFindingCode.insecureProviderUrls =>
@@ -206,6 +257,8 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
       ),
       SecurityFindingCode.skipCertVerifyNodes =>
         l.securityFindingSkipVerifyDesc(finding.affectedCount),
+      SecurityFindingCode.carrierSniTunnelNodes =>
+        l.securityFindingCarrierSniDesc(finding.affectedCount),
       SecurityFindingCode.insecureSubscriptionUrl =>
         l.securityFindingHttpSubDesc,
       SecurityFindingCode.insecureProviderUrls =>
@@ -226,8 +279,13 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
     final report = ref.watch(
       profileSecurityProvider.select((s) => s[widget.profile.id]),
     );
+    final trustedMap = ref.watch(trustedProfileSecurityProvider);
+    final isTrusted =
+        report != null &&
+        isProfileReportTrusted(trustedMap, widget.profile.id, report);
 
     final (levelLabel, levelColor) = switch (report?.level) {
+      _ when isTrusted => (l.securityLevelTrusted, colors.success),
       ProfileRiskLevel.danger => (l.securityLevelDanger, colors.error),
       ProfileRiskLevel.caution => (l.securityLevelCaution, colors.warning),
       ProfileRiskLevel.safe => (l.securityLevelSafe, colors.success),
@@ -286,6 +344,43 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: _hardening ? null : () => unawaited(_applyAutoHarden()),
               ),
+              if (report != null && (report.findings.isNotEmpty || isTrusted))
+                ListItem(
+                  leading: GlyphIcon(
+                    isTrusted ? AppGlyphs.verified : AppGlyphs.checkCircle,
+                    color: isTrusted ? colors.success : null,
+                  ),
+                  title: Text(
+                    isTrusted
+                        ? l.securityTrustedProfileTitle
+                        : l.securityTrustProfile,
+                  ),
+                  subtitle: Text(
+                    isTrusted
+                        ? l.securityTrustedProfileDesc
+                        : l.securityTrustProfileDesc,
+                  ),
+                  trailing: GlyphIcon(
+                    isTrusted ? AppGlyphs.undo : AppGlyphs.chevronForward,
+                  ),
+                  onTap: () => unawaited(() async {
+                    final notifier = ref.read(
+                      trustedProfileSecurityProvider.notifier,
+                    );
+                    if (isTrusted) {
+                      await notifier.untrustProfile(widget.profile.id);
+                      if (!mounted) return;
+                      dialogs.showBanner(l.securityUntrustApplied);
+                    } else {
+                      await notifier.trustProfile(widget.profile.id, report);
+                      if (!mounted) return;
+                      dialogs.showBanner(
+                        l.securityTrustApplied,
+                        level: BannerLevel.success,
+                      );
+                    }
+                  }()),
+                ),
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.radar),
                 title: Text(l.leakCheckTitle),
@@ -313,13 +408,16 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
                 for (final finding in report.findings)
                   ListItem(
                     leading: GlyphIcon(
-                      finding.severity == SecurityFindingSeverity.critical
-                          ? AppGlyphs.error
-                          : AppGlyphs.warning,
-                      color:
-                          finding.severity == SecurityFindingSeverity.critical
-                          ? colors.error
-                          : colors.warning,
+                      switch (finding.severity) {
+                        SecurityFindingSeverity.critical => AppGlyphs.error,
+                        SecurityFindingSeverity.warning => AppGlyphs.warning,
+                        SecurityFindingSeverity.info => AppGlyphs.info,
+                      },
+                      color: switch (finding.severity) {
+                        SecurityFindingSeverity.critical => colors.error,
+                        SecurityFindingSeverity.warning => colors.warning,
+                        SecurityFindingSeverity.info => colors.primary,
+                      },
                     ),
                     title: Text(_findingTitle(l, finding.code)),
                     subtitle: Text(_findingDesc(l, finding)),

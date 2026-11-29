@@ -5006,4 +5006,89 @@ class AppLocalizationsFr extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total sites accessibles · moy. ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => 'Fiable';
+
+  @override
+  String get securityTrustProfile =>
+      'Faire confiance à ce profil et ne plus rappeler';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Désactive les alertes répétées (avertit toujours en cas de MITM ou d\'usurpation d\'hôtes sensibles)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Profil fiable (Alertes répétées coupées)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Appuyez pour rétablir les alertes de sécurité par défaut';
+
+  @override
+  String get securityTrustApplied =>
+      'Profil marqué comme fiable et alertes répétées coupées';
+
+  @override
+  String get securityUntrustApplied =>
+      'Alertes de sécurité par défaut rétablies';
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Nœuds tunnel 4G / SNI (WS port 80 ou bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count nœud(s) utilisent un tunnel 4G/SNI. Préférez les nœuds TLS port 443 pour le trafic sensible.';
+  }
+
+  @override
+  String get appTrafficTitle => 'Consommation réseau par application';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Voir les données consommées et la vitesse en direct par application';
+
+  @override
+  String get appTrafficListTitle => 'Détail par application';
+
+  @override
+  String get appTrafficSortSpeed => 'Débit en direct';
+
+  @override
+  String get appTrafficSortTotal => 'Total des données';
+
+  @override
+  String get appTrafficReset => 'Réinitialiser le compteur';
+
+  @override
+  String get appTrafficResetDone =>
+      'Compteurs de session par application réinitialisés';
+
+  @override
+  String get appTrafficRefresh => 'Actualiser';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count appli(s) active(s)';
+  }
+
+  @override
+  String get appTrafficIdle => 'Inactif';
+
+  @override
+  String get appTrafficEmptyTitle => 'Aucun trafic enregistré';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Activez le VPN pour voir le débit et la consommation de chaque application.';
+
+  @override
+  String get appTrafficSystemTraffic => 'Système / Autre';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count flux';
+  }
 }

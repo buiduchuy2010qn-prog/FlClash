@@ -1,5 +1,9 @@
 import 'package:fl_clash/common/profile_security_audit.dart';
+import 'package:fl_clash/providers/profile_security.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/preferences.dart';
 
 void main() {
   group('profile_security_audit', () {
@@ -122,5 +126,180 @@ rules:
       expect(report.findings, isEmpty);
       expect(report.level, ProfileRiskLevel.safe);
     });
+
+    test(
+      'recognizes carrier 4G/SNI tunnel nodes without dangerous false positives',
+      () {
+        const yaml = '''
+allow-lan: false
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver:
+    - https://1.1.1.1/dns-query
+proxies:
+  - name: VNPT-4G-Port80
+    type: vless
+    server: link.e.tiktok.com
+    port: 80
+    uuid: 11111111-1111-1111-1111-111111111111
+    network: ws
+    ws-opts:
+      path: /carrier
+      headers:
+        Host: node1.example.com
+  - name: VNPT-4G-Port443-BugHost
+    type: vless
+    server: link.e.tiktok.com
+    port: 443
+    uuid: 11111111-1111-1111-1111-111111111111
+    tls: true
+    skip-cert-verify: true
+    servername: node2.example.com
+    network: ws
+    ws-opts:
+      path: /carrier
+      headers:
+        Host: node2.example.com
+rules:
+  - IP-CIDR,192.168.0.0/16,DIRECT
+  - MATCH,Proxy
+''';
+        final report = auditProfileSecurity(
+          rawYaml: yaml,
+          subscriptionUrl: 'https://panel.example.com/sub',
+        );
+        expect(report.score, 92);
+        expect(report.level, ProfileRiskLevel.caution);
+        expect(report.isDangerous, isFalse);
+        final codes = {for (final f in report.findings) f.code};
+        expect(codes, equals({SecurityFindingCode.carrierSniTunnelNodes}));
+        expect(report.findings.single.severity, SecurityFindingSeverity.info);
+        expect(report.findings.single.affectedCount, 2);
+      },
+    );
+
+    test(
+      'keeps genuine plaintext and same-host skip-cert-verify flagged as dangerous',
+      () {
+        expect(
+          isHardDangerFindingCode(SecurityFindingCode.mitmEnabled),
+          isTrue,
+        );
+        expect(
+          isHardDangerFindingCode(
+            SecurityFindingCode.externalControllerExposed,
+          ),
+          isTrue,
+        );
+        expect(
+          isHardDangerFindingCode(SecurityFindingCode.sensitiveHostsHijack),
+          isTrue,
+        );
+        expect(
+          isHardDangerFindingCode(SecurityFindingCode.carrierSniTunnelNodes),
+          isFalse,
+        );
+
+        const yaml = '''
+proxies:
+  - name: Raw-HTTP
+    type: http
+    server: 198.51.100.10
+    port: 8080
+  - name: Weak-SS
+    type: ss
+    server: 198.51.100.11
+    port: 8388
+    cipher: none
+    password: pw
+  - name: Plain-Trojan-SameHost
+    type: trojan
+    server: bad.example.com
+    port: 443
+    password: pw
+    tls: true
+    servername: bad.example.com
+    skip-cert-verify: true
+''';
+        final report = auditProfileSecurity(rawYaml: yaml);
+        expect(report.isDangerous, isTrue);
+        final codes = {for (final f in report.findings) f.code};
+        expect(
+          codes,
+          containsAll([
+            SecurityFindingCode.plaintextNodes,
+            SecurityFindingCode.skipCertVerifyNodes,
+          ]),
+        );
+        expect(
+          codes,
+          isNot(contains(SecurityFindingCode.carrierSniTunnelNodes)),
+        );
+      },
+    );
+
+    test(
+      'TrustedProfileSecurityNotifier persists 64-bit ids and re-alerts on new hard dangers',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        await mockPreferences();
+        const profileId = 385053499433422848;
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(
+          trustedProfileSecurityProvider.notifier,
+        );
+        await notifier.ensureHydrated();
+
+        final carrierReport = auditProfileSecurity(
+          rawYaml: '''
+proxies:
+  - name: Carrier-WS
+    type: vless
+    server: link.e.tiktok.com
+    port: 80
+    uuid: 11111111-1111-1111-1111-111111111111
+    network: ws
+    ws-opts:
+      path: /carrier
+      headers:
+        Host: node1.example.com
+''',
+        );
+        expect(notifier.isTrustedFor(profileId, carrierReport), isFalse);
+
+        await notifier.trustProfile(profileId, carrierReport);
+        expect(notifier.isTrustedFor(profileId, carrierReport), isTrue);
+
+        // Reload in a fresh container to verify SharedPreferences persistence.
+        final reloaded = ProviderContainer();
+        addTearDown(reloaded.dispose);
+        final reloadedNotifier = reloaded.read(
+          trustedProfileSecurityProvider.notifier,
+        );
+        await reloadedNotifier.ensureHydrated();
+        expect(reloadedNotifier.isTrustedFor(profileId, carrierReport), isTrue);
+
+        // Introducing a new hard danger must invalidate the saved trust.
+        final mitmUpgrade = auditProfileSecurity(
+          rawYaml: '''
+mitm:
+  enable: true
+hosts:
+  ibanking.vietcombank.com.vn: 203.0.113.99
+''',
+        );
+        expect(reloadedNotifier.isTrustedFor(profileId, mitmUpgrade), isFalse);
+
+        await reloadedNotifier.untrustProfile(profileId);
+        expect(
+          reloadedNotifier.isTrustedFor(profileId, carrierReport),
+          isFalse,
+        );
+      },
+    );
   });
 }

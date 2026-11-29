@@ -422,10 +422,9 @@ jobs:
           make_latest: ${{ needs.version.outputs.target_platform != 'windows' }}
           body: |
             <!-- flclash:changelog:begin -->
-            - Hợp nhất toàn bộ nâng cấp từ mã nguồn gốc FlClash v0.9.5 (nhân Mihomo và giao diện Prism UI mới nhất) kết hợp trọn vẹn các tính năng riêng của bản độ
-            - Nâng cấp mục Kết nối thành Yêu cầu (Requests) với thống kê lỗi kết nối, tra cứu DNS liên quan, hiện icon ứng dụng trên Windows/Android và bộ lọc chi tiết
-            - Tối ưu mạnh hiệu năng và pin: ngưng vẽ giao diện trên PC khi tắt/khóa màn hình, giảm hao pin chạy nền Android, cuộn danh sách Proxy mượt hơn và hết văng cửa sổ game Fullscreen trên Windows
-            - Giữ nguyên 100% khóa chống rò rỉ IPv6 dual-stack (strict-route, MTU 9000, khóa allowBypass), tách kênh OTA riêng cho PC/APK và toàn bộ Trung tâm thông minh (Smart Hub)
+            - Thêm bảng Mức dùng mạng theo ứng dụng (kèm đầy đủ icon ứng dụng, tốc độ tải lên/xuống trực tiếp và tổng dung lượng phiên — chạm vào thẻ Tốc độ mạng hoặc mở trong Trung tâm thông minh)
+            - Nhận diện thông minh máy chủ đường hầm 4G/SNI (VLESS/VMess/Trojan WebSocket cổng 80 hoặc bug-host TLS skip-cert-verify), giảm báo động giả cho các gói 4G nhưng vẫn cảnh báo mạnh với MITM, giả mạo ngân hàng hoặc proxy trần không mã hóa
+            - Thêm tùy chọn "Tin cậy gói này & không nhắc lại" ngay trong màn hình Kiểm tra an toàn gói VPN và cho phép bấm trực tiếp vào thông báo cảnh báo để xem chi tiết
             <!-- flclash:changelog:end -->
 
             ### Hướng dẫn chọn file tải phù hợp:

@@ -4648,4 +4648,79 @@ class AppLocalizationsZh extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total 个网站畅通 · 平均 ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => '已信任';
+
+  @override
+  String get securityTrustProfile => '信任此配置且不再提醒';
+
+  @override
+  String get securityTrustProfileDesc => '关闭此配置的重复风险提示（若出现 MITM 或敏感域名劫持仍会警报）';
+
+  @override
+  String get securityTrustedProfileTitle => '已信任此配置（已静音重复提醒）';
+
+  @override
+  String get securityTrustedProfileDesc => '点击恢复此配置的默认安全警报';
+
+  @override
+  String get securityTrustApplied => '已将此配置设为信任并静音重复提醒';
+
+  @override
+  String get securityUntrustApplied => '已恢复此配置的默认安全警报';
+
+  @override
+  String get securityFindingCarrierSniTitle => '4G / SNI 隧道节点（80 端口 WS 或免流混淆）';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count 个节点使用 4G/SNI 隧道配置。访问敏感服务建议优先选择 443 端口 TLS 节点。';
+  }
+
+  @override
+  String get appTrafficTitle => '按应用查看网络用量';
+
+  @override
+  String get appTrafficSubtitle => '查看各应用的实时网速、已用流量与完整应用图标';
+
+  @override
+  String get appTrafficListTitle => '应用流量明细';
+
+  @override
+  String get appTrafficSortSpeed => '实时网速';
+
+  @override
+  String get appTrafficSortTotal => '总流量';
+
+  @override
+  String get appTrafficReset => '重置本次统计';
+
+  @override
+  String get appTrafficResetDone => '已重置本次会话的应用流量统计';
+
+  @override
+  String get appTrafficRefresh => '刷新';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count 个活跃应用';
+  }
+
+  @override
+  String get appTrafficIdle => '空闲';
+
+  @override
+  String get appTrafficEmptyTitle => '暂无应用流量记录';
+
+  @override
+  String get appTrafficEmptyDesc => '开启 VPN 并访问网络后，可在此查看每个应用的实时网速与流量。';
+
+  @override
+  String get appTrafficSystemTraffic => '系统 / 其他';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count 个连接';
+  }
 }

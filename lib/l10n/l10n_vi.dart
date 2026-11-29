@@ -4948,4 +4948,88 @@ class AppLocalizationsVi extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total trang web mượt · Ping TB ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => 'Đã tin cậy';
+
+  @override
+  String get securityTrustProfile => 'Tin cậy gói này & không nhắc lại';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Tắt cảnh báo lặp lại cho gói này (vẫn tự báo động nếu phát hiện nghe lén MITM hoặc giả mạo ngân hàng)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Đã tin cậy gói này (Đang tắt nhắc lại)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Bấm để bật lại cảnh báo bảo mật mặc định cho gói này';
+
+  @override
+  String get securityTrustApplied =>
+      'Đã đánh dấu tin cậy và tắt cảnh báo lặp lại cho gói này';
+
+  @override
+  String get securityUntrustApplied =>
+      'Đã bật lại cảnh báo bảo mật mặc định cho gói này';
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count máy chủ dùng cấu hình lách nền 4G/SNI. Nên ưu tiên chọn máy chủ cổng 443 TLS khi dùng tác vụ nhạy cảm.';
+  }
+
+  @override
+  String get appTrafficTitle => 'Mức dùng mạng theo ứng dụng';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Xem từng ứng dụng đã dùng bao nhiêu dung lượng & tốc độ đang chạy trực tiếp';
+
+  @override
+  String get appTrafficListTitle => 'Chi tiết từng ứng dụng';
+
+  @override
+  String get appTrafficSortSpeed => 'Đang chạy nhanh';
+
+  @override
+  String get appTrafficSortTotal => 'Tổng dung lượng';
+
+  @override
+  String get appTrafficReset => 'Đặt lại bộ đếm phiên';
+
+  @override
+  String get appTrafficResetDone =>
+      'Đã đặt lại bộ đếm dung lượng ứng dụng trong phiên này';
+
+  @override
+  String get appTrafficRefresh => 'Làm mới';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count ứng dụng đang chạy';
+  }
+
+  @override
+  String get appTrafficIdle => 'Đang nghỉ';
+
+  @override
+  String get appTrafficEmptyTitle => 'Chưa có dữ liệu ứng dụng';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Hãy bật VPN và sử dụng mạng để xem tốc độ và dung lượng trực tiếp của từng ứng dụng.';
+
+  @override
+  String get appTrafficSystemTraffic => 'Hệ thống / Khác';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count luồng';
+  }
 }
