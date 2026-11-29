@@ -1,5 +1,6 @@
 package com.follow.clash.tether;
 
+import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 
 interface ITetherService {
@@ -9,4 +10,7 @@ interface ITetherService {
     boolean isTetheringActive();
     boolean isWifiHotspotActive();
     String getLastError();
+    int getContractVersion();
+    void attachClient(IBinder client);
+    void destroyService();
 }

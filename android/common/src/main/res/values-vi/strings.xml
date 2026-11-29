@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="service_channel_name">Dịch vụ FlClash</string>
+    <string name="hotspot_tile_label">Phát Wi-Fi VPN</string>
     <string name="alert_channel_name">Cảnh báo gói &amp; bảo mật</string>
     <string name="notification_switch_fastest">Đổi mượt</string>
     <string name="widget_description">Bật tắt VPN nhanh, xem tốc độ mạng, số thiết bị, ngày hết hạn và độ an toàn</string>

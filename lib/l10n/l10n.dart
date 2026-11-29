@@ -8897,19 +8897,19 @@ abstract class AppLocalizations {
   /// No description provided for @tetherHubTitle.
   ///
   /// In en, this message translates to:
-  /// **'Shizuku Wi-Fi Hotspot'**
+  /// **'VPN Hotspot (ADB / Shizuku)'**
   String get tetherHubTitle;
 
   /// No description provided for @tetherHubSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Share VPN tunnel via Wi-Fi hotspot without root + Wireless ADB pair'**
+  /// **'Share VPN via Wireless ADB (no Shizuku needed) or Shizuku'**
   String get tetherHubSubtitle;
 
   /// No description provided for @shizukuStatusTitle.
   ///
   /// In en, this message translates to:
-  /// **'Shizuku Engine'**
+  /// **'Privilege Engine (ADB / Shizuku)'**
   String get shizukuStatusTitle;
 
   /// No description provided for @shizukuStateNotInstalled.
@@ -8957,13 +8957,13 @@ abstract class AppLocalizations {
   /// No description provided for @adbPairTitle.
   ///
   /// In en, this message translates to:
-  /// **'Wireless ADB Pairing (Built-in)'**
+  /// **'Wireless Debugging (No Shizuku)'**
   String get adbPairTitle;
 
   /// No description provided for @adbPairSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Pair once on Android 11+ to start Shizuku directly from your phone'**
+  /// **'Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku'**
   String get adbPairSubtitle;
 
   /// No description provided for @adbPairShowNotification.
@@ -9029,19 +9029,19 @@ abstract class AppLocalizations {
   /// No description provided for @tetherHotspotToggle.
   ///
   /// In en, this message translates to:
-  /// **'Start Shizuku Wi-Fi Hotspot'**
+  /// **'Start VPN Wi-Fi Hotspot'**
   String get tetherHotspotToggle;
 
   /// No description provided for @tetherHotspotToggleDesc.
   ///
   /// In en, this message translates to:
-  /// **'Route hotspot & tethered clients through encrypted core tunnel; auto-stops if VPN drops'**
+  /// **'Auto-starts VPN if off, routes hotspot through VPN & auto-stops if VPN drops'**
   String get tetherHotspotToggleDesc;
 
   /// No description provided for @tetherVpnRequired.
   ///
   /// In en, this message translates to:
-  /// **'Start VPN first before turning on Shizuku Wi-Fi Hotspot'**
+  /// **'Could not start VPN before turning on Wi-Fi Hotspot'**
   String get tetherVpnRequired;
 
   /// No description provided for @tetherAutoShareOnVpn.
@@ -9053,20 +9053,74 @@ abstract class AppLocalizations {
   /// No description provided for @tetherAutoShareOnVpnDesc.
   ///
   /// In en, this message translates to:
-  /// **'Automatically start Shizuku transparent hotspot whenever VPN starts'**
+  /// **'Automatically start transparent VPN hotspot whenever VPN connects'**
   String get tetherAutoShareOnVpnDesc;
 
   /// No description provided for @tetherIncludeUsb.
   ///
   /// In en, this message translates to:
-  /// **'Include USB Tethering'**
+  /// **'Include USB & Ethernet Tethering'**
   String get tetherIncludeUsb;
 
   /// No description provided for @tetherIncludeUsbDesc.
   ///
   /// In en, this message translates to:
-  /// **'Also bridge USB-tethered PC or devices through the Shizuku VPN tunnel'**
+  /// **'Also bridge USB or USB-C Ethernet devices through the VPN tunnel'**
   String get tetherIncludeUsbDesc;
+
+  /// No description provided for @tetherBackendLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get tetherBackendLabel;
+
+  /// No description provided for @tetherBackendAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in ADB (No Shizuku)'**
+  String get tetherBackendAdb;
+
+  /// No description provided for @tetherBackendShizuku.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku'**
+  String get tetherBackendShizuku;
+
+  /// No description provided for @tetherBackendNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair ADB or start Shizuku'**
+  String get tetherBackendNone;
+
+  /// No description provided for @adbPairedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired'**
+  String get adbPairedStatus;
+
+  /// No description provided for @adbNotPairedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired'**
+  String get adbNotPairedStatus;
+
+  /// No description provided for @adbTcpModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep TCP Port 5555 (Offline 4G)'**
+  String get adbTcpModeTitle;
+
+  /// No description provided for @adbTcpModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows restarting hotspot later on 4G without Wi-Fi once started after boot'**
+  String get adbTcpModeDesc;
+
+  /// No description provided for @adbTcpActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP {port} ready (4G offline OK)'**
+  String adbTcpActiveBadge(Object port);
 
   /// No description provided for @tetherFallbackSection.
   ///

@@ -4792,13 +4792,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get portalOpenTickets => '工单支持';
 
   @override
-  String get tetherHubTitle => 'Shizuku 热点共享';
+  String get tetherHubTitle => 'VPN 热点共享 (ADB / Shizuku)';
 
   @override
-  String get tetherHubSubtitle => '无需 Root 通过 Wi-Fi 热点共享 VPN + 内置无线 ADB 配对';
+  String get tetherHubSubtitle => '通过本机无线调试（无需 Shizuku）或 Shizuku 共享 VPN 热点';
 
   @override
-  String get shizukuStatusTitle => 'Shizuku 服务状态';
+  String get shizukuStatusTitle => '特权引擎 (ADB / Shizuku)';
 
   @override
   String get shizukuStateNotInstalled => '未安装 Shizuku';
@@ -4822,10 +4822,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shizukuOpenApp => '打开 Shizuku 应用';
 
   @override
-  String get adbPairTitle => '无线 ADB 配对（内置）';
+  String get adbPairTitle => '无线调试（无需 Shizuku）';
 
   @override
-  String get adbPairSubtitle => '在 Android 11+ 配对一次即可直接在本机启动 Shizuku';
+  String get adbPairSubtitle => '在 Android 11+ 配对一次即可无需 Shizuku 直接共享 VPN 热点';
 
   @override
   String get adbPairShowNotification => '显示 6 位配对码输入通知';
@@ -4860,10 +4860,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tetherHotspotSection => '透明 Wi-Fi 热点（防漏流）';
 
   @override
-  String get tetherHotspotToggle => '开启 Shizuku Wi-Fi 热点';
+  String get tetherHotspotToggle => '开启 VPN Wi-Fi 热点';
 
   @override
-  String get tetherHotspotToggleDesc => '通过核心加密隧道转发热点流量；若 VPN 断开则自动停止以防漏流量';
+  String get tetherHotspotToggleDesc => '未开启 VPN 时自动启动 VPN，转发热点流量并在断连时自动停止';
 
   @override
   String get tetherVpnRequired => '请先启动 VPN，然后再开启 Shizuku Wi-Fi 热点';
@@ -4875,10 +4875,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tetherAutoShareOnVpnDesc => '每次开启 VPN 后自动启动 Shizuku 透明热点';
 
   @override
-  String get tetherIncludeUsb => '包含 USB 网络共享';
+  String get tetherIncludeUsb => '包含 USB 与以太网共享';
 
   @override
-  String get tetherIncludeUsbDesc => '同时通过 Shizuku VPN 隧道共享 USB 连接的电脑或设备';
+  String get tetherIncludeUsbDesc => '同时通过 VPN 隧道共享 USB 或 USB-C 以太网设备';
+
+  @override
+  String get tetherBackendLabel => '当前模式';
+
+  @override
+  String get tetherBackendAdb => '内置 ADB（无需 Shizuku）';
+
+  @override
+  String get tetherBackendShizuku => 'Shizuku';
+
+  @override
+  String get tetherBackendNone => '请配对 ADB 或启动 Shizuku';
+
+  @override
+  String get adbPairedStatus => '已配对';
+
+  @override
+  String get adbNotPairedStatus => '未配对';
+
+  @override
+  String get adbTcpModeTitle => '保留 TCP 5555 端口（无 Wi-Fi 共享 4G）';
+
+  @override
+  String get adbTcpModeDesc => '开机后首次启动时保留本地端口，关闭 Wi-Fi 用 4G 也能随时启停热点';
+
+  @override
+  String adbTcpActiveBadge(Object port) {
+    return 'TCP $port 就绪（关闭 Wi-Fi 共享 4G 可用）';
+  }
 
   @override
   String get tetherFallbackSection => '备用局域网代理与 Root';
