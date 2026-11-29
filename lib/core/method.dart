@@ -24,6 +24,7 @@ enum CoreMethod {
   proxyTestDelay('proxy.testDelay'),
   proxyValidate('proxy.validate'),
   proxyConvert('proxy.convert'),
+  proxySetAutoFailover('proxy.setAutoFailover'),
   shareLinkEncode('shareLink.encode'),
   shareLinkDecode('shareLink.decode'),
   filterValidate('filter.validate'),

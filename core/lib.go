@@ -60,6 +60,7 @@ func (th *TunHandler) start(fd int, stack, address, dns, options string) bool {
 	if tunListener != nil {
 		log.Infoln("TUN address: %v", tunListener.Address())
 		th.listener = tunListener
+		scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
 		return true
 	}
 	th.clear()

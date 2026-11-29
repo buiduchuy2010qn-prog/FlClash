@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'config.dart';
+import 'core.dart';
 import 'state.dart';
 
 typedef ActiveProxyTarget = ({String proxyName, String testUrl});
@@ -22,8 +23,29 @@ class AutoFailoverNotifier extends Notifier<bool> {
     _disposed = false;
     _overridden = false;
     ref.onDispose(() => _disposed = true);
+    ref.listen(coreStatusProvider, (prev, next) {
+      if (next == CoreStatus.connected && prev != CoreStatus.connected) {
+        _syncPlatformAutoFailover(state);
+      }
+    });
     unawaited(_hydrate());
     return false;
+  }
+
+  void _syncPlatformAutoFailover(bool value) {
+    if (system.isAndroid) {
+      unawaited(service?.setAutoFailover(value));
+    }
+    if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+      try {
+        unawaited(
+          ref
+              .read(coreHandlerProvider)
+              .setAutoFailover(value)
+              .catchError((_) {}),
+        );
+      } catch (_) {}
+    }
   }
 
   Future<void> _hydrate() async {
@@ -34,7 +56,7 @@ class AutoFailoverNotifier extends Notifier<bool> {
     if (state != saved) {
       state = saved;
     }
-    unawaited(service?.setAutoFailover(saved));
+    _syncPlatformAutoFailover(saved);
   }
 
   void toggle() => setEnabled(!state);
@@ -43,7 +65,7 @@ class AutoFailoverNotifier extends Notifier<bool> {
     _overridden = true;
     state = value;
     unawaited(preferences.setAutoFailover(value));
-    unawaited(service?.setAutoFailover(value));
+    _syncPlatformAutoFailover(value);
   }
 }
 

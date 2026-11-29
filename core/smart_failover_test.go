@@ -245,3 +245,66 @@ func TestDegradedFailoverDoesNotStopInDeadZone(t *testing.T) {
 		t.Fatal("expected switch from 1350ms to 85ms")
 	}
 }
+
+func TestRecordLeafDialFailureTriggersOnThresholdAndRespectsCooldowns(t *testing.T) {
+	previousRunning := isRunning.Load()
+	previousEnabled := IsAutoFailoverEnabled()
+	t.Cleanup(func() {
+		isRunning.Store(previousRunning)
+		SetAutoFailover(previousEnabled)
+		smartFailoverMu.Lock()
+		rescueInFlight = false
+		lastAutoSwitchAt = time.Time{}
+		lastReactiveProbeAt = time.Time{}
+		dialFailLeaf = ""
+		dialFailCount = 0
+		dialFailSince = time.Time{}
+		smartFailoverMu.Unlock()
+	})
+
+	if err := handleSetAutoFailover(AutoFailoverParams{Enabled: true}); err != nil {
+		t.Fatalf("handleSetAutoFailover(true) = %v", err)
+	}
+	if !IsAutoFailoverEnabled() {
+		t.Fatal("expected handleSetAutoFailover(true) to enable auto failover")
+	}
+
+	smartFailoverMu.Lock()
+	rescueInFlight = false
+	lastAutoSwitchAt = time.Time{}
+	lastReactiveProbeAt = time.Time{}
+	dialFailLeaf = ""
+	dialFailCount = 0
+	dialFailSince = time.Time{}
+	smartFailoverMu.Unlock()
+
+	t0 := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	if recordLeafDialFailure("node-a", t0) {
+		t.Fatal("single failure should not trigger reactive probe")
+	}
+	if !recordLeafDialFailure("node-a", t0.Add(2*time.Second)) {
+		t.Fatal("second failure within window should trigger reactive probe")
+	}
+	if recordLeafDialFailure("node-a", t0.Add(3*time.Second)) || recordLeafDialFailure("node-a", t0.Add(4*time.Second)) {
+		t.Fatal("reactive probe cooldown should suppress immediate re-triggers")
+	}
+
+	t1 := t0.Add(reactiveProbeCooldown + time.Second)
+	if recordLeafDialFailure("node-a", t1) {
+		t.Fatal("first failure after cooldown should start a fresh window")
+	}
+	if recordLeafDialFailure("node-a", t1.Add(dialFailureWindow+time.Second)) {
+		t.Fatal("expired failure window should reset counter instead of triggering")
+	}
+	if !recordLeafDialFailure("node-a", t1.Add(dialFailureWindow+2*time.Second)) {
+		t.Fatal("second failure in reset window should trigger reactive probe")
+	}
+
+	smartFailoverMu.Lock()
+	rescueInFlight = true
+	lastReactiveProbeAt = time.Time{}
+	smartFailoverMu.Unlock()
+	if recordLeafDialFailure("node-b", t1.Add(time.Minute)) || recordLeafDialFailure("node-b", t1.Add(time.Minute+time.Second)) {
+		t.Fatal("rescueInFlight must suppress concurrent dial failure probes")
+	}
+}

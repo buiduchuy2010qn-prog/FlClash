@@ -42,6 +42,7 @@ func init() {
 		}
 	}
 	tunnel.DefaultDialFailureNotify = func(metadata *C.Metadata, rule C.Rule, proxy C.Proxy, err error) {
+		noteDialFailureForFailover(metadata, proxy, err)
 		if hasEventListener() && !isTelemetryPaused() {
 			sendMessage(RequestMessage, newFailedRequest(metadata, rule, proxy, err, time.Now()))
 		}

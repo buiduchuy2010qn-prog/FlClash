@@ -80,8 +80,10 @@ void main() {
     await core.forceGc();
     await core.startListener();
     await core.stopListener();
+    await core.setAutoFailover(true);
 
-    expect(core.invoked, hasLength(9));
+    expect(core.invoked, hasLength(10));
+    expect(core.invoked.last.wireName, 'proxy.setAutoFailover');
   });
 
   final queries = <String, Future<Object?> Function()>{
