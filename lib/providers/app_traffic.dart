@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:fl_clash/models/models.dart';
@@ -8,27 +9,94 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _maxTrackedConnIds = 20000;
 const _systemAppKey = '__system__';
+const _coreSelfNames = {'mihomo', 'flclashcore', 'flclashcore.exe'};
 
 const _friendlyAppNames = <String, String>{
+  'mihomo': 'FlClash Core',
+  'flclashcore': 'FlClash Core',
+  'flclashcore.exe': 'FlClash Core',
+  'flclash.exe': 'FlClash',
+  'com.follow.clash': 'FlClash',
+  'android': 'Android System',
+  ':system': 'Windows System',
+  ':system idle process': 'Windows System',
+  'system': 'Windows System',
+  'svchost.exe': 'Windows Services (svchost.exe)',
+  'lsass.exe': 'Windows Security (lsass)',
+  'msmpeng.exe': 'Windows Defender',
+  'smartscreen.exe': 'Windows SmartScreen',
+  'explorer.exe': 'Windows Explorer',
+  'searchhost.exe': 'Windows Search',
+  'searchapp.exe': 'Windows Search',
+  'widgets.exe': 'Windows Widgets',
+  'backgroundtaskhost.exe': 'Windows Background Tasks',
+  'runtimebroker.exe': 'Windows Runtime Broker',
+  'sihost.exe': 'Windows ShellHost',
+  'taskhostw.exe': 'Windows Task Host',
+  'wuauclt.exe': 'Windows Update',
+  'usoclient.exe': 'Windows Update',
+  'spoolsv.exe': 'Print Spooler',
   'chrome.exe': 'Google Chrome',
   'msedge.exe': 'Microsoft Edge',
+  'msedgewebview2.exe': 'Microsoft Edge WebView2',
   'firefox.exe': 'Mozilla Firefox',
   'brave.exe': 'Brave',
   'opera.exe': 'Opera',
+  'vivaldi.exe': 'Vivaldi',
   'coccoc.exe': 'Cốc Cốc',
   'zalo.exe': 'Zalo',
+  'zac.exe': 'Zalo',
   'telegram.exe': 'Telegram',
   'discord.exe': 'Discord',
+  'messenger.exe': 'Messenger',
+  'whatsapp.exe': 'WhatsApp',
+  'whatsapp.root.exe': 'WhatsApp',
+  'viber.exe': 'Viber',
+  'skype.exe': 'Skype',
+  'teams.exe': 'Microsoft Teams',
+  'ms-teams.exe': 'Microsoft Teams',
+  'zoom.exe': 'Zoom',
   'spotify.exe': 'Spotify',
+  'vlc.exe': 'VLC Media Player',
+  'capcut.exe': 'CapCut',
+  'obs64.exe': 'OBS Studio',
+  'idman.exe': 'Internet Download Manager',
+  'qbittorrent.exe': 'qBittorrent',
+  'onedrive.exe': 'Microsoft OneDrive',
+  'dropbox.exe': 'Dropbox',
+  'googledrivesync.exe': 'Google Drive',
   'steam.exe': 'Steam',
+  'steamwebhelper.exe': 'Steam',
+  'epicgameslauncher.exe': 'Epic Games',
+  'riotclientservices.exe': 'Riot Client',
+  'hd-player.exe': 'BlueStacks',
+  'dnplayer.exe': 'LDPlayer',
   'code.exe': 'VS Code',
+  'cursor.exe': 'Cursor',
+  'windsurf.exe': 'Windsurf',
   'antigravity.exe': 'Antigravity',
-  'flclash.exe': 'FlClash',
-  'flclashcore.exe': 'FlClash Core',
+  'chatgpt.exe': 'ChatGPT',
+  'claude.exe': 'Claude',
   'powershell.exe': 'PowerShell',
   'pwsh.exe': 'PowerShell',
+  'cmd.exe': 'Command Prompt',
+  'windowsterminal.exe': 'Windows Terminal',
   'curl.exe': 'curl.exe',
-  'svchost.exe': 'Windows Services (svchost.exe)',
+  'git.exe': 'Git',
+  'git-remote-https.exe': 'Git',
+  'node.exe': 'Node.js',
+  'python.exe': 'Python',
+  'java.exe': 'Java',
+  'javaw.exe': 'Java',
+  'com.android.chrome': 'Google Chrome',
+  'com.google.android.youtube': 'YouTube',
+  'com.zing.zalo': 'Zalo',
+  'org.telegram.messenger': 'Telegram',
+  'com.facebook.katana': 'Facebook',
+  'com.facebook.orca': 'Messenger',
+  'com.ss.android.ugc.trill': 'TikTok',
+  'com.google.android.gms': 'Google Play Services',
+  'com.android.vending': 'Google Play Store',
 };
 
 class AppTrafficEntry {
@@ -88,12 +156,40 @@ String resolveAppDisplayName({
     if (androidLabel != null && androidLabel.trim().isNotEmpty) {
       return androidLabel.trim();
     }
+    final directMatch = _friendlyAppNames[proc.toLowerCase()];
+    if (directMatch != null) {
+      return directMatch;
+    }
   }
   final executable = proc.isNotEmpty ? _basenameAny(proc) : _basenameAny(path);
   if (executable.isEmpty) {
     return systemFallback;
   }
   return _friendlyAppNames[executable.toLowerCase()] ?? executable;
+}
+
+String resolveAppIconId(Metadata metadata) {
+  final proc = metadata.process.trim();
+  if (proc.startsWith(':')) {
+    return '';
+  }
+  final path = metadata.processPath.trim();
+  if (path.isNotEmpty) {
+    return path;
+  }
+  if (_coreSelfNames.contains(proc.toLowerCase())) {
+    if (Platform.isAndroid) {
+      return 'com.follow.clash';
+    }
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+      final hostExe = _basenameAny(Platform.resolvedExecutable).toLowerCase();
+      if (hostExe.startsWith('flclash') || hostExe.startsWith('fl_clash')) {
+        return Platform.resolvedExecutable;
+      }
+    }
+    return '';
+  }
+  return appIconIdOf(metadata);
 }
 
 String _appKeyOf(Metadata metadata) {
@@ -112,11 +208,15 @@ class _SeenConn {
   final String appKey;
   int upload;
   int download;
+  int creditedUpload;
+  int creditedDownload;
 
   _SeenConn({
     required this.appKey,
     required this.upload,
     required this.download,
+    required this.creditedUpload,
+    required this.creditedDownload,
   });
 }
 
@@ -186,7 +286,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     final existing = _totals[key];
     final proc = metadata?.process.trim() ?? '';
     final path = metadata?.processPath.trim() ?? '';
-    final iconId = metadata == null ? '' : appIconIdOf(metadata);
+    final iconId = metadata == null ? '' : resolveAppIconId(metadata);
     if (existing != null) {
       if (existing.rawProcess.isEmpty && proc.isNotEmpty) {
         existing.rawProcess = proc;
@@ -211,25 +311,92 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     );
   }
 
-  bool _syncConnections(Iterable<TrackerInfo> items) {
+  bool _recordConnSample({
+    required String id,
+    required Metadata? metadata,
+    required int upload,
+    required int download,
+    required DateTime activityTime,
+  }) {
+    final prev = _connSeen[id];
+    final newKey = metadata != null
+        ? _appKeyOf(metadata)
+        : (prev?.appKey ?? _systemAppKey);
+    final deltaUp = math.max(0, upload - (prev?.upload ?? 0));
+    final deltaDown = math.max(0, download - (prev?.download ?? 0));
+
     var changed = false;
-    for (final item in items) {
-      final key = _appKeyOf(item.metadata);
-      final isNewApp = !_totals.containsKey(key);
-      final activityTime = item.endedAt ?? item.start;
-      final totals = _ensureTotals(key, item.metadata, activityTime);
-      final prev = _connSeen[item.id];
-      final deltaUp = math.max(0, item.upload - (prev?.upload ?? 0));
-      final deltaDown = math.max(0, item.download - (prev?.download ?? 0));
-      if (deltaUp > 0 || deltaDown > 0 || isNewApp) {
-        totals.upload += deltaUp;
-        totals.download += deltaDown;
+    if (prev != null &&
+        prev.appKey == _systemAppKey &&
+        newKey != _systemAppKey) {
+      final movedUp = prev.creditedUpload;
+      final movedDown = prev.creditedDownload;
+      final sysTotals = _totals[_systemAppKey];
+      if (sysTotals != null) {
+        sysTotals.upload = math.max(0, sysTotals.upload - movedUp);
+        sysTotals.download = math.max(0, sysTotals.download - movedDown);
+        if (sysTotals.upload == 0 && sysTotals.download == 0) {
+          _totals.remove(_systemAppKey);
+        }
+      }
+      final isNewApp = !_totals.containsKey(newKey);
+      final targetTotals = _ensureTotals(newKey, metadata, activityTime);
+      final totalMovedUp = movedUp + deltaUp;
+      final totalMovedDown = movedDown + deltaDown;
+      targetTotals.upload += totalMovedUp;
+      targetTotals.download += totalMovedDown;
+      if (totalMovedUp > 0 || totalMovedDown > 0 || isNewApp) {
         changed = true;
       }
       _touchSeen(
-        item.id,
-        _SeenConn(appKey: key, upload: item.upload, download: item.download),
+        id,
+        _SeenConn(
+          appKey: newKey,
+          upload: upload,
+          download: download,
+          creditedUpload: totalMovedUp,
+          creditedDownload: totalMovedDown,
+        ),
       );
+      return changed;
+    }
+
+    final effectiveKey = metadata != null
+        ? newKey
+        : (prev?.appKey ?? _systemAppKey);
+    final isNewApp = !_totals.containsKey(effectiveKey);
+    final totals = _ensureTotals(effectiveKey, metadata, activityTime);
+    if (deltaUp > 0 || deltaDown > 0 || isNewApp) {
+      totals.upload += deltaUp;
+      totals.download += deltaDown;
+      changed = true;
+    }
+    _touchSeen(
+      id,
+      _SeenConn(
+        appKey: effectiveKey,
+        upload: upload,
+        download: download,
+        creditedUpload: (prev?.creditedUpload ?? 0) + deltaUp,
+        creditedDownload: (prev?.creditedDownload ?? 0) + deltaDown,
+      ),
+    );
+    return changed;
+  }
+
+  bool _syncConnections(Iterable<TrackerInfo> items) {
+    var changed = false;
+    for (final item in items) {
+      final activityTime = item.endedAt ?? item.start;
+      if (_recordConnSample(
+        id: item.id,
+        metadata: item.metadata,
+        upload: item.upload,
+        download: item.download,
+        activityTime: activityTime,
+      )) {
+        changed = true;
+      }
     }
     return changed;
   }
@@ -249,23 +416,15 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     var changed = false;
     for (final MapEntry(key: id, value: rt) in traffic.entries) {
       final tracked = log[id] ?? log.lastOf(id);
-      final prev = _connSeen[id];
-      final key =
-          prev?.appKey ??
-          (tracked == null ? _systemAppKey : _appKeyOf(tracked.metadata));
-      final isNewApp = !_totals.containsKey(key);
-      final totals = _ensureTotals(key, tracked?.metadata, now);
-      final deltaUp = math.max(0, rt.upload - (prev?.upload ?? 0));
-      final deltaDown = math.max(0, rt.download - (prev?.download ?? 0));
-      if (deltaUp > 0 || deltaDown > 0 || isNewApp) {
-        totals.upload += deltaUp;
-        totals.download += deltaDown;
+      if (_recordConnSample(
+        id: id,
+        metadata: tracked?.metadata,
+        upload: rt.upload,
+        download: rt.download,
+        activityTime: now,
+      )) {
         changed = true;
       }
-      _touchSeen(
-        id,
-        _SeenConn(appKey: key, upload: rt.upload, download: rt.download),
-      );
     }
     if (changed) {
       state++;
@@ -282,6 +441,8 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
           appKey: _appKeyOf(item.metadata),
           upload: item.upload,
           download: item.download,
+          creditedUpload: 0,
+          creditedDownload: 0,
         ),
       );
     }
@@ -315,7 +476,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
           existing.processPath = conn.metadata.processPath.trim();
         }
         if (existing.iconId.isEmpty) {
-          existing.iconId = appIconIdOf(conn.metadata);
+          existing.iconId = resolveAppIconId(conn.metadata);
         }
         if (conn.start.isAfter(existing.lastActiveAt)) {
           existing.lastActiveAt = conn.start;
@@ -325,7 +486,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
             _ActiveStats(
                 rawProcess: conn.metadata.process.trim(),
                 processPath: conn.metadata.processPath.trim(),
-                iconId: appIconIdOf(conn.metadata),
+                iconId: resolveAppIconId(conn.metadata),
                 lastActiveAt: conn.start,
               )
               ..uploadSpeed = upSpeed

@@ -507,6 +507,25 @@ func TestOptimizeConfigDocumentPersistsToConfigYaml(t *testing.T) {
 	if !strings.EqualFold(procCfg.General.FindProcessMode.String(), "strict") {
 		t.Errorf("FindProcessMode = %s, want strict preserved when PROCESS-NAME rule is present", procCfg.General.FindProcessMode)
 	}
+
+	alwaysOverlay := overlayOf(t, base, []string{"MATCH,g"}, map[string]any{
+		"find-process-mode": "always",
+	})
+	alwaysConfigPath := filepath.Join(home, "config-always.yaml")
+	alwaysCfg, err := loadConfigWithBase(&SetupBase{Path: path, Overlay: alwaysOverlay}, alwaysConfigPath)
+	if err != nil {
+		t.Fatalf("loadConfigWithBase(always) = %v", err)
+	}
+	if !strings.EqualFold(alwaysCfg.General.FindProcessMode.String(), "always") {
+		t.Errorf("FindProcessMode = %s, want always preserved without process rules", alwaysCfg.General.FindProcessMode)
+	}
+	alwaysRaw, err := readRawConfig(alwaysConfigPath)
+	if err != nil {
+		t.Fatalf("readRawConfig(always) = %v", err)
+	}
+	if !strings.EqualFold(alwaysRaw.FindProcessMode.String(), "always") {
+		t.Errorf("disk FindProcessMode = %s, want always preserved", alwaysRaw.FindProcessMode)
+	}
 }
 
 func TestFilterUnavailableGeoRulesPreventsOfflineDeadlock(t *testing.T) {

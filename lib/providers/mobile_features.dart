@@ -303,6 +303,7 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
       return state.copyWith(
         mode: Mode.global,
         ipv6: false,
+        findProcessMode: FindProcessMode.always,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,
           GeneralOverrideKey.ipv6,

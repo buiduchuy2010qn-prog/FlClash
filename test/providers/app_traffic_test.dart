@@ -5,37 +5,123 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('app_traffic', () {
+    test('resolveAppDisplayName maps desktop and Android app names cleanly', () {
+      expect(
+        resolveAppDisplayName(
+          process: 'chrome.exe',
+          processPath: r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+        ),
+        'Google Chrome',
+      );
+      expect(
+        resolveAppDisplayName(
+          process: 'com.zing.zalo',
+          processPath: '',
+          androidLabels: const {'com.zing.zalo': 'Zalo'},
+          systemFallback: 'System / Other',
+        ),
+        'Zalo',
+      );
+      expect(
+        resolveAppDisplayName(
+          process: '',
+          processPath: '',
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+        ),
+        'System / Other',
+      );
+      expect(
+        resolveAppDisplayName(
+          process: 'mihomo',
+          processPath: '',
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+        ),
+        'FlClash Core',
+      );
+      expect(
+        resolveAppDisplayName(
+          process: ':System',
+          processPath: '',
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+        ),
+        'Windows System',
+      );
+      expect(
+        resolveAppDisplayName(
+          process: 'Antigravity.exe',
+          processPath:
+              r'C:\Users\alice\AppData\Local\Programs\Antigravity\Antigravity.exe',
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+        ),
+        'Antigravity',
+      );
+      expect(
+        resolveAppDisplayName(
+          process: 'com.follow.clash',
+          processPath: '',
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+        ),
+        'FlClash',
+      );
+      expect(resolveAppIconId(const Metadata(process: ':System')), '');
+    });
+
     test(
-      'resolveAppDisplayName maps desktop and Android app names cleanly',
+      'AppTrafficLedgerNotifier re-attributes system bytes when late metadata arrives',
       () {
-        expect(
-          resolveAppDisplayName(
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final notifier = container.read(appTrafficLedgerProvider.notifier);
+
+        notifier.ingestTrafficUpdate({
+          'late-1': (upload: 400, download: 4096),
+        }, ConnectionLog(100));
+
+        final beforeMeta = notifier.buildEntries(
+          allConnections: const [],
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+          sortBySpeed: false,
+        );
+        expect(beforeMeta, hasLength(1));
+        expect(beforeMeta.single.displayName, 'System / Other');
+        expect(beforeMeta.single.totalBytes, 4496);
+
+        final resolved = TrackerInfo(
+          id: 'late-1',
+          upload: 600,
+          download: 5000,
+          uploadSpeed: 50,
+          downloadSpeed: 500,
+          start: DateTime(2026, 11, 29, 9, 5),
+          metadata: const Metadata(
             process: 'chrome.exe',
             processPath:
                 r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-            androidLabels: const {},
-            systemFallback: 'System / Other',
           ),
-          'Google Chrome',
+          chains: const ['PROXY'],
+          rule: 'MATCH',
+          rulePayload: '',
         );
-        expect(
-          resolveAppDisplayName(
-            process: 'com.zing.zalo',
-            processPath: '',
-            androidLabels: const {'com.zing.zalo': 'Zalo'},
-            systemFallback: 'System / Other',
-          ),
-          'Zalo',
+        notifier.ingestConnections([resolved]);
+
+        final afterMeta = notifier.buildEntries(
+          allConnections: [resolved],
+          androidLabels: const {},
+          systemFallback: 'System / Other',
+          sortBySpeed: false,
         );
-        expect(
-          resolveAppDisplayName(
-            process: '',
-            processPath: '',
-            androidLabels: const {},
-            systemFallback: 'System / Other',
-          ),
-          'System / Other',
-        );
+        expect(afterMeta, hasLength(1));
+        expect(afterMeta.single.displayName, 'Google Chrome');
+        expect(afterMeta.single.totalUpload, 600);
+        expect(afterMeta.single.totalDownload, 5000);
       },
     );
 
