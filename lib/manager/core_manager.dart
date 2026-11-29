@@ -6,6 +6,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
+import 'package:fl_clash/providers/app_traffic.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
@@ -167,6 +168,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   @override
   void onRequest(TrackerInfo trackerInfo) async {
     ref.read(requestsProvider.notifier).addRequest(trackerInfo);
+    ref.read(appTrafficLedgerProvider.notifier).ingestConnections([
+      trackerInfo,
+    ]);
     ref.read(requestCountProvider.notifier).update((count) => count + 1);
     super.onRequest(trackerInfo);
   }
@@ -174,6 +178,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   @override
   void onRequestTraffic(Map<String, RequestTraffic> traffic) {
     ref.read(requestsProvider.notifier).updateTraffic(traffic);
+    ref
+        .read(appTrafficLedgerProvider.notifier)
+        .ingestTrafficUpdate(traffic, ref.read(requestsProvider));
     super.onRequestTraffic(traffic);
   }
 

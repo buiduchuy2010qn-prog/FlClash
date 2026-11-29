@@ -12,12 +12,20 @@ enum SecurityFindingCode {
   sensitiveHostsHijack,
   plaintextNodes,
   skipCertVerifyNodes,
+  carrierSniTunnelNodes,
   insecureSubscriptionUrl,
   insecureProviderUrls,
   allowLanForced,
   privateLanRoutedToProxy,
   unencryptedCustomDns,
 }
+
+bool isHardDangerFindingCode(SecurityFindingCode code) => switch (code) {
+  SecurityFindingCode.mitmEnabled ||
+  SecurityFindingCode.externalControllerExposed ||
+  SecurityFindingCode.sensitiveHostsHijack => true,
+  _ => false,
+};
 
 class ProfileSecurityFinding {
   const ProfileSecurityFinding({
@@ -59,6 +67,11 @@ class ProfileSecurityReport {
       .length;
 
   bool get isDangerous => level == ProfileRiskLevel.danger;
+
+  Set<String> get hardDangerCodes => {
+    for (final f in findings)
+      if (isHardDangerFindingCode(f.code)) f.code.name,
+  };
 
   bool get canAutoHarden => findings.any(
     (f) => switch (f.code) {
@@ -162,6 +175,71 @@ String _extractHost(String raw) {
     return trimmed.substring(0, colon).toLowerCase();
   }
   return trimmed.toLowerCase();
+}
+
+String _extractWsHost(Map<String, Object?> proxy) {
+  final wsOpts = _asStringMap(proxy['ws-opts']);
+  final headers = _asStringMap(wsOpts['headers']);
+  return _str(headers['host']);
+}
+
+bool _isCarrierWsTunnelProxy(Map<String, Object?> proxy) {
+  final type = _str(proxy['type']).toLowerCase();
+  if (type != 'vless' && type != 'vmess' && type != 'trojan') {
+    return false;
+  }
+  if (type == 'vmess') {
+    final cipher = _str(proxy['cipher']).toLowerCase();
+    final security = _str(proxy['security']).toLowerCase();
+    if (cipher == 'none' || security == 'none') {
+      return false;
+    }
+  }
+  final hasReality =
+      proxy['reality-opts'] is Map && (proxy['reality-opts'] as Map).isNotEmpty;
+  if (_asBool(proxy['tls']) || hasReality) {
+    return false;
+  }
+  final network = _str(proxy['network']).toLowerCase();
+  if (network != 'ws' &&
+      network != 'httpupgrade' &&
+      network != 'h2' &&
+      network != 'grpc') {
+    return false;
+  }
+  final wsOpts = _asStringMap(proxy['ws-opts']);
+  return _extractWsHost(proxy).isNotEmpty ||
+      _str(wsOpts['path']).isNotEmpty ||
+      proxy['grpc-opts'] is Map ||
+      proxy['http-opts'] is Map ||
+      _str(proxy['servername']).isNotEmpty ||
+      _str(proxy['sni']).isNotEmpty;
+}
+
+bool _isCarrierBugHostTlsProxy(Map<String, Object?> proxy) {
+  final type = _str(proxy['type']).toLowerCase();
+  if (type != 'vless' &&
+      type != 'vmess' &&
+      type != 'trojan' &&
+      type != 'hysteria2' &&
+      type != 'tuic') {
+    return false;
+  }
+  if (!_asBool(proxy['tls']) || !_asBool(proxy['skip-cert-verify'])) {
+    return false;
+  }
+  final server = _extractHost(_str(proxy['server']));
+  if (server.isEmpty) return false;
+  final candidates = [
+    _extractHost(_str(proxy['servername'])),
+    _extractHost(_str(proxy['sni'])),
+    _extractHost(_extractWsHost(proxy)),
+  ];
+  final sniHost = candidates.firstWhere(
+    (item) => item.isNotEmpty,
+    orElse: () => '',
+  );
+  return sniHost.isNotEmpty && server != sniHost;
 }
 
 bool _isPlaintextProxy(Map<String, Object?> proxy) {
@@ -344,6 +422,8 @@ ProfileSecurityReport auditProfileSecurity({
   var plaintextCount = 0;
   final skipVerifySamples = <String>[];
   var skipVerifyCount = 0;
+  final carrierSniSamples = <String>[];
+  var carrierSniCount = 0;
 
   for (final item in proxies) {
     if (item is! Map) continue;
@@ -352,13 +432,21 @@ ProfileSecurityReport auditProfileSecurity({
     final label = _str(proxy['name']).isNotEmpty
         ? _str(proxy['name'])
         : _str(proxy['server']);
-    if (_isPlaintextProxy(proxy)) {
+    final isCarrierWs = _isCarrierWsTunnelProxy(proxy);
+    final isCarrierBugTls = _isCarrierBugHostTlsProxy(proxy);
+    if (isCarrierWs || isCarrierBugTls) {
+      carrierSniCount++;
+      if (carrierSniSamples.length < _maxSamples && label.isNotEmpty) {
+        carrierSniSamples.add(label);
+      }
+    }
+    if (!isCarrierWs && _isPlaintextProxy(proxy)) {
       plaintextCount++;
       if (plaintextSamples.length < _maxSamples && label.isNotEmpty) {
         plaintextSamples.add(label);
       }
     }
-    if (_asBool(proxy['skip-cert-verify'])) {
+    if (!isCarrierBugTls && _asBool(proxy['skip-cert-verify'])) {
       skipVerifyCount++;
       if (skipVerifySamples.length < _maxSamples && label.isNotEmpty) {
         skipVerifySamples.add(label);
@@ -396,6 +484,18 @@ ProfileSecurityReport auditProfileSecurity({
       ),
     );
     penalty += severe ? 25 : 15;
+  }
+
+  if (carrierSniCount > 0) {
+    findings.add(
+      ProfileSecurityFinding(
+        code: SecurityFindingCode.carrierSniTunnelNodes,
+        severity: SecurityFindingSeverity.info,
+        affectedCount: carrierSniCount,
+        samples: carrierSniSamples,
+      ),
+    );
+    penalty += 8;
   }
 
   final insecureProviders = <String>[];

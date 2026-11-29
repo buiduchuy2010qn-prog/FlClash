@@ -4952,4 +4952,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total websites reachable · Avg ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => 'Trusted';
+
+  @override
+  String get securityTrustProfile => 'Trust this profile & don\'t remind again';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Mute repeat alerts for this profile (still warns on MITM or sensitive host spoofing)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Trusted profile (Repeat alerts muted)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Tap to restore default security alerts for this profile';
+
+  @override
+  String get securityTrustApplied =>
+      'Marked profile as trusted and muted repeat alerts';
+
+  @override
+  String get securityUntrustApplied =>
+      'Restored default security alerts for this profile';
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count node(s) use carrier 4G/SNI tunnel framing. Prefer port 443 TLS nodes for sensitive traffic.';
+  }
+
+  @override
+  String get appTrafficTitle => 'App Network Usage';
+
+  @override
+  String get appTrafficSubtitle =>
+      'View per-app data usage & live network speed with app icons';
+
+  @override
+  String get appTrafficListTitle => 'Per-App Breakdown';
+
+  @override
+  String get appTrafficSortSpeed => 'Live Speed';
+
+  @override
+  String get appTrafficSortTotal => 'Total Data';
+
+  @override
+  String get appTrafficReset => 'Reset session usage';
+
+  @override
+  String get appTrafficResetDone => 'Reset per-app session data counters';
+
+  @override
+  String get appTrafficRefresh => 'Refresh';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count active app(s)';
+  }
+
+  @override
+  String get appTrafficIdle => 'Idle';
+
+  @override
+  String get appTrafficEmptyTitle => 'No app traffic recorded yet';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Turn on VPN and browse to see live speed and data usage per app.';
+
+  @override
+  String get appTrafficSystemTraffic => 'System / Other';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count conn';
+  }
 }

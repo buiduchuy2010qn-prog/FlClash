@@ -4705,4 +4705,80 @@ class AppLocalizationsJa extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total サイト接続可 · 平均 ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => '信頼済み';
+
+  @override
+  String get securityTrustProfile => 'このプロファイルを信頼して今後表示しない';
+
+  @override
+  String get securityTrustProfileDesc => '繰り返し警告をミュートします（MITM や重要ホスト偽装は引き続き警告）';
+
+  @override
+  String get securityTrustedProfileTitle => '信頼済みプロファイル（繰り返し警告オフ）';
+
+  @override
+  String get securityTrustedProfileDesc => 'タップしてこのプロファイルの標準セキュリティ警告を復元';
+
+  @override
+  String get securityTrustApplied => '信頼済みとしてマークし繰り返し警告をオフにしました';
+
+  @override
+  String get securityUntrustApplied => '標準のセキュリティ警告を復元しました';
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI トンネルノード（ポート 80 WS または bug-host）';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count 個のノードが 4G/SNI トンネル構成です。機密通信ではポート 443 TLS ノードを推奨します。';
+  }
+
+  @override
+  String get appTrafficTitle => 'アプリ別ネットワーク使用量';
+
+  @override
+  String get appTrafficSubtitle => 'アイコン付きで各アプリの通信量とリアルタイム速度を表示';
+
+  @override
+  String get appTrafficListTitle => 'アプリ別の内訳';
+
+  @override
+  String get appTrafficSortSpeed => '現在の速度順';
+
+  @override
+  String get appTrafficSortTotal => '合計通信量順';
+
+  @override
+  String get appTrafficReset => 'セッション計測をリセット';
+
+  @override
+  String get appTrafficResetDone => 'このセッションのアプリ別通信量をリセットしました';
+
+  @override
+  String get appTrafficRefresh => '更新';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count 個のアプリが通信中';
+  }
+
+  @override
+  String get appTrafficIdle => '待機中';
+
+  @override
+  String get appTrafficEmptyTitle => 'アプリの通信データはまだありません';
+
+  @override
+  String get appTrafficEmptyDesc => 'VPN をオンにすると各アプリの通信速度と使用量が表示されます。';
+
+  @override
+  String get appTrafficSystemTraffic => 'システム / その他';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count 接続';
+  }
 }

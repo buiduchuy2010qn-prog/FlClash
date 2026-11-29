@@ -76,6 +76,7 @@ class Preferences {
   static const _lastSubAlertLedgerKey = 'last_sub_alert_ledger_v1';
   static const _speedBoostPresetKey = 'speed_boost_preset_v1';
   static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
+  static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
   String? _cachedDeviceHwid;
 
@@ -191,6 +192,12 @@ class Preferences {
 
   Future<void> setSpeedBoostSnapshot(String? value) =>
       _setString(_speedBoostSnapshotKey, value);
+
+  Future<String?> getTrustedSecurityProfiles() =>
+      _getString(_trustedSecurityProfilesKey);
+
+  Future<void> setTrustedSecurityProfiles(String? value) =>
+      _setString(_trustedSecurityProfilesKey, value);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

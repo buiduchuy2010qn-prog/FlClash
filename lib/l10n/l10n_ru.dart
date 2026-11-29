@@ -4950,4 +4950,88 @@ class AppLocalizationsRu extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total сайтов доступны · ср. ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => 'Доверенный';
+
+  @override
+  String get securityTrustProfile => 'Доверять профилю и больше не напоминать';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Отключает повторные предупреждения (угрозы MITM и подмена банков всё равно сообщат)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Доверенный профиль (уведомления скрыты)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Нажмите, чтобы вернуть стандартные оповещения безопасности';
+
+  @override
+  String get securityTrustApplied =>
+      'Профиль отмечен как доверенный, повторы скрыты';
+
+  @override
+  String get securityUntrustApplied =>
+      'Стандартные оповещения безопасности восстановлены';
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Узлы туннеля 4G / SNI (порт 80 WS или bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count узл. используют туннель 4G/SNI. Для важных данных лучше выбрать узлы TLS на порту 443.';
+  }
+
+  @override
+  String get appTrafficTitle => 'Трафик по приложениям';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Скорость в реальном времени и объём данных каждого приложения с иконками';
+
+  @override
+  String get appTrafficListTitle => 'Детализация по приложениям';
+
+  @override
+  String get appTrafficSortSpeed => 'Текущая скорость';
+
+  @override
+  String get appTrafficSortTotal => 'Всего данных';
+
+  @override
+  String get appTrafficReset => 'Сбросить счётчик сессии';
+
+  @override
+  String get appTrafficResetDone =>
+      'Счётчики трафика приложений за сессию сброшены';
+
+  @override
+  String get appTrafficRefresh => 'Обновить';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return 'Активно приложений: $count';
+  }
+
+  @override
+  String get appTrafficIdle => 'Ожидание';
+
+  @override
+  String get appTrafficEmptyTitle => 'Данные приложений пока не записаны';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Включите VPN, чтобы увидеть скорость и расход трафика по каждому приложению.';
+
+  @override
+  String get appTrafficSystemTraffic => 'Система / Прочее';
+
+  @override
+  String appTrafficConns(Object count) {
+    return 'Потоков: $count';
+  }
 }

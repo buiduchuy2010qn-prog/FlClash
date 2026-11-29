@@ -8629,6 +8629,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{ok}/{total} websites reachable · Avg {avgMs}ms'**
   String smartMultiWebSummary(Object ok, Object total, Object avgMs);
+
+  /// No description provided for @securityLevelTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted'**
+  String get securityLevelTrusted;
+
+  /// No description provided for @securityTrustProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust this profile & don\'t remind again'**
+  String get securityTrustProfile;
+
+  /// No description provided for @securityTrustProfileDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute repeat alerts for this profile (still warns on MITM or sensitive host spoofing)'**
+  String get securityTrustProfileDesc;
+
+  /// No description provided for @securityTrustedProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted profile (Repeat alerts muted)'**
+  String get securityTrustedProfileTitle;
+
+  /// No description provided for @securityTrustedProfileDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to restore default security alerts for this profile'**
+  String get securityTrustedProfileDesc;
+
+  /// No description provided for @securityTrustApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked profile as trusted and muted repeat alerts'**
+  String get securityTrustApplied;
+
+  /// No description provided for @securityUntrustApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored default security alerts for this profile'**
+  String get securityUntrustApplied;
+
+  /// No description provided for @securityFindingCarrierSniTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)'**
+  String get securityFindingCarrierSniTitle;
+
+  /// No description provided for @securityFindingCarrierSniDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} node(s) use carrier 4G/SNI tunnel framing. Prefer port 443 TLS nodes for sensitive traffic.'**
+  String securityFindingCarrierSniDesc(Object count);
+
+  /// No description provided for @appTrafficTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Network Usage'**
+  String get appTrafficTitle;
+
+  /// No description provided for @appTrafficSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View per-app data usage & live network speed with app icons'**
+  String get appTrafficSubtitle;
+
+  /// No description provided for @appTrafficListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-App Breakdown'**
+  String get appTrafficListTitle;
+
+  /// No description provided for @appTrafficSortSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Speed'**
+  String get appTrafficSortSpeed;
+
+  /// No description provided for @appTrafficSortTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Data'**
+  String get appTrafficSortTotal;
+
+  /// No description provided for @appTrafficReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset session usage'**
+  String get appTrafficReset;
+
+  /// No description provided for @appTrafficResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset per-app session data counters'**
+  String get appTrafficResetDone;
+
+  /// No description provided for @appTrafficRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get appTrafficRefresh;
+
+  /// No description provided for @appTrafficActiveApps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active app(s)'**
+  String appTrafficActiveApps(Object count);
+
+  /// No description provided for @appTrafficIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get appTrafficIdle;
+
+  /// No description provided for @appTrafficEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No app traffic recorded yet'**
+  String get appTrafficEmptyTitle;
+
+  /// No description provided for @appTrafficEmptyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on VPN and browse to see live speed and data usage per app.'**
+  String get appTrafficEmptyDesc;
+
+  /// No description provided for @appTrafficSystemTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'System / Other'**
+  String get appTrafficSystemTraffic;
+
+  /// No description provided for @appTrafficConns.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conn'**
+  String appTrafficConns(Object count);
 }
 
 class _AppLocalizationsDelegate

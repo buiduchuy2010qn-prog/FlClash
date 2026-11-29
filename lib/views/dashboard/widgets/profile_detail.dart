@@ -330,40 +330,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                               showPortalConnectSheet(context, profile),
                             ),
                           ),
-                          ListItem(
-                            leading: GlyphIcon(
-                              securityReport?.isDangerous == true
-                                  ? AppGlyphs.warning
-                                  : AppGlyphs.verified,
-                              color: switch (securityReport?.level) {
-                                ProfileRiskLevel.danger => colorScheme.error,
-                                ProfileRiskLevel.caution => colorScheme.warning,
-                                ProfileRiskLevel.safe => colorScheme.success,
-                                null => null,
-                              },
-                            ),
-                            title: Text(appLocalizations.securityAuditTitle),
-                            subtitle: Text(
-                              securityReport == null
-                                  ? appLocalizations.securityAuditSubtitle
-                                  : appLocalizations.securityAuditSummary(
-                                      securityReport.score,
-                                      switch (securityReport.level) {
-                                        ProfileRiskLevel.danger =>
-                                          appLocalizations.securityLevelDanger,
-                                        ProfileRiskLevel.caution =>
-                                          appLocalizations.securityLevelCaution,
-                                        ProfileRiskLevel.safe =>
-                                          appLocalizations.securityLevelSafe,
-                                      },
-                                    ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                            onTap: () => unawaited(
-                              showProfileSecuritySheet(context, profile),
-                            ),
+                          buildProfileSecurityAuditItem(
+                            context: context,
+                            ref: ref,
+                            profile: profile,
+                            securityReport: securityReport,
                           ),
                           if (deviceMeta?.portalUrl case final portalUrl?)
                             ListItem(

@@ -5,6 +5,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/leak_check_sheet.dart';
+import 'package:fl_clash/features/smart_hub/app_traffic_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_connect_sheet.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/models/models.dart';
@@ -727,38 +728,19 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 },
               ),
               if (profile != null)
-                ListItem(
-                  leading: GlyphIcon(
-                    securityReport?.isDangerous == true
-                        ? AppGlyphs.warning
-                        : AppGlyphs.verified,
-                    color: switch (securityReport?.level) {
-                      ProfileRiskLevel.danger => colors.error,
-                      ProfileRiskLevel.caution => colors.warning,
-                      ProfileRiskLevel.safe => colors.success,
-                      null => null,
-                    },
-                  ),
-                  title: Text(l.securityAuditTitle),
-                  subtitle: Text(
-                    securityReport == null
-                        ? l.securityAuditSubtitle
-                        : l.securityAuditSummary(
-                            securityReport.score,
-                            switch (securityReport.level) {
-                              ProfileRiskLevel.danger => l.securityLevelDanger,
-                              ProfileRiskLevel.caution =>
-                                l.securityLevelCaution,
-                              ProfileRiskLevel.safe => l.securityLevelSafe,
-                            },
-                          ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () =>
-                      unawaited(showProfileSecuritySheet(context, profile)),
+                buildProfileSecurityAuditItem(
+                  context: context,
+                  ref: ref,
+                  profile: profile,
+                  securityReport: securityReport,
                 ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.dataUsage),
+                title: Text(l.appTrafficTitle),
+                subtitle: Text(l.appTrafficSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showAppTrafficSheet(context)),
+              ),
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.radar),
                 title: Text(l.leakCheckTitle),

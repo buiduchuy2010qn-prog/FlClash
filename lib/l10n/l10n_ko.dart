@@ -4787,4 +4787,81 @@ class AppLocalizationsKo extends AppLocalizations {
   String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
     return '$ok/$total개 사이트 원활 · 평균 ${avgMs}ms';
   }
+
+  @override
+  String get securityLevelTrusted => '신뢰됨';
+
+  @override
+  String get securityTrustProfile => '이 프로필 신뢰 및 다시 알리지 않기';
+
+  @override
+  String get securityTrustProfileDesc =>
+      '반복 경고를 끕니다 (MITM 또는 민감한 호스트 변조 시에는 계속 경고)';
+
+  @override
+  String get securityTrustedProfileTitle => '신뢰된 프로필 (반복 알림 꺼짐)';
+
+  @override
+  String get securityTrustedProfileDesc => '탭하여 이 프로필의 기본 보안 알림을 다시 켭니다';
+
+  @override
+  String get securityTrustApplied => '신뢰된 프로필로 표시하고 반복 알림을 껐습니다';
+
+  @override
+  String get securityUntrustApplied => '이 프로필의 기본 보안 알림을 복원했습니다';
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI 터널 노드 (포트 80 WS 또는 bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count개 노드가 4G/SNI 터널 구성을 사용합니다. 민감한 트래픽은 포트 443 TLS 노드를 권장합니다.';
+  }
+
+  @override
+  String get appTrafficTitle => '앱별 네트워크 사용량';
+
+  @override
+  String get appTrafficSubtitle => '앱 아이콘과 함께 실시간 속도 및 총 데이터 사용량 보기';
+
+  @override
+  String get appTrafficListTitle => '앱별 상세 내역';
+
+  @override
+  String get appTrafficSortSpeed => '실시간 속도순';
+
+  @override
+  String get appTrafficSortTotal => '총 데이터순';
+
+  @override
+  String get appTrafficReset => '세션 카운터 초기화';
+
+  @override
+  String get appTrafficResetDone => '이번 세션의 앱별 데이터 사용량을 초기화했습니다';
+
+  @override
+  String get appTrafficRefresh => '새로 고침';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count개 앱 실행 중';
+  }
+
+  @override
+  String get appTrafficIdle => '유휴';
+
+  @override
+  String get appTrafficEmptyTitle => '기록된 앱 트래픽이 없습니다';
+
+  @override
+  String get appTrafficEmptyDesc => 'VPN을 켜고 네트워크를 사용하면 앱별 실시간 속도와 사용량이 표시됩니다.';
+
+  @override
+  String get appTrafficSystemTraffic => '시스템 / 기타';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count개 연결';
+  }
 }
