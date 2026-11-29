@@ -607,6 +607,30 @@ class App extends AppIconSource {
       return false;
     }
   }
+
+  Future<bool> stopAdbPairNotification() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'stopAdbPairNotification',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> setAppLocale(String? localeTag) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>('setAppLocale', {
+            'locale': localeTag ?? '',
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
@@ -620,6 +644,7 @@ class ShizukuTetherStatus {
     required this.includeUsb,
     required this.lastError,
     this.privilegeMode = 'none',
+    this.shizukuInstalled = false,
     this.adbPaired = false,
     this.adbHelperRunning = false,
     this.adbTcpMode = true,
@@ -636,6 +661,7 @@ class ShizukuTetherStatus {
       includeUsb = false,
       lastError = '',
       privilegeMode = 'none',
+      shizukuInstalled = false,
       adbPaired = false,
       adbHelperRunning = false,
       adbTcpMode = true,
@@ -660,6 +686,7 @@ class ShizukuTetherStatus {
       includeUsb: raw['includeUsb'] == true,
       lastError: raw['lastError']?.toString() ?? '',
       privilegeMode: raw['privilegeMode']?.toString() ?? 'none',
+      shizukuInstalled: raw['shizukuInstalled'] == true,
       adbPaired: raw['adbPaired'] == true,
       adbHelperRunning: raw['adbHelperRunning'] == true,
       adbTcpMode: raw['adbTcpMode'] != false,
@@ -676,6 +703,7 @@ class ShizukuTetherStatus {
   final bool includeUsb;
   final String lastError;
   final String privilegeMode;
+  final bool shizukuInstalled;
   final bool adbPaired;
   final bool adbHelperRunning;
   final bool adbTcpMode;

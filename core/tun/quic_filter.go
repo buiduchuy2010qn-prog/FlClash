@@ -30,7 +30,7 @@ func newQuicBlockingTunnel(base constant.Tunnel, blockQuic bool) constant.Tunnel
 }
 
 func (t *quicBlockingTunnel) HandleUDPPacket(packet constant.UDPPacket, metadata *constant.Metadata) {
-	if t.blockQuic && metadata != nil && metadata.DstPort == 443 {
+	if t.blockQuic && metadata != nil && (metadata.DstPort == 443 || metadata.DstPort == 853) {
 		packet.Drop()
 		return
 	}

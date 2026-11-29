@@ -44,7 +44,7 @@ import com.follow.clash.ServiceController
 import com.follow.clash.SystemCaStore
 import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.adbpair.AdbPairClient
-import com.follow.clash.adbpair.AdbPairInputReceiver
+import com.follow.clash.adbpair.AdbPairingService
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.PendingCallback
@@ -52,6 +52,7 @@ import com.follow.clash.common.QuickAction
 import com.follow.clash.common.postAlertNotification
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.registerReceiverCompat
+import com.follow.clash.common.saveAppLocale
 import com.follow.clash.common.shortcutId
 import com.follow.clash.getPackageIconPath
 import com.follow.clash.packages.PackageResolver
@@ -494,20 +495,32 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             }
 
             "startAdbPairNotification" -> reply(result) {
-                AdbPairClient.startPairingPortWatcher(GlobalState.application)
-                val discovered = withContext(Dispatchers.IO) {
-                    AdbPairClient.discoverPairingService(GlobalState.application, timeoutMs = 2000L)
+                val granted = if (AdbPairingService.hasNotificationPermission(GlobalState.application)) {
+                    true
+                } else {
+                    suspendCancellableCoroutine { cont ->
+                        requestNotificationPermission { ok ->
+                            if (cont.isActive) cont.resume(ok)
+                        }
+                    }
                 }
-                val shown = AdbPairInputReceiver.showPairingPromptNotification(
-                    GlobalState.application,
-                    host = discovered?.let { "127.0.0.1" },
-                    port = discovered?.port,
-                )
+                val started = if (granted) AdbPairingService.start(GlobalState.application) else false
+                val cachedPort = AdbPairClient.latestDiscoveredPairingPort.takeIf { it in 1..65535 }
                 mapOf(
-                    "shown" to shown,
-                    "host" to discovered?.let { "127.0.0.1" },
-                    "port" to discovered?.port,
+                    "shown" to started,
+                    "host" to cachedPort?.let { AdbPairClient.latestDiscoveredPairingHost },
+                    "port" to cachedPort,
                 )
+            }
+
+            "stopAdbPairNotification" -> {
+                AdbPairingService.stop(GlobalState.application)
+                result.success(true)
+            }
+
+            "setAppLocale" -> {
+                GlobalState.application.saveAppLocale(call.argument<String>("locale"))
+                result.success(true)
             }
 
             "pairAdbManual" -> reply(result) {

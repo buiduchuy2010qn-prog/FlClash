@@ -814,3 +814,60 @@ func TestEnforceWindowsDualStackGuard(t *testing.T) {
 		t.Fatalf("expected DNS to stay untouched when StrictRoute=false, got %v", rawV6.DNS.DefaultNameserver)
 	}
 }
+
+func TestOptimizeConfigDocumentAndroidZeroDongDirectDnsPreserved(t *testing.T) {
+	previousAndroid := isAndroidRuntime
+	isAndroidRuntime = true
+	t.Cleanup(func() { isAndroidRuntime = previousAndroid })
+
+	const input = `mode: global
+proxies:
+  - name: vn1
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 11111111-1111-1111-1111-111111111111
+proxy-groups:
+  - name: Proxy
+    type: select
+    proxies: [vn1]
+rules:
+  - MATCH,Proxy
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  direct-nameserver: []
+  nameserver:
+    - tcp://1.1.1.1:53
+`
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(input), &doc); err != nil {
+		t.Fatalf("unmarshal input: %v", err)
+	}
+
+	optimizeConfigDocument(&doc, nil)
+
+	out, err := yaml.Marshal(&doc)
+	if err != nil {
+		t.Fatalf("marshal output: %v", err)
+	}
+	raw := config.DefaultRawConfig()
+	if err := yaml.Unmarshal(out, raw); err != nil {
+		t.Fatalf("decode raw config: %v", err)
+	}
+	if !raw.DNS.RespectRules {
+		t.Fatalf("expected dns.respect-rules=true")
+	}
+	if len(raw.DNS.DirectNameServer) != 0 {
+		t.Fatalf("expected explicit empty direct-nameserver preserved, got %v", raw.DNS.DirectNameServer)
+	}
+	if len(raw.DNS.ProxyServerNameserver) == 0 || raw.DNS.ProxyServerNameserver[0] != "system" {
+		t.Fatalf("expected system prepended to proxy-server-nameserver, got %v", raw.DNS.ProxyServerNameserver)
+	}
+	if len(raw.DNS.NameServer) == 0 || raw.DNS.NameServer[0] != "tcp://1.1.1.1:53" {
+		t.Fatalf("expected tcp://1.1.1.1:53 first in nameserver, got %v", raw.DNS.NameServer)
+	}
+	if _, err := config.ParseRawConfig(raw); err != nil {
+		t.Fatalf("ParseRawConfig failed for 0d Android DNS profile: %v", err)
+	}
+}

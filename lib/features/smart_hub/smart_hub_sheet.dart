@@ -529,6 +529,12 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
         ? colors.warning
         : colors.success;
 
+    final todayTotal = dailyLedger.today().total;
+    final weekTotal = dailyLedger.sumDays(7).total;
+    final dailyTrafficSubtitle = dailyTrafficEnabled
+        ? '${l.dailyTrafficToday}: ${todayTotal.traffic.show} · ${l.dailyTraffic7Days}: ${weekTotal.traffic.show}'
+        : l.dailyTrafficDesc;
+
     return Scaffold(
       title: l.smartHubTitle,
       actions: [
@@ -549,82 +555,88 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
         ),
         children: [
           generateSection(
-            title: l.smartHealthTitle,
+            title: l.smartModesSection,
+            items: [
+              ListItem.toggle(
+                leading: const GlyphIcon(AppGlyphs.sparkle),
+                title: Text(l.optimize4gPreset),
+                subtitle: Text(l.optimize4gPresetDesc),
+                value: optimize4gEnabled,
+                onChanged: (value) => unawaited(_toggleOptimize4g(value)),
+              ),
+              ListItem.toggle(
+                leading: const GlyphIcon(AppGlyphs.speed),
+                title: Text(l.speedBoostPreset),
+                subtitle: Text(l.speedBoostPresetDesc),
+                value: speedBoostEnabled,
+                onChanged: (value) => unawaited(_toggleSpeedBoost(value)),
+              ),
+              ListItem.toggle(
+                leading: const GlyphIcon(AppGlyphs.verified),
+                title: Text(l.smartModeSingleDevice),
+                subtitle: Text(l.smartModeSingleDeviceDesc),
+                value: singleDeviceGuarded,
+                onChanged: (value) {
+                  if (value) {
+                    unawaited(_applySingleDeviceGuard());
+                  } else {
+                    ref.read(autoFailoverProvider.notifier).setEnabled(true);
+                  }
+                },
+              ),
+              ListItem.toggle(
+                leading: const GlyphIcon(AppGlyphs.lock),
+                title: Text(l.smartModePrivacyMax),
+                subtitle: Text(l.smartModePrivacyMaxDesc),
+                value: privacyMaxEnabled,
+                onChanged: _togglePrivacyMax,
+              ),
+            ],
+          ),
+          generateSection(
+            title: l.smartSharingTrafficSection,
+            items: [
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.wifi),
+                title: Text(l.tetherHubTitle),
+                subtitle: Text(l.tetherHubSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showTetherHubSheet(context)),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.dataUsage),
+                title: Text(l.appTrafficTitle),
+                subtitle: Text(l.appTrafficSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showAppTrafficSheet(context)),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.clock),
+                title: Text(l.dailyTraffic),
+                subtitle: Text(dailyTrafficSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showDailyTrafficSheet(context)),
+              ),
+              if (system.isAndroid)
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.customize),
+                  title: Text(l.homeWidgetAddTitle),
+                  subtitle: Text(l.homeWidgetAddDesc),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: () => unawaited(_pinHomeWidget()),
+                ),
+            ],
+          ),
+          generateSection(
+            title: l.smartDiagnosticsSection,
             items: [
               DetailRow(
-                title: l.status,
+                title: l.smartHealthTitle,
                 value: Text(
                   healthLabel,
                   style: AppTextStyle.subheadline
                       .of(context, emphasized: true)
                       .copyWith(color: healthColor),
-                ),
-              ),
-              DetailRow(
-                title: l.smartSelfHealTitle,
-                value: Text(
-                  _healing
-                      ? _healStepLabel(context, _healStep)
-                      : (_healSummary ?? l.smartSelfHealDesc),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(
-                        color: _healSummary == null
-                            ? colors.onSurfaceVariant
-                            : (_healSuccess ? colors.success : colors.warning),
-                      ),
-                ),
-              ),
-              ListItem(
-                leading: _healing
-                    ? const ActivityIndicator(size: 18)
-                    : const GlyphIcon(AppGlyphs.bolt),
-                title: Text(
-                  _healing ? l.smartSelfHealRunning : l.smartSelfHealRun,
-                ),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: _healing ? null : () => unawaited(_runSelfHeal()),
-              ),
-              ListItem(
-                leading: _checkingWebs
-                    ? const ActivityIndicator(size: 18)
-                    : const GlyphIcon(AppGlyphs.radar),
-                title: Text(
-                  _checkingWebs ? l.smartMultiWebRunning : l.smartMultiWebTitle,
-                ),
-                subtitle: Text(
-                  _multiWebSummaryText(context),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: _checkingWebs
-                    ? null
-                    : () => unawaited(_runMultiWebCheck()),
-              ),
-            ],
-          ),
-          generateSection(
-            title: l.activeDevices,
-            items: [
-              if (deviceMeta?.planName case final planName?)
-                DetailRow(
-                  title: l.planName,
-                  value: Text(
-                    planName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              DetailRow(
-                title: profile?.realLabel ?? l.profile,
-                value: Text(
-                  deviceValue,
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .copyWith(color: deviceColor),
                 ),
               ),
               DetailRow(
@@ -651,19 +663,135 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                   trailing: const GlyphIcon(AppGlyphs.chevronForward),
                   onTap: () => unawaited(_cleanupExtraStreams()),
                 ),
+              ListItem(
+                leading: _healing
+                    ? const ActivityIndicator(size: 18)
+                    : const GlyphIcon(AppGlyphs.bolt),
+                title: Text(
+                  _healing ? l.smartSelfHealRunning : l.smartSelfHealRun,
+                ),
+                subtitle: Text(
+                  _healing
+                      ? _healStepLabel(context, _healStep)
+                      : (_healSummary ?? l.smartSelfHealDesc),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _healSummary == null
+                      ? null
+                      : TextStyle(
+                          color: _healSuccess ? colors.success : colors.warning,
+                        ),
+                ),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: _healing ? null : () => unawaited(_runSelfHeal()),
+              ),
+              ListItem(
+                leading: _checkingWebs
+                    ? const ActivityIndicator(size: 18)
+                    : const GlyphIcon(AppGlyphs.radar),
+                title: Text(
+                  _checkingWebs ? l.smartMultiWebRunning : l.smartMultiWebTitle,
+                ),
+                subtitle: Text(
+                  _multiWebSummaryText(context),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: _checkingWebs
+                    ? null
+                    : () => unawaited(_runMultiWebCheck()),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.verified),
+                title: Text(l.leakCheckTitle),
+                subtitle: Text(l.leakCheckDesc),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showLeakCheckSheet(context)),
+              ),
               if (profile != null)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.account),
-                  title: Text(l.portalAccountSync),
-                  subtitle: Text(
-                    switch (portalBinding) {
-                      null => l.portalConnectSubtitle,
-                      final b when b.authExpired => l.portalSessionExpired,
-                      final b => l.portalConnectedAs(b.email),
-                    },
-                    maxLines: 2,
+                buildProfileSecurityAuditItem(
+                  context: context,
+                  ref: ref,
+                  profile: profile,
+                  securityReport: securityReport,
+                ),
+            ],
+          ),
+          generateSection(
+            title: l.activeDevices,
+            items: [
+              if (deviceMeta?.planName case final planName?)
+                DetailRow(
+                  title: l.planName,
+                  value: Text(
+                    planName,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                ),
+              DetailRow(
+                title: profile?.realLabel ?? l.profile,
+                value: Text(
+                  deviceValue,
+                  style: AppTextStyle.subheadline
+                      .of(context, emphasized: true)
+                      .copyWith(color: deviceColor),
+                ),
+              ),
+              if (forecast != null)
+                DetailRow(
+                  title: l.quotaForecast,
+                  value: Text(
+                    _formatForecastText(context, forecast),
+                    style: AppTextStyle.subheadline
+                        .of(context)
+                        .copyWith(
+                          color: switch (forecast.status) {
+                            QuotaBurnStatus.exhausted ||
+                            QuotaBurnStatus.critical => colors.error,
+                            QuotaBurnStatus.tight => colors.warning,
+                            QuotaBurnStatus.comfortable => colors.success,
+                          },
+                        ),
+                  ),
+                ),
+              if (forecast?.dailyBudgetBytes case final budget?)
+                DetailRow(
+                  title: l.dailyTraffic,
+                  value: Text(l.quotaDailyBudget(budget.traffic.show)),
+                ),
+              ListItem.toggle(
+                leading: const GlyphIcon(AppGlyphs.info),
+                title: Text(l.expiryAlertsToggle),
+                subtitle: Text(l.expiryAlertsToggleDesc),
+                value: expiryAlertsEnabled,
+                onChanged: (value) {
+                  ref.read(expiryAlertsEnabledProvider.notifier).value = value;
+                },
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.account),
+                title: Text(l.portalAccountTitle),
+                subtitle: Text(
+                  switch (portalBinding) {
+                    null => l.portalAccountSubtitle,
+                    final b when b.authExpired => l.portalSessionExpired,
+                    final b => l.portalConnectedAs(b.email),
+                  },
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(
+                  showPortalAccountSheet(context, profile: profile),
+                ),
+              ),
+              if (profile != null)
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.link),
+                  title: Text(l.portalAccountSync),
+                  subtitle: Text(l.portalConnectSubtitle),
                   trailing: const GlyphIcon(AppGlyphs.chevronForward),
                   onTap: () =>
                       unawaited(showPortalConnectSheet(context, profile)),
@@ -684,157 +812,6 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 ),
             ],
           ),
-          generateSection(
-            title: l.smartModesSection,
-            items: [
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.verified),
-                title: Text(l.smartModeSingleDevice),
-                subtitle: Text(l.smartModeSingleDeviceDesc),
-                value: singleDeviceGuarded,
-                onChanged: (value) {
-                  if (value) {
-                    unawaited(_applySingleDeviceGuard());
-                  } else {
-                    ref.read(autoFailoverProvider.notifier).setEnabled(true);
-                  }
-                },
-              ),
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.lock),
-                title: Text(l.smartModePrivacyMax),
-                subtitle: Text(l.smartModePrivacyMaxDesc),
-                value: privacyMaxEnabled,
-                onChanged: _togglePrivacyMax,
-              ),
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(l.optimize4gPreset),
-                subtitle: Text(l.optimize4gPresetDesc),
-                value: optimize4gEnabled,
-                onChanged: (value) => unawaited(_toggleOptimize4g(value)),
-              ),
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.speed),
-                title: Text(l.speedBoostPreset),
-                subtitle: Text(l.speedBoostPresetDesc),
-                value: speedBoostEnabled,
-                onChanged: (value) => unawaited(_toggleSpeedBoost(value)),
-              ),
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.info),
-                title: Text(l.expiryAlertsToggle),
-                subtitle: Text(l.expiryAlertsToggleDesc),
-                value: expiryAlertsEnabled,
-                onChanged: (value) {
-                  ref.read(expiryAlertsEnabledProvider.notifier).value = value;
-                },
-              ),
-              if (profile != null)
-                buildProfileSecurityAuditItem(
-                  context: context,
-                  ref: ref,
-                  profile: profile,
-                  securityReport: securityReport,
-                ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.dataUsage),
-                title: Text(l.appTrafficTitle),
-                subtitle: Text(l.appTrafficSubtitle),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showAppTrafficSheet(context)),
-              ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.clock),
-                title: Text(l.dailyTraffic),
-                subtitle: Text(l.dailyTrafficDesc),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showDailyTrafficSheet(context)),
-              ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.account),
-                title: Text(l.portalAccountTitle),
-                subtitle: Text(l.portalAccountSubtitle),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(
-                  showPortalAccountSheet(context, profile: profile),
-                ),
-              ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.wifi),
-                title: Text(l.tetherHubTitle),
-                subtitle: Text(l.tetherHubSubtitle),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showTetherHubSheet(context)),
-              ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.radar),
-                title: Text(l.leakCheckTitle),
-                subtitle: Text(l.leakCheckDesc),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showLeakCheckSheet(context)),
-              ),
-              if (system.isAndroid)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.customize),
-                  title: Text(l.homeWidgetAddTitle),
-                  subtitle: Text(l.homeWidgetAddDesc),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () => unawaited(_pinHomeWidget()),
-                ),
-            ],
-          ),
-          if (dailyTrafficEnabled)
-            generateSection(
-              title: l.dailyTraffic,
-              items: [
-                for (final (label, stats) in [
-                  (
-                    l.dailyTrafficToday,
-                    (
-                      up: dailyLedger.today().up,
-                      down: dailyLedger.today().down,
-                      total: dailyLedger.today().total,
-                    ),
-                  ),
-                  (l.dailyTraffic7Days, dailyLedger.sumDays(7)),
-                  (l.dailyTraffic30Days, dailyLedger.sumDays(30)),
-                ])
-                  DetailRow(
-                    title: label,
-                    value: Text(
-                      '${stats.total.traffic.show} (↓ ${stats.down.traffic.show} · ↑ ${stats.up.traffic.show})',
-                    ),
-                  ),
-              ],
-            ),
-          if (forecast != null)
-            generateSection(
-              title: l.quotaForecast,
-              items: [
-                DetailRow(
-                  title: l.quotaForecast,
-                  value: Text(
-                    _formatForecastText(context, forecast),
-                    style: AppTextStyle.subheadline
-                        .of(context)
-                        .copyWith(
-                          color: switch (forecast.status) {
-                            QuotaBurnStatus.exhausted ||
-                            QuotaBurnStatus.critical => colors.error,
-                            QuotaBurnStatus.tight => colors.warning,
-                            QuotaBurnStatus.comfortable => colors.success,
-                          },
-                        ),
-                  ),
-                ),
-                if (forecast.dailyBudgetBytes case final budget?)
-                  DetailRow(
-                    title: l.dailyTraffic,
-                    value: Text(l.quotaDailyBudget(budget.traffic.show)),
-                  ),
-              ],
-            ),
           if (footprint != null && footprint.topConsumers.isNotEmpty)
             generateSection(
               title: l.smartTopConsumers,

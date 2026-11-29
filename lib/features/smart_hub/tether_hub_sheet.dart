@@ -206,19 +206,28 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         ? '$maskedSensitiveValue:$mixedPort'
         : proxyAddress;
 
-    final (statusLabel, statusColor) = switch (_status.state) {
-      ShizukuState.notInstalled => (l.shizukuStateNotInstalled, colors.error),
+    final (shizukuLabel, shizukuColor) = switch (_status.state) {
+      ShizukuState.notInstalled => (
+        l.shizukuStateNotInstalled,
+        colors.onSurfaceVariant,
+      ),
       ShizukuState.notRunning => (l.shizukuStateNotRunning, colors.warning),
       ShizukuState.noPermission => (l.shizukuStateNoPermission, colors.warning),
       ShizukuState.ready => (l.shizukuStateReady, colors.primary),
       ShizukuState.active => (l.shizukuStateActive, colors.success),
     };
 
-    final (backendLabel, backendColor) = switch (_status.privilegeMode) {
-      'adb' => (l.tetherBackendAdb, colors.success),
-      'shizuku' => (l.tetherBackendShizuku, colors.primary),
-      _ => (l.tetherBackendNone, colors.onSurfaceVariant),
-    };
+    final (adbStatusLabel, adbStatusColor) = _status.adbTcpActivePort > 0
+        ? (l.adbTcpActiveBadge(_status.adbTcpActivePort), colors.success)
+        : _status.adbPaired
+        ? (l.adbPairedStatus, colors.success)
+        : (l.adbNotPairedStatus, colors.warning);
+
+    final activeHotspotSubtitle = _status.active
+        ? (_status.privilegeMode == 'shizuku'
+              ? '${l.shizukuStateActive} · ${l.tetherBackendShizuku}'
+              : '${l.shizukuStateActive} · ${l.tetherBackendAdb}')
+        : l.tetherHotspotToggleDesc;
 
     return Scaffold(
       title: l.tetherHubTitle,
@@ -240,67 +249,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         children: [
           if (system.isAndroid) ...[
             generateSection(
-              title: l.shizukuStatusTitle,
-              items: [
-                DetailRow(
-                  title: l.status,
-                  value: Text(
-                    statusLabel,
-                    style: AppTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .copyWith(color: statusColor),
-                  ),
-                ),
-                DetailRow(
-                  title: l.tetherBackendLabel,
-                  value: Text(
-                    backendLabel,
-                    style: AppTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .copyWith(color: backendColor),
-                  ),
-                ),
-                if (_status.adbTcpActivePort > 0)
-                  DetailRow(
-                    title: 'TCP',
-                    value: Text(
-                      l.adbTcpActiveBadge(_status.adbTcpActivePort),
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(color: colors.success),
-                    ),
-                  ),
-                if (_status.lastError.isNotEmpty)
-                  DetailRow(
-                    title: l.error,
-                    value: Text(
-                      _status.lastError,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(color: colors.error),
-                    ),
-                  ),
-                if (_status.state == ShizukuState.noPermission)
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.verified),
-                    title: Text(l.shizukuRequestPermission),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: () => unawaited(_requestShizukuPermission()),
-                  ),
-                if (_status.privilegeMode == 'shizuku' ||
-                    _status.state == ShizukuState.notRunning)
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.openExternal),
-                    title: Text(l.shizukuOpenApp),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: () => unawaited(app?.openShizukuApp()),
-                  ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
               title: l.tetherHotspotSection,
               items: [
                 ListItem.toggle(
@@ -311,7 +259,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                           color: _status.active ? colors.success : null,
                         ),
                   title: Text(l.tetherHotspotToggle),
-                  subtitle: Text(l.tetherHotspotToggleDesc),
+                  subtitle: Text(activeHotspotSubtitle),
                   value: _status.active,
                   onChanged: _toggling
                       ? null
@@ -342,29 +290,24 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                 DetailRow(
                   title: l.status,
                   value: Text(
-                    _status.adbPaired
-                        ? l.adbPairedStatus
-                        : l.adbNotPairedStatus,
+                    adbStatusLabel,
                     style: AppTextStyle.subheadline
                         .of(context, emphasized: true)
-                        .copyWith(
-                          color: _status.adbPaired
-                              ? colors.success
-                              : colors.warning,
-                        ),
+                        .copyWith(color: adbStatusColor),
                   ),
                 ),
-                ListItem.toggle(
-                  title: Text(l.adbTcpModeTitle),
-                  subtitle: Text(l.adbTcpModeDesc),
-                  value: _status.adbTcpMode,
-                  onChanged: (value) => unawaited(() async {
-                    final next = await app?.setAdbTcpMode(enabled: value);
-                    if (mounted && next != null) {
-                      setState(() => _status = next);
-                    }
-                  }()),
-                ),
+                if (_status.lastError.isNotEmpty)
+                  DetailRow(
+                    title: l.error,
+                    value: Text(
+                      _status.lastError,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: colors.error),
+                    ),
+                  ),
                 ListItem(
                   leading: const GlyphIcon(AppGlyphs.bolt),
                   title: Text(l.adbPairShowNotification),
@@ -379,7 +322,18 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                   onTap: () => unawaited(app?.openWirelessDebuggingSettings()),
                 ),
                 ListItem.toggle(
-                  title: Text(l.adbPairSubmit),
+                  title: Text(l.adbTcpModeTitle),
+                  subtitle: Text(l.adbTcpModeDesc),
+                  value: _status.adbTcpMode,
+                  onChanged: (value) => unawaited(() async {
+                    final next = await app?.setAdbTcpMode(enabled: value);
+                    if (mounted && next != null) {
+                      setState(() => _status = next);
+                    }
+                  }()),
+                ),
+                ListItem.toggle(
+                  title: Text(l.adbPairManualToggle),
                   value: _showManualPair,
                   onChanged: (value) => setState(() => _showManualPair = value),
                 ),
@@ -458,23 +412,55 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       .update((state) => state.copyWith(allowLan: value));
                 },
               ),
-              ListItem(
-                title: Text(l.hotspotProxyAddress),
-                subtitle: Text(displayedProxyAddress),
-                trailing: const GlyphIcon(AppGlyphs.copy),
-                onTap: () => unawaited(() async {
-                  await Clipboard.setData(ClipboardData(text: proxyAddress));
-                  if (!context.mounted) return;
-                  dialogs.showBanner(l.hotspotCopiedTip(displayedProxyAddress));
-                }()),
-              ),
-              if (system.isAndroid)
+              if (allowLan)
+                ListItem(
+                  title: Text(l.hotspotProxyAddress),
+                  subtitle: Text(displayedProxyAddress),
+                  trailing: const GlyphIcon(AppGlyphs.copy),
+                  onTap: () => unawaited(() async {
+                    await Clipboard.setData(ClipboardData(text: proxyAddress));
+                    if (!context.mounted) return;
+                    dialogs.showBanner(
+                      l.hotspotCopiedTip(displayedProxyAddress),
+                    );
+                  }()),
+                ),
+              if (system.isAndroid) ...[
+                if (_status.shizukuInstalled) ...[
+                  DetailRow(
+                    title: l.tetherBackendShizuku,
+                    value: Text(
+                      shizukuLabel,
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(color: shizukuColor),
+                    ),
+                  ),
+                  if (_status.state == ShizukuState.noPermission)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.verified),
+                      title: Text(l.shizukuRequestPermission),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(_requestShizukuPermission()),
+                    ),
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.openExternal),
+                    title: Text(l.shizukuOpenApp),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(app?.openShizukuApp()),
+                  ),
+                ] else
+                  ListItem(
+                    title: Text(l.tetherBackendShizuku),
+                    subtitle: Text(l.shizukuOptionalNote),
+                  ),
                 ListItem.toggle(
                   title: Text(l.hotspotRootShare),
                   subtitle: Text(l.hotspotRootShareDesc),
                   value: rootShare,
                   onChanged: (value) => unawaited(_toggleRootHotspot(value)),
                 ),
+              ],
             ],
             footer: l.hotspotSectionDesc,
           ),

@@ -65,6 +65,7 @@ class Preferences {
   static const _rootHotspotShareKey = 'root_hotspot_share';
   static const _optimize4gPresetKey = 'optimize_4g_preset';
   static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
+  static const _betltone0dSyncV0936Key = 'betltone_0d_sync_v0936';
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
   static const _dailyTrafficEnabledKey = 'daily_traffic_enabled';
   static const _dailyTrafficHistoryKey = 'daily_traffic_history_v1';
@@ -263,6 +264,12 @@ class Preferences {
 
   Future<void> setAutoSortAfterDelayTest(bool value) =>
       _setBool(_autoSortAfterDelayTestKey, value);
+
+  Future<bool> getBetltone0dSyncV0936() =>
+      _getBool(_betltone0dSyncV0936Key, false);
+
+  Future<void> setBetltone0dSyncV0936(bool value) =>
+      _setBool(_betltone0dSyncV0936Key, value);
 
   Future<String?> getWallpaperPath() => _getString(_wallpaperPathKey);
 

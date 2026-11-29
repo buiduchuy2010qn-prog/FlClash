@@ -15,6 +15,8 @@ import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
 import com.follow.clash.common.postAlertNotification
 import com.follow.clash.core.Core
 import kotlinx.coroutines.CoroutineScope
@@ -99,9 +101,49 @@ object ShizukuTetherManager {
         return AdbPorts.isPortListening(configuredPort)
     }
 
+    fun isShizukuInstalled(context: Context): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    SHIZUKU_PACKAGE,
+                    PackageManager.PackageInfoFlags.of(0),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    internal fun sanitizeErrorMessage(context: Context, raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val lower = trimmed.lowercase()
+        return when {
+            lower.startsWith("shizuku state is ") ||
+                lower.contains("start shizuku or pair wireless debugging") -> {
+                context.localizedString(
+                    CommonR.string.tether_err_need_privilege,
+                    "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+                )
+            }
+            lower.contains("does not belong to 2000") -> {
+                context.localizedString(
+                    CommonR.string.tether_err_start_failed,
+                    "Failed to start VPN hotspot tunnel.",
+                )
+            }
+            else -> trimmed
+        }
+    }
+
     fun getStatus(context: Context): Map<String, Any?> {
         val (privilegeMode, state) = resolvePrivilegeAndState(context)
-        if ((state == "ready" || state == "active") && lastError.startsWith("Shizuku state is ")) {
+        val installed = isShizukuInstalled(context)
+        if ((state == "ready" || state == "active") &&
+            (lastError.startsWith("Shizuku state is ") || lastError.contains("does not belong to 2000"))
+        ) {
             lastError = ""
         }
         val activeHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
@@ -112,14 +154,20 @@ object ShizukuTetherManager {
         } else {
             null
         }
+        val safeError = if (privilegeMode == "none" && !installed && lastError.startsWith("Shizuku")) {
+            ""
+        } else {
+            sanitizeErrorMessage(context, lastError)
+        }
         return mapOf(
             "state" to state,
             "privilegeMode" to privilegeMode,
+            "shizukuInstalled" to installed,
             "active" to isActive(),
             "wifiHotspotActive" to hotspotUp,
             "autoShareOnVpn" to isAutoShareOnVpn(context),
             "includeUsb" to isIncludeUsb(context),
-            "lastError" to lastError,
+            "lastError" to safeError,
             "shizukuVersion" to shizukuVersion,
             "adbPaired" to AdbPairClient.isPaired(context),
             "adbHelperRunning" to (AdbHelperRegistry.live() != null),
@@ -176,7 +224,10 @@ object ShizukuTetherManager {
         setIncludeUsb(app, includeUsb)
         if (!isShizukuUsable() && !isAdbReady(app)) {
             val (_, state) = resolvePrivilegeAndState(app)
-            lastError = "Start Shizuku or pair Wireless Debugging once first ($state)"
+            lastError = app.localizedString(
+                CommonR.string.tether_err_need_privilege,
+                "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+            )
             return mapOf("ok" to false, "error" to state, "message" to lastError)
         }
         if (ServiceController.runtime?.vpn != true) {
@@ -210,10 +261,15 @@ object ShizukuTetherManager {
         val res = startWithAutoVpn(app)
         if (res["ok"] != true) {
             val msg = res["message"]?.toString().orEmpty()
-                .ifEmpty { "Could not start VPN hotspot" }
+                .ifEmpty {
+                    app.localizedString(
+                        CommonR.string.tether_notif_hotspot_failed,
+                        "Could not start VPN hotspot.",
+                    )
+                }
             app.postAlertNotification(
                 id = WATCHDOG_ALERT_ID,
-                title = "FlClash VPN Hotspot",
+                title = app.localizedString(CommonR.string.tether_notif_hotspot_title, "FlClash VPN Hotspot"),
                 body = msg,
             )
         }
@@ -226,12 +282,18 @@ object ShizukuTetherManager {
     ): Map<String, Any?> {
         setIncludeUsb(context, includeUsb)
         if (!vpnRunning) {
-            lastError = "VPN must be running before starting hotspot sharing"
+            lastError = context.localizedString(
+                CommonR.string.tether_err_vpn_not_running,
+                "VPN must be connected before starting hotspot sharing.",
+            )
             return mapOf("ok" to false, "error" to "vpn_not_running", "message" to lastError)
         }
         val (privilegeMode, state) = resolvePrivilegeAndState(context)
         if (privilegeMode == "none") {
-            lastError = "Shizuku state is $state"
+            lastError = context.localizedString(
+                CommonR.string.tether_err_need_privilege,
+                "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+            )
             return mapOf("ok" to false, "error" to state, "message" to lastError)
         }
 
@@ -243,20 +305,33 @@ object ShizukuTetherManager {
             val svc = bindHelperService(context)
             if (svc == null) {
                 if (lastError.isEmpty()) {
-                    lastError = "Timed out binding privileged tether service"
+                    lastError = context.localizedString(
+                        CommonR.string.tether_err_bind_timeout,
+                        "Timed out connecting to hotspot helper service.",
+                    )
                 }
                 return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
             }
             runCatching { svc.bindParentDeath(deathToken) }
             val pfd = runCatching { svc.startTetherTun(includeUsb, 1400) }.getOrNull()
             if (pfd == null) {
-                lastError = runCatching { svc.lastError }.getOrNull().orEmpty()
-                    .ifEmpty { "Failed to start test-network hotspot" }
+                val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
+                lastError = sanitizeErrorMessage(context, rawErr).ifEmpty {
+                    context.localizedString(
+                        CommonR.string.tether_err_start_failed,
+                        "Failed to start VPN hotspot tunnel.",
+                    )
+                }
                 stopLocked(notifyLoss = false, context = context)
                 return mapOf("ok" to false, "error" to "tether_start_failed", "message" to lastError)
             }
             val rawFd = runCatching { pfd.detachFd() }.getOrElse { err ->
-                lastError = err.message ?: "Failed to detach tether fd"
+                lastError = sanitizeErrorMessage(context, err.message.orEmpty()).ifEmpty {
+                    context.localizedString(
+                        CommonR.string.tether_err_fd_failed,
+                        "Failed to attach hotspot tunnel interface.",
+                    )
+                }
                 runCatching { pfd.close() }
                 stopLocked(notifyLoss = false, context = context)
                 return mapOf("ok" to false, "error" to "fd_detach_failed", "message" to lastError)
@@ -269,7 +344,10 @@ object ShizukuTetherManager {
                 options = TETHER_TUN_OPTIONS,
             )
             if (!started) {
-                lastError = "Core rejected tether TUN descriptor"
+                lastError = context.localizedString(
+                    CommonR.string.tether_err_core_rejected,
+                    "VPN core could not attach hotspot tunnel.",
+                )
                 stopLocked(notifyLoss = false, context = context)
                 return mapOf("ok" to false, "error" to "core_tether_failed", "message" to lastError)
             }
@@ -322,7 +400,10 @@ object ShizukuTetherManager {
                     GlobalState.log("Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
                     synchronized(lock) {
                         if (active) {
-                            lastError = "Hotspot stopped by watchdog to prevent cellular leak"
+                            lastError = appContext.localizedString(
+                                CommonR.string.tether_err_watchdog_stopped,
+                                "Hotspot was stopped automatically to prevent cellular IP leak.",
+                            )
                             stopLocked(notifyLoss = true, context = appContext)
                         }
                     }
@@ -352,8 +433,11 @@ object ShizukuTetherManager {
         if (notifyLoss) {
             context.postAlertNotification(
                 id = WATCHDOG_ALERT_ID,
-                title = "FlClash Hotspot Protected",
-                body = "Wi-Fi hotspot was stopped automatically because the encrypted VPN tunnel or test network closed.",
+                title = context.localizedString(CommonR.string.tether_killswitch_title, "Hotspot Stopped — IP Protected"),
+                body = context.localizedString(
+                    CommonR.string.tether_killswitch_body,
+                    "Wi-Fi hotspot was stopped automatically because the VPN tunnel closed.",
+                ),
             )
         }
     }

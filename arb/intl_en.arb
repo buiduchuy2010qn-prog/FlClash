@@ -1472,10 +1472,10 @@
   "clearDailyTraffic": "Reset traffic history",
   "clearDailyTrafficConfirm": "Clear all saved 400-day daily traffic records?",
   "optimize4gTitle": "4G & Global Preset",
-  "optimize4gPreset": "Optimize 4G (Global · TUN · QUIC · 1.1.1.1)",
-  "optimize4gPresetDesc": "Apply Global mode, TUN, plain 1.1.1.1 DNS, and QUIC pass-through in one tap",
-  "optimize4gPresetFooter": "Keeps plain 1.1.1.1 / 8.8.8.8 resolvers and strips UDP/443 QUIC reject rules when enabled.",
-  "optimize4gAppliedTip": "4G Global & QUIC preset applied",
+  "optimize4gPreset": "0d / 4G Smooth Mode (Global · TUN · MTU 1500)",
+  "optimize4gPresetDesc": "Route all traffic over VPN with pure TUN (MTU 1500), proxy DNS, and QUIC/DoT fallback",
+  "optimize4gPresetFooter": "Routes DNS through proxy with pure TUN MTU 1500 and drops UDP 443/853 for instant TCP fallback.",
+  "optimize4gAppliedTip": "0d / 4G Smooth Mode applied",
   "hotspotSectionTitle": "Hotspot VPN Sharing",
   "hotspotLanProxy": "Share proxy over Wi-Fi hotspot (LAN)",
   "hotspotLanProxyDesc": "Open local mixed proxy port so tethered devices can configure manual HTTP/SOCKS proxy",
@@ -1844,8 +1844,8 @@
   "shizukuOpenApp": "Open Shizuku",
   "adbPairTitle": "Wireless Debugging (No Shizuku)",
   "adbPairSubtitle": "Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku",
-  "adbPairShowNotification": "Show Pairing Input Notification",
-  "adbPairNotificationShown": "Pairing notification ready in notification shade",
+  "adbPairShowNotification": "Enable Auto-Detect Pairing Notification",
+  "adbPairNotificationShown": "Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code",
   "adbPairNotificationDetected": "Detected {host}:{port} — pull down notification to enter 6-digit code",
   "@adbPairNotificationDetected": {
     "placeholders": {
@@ -1909,5 +1909,9 @@
   "autoSortAfterDelayTestDesc": "Switch node ordering to lowest delay automatically whenever ping tests complete",
   "hideTimeoutProxiesLabel": "Hide timed-out servers",
   "hideTimeoutProxiesDesc": "Keep proxy list clean by hiding unreachable nodes",
-  "portalDevicesLabel": "Devices"
+  "portalDevicesLabel": "Devices",
+  "adbPairManualToggle": "Manual Pairing Input (Fallback)",
+  "shizukuOptionalNote": "Shizuku not installed — optional when using Wireless ADB",
+  "smartSharingTrafficSection": "Network Sharing & Traffic",
+  "smartDiagnosticsSection": "Diagnostics & Self-Heal"
 }

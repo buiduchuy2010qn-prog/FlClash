@@ -4449,18 +4449,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get optimize4gTitle => 'Preajuste 4G y Global';
 
   @override
-  String get optimize4gPreset => 'Optimizar 4G (Global · TUN · QUIC · 1.1.1.1)';
+  String get optimize4gPreset => 'Modo Fluido 4G (Global · TUN · MTU 1500)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Aplica modo Global, TUN, DNS 1.1.1.1 plano y paso QUIC en un toque';
+      'Enruta todo por VPN con TUN puro (MTU 1500), DNS por proxy y respaldo TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      'Usa DNS 1.1.1.1 / 8.8.8.8 planos y elimina bloqueos QUIC UDP/443 cuando está activo.';
+      'Enruta DNS mediante el proxy con TUN MTU 1500 y bloquea UDP 443/853 para respaldo TCP inmediato.';
 
   @override
-  String get optimize4gAppliedTip => 'Preajuste 4G Global y QUIC aplicado';
+  String get optimize4gAppliedTip => 'Modo Fluido 4G aplicado';
 
   @override
   String get hotspotSectionTitle => 'Compartir VPN por Hotspot';
@@ -5199,11 +5199,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Pair once on Android 11+ to start Shizuku directly from your phone';
 
   @override
-  String get adbPairShowNotification => 'Show Pairing Input Notification';
+  String get adbPairShowNotification =>
+      'Activar notificación de detección automática';
 
   @override
   String get adbPairNotificationShown =>
-      'Pairing notification ready in notification shade';
+      'Notificación activa: abre Depuración inalámbrica y pulsa Vincular dispositivo con código';
 
   @override
   String adbPairNotificationDetected(Object host, Object port) {
@@ -5376,4 +5377,17 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get portalDevicesLabel => 'Devices';
+
+  @override
+  String get adbPairManualToggle => 'Entrada manual (Respaldo)';
+
+  @override
+  String get shizukuOptionalNote =>
+      'Shizuku no instalado — opcional usando ADB inalámbrico';
+
+  @override
+  String get smartSharingTrafficSection => 'Compartir red y tráfico';
+
+  @override
+  String get smartDiagnosticsSection => 'Diagnóstico y autorreparación';
 }
