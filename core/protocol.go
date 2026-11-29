@@ -33,15 +33,16 @@ const (
 	profileBuildMethod       CoreMethod = "profile.build"
 	profileClearEffectMethod CoreMethod = "profile.clearEffect"
 
-	proxyListMethod       CoreMethod = "proxy.list"
-	proxySelectMethod     CoreMethod = "proxy.select"
-	proxyDefinitionMethod CoreMethod = "proxy.definition"
-	proxyTestDelayMethod  CoreMethod = "proxy.testDelay"
-	proxyValidateMethod   CoreMethod = "proxy.validate"
-	proxyConvertMethod    CoreMethod = "proxy.convert"
-	shareLinkEncodeMethod CoreMethod = "shareLink.encode"
-	shareLinkDecodeMethod CoreMethod = "shareLink.decode"
-	filterValidateMethod  CoreMethod = "filter.validate"
+	proxyListMethod            CoreMethod = "proxy.list"
+	proxySelectMethod          CoreMethod = "proxy.select"
+	proxyDefinitionMethod      CoreMethod = "proxy.definition"
+	proxyTestDelayMethod       CoreMethod = "proxy.testDelay"
+	proxyValidateMethod        CoreMethod = "proxy.validate"
+	proxyConvertMethod         CoreMethod = "proxy.convert"
+	proxySetAutoFailoverMethod CoreMethod = "proxy.setAutoFailover"
+	shareLinkEncodeMethod      CoreMethod = "shareLink.encode"
+	shareLinkDecodeMethod      CoreMethod = "shareLink.decode"
+	filterValidateMethod       CoreMethod = "filter.validate"
 
 	providerListMethod     CoreMethod = "provider.list"
 	providerGetMethod      CoreMethod = "provider.get"
@@ -251,6 +252,10 @@ type ChangeProxyParams struct {
 type ChangeProxyResult struct {
 	Message string `json:"message"`
 	Changed bool   `json:"changed"`
+}
+
+type AutoFailoverParams struct {
+	Enabled bool `json:"enabled"`
 }
 
 type RouteState struct {

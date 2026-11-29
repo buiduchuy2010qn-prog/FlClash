@@ -59,6 +59,7 @@ func handleStartListener() {
 	// connections just dropped, so its answer must not stand for this route.
 	bumpRouteEpoch()
 	scheduleDeferredGeoDownloads()
+	scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
 }
 
 func handleStopListener() {

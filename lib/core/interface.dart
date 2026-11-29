@@ -219,6 +219,20 @@ abstract class CoreHandlerInterface {
     );
   }
 
+  Future<void> setAutoFailover(bool enabled) async {
+    try {
+      await _call(
+        CoreMethod.proxySetAutoFailover,
+        arguments: {'enabled': enabled},
+      );
+    } catch (error) {
+      commonPrint.log(
+        '${CoreMethod.proxySetAutoFailover.wireName} failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+    }
+  }
+
   Future<List<String>> encodeShareLinks(List<Map<String, dynamic>> proxies) {
     return _query(
       CoreMethod.shareLinkEncode,

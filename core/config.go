@@ -183,6 +183,9 @@ func applyConfig(params *SetupParams) error {
 	reconcileGeoUpdater()
 	scheduleDeferredGeoDownloads()
 	scheduleLoadMemoryRelease()
+	if isRunning.Load() {
+		scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
+	}
 	if err != nil {
 		// The host tells this apart from a call that failed: the default config runs.
 		return &MethodError{Code: "config_rejected", Message: err.Error()}

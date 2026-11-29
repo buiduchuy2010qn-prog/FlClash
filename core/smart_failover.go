@@ -30,6 +30,11 @@ const (
 	smartFailoverConfirmWait           = 500 * time.Millisecond
 	smartFailoverProbeTimeout          = 4 * time.Second
 
+	startupDeadNodeCheckDelay = 800 * time.Millisecond
+	dialFailureWindow         = 12 * time.Second
+	dialFailureThreshold      = 2
+	reactiveProbeCooldown     = 10 * time.Second
+
 	stalledZeroDownAge        = 8 * time.Second
 	stalledZeroDownMinUpload  = 256
 	stalledThrottledAge       = 12 * time.Second
@@ -41,9 +46,16 @@ var (
 	autoFailoverEnabled atomic.Bool
 
 	smartFailoverMu     sync.Mutex
-	smartFailoverCancel context.CancelFunc
+	smartFailoverCancel context.Context
+	smartFailoverStop   context.CancelFunc
+	startupCheckTimer   *time.Timer
+	rescueInFlight      bool
 	lastPeriodicProbeAt time.Time
 	lastAutoSwitchAt    time.Time
+	lastReactiveProbeAt time.Time
+	dialFailLeaf        string
+	dialFailCount       int
+	dialFailSince       time.Time
 	quarantinedNodes    = map[string]time.Time{}
 )
 
@@ -59,24 +71,106 @@ func IsAutoFailoverEnabled() bool {
 	return autoFailoverEnabled.Load()
 }
 
+func handleSetAutoFailover(params AutoFailoverParams) error {
+	SetAutoFailover(params.Enabled)
+	return nil
+}
+
 func startSmartFailoverMonitor() {
 	smartFailoverMu.Lock()
 	defer smartFailoverMu.Unlock()
-	if smartFailoverCancel != nil {
+	if smartFailoverStop != nil {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	smartFailoverCancel = cancel
+	smartFailoverCancel = ctx
+	smartFailoverStop = cancel
 	go runSmartFailoverLoop(ctx)
 }
 
 func stopSmartFailoverMonitor() {
 	smartFailoverMu.Lock()
-	cancel := smartFailoverCancel
+	cancel := smartFailoverStop
+	smartFailoverStop = nil
 	smartFailoverCancel = nil
+	if startupCheckTimer != nil {
+		startupCheckTimer.Stop()
+		startupCheckTimer = nil
+	}
+	dialFailLeaf = ""
+	dialFailCount = 0
+	dialFailSince = time.Time{}
 	smartFailoverMu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+}
+
+func scheduleStartupDeadNodeCheck(delay time.Duration) {
+	smartFailoverMu.Lock()
+	if startupCheckTimer != nil {
+		startupCheckTimer.Stop()
+		startupCheckTimer = nil
+	}
+	if !isRunning.Load() {
+		smartFailoverMu.Unlock()
+		return
+	}
+	startupCheckTimer = time.AfterFunc(delay, func() {
+		safeGo("startupDeadNodeCheck", func() {
+			runSmartFailoverCheck(!IsAutoFailoverEnabled(), true)
+		})
+	})
+	smartFailoverMu.Unlock()
+}
+
+func recordLeafDialFailure(leaf string, now time.Time) bool {
+	smartFailoverMu.Lock()
+	defer smartFailoverMu.Unlock()
+	if rescueInFlight || leaf == "" {
+		return false
+	}
+	if !lastAutoSwitchAt.IsZero() && now.Sub(lastAutoSwitchAt) < smartFailoverSwitchCooldown {
+		return false
+	}
+	if !lastReactiveProbeAt.IsZero() && now.Sub(lastReactiveProbeAt) < reactiveProbeCooldown {
+		return false
+	}
+	if dialFailLeaf != leaf || dialFailSince.IsZero() || now.Sub(dialFailSince) > dialFailureWindow {
+		dialFailLeaf = leaf
+		dialFailCount = 1
+		dialFailSince = now
+		return false
+	}
+	dialFailCount++
+	if dialFailCount < dialFailureThreshold {
+		return false
+	}
+	dialFailCount = 0
+	lastReactiveProbeAt = now
+	return true
+}
+
+func noteDialFailureForFailover(metadata *constant.Metadata, proxy constant.Proxy, err error) {
+	if !isRunning.Load() || proxy == nil || err == nil || failureKindOf(err) == FailureDns {
+		return
+	}
+	chains := chainsOf(proxy, metadata)
+	if len(chains) == 0 {
+		return
+	}
+	leaf := chains[0]
+	if !isLeafSwitchTarget(leaf) || isDummyInfoProxyName(leaf) {
+		return
+	}
+	_, _, activePick, ok := findPrimarySelectorGroup()
+	if !ok || activePick != leaf {
+		return
+	}
+	if recordLeafDialFailure(leaf, time.Now()) {
+		safeGo("reactiveDeadNodeRescue", func() {
+			runSmartFailoverCheck(!IsAutoFailoverEnabled(), true)
+		})
 	}
 }
 
@@ -405,16 +499,107 @@ func evaluateSmartFailover(ctx context.Context) {
 	if ctx.Err() != nil || !isRunning.Load() || !IsAutoFailoverEnabled() {
 		return
 	}
+	runSmartFailoverCheck(false, false)
+}
 
-	now := time.Now()
-	smartFailoverMu.Lock()
-	withinCooldown := !lastAutoSwitchAt.IsZero() && now.Sub(lastAutoSwitchAt) < smartFailoverSwitchCooldown
-	periodicDue := lastPeriodicProbeAt.IsZero() || now.Sub(lastPeriodicProbeAt) >= smartFailoverPeriodicProbeInterval
-	suspectDue := lastPeriodicProbeAt.IsZero() || now.Sub(lastPeriodicProbeAt) >= smartFailoverSuspectProbeInterval
-	smartFailoverMu.Unlock()
-	if withinCooldown {
+func groupContainsProxy(pg outboundgroup.ProxyGroup, target string) bool {
+	if pg == nil || target == "" {
+		return false
+	}
+	for _, p := range pg.Proxies() {
+		if p != nil && p.Name() == target {
+			return true
+		}
+	}
+	return false
+}
+
+func alignMirroredSelectorGroups(
+	ctx context.Context,
+	switchedGroupName string,
+	deadLeaf string,
+	nextLeaf string,
+	probeURL string,
+) {
+	if nextLeaf == "" {
 		return
 	}
+	shouldReplace := func(otherNow string) bool {
+		if otherNow == nextLeaf || otherNow == "DIRECT" || otherNow == "COMPATIBLE" {
+			return false
+		}
+		if otherNow == "" || otherNow == deadLeaf || isNodeQuarantined(otherNow, time.Now()) {
+			return true
+		}
+		if !isLeafSwitchTarget(otherNow) {
+			return false
+		}
+		if probeLeafDelayMs(ctx, otherNow, probeURL, 2500*time.Millisecond) <= 0 {
+			quarantineNode(otherNow, time.Now())
+			return true
+		}
+		return false
+	}
+
+	if switchedGroupName == globalProxyName {
+		for _, otherName := range config.GetProxyNameList() {
+			if otherName == "" || otherName == switchedGroupName {
+				continue
+			}
+			p := lookupProxy(otherName)
+			if p == nil || p.Type() != constant.Selector {
+				continue
+			}
+			pg, ok := adapterAs[outboundgroup.ProxyGroup](p)
+			if !ok || pg.Hidden() || !groupContainsProxy(pg, nextLeaf) {
+				continue
+			}
+			if shouldReplace(pg.Now()) {
+				_ = handleChangeProxy(&ChangeProxyParams{GroupName: otherName, ProxyName: nextLeaf})
+			}
+		}
+		return
+	}
+
+	globalProxy := lookupProxy(globalProxyName)
+	if globalProxy == nil || globalProxy.Type() != constant.Selector {
+		return
+	}
+	globalPg, ok := adapterAs[outboundgroup.ProxyGroup](globalProxy)
+	if !ok || !groupContainsProxy(globalPg, nextLeaf) {
+		return
+	}
+	globalNow := globalPg.Now()
+	if isLeafSwitchTarget(globalNow) && shouldReplace(globalNow) {
+		_ = handleChangeProxy(&ChangeProxyParams{GroupName: globalProxyName, ProxyName: nextLeaf})
+	}
+}
+
+func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
+	now := time.Now()
+	smartFailoverMu.Lock()
+	ctx := smartFailoverCancel
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if rescueInFlight || ctx.Err() != nil || !isRunning.Load() {
+		smartFailoverMu.Unlock()
+		return
+	}
+	if !forceProbe && !lastAutoSwitchAt.IsZero() && now.Sub(lastAutoSwitchAt) < smartFailoverSwitchCooldown {
+		smartFailoverMu.Unlock()
+		return
+	}
+	periodicDue := lastPeriodicProbeAt.IsZero() || now.Sub(lastPeriodicProbeAt) >= smartFailoverPeriodicProbeInterval
+	suspectDue := lastPeriodicProbeAt.IsZero() || now.Sub(lastPeriodicProbeAt) >= smartFailoverSuspectProbeInterval
+	rescueInFlight = true
+	smartFailoverMu.Unlock()
+
+	defer func() {
+		smartFailoverMu.Lock()
+		rescueInFlight = false
+		smartFailoverMu.Unlock()
+	}()
 
 	groupName, group, currentPick, ok := findPrimarySelectorGroup()
 	if !ok || !isLeafSwitchTarget(currentPick) {
@@ -422,18 +607,26 @@ func evaluateSmartFailover(ctx context.Context) {
 	}
 
 	stalledLeaf, stalled := detectStalledProxyInStats(currentPick, now)
-	stalledSuspected := stalled && stalledLeaf == currentPick && suspectDue
-	if handleGetConnectionCount() == 0 || (!periodicDue && !stalledSuspected) {
+	stalledSuspected := !deadOnly && stalled && stalledLeaf == currentPick && suspectDue
+	if !forceProbe && !periodicDue && !stalledSuspected {
 		return
 	}
 
 	smartFailoverMu.Lock()
-	lastPeriodicProbeAt = now
+	if forceProbe {
+		lastReactiveProbeAt = now
+	} else {
+		lastPeriodicProbeAt = now
+	}
 	smartFailoverMu.Unlock()
 
 	probeURL := normalizeProbeURL(currentTestURL())
 	firstDelay := probeLeafDelayMs(ctx, currentPick, probeURL, smartFailoverProbeTimeout)
-	if firstDelay > 0 && firstDelay < smartFailoverSlowDelayMs && !stalledSuspected {
+	if deadOnly {
+		if firstDelay > 0 {
+			return
+		}
+	} else if firstDelay > 0 && firstDelay < smartFailoverSlowDelayMs && !stalledSuspected {
 		return
 	}
 
@@ -445,11 +638,18 @@ func evaluateSmartFailover(ctx context.Context) {
 	case <-timer.C:
 	}
 
-	if ctx.Err() != nil || !isRunning.Load() || !IsAutoFailoverEnabled() {
+	if ctx.Err() != nil || !isRunning.Load() {
+		return
+	}
+	if !deadOnly && !forceProbe && !IsAutoFailoverEnabled() {
 		return
 	}
 	confirmedDelay := probeLeafDelayMs(ctx, currentPick, probeURL, smartFailoverProbeTimeout)
-	if confirmedDelay > 0 && confirmedDelay < smartFailoverSlowDelayMs && !stalledSuspected {
+	if deadOnly {
+		if confirmedDelay > 0 {
+			return
+		}
+	} else if confirmedDelay > 0 && confirmedDelay < smartFailoverSlowDelayMs && !stalledSuspected {
 		return
 	}
 	if confirmedDelay <= 0 || stalledSuspected {
@@ -479,13 +679,17 @@ func evaluateSmartFailover(ctx context.Context) {
 		currentPick,
 		checkNow,
 		func(probeCtx context.Context, name string) int {
-			return probeLeafDelayMs(probeCtx, name, probeURL, smartFailoverProbeTimeout)
+			delay := probeLeafDelayMs(probeCtx, name, probeURL, smartFailoverProbeTimeout)
+			if delay <= 0 {
+				quarantineNode(name, time.Now())
+			}
+			return delay
 		},
 	)
 	if bestName == "" || bestName == currentPick {
 		return
 	}
-	if !shouldSwitchForDegradedPing(confirmedDelay, bestRawDelay, stalledSuspected) {
+	if !deadOnly && !shouldSwitchForDegradedPing(confirmedDelay, bestRawDelay, stalledSuspected) {
 		return
 	}
 
@@ -494,8 +698,11 @@ func evaluateSmartFailover(ctx context.Context) {
 	if res == nil || !res.Changed {
 		return
 	}
+	alignMirroredSelectorGroups(ctx, groupName, currentPick, bestName, probeURL)
+
 	smartFailoverMu.Lock()
 	lastAutoSwitchAt = time.Now()
+	dialFailCount = 0
 	smartFailoverMu.Unlock()
 
 	closeConnectionsForLeaf(currentPick)
