@@ -55,9 +55,13 @@ object TetherMain {
         val packageName = args[0]
         val secret = args[1]
 
+        TetherUserService.exemptHiddenApis()
         Looper.prepareMainLooper()
+        val baseContext = TetherUserService.acquireBaseContextOnMainLooper()
         val service = try {
-            TetherUserService().apply { setAdbDaemonMode(true) }
+            (if (baseContext != null) TetherUserService(baseContext) else TetherUserService()).apply {
+                setAdbDaemonMode(true)
+            }
         } catch (failure: Throwable) {
             System.err.println("cannot create TetherUserService: $failure")
             failure.printStackTrace()

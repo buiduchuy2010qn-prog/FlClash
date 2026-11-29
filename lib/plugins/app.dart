@@ -645,6 +645,7 @@ class ShizukuTetherStatus {
     required this.lastError,
     this.privilegeMode = 'none',
     this.shizukuInstalled = false,
+    this.rootAvailable = false,
     this.adbPaired = false,
     this.adbHelperRunning = false,
     this.adbTcpMode = true,
@@ -662,6 +663,7 @@ class ShizukuTetherStatus {
       lastError = '',
       privilegeMode = 'none',
       shizukuInstalled = false,
+      rootAvailable = false,
       adbPaired = false,
       adbHelperRunning = false,
       adbTcpMode = true,
@@ -687,6 +689,7 @@ class ShizukuTetherStatus {
       lastError: raw['lastError']?.toString() ?? '',
       privilegeMode: raw['privilegeMode']?.toString() ?? 'none',
       shizukuInstalled: raw['shizukuInstalled'] == true,
+      rootAvailable: raw['rootAvailable'] == true,
       adbPaired: raw['adbPaired'] == true,
       adbHelperRunning: raw['adbHelperRunning'] == true,
       adbTcpMode: raw['adbTcpMode'] != false,
@@ -704,6 +707,7 @@ class ShizukuTetherStatus {
   final String lastError;
   final String privilegeMode;
   final bool shizukuInstalled;
+  final bool rootAvailable;
   final bool adbPaired;
   final bool adbHelperRunning;
   final bool adbTcpMode;

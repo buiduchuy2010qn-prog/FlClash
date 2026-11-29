@@ -35,11 +35,36 @@ class TetherUserServiceTest {
         )
         assertFalse(uidClean.contains("2000"))
         assertTrue(uidClean.isNotBlank())
+
+        val ctxClean = ShizukuTetherManager.sanitizeErrorMessage(
+            dummyContext,
+            "Unable to acquire Android Context in shell process",
+        )
+        assertFalse(ctxClean.contains("Android Context"))
+        assertTrue(ctxClean.isNotBlank())
+    }
+
+    @Test
+    fun contractVersionBumpedForMainLooperShellContextFix() {
+        assertEquals(3, TetherUserService.CONTRACT_VERSION)
     }
 
     @Test
     fun downstreamHotspotInterfaceMatchingRecognizesOemSoftApAndRejectsUpstream() {
-        val expectedDownstream = listOf("swlan0", "ap0", "softap0", "wlan1", "wlan2", "rndis0", "ncm0")
+        val expectedDownstream = listOf(
+            "swlan0",
+            "ap0",
+            "ap_br_wlan1",
+            "ap-wlan0",
+            "sap0",
+            "uap0",
+            "softap0",
+            "wlan1",
+            "wlan2",
+            "rndis0",
+            "ncm0",
+            "usb0",
+        )
         for (iface in expectedDownstream) {
             assertTrue("expected downstream match for $iface", TetherUserService.isDownstreamHotspotInterfaceName(iface))
         }

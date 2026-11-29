@@ -758,7 +758,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 ),
               if (forecast?.dailyBudgetBytes case final budget?)
                 DetailRow(
-                  title: l.dailyTraffic,
+                  title: l.quotaDailyBudgetLabel,
                   value: Text(l.quotaDailyBudget(budget.traffic.show)),
                 ),
               ListItem.toggle(

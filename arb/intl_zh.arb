@@ -1533,5 +1533,7 @@
   "adbPairManualToggle": "手动输入配对码 (备用)",
   "shizukuOptionalNote": "未安装 Shizuku — 使用无线 ADB 时无需安装",
   "smartSharingTrafficSection": "网络共享与流量",
-  "smartDiagnosticsSection": "诊断与一键修复"
+  "smartDiagnosticsSection": "诊断与一键修复",
+  "tetherBackendRoot": "自动 Root (su)",
+  "quotaDailyBudgetLabel": "每日预算"
 }

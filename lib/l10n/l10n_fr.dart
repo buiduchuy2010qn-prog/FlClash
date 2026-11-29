@@ -5393,4 +5393,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get smartDiagnosticsSection => 'Diagnostic et réparation';
+
+  @override
+  String get tetherBackendRoot => 'Root automatique (su)';
+
+  @override
+  String get quotaDailyBudgetLabel => 'Budget quotidien';
 }

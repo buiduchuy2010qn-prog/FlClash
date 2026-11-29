@@ -1913,5 +1913,7 @@
   "adbPairManualToggle": "Manual Pairing Input (Fallback)",
   "shizukuOptionalNote": "Shizuku not installed — optional when using Wireless ADB",
   "smartSharingTrafficSection": "Network Sharing & Traffic",
-  "smartDiagnosticsSection": "Diagnostics & Self-Heal"
+  "smartDiagnosticsSection": "Diagnostics & Self-Heal",
+  "tetherBackendRoot": "Auto Root (su)",
+  "quotaDailyBudgetLabel": "Daily Budget"
 }

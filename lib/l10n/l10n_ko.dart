@@ -5164,4 +5164,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get smartDiagnosticsSection => '진단 및 자가 복구';
+
+  @override
+  String get tetherBackendRoot => '자동 Root (su)';
+
+  @override
+  String get quotaDailyBudgetLabel => '일일 한도';
 }

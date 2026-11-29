@@ -1533,5 +1533,7 @@
   "adbPairManualToggle": "Ручной ввод кода (Резерв)",
   "shizukuOptionalNote": "Shizuku не установлен — не требуется при использовании ADB",
   "smartSharingTrafficSection": "Раздача сети и трафик",
-  "smartDiagnosticsSection": "Диагностика и восстановление"
+  "smartDiagnosticsSection": "Диагностика и восстановление",
+  "tetherBackendRoot": "Авто Root (su)",
+  "quotaDailyBudgetLabel": "Дневной лимит"
 }

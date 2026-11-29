@@ -9319,6 +9319,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Diagnostics & Self-Heal'**
   String get smartDiagnosticsSection;
+
+  /// No description provided for @tetherBackendRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Root (su)'**
+  String get tetherBackendRoot;
+
+  /// No description provided for @quotaDailyBudgetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Budget'**
+  String get quotaDailyBudgetLabel;
 }
 
 class _AppLocalizationsDelegate
