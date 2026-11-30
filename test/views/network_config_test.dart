@@ -51,7 +51,6 @@ final _toggleCases = <_ToggleCase>[
     'vpn system proxy',
     const VpnSystemProxyItem(),
     (c) => c.read(vpnSettingProvider).systemProxy,
-    initial: true,
   ),
   _ToggleCase(
     'system proxy',
@@ -336,7 +335,7 @@ void main() {
       expect(clash.dns.ipv6, isFalse);
       expect(clash.dns.preferH3, isFalse);
       expect(clash.dns.useHosts, isTrue);
-      expect(clash.dns.respectRules, isFalse);
+      expect(clash.dns.respectRules, isTrue);
       expect(clash.dns.enhancedMode, DnsMode.fakeIp);
       expect(
         clash.dns.nameserver,
@@ -469,7 +468,7 @@ void main() {
         }
         expect(enabled.tcpConcurrent, isFalse);
         expect(enabled.dns.preferH3, isFalse);
-        expect(enabled.dns.respectRules, isFalse);
+        expect(enabled.dns.respectRules, isTrue);
         expect(enabled.dnsOverrideKeys, contains(DnsOverrideKey.preferH3));
         expect(
           presetContainer.read(networkSettingProvider).appendSystemDns,

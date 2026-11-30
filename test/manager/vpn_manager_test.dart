@@ -111,6 +111,7 @@ void main() {
   testWidgets('a mixed port change asks for a restart under a system proxy', (
     tester,
   ) async {
+    updateVpn((state) => state.copyWith(systemProxy: true));
     await pumpVpnManager(tester);
     startService();
 
