@@ -3,15 +3,21 @@ package com.follow.clash
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import com.follow.clash.common.Components
+import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
+import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
+import com.follow.clash.common.localizedString
 import com.follow.clash.tether.ShizukuTetherManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class HotspotTileService : android.service.quicksettings.TileService() {
@@ -22,15 +28,31 @@ class HotspotTileService : android.service.quicksettings.TileService() {
         scope?.cancel()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { sc ->
             sc.launch {
-                ShizukuTetherManager.activeStateFlow.collect(::updateTile)
+                combine(
+                    ShizukuTetherManager.activeStateFlow,
+                    LiveTelemetry.hotspotClientCount,
+                ) { active, clients ->
+                    active to clients
+                }.collect { (active, clients) ->
+                    updateTile(active, clients)
+                }
             }
         }
     }
 
     override fun onClick() {
         super.onClick()
+        val appCtx = applicationContext
+        val canToggleBg = ShizukuTetherManager.isActive() ||
+            (VpnService.prepare(appCtx) == null && ShizukuTetherManager.canToggleInBackground(appCtx))
+        if (canToggleBg) {
+            GlobalState.launch {
+                ShizukuTetherManager.toggleFromTile(appCtx)
+            }
+            return
+        }
         val intent = Components.quickActionActivity.intent.apply {
-            action = "${applicationContext.packageName}$ACTION_SUFFIX"
+            action = "${appCtx.packageName}$ACTION_SUFFIX"
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         }
         launchAndCollapse(intent)
@@ -42,9 +64,23 @@ class HotspotTileService : android.service.quicksettings.TileService() {
         super.onStopListening()
     }
 
-    private fun updateTile(active: Boolean) {
+    private fun updateTile(active: Boolean, clients: Int) {
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                subtitle = if (active) {
+                    applicationContext.localizedString(
+                        CommonR.string.hotspot_tile_subtitle_active,
+                        "Sharing · %1\$d devices",
+                        clients,
+                    )
+                } else {
+                    applicationContext.localizedString(
+                        CommonR.string.hotspot_tile_subtitle_ready,
+                        "Ready",
+                    )
+                }
+            }
             updateTile()
         }
     }

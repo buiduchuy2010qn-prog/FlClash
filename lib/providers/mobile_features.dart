@@ -738,3 +738,17 @@ final autoSortAfterDelayTestProvider =
     NotifierProvider<AutoSortAfterDelayTestNotifier, bool>(
       AutoSortAfterDelayTestNotifier.new,
     );
+
+class AutoSwitchNodeByNetworkNotifier extends _PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoSwitchNodeByNetwork();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoSwitchNodeByNetwork(value);
+}
+
+final autoSwitchNodeByNetworkProvider =
+    NotifierProvider<AutoSwitchNodeByNetworkNotifier, bool>(
+      AutoSwitchNodeByNetworkNotifier.new,
+    );

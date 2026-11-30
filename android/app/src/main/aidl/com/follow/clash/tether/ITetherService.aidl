@@ -14,4 +14,5 @@ interface ITetherService {
     void attachClient(IBinder client);
     void destroyService();
     boolean respawnFromApk(String apkPath, String libPath, String packageName, String secret);
+    String getConnectedClientsJson();
 }

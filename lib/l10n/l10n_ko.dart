@@ -5289,4 +5289,190 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get carrierProbeBlocked => '차단됨';
+
+  @override
+  String get warpBackupTitle => 'Create Cloudflare WARP Free Backup';
+
+  @override
+  String get warpBackupGenerating => 'Registering Cloudflare WARP key…';
+
+  @override
+  String get warpBackupDesc =>
+      '1-tap WireGuard backup profile using Cloudflare\'s official API — 100/100 clean security score';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return 'Cloudflare WARP Free profile created ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return 'Failed to create WARP profile: $error';
+  }
+
+  @override
+  String get networkAutoSwitchTitle => 'Auto-Switch Node (Wi-Fi ↔ 4G 0đ)';
+
+  @override
+  String get networkAutoSwitchDesc =>
+      'Automatically switch to fastest matching zero-rated node on 4G and restore normal node on Wi-Fi';
+
+  @override
+  String networkAutoSwitched4gTip(String node, String delay) {
+    return 'Switched to 4G zero-rated node: $node ($delay)';
+  }
+
+  @override
+  String networkAutoSwitchedWifiTip(String node, String delay) {
+    return 'Back on Wi-Fi, restored node: $node ($delay)';
+  }
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Connected Devices ($count)';
+  }
+
+  @override
+  String get tetherConnectedClientsEmpty =>
+      'No devices connected to the hotspot yet';
+
+  @override
+  String get winHotspotSectionTitle => 'PC VPN Mobile Hotspot (Windows)';
+
+  @override
+  String get winHotspotToggleTitle => 'Share VPN via Windows Mobile Hotspot';
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Broadcasting $ssid · $clients/$maxClients devices';
+  }
+
+  @override
+  String get winHotspotSsidLabel => 'Hotspot Wi-Fi Name (SSID)';
+
+  @override
+  String get winHotspotOpenSettings => 'Open Windows Mobile Hotspot Settings';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Windows VPN Hotspot started ($ssid)';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.';
+
+  @override
+  String get carrierDoctorSectionTitle => 'SIM & Zero-Rated Doctor (7 Checks)';
+
+  @override
+  String get carrierDoctorSimTitle => '1. 4G/5G SIM Signal & Data';
+
+  @override
+  String carrierDoctorSimOk(String carrier) {
+    return '$carrier cellular connection is active';
+  }
+
+  @override
+  String get carrierDoctorSimFail =>
+      'No active 4G/5G cellular network detected. Turn on Mobile Data.';
+
+  @override
+  String get carrierDoctorDataTitle => '2. General Data vs Zero-Rated Gate';
+
+  @override
+  String get carrierDoctorDataGeneral =>
+      'SIM still has regular data — both normal and zero-rated nodes work';
+
+  @override
+  String carrierDoctorDataZeroRated(int count) {
+    return 'Main data is 0, but $count zero-rated plan host(s) are open — use matching SNI node';
+  }
+
+  @override
+  String get carrierDoctorDataBlocked =>
+      'All probed hosts blocked — verify plan renewal or toggle Airplane Mode for a new IP';
+
+  @override
+  String get carrierDoctorDnsTitle => '3. Carrier 4G DNS Resolution';
+
+  @override
+  String carrierDoctorDnsOk(int count) {
+    return 'Cellular DNS resolving normally ($count server(s))';
+  }
+
+  @override
+  String get carrierDoctorDnsFail =>
+      'Carrier DNS failed on 4G — FlClash Fake-IP/DoH will bypass this automatically';
+
+  @override
+  String get carrierDoctorPortsTitle => '4. TLS 443 / HTTP 80 & Captive Portal';
+
+  @override
+  String get carrierDoctorPortsCaptive =>
+      'Carrier recharge/captive redirect detected on HTTP 80 — verify zero-rated plan status';
+
+  @override
+  String carrierDoctorPortsTlsOk(int count) {
+    return 'TLS 443 handshake verified ($count open zero-rated host(s))';
+  }
+
+  @override
+  String carrierDoctorPortsHttpOnly(int count) {
+    return 'Only HTTP 80 open ($count host(s)) — prefer WebSocket port 80 nodes';
+  }
+
+  @override
+  String get carrierDoctorPortsBlocked =>
+      'Neither TLS 443 nor HTTP 80 responded on cellular';
+
+  @override
+  String get carrierDoctorSmoothTitle => '5. Zero-Rated Smooth Mode & MTU';
+
+  @override
+  String carrierDoctorSmoothOn(int mtu) {
+    return 'Enabled (QUIC blocked, TCP/TLS forced · MTU $mtu)';
+  }
+
+  @override
+  String get carrierDoctorSmoothOff =>
+      'Off — tap to enable Smooth 0đ Mode (blocks QUIC to prevent 4G stalls)';
+
+  @override
+  String get carrierDoctorApnTitle => '6. APN Proxy & IPv4 Translation (clatd)';
+
+  @override
+  String carrierDoctorApnProxyWarn(String proxy) {
+    return 'Old APN HTTP proxy detected ($proxy) — tap to reset APN to default (v-internet / m3-world)';
+  }
+
+  @override
+  String get carrierDoctorApnClatWarn =>
+      'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world)';
+
+  @override
+  String get carrierDoctorApnOk =>
+      'Clean APN (IPv4 ready, no legacy HTTP proxy)';
+
+  @override
+  String get carrierDoctorClockTitle =>
+      '7. Device Clock (VMess / Trojan / TLS)';
+
+  @override
+  String carrierDoctorClockSkewWarn(int seconds) {
+    return 'Phone clock off by ${seconds}s (> 90s) — VMess/Trojan/TLS will reject connections! Tap to fix Date & Time';
+  }
+
+  @override
+  String carrierDoctorClockOk(int seconds) {
+    return 'Accurate (offset ${seconds}s · within 90s TLS limit)';
+  }
+
+  @override
+  String get carrierDoctorClockUnknown =>
+      'Could not read HTTP Date header on 4G yet';
 }

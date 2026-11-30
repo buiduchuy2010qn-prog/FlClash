@@ -53,6 +53,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
   bool _healSuccess = true;
   bool _checkingWebs = false;
   Map<ServiceTarget, ServiceCheck>? _webResults;
+  bool _generatingWarp = false;
   bool _batteryUnrestricted = true;
   StreamSubscription<bool>? _batterySub;
 
@@ -433,6 +434,20 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     );
   }
 
+  Future<void> _generateWarpBackup() async {
+    if (_generatingWarp) return;
+    setState(() => _generatingWarp = true);
+    try {
+      await ref
+          .read(profilesActionProvider.notifier)
+          .generateCloudflareWarpBackupProfile();
+    } finally {
+      if (mounted) {
+        setState(() => _generatingWarp = false);
+      }
+    }
+  }
+
   String _healStepLabel(BuildContext context, int step) {
     final l = context.appLocalizations;
     return switch (step) {
@@ -496,6 +511,9 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
         : false;
     final privacyMaxEnabled = hideIp && (!supportsScreenShield || screenShield);
     final optimize4gEnabled = ref.watch(optimize4gPresetProvider);
+    final autoSwitchNetwork = system.isAndroid
+        ? ref.watch(autoSwitchNodeByNetworkProvider)
+        : false;
     final speedBoostEnabled = ref.watch(speedBoostPresetProvider);
     final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
     final dailyTrafficEnabled = ref.watch(dailyTrafficEnabledProvider);
@@ -588,6 +606,17 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 value: optimize4gEnabled,
                 onChanged: (value) => unawaited(_toggleOptimize4g(value)),
               ),
+              if (system.isAndroid)
+                ListItem.toggle(
+                  leading: const GlyphIcon(AppGlyphs.swap),
+                  title: Text(l.networkAutoSwitchTitle),
+                  subtitle: Text(l.networkAutoSwitchDesc),
+                  value: autoSwitchNetwork,
+                  onChanged: (value) {
+                    ref.read(autoSwitchNodeByNetworkProvider.notifier).value =
+                        value;
+                  },
+                ),
               ListItem.toggle(
                 leading: const GlyphIcon(AppGlyphs.speed),
                 title: Text(l.speedBoostPreset),
@@ -726,6 +755,19 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 subtitle: Text(l.carrierProbeSubtitle),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: () => unawaited(showCarrierPlanSheet(context)),
+              ),
+              ListItem(
+                leading: _generatingWarp
+                    ? const ActivityIndicator(size: 18)
+                    : GlyphIcon(AppGlyphs.cloudDownload, color: colors.primary),
+                title: Text(
+                  _generatingWarp ? l.warpBackupGenerating : l.warpBackupTitle,
+                ),
+                subtitle: Text(l.warpBackupDesc),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: _generatingWarp
+                    ? null
+                    : () => unawaited(_generateWarpBackup()),
               ),
               ListItem(
                 leading: _checkingWebs

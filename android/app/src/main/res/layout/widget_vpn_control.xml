@@ -65,11 +65,25 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <TextView
+            android:id="@+id/widget_hotspot_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_btn_secondary"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingHorizontal="9dp"
+            android:text="@string/widget_hotspot_off"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <ImageView
             android:id="@+id/widget_fastest_btn"
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:background="@drawable/widget_btn_secondary"
             android:contentDescription="@string/widget_action_fastest"
             android:padding="8dp"

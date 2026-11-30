@@ -9553,6 +9553,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Closed'**
   String get carrierProbeBlocked;
+
+  /// No description provided for @warpBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Cloudflare WARP Free Backup'**
+  String get warpBackupTitle;
+
+  /// No description provided for @warpBackupGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Registering Cloudflare WARP key…'**
+  String get warpBackupGenerating;
+
+  /// No description provided for @warpBackupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'1-tap WireGuard backup profile using Cloudflare\'s official API — 100/100 clean security score'**
+  String get warpBackupDesc;
+
+  /// No description provided for @warpProfileCreatedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare WARP Free profile created ({ip})'**
+  String warpProfileCreatedTip(String ip);
+
+  /// No description provided for @warpProfileFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to create WARP profile: {error}'**
+  String warpProfileFailedTip(String error);
+
+  /// No description provided for @networkAutoSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Switch Node (Wi-Fi ↔ 4G 0đ)'**
+  String get networkAutoSwitchTitle;
+
+  /// No description provided for @networkAutoSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically switch to fastest matching zero-rated node on 4G and restore normal node on Wi-Fi'**
+  String get networkAutoSwitchDesc;
+
+  /// No description provided for @networkAutoSwitched4gTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to 4G zero-rated node: {node} ({delay})'**
+  String networkAutoSwitched4gTip(String node, String delay);
+
+  /// No description provided for @networkAutoSwitchedWifiTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Back on Wi-Fi, restored node: {node} ({delay})'**
+  String networkAutoSwitchedWifiTip(String node, String delay);
+
+  /// No description provided for @tetherConnectedClientsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected Devices ({count})'**
+  String tetherConnectedClientsTitle(int count);
+
+  /// No description provided for @tetherConnectedClientsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No devices connected to the hotspot yet'**
+  String get tetherConnectedClientsEmpty;
+
+  /// No description provided for @winHotspotSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PC VPN Mobile Hotspot (Windows)'**
+  String get winHotspotSectionTitle;
+
+  /// No description provided for @winHotspotToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share VPN via Windows Mobile Hotspot'**
+  String get winHotspotToggleTitle;
+
+  /// No description provided for @winHotspotToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap'**
+  String get winHotspotToggleDesc;
+
+  /// No description provided for @winHotspotActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Broadcasting {ssid} · {clients}/{maxClients} devices'**
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients);
+
+  /// No description provided for @winHotspotSsidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot Wi-Fi Name (SSID)'**
+  String get winHotspotSsidLabel;
+
+  /// No description provided for @winHotspotOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows Mobile Hotspot Settings'**
+  String get winHotspotOpenSettings;
+
+  /// No description provided for @winHotspotStartedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows VPN Hotspot started ({ssid})'**
+  String winHotspotStartedTip(String ssid);
+
+  /// No description provided for @winHotspotFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.'**
+  String get winHotspotFailedTip;
+
+  /// No description provided for @carrierDoctorSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM & Zero-Rated Doctor (7 Checks)'**
+  String get carrierDoctorSectionTitle;
+
+  /// No description provided for @carrierDoctorSimTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1. 4G/5G SIM Signal & Data'**
+  String get carrierDoctorSimTitle;
+
+  /// No description provided for @carrierDoctorSimOk.
+  ///
+  /// In en, this message translates to:
+  /// **'{carrier} cellular connection is active'**
+  String carrierDoctorSimOk(String carrier);
+
+  /// No description provided for @carrierDoctorSimFail.
+  ///
+  /// In en, this message translates to:
+  /// **'No active 4G/5G cellular network detected. Turn on Mobile Data.'**
+  String get carrierDoctorSimFail;
+
+  /// No description provided for @carrierDoctorDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2. General Data vs Zero-Rated Gate'**
+  String get carrierDoctorDataTitle;
+
+  /// No description provided for @carrierDoctorDataGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM still has regular data — both normal and zero-rated nodes work'**
+  String get carrierDoctorDataGeneral;
+
+  /// No description provided for @carrierDoctorDataZeroRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Main data is 0, but {count} zero-rated plan host(s) are open — use matching SNI node'**
+  String carrierDoctorDataZeroRated(int count);
+
+  /// No description provided for @carrierDoctorDataBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'All probed hosts blocked — verify plan renewal or toggle Airplane Mode for a new IP'**
+  String get carrierDoctorDataBlocked;
+
+  /// No description provided for @carrierDoctorDnsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Carrier 4G DNS Resolution'**
+  String get carrierDoctorDnsTitle;
+
+  /// No description provided for @carrierDoctorDnsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Cellular DNS resolving normally ({count} server(s))'**
+  String carrierDoctorDnsOk(int count);
+
+  /// No description provided for @carrierDoctorDnsFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier DNS failed on 4G — FlClash Fake-IP/DoH will bypass this automatically'**
+  String get carrierDoctorDnsFail;
+
+  /// No description provided for @carrierDoctorPortsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4. TLS 443 / HTTP 80 & Captive Portal'**
+  String get carrierDoctorPortsTitle;
+
+  /// No description provided for @carrierDoctorPortsCaptive.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier recharge/captive redirect detected on HTTP 80 — verify zero-rated plan status'**
+  String get carrierDoctorPortsCaptive;
+
+  /// No description provided for @carrierDoctorPortsTlsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS 443 handshake verified ({count} open zero-rated host(s))'**
+  String carrierDoctorPortsTlsOk(int count);
+
+  /// No description provided for @carrierDoctorPortsHttpOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only HTTP 80 open ({count} host(s)) — prefer WebSocket port 80 nodes'**
+  String carrierDoctorPortsHttpOnly(int count);
+
+  /// No description provided for @carrierDoctorPortsBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither TLS 443 nor HTTP 80 responded on cellular'**
+  String get carrierDoctorPortsBlocked;
+
+  /// No description provided for @carrierDoctorSmoothTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'5. Zero-Rated Smooth Mode & MTU'**
+  String get carrierDoctorSmoothTitle;
+
+  /// No description provided for @carrierDoctorSmoothOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled (QUIC blocked, TCP/TLS forced · MTU {mtu})'**
+  String carrierDoctorSmoothOn(int mtu);
+
+  /// No description provided for @carrierDoctorSmoothOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off — tap to enable Smooth 0đ Mode (blocks QUIC to prevent 4G stalls)'**
+  String get carrierDoctorSmoothOff;
+
+  /// No description provided for @carrierDoctorApnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'6. APN Proxy & IPv4 Translation (clatd)'**
+  String get carrierDoctorApnTitle;
+
+  /// No description provided for @carrierDoctorApnProxyWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world)'**
+  String carrierDoctorApnProxyWarn(String proxy);
+
+  /// No description provided for @carrierDoctorApnClatWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world)'**
+  String get carrierDoctorApnClatWarn;
+
+  /// No description provided for @carrierDoctorApnOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean APN (IPv4 ready, no legacy HTTP proxy)'**
+  String get carrierDoctorApnOk;
+
+  /// No description provided for @carrierDoctorClockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'7. Device Clock (VMess / Trojan / TLS)'**
+  String get carrierDoctorClockTitle;
+
+  /// No description provided for @carrierDoctorClockSkewWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone clock off by {seconds}s (> 90s) — VMess/Trojan/TLS will reject connections! Tap to fix Date & Time'**
+  String carrierDoctorClockSkewWarn(int seconds);
+
+  /// No description provided for @carrierDoctorClockOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Accurate (offset {seconds}s · within 90s TLS limit)'**
+  String carrierDoctorClockOk(int seconds);
+
+  /// No description provided for @carrierDoctorClockUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read HTTP Date header on 4G yet'**
+  String get carrierDoctorClockUnknown;
 }
 
 class _AppLocalizationsDelegate

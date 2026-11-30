@@ -5132,4 +5132,178 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get carrierProbeBlocked => '未通';
+
+  @override
+  String get warpBackupTitle => '一键生成 Cloudflare WARP 免费备用配置';
+
+  @override
+  String get warpBackupGenerating => '正在向 Cloudflare WARP 注册密钥…';
+
+  @override
+  String get warpBackupDesc =>
+      '通过 Cloudflare 官方接口一键生成纯净 WireGuard 备用配置（安全评分 100/100）';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return '已生成 Cloudflare WARP 免费配置 ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return '生成 WARP 配置失败：$error';
+  }
+
+  @override
+  String get networkAutoSwitchTitle => '按网络自动切换节点 (Wi-Fi ↔ 4G 免流)';
+
+  @override
+  String get networkAutoSwitchDesc => '切到 4G 自动选择最快免流节点；连回 Wi-Fi 自动恢复常用节点';
+
+  @override
+  String networkAutoSwitched4gTip(String node, String delay) {
+    return '已切至 4G 免流节点：$node ($delay)';
+  }
+
+  @override
+  String networkAutoSwitchedWifiTip(String node, String delay) {
+    return '已回到 Wi-Fi，恢复节点：$node ($delay)';
+  }
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return '已连接设备 ($count)';
+  }
+
+  @override
+  String get tetherConnectedClientsEmpty => '当前暂无设备连接到热点';
+
+  @override
+  String get winHotspotSectionTitle => '电脑 VPN 移动热点 (Windows)';
+
+  @override
+  String get winHotspotToggleTitle => '开启 Windows 电脑 VPN 热点';
+
+  @override
+  String get winHotspotToggleDesc =>
+      '一键自动启用 TUN (兼容 NAT) 并开启 Windows 移动热点共享 VPN';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return '正在共享 $ssid · 已连 $clients/$maxClients 台设备';
+  }
+
+  @override
+  String get winHotspotSsidLabel => '热点名称 (SSID)';
+
+  @override
+  String get winHotspotOpenSettings => '打开 Windows 移动热点设置';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return '已开启 Windows VPN 热点 ($ssid)';
+  }
+
+  @override
+  String get winHotspotFailedTip => '无法开启 Windows 移动热点，请确认电脑 Wi-Fi 已打开。';
+
+  @override
+  String get carrierDoctorSectionTitle => 'SIM 卡与免流深度诊断 (7 项)';
+
+  @override
+  String get carrierDoctorSimTitle => '1. 4G/5G 信号与移动数据';
+
+  @override
+  String carrierDoctorSimOk(String carrier) {
+    return '$carrier 移动网络正常在线';
+  }
+
+  @override
+  String get carrierDoctorSimFail => '未检测到 4G/5G 移动网络，请开启移动数据。';
+
+  @override
+  String get carrierDoctorDataTitle => '2. 通用流量与免流通道';
+
+  @override
+  String get carrierDoctorDataGeneral => 'SIM 卡仍有通用高速流量，普通与免流节点均可使用';
+
+  @override
+  String carrierDoctorDataZeroRated(int count) {
+    return '通用流量耗尽但检测到 $count 个免流通道畅通，请选择匹配 SNI 节点';
+  }
+
+  @override
+  String get carrierDoctorDataBlocked => '所有探测目标均被拦截，请检查定向包或开关飞行模式换 IP';
+
+  @override
+  String get carrierDoctorDnsTitle => '3. 运营商 4G DNS 解析';
+
+  @override
+  String carrierDoctorDnsOk(int count) {
+    return '4G DNS 解析正常 ($count 个服务器)';
+  }
+
+  @override
+  String get carrierDoctorDnsFail =>
+      '运营商 4G DNS 异常，FlClash 将自动通过 Fake-IP/DoH 绕过';
+
+  @override
+  String get carrierDoctorPortsTitle => '4. TLS 443 / HTTP 80 与劫持跳转';
+
+  @override
+  String get carrierDoctorPortsCaptive => '检测到运营商欠费/充值劫持页，请核对免流包状态';
+
+  @override
+  String carrierDoctorPortsTlsOk(int count) {
+    return 'TLS 443 握手正常 ($count 个免流目标可用)';
+  }
+
+  @override
+  String carrierDoctorPortsHttpOnly(int count) {
+    return '仅 HTTP 80 畅通 ($count 个目标)，建议优先选择 80 端口 WS 节点';
+  }
+
+  @override
+  String get carrierDoctorPortsBlocked => '4G 下 TLS 443 与 HTTP 80 均无响应';
+
+  @override
+  String get carrierDoctorSmoothTitle => '5. 免流流畅模式与 MTU';
+
+  @override
+  String carrierDoctorSmoothOn(int mtu) {
+    return '已开启（拦截 QUIC 强制 TCP/TLS · MTU $mtu）';
+  }
+
+  @override
+  String get carrierDoctorSmoothOff => '未开启 — 点击一键开启免流流畅模式';
+
+  @override
+  String get carrierDoctorApnTitle => '6. APN 代理与 IPv4 转换 (clatd)';
+
+  @override
+  String carrierDoctorApnProxyWarn(String proxy) {
+    return '检测到旧版 APN HTTP 代理 ($proxy) — 点击重置为默认 APN';
+  }
+
+  @override
+  String get carrierDoctorApnClatWarn =>
+      'SIM 卡仅分配 IPv6 且缺少 IPv4 clatd 转换 — 点击重置默认 APN';
+
+  @override
+  String get carrierDoctorApnOk => 'APN 正常（支持 IPv4 且无旧代理）';
+
+  @override
+  String get carrierDoctorClockTitle => '7. 设备时间校准 (VMess / Trojan / TLS)';
+
+  @override
+  String carrierDoctorClockSkewWarn(int seconds) {
+    return '设备时钟偏差 $seconds 秒 (> 90秒)，将导致 VMess/Trojan/TLS 拒连！点击校准日期和时间';
+  }
+
+  @override
+  String carrierDoctorClockOk(int seconds) {
+    return '时间准确（偏差 $seconds 秒 · 符合 90 秒限制）';
+  }
+
+  @override
+  String get carrierDoctorClockUnknown => '暂未在 4G 响应中读取到服务器时间';
 }

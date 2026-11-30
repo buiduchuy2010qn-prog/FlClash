@@ -61,6 +61,7 @@ class Application extends ConsumerStatefulWidget {
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
   bool _preHasVpn = false;
+  bool? _preHasWifi;
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
       ? ProcessSignal.sigterm.watch()
@@ -141,6 +142,17 @@ class ApplicationState extends ConsumerState<Application> {
           duration: const Duration(milliseconds: 200),
         );
       }
+    }
+    final prevWifi = _preHasWifi;
+    _preHasWifi = state.wifi;
+    if (prevWifi != null && prevWifi != state.wifi && system.isAndroid) {
+      debouncer.call(FunctionTag.autoSwitchNetworkNode, () {
+        unawaited(
+          ref
+              .read(proxiesActionProvider.notifier)
+              .handleNetworkTypeTransition(isWifi: state.wifi),
+        );
+      }, duration: const Duration(milliseconds: 900));
     }
     _preHasVpn = hasVpn;
   }

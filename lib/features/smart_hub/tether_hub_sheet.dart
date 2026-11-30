@@ -29,17 +29,32 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   final _adbCodeController = TextEditingController();
 
   ShizukuTetherStatus _status = const ShizukuTetherStatus.unsupported();
+  WindowsHotspotStatus _winHotspot = const WindowsHotspotStatus.unsupported();
   bool _loading = true;
   bool _toggling = false;
+  bool _winToggling = false;
   bool _pairing = false;
   bool _showManualPair = false;
   String? _pairFeedback;
+  Timer? _clientPollTimer;
 
   @override
   void initState() {
     super.initState();
     if (system.isAndroid) {
       unawaited(_refreshStatus());
+      _clientPollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (mounted && _status.active && !_toggling) {
+          unawaited(_refreshStatus());
+        }
+      });
+    } else if (system.isWindows) {
+      unawaited(_refreshWindowsHotspot());
+      _clientPollTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (mounted && _winHotspot.active && !_winToggling) {
+          unawaited(_refreshWindowsHotspot());
+        }
+      });
     } else {
       _loading = false;
     }
@@ -47,6 +62,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
 
   @override
   void dispose() {
+    _clientPollTimer?.cancel();
     _adbHostController.dispose();
     _adbPortController.dispose();
     _adbCodeController.dispose();
@@ -54,6 +70,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   }
 
   Future<void> _refreshStatus() async {
+    if (system.isWindows) {
+      await _refreshWindowsHotspot();
+      return;
+    }
     if (!system.isAndroid || app == null) return;
     final next = await app!.getShizukuTetherStatus();
     if (!mounted) return;
@@ -61,6 +81,67 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       _status = next;
       _loading = false;
     });
+  }
+
+  Future<void> _refreshWindowsHotspot() async {
+    if (!system.isWindows) return;
+    final next = await WindowsHotspotHelper.getStatus();
+    if (!mounted) return;
+    setState(() {
+      _winHotspot = next;
+      _loading = false;
+    });
+  }
+
+  Future<void> _toggleWindowsHotspot(bool enable) async {
+    if (_winToggling || !system.isWindows) return;
+    final l = context.appLocalizations;
+    setState(() => _winToggling = true);
+    try {
+      if (!enable) {
+        final stopped = await WindowsHotspotHelper.stopHotspot();
+        if (!mounted) return;
+        setState(() => _winHotspot = stopped);
+        if (stopped.error.isNotEmpty) {
+          dialogs.showBanner(stopped.error, level: BannerLevel.warning);
+        }
+        return;
+      }
+      ref.read(patchClashConfigProvider.notifier).update((state) {
+        return state.copyWith(
+          allowLan: true,
+          tun: state.tun.copyWith(enable: true),
+          tunOverride: state.tunOverride.copyWith(strictRoute: false),
+          tunOverrideKeys: {
+            ...state.tunOverrideKeys,
+            TunOverrideKey.strictRoute,
+          },
+        );
+      });
+      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      if (!ref.read(isStartProvider) ||
+          ref.read(coreStatusProvider) != CoreStatus.connected) {
+        await ref.read(setupActionProvider.notifier).setRunning(true);
+      }
+      final started = await WindowsHotspotHelper.startHotspot();
+      if (!mounted) return;
+      setState(() => _winHotspot = started);
+      if (started.active) {
+        dialogs.showBanner(
+          l.winHotspotStartedTip(
+            started.ssid.isNotEmpty ? started.ssid : 'Windows Hotspot',
+          ),
+          level: BannerLevel.success,
+        );
+      } else {
+        dialogs.showBanner(
+          started.error.isNotEmpty ? started.error : l.winHotspotFailedTip,
+          level: BannerLevel.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _winToggling = false);
+    }
   }
 
   Future<void> _toggleHotspot(bool enable) async {
@@ -251,7 +332,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     return Scaffold(
       title: l.tetherHubTitle,
       iconActions: [
-        if (system.isAndroid)
+        if (system.isAndroid || system.isWindows)
           IconButtonData(
             glyph: AppGlyphs.refresh,
             tooltip: l.appTrafficRefresh,
@@ -266,6 +347,105 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
           bottom: 20 + context.bottomInset,
         ),
         children: [
+          if (system.isWindows) ...[
+            generateSection(
+              title: l.winHotspotSectionTitle,
+              items: [
+                ListItem.toggle(
+                  leading: _winToggling
+                      ? const ActivityIndicator(size: 18)
+                      : GlyphIcon(
+                          _winHotspot.active
+                              ? AppGlyphs.wifi
+                              : AppGlyphs.wifiOff,
+                          color: _winHotspot.active ? colors.success : null,
+                        ),
+                  title: Text(l.winHotspotToggleTitle),
+                  subtitle: Text(
+                    _winHotspot.active
+                        ? l.winHotspotActiveDesc(
+                            _winHotspot.ssid.isNotEmpty
+                                ? _winHotspot.ssid
+                                : 'Hotspot',
+                            _winHotspot.clientCount,
+                            _winHotspot.maxClients,
+                          )
+                        : l.winHotspotToggleDesc,
+                  ),
+                  value: _winHotspot.active,
+                  onChanged: _winToggling
+                      ? null
+                      : (value) => unawaited(_toggleWindowsHotspot(value)),
+                ),
+                if (_winHotspot.ssid.isNotEmpty)
+                  DetailRow(
+                    title: l.winHotspotSsidLabel,
+                    value: Text(
+                      _winHotspot.ssid,
+                      style: AppTextStyle.subheadline.of(
+                        context,
+                        emphasized: true,
+                      ),
+                    ),
+                  ),
+                DetailRow(
+                  title: l.tetherConnectedClientsTitle(_winHotspot.clientCount),
+                  value: Text(
+                    '${_winHotspot.clientCount}/${_winHotspot.maxClients}',
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: _winHotspot.active
+                              ? colors.success
+                              : colors.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+                if (_winHotspot.error.isNotEmpty)
+                  DetailRow(
+                    title: l.error,
+                    value: Text(
+                      _winHotspot.error,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: colors.error),
+                    ),
+                  ),
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.settings),
+                  title: Text(l.winHotspotOpenSettings),
+                  trailing: const GlyphIcon(AppGlyphs.openExternal),
+                  onTap: () => unawaited(WindowsHotspotHelper.openSettings()),
+                ),
+              ],
+            ),
+            if (_winHotspot.active && _winHotspot.clients.isNotEmpty) ...[
+              const SizedBox(height: infoSectionSpacing),
+              generateSection(
+                title: l.tetherConnectedClientsTitle(
+                  _winHotspot.clients.length,
+                ),
+                items: [
+                  for (final client in _winHotspot.clients)
+                    ListItem(
+                      leading: GlyphIcon(
+                        AppGlyphs.devices,
+                        color: colors.success,
+                      ),
+                      title: Text(client.displayTitle),
+                      subtitle: Text(
+                        client.mac.isNotEmpty
+                            ? '${client.ip} · ${client.mac.toUpperCase()}'
+                            : client.ip,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: infoSectionSpacing),
+          ],
           if (system.isAndroid) ...[
             generateSection(
               title: l.tetherHotspotSection,
@@ -302,6 +482,41 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                 ),
               ],
             ),
+            if (_status.active) ...[
+              const SizedBox(height: infoSectionSpacing),
+              generateSection(
+                title: l.tetherConnectedClientsTitle(
+                  _status.connectedClientCount,
+                ),
+                items: [
+                  if (_status.connectedClients.isEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.devices),
+                      title: Text(l.tetherConnectedClientsEmpty),
+                    )
+                  else
+                    for (final client in _status.connectedClients)
+                      ListItem(
+                        leading: GlyphIcon(
+                          AppGlyphs.devices,
+                          color: colors.success,
+                        ),
+                        title: Text(
+                          client.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          client.mac.isNotEmpty
+                              ? '${client.ip} · ${client.mac.toUpperCase()}'
+                              : client.ip,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                ],
+              ),
+            ],
             const SizedBox(height: infoSectionSpacing),
             if (isLegacyAndroid)
               generateSection(

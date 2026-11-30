@@ -572,6 +572,17 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 CarrierPlanProbe.probe(GlobalState.application)
             }
 
+            "openApnSettings" -> {
+                result.success(
+                    startSettings(Intent(Settings.ACTION_APN_SETTINGS)) ||
+                        startSettings(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)),
+                )
+            }
+
+            "openDateSettings" -> {
+                result.success(startSettings(Intent(Settings.ACTION_DATE_SETTINGS)))
+            }
+
             else -> {
                 result.notImplemented()
             }

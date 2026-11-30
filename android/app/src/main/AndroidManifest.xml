@@ -220,6 +220,11 @@
             android:name="com.follow.clash.tether.AdbHelperReceiver"
             android:exported="true" />
 
+        <receiver
+            android:name="com.follow.clash.tether.HotspotActionReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

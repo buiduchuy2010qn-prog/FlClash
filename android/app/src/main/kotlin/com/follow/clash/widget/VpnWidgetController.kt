@@ -36,10 +36,25 @@ object VpnWidgetController {
         }
         GlobalState.launch {
             LiveTelemetry.speedText.collectLatest {
-                if (VpnWidgetProvider.hasWidgets(ctx)) {
-                    VpnWidgetProvider.updateAll(ctx)
-                }
+                refreshNow(ctx)
             }
+        }
+        GlobalState.launch {
+            LiveTelemetry.hotspotActive.collectLatest {
+                refreshNow(ctx)
+            }
+        }
+        GlobalState.launch {
+            LiveTelemetry.hotspotClientCount.collectLatest {
+                refreshNow(ctx)
+            }
+        }
+    }
+
+    fun refreshNow(context: Context) {
+        val ctx = context.applicationContext
+        if (VpnWidgetProvider.hasWidgets(ctx)) {
+            VpnWidgetProvider.updateAll(ctx)
         }
     }
 

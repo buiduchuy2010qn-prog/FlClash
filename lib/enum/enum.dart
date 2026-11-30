@@ -462,6 +462,7 @@ enum FunctionTag {
   reloadPackages,
   networkChange,
   syncHomeWidget,
+  autoSwitchNetworkNode,
 }
 
 enum DashboardWidget {

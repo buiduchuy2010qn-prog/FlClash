@@ -74,4 +74,11 @@
     <string name="tether_killswitch_body">Wi-Fi hotspot was stopped automatically because the VPN tunnel closed, preventing direct cellular leak.</string>
     <string name="tether_err_xiaomi_security">On Xiaomi/HyperOS, enable "USB debugging (Security settings)" in Developer Options and try again.</string>
     <string name="tether_err_oppo_vivo_perm">On OPPO/Realme/Vivo, enable "Disable permission monitoring" at the bottom of Developer Options and try again.</string>
+    <string name="hotspot_action_start">Hotspot</string>
+    <string name="hotspot_action_stop">Stop Hotspot</string>
+    <string name="hotspot_status_prefix">Hotspot: %1$d</string>
+    <string name="widget_hotspot_off">Hotspot</string>
+    <string name="widget_hotspot_on">Wi-Fi · %1$d</string>
+    <string name="hotspot_tile_subtitle_active">Sharing · %1$d devices</string>
+    <string name="hotspot_tile_subtitle_ready">Ready</string>
 </resources>
