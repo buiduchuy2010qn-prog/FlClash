@@ -5656,4 +5656,120 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get carrierDoctorClockUnknown =>
       'Chưa đọc được mốc giờ HTTP Date trên sóng 4G';
+
+  @override
+  String get tetherStrictKillSwitch => 'Tự tắt điểm phát nếu rớt VPN';
+
+  @override
+  String get tetherStrictKillSwitchDesc =>
+      'Tắt mục này để giữ điểm phát Wi-Fi và khóa rò 4G gốc, tự nối lại ngay khi VPN hồi phục';
+
+  @override
+  String get tetherClientControlTitle => 'Dung lượng & Giới hạn thiết bị';
+
+  @override
+  String get tetherClientNicknameLabel => 'Tên gợi nhớ';
+
+  @override
+  String get tetherClientNicknameHint => 'VD: Máy của bạn...';
+
+  @override
+  String get tetherClientUsageToday => 'Dung lượng hôm nay';
+
+  @override
+  String get tetherClientOnlineTime => 'Thời gian kết nối hôm nay';
+
+  @override
+  String get tetherClientTimeLimit => 'Giới hạn thời gian/ngày (phút)';
+
+  @override
+  String get tetherClientTimeLimitHint => '0 = không giới hạn';
+
+  @override
+  String get tetherClientDataLimit => 'Giới hạn dung lượng/ngày (MB)';
+
+  @override
+  String get tetherClientDataLimitHint => '0 = không giới hạn';
+
+  @override
+  String get tetherClientUnlimited => 'Không giới hạn';
+
+  @override
+  String tetherClientMinutesShort(int minutes) {
+    return '${minutes}p';
+  }
+
+  @override
+  String get tetherClientBlockToggle => 'Chặn thiết bị này';
+
+  @override
+  String get tetherClientBlockDesc =>
+      'Ngắt kết nối và chặn địa chỉ MAC khỏi điểm phát Wi-Fi';
+
+  @override
+  String get tetherClientUnblockAndReset => 'Gỡ chặn & Đặt lại bộ đếm hôm nay';
+
+  @override
+  String get tetherClientBlockedBadge => 'Đang chặn';
+
+  @override
+  String get tetherClientReasonTime => 'Hết thời gian cho phép hôm nay';
+
+  @override
+  String get tetherClientReasonData => 'Hết dung lượng cho phép hôm nay';
+
+  @override
+  String get tetherClientReasonManual => 'Đã chặn thủ công';
+
+  @override
+  String get tetherClientSaveLimits => 'Lưu giới hạn thiết bị';
+
+  @override
+  String get tetherClientSavedTip => 'Đã cập nhật giới hạn thiết bị phát Wi-Fi';
+
+  @override
+  String get tetherClientLimitNotice =>
+      'Chặn thiết bị hoạt động trên Android 11+ (SoftAP) hoặc Root. Dung lượng từng máy đọc từ Wi-Fi AP nếu hỗ trợ, hoặc từ tổng cầu mạng phát.';
+
+  @override
+  String tetherClientBlockedSection(int count) {
+    return 'Thiết bị đang bị chặn ($count)';
+  }
+
+  @override
+  String get tetherClientHistorySection => 'Lịch sử thiết bị theo ngày';
+
+  @override
+  String get tetherClientHistoryTitle => 'Lịch sử kết nối điểm phát';
+
+  @override
+  String get tetherClientHistoryEmpty =>
+      'Chưa ghi nhận thiết bị nào kết nối vào điểm phát';
+
+  @override
+  String tetherClientHistoryViewAll(int days) {
+    return 'Xem lịch sử chi tiết theo ngày ($days ngày)';
+  }
+
+  @override
+  String get tetherClientHistoryClear => 'Xóa lịch sử';
+
+  @override
+  String get tetherClientHistoryCleared => 'Đã xóa lịch sử kết nối điểm phát';
+
+  @override
+  String get tetherClientTodayLabel => 'Hôm nay';
+
+  @override
+  String get tetherClientYesterdayLabel => 'Hôm qua';
+
+  @override
+  String tetherClientDaySummary(String label, int devices, String data) {
+    return '$label · $devices máy · $data';
+  }
+
+  @override
+  String tetherClientSessionsCount(int count) {
+    return '$count lượt';
+  }
 }

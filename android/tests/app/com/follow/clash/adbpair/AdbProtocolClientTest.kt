@@ -7,6 +7,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.nio.charset.StandardCharsets
@@ -129,5 +130,23 @@ class AdbProtocolClientTest {
 
         assertTrue(authVerified)
         assertEquals("launched uid=2000\n", shellOut)
+    }
+
+    @Test
+    fun preferIpv4AddressSkipsLinkLocalIpv6AndOrderedPairHostsPrioritizesWifiIpv4() {
+        val linkLocal = Inet6Address.getByAddress(
+            null,
+            InetAddress.getByName("fe80::1a2b:3c4d:5e6f:7080").address,
+            1,
+        )
+        val addrs = listOf(
+            linkLocal,
+            InetAddress.getByName("127.0.0.1"),
+            InetAddress.getByName("192.168.1.42"),
+        )
+        assertEquals("192.168.1.42", AdbPorts.preferIpv4Address(addrs))
+        assertEquals(listOf("192.168.1.42", "127.0.0.1"), AdbPairClient.orderedPairHosts("192.168.1.42"))
+        assertEquals(listOf("127.0.0.1"), AdbPairClient.orderedPairHosts("127.0.0.1"))
+        assertEquals(listOf("127.0.0.1"), AdbPairClient.orderedPairHosts(""))
     }
 }

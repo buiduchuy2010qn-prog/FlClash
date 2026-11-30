@@ -508,6 +508,56 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
+            "setTetherStrictKillSwitch" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    ShizukuTetherManager.setStrictKillSwitch(GlobalState.application, enabled)
+                    ShizukuTetherManager.getStatus(GlobalState.application)
+                }
+            }
+
+            "prepareHotspotForVpnRestart" -> {
+                ShizukuTetherManager.prepareForVpnRestart()
+                result.success(true)
+            }
+
+            "setHotspotClientLimit" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val mac = call.argument<String>("mac").orEmpty()
+                    val timeLimitMinutes = call.argument<Number>("timeLimitMinutes")?.toInt() ?: 0
+                    val dataLimitMb = call.argument<Number>("dataLimitMb")?.toInt() ?: 0
+                    val nickname = call.argument<String>("nickname")
+                    ShizukuTetherManager.setClientLimit(
+                        GlobalState.application,
+                        mac = mac,
+                        timeLimitMinutes = timeLimitMinutes,
+                        dataLimitMb = dataLimitMb,
+                        nickname = nickname,
+                    )
+                }
+            }
+
+            "setHotspotClientBlocked" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val mac = call.argument<String>("mac").orEmpty()
+                    val blocked = call.argument<Boolean>("blocked") ?: false
+                    val resetTodayQuota = call.argument<Boolean>("resetTodayQuota") ?: false
+                    ShizukuTetherManager.setClientBlocked(
+                        GlobalState.application,
+                        mac = mac,
+                        blocked = blocked,
+                        resetTodayQuota = resetTodayQuota,
+                    )
+                }
+            }
+
+            "clearHotspotClientHistory" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val dayKey = call.argument<String>("dayKey")
+                    ShizukuTetherManager.clearClientHistory(GlobalState.application, dayKey)
+                }
+            }
+
             "startAdbPairNotification" -> reply(result) {
                 val granted = if (AdbPairingService.hasNotificationPermission(GlobalState.application)) {
                     true

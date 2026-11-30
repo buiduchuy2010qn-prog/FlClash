@@ -1,6 +1,8 @@
 import 'package:fl_clash/features/smart_hub/carrier_plan_sheet.dart';
+import 'package:fl_clash/features/smart_hub/hotspot_client_sheet.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
@@ -83,6 +85,77 @@ void main() {
 
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pump();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'HotspotClientLimitSheet and HotspotClientHistorySheet honor insets',
+    (tester) async {
+      const sampleClient = TetherConnectedClient(
+        ip: '192.168.43.15',
+        mac: 'aa:bb:cc:dd:ee:01',
+        hostname: 'iPhone-Test',
+        onlineSeconds: 930,
+        rxBytes: 120 * 1024 * 1024,
+        txBytes: 30 * 1024 * 1024,
+        timeLimitMinutes: 60,
+        dataLimitMb: 500,
+      );
+      await _pumpSheet(
+        tester,
+        child: HotspotClientLimitSheet(
+          client: sampleClient,
+          clientBlockingSupported: true,
+          onStatusUpdated: (_) {},
+        ),
+      );
+      final limitList = find.byType(ListView);
+      expect(limitList, findsOneWidget);
+      final limitView = tester.widget<ListView>(limitList);
+      final limitPadding = (limitView.padding as EdgeInsetsGeometry).resolve(
+        TextDirection.ltr,
+      );
+      final limitContext = tester.element(limitList);
+      expect(limitPadding.top, limitContext.sectionsTopPadding);
+      expect(limitPadding.bottom, 20 + limitContext.bottomInset);
+      expect(find.text('iPhone-Test'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      const sampleStatus = ShizukuTetherStatus(
+        state: ShizukuState.ready,
+        active: false,
+        wifiHotspotActive: false,
+        autoShareOnVpn: false,
+        includeUsb: false,
+        lastError: '',
+        dailyClientHistory: [
+          TetherDailyHistoryDay(
+            dayKey: '2026-11-30',
+            deviceCount: 1,
+            totalBytes: 150 * 1024 * 1024,
+            totalOnlineSeconds: 930,
+            devices: [sampleClient],
+          ),
+        ],
+      );
+      await _pumpSheet(
+        tester,
+        child: HotspotClientHistorySheet(
+          initialStatus: sampleStatus,
+          onStatusUpdated: (_) {},
+        ),
+      );
+      final historyList = find.byType(ListView);
+      expect(historyList, findsOneWidget);
+      final historyView = tester.widget<ListView>(historyList);
+      final historyPadding = (historyView.padding as EdgeInsetsGeometry)
+          .resolve(TextDirection.ltr);
+      final historyContext = tester.element(historyList);
+      expect(historyPadding.top, historyContext.sectionsTopPadding);
+      expect(historyPadding.bottom, 20 + historyContext.bottomInset);
+      expect(formatHotspotDuration(930), '15p');
+      expect(formatHotspotBytes(150 * 1024 * 1024), '150 MB');
       expect(tester.takeException(), isNull);
     },
   );

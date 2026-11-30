@@ -5306,4 +5306,118 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get carrierDoctorClockUnknown => '暂未在 4G 响应中读取到服务器时间';
+
+  @override
+  String get tetherStrictKillSwitch => 'VPN 断开时自动关闭热点';
+
+  @override
+  String get tetherStrictKillSwitchDesc =>
+      '关闭此项可在 VPN 断开时保留热点并阻断原始 4G 流量，VPN 恢复后自动重连';
+
+  @override
+  String get tetherClientControlTitle => '设备流量与限额';
+
+  @override
+  String get tetherClientNicknameLabel => '设备备注名';
+
+  @override
+  String get tetherClientNicknameHint => '例如：朋友的手机';
+
+  @override
+  String get tetherClientUsageToday => '今日已用流量';
+
+  @override
+  String get tetherClientOnlineTime => '今日在线时长';
+
+  @override
+  String get tetherClientTimeLimit => '每日时长限制（分钟）';
+
+  @override
+  String get tetherClientTimeLimitHint => '0 = 不限制';
+
+  @override
+  String get tetherClientDataLimit => '每日流量限制（MB）';
+
+  @override
+  String get tetherClientDataLimitHint => '0 = 不限制';
+
+  @override
+  String get tetherClientUnlimited => '不限制';
+
+  @override
+  String tetherClientMinutesShort(int minutes) {
+    return '$minutes分钟';
+  }
+
+  @override
+  String get tetherClientBlockToggle => '拉黑此设备';
+
+  @override
+  String get tetherClientBlockDesc => '断开并将该 MAC 地址拉入热点黑名单';
+
+  @override
+  String get tetherClientUnblockAndReset => '解除拉黑并重置今日用量';
+
+  @override
+  String get tetherClientBlockedBadge => '已拉黑';
+
+  @override
+  String get tetherClientReasonTime => '已达今日时长上限';
+
+  @override
+  String get tetherClientReasonData => '已达今日流量上限';
+
+  @override
+  String get tetherClientReasonManual => '已手动拉黑';
+
+  @override
+  String get tetherClientSaveLimits => '保存设备限额';
+
+  @override
+  String get tetherClientSavedTip => '已更新热点设备限额';
+
+  @override
+  String get tetherClientLimitNotice =>
+      '限额断开与拉黑支持 Android 11+ 或 Root。单设备流量优先读取热点接口统计，否则按共享隧道总流量计算。';
+
+  @override
+  String tetherClientBlockedSection(int count) {
+    return '已拦截设备 ($count)';
+  }
+
+  @override
+  String get tetherClientHistorySection => '每日连接历史';
+
+  @override
+  String get tetherClientHistoryTitle => '热点设备连接历史';
+
+  @override
+  String get tetherClientHistoryEmpty => '暂无设备连接记录';
+
+  @override
+  String tetherClientHistoryViewAll(int days) {
+    return '查看按日连接历史（$days 天）';
+  }
+
+  @override
+  String get tetherClientHistoryClear => '清空历史';
+
+  @override
+  String get tetherClientHistoryCleared => '已清空热点连接历史';
+
+  @override
+  String get tetherClientTodayLabel => '今天';
+
+  @override
+  String get tetherClientYesterdayLabel => '昨天';
+
+  @override
+  String tetherClientDaySummary(String label, int devices, String data) {
+    return '$label · $devices 台 · $data';
+  }
+
+  @override
+  String tetherClientSessionsCount(int count) {
+    return '$count 次连接';
+  }
 }

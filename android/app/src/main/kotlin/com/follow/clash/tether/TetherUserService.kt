@@ -89,6 +89,8 @@ class TetherUserService() : ITetherService.Stub() {
     private var tetheringEventCallback: Any? = null
     private val liveTetheredIfaces = AtomicReference<Set<String>>(emptySet())
     private val callbackClients = AtomicReference<List<Triple<String, String, String>>>(emptyList())
+    @Volatile
+    private var blockedClientMacs: Set<String> = emptySet()
     private var lastErrorMessage: String = ""
 
     constructor(context: Context) : this() {
@@ -258,6 +260,147 @@ class TetherUserService() : ITetherService.Stub() {
         val neighborList = parseNeighborClients(ipNeigh, procArp, leases)
         val merged = mergeConnectedClients(cbList, neighborList)
         return encodeClientsJson(merged)
+    }
+
+    override fun getClientTrafficStatsJson(): String {
+        val iface = synchronized(lock) { testInterfaceName }
+        val (tunUp, tunDown) = if (!iface.isNullOrBlank()) {
+            parseProcNetDevBytes(readTextFileSafe("/proc/net/dev"), iface)
+        } else {
+            0L to 0L
+        }
+        val mergedPerMac = linkedMapOf<String, Pair<Long, Long>>()
+        for (apIface in resolveDownstreamWifiApIfaces()) {
+            val dump = readCommandOutput(listOf("sh", "-c", "iw dev '$apIface' station dump 2>/dev/null"))
+            for ((mac, stats) in parseIwStationDump(dump)) {
+                val prev = mergedPerMac[mac]
+                mergedPerMac[mac] = if (prev == null) {
+                    stats
+                } else {
+                    (prev.first + stats.first) to (prev.second + stats.second)
+                }
+            }
+        }
+        val sb = StringBuilder()
+        sb.append("{\"tunUpBytes\":").append(tunUp)
+        sb.append(",\"tunDownBytes\":").append(tunDown)
+        sb.append(",\"perMac\":{")
+        var first = true
+        for ((mac, stats) in mergedPerMac) {
+            if (!first) sb.append(',')
+            first = false
+            sb.append('"').append(escapeJson(mac)).append("\":{\"up\":")
+            sb.append(stats.first)
+            sb.append(",\"down\":").append(stats.second).append('}')
+        }
+        sb.append("}}")
+        return sb.toString()
+    }
+
+    override fun setBlockedClientMacs(macs: Array<String>?): Boolean {
+        val normalized = linkedSetOf<String>()
+        if (macs != null) {
+            for (raw in macs) {
+                normalizeMac(raw)?.let { normalized.add(it) }
+            }
+        }
+        blockedClientMacs = normalized
+        val softApOk = runCatching { applySoftApBlockedClients(normalized) }.getOrDefault(false)
+        val iptablesOk = if (Process.myUid() == 0) {
+            applyIptablesBlockedClients(normalized)
+        } else {
+            false
+        }
+        return softApOk || iptablesOk
+    }
+
+    override fun getBlockedClientMacsJson(): String {
+        val sb = StringBuilder("[")
+        blockedClientMacs.forEachIndexed { idx, mac ->
+            if (idx > 0) sb.append(',')
+            sb.append('"').append(escapeJson(mac)).append('"')
+        }
+        sb.append(']')
+        return sb.toString()
+    }
+
+    override fun isClientBlockingSupported(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || Process.myUid() == 0
+
+    private fun resolveDownstreamWifiApIfaces(): List<String> {
+        val names = linkedSetOf<String>()
+        for (iface in liveTetheredIfaces.get()) {
+            if (isWifiApInterfaceName(iface)) names.add(iface)
+        }
+        runCatching {
+            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
+            while (ifaces.hasMoreElements()) {
+                val ni = ifaces.nextElement()
+                val name = ni.name?.trim().orEmpty()
+                if (ni.isUp && isWifiApInterfaceName(name)) {
+                    names.add(name)
+                }
+            }
+        }
+        return names.toList()
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun applySoftApBlockedClients(macs: Set<String>): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val context = resolveShellContext()
+        val macClass = Class.forName("android.net.MacAddress")
+        val fromString = macClass.getMethod("fromString", String::class.java)
+        val macObjects = macs.mapNotNull { mac ->
+            runCatching { fromString.invoke(null, mac) }.getOrNull()
+        }
+        val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+        val managers = listOfNotNull(
+            context.getSystemService(Context.WIFI_SERVICE),
+            context.getSystemService("sem_wifi"),
+        )
+        for (mgr in managers) {
+            val getCfg = mgr.javaClass.methods.firstOrNull {
+                (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                    it.parameterTypes.isEmpty()
+            } ?: continue
+            val setCfg = mgr.javaClass.methods.firstOrNull {
+                (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
+                    it.parameterTypes.size == 1
+            } ?: continue
+            val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+            val applied = runCatching {
+                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                builderClass.getMethod("setBlockedClientList", List::class.java)
+                    .invoke(builder, macObjects)
+                val updated = builderClass.getMethod("build").invoke(builder)
+                setCfg.invoke(mgr, updated) as? Boolean ?: true
+            }.getOrDefault(false)
+            if (applied) return true
+        }
+        return false
+    }
+
+    private fun applyIptablesBlockedClients(macs: Set<String>): Boolean {
+        val sb = StringBuilder()
+        sb.append("iptables -N $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
+        sb.append("iptables -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
+        sb.append("iptables -C FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null || iptables -I FORWARD 1 -j $IPTABLES_BLOCK_CHAIN; ")
+        for (mac in macs) {
+            sb.append("iptables -A $IPTABLES_BLOCK_CHAIN -m mac --mac-source '$mac' -j DROP; ")
+        }
+        return runCatching {
+            val proc = ProcessBuilder("sh", "-c", sb.toString())
+                .redirectErrorStream(true)
+                .start()
+            val finished = proc.waitFor(3000L, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                false
+            } else {
+                proc.exitValue() == 0
+            }
+        }.getOrDefault(false)
     }
 
     private fun readCommandOutput(command: List<String>): String {
@@ -1274,12 +1417,23 @@ class TetherUserService() : ITetherService.Stub() {
         activeTetheringTypes.clear()
 
         stopTestNetworkOnlyLocked(keepPreferTest = false, context = context)
+        if (blockedClientMacs.isNotEmpty()) {
+            runCatching { applySoftApBlockedClients(emptySet()) }
+            blockedClientMacs = emptySet()
+        }
+        if (Process.myUid() == 0) {
+            runCatching {
+                ProcessBuilder("sh", "-c", "iptables -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true")
+                    .start()
+                    .waitFor(1000L, TimeUnit.MILLISECONDS)
+            }
+        }
         restoreSoftApIdleTimeout(context)
         releaseShellKeepAwakeLocks()
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 6
+        const val CONTRACT_VERSION = 7
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
@@ -1289,7 +1443,8 @@ class TetherUserService() : ITetherService.Stub() {
         const val TETHERING_WIFI = 0
         const val TETHERING_USB = 1
         const val TETHERING_ETHERNET = 5
-        private const val PARENT_DEATH_GRACE_MS = 10_000L
+        private const val IPTABLES_BLOCK_CHAIN = "FLCLASH_CLIENT_BLOCK"
+        private const val PARENT_DEATH_GRACE_MS = 30_000L
         private const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
         private val SAFE_PACKAGE_REGEX = Regex("^[a-zA-Z0-9._]+$")
 
@@ -1568,6 +1723,89 @@ class TetherUserService() : ITetherService.Stub() {
                 }
             }
             return byKey.values.toList()
+        }
+
+        private val MAC_REGEX = Regex("^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$")
+        private val STATION_HEADER_REGEX = Regex("Station\\s+([0-9a-fA-F:]{17})")
+        private val STATION_RX_BYTES_REGEX = Regex("rx\\s+bytes:\\s*(\\d+)")
+        private val STATION_TX_BYTES_REGEX = Regex("tx\\s+bytes:\\s*(\\d+)")
+
+        internal fun normalizeMac(raw: String): String? {
+            val trimmed = raw.trim()
+            if (!MAC_REGEX.matches(trimmed)) return null
+            val norm = trimmed.replace('-', ':').lowercase(Locale.ROOT)
+            if (norm == "00:00:00:00:00:00" || norm == "ff:ff:ff:ff:ff:ff") return null
+            return norm
+        }
+
+        internal fun parseProcNetDevBytes(content: String, ifaceName: String): Pair<Long, Long> {
+            val target = ifaceName.trim()
+            if (target.isEmpty() || content.isBlank()) return 0L to 0L
+            for (line in content.lineSequence()) {
+                val colonIdx = line.indexOf(':')
+                if (colonIdx <= 0) continue
+                val name = line.substring(0, colonIdx).trim()
+                if (!name.equals(target, ignoreCase = true)) continue
+                val stats = line.substring(colonIdx + 1).trim().split(WHITESPACE_REGEX)
+                if (stats.size >= 9) {
+                    val rx = stats[0].toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                    val tx = stats[8].toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                    return rx to tx
+                }
+            }
+            return 0L to 0L
+        }
+
+        internal fun parseIwStationDump(output: String): Map<String, Pair<Long, Long>> {
+            if (output.isBlank()) return emptyMap()
+            val out = linkedMapOf<String, Pair<Long, Long>>()
+            var currentMac: String? = null
+            var curUp = 0L
+            var curDown = 0L
+
+            fun flushCurrent() {
+                val mac = currentMac ?: return
+                val prev = out[mac]
+                out[mac] = if (prev == null) {
+                    curUp to curDown
+                } else {
+                    (prev.first + curUp) to (prev.second + curDown)
+                }
+            }
+
+            for (rawLine in output.lineSequence()) {
+                val line = rawLine.trim()
+                if (line.startsWith("Station ")) {
+                    flushCurrent()
+                    val match = STATION_HEADER_REGEX.find(line)
+                    currentMac = match?.groupValues?.getOrNull(1)?.let { normalizeMac(it) }
+                    curUp = 0L
+                    curDown = 0L
+                    continue
+                }
+                if (currentMac == null) continue
+                STATION_RX_BYTES_REGEX.find(line)?.let { m ->
+                    curUp = m.groupValues[1].toLongOrNull()?.coerceAtLeast(0L) ?: curUp
+                }
+                STATION_TX_BYTES_REGEX.find(line)?.let { m ->
+                    curDown = m.groupValues[1].toLongOrNull()?.coerceAtLeast(0L) ?: curDown
+                }
+            }
+            flushCurrent()
+            return out
+        }
+
+        private fun isWifiApInterfaceName(name: String): Boolean {
+            val lower = name.trim().lowercase(Locale.ROOT)
+            if (lower.isEmpty() ||
+                lower.startsWith("rndis") ||
+                lower.startsWith("ncm") ||
+                lower.startsWith("usb") ||
+                lower == "eth1"
+            ) {
+                return false
+            }
+            return isDownstreamHotspotInterfaceName(lower)
         }
 
         private fun escapeJson(value: String): String {

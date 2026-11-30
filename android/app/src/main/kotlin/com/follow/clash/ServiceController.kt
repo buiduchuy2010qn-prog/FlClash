@@ -137,6 +137,10 @@ object ServiceController {
         if (!options.enable) {
             ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
             RootHotspotManager.disableIfActive()
+        } else if (ShizukuTetherManager.isSessionActiveFlag(GlobalState.application)) {
+            GlobalState.launch(Dispatchers.IO) {
+                ShizukuTetherManager.resumeOrHealAfterVpnStart(GlobalState.application)
+            }
         } else if (
             (ShizukuTetherManager.isAutoShareOnVpn(GlobalState.application) ||
                 ShizukuTetherManager.shouldRestoreSession(GlobalState.application)) &&
@@ -150,7 +154,11 @@ object ServiceController {
     }
 
     suspend fun stop() = lock.withLock {
-        ShizukuTetherManager.stop(GlobalState.application)
+        if (ShizukuTetherManager.isInVpnRestartGrace()) {
+            ShizukuTetherManager.stopForVpnRestart(GlobalState.application)
+        } else {
+            ShizukuTetherManager.stop(GlobalState.application)
+        }
         RootHotspotManager.disableIfActive()
         tearDownServices()
         release()
@@ -192,7 +200,7 @@ object ServiceController {
                 true
             }
             if (wasCurrent) {
-                ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
+                ShizukuTetherManager.onVpnDisconnected(GlobalState.application)
                 RootHotspotManager.disableIfActive()
                 ServiceState.handleServiceLost(token)
             }

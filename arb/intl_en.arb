@@ -2132,5 +2132,80 @@
       }
     }
   },
-  "carrierDoctorClockUnknown": "Could not read HTTP Date header on 4G yet"
+  "carrierDoctorClockUnknown": "Could not read HTTP Date header on 4G yet",
+  "tetherStrictKillSwitch": "Auto-stop hotspot if VPN drops",
+  "tetherStrictKillSwitchDesc": "Off keeps Wi-Fi hotspot on and freezes raw 4G traffic until VPN reconnects",
+  "tetherClientControlTitle": "Device Usage & Limits",
+  "tetherClientNicknameLabel": "Device Nickname",
+  "tetherClientNicknameHint": "e.g. Mom's Phone",
+  "tetherClientUsageToday": "Today's Data",
+  "tetherClientOnlineTime": "Online Time Today",
+  "tetherClientTimeLimit": "Daily Time Limit (minutes)",
+  "tetherClientTimeLimitHint": "0 = unlimited",
+  "tetherClientDataLimit": "Daily Data Limit (MB)",
+  "tetherClientDataLimitHint": "0 = unlimited",
+  "tetherClientUnlimited": "Unlimited",
+  "tetherClientMinutesShort": "{minutes}m",
+  "@tetherClientMinutesShort": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherClientBlockToggle": "Block this device",
+  "tetherClientBlockDesc": "Disconnect and block this MAC address from Wi-Fi hotspot",
+  "tetherClientUnblockAndReset": "Unblock & Reset Today's Usage",
+  "tetherClientBlockedBadge": "Blocked",
+  "tetherClientReasonTime": "Daily time limit reached",
+  "tetherClientReasonData": "Daily data limit reached",
+  "tetherClientReasonManual": "Manually blocked",
+  "tetherClientSaveLimits": "Save Device Limits",
+  "tetherClientSavedTip": "Updated hotspot limits for device",
+  "tetherClientLimitNotice": "Time limits disconnect clients on Android 11+ or Root. Per-device data uses Wi-Fi AP counters when available, or hotspot tunnel totals.",
+  "tetherClientBlockedSection": "Blocked Devices ({count})",
+  "@tetherClientBlockedSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherClientHistorySection": "Daily Hotspot History",
+  "tetherClientHistoryTitle": "Hotspot Client History",
+  "tetherClientHistoryEmpty": "No client connections recorded yet",
+  "tetherClientHistoryViewAll": "View Full Daily History ({days} days)",
+  "@tetherClientHistoryViewAll": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherClientHistoryClear": "Clear History",
+  "tetherClientHistoryCleared": "Hotspot connection history cleared",
+  "tetherClientTodayLabel": "Today",
+  "tetherClientYesterdayLabel": "Yesterday",
+  "tetherClientDaySummary": "{label} · {devices} devices · {data}",
+  "@tetherClientDaySummary": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "devices": {
+        "type": "int"
+      },
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherClientSessionsCount": "{count} session(s)",
+  "@tetherClientSessionsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

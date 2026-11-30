@@ -68,10 +68,14 @@
     <string name="tether_err_fd_failed">Failed to attach hotspot tunnel interface.</string>
     <string name="tether_err_core_rejected">VPN core could not attach hotspot tunnel.</string>
     <string name="tether_err_watchdog_stopped">Hotspot was stopped automatically to prevent cellular IP leak.</string>
+    <string name="tether_err_tunnel_lost">Hotspot tunnel lost connection to VPN core.</string>
     <string name="tether_notif_hotspot_title">FlClash VPN Hotspot</string>
     <string name="tether_notif_hotspot_failed">Could not start VPN hotspot.</string>
     <string name="tether_killswitch_title">Hotspot Stopped — IP Protected</string>
     <string name="tether_killswitch_body">Wi-Fi hotspot was stopped automatically because the VPN tunnel closed, preventing direct cellular leak.</string>
+    <string name="tether_quota_blocked_title">Hotspot Device Limit Reached</string>
+    <string name="tether_quota_blocked_time_body">%1$s reached its %2$d-minute daily limit and was blocked.</string>
+    <string name="tether_quota_blocked_data_body">%1$s reached its %2$d MB daily limit and was blocked.</string>
     <string name="tether_err_xiaomi_security">On Xiaomi/HyperOS, enable "USB debugging (Security settings)" in Developer Options and try again.</string>
     <string name="tether_err_oppo_vivo_perm">On OPPO/Realme/Vivo, enable "Disable permission monitoring" at the bottom of Developer Options and try again.</string>
     <string name="hotspot_action_start">Hotspot</string>

@@ -9829,6 +9829,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read HTTP Date header on 4G yet'**
   String get carrierDoctorClockUnknown;
+
+  /// No description provided for @tetherStrictKillSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-stop hotspot if VPN drops'**
+  String get tetherStrictKillSwitch;
+
+  /// No description provided for @tetherStrictKillSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Off keeps Wi-Fi hotspot on and freezes raw 4G traffic until VPN reconnects'**
+  String get tetherStrictKillSwitchDesc;
+
+  /// No description provided for @tetherClientControlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Usage & Limits'**
+  String get tetherClientControlTitle;
+
+  /// No description provided for @tetherClientNicknameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Nickname'**
+  String get tetherClientNicknameLabel;
+
+  /// No description provided for @tetherClientNicknameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Mom\'s Phone'**
+  String get tetherClientNicknameHint;
+
+  /// No description provided for @tetherClientUsageToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Data'**
+  String get tetherClientUsageToday;
+
+  /// No description provided for @tetherClientOnlineTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Online Time Today'**
+  String get tetherClientOnlineTime;
+
+  /// No description provided for @tetherClientTimeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Time Limit (minutes)'**
+  String get tetherClientTimeLimit;
+
+  /// No description provided for @tetherClientTimeLimitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'0 = unlimited'**
+  String get tetherClientTimeLimitHint;
+
+  /// No description provided for @tetherClientDataLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Data Limit (MB)'**
+  String get tetherClientDataLimit;
+
+  /// No description provided for @tetherClientDataLimitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'0 = unlimited'**
+  String get tetherClientDataLimitHint;
+
+  /// No description provided for @tetherClientUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get tetherClientUnlimited;
+
+  /// No description provided for @tetherClientMinutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String tetherClientMinutesShort(int minutes);
+
+  /// No description provided for @tetherClientBlockToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Block this device'**
+  String get tetherClientBlockToggle;
+
+  /// No description provided for @tetherClientBlockDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect and block this MAC address from Wi-Fi hotspot'**
+  String get tetherClientBlockDesc;
+
+  /// No description provided for @tetherClientUnblockAndReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock & Reset Today\'s Usage'**
+  String get tetherClientUnblockAndReset;
+
+  /// No description provided for @tetherClientBlockedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get tetherClientBlockedBadge;
+
+  /// No description provided for @tetherClientReasonTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily time limit reached'**
+  String get tetherClientReasonTime;
+
+  /// No description provided for @tetherClientReasonData.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily data limit reached'**
+  String get tetherClientReasonData;
+
+  /// No description provided for @tetherClientReasonManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manually blocked'**
+  String get tetherClientReasonManual;
+
+  /// No description provided for @tetherClientSaveLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Device Limits'**
+  String get tetherClientSaveLimits;
+
+  /// No description provided for @tetherClientSavedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated hotspot limits for device'**
+  String get tetherClientSavedTip;
+
+  /// No description provided for @tetherClientLimitNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Time limits disconnect clients on Android 11+ or Root. Per-device data uses Wi-Fi AP counters when available, or hotspot tunnel totals.'**
+  String get tetherClientLimitNotice;
+
+  /// No description provided for @tetherClientBlockedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked Devices ({count})'**
+  String tetherClientBlockedSection(int count);
+
+  /// No description provided for @tetherClientHistorySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Hotspot History'**
+  String get tetherClientHistorySection;
+
+  /// No description provided for @tetherClientHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot Client History'**
+  String get tetherClientHistoryTitle;
+
+  /// No description provided for @tetherClientHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No client connections recorded yet'**
+  String get tetherClientHistoryEmpty;
+
+  /// No description provided for @tetherClientHistoryViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View Full Daily History ({days} days)'**
+  String tetherClientHistoryViewAll(int days);
+
+  /// No description provided for @tetherClientHistoryClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear History'**
+  String get tetherClientHistoryClear;
+
+  /// No description provided for @tetherClientHistoryCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot connection history cleared'**
+  String get tetherClientHistoryCleared;
+
+  /// No description provided for @tetherClientTodayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tetherClientTodayLabel;
+
+  /// No description provided for @tetherClientYesterdayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get tetherClientYesterdayLabel;
+
+  /// No description provided for @tetherClientDaySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} · {devices} devices · {data}'**
+  String tetherClientDaySummary(String label, int devices, String data);
+
+  /// No description provided for @tetherClientSessionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} session(s)'**
+  String tetherClientSessionsCount(int count);
 }
 
 class _AppLocalizationsDelegate

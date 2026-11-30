@@ -5657,4 +5657,119 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get carrierDoctorClockUnknown =>
       'Could not read HTTP Date header on 4G yet';
+
+  @override
+  String get tetherStrictKillSwitch => 'Auto-stop hotspot if VPN drops';
+
+  @override
+  String get tetherStrictKillSwitchDesc =>
+      'Off keeps Wi-Fi hotspot on and freezes raw 4G traffic until VPN reconnects';
+
+  @override
+  String get tetherClientControlTitle => 'Device Usage & Limits';
+
+  @override
+  String get tetherClientNicknameLabel => 'Device Nickname';
+
+  @override
+  String get tetherClientNicknameHint => 'e.g. Mom\'s Phone';
+
+  @override
+  String get tetherClientUsageToday => 'Today\'s Data';
+
+  @override
+  String get tetherClientOnlineTime => 'Online Time Today';
+
+  @override
+  String get tetherClientTimeLimit => 'Daily Time Limit (minutes)';
+
+  @override
+  String get tetherClientTimeLimitHint => '0 = unlimited';
+
+  @override
+  String get tetherClientDataLimit => 'Daily Data Limit (MB)';
+
+  @override
+  String get tetherClientDataLimitHint => '0 = unlimited';
+
+  @override
+  String get tetherClientUnlimited => 'Unlimited';
+
+  @override
+  String tetherClientMinutesShort(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String get tetherClientBlockToggle => 'Block this device';
+
+  @override
+  String get tetherClientBlockDesc =>
+      'Disconnect and block this MAC address from Wi-Fi hotspot';
+
+  @override
+  String get tetherClientUnblockAndReset => 'Unblock & Reset Today\'s Usage';
+
+  @override
+  String get tetherClientBlockedBadge => 'Blocked';
+
+  @override
+  String get tetherClientReasonTime => 'Daily time limit reached';
+
+  @override
+  String get tetherClientReasonData => 'Daily data limit reached';
+
+  @override
+  String get tetherClientReasonManual => 'Manually blocked';
+
+  @override
+  String get tetherClientSaveLimits => 'Save Device Limits';
+
+  @override
+  String get tetherClientSavedTip => 'Updated hotspot limits for device';
+
+  @override
+  String get tetherClientLimitNotice =>
+      'Time limits disconnect clients on Android 11+ or Root. Per-device data uses Wi-Fi AP counters when available, or hotspot tunnel totals.';
+
+  @override
+  String tetherClientBlockedSection(int count) {
+    return 'Blocked Devices ($count)';
+  }
+
+  @override
+  String get tetherClientHistorySection => 'Daily Hotspot History';
+
+  @override
+  String get tetherClientHistoryTitle => 'Hotspot Client History';
+
+  @override
+  String get tetherClientHistoryEmpty => 'No client connections recorded yet';
+
+  @override
+  String tetherClientHistoryViewAll(int days) {
+    return 'View Full Daily History ($days days)';
+  }
+
+  @override
+  String get tetherClientHistoryClear => 'Clear History';
+
+  @override
+  String get tetherClientHistoryCleared => 'Hotspot connection history cleared';
+
+  @override
+  String get tetherClientTodayLabel => 'Today';
+
+  @override
+  String get tetherClientYesterdayLabel => 'Yesterday';
+
+  @override
+  String tetherClientDaySummary(String label, int devices, String data) {
+    return '$label · $devices devices · $data';
+  }
+
+  @override
+  String tetherClientSessionsCount(int count) {
+    return '$count session(s)';
+  }
 }

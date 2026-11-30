@@ -149,19 +149,17 @@ object AdbTetherLauncher {
         }
 
         val tlsWaitMs = if (hasWifiTransport(app)) 5000L else 1200L
-        val tlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = tlsWaitMs)
-        if (tlsPort !in 1..65535) {
-            error(
+        val tlsEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = tlsWaitMs)
+            ?: error(
                 app.localizedString(
                     CommonR.string.adb_err_connect_port_missing,
                     "Wireless Debugging port not found. Enable Wireless Debugging on Wi-Fi once after boot, or open TCP %1\$d.",
                     configuredTcp,
                 ),
             )
-        }
-        val wireless = AdbProtocolClient.connect(
-            host = "127.0.0.1",
-            port = tlsPort,
+        val wireless = connectEndpointWithLoopbackFallback(
+            host = tlsEndpoint.host,
+            port = tlsEndpoint.port,
             privateKey = privateKey,
             certificate = certificate,
             timeoutMs = 6000,
@@ -176,23 +174,48 @@ object AdbTetherLauncher {
             AdbPairClient.setActiveTcpPortThisBoot(app, configuredTcp)
             tryConnect(configuredTcp, privateKey, certificate, attempts = 8)?.let { return it }
         }
-        val refreshedTlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = 3500L)
-        if (refreshedTlsPort !in 1..65535) {
-            error(
+        val refreshedEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = 3500L)
+            ?: error(
                 app.localizedString(
                     CommonR.string.adb_err_tcp_reconnect_failed,
                     "adbd restarted for TCP %1\$d but did not reconnect",
                     configuredTcp,
                 ),
             )
-        }
-        return AdbProtocolClient.connect(
-            host = "127.0.0.1",
-            port = refreshedTlsPort,
+        return connectEndpointWithLoopbackFallback(
+            host = refreshedEndpoint.host,
+            port = refreshedEndpoint.port,
             privateKey = privateKey,
             certificate = certificate,
             timeoutMs = 6000,
         )
+    }
+
+    private fun connectEndpointWithLoopbackFallback(
+        host: String,
+        port: Int,
+        privateKey: PrivateKey,
+        certificate: X509Certificate,
+        timeoutMs: Int,
+    ): AdbProtocolClient {
+        return try {
+            AdbProtocolClient.connect(
+                host = host,
+                port = port,
+                privateKey = privateKey,
+                certificate = certificate,
+                timeoutMs = timeoutMs,
+            )
+        } catch (err: Throwable) {
+            if (host == "127.0.0.1") throw err
+            AdbProtocolClient.connect(
+                host = "127.0.0.1",
+                port = port,
+                privateKey = privateKey,
+                certificate = certificate,
+                timeoutMs = timeoutMs,
+            )
+        }
     }
 
     private fun tryConnect(

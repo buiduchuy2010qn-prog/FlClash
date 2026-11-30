@@ -60,7 +60,7 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(6, TetherUserService.CONTRACT_VERSION)
+        assertEquals(7, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
@@ -210,7 +210,7 @@ class TetherUserServiceTest {
                 svcUp = true,
                 hotspotUp = false,
                 hotspotSeenUp = true,
-                consecutiveApDown = 3,
+                consecutiveApDown = 5,
                 startupPolls = 0,
                 vpnRunning = true,
                 vpnStartingOrRequested = false,
@@ -249,7 +249,22 @@ class TetherUserServiceTest {
             ),
         )
         assertEquals(
-            ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST,
+            ShizukuTetherManager.WatchdogAction.REATTACH_HELPER,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.GRACE_WAIT,
             ShizukuTetherManager.decideWatchdogAction(
                 coreUp = false,
                 svcUp = true,
@@ -261,8 +276,72 @@ class TetherUserServiceTest {
                 vpnStartingOrRequested = false,
                 consecutiveHealFailures = 0,
                 vpnGraceWaits = 0,
+                strictKillSwitch = true,
             ),
         )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 4,
+                strictKillSwitch = true,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.GRACE_WAIT,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 10,
+                strictKillSwitch = false,
+            ),
+        )
+    }
+
+    @Test
+    fun procNetDevAndIwStationDumpAndMacNormalizationParseAccurately() {
+        val procNetDev = """
+            Inter-|   Receive                                                |  Transmit
+             face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+                lo:    1000       5    0    0    0     0          0         0     1000       5    0    0    0     0       0          0
+            testtun0: 1234567     900    0    0    0     0          0         0  9876543    1500    0    0    0     0       0          0
+        """.trimIndent()
+        assertEquals(1234567L to 9876543L, TetherUserService.parseProcNetDevBytes(procNetDev, "testtun0"))
+        assertEquals(0L to 0L, TetherUserService.parseProcNetDevBytes(procNetDev, "missing0"))
+
+        val iwOutput = """
+            Station AA:BB:CC:DD:EE:01 (on swlan0)
+            	inactive time:	120 ms
+            	rx bytes:	45678
+            	tx bytes:	901234
+            Station 11:22:33:44:55:66 (on swlan0)
+            	rx bytes:	100
+            	tx bytes:	200
+        """.trimIndent()
+        val parsed = TetherUserService.parseIwStationDump(iwOutput)
+        assertEquals(2, parsed.size)
+        assertEquals(45678L to 901234L, parsed["aa:bb:cc:dd:ee:01"])
+        assertEquals(100L to 200L, parsed["11:22:33:44:55:66"])
+
+        assertEquals("aa:bb:cc:dd:ee:01", TetherUserService.normalizeMac("AA-BB-CC-DD-EE-01"))
+        assertEquals(null, TetherUserService.normalizeMac("00:00:00:00:00:00"))
+        assertEquals(null, TetherUserService.normalizeMac("ff:ff:ff:ff:ff:ff"))
+        assertEquals(null, TetherUserService.normalizeMac("not-a-mac"))
     }
 
     @Test

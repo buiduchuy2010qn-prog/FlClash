@@ -67,10 +67,14 @@
     <string name="tether_err_fd_failed">Không gắn được giao diện mạng điểm phát.</string>
     <string name="tether_err_core_rejected">Lõi VPN từ chối giao diện mạng điểm phát.</string>
     <string name="tether_err_watchdog_stopped">Đã tự ngắt điểm phát Wi-Fi để tránh lộ IP mạng gốc.</string>
+    <string name="tether_err_tunnel_lost">Cầu mạng điểm phát mất kết nối với lõi VPN.</string>
     <string name="tether_notif_hotspot_title">Phát Wi-Fi VPN</string>
     <string name="tether_notif_hotspot_failed">Không thể bật phát Wi-Fi VPN.</string>
     <string name="tether_killswitch_title">Đã ngắt điểm phát — Bảo vệ IP</string>
     <string name="tether_killswitch_body">VPN vừa ngắt kết nối nên hệ thống đã tự dừng phát Wi-Fi để không lộ mạng 4G gốc.</string>
+    <string name="tether_quota_blocked_title">Đã chặn thiết bị vượt giới hạn phát Wi-Fi</string>
+    <string name="tether_quota_blocked_time_body">%1$s đã dùng hết %2$d phút trong ngày và vừa bị chặn.</string>
+    <string name="tether_quota_blocked_data_body">%1$s đã dùng hết %2$d MB trong ngày và vừa bị chặn.</string>
     <string name="tether_err_xiaomi_security">Máy Xiaomi/HyperOS cần bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" trong Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="tether_err_oppo_vivo_perm">Máy OPPO/Realme/Vivo cần bật "Tắt giám sát quyền" ở cuối Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="hotspot_action_start">Phát Wi-Fi</string>

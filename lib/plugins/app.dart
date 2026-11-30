@@ -552,6 +552,94 @@ class App extends AppIconSource {
     }
   }
 
+  Future<ShizukuTetherStatus> setTetherStrictKillSwitch({
+    required bool enabled,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setTetherStrictKillSwitch',
+        {'enabled': enabled},
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<bool> prepareHotspotForVpnRestart() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'prepareHotspotForVpnRestart',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<ShizukuTetherStatus> setHotspotClientLimit({
+    required String mac,
+    required int timeLimitMinutes,
+    required int dataLimitMb,
+    String? nickname,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel
+          .invokeMapMethod<String, dynamic>('setHotspotClientLimit', {
+            'mac': mac,
+            'timeLimitMinutes': timeLimitMinutes,
+            'dataLimitMb': dataLimitMb,
+            'nickname': ?nickname,
+          });
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<ShizukuTetherStatus> setHotspotClientBlocked({
+    required String mac,
+    required bool blocked,
+    bool resetTodayQuota = false,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setHotspotClientBlocked',
+        {'mac': mac, 'blocked': blocked, 'resetTodayQuota': resetTodayQuota},
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<ShizukuTetherStatus> clearHotspotClientHistory({
+    String? dayKey,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'clearHotspotClientHistory',
+        {'dayKey': ?dayKey},
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
   Future<AdbPairNotificationResult> startAdbPairNotification() async {
     if (!Platform.isAndroid) {
       return const AdbPairNotificationResult(shown: false);
@@ -693,6 +781,18 @@ class TetherConnectedClient {
     required this.ip,
     required this.mac,
     required this.hostname,
+    this.nickname = '',
+    this.onlineSeconds = 0,
+    this.rxBytes = 0,
+    this.txBytes = 0,
+    this.estimatedTraffic = false,
+    this.timeLimitMinutes = 0,
+    this.dataLimitMb = 0,
+    this.blocked = false,
+    this.blockReason = '',
+    this.firstSeenMs = 0,
+    this.lastSeenMs = 0,
+    this.sessionCount = 1,
   });
 
   factory TetherConnectedClient.fromMap(Map<String, dynamic> raw) {
@@ -700,18 +800,85 @@ class TetherConnectedClient {
       ip: raw['ip']?.toString().trim() ?? '',
       mac: raw['mac']?.toString().trim() ?? '',
       hostname: raw['hostname']?.toString().trim() ?? '',
+      nickname: raw['nickname']?.toString().trim() ?? '',
+      onlineSeconds: (raw['onlineSeconds'] as num?)?.toInt() ?? 0,
+      rxBytes: (raw['rxBytes'] as num?)?.toInt() ?? 0,
+      txBytes: (raw['txBytes'] as num?)?.toInt() ?? 0,
+      estimatedTraffic: raw['estimatedTraffic'] == true,
+      timeLimitMinutes: (raw['timeLimitMinutes'] as num?)?.toInt() ?? 0,
+      dataLimitMb: (raw['dataLimitMb'] as num?)?.toInt() ?? 0,
+      blocked: raw['blocked'] == true,
+      blockReason: raw['blockReason']?.toString().trim() ?? '',
+      firstSeenMs: (raw['firstSeenMs'] as num?)?.toInt() ?? 0,
+      lastSeenMs: (raw['lastSeenMs'] as num?)?.toInt() ?? 0,
+      sessionCount: (raw['sessionCount'] as num?)?.toInt() ?? 1,
     );
   }
 
   final String ip;
   final String mac;
   final String hostname;
+  final String nickname;
+  final int onlineSeconds;
+  final int rxBytes;
+  final int txBytes;
+  final bool estimatedTraffic;
+  final int timeLimitMinutes;
+  final int dataLimitMb;
+  final bool blocked;
+  final String blockReason;
+  final int firstSeenMs;
+  final int lastSeenMs;
+  final int sessionCount;
+
+  int get totalBytes => rxBytes + txBytes;
+
+  bool get hasLimits => timeLimitMinutes > 0 || dataLimitMb > 0;
+
+  String get normalizedMac => mac.trim().toLowerCase();
+
+  bool get canControlByMac =>
+      normalizedMac.isNotEmpty && !normalizedMac.startsWith('ip:');
 
   String get displayTitle {
+    if (nickname.isNotEmpty) return nickname;
     if (hostname.isNotEmpty) return hostname;
     if (ip.isNotEmpty) return ip;
     return mac.toUpperCase();
   }
+}
+
+class TetherDailyHistoryDay {
+  const TetherDailyHistoryDay({
+    required this.dayKey,
+    required this.deviceCount,
+    required this.totalBytes,
+    required this.totalOnlineSeconds,
+    this.devices = const [],
+  });
+
+  factory TetherDailyHistoryDay.fromMap(Map<String, dynamic> raw) {
+    final devicesRaw = raw['devices'];
+    final devices = <TetherConnectedClient>[
+      if (devicesRaw is List)
+        for (final entry in devicesRaw)
+          if (entry is Map)
+            TetherConnectedClient.fromMap(Map<String, dynamic>.from(entry)),
+    ];
+    return TetherDailyHistoryDay(
+      dayKey: raw['dayKey']?.toString().trim() ?? '',
+      deviceCount: (raw['deviceCount'] as num?)?.toInt() ?? devices.length,
+      totalBytes: (raw['totalBytes'] as num?)?.toInt() ?? 0,
+      totalOnlineSeconds: (raw['totalOnlineSeconds'] as num?)?.toInt() ?? 0,
+      devices: devices,
+    );
+  }
+
+  final String dayKey;
+  final int deviceCount;
+  final int totalBytes;
+  final int totalOnlineSeconds;
+  final List<TetherConnectedClient> devices;
 }
 
 enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
@@ -739,6 +906,11 @@ class ShizukuTetherStatus {
     this.shizukuVersion,
     this.connectedClients = const [],
     this.connectedClientCount = 0,
+    this.strictKillSwitch = false,
+    this.clientBlockingSupported = true,
+    this.todayHotspotBytes = 0,
+    this.blockedClients = const [],
+    this.dailyClientHistory = const [],
   });
 
   const ShizukuTetherStatus.unsupported()
@@ -762,7 +934,12 @@ class ShizukuTetherStatus {
       batteryUnrestricted = true,
       shizukuVersion = null,
       connectedClients = const [],
-      connectedClientCount = 0;
+      connectedClientCount = 0,
+      strictKillSwitch = false,
+      clientBlockingSupported = true,
+      todayHotspotBytes = 0,
+      blockedClients = const [],
+      dailyClientHistory = const [];
 
   factory ShizukuTetherStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const ShizukuTetherStatus.unsupported();
@@ -779,6 +956,20 @@ class ShizukuTetherStatus {
         for (final entry in clientsRaw)
           if (entry is Map)
             TetherConnectedClient.fromMap(Map<String, dynamic>.from(entry)),
+    ];
+    final blockedRaw = raw['blockedClients'];
+    final blocked = <TetherConnectedClient>[
+      if (blockedRaw is List)
+        for (final entry in blockedRaw)
+          if (entry is Map)
+            TetherConnectedClient.fromMap(Map<String, dynamic>.from(entry)),
+    ];
+    final historyRaw = raw['dailyClientHistory'];
+    final history = <TetherDailyHistoryDay>[
+      if (historyRaw is List)
+        for (final entry in historyRaw)
+          if (entry is Map)
+            TetherDailyHistoryDay.fromMap(Map<String, dynamic>.from(entry)),
     ];
     return ShizukuTetherStatus(
       state: state,
@@ -803,6 +994,11 @@ class ShizukuTetherStatus {
       connectedClients: clients,
       connectedClientCount:
           (raw['connectedClientCount'] as num?)?.toInt() ?? clients.length,
+      strictKillSwitch: raw['strictKillSwitch'] == true,
+      clientBlockingSupported: raw['clientBlockingSupported'] != false,
+      todayHotspotBytes: (raw['todayHotspotBytes'] as num?)?.toInt() ?? 0,
+      blockedClients: blocked,
+      dailyClientHistory: history,
     );
   }
 
@@ -827,6 +1023,11 @@ class ShizukuTetherStatus {
   final int? shizukuVersion;
   final List<TetherConnectedClient> connectedClients;
   final int connectedClientCount;
+  final bool strictKillSwitch;
+  final bool clientBlockingSupported;
+  final int todayHotspotBytes;
+  final List<TetherConnectedClient> blockedClients;
+  final List<TetherDailyHistoryDay> dailyClientHistory;
 }
 
 class OemCompatStatus {

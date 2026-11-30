@@ -6,10 +6,12 @@ import android.content.Intent
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.ssl.SSLSockets
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
+import com.follow.clash.service.VpnService
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -35,7 +37,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -58,6 +62,7 @@ data class AdbPairResult(
     val message: String,
     val host: String? = null,
     val port: Int? = null,
+    val rejected: Boolean = false,
 )
 
 object AdbPairClient {
@@ -170,26 +175,83 @@ object AdbPairClient {
         return false
     }
 
+    internal fun orderedPairHosts(discoveredHost: String): List<String> {
+        val clean = discoveredHost.substringBefore('%').trim()
+        if (clean.isEmpty() || clean == "127.0.0.1" || clean == "::1") {
+            return listOf("127.0.0.1")
+        }
+        return listOf(clean, "127.0.0.1")
+    }
+
+    fun pickReachablePairHost(discoveredHost: String, port: Int): String {
+        val candidates = orderedPairHosts(discoveredHost)
+        for (candidate in candidates) {
+            if (AdbPorts.isEndpointListening(candidate, port, 300)) {
+                return candidate
+            }
+        }
+        return candidates.first()
+    }
+
     @Suppress("DEPRECATION")
+    @SuppressLint("WifiManagerPotentialLeak")
     fun discoverPairingService(
         context: Context,
-        timeoutMs: Long = 4500L,
+        timeoutMs: Long = 5000L,
     ): DiscoveredAdbService? {
         val cached = latestDiscoveredPairingPort
-        if (cached in 1..65535 && AdbPorts.isPortListening(cached)) {
-            return DiscoveredAdbService("127.0.0.1", cached, "cached")
+        val cachedHost = latestDiscoveredPairingHost
+        if (cached in 1..65535) {
+            val host = orderedPairHosts(cachedHost).firstOrNull {
+                AdbPorts.isEndpointListening(it, cached, 250)
+            }
+            if (host != null) {
+                return DiscoveredAdbService(host, cached, "cached")
+            }
         }
-        val nsd = context.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return null
+        val appCtx = context.applicationContext
+        val wm = appCtx.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val multicastLock = runCatching {
+            wm?.createMulticastLock("flclash:adb_pair_discover")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.getOrNull()
+
+        val nsd = appCtx.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: run {
+            runCatching {
+                if (multicastLock?.isHeld == true) multicastLock.release()
+            }
+            return null
+        }
         val latch = CountDownLatch(1)
-        var discovered: DiscoveredAdbService? = null
+        val discovered = AtomicReference<DiscoveredAdbService?>(null)
         val queue = ArrayDeque<NsdServiceInfo>()
         val queueLock = Any()
+        val nsdExecutor = Executors.newSingleThreadExecutor()
+        val activeCallbacks = mutableListOf<Any>()
         var resolving = false
+        var stopped = false
+
+        fun recordDiscovered(hostAddr: String, port: Int, serviceName: String) {
+            if (port !in 1..65535) return
+            val cleanHost = hostAddr.substringBefore('%').trim().ifEmpty { "127.0.0.1" }
+            setDiscoveredPairingEndpoint(cleanHost, port)
+            discovered.compareAndSet(
+                null,
+                DiscoveredAdbService(
+                    host = cleanHost,
+                    port = port,
+                    serviceName = serviceName,
+                ),
+            )
+            latch.countDown()
+        }
 
         fun resolveNext() {
             val next: NsdServiceInfo
             synchronized(queueLock) {
-                if (resolving || queue.isEmpty() || latch.count == 0L) return
+                if (stopped || resolving || queue.isEmpty() || latch.count == 0L) return
                 next = queue.poll() ?: return
                 resolving = true
             }
@@ -203,16 +265,8 @@ object AdbPairClient {
                         }
 
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
-                            val hostAddr = resolved.host?.hostAddress ?: "127.0.0.1"
-                            if (resolved.port in 1..65535) {
-                                latestDiscoveredPairingPort = resolved.port
-                                discovered = DiscoveredAdbService(
-                                    host = hostAddr,
-                                    port = resolved.port,
-                                    serviceName = resolved.serviceName.orEmpty(),
-                                )
-                                latch.countDown()
-                            }
+                            val hostAddr = resolved.host?.let { AdbPorts.preferIpv4Address(listOf(it)) } ?: "127.0.0.1"
+                            recordDiscovered(hostAddr, resolved.port, resolved.serviceName.orEmpty())
                             synchronized(queueLock) { resolving = false }
                             resolveNext()
                         }
@@ -233,6 +287,25 @@ object AdbPairClient {
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (stopped || latch.count == 0L) return
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val cb = object : NsdManager.ServiceInfoCallback {
+                        override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) = Unit
+                        override fun onServiceInfoCallbackUnregistered() = Unit
+                        override fun onServiceLost() = Unit
+
+                        override fun onServiceUpdated(updated: NsdServiceInfo) {
+                            val hostAddr = AdbPorts.preferIpv4Address(updated.hostAddresses) ?: "127.0.0.1"
+                            recordDiscovered(hostAddr, updated.port, updated.serviceName.orEmpty())
+                        }
+                    }
+                    synchronized(queueLock) {
+                        if (stopped) return
+                        activeCallbacks.add(cb)
+                    }
+                    runCatching { nsd.registerServiceInfoCallback(serviceInfo, nsdExecutor, cb) }
+                    return
+                }
                 synchronized(queueLock) { queue.add(serviceInfo) }
                 resolveNext()
             }
@@ -241,11 +314,28 @@ object AdbPairClient {
         return try {
             nsd.discoverServices(NSD_PAIRING_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
             latch.await(timeoutMs, TimeUnit.MILLISECONDS)
-            discovered
+            discovered.get()
         } catch (_: Throwable) {
             null
         } finally {
+            stopped = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val toUnreg = synchronized(queueLock) {
+                    activeCallbacks.toList().also { activeCallbacks.clear() }
+                }
+                for (cb in toUnreg) {
+                    runCatching {
+                        nsd.unregisterServiceInfoCallback(cb as NsdManager.ServiceInfoCallback)
+                    }
+                }
+            }
             runCatching { nsd.stopServiceDiscovery(discoveryListener) }
+            nsdExecutor.shutdownNow()
+            runCatching {
+                if (multicastLock?.isHeld == true) {
+                    multicastLock.release()
+                }
+            }
         }
     }
 
@@ -258,9 +348,15 @@ object AdbPairClient {
             )
         }
         val cachedPort = latestDiscoveredPairingPort
-        if (cachedPort in 1..65535 && AdbPorts.isPortListening(cachedPort)) {
-            val localAttempt = pair(context, "127.0.0.1", cachedPort, cleanCode)
-            if (localAttempt.ok) return localAttempt
+        val cachedHost = latestDiscoveredPairingHost
+        if (cachedPort in 1..65535) {
+            val reachableCachedHost = orderedPairHosts(cachedHost).firstOrNull {
+                AdbPorts.isEndpointListening(it, cachedPort, 250)
+            }
+            if (reachableCachedHost != null) {
+                val cachedAttempt = pair(context, reachableCachedHost, cachedPort, cleanCode)
+                if (cachedAttempt.ok || cachedAttempt.rejected) return cachedAttempt
+            }
         }
         val service = discoverPairingService(context)
             ?: return AdbPairResult(
@@ -270,11 +366,14 @@ object AdbPairClient {
                     "Pairing port not detected yet. Open Pair device with pairing code first.",
                 ),
             )
-        val loopbackResult = pair(context, "127.0.0.1", service.port, cleanCode)
-        if (loopbackResult.ok || service.host == "127.0.0.1") {
-            return loopbackResult
+        val primaryHost = pickReachablePairHost(service.host, service.port)
+        val primaryResult = pair(context, primaryHost, service.port, cleanCode)
+        if (primaryResult.ok || primaryResult.rejected) {
+            return primaryResult
         }
-        return pair(context, service.host, service.port, cleanCode)
+        val altHost = orderedPairHosts(service.host).firstOrNull { it != primaryHost }
+            ?: return primaryResult
+        return pair(context, altHost, service.port, cleanCode)
     }
 
     fun pair(
@@ -316,7 +415,10 @@ object AdbPairClient {
             )
         val rawSocket = Socket()
         return try {
-            rawSocket.connect(InetSocketAddress(host.trim(), port), 3500)
+            rawSocket.tcpNoDelay = true
+            runCatching { rawSocket.bind(null) }
+            VpnService.protectSocket(rawSocket)
+            rawSocket.connect(InetSocketAddress(host.trim(), port), 4500)
             rawSocket.soTimeout = 8000
 
             val sslContext = buildTlsContext(identity.first, identity.second)
@@ -403,6 +505,7 @@ object AdbPairClient {
                         CommonR.string.adb_err_pair_rejected,
                         "Device returned invalid PeerInfo confirmation",
                     ),
+                    rejected = true,
                 )
             }
 
@@ -426,6 +529,7 @@ object AdbPairClient {
                     CommonR.string.adb_err_pair_rejected,
                     "Wrong 6-digit pairing code or expired session",
                 ),
+                rejected = true,
             )
         } catch (err: Throwable) {
             AdbPairResult(ok = false, message = err.message ?: err::class.java.simpleName)

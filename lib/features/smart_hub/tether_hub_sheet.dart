@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/features/smart_hub/hotspot_client_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/battery.dart';
@@ -500,6 +501,19 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       ref.read(tetherIncludeUsbProvider.notifier).value = value;
                     },
                   ),
+                  ListItem.toggle(
+                    title: Text(l.tetherStrictKillSwitch),
+                    subtitle: Text(l.tetherStrictKillSwitchDesc),
+                    value: _status.strictKillSwitch,
+                    onChanged: (value) => unawaited(() async {
+                      final next = await app?.setTetherStrictKillSwitch(
+                        enabled: value,
+                      );
+                      if (mounted && next != null) {
+                        setState(() => _status = next);
+                      }
+                    }()),
+                  ),
                 ],
               ),
               if (_status.active) ...[
@@ -518,8 +532,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       for (final client in _status.connectedClients)
                         ListItem(
                           leading: GlyphIcon(
-                            AppGlyphs.devices,
-                            color: colors.success,
+                            client.blocked
+                                ? AppGlyphs.block
+                                : AppGlyphs.devices,
+                            color: client.blocked
+                                ? colors.error
+                                : colors.success,
                           ),
                           title: Text(
                             client.displayTitle,
@@ -527,16 +545,144 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            client.mac.isNotEmpty
-                                ? '${client.ip} · ${client.mac.toUpperCase()}'
-                                : client.ip,
-                            maxLines: 1,
+                            '${buildHotspotClientSummaryLine(client, l)}'
+                            '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: () => unawaited(
+                            showHotspotClientLimitSheet(
+                              context,
+                              client: client,
+                              clientBlockingSupported:
+                                  _status.clientBlockingSupported,
+                              onStatusUpdated: (next) {
+                                if (mounted) setState(() => _status = next);
+                              },
+                            ),
                           ),
                         ),
                   ],
                 ),
               ],
+              if (_status.blockedClients.isNotEmpty) ...[
+                const SizedBox(height: infoSectionSpacing),
+                generateSection(
+                  title: l.tetherClientBlockedSection(
+                    _status.blockedClients.length,
+                  ),
+                  items: [
+                    for (final client in _status.blockedClients)
+                      ListItem(
+                        leading: GlyphIcon(
+                          AppGlyphs.block,
+                          color: colors.error,
+                        ),
+                        title: Text(
+                          client.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${describeBlockReason(client.blockReason, l)} · '
+                          '${client.mac.toUpperCase()}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onTap: () => unawaited(
+                          showHotspotClientLimitSheet(
+                            context,
+                            client: client,
+                            clientBlockingSupported:
+                                _status.clientBlockingSupported,
+                            onStatusUpdated: (next) {
+                              if (mounted) setState(() => _status = next);
+                            },
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: infoSectionSpacing),
+              generateSection(
+                title: l.tetherClientHistorySection,
+                items: [
+                  if (_status.dailyClientHistory.isEmpty)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.clock),
+                      title: Text(l.tetherClientHistoryEmpty),
+                    )
+                  else ...[
+                    for (final day in _status.dailyClientHistory.take(1)) ...[
+                      DetailRow(
+                        title: formatHotspotDayLabel(day.dayKey, l),
+                        value: Text(
+                          '${day.deviceCount} · '
+                          '${formatHotspotBytes(day.totalBytes)}',
+                          style: AppTextStyle.subheadline.of(
+                            context,
+                            emphasized: true,
+                          ),
+                        ),
+                      ),
+                      for (final device in day.devices.take(3))
+                        ListItem(
+                          leading: GlyphIcon(
+                            device.blocked
+                                ? AppGlyphs.block
+                                : AppGlyphs.devices,
+                            color: device.blocked
+                                ? colors.error
+                                : colors.primary,
+                          ),
+                          title: Text(
+                            device.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            buildHotspotClientSummaryLine(device, l),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: () => unawaited(
+                            showHotspotClientLimitSheet(
+                              context,
+                              client: device,
+                              clientBlockingSupported:
+                                  _status.clientBlockingSupported,
+                              onStatusUpdated: (next) {
+                                if (mounted) setState(() => _status = next);
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.clock),
+                      title: Text(
+                        l.tetherClientHistoryViewAll(
+                          _status.dailyClientHistory.length,
+                        ),
+                      ),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(
+                        showHotspotClientHistorySheet(
+                          context,
+                          initialStatus: _status,
+                          onStatusUpdated: (next) {
+                            if (mounted) setState(() => _status = next);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: infoSectionSpacing),
               if (isLegacyAndroid)
                 generateSection(

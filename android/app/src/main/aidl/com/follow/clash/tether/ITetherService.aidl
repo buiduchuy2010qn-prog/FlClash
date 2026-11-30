@@ -15,4 +15,8 @@ interface ITetherService {
     void destroyService();
     boolean respawnFromApk(String apkPath, String libPath, String packageName, String secret);
     String getConnectedClientsJson();
+    String getClientTrafficStatsJson();
+    boolean setBlockedClientMacs(in String[] macs);
+    String getBlockedClientMacsJson();
+    boolean isClientBlockingSupported();
 }

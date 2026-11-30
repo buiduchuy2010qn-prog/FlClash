@@ -1,0 +1,217 @@
+package com.follow.clash.tether
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HotspotClientTrackerTest {
+
+    private fun client(mac: String, ip: String = "192.168.43.10", name: String = "Phone"): Map<String, String> =
+        mapOf("mac" to mac, "ip" to ip, "hostname" to name)
+
+    @Test
+    fun perMacTrafficDeltaAndCounterResetTrackAccurately() {
+        val tracker = HotspotClientTracker()
+        val macA = "aa:bb:cc:dd:ee:01"
+        val day = "2026-11-30"
+
+        tracker.onPoll(
+            nowMs = 1_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA)),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 5_000L,
+                tunDownBytes = 10_000L,
+                perMac = mapOf(macA to (1_000L to 2_000L)),
+            ),
+        )
+
+        tracker.onPoll(
+            nowMs = 6_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA)),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 9_000L,
+                tunDownBytes = 18_000L,
+                perMac = mapOf(macA to (5_000L to 10_000L)),
+            ),
+        )
+
+        tracker.onPoll(
+            nowMs = 11_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA)),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 9_300L,
+                tunDownBytes = 18_700L,
+                perMac = mapOf(macA to (300L to 700L)),
+            ),
+        )
+
+        val status = tracker.buildStatusPayload(listOf(client(macA)), day)
+        @Suppress("UNCHECKED_CAST")
+        val connected = status["connectedClients"] as List<Map<String, Any?>>
+        assertEquals(1, connected.size)
+        val rec = connected.first()
+        assertEquals(10L, rec["onlineSeconds"])
+        assertEquals(4_300L, rec["txBytes"])
+        assertEquals(8_700L, rec["rxBytes"])
+        assertEquals(false, rec["estimatedTraffic"])
+        assertEquals(13_000L, status["todayHotspotBytes"])
+    }
+
+    @Test
+    fun tunFallbackExactForSingleClientAndEstimatedForMultipleClients() {
+        val tracker = HotspotClientTracker()
+        val macA = "aa:bb:cc:dd:ee:01"
+        val macB = "aa:bb:cc:dd:ee:02"
+        val day = "2026-11-30"
+
+        tracker.onPoll(1_000L, day, listOf(client(macA)), ClientTrafficSnapshot(1_000L, 2_000L))
+        tracker.onPoll(6_000L, day, listOf(client(macA)), ClientTrafficSnapshot(3_000L, 6_000L))
+
+        val singleStatus = tracker.buildStatusPayload(listOf(client(macA)), day)
+        @Suppress("UNCHECKED_CAST")
+        val singleConnected = singleStatus["connectedClients"] as List<Map<String, Any?>>
+        assertEquals(false, singleConnected.first()["estimatedTraffic"])
+        assertEquals(2_000L, singleConnected.first()["txBytes"])
+        assertEquals(4_000L, singleConnected.first()["rxBytes"])
+
+        tracker.onPoll(
+            11_000L,
+            day,
+            listOf(client(macA), client(macB, "192.168.43.11", "Laptop")),
+            ClientTrafficSnapshot(5_000L, 10_000L),
+        )
+        val multiStatus = tracker.buildStatusPayload(listOf(client(macA), client(macB)), day)
+        @Suppress("UNCHECKED_CAST")
+        val multiConnected = multiStatus["connectedClients"] as List<Map<String, Any?>>
+        assertEquals(2, multiConnected.size)
+        assertTrue(multiConnected.all { it["estimatedTraffic"] == true })
+        assertEquals(12_000L, multiStatus["todayHotspotBytes"])
+    }
+
+    @Test
+    fun timeAndDataQuotasBlockAutomaticallyAndResetNextDayOrOnLimitRaise() {
+        val tracker = HotspotClientTracker()
+        val mac = "aa:bb:cc:dd:ee:03"
+        val day1 = "2026-11-30"
+        val day2 = "2026-12-01"
+
+        tracker.setClientLimit(mac, timeLimitMinutes = 1, dataLimitMb = 10, nickname = "Guest", dayKey = day1)
+
+        var res = tracker.onPoll(1_000L, day1, listOf(client(mac)), ClientTrafficSnapshot())
+        assertTrue(res.blockedMacs.isEmpty())
+
+        var now = 1_000L
+        var blockedEventCount = 0
+        repeat(12) {
+            now += 5_000L
+            res = tracker.onPoll(now, day1, listOf(client(mac)), ClientTrafficSnapshot())
+            blockedEventCount += res.newlyBlocked.size
+        }
+        assertEquals(1, blockedEventCount)
+        assertTrue(mac in res.blockedMacs)
+
+        val afterRaise = tracker.setClientLimit(mac, timeLimitMinutes = 5, dataLimitMb = 10, nickname = null, dayKey = day1)
+        assertFalse(mac in afterRaise)
+
+        val bytes11Mb = 11L * 1024L * 1024L
+        res = tracker.onPoll(now + 5_000L, day1, listOf(client(mac)), ClientTrafficSnapshot(0L, bytes11Mb))
+        assertEquals(1, res.newlyBlocked.size)
+        assertEquals(HotspotClientTracker.REASON_DATA_LIMIT, res.newlyBlocked.first().reason)
+        assertTrue(mac in res.blockedMacs)
+
+        val nextDayRes = tracker.onPoll(now + 86_400_000L, day2, listOf(client(mac)), ClientTrafficSnapshot(0L, bytes11Mb))
+        assertFalse(mac in nextDayRes.blockedMacs)
+
+        tracker.setClientBlocked(mac, blocked = true, resetTodayQuota = false, dayKey = day2)
+        assertTrue(mac in tracker.effectiveBlockedMacs(day2))
+        val unblocked = tracker.setClientBlocked(mac, blocked = false, resetTodayQuota = true, dayKey = day2)
+        assertFalse(mac in unblocked)
+    }
+
+    @Test
+    fun mixedPerMacAndFallbackPreservesTunRemainder() {
+        val tracker = HotspotClientTracker()
+        val macA = "aa:bb:cc:dd:ee:10"
+        val macB = "aa:bb:cc:dd:ee:11"
+        val macC = "aa:bb:cc:dd:ee:12"
+        val clients = listOf(
+            client(macA, "192.168.43.10", "PhoneA"),
+            client(macB, "192.168.43.11", "PhoneB"),
+            client(macC, "192.168.43.12", "PhoneC"),
+        )
+        val day = "2026-11-30"
+
+        tracker.onPoll(
+            nowMs = 1_000L,
+            dayKey = day,
+            connectedClients = clients,
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 0L,
+                tunDownBytes = 0L,
+                perMac = mapOf(macA to (0L to 0L)),
+            ),
+        )
+        tracker.onPoll(
+            nowMs = 6_000L,
+            dayKey = day,
+            connectedClients = clients,
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 103L,
+                tunDownBytes = 205L,
+                perMac = mapOf(macA to (100L to 200L)),
+            ),
+        )
+
+        val status = tracker.buildStatusPayload(clients, day)
+        @Suppress("UNCHECKED_CAST")
+        val connected = status["connectedClients"] as List<Map<String, Any?>>
+        assertEquals(3, connected.size)
+        assertEquals(100L, connected[0]["txBytes"])
+        assertEquals(200L, connected[0]["rxBytes"])
+        assertEquals(false, connected[0]["estimatedTraffic"])
+        assertEquals(2L, connected[1]["txBytes"])
+        assertEquals(3L, connected[1]["rxBytes"])
+        assertEquals(true, connected[1]["estimatedTraffic"])
+        assertEquals(1L, connected[2]["txBytes"])
+        assertEquals(2L, connected[2]["rxBytes"])
+        assertEquals(true, connected[2]["estimatedTraffic"])
+        assertEquals(308L, status["todayHotspotBytes"])
+    }
+
+    @Test
+    fun jsonRoundTripPreservesRulesAndPrunesBeyond30Days() {
+        val tracker = HotspotClientTracker()
+        val mac = "aa:bb:cc:dd:ee:04"
+        for (d in 1..35) {
+            val day = "2026-11-${d.toString().padStart(2, '0')}"
+            tracker.onPoll(1_000L, day, listOf(client(mac)), ClientTrafficSnapshot(0L, 0L))
+            tracker.onPoll(6_000L, day, listOf(client(mac)), ClientTrafficSnapshot(100L, 200L))
+        }
+        tracker.setClientLimit(mac, timeLimitMinutes = 30, dataLimitMb = 500, nickname = "Tablet", dayKey = "2026-11-35")
+
+        val restored = HotspotClientTracker()
+        restored.loadJson(tracker.encodeJson())
+
+        val status = restored.buildStatusPayload(emptyList(), "2026-11-35")
+        @Suppress("UNCHECKED_CAST")
+        val history = status["dailyClientHistory"] as List<Map<String, Any?>>
+        assertEquals(HotspotClientTracker.MAX_HISTORY_DAYS, history.size)
+        assertEquals("2026-11-35", history.first()["dayKey"])
+        @Suppress("UNCHECKED_CAST")
+        val devices = history.first()["devices"] as List<Map<String, Any?>>
+        assertEquals("Tablet", devices.first()["nickname"])
+        assertEquals(30, devices.first()["timeLimitMinutes"])
+        assertEquals(500, devices.first()["dataLimitMb"])
+
+        val snapshot = HotspotClientTracker.parseTrafficSnapshotJson(
+            """{"tunUpBytes":1234,"tunDownBytes":5678,"perMac":{"AA-BB-CC-DD-EE-04":{"up":111,"down":222}}}""",
+        )
+        assertEquals(1234L, snapshot.tunUpBytes)
+        assertEquals(5678L, snapshot.tunDownBytes)
+        assertEquals(111L to 222L, snapshot.perMac["aa:bb:cc:dd:ee:04"])
+    }
+}

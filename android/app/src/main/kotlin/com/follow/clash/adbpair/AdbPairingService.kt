@@ -169,10 +169,19 @@ class AdbPairingService : Service() {
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
-                detectedPort = -1
-                AdbPairClient.clearDiscoveredPairingEndpoint()
-                if (!isVerifying) {
-                    notifyForeground(buildSearchingNotification())
+                val snapPort = detectedPort
+                val snapHost = detectedHost
+                serviceScope.launch {
+                    val stillUp = snapPort in 1..65535 &&
+                        (AdbPorts.isEndpointListening(snapHost, snapPort, 200) ||
+                            AdbPorts.isPortListening(snapPort, 200))
+                    if (!stillUp && detectedPort == snapPort) {
+                        detectedPort = -1
+                        AdbPairClient.clearDiscoveredPairingEndpoint()
+                        if (!isVerifying) {
+                            notifyForeground(buildSearchingNotification())
+                        }
+                    }
                 }
             }
 
@@ -194,16 +203,25 @@ class AdbPairingService : Service() {
                 override fun onServiceInfoCallbackUnregistered() = Unit
 
                 override fun onServiceLost() {
-                    detectedPort = -1
-                    AdbPairClient.clearDiscoveredPairingEndpoint()
-                    if (!isVerifying) {
-                        notifyForeground(buildSearchingNotification())
+                    val snapPort = detectedPort
+                    val snapHost = detectedHost
+                    serviceScope.launch {
+                        val stillUp = snapPort in 1..65535 &&
+                            (AdbPorts.isEndpointListening(snapHost, snapPort, 200) ||
+                                AdbPorts.isPortListening(snapPort, 200))
+                        if (!stillUp && detectedPort == snapPort) {
+                            detectedPort = -1
+                            AdbPairClient.clearDiscoveredPairingEndpoint()
+                            if (!isVerifying) {
+                                notifyForeground(buildSearchingNotification())
+                            }
+                        }
                     }
                 }
 
                 override fun onServiceUpdated(updated: NsdServiceInfo) {
                     val port = updated.port
-                    val host = updated.hostAddresses.firstOrNull()?.hostAddress ?: "127.0.0.1"
+                    val host = AdbPorts.preferIpv4Address(updated.hostAddresses) ?: "127.0.0.1"
                     if (port in 1..65535) {
                         onPairingPortDetected(host, port)
                     }
@@ -276,11 +294,13 @@ class AdbPairingService : Service() {
                     else -> AdbPairClient.latestDiscoveredPairingPort
                 }
                 val res = if (effectivePort in 1..65535) {
-                    val localTry = AdbPairClient.pair(applicationContext, "127.0.0.1", effectivePort, code)
-                    if (localTry.ok || host == "127.0.0.1") {
-                        localTry
+                    val primaryHost = AdbPairClient.pickReachablePairHost(host, effectivePort)
+                    val firstTry = AdbPairClient.pair(applicationContext, primaryHost, effectivePort, code)
+                    val altHost = AdbPairClient.orderedPairHosts(host).firstOrNull { it != primaryHost }
+                    if (firstTry.ok || firstTry.rejected || altHost == null) {
+                        firstTry
                     } else {
-                        AdbPairClient.pair(applicationContext, host, effectivePort, code)
+                        AdbPairClient.pair(applicationContext, altHost, effectivePort, code)
                     }
                 } else {
                     AdbPairClient.pairWithAutoDiscovery(applicationContext, code)

@@ -373,6 +373,9 @@ class SetupAction extends _$SetupAction {
     if (!ref.read(isStartProvider)) {
       return;
     }
+    if (system.isAndroid) {
+      await app?.prepareHotspotForVpnRestart();
+    }
     await setRunning(false);
     await setRunning(true);
   }
