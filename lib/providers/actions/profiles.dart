@@ -794,7 +794,8 @@ class ProfilesAction extends _$ProfilesAction {
     const warpLabel = 'Cloudflare WARP Free';
     final l = currentAppLocalizations;
     try {
-      final generated = await registerCloudflareWarpProfile();
+      final WarpGeneratedProfile generated =
+          await registerCloudflareWarpProfile();
       if (!ref.mounted) return false;
       final existing = ref
           .read(profilesProvider)

@@ -79,7 +79,7 @@ jobs:
             release_tag="v${base}"
           fi
           committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
-          floor=2026113003
+          floor=2026115003
           if ((${committed:-0} > floor)); then
             floor="$committed"
           fi
