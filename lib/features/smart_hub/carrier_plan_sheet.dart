@@ -215,30 +215,96 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
   Future<void> _autoSelectBestMatching() async {
     if (_matching) return;
     final l = context.appLocalizations;
-    final group = _resolvePrimaryGroup();
-    if (group == null) {
+    final initialGroup = _resolvePrimaryGroup();
+    if (initialGroup == null) {
       dialogs.showBanner(
         l.carrierProbeNoMatchingNode,
         level: BannerLevel.warning,
       );
       return;
     }
-    final activeIds = _probe?.reachablePlans.map((p) => p.id) ?? const [];
-    final available = group.all.map((p) => p.name).toSet();
-    final best = pickBestMatchingCarrierNode(
+    final activeIds =
+        _probe?.reachablePlans.map((p) => p.id).toList() ?? const [];
+    final initialAvailable = initialGroup.all.map((p) => p.name).toSet();
+    final initialCandidates = listCandidateCarrierNodes(
       summary: _summary,
       activePlanIds: activeIds,
-      availableGroupProxyNames: available,
-      delaysByProxyName: _delaysForGroup(group),
+      availableGroupProxyNames: initialAvailable,
     );
-    if (best == null) {
+    if (initialCandidates.primary.isEmpty &&
+        initialCandidates.fallback.isEmpty) {
       dialogs.showBanner(
         l.carrierProbeNoMatchingNode,
         level: BannerLevel.warning,
       );
       return;
     }
-    await _selectNodeAndConnect(best.proxyName);
+
+    setState(() => _matching = true);
+    try {
+      if (!ref.read(isStartProvider)) {
+        await ref.read(setupActionProvider.notifier).setRunning(true);
+      }
+      final group = _resolvePrimaryGroup() ?? initialGroup;
+      final available = group.all.map((p) => p.name).toSet();
+      final candidates = listCandidateCarrierNodes(
+        summary: _summary,
+        activePlanIds: activeIds,
+        availableGroupProxyNames: available,
+      );
+      final byName = {for (final p in group.all) p.name: p};
+      final primaryProxies = [
+        for (final node in candidates.primary.take(12)) ?byName[node.proxyName],
+      ];
+      if (primaryProxies.isNotEmpty && ref.read(isStartProvider)) {
+        await ref
+            .read(proxiesActionProvider.notifier)
+            .delayTest(primaryProxies, group.testUrl);
+      }
+      var delays = _delaysForGroup(group);
+      final hasAlivePrimary = candidates.primary.any((node) {
+        final ms = delays[node.proxyName];
+        return ms != null && ms > 0;
+      });
+      if (!hasAlivePrimary &&
+          candidates.fallback.isNotEmpty &&
+          ref.read(isStartProvider)) {
+        final fallbackProxies = [
+          for (final node in candidates.fallback.take(8))
+            ?byName[node.proxyName],
+        ];
+        if (fallbackProxies.isNotEmpty) {
+          await ref
+              .read(proxiesActionProvider.notifier)
+              .delayTest(fallbackProxies, group.testUrl);
+          delays = _delaysForGroup(group);
+        }
+      }
+      final best = pickBestMatchingCarrierNode(
+        summary: _summary,
+        activePlanIds: activeIds,
+        availableGroupProxyNames: available,
+        delaysByProxyName: delays,
+      );
+      if (best == null) {
+        if (!mounted) return;
+        dialogs.showBanner(
+          l.carrierProbeNoMatchingNode,
+          level: BannerLevel.warning,
+        );
+        return;
+      }
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: group.name, proxyName: best.proxyName);
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.carrierProbeAutoMatchDone(best.proxyName),
+        level: BannerLevel.success,
+      );
+    } finally {
+      if (mounted) setState(() => _matching = false);
+    }
   }
 
   String _planLabel(BuildContext context, String id) {
@@ -361,7 +427,9 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                       title: _planLabel(context, plan.id),
                       value: Text(
                         plan.reachable
-                            ? l.carrierProbeReachableMs(plan.latencyMs)
+                            ? (plan.protocol.isNotEmpty
+                                  ? '${plan.protocol} · ${l.carrierProbeReachableMs(plan.latencyMs)}'
+                                  : l.carrierProbeReachableMs(plan.latencyMs))
                             : l.carrierProbeBlocked,
                         style: AppTextStyle.subheadline
                             .of(context, emphasized: plan.reachable)

@@ -1838,7 +1838,7 @@
   "carrierProbeCarrierLabel": "Nhà mạng SIM",
   "carrierProbeStatusZeroRated": "SIM 0đ — Phát hiện gói nền đang hoạt động!",
   "carrierProbeStatusGeneralData": "SIM đang còn data tốc độ cao (mọi cổng đều thông)",
-  "carrierProbeStatusAllBlocked": "Chưa thấy cổng nền 443 mở (hãy thử máy chủ cổng 80 WS)",
+  "carrierProbeStatusAllBlocked": "Chưa phát hiện gói nền mở trên cả cổng 443 lẫn cổng 80",
   "carrierProbeStatusNoCellular": "Chưa bật dữ liệu di động 4G/5G — hãy bật 4G để quét",
   "carrierProbeAutoMatch": "Tự chọn máy chủ khớp gói nền",
   "carrierProbeAutoMatchDone": "Đã chọn máy chủ khớp nền: {node}",

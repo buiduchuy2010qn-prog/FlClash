@@ -1554,7 +1554,7 @@
   "carrierProbeCarrierLabel": "运营商",
   "carrierProbeStatusZeroRated": "免流 SIM — 检测到可用定向包！",
   "carrierProbeStatusGeneralData": "主流量正常可用（所有目标均可直连）",
-  "carrierProbeStatusAllBlocked": "未检测到 443 TLS 定向通道（可尝试 80 端口 WS 节点）",
+  "carrierProbeStatusAllBlocked": "未在 443 或 80 端口检测到可用的免流定向通道",
   "carrierProbeStatusNoCellular": "移动数据 (4G/5G) 未开启 — 请开启 4G 后再扫描",
   "carrierProbeAutoMatch": "一键选择匹配的免流节点",
   "carrierProbeAutoMatchDone": "已切换至匹配节点：{node}",

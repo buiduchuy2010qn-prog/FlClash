@@ -19,7 +19,9 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.Process
+import android.provider.Settings
 import androidx.annotation.Keep
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
@@ -47,14 +49,33 @@ class TetherUserService() : ITetherService.Stub() {
     private var cachedShellContext: Context? = null
     @Volatile
     private var adbDaemonMode = false
+    @Volatile
+    private var parentDeathGeneration = 0L
     private var parentToken: IBinder? = null
     private val parentDeathRecipient = IBinder.DeathRecipient {
-        runCatching { stopTether() }
         if (!adbDaemonMode) {
+            runCatching { stopTether() }
             exitProcess(0)
+        } else {
+            val gen = synchronized(lock) { ++parentDeathGeneration }
+            val worker = Thread {
+                runCatching { Thread.sleep(PARENT_DEATH_GRACE_MS) }
+                synchronized(lock) {
+                    if (parentDeathGeneration == gen &&
+                        runCatching { parentToken?.pingBinder() == true }.getOrDefault(false).not()
+                    ) {
+                        runCatching { stopTetherLocked() }
+                    }
+                }
+            }
+            worker.isDaemon = true
+            worker.start()
         }
     }
 
+    private var shellWakeLock: PowerManager.WakeLock? = null
+    private var shellWifiLock: WifiManager.WifiLock? = null
+    private var savedSoftApTimeoutEnabled: Int? = null
     private var testNetworkManager: Any? = null
     private var testNetworkBinder: Binder? = null
     private var testNetworkCallback: ConnectivityManager.NetworkCallback? = null
@@ -78,6 +99,7 @@ class TetherUserService() : ITetherService.Stub() {
 
     override fun bindParentDeath(clientToken: IBinder?) {
         synchronized(lock) {
+            parentDeathGeneration++
             runCatching { parentToken?.unlinkToDeath(parentDeathRecipient, 0) }
             parentToken = clientToken
             if (clientToken != null) {
@@ -88,9 +110,9 @@ class TetherUserService() : ITetherService.Stub() {
 
     override fun startTetherTun(includeUsb: Boolean, mtu: Int): ParcelFileDescriptor? {
         synchronized(lock) {
-            stopTetherLocked()
             lastErrorMessage = ""
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                stopTetherLocked()
                 lastErrorMessage = "Shizuku tethering requires Android 11+"
                 return null
             }
@@ -100,6 +122,14 @@ class TetherUserService() : ITetherService.Stub() {
                     ?: error("ConnectivityManager unavailable")
                 val tm = context.getSystemService("tethering")
                     ?: error("TetheringManager unavailable")
+                val reuseHotspot = adbDaemonMode &&
+                    TETHERING_WIFI in activeTetheringTypes &&
+                    isWifiHotspotActiveInternal(context, tm)
+                if (reuseHotspot) {
+                    stopTestNetworkOnlyLocked(keepPreferTest = true, context = context)
+                } else {
+                    stopTetherLocked()
+                }
                 registerTetheringEventCallback(tm)
                 val tnm = resolveTestNetworkManager(context)
                 testNetworkManager = tnm
@@ -122,9 +152,17 @@ class TetherUserService() : ITetherService.Stub() {
                 setupTestNetwork(tnm, ifaceName, linkAddr, binder)
                 testNetwork = awaitTestNetwork(cm, ifaceName, networkSlot, 6000L)
 
-                runCatching { setPreferTestNetworks(tm, cm, false) }
+                if (!reuseHotspot) {
+                    runCatching { setPreferTestNetworks(tm, cm, false) }
+                }
                 setPreferTestNetworks(tm, cm, true)
-                startTetheringTypes(context, tm, includeUsb)
+                acquireShellKeepAwakeLocks(context)
+                disableSoftApIdleTimeout(context)
+                if (!reuseHotspot || !isWifiHotspotActiveInternal(context, tm)) {
+                    startTetheringTypes(context, tm, includeUsb)
+                } else if (includeUsb) {
+                    startExtraTetheringTypes(tm)
+                }
                 ParcelFileDescriptor.dup(pfd.fileDescriptor)
             } catch (error: Throwable) {
                 lastErrorMessage = unwrapThrowableMessage(error)
@@ -183,14 +221,46 @@ class TetherUserService() : ITetherService.Stub() {
         return TetherMain.respawnFromApk(apkPath, libPath, packageName, secret)
     }
 
-    internal fun keepAdbPersistentInShell() {
+    internal fun keepAdbPersistentInShell(appPackageName: String? = null) {
         val uid = Process.myUid()
         if (uid != 2000 && uid != 0) return
         runCatching {
             val cr = resolveShellContext().contentResolver
-            android.provider.Settings.Global.putInt(cr, android.provider.Settings.Global.ADB_ENABLED, 1)
-            android.provider.Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
+            Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
+            Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching {
+                    Settings.Global.putString(cr, "settings_enable_monitor_phantom_procs", "false")
+                }
+            }
         }
+        val commands = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            commands.add("device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1")
+            commands.add("device_config put activity_manager max_phantom_processes 2147483647 >/dev/null 2>&1")
+        }
+        val pkg = appPackageName?.trim().orEmpty()
+        if (pkg.isNotEmpty() && SAFE_PACKAGE_REGEX.matches(pkg)) {
+            commands.add("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1")
+            commands.add("cmd appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1")
+            commands.add("cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1")
+            commands.add("cmd appops set $pkg WAKE_LOCK allow >/dev/null 2>&1")
+            commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
+        }
+        if (commands.isEmpty()) return
+        val script = commands.joinToString("; ")
+        val worker = Thread {
+            runCatching {
+                val proc = ProcessBuilder("sh", "-c", script)
+                    .redirectErrorStream(true)
+                    .start()
+                if (!proc.waitFor(4000L, TimeUnit.MILLISECONDS)) {
+                    proc.destroyForcibly()
+                }
+            }
+        }
+        worker.isDaemon = true
+        worker.start()
     }
 
     internal fun setAdbDaemonMode(enabled: Boolean) {
@@ -828,28 +898,96 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
-    private fun stopTetherLocked() {
-        val context = runCatching { resolveShellContext() }.getOrNull()
+    private fun startExtraTetheringTypes(tm: Any) {
+        val callbackExecutor = Executors.newSingleThreadExecutor()
+        try {
+            if (TETHERING_USB !in activeTetheringTypes) {
+                val usbOk = invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = true) == null ||
+                    invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = false) == null
+                if (usbOk) activeTetheringTypes.add(TETHERING_USB)
+            }
+            if (TETHERING_ETHERNET !in activeTetheringTypes) {
+                val ethOk = invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = true) == null ||
+                    invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = false) == null
+                if (ethOk) activeTetheringTypes.add(TETHERING_ETHERNET)
+            }
+        } finally {
+            callbackExecutor.shutdownNow()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun acquireShellKeepAwakeLocks(context: Context) {
+        runCatching {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (shellWakeLock == null && pm != null) {
+                shellWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "com.android.shell:FlClashTether").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (shellWakeLock?.isHeld == false) {
+                shellWakeLock?.acquire()
+            }
+        }
+        runCatching {
+            val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            if (shellWifiLock == null && wm != null) {
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                shellWifiLock = wm.createWifiLock(mode, "com.android.shell:FlClashTetherWifi").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (shellWifiLock?.isHeld == false) {
+                shellWifiLock?.acquire()
+            }
+        }
+    }
+
+    private fun releaseShellKeepAwakeLocks() {
+        runCatching {
+            if (shellWakeLock?.isHeld == true) {
+                shellWakeLock?.release()
+            }
+        }
+        shellWakeLock = null
+        runCatching {
+            if (shellWifiLock?.isHeld == true) {
+                shellWifiLock?.release()
+            }
+        }
+        shellWifiLock = null
+    }
+
+    private fun disableSoftApIdleTimeout(context: Context) {
+        runCatching {
+            val cr = context.contentResolver
+            if (savedSoftApTimeoutEnabled == null) {
+                val existing = Settings.Global.getInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, -1)
+                if (existing >= 0) {
+                    savedSoftApTimeoutEnabled = existing
+                }
+            }
+            Settings.Global.putInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, 0)
+        }
+    }
+
+    private fun restoreSoftApIdleTimeout(context: Context?) {
+        val prev = savedSoftApTimeoutEnabled ?: return
+        savedSoftApTimeoutEnabled = null
+        if (context == null) return
+        runCatching {
+            Settings.Global.putInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, prev)
+        }
+    }
+
+    private fun stopTestNetworkOnlyLocked(keepPreferTest: Boolean, context: Context?) {
         val tm = context?.getSystemService("tethering")
         val cm = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        unregisterTetheringEventCallback(tm)
-
-        if (tm != null) {
-            for (type in activeTetheringTypes.toList()) {
-                stopTetheringType(tm, type)
-            }
-        }
-        if (context != null && TETHERING_WIFI in activeTetheringTypes) {
-            runCatching {
-                val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                wifiManager?.javaClass?.methods?.firstOrNull {
-                    it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
-                }?.invoke(wifiManager)
-            }
-        }
-        activeTetheringTypes.clear()
-
-        if (tm != null && cm != null) {
+        if (!keepPreferTest && tm != null && cm != null) {
             runCatching { setPreferTestNetworks(tm, cm, false) }
         }
 
@@ -909,8 +1047,33 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
+    private fun stopTetherLocked() {
+        val context = runCatching { resolveShellContext() }.getOrNull()
+        val tm = context?.getSystemService("tethering")
+        unregisterTetheringEventCallback(tm)
+
+        if (tm != null) {
+            for (type in activeTetheringTypes.toList()) {
+                stopTetheringType(tm, type)
+            }
+        }
+        if (context != null && TETHERING_WIFI in activeTetheringTypes) {
+            runCatching {
+                val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                wifiManager?.javaClass?.methods?.firstOrNull {
+                    it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
+                }?.invoke(wifiManager)
+            }
+        }
+        activeTetheringTypes.clear()
+
+        stopTestNetworkOnlyLocked(keepPreferTest = false, context = context)
+        restoreSoftApIdleTimeout(context)
+        releaseShellKeepAwakeLocks()
+    }
+
     internal companion object {
-        const val CONTRACT_VERSION = 4
+        const val CONTRACT_VERSION = 5
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
@@ -920,6 +1083,9 @@ class TetherUserService() : ITetherService.Stub() {
         const val TETHERING_WIFI = 0
         const val TETHERING_USB = 1
         const val TETHERING_ETHERNET = 5
+        private const val PARENT_DEATH_GRACE_MS = 10_000L
+        private const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
+        private val SAFE_PACKAGE_REGEX = Regex("^[a-zA-Z0-9._]+$")
 
         @SuppressLint("PrivateApi")
         fun exemptHiddenApis() {

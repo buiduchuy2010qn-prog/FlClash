@@ -256,21 +256,50 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
   );
 }
 
+({List<ClassifiedCarrierNode> primary, List<ClassifiedCarrierNode> fallback})
+listCandidateCarrierNodes({
+  required ProfileCarrierPlanSummary summary,
+  required Iterable<String> activePlanIds,
+  required Set<String> availableGroupProxyNames,
+}) {
+  if (summary.isEmpty || availableGroupProxyNames.isEmpty) {
+    return (primary: const [], fallback: const []);
+  }
+  final activeIds = activePlanIds.toSet();
+  final eligible = summary.nodes
+      .where((n) => availableGroupProxyNames.contains(n.proxyName))
+      .toList();
+  if (eligible.isEmpty) {
+    return (primary: const [], fallback: const []);
+  }
+  final generic = eligible
+      .where((n) => n.category == CarrierPlanCategory.genericZeroDong)
+      .toList();
+  if (activeIds.isNotEmpty) {
+    final exact = eligible
+        .where((n) => activeIds.contains(n.category.id))
+        .toList();
+    if (exact.isNotEmpty) {
+      return (primary: exact, fallback: generic);
+    }
+  }
+  return (primary: generic, fallback: const []);
+}
+
 ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   required ProfileCarrierPlanSummary summary,
   required Iterable<String> activePlanIds,
   required Set<String> availableGroupProxyNames,
   Map<String, int?> delaysByProxyName = const {},
 }) {
-  if (summary.isEmpty || availableGroupProxyNames.isEmpty) return null;
-  final activeIds = activePlanIds.toSet();
-  final eligible = summary.nodes
-      .where((n) => availableGroupProxyNames.contains(n.proxyName))
-      .toList();
-  if (eligible.isEmpty) return null;
+  final candidates = listCandidateCarrierNodes(
+    summary: summary,
+    activePlanIds: activePlanIds,
+    availableGroupProxyNames: availableGroupProxyNames,
+  );
+  if (candidates.primary.isEmpty && candidates.fallback.isEmpty) return null;
 
-  ClassifiedCarrierNode? pickFastest(List<ClassifiedCarrierNode> list) {
-    if (list.isEmpty) return null;
+  ClassifiedCarrierNode? pickFastestAlive(List<ClassifiedCarrierNode> list) {
     ClassifiedCarrierNode? bestTimed;
     int? bestMs;
     for (final node in list) {
@@ -280,20 +309,32 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
         bestTimed = node;
       }
     }
-    return bestTimed ?? list.first;
+    return bestTimed;
   }
 
-  if (activeIds.isNotEmpty) {
-    final exact = eligible
-        .where((n) => activeIds.contains(n.category.id))
-        .toList();
-    if (exact.isNotEmpty) return pickFastest(exact);
+  ClassifiedCarrierNode? pickFirstUntested(List<ClassifiedCarrierNode> list) {
+    for (final node in list) {
+      if (!delaysByProxyName.containsKey(node.proxyName) ||
+          delaysByProxyName[node.proxyName] == null) {
+        return node;
+      }
+    }
+    return null;
   }
 
-  final generic = eligible
-      .where((n) => n.category == CarrierPlanCategory.genericZeroDong)
-      .toList();
-  if (generic.isNotEmpty) return pickFastest(generic);
+  final alivePrimary = pickFastestAlive(candidates.primary);
+  if (alivePrimary != null) return alivePrimary;
 
+  final untestedPrimary = pickFirstUntested(candidates.primary);
+  if (untestedPrimary != null) return untestedPrimary;
+
+  final aliveFallback = pickFastestAlive(candidates.fallback);
+  if (aliveFallback != null) return aliveFallback;
+
+  final untestedFallback = pickFirstUntested(candidates.fallback);
+  if (untestedFallback != null) return untestedFallback;
+
+  if (candidates.primary.isNotEmpty) return candidates.primary.first;
+  if (candidates.fallback.isNotEmpty) return candidates.fallback.first;
   return null;
 }

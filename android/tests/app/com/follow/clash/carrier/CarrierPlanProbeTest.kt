@@ -2,6 +2,8 @@ package com.follow.clash.carrier
 
 import com.follow.clash.OemCompatHelper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarrierPlanProbeTest {
@@ -28,5 +30,59 @@ class CarrierPlanProbeTest {
         assertEquals("samsung", OemCompatHelper.classifyOem("samsung", "samsung"))
         assertEquals("huawei", OemCompatHelper.classifyOem("HUAWEI", "HONOR"))
         assertEquals("standard", OemCompatHelper.classifyOem("Google", "google"))
+    }
+
+    @Test
+    fun http80ZeroRatedFilterAcceptsGenuineHostsAndRejectsCaptivePortals() {
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "m.tiktok.com",
+                statusLine = "HTTP/1.1 101 Switching Protocols",
+                headers = listOf("Upgrade: websocket"),
+            ),
+        )
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "m.tiktok.com",
+                statusLine = "HTTP/1.1 301 Moved Permanently",
+                headers = listOf("Location: https://www.tiktok.com/", "Server: Tengine"),
+            ),
+        )
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "dl.ops.kgvn.garenanow.com",
+                statusLine = "HTTP/1.1 200 OK",
+                headers = listOf("Server: nginx", "Content-Type: text/plain"),
+            ),
+        )
+        assertFalse(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "m.tiktok.com",
+                statusLine = "HTTP/1.1 302 Found",
+                headers = listOf("Location: http://naptien.viettel.vn/redirect"),
+            ),
+        )
+        assertFalse(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "m.youtube.com",
+                statusLine = "HTTP/1.1 302 Found",
+                headers = listOf("Location: http://vas.viettel.vn/captive"),
+            ),
+        )
+        assertFalse(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "zalo.me",
+                statusLine = "HTTP/1.1 302 Found",
+                headers = listOf("Location: http://mobifone.vn/naptien"),
+            ),
+        )
+        assertFalse(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "m.facebook.com",
+                statusLine = "HTTP/1.1 200 OK",
+                headers = listOf("Server: nginx"),
+                bodyPreview = "<html><meta http-equiv=\"refresh\" content=\"0;url=http://vinaphone.com.vn\"></html>",
+            ),
+        )
     }
 }

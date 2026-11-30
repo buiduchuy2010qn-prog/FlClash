@@ -5405,7 +5405,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'Chưa thấy cổng nền 443 mở (hãy thử máy chủ cổng 80 WS)';
+      'Chưa phát hiện gói nền mở trên cả cổng 443 lẫn cổng 80';
 
   @override
   String get carrierProbeStatusNoCellular =>

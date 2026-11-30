@@ -3,6 +3,7 @@ package com.follow.clash.tether
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
@@ -64,7 +65,7 @@ object TetherMain {
 
         TetherUserService.exemptHiddenApis()
         Looper.prepareMainLooper()
-        val baseContext = TetherUserService.acquireBaseContextOnMainLooper()
+        val baseContext = runCatching { TetherUserService.acquireBaseContextOnMainLooper() }.getOrNull()
         val service = try {
             (if (baseContext != null) TetherUserService(baseContext) else TetherUserService()).apply {
                 setAdbDaemonMode(true)
@@ -75,12 +76,14 @@ object TetherMain {
             exitProcess(1)
         }
 
-        service.keepAdbPersistentInShell()
         thread(name = "flclash-tether-wake", isDaemon = true) {
             runWakeServer(service, packageName, secret)
         }
         thread(name = "flclash-adb-supervisor", isDaemon = true) {
             superviseInitialAttach(service, packageName, secret)
+        }
+        thread(name = "flclash-adb-persist", isDaemon = true) {
+            runCatching { service.keepAdbPersistentInShell(packageName) }
         }
         println("flclash tether helper up, uid=${Process.myUid()}, pid=${Process.myPid()}")
         Looper.loop()
@@ -104,7 +107,7 @@ object TetherMain {
         runCatching { serverToClose?.close() }
 
         val appProc = if (Process.is64Bit()) "app_process64" else "app_process32"
-        val cmd = "(sleep 0.25; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
+        val cmd = "(trap '' HUP; sleep 0.25; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
             "--nice-name=$pkg:adb ${TetherMain::class.java.name} " +
             "$pkg $tok >/data/local/tmp/flclash_tether.log 2>&1 </dev/null &)"
         return runCatching {
@@ -184,6 +187,19 @@ object TetherMain {
     }
 
     private fun sendBinderToApp(service: TetherUserService, packageName: String, secret: String) {
+        val deliveredDirect = runCatching {
+            val extras = Bundle().apply { putBinder(AdbHelperRegistry.KEY_BINDER, service) }
+            val uri = Uri.parse("content://$packageName.tether_binder")
+            val res = service.shellContextForBroadcast().contentResolver.call(
+                uri,
+                TetherBinderProvider.METHOD_DELIVER_BINDER,
+                secret,
+                extras,
+            )
+            res?.getBoolean(TetherBinderProvider.KEY_OK) == true
+        }.getOrDefault(false)
+        if (deliveredDirect) return
+
         val intent = Intent(AdbHelperRegistry.ACTION_HELPER_BINDER).apply {
             component = ComponentName(packageName, AdbHelperReceiver::class.java.name)
             putExtra(

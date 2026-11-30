@@ -1554,7 +1554,7 @@
   "carrierProbeCarrierLabel": "通信キャリア",
   "carrierProbeStatusZeroRated": "0d SIM — 有効な対象プランを検出しました！",
   "carrierProbeStatusGeneralData": "通常 4G データ通信が有効（全ホスト到達可）",
-  "carrierProbeStatusAllBlocked": "TLS 443 の対象プラン未検出（ポート 80 WS ノードをお試しください）",
+  "carrierProbeStatusAllBlocked": "ポート 443・80 のいずれでも対象プランは未検出です",
   "carrierProbeStatusNoCellular": "モバイルデータ通信オフ — 4G をオンにしてスキャンしてください",
   "carrierProbeAutoMatch": "一致するノードを自動選択",
   "carrierProbeAutoMatchDone": "一致ノード {node} に切り替えました",

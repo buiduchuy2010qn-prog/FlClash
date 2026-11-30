@@ -1554,7 +1554,7 @@
   "carrierProbeCarrierLabel": "Оператор",
   "carrierProbeStatusZeroRated": "0d SIM — обнаружены активные zero-rating опции!",
   "carrierProbeStatusGeneralData": "Основной 4G-трафик активен (все хосты доступны)",
-  "carrierProbeStatusAllBlocked": "TLS 443 опции не найдены (попробуйте узлы WS порт 80)",
+  "carrierProbeStatusAllBlocked": "Активные zero-rating опции не найдены на портах 443 и 80",
   "carrierProbeStatusNoCellular": "Мобильные данные выключены — включите 4G",
   "carrierProbeAutoMatch": "Автовыбор подходящего узла",
   "carrierProbeAutoMatchDone": "Переключено на подходящий узел {node}",

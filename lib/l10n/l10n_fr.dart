@@ -5466,7 +5466,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'Aucune option TLS 443 détectée (essayez les nœuds WS port 80)';
+      'Aucune option zero-rating active détectée sur les ports 443 ou 80';
 
   @override
   String get carrierProbeStatusNoCellular =>

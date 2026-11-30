@@ -5410,7 +5410,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'No TLS 443 zero-rating plan detected (try port 80 WS nodes)';
+      'No active zero-rating plan detected on port 443 or 80';
 
   @override
   String get carrierProbeStatusNoCellular =>

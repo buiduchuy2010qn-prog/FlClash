@@ -1554,7 +1554,7 @@
   "carrierProbeCarrierLabel": "통신사",
   "carrierProbeStatusZeroRated": "0d SIM — 활성 제로레이팅 요금제 감지됨!",
   "carrierProbeStatusGeneralData": "기본 4G 데이터 활성 (모든 호스트 연결 가능)",
-  "carrierProbeStatusAllBlocked": "TLS 443 전용 요금제 미감지 (포트 80 WS 노드 시도)",
+  "carrierProbeStatusAllBlocked": "포트 443 또는 80에서 활성 전용 요금제가 감지되지 않았습니다",
   "carrierProbeStatusNoCellular": "모바일 데이터 꺼짐 — 스캔하려면 4G를 켜세요",
   "carrierProbeAutoMatch": "일치하는 노드 자동 선택",
   "carrierProbeAutoMatchDone": "일치하는 노드 {node}(으)로 전환했습니다",
