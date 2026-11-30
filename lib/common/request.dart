@@ -134,7 +134,11 @@ class Request {
   String get _defaultClashUa {
     final override = userAgent;
     if (override != null && override.isNotEmpty) return override;
-    return globalState.ua;
+    try {
+      return globalState.ua;
+    } catch (_) {
+      return appName;
+    }
   }
 
   Future<Response<T>> _downloadWithClient<T>(

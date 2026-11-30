@@ -141,4 +141,127 @@ class TetherUserServiceTest {
             assertFalse("expected rejection for $iface", TetherUserService.isDownstreamHotspotInterfaceName(iface))
         }
     }
+
+    @Test
+    fun privateHotspotIpv4MatchesRfc1918SubnetsOnly() {
+        assertTrue(TetherUserService.isPrivateHotspotIpv4("192.168.43.1"))
+        assertTrue(TetherUserService.isPrivateHotspotIpv4("192.168.137.1"))
+        assertTrue(TetherUserService.isPrivateHotspotIpv4("172.16.0.1"))
+        assertTrue(TetherUserService.isPrivateHotspotIpv4("172.20.10.1"))
+        assertTrue(TetherUserService.isPrivateHotspotIpv4("172.31.255.1"))
+        assertTrue(TetherUserService.isPrivateHotspotIpv4("10.42.0.1"))
+
+        assertFalse(TetherUserService.isPrivateHotspotIpv4("172.15.0.1"))
+        assertFalse(TetherUserService.isPrivateHotspotIpv4("172.32.0.1"))
+        assertFalse(TetherUserService.isPrivateHotspotIpv4("127.0.0.1"))
+        assertFalse(TetherUserService.isPrivateHotspotIpv4("8.8.8.8"))
+        assertFalse(TetherUserService.isPrivateHotspotIpv4(""))
+    }
+
+    @Test
+    fun shellHotspotDetectionRecognizesLinkAndDumpsysWithoutFalsePositivesOnUpstream() {
+        assertTrue(
+            TetherUserService.isHotspotActiveFromShellOutputs(
+                ipLinkUpOutput = "1: lo: <LOOPBACK,UP>\n14: swlan0: <BROADCAST,MULTICAST,UP>",
+                dumpsysOutput = "",
+            ),
+        )
+        assertTrue(
+            TetherUserService.isHotspotActiveFromShellOutputs(
+                ipLinkUpOutput = "1: lo: <LOOPBACK,UP>\n8: rmnet0: <UP>",
+                dumpsysOutput = "mWifiApState=enabled\nwifiApState: enabled",
+            ),
+        )
+        assertTrue(
+            TetherUserService.isHotspotActiveFromShellOutputs(
+                ipLinkUpOutput = "1: lo: <LOOPBACK,UP>",
+                dumpsysOutput = "Tethered interface list: [ap_br_wlan1]",
+            ),
+        )
+        assertFalse(
+            TetherUserService.isHotspotActiveFromShellOutputs(
+                ipLinkUpOutput = "1: lo: <LOOPBACK,UP>\n9: rmnet_data0: <UP>\n12: testtun0: <UP>\n13: wlan0: <UP>",
+                dumpsysOutput = "Tethered interface list: []\nupstream=rmnet_data0",
+            ),
+        )
+    }
+
+    @Test
+    fun watchdogDecisionAvoidsPrematureIpProtectionStopsAndDistinguishesApClosedVsVpnLost() {
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.HEALTHY,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = true,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 1,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.STOP_AP_CLOSED,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = true,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 3,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.GRACE_WAIT,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = true,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 1,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.HEAL,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 1,
+                vpnGraceWaits = 0,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+            ),
+        )
+    }
 }

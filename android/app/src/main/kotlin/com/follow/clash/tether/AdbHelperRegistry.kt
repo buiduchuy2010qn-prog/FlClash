@@ -28,9 +28,12 @@ object AdbHelperRegistry {
     private const val KEY_SECRET = "helper_secret"
 
     private val lock = Any()
+    internal val binderLaunchLock = Any()
     private var latest: IBinder? = null
     private var waiter: CompletableFuture<IBinder>? = null
     private val clientToken = Binder()
+    @Volatile
+    private var lastWakePort: Int = WAKE_PORTS.first()
 
     fun secret(context: Context): String {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -46,13 +49,18 @@ object AdbHelperRegistry {
         ITetherService.Stub.asInterface(binder)
     }
 
+    private fun orderedWakePorts(): List<Int> {
+        val preferred = lastWakePort
+        return listOf(preferred) + WAKE_PORTS.filter { it != preferred }
+    }
+
     fun isDaemonWakePortAlive(context: Context): Boolean {
         val token = secret(context)
-        for (port in WAKE_PORTS) {
+        for (port in orderedWakePorts()) {
             val ok = runCatching {
                 Socket().use { sock ->
-                    sock.connect(InetSocketAddress("127.0.0.1", port), 200)
-                    sock.soTimeout = 400
+                    sock.connect(InetSocketAddress("127.0.0.1", port), 100)
+                    sock.soTimeout = 300
                     sock.getOutputStream().write("PING $token\n".toByteArray(StandardCharsets.UTF_8))
                     sock.getOutputStream().flush()
                     val reply = BufferedReader(
@@ -61,18 +69,21 @@ object AdbHelperRegistry {
                     reply?.startsWith("OK ") == true
                 }
             }.getOrDefault(false)
-            if (ok) return true
+            if (ok) {
+                lastWakePort = port
+                return true
+            }
         }
         return false
     }
 
     fun sendWakeSignal(context: Context): Boolean {
         val token = secret(context.applicationContext)
-        for (port in WAKE_PORTS) {
+        for (port in orderedWakePorts()) {
             val ok = runCatching {
                 Socket().use { sock ->
-                    sock.connect(InetSocketAddress("127.0.0.1", port), 250)
-                    sock.soTimeout = 500
+                    sock.connect(InetSocketAddress("127.0.0.1", port), 120)
+                    sock.soTimeout = 350
                     sock.getOutputStream().write("WAKE $token\n".toByteArray(StandardCharsets.UTF_8))
                     sock.getOutputStream().flush()
                     val reply = BufferedReader(
@@ -81,7 +92,10 @@ object AdbHelperRegistry {
                     reply?.startsWith("OK ") == true
                 }
             }.getOrDefault(false)
-            if (ok) return true
+            if (ok) {
+                lastWakePort = port
+                return true
+            }
         }
         return false
     }
@@ -103,7 +117,7 @@ object AdbHelperRegistry {
             ?: live()?.asBinder()
     }
 
-    fun wakeExistingDaemon(context: Context, timeoutMs: Long = 2500L): ITetherService? {
+    fun wakeExistingDaemon(context: Context, timeoutMs: Long = 2000L): ITetherService? {
         live()?.let { return it }
         val app = context.applicationContext
         val future = expectNew()

@@ -10,7 +10,6 @@ import java.util.concurrent.TimeUnit
 object RootTetherLauncher {
     private const val LOG_FILE = "/data/local/tmp/flclash_tether.log"
     private const val BINDER_TIMEOUT_SECONDS = 12L
-    private val rootLaunchLock = Any()
 
     @Volatile
     var isRootConfirmed: Boolean = false
@@ -39,13 +38,13 @@ object RootTetherLauncher {
         }.getOrDefault(false)
     }
 
-    fun launchOrAttach(context: Context): ITetherService = synchronized(rootLaunchLock) {
+    fun launchOrAttach(context: Context): ITetherService = synchronized(AdbHelperRegistry.binderLaunchLock) {
         val app = context.applicationContext
         AdbHelperRegistry.live()?.let { existing ->
             if (isCurrentContract(existing)) return@synchronized existing
             AdbTetherLauncher.retireAndRespawn(app, existing)?.let { return@synchronized it }
         }
-        AdbHelperRegistry.wakeExistingDaemon(app, 2500L)?.let { woken ->
+        AdbHelperRegistry.wakeExistingDaemon(app, 2000L)?.let { woken ->
             if (isCurrentContract(woken)) return@synchronized woken
             AdbTetherLauncher.retireAndRespawn(app, woken)?.let { return@synchronized it }
         }

@@ -513,161 +513,163 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
             onPressed: _probing ? null : () => unawaited(_runProbe()),
           ),
       ],
-      body: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.contentTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          if (system.isAndroid) ...[
-            generateSection(
-              title: l.carrierProbeTitle,
-              items: [
-                if (probe != null)
-                  DetailRow(
-                    title: l.carrierProbeCarrierLabel,
-                    value: Text(
-                      probe.carrier,
-                      style: AppTextStyle.subheadline.of(
-                        context,
-                        emphasized: true,
-                      ),
-                    ),
-                  ),
-                DetailRow(
-                  title: l.status,
-                  value: _probing
-                      ? const SkeletonText(width: 120)
-                      : Text(
-                          stateText,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.subheadline
-                              .of(context, emphasized: true)
-                              .copyWith(color: stateColor),
-                        ),
-                ),
-                ListItem(
-                  leading: _probing
-                      ? const ActivityIndicator(size: 18)
-                      : const GlyphIcon(AppGlyphs.radar),
-                  title: Text(
-                    _probing ? l.carrierProbeRunning : l.carrierProbeRun,
-                  ),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: _probing ? null : () => unawaited(_runProbe()),
-                ),
-                if (probe != null && _summary.zeroRatedCount > 0)
-                  ListItem(
-                    leading: _matching
-                        ? const ActivityIndicator(size: 18)
-                        : GlyphIcon(AppGlyphs.bolt, color: colors.success),
-                    title: Text(l.carrierProbeAutoMatch),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: _matching
-                        ? null
-                        : () => unawaited(_autoSelectBestMatching()),
-                  ),
-                ListItem.toggle(
-                  leading: const GlyphIcon(AppGlyphs.swap),
-                  title: Text(l.networkAutoSwitchTitle),
-                  subtitle: Text(l.networkAutoSwitchDesc),
-                  value: autoSwitchNetwork,
-                  onChanged: (value) {
-                    ref.read(autoSwitchNodeByNetworkProvider.notifier).value =
-                        value;
-                  },
-                ),
-                if (probe != null && probe.detectedPlans.isNotEmpty)
-                  for (final plan in probe.detectedPlans)
-                    DetailRow(
-                      title: _planLabel(context, plan.id),
-                      value: Text(
-                        plan.reachable
-                            ? (plan.protocol.isNotEmpty
-                                  ? '${plan.protocol} · ${l.carrierProbeReachableMs(plan.latencyMs)}'
-                                  : l.carrierProbeReachableMs(plan.latencyMs))
-                            : l.carrierProbeBlocked,
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: plan.reachable)
-                            .copyWith(
-                              color: plan.reachable
-                                  ? colors.success
-                                  : colors.onSurfaceVariant,
-                            ),
-                      ),
-                    ),
-              ],
-            ),
-            if (probe != null) ...[
-              const SizedBox(height: infoSectionSpacing),
+      body: Builder(
+        builder: (context) => ListView(
+          shrinkWrap: true,
+          padding: context.listInsets.page(
+            top: context.contentTopPadding,
+            bottom: 20 + context.bottomInset,
+          ),
+          children: [
+            if (system.isAndroid) ...[
               generateSection(
-                title: l.carrierDoctorSectionTitle,
-                items: _buildDoctorItems(context, probe, smoothEnabled),
-              ),
-            ],
-            const SizedBox(height: infoSectionSpacing),
-          ],
-          if (_loadingProfile)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: ActivityIndicator(size: 22)),
-            )
-          else if (_summary.isEmpty)
-            generateSection(
-              title: l.carrierProbeNodesSection,
-              items: [
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(l.carrierProbeEmptyNodes),
-                ),
-              ],
-            )
-          else
-            for (final category in orderedCategories)
-              if (_summary.byCategory[category] case final nodes?
-                  when nodes.isNotEmpty) ...[
-                generateSection(
-                  title:
-                      '${_planLabel(context, category.id)} (${nodes.length})',
-                  items: [
-                    for (final node in nodes)
-                      ListItem(
-                        leading: GlyphIcon(
-                          activeTarget?.proxyName == node.proxyName
-                              ? AppGlyphs.checkCircle
-                              : AppGlyphs.bolt,
-                          color: activeTarget?.proxyName == node.proxyName
-                              ? colors.success
-                              : (category.isZeroRated
-                                    ? colors.primary
-                                    : colors.onSurfaceVariant),
+                atTop: true,
+                items: [
+                  if (probe != null)
+                    DetailRow(
+                      title: l.carrierProbeCarrierLabel,
+                      value: Text(
+                        probe.carrier,
+                        style: AppTextStyle.subheadline.of(
+                          context,
+                          emphasized: true,
                         ),
-                        title: Text(
-                          node.proxyName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          node.bugHost.isNotEmpty
-                              ? '${node.proxyType.toUpperCase()} · ${node.bugHost}'
-                              : node.proxyType.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: _matching
-                            ? null
-                            : () => unawaited(
-                                _selectNodeAndConnect(node.proxyName),
-                              ),
                       ),
-                  ],
-                ),
+                    ),
+                  DetailRow(
+                    title: l.status,
+                    value: _probing
+                        ? const SkeletonText(width: 120)
+                        : Text(
+                            stateText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.subheadline
+                                .of(context, emphasized: true)
+                                .copyWith(color: stateColor),
+                          ),
+                  ),
+                  ListItem(
+                    leading: _probing
+                        ? const ActivityIndicator(size: 18)
+                        : const GlyphIcon(AppGlyphs.radar),
+                    title: Text(
+                      _probing ? l.carrierProbeRunning : l.carrierProbeRun,
+                    ),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: _probing ? null : () => unawaited(_runProbe()),
+                  ),
+                  if (probe != null && _summary.zeroRatedCount > 0)
+                    ListItem(
+                      leading: _matching
+                          ? const ActivityIndicator(size: 18)
+                          : GlyphIcon(AppGlyphs.bolt, color: colors.success),
+                      title: Text(l.carrierProbeAutoMatch),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: _matching
+                          ? null
+                          : () => unawaited(_autoSelectBestMatching()),
+                    ),
+                  ListItem.toggle(
+                    leading: const GlyphIcon(AppGlyphs.swap),
+                    title: Text(l.networkAutoSwitchTitle),
+                    subtitle: Text(l.networkAutoSwitchDesc),
+                    value: autoSwitchNetwork,
+                    onChanged: (value) {
+                      ref.read(autoSwitchNodeByNetworkProvider.notifier).value =
+                          value;
+                    },
+                  ),
+                  if (probe != null && probe.detectedPlans.isNotEmpty)
+                    for (final plan in probe.detectedPlans)
+                      DetailRow(
+                        title: _planLabel(context, plan.id),
+                        value: Text(
+                          plan.reachable
+                              ? (plan.protocol.isNotEmpty
+                                    ? '${plan.protocol} · ${l.carrierProbeReachableMs(plan.latencyMs)}'
+                                    : l.carrierProbeReachableMs(plan.latencyMs))
+                              : l.carrierProbeBlocked,
+                          style: AppTextStyle.subheadline
+                              .of(context, emphasized: plan.reachable)
+                              .copyWith(
+                                color: plan.reachable
+                                    ? colors.success
+                                    : colors.onSurfaceVariant,
+                              ),
+                        ),
+                      ),
+                ],
+              ),
+              if (probe != null) ...[
                 const SizedBox(height: infoSectionSpacing),
+                generateSection(
+                  title: l.carrierDoctorSectionTitle,
+                  items: _buildDoctorItems(context, probe, smoothEnabled),
+                ),
               ],
-        ],
+              const SizedBox(height: infoSectionSpacing),
+            ],
+            if (_loadingProfile)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: ActivityIndicator(size: 22)),
+              )
+            else if (_summary.isEmpty)
+              generateSection(
+                title: l.carrierProbeNodesSection,
+                items: [
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(l.carrierProbeEmptyNodes),
+                  ),
+                ],
+              )
+            else
+              for (final category in orderedCategories)
+                if (_summary.byCategory[category] case final nodes?
+                    when nodes.isNotEmpty) ...[
+                  generateSection(
+                    title:
+                        '${_planLabel(context, category.id)} (${nodes.length})',
+                    items: [
+                      for (final node in nodes)
+                        ListItem(
+                          leading: GlyphIcon(
+                            activeTarget?.proxyName == node.proxyName
+                                ? AppGlyphs.checkCircle
+                                : AppGlyphs.bolt,
+                            color: activeTarget?.proxyName == node.proxyName
+                                ? colors.success
+                                : (category.isZeroRated
+                                      ? colors.primary
+                                      : colors.onSurfaceVariant),
+                          ),
+                          title: Text(
+                            node.proxyName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            node.bugHost.isNotEmpty
+                                ? '${node.proxyType.toUpperCase()} · ${node.bugHost}'
+                                : node.proxyType.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: _matching
+                              ? null
+                              : () => unawaited(
+                                  _selectNodeAndConnect(node.proxyName),
+                                ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: infoSectionSpacing),
+                ],
+          ],
+        ),
       ),
     );
   }

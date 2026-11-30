@@ -50,12 +50,15 @@ object ShizukuTetherManager {
     private const val TETHER_TUN_DNS = "0.0.0.0"
     private const val TETHER_TUN_STACK = "gvisor"
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
-    private const val WATCHDOG_INTERVAL_MS = 4000L
-    private const val WATCHDOG_AP_DOWN_STRIKES = 3
-    private const val WATCHDOG_HEAL_MAX_ATTEMPTS = 2
+    private const val WATCHDOG_INTERVAL_MS = 5000L
+    private const val WATCHDOG_AP_DOWN_STRIKES = 4
+    private const val WATCHDOG_AP_STARTUP_POLLS = 6
+    private const val WATCHDOG_HEAL_MAX_ATTEMPTS = 4
+    private const val WATCHDOG_VPN_GRACE_POLLS = 3
     private const val WATCHDOG_ALERT_ID = 9331
 
     private val lock = Any()
+    private val bindLock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val deathToken = Binder()
     private val mutableActiveFlow = MutableStateFlow(false)
@@ -72,6 +75,8 @@ object ShizukuTetherManager {
     private var boundArgs: Shizuku.UserServiceArgs? = null
     @Volatile
     private var active = false
+    @Volatile
+    private var sessionEpoch = 0L
     @Volatile
     private var lastError = ""
     private var watchdogJob: Job? = null
@@ -135,13 +140,13 @@ object ShizukuTetherManager {
         }.getOrDefault(false)
     }
 
-    fun isAdbReady(context: Context): Boolean {
-        if (AdbTetherLauncher.isDaemonReachable(context)) return true
+    fun isAdbReady(context: Context, daemonAliveOverride: Boolean? = null): Boolean {
+        if (daemonAliveOverride ?: AdbTetherLauncher.isDaemonReachable(context)) return true
         if (AdbPairClient.isPaired(context)) return true
         val activePort = AdbPairClient.getActiveTcpPortThisBoot(context)
         if (activePort in 1024..65535) return true
         val configuredPort = AdbPairClient.getTcpPort(context)
-        return AdbPorts.isPortListening(configuredPort, 200)
+        return AdbPorts.isPortListening(configuredPort, 120)
     }
 
     fun isShizukuInstalled(context: Context): Boolean {
@@ -207,10 +212,10 @@ object ShizukuTetherManager {
     }
 
     fun getStatus(context: Context): Map<String, Any?> {
-        val (privilegeMode, state) = resolvePrivilegeAndState(context)
+        val daemonAlive = AdbTetherLauncher.isDaemonReachable(context)
+        val (privilegeMode, state) = resolvePrivilegeAndState(context, daemonAliveOverride = daemonAlive)
         val installed = isShizukuInstalled(context)
         val rootAvail = RootTetherLauncher.hasSuBinary()
-        val daemonAlive = AdbTetherLauncher.isDaemonReachable(context)
         if (AdbPairClient.isPaired(context) && !daemonAlive) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }
@@ -309,6 +314,9 @@ object ShizukuTetherManager {
     ): Map<String, Any?> {
         val app = context.applicationContext
         setIncludeUsb(app, includeUsb)
+        if (isActive()) {
+            return mapOf("ok" to true, "status" to getStatus(app))
+        }
         if (!isShizukuUsable() && !isAdbReady(app) && !RootTetherLauncher.hasSuBinary()) {
             val (_, state) = resolvePrivilegeAndState(app)
             lastError = app.localizedString(
@@ -318,19 +326,25 @@ object ShizukuTetherManager {
             return mapOf("ok" to false, "error" to state, "message" to lastError)
         }
         if (ServiceController.runtime?.vpn != true) {
-            ServiceState.handleStartAction()
+            if (!ServiceState.isRunRequested) {
+                ServiceState.handleStartAction()
+            }
             val startedAt = System.currentTimeMillis()
-            val deadline = startedAt + 15_000L
+            val deadline = startedAt + 12_000L
             while (System.currentTimeMillis() < deadline) {
-                if (ServiceController.runtime?.vpn == true) break
+                val rt = ServiceController.runtime
+                if (rt?.vpn == true) break
                 val elapsed = System.currentTimeMillis() - startedAt
-                if (elapsed > 2500L &&
+                if (rt != null && !rt.vpn && ServiceState.runState.value == RunState.STARTED) {
+                    break
+                }
+                if (elapsed > 1500L &&
                     ServiceState.runState.value == RunState.STOPPED &&
                     !ServiceState.isRunRequested
                 ) {
                     break
                 }
-                delay(150L)
+                delay(120L)
             }
         }
         val vpnReady = ServiceController.runtime?.vpn == true
@@ -384,13 +398,43 @@ object ShizukuTetherManager {
             return mapOf("ok" to false, "error" to state, "message" to lastError)
         }
 
+        val entryEpoch: Long
         synchronized(lock) {
             if (isActive()) {
                 return mapOf("ok" to true, "status" to getStatus(context))
             }
             lastError = ""
-            val svc = bindHelperService(context)
-            if (svc == null) {
+            entryEpoch = sessionEpoch
+        }
+
+        val bound = bindHelperService(context)
+        if (bound == null) {
+            synchronized(lock) {
+                if (lastError.isEmpty()) {
+                    lastError = context.localizedString(
+                        CommonR.string.tether_err_bind_timeout,
+                        "Timed out connecting to hotspot helper service.",
+                    )
+                }
+            }
+            return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
+        }
+
+        synchronized(lock) {
+            if (sessionEpoch != entryEpoch) {
+                return mapOf("ok" to false, "error" to "cancelled", "message" to "")
+            }
+            if (isActive()) {
+                return mapOf("ok" to true, "status" to getStatus(context))
+            }
+            if (ServiceController.runtime?.vpn != true) {
+                lastError = context.localizedString(
+                    CommonR.string.tether_err_vpn_not_running,
+                    "VPN must be connected before starting hotspot sharing.",
+                )
+                return mapOf("ok" to false, "error" to "vpn_not_running", "message" to lastError)
+            }
+            val svc = bindHelperService(context) ?: run {
                 if (lastError.isEmpty()) {
                     lastError = context.localizedString(
                         CommonR.string.tether_err_bind_timeout,
@@ -452,6 +496,7 @@ object ShizukuTetherManager {
 
     fun stop(context: Context = GlobalState.application): Map<String, Any?> {
         synchronized(lock) {
+            sessionEpoch++
             markSessionActive(context.applicationContext, false)
             stopLocked(notifyLoss = false, context = context)
             return getStatus(context)
@@ -460,6 +505,8 @@ object ShizukuTetherManager {
 
     fun stopForVpnLoss(context: Context = GlobalState.application) {
         synchronized(lock) {
+            sessionEpoch++
+            markSessionActive(context.applicationContext, false)
             if (!active && !Core.isTetherTunRunning()) {
                 return
             }
@@ -513,29 +560,94 @@ object ShizukuTetherManager {
         appWifiLock = null
     }
 
-    private fun tryHealTetherLocked(appContext: Context): Boolean {
-        if (!active || ServiceController.runtime?.vpn != true) return false
-        service = null
-        val svc = bindHelperService(appContext) ?: return false
-        runCatching { svc.bindParentDeath(deathToken) }
-        val pfd = runCatching { svc.startTetherTun(isIncludeUsb(appContext), 1400) }.getOrNull() ?: return false
-        val rawFd = runCatching { pfd.detachFd() }.getOrElse {
-            runCatching { pfd.close() }
-            return false
+    private fun isServiceHealthy(candidate: ITetherService?): Boolean {
+        if (candidate == null) return false
+        return runCatching {
+            candidate.asBinder().pingBinder() &&
+                candidate.contractVersion == TetherUserService.CONTRACT_VERSION
+        }.getOrDefault(false)
+    }
+
+    private fun tryHealTether(appContext: Context): Boolean {
+        val currentSvc = synchronized(lock) {
+            if (!active || ServiceController.runtime?.vpn != true) return false
+            service?.takeIf(::isServiceHealthy) ?: AdbHelperRegistry.live()?.takeIf(::isServiceHealthy)
         }
-        val started = Core.startTetherTun(
-            fd = rawFd,
-            stack = TETHER_TUN_STACK,
-            address = TETHER_SUBNET_CIDR,
-            dns = TETHER_TUN_DNS,
-            options = buildTetherTunOptions(shouldAllowTetherQuic(appContext)),
-        )
-        if (!started) {
-            runCatching { svc.stopTether() }
-            return false
+        val svc = currentSvc ?: bindHelperService(appContext) ?: return false
+        synchronized(lock) {
+            if (!active || ServiceController.runtime?.vpn != true) return false
+            service = svc
+            runCatching { svc.bindParentDeath(deathToken) }
+            val pfd = runCatching { svc.startTetherTun(isIncludeUsb(appContext), 1400) }.getOrNull() ?: return false
+            val rawFd = runCatching { pfd.detachFd() }.getOrElse {
+                runCatching { pfd.close() }
+                return false
+            }
+            val started = Core.startTetherTun(
+                fd = rawFd,
+                stack = TETHER_TUN_STACK,
+                address = TETHER_SUBNET_CIDR,
+                dns = TETHER_TUN_DNS,
+                options = buildTetherTunOptions(shouldAllowTetherQuic(appContext)),
+            )
+            if (!started) {
+                return false
+            }
+            GlobalState.log("Tether watchdog self-healed hotspot tunnel seamlessly")
+            return true
         }
-        GlobalState.log("Tether watchdog self-healed hotspot tunnel seamlessly")
-        return true
+    }
+
+    internal enum class WatchdogAction {
+        HEALTHY,
+        GRACE_WAIT,
+        HEAL,
+        STOP_AP_CLOSED,
+        STOP_VPN_LOST,
+    }
+
+    internal fun decideWatchdogAction(
+        coreUp: Boolean,
+        svcUp: Boolean,
+        hotspotUp: Boolean,
+        hotspotSeenUp: Boolean,
+        consecutiveApDown: Int,
+        startupPolls: Int,
+        vpnRunning: Boolean,
+        vpnStartingOrRequested: Boolean,
+        consecutiveHealFailures: Int,
+        vpnGraceWaits: Int,
+        apDownStrikeLimit: Int = WATCHDOG_AP_DOWN_STRIKES,
+        apStartupGraceLimit: Int = WATCHDOG_AP_STARTUP_POLLS,
+        healMaxAttempts: Int = WATCHDOG_HEAL_MAX_ATTEMPTS,
+        vpnGraceLimit: Int = WATCHDOG_VPN_GRACE_POLLS,
+    ): WatchdogAction {
+        if (coreUp && svcUp) {
+            if (hotspotUp) return WatchdogAction.HEALTHY
+            if (hotspotSeenUp) {
+                return if (consecutiveApDown + 1 >= apDownStrikeLimit) {
+                    WatchdogAction.STOP_AP_CLOSED
+                } else {
+                    WatchdogAction.HEALTHY
+                }
+            }
+            return if (startupPolls + 1 >= apStartupGraceLimit) {
+                WatchdogAction.STOP_AP_CLOSED
+            } else {
+                WatchdogAction.HEALTHY
+            }
+        }
+        if (vpnRunning) {
+            return if (consecutiveHealFailures < healMaxAttempts) {
+                WatchdogAction.HEAL
+            } else {
+                WatchdogAction.STOP_VPN_LOST
+            }
+        }
+        if (vpnStartingOrRequested && vpnGraceWaits < vpnGraceLimit) {
+            return WatchdogAction.GRACE_WAIT
+        }
+        return WatchdogAction.STOP_VPN_LOST
     }
 
     private fun startWatchdogLocked(appContext: Context) {
@@ -543,12 +655,14 @@ object ShizukuTetherManager {
         watchdogJob = scope.launch {
             var hotspotSeenUp = false
             var consecutiveApDown = 0
-            var consecutiveSvcFailures = 0
+            var startupPolls = 0
+            var consecutiveHealFailures = 0
+            var vpnGraceWaits = 0
             while (isActive && active) {
                 delay(WATCHDOG_INTERVAL_MS)
                 if (!active) break
                 val coreUp = Core.isTetherTunRunning()
-                val svc = service
+                val svc = service ?: AdbHelperRegistry.live()?.also { service = it; isAdbBound = true }
                 val binderUp = if (isAdbBound) {
                     runCatching { svc?.asBinder()?.pingBinder() == true }.getOrDefault(false)
                 } else {
@@ -556,55 +670,85 @@ object ShizukuTetherManager {
                 }
                 val svcUp = binderUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
                 val hotspotUp = svcUp && runCatching { svc.isWifiHotspotActive }.getOrDefault(false)
+                val vpnRunning = ServiceController.runtime?.vpn == true
+                val vpnStartingOrRequested = !vpnRunning && (
+                    ServiceState.runState.value == RunState.STARTING ||
+                        (ServiceState.isRunRequested && ServiceController.runtime == null)
+                    )
 
-                if (coreUp && svcUp) {
-                    consecutiveSvcFailures = 0
-                    if (hotspotUp) {
-                        hotspotSeenUp = true
-                        consecutiveApDown = 0
-                        val clients = parseConnectedClientsJson(runCatching { svc.connectedClientsJson }.getOrNull())
-                        LiveTelemetry.updateHotspot(true, clients.size)
-                    } else if (hotspotSeenUp) {
-                        consecutiveApDown++
-                        if (consecutiveApDown >= WATCHDOG_AP_DOWN_STRIKES) {
-                            GlobalState.log("Tether watchdog observed hotspot off for $consecutiveApDown polls")
-                            synchronized(lock) {
-                                if (active) {
-                                    markSessionActive(appContext, false)
-                                    lastError = appContext.localizedString(
-                                        CommonR.string.tether_err_watchdog_stopped,
-                                        "Hotspot was stopped automatically to prevent cellular IP leak.",
-                                    )
-                                    stopLocked(notifyLoss = true, context = appContext)
-                                }
-                            }
-                            break
+                when (
+                    decideWatchdogAction(
+                        coreUp = coreUp,
+                        svcUp = svcUp,
+                        hotspotUp = hotspotUp,
+                        hotspotSeenUp = hotspotSeenUp,
+                        consecutiveApDown = consecutiveApDown,
+                        startupPolls = startupPolls,
+                        vpnRunning = vpnRunning,
+                        vpnStartingOrRequested = vpnStartingOrRequested,
+                        consecutiveHealFailures = consecutiveHealFailures,
+                        vpnGraceWaits = vpnGraceWaits,
+                    )
+                ) {
+                    WatchdogAction.HEALTHY -> {
+                        consecutiveHealFailures = 0
+                        vpnGraceWaits = 0
+                        if (hotspotUp) {
+                            hotspotSeenUp = true
+                            consecutiveApDown = 0
+                            val clients = parseConnectedClientsJson(
+                                runCatching { svc.connectedClientsJson }.getOrNull(),
+                            )
+                            LiveTelemetry.updateHotspot(true, clients.size)
+                        } else if (hotspotSeenUp) {
+                            consecutiveApDown++
+                        } else {
+                            startupPolls++
                         }
                     }
-                    continue
-                }
 
-                if (ServiceController.runtime?.vpn == true && consecutiveSvcFailures < WATCHDOG_HEAL_MAX_ATTEMPTS) {
-                    consecutiveSvcFailures++
-                    val healed = synchronized(lock) { tryHealTetherLocked(appContext) }
-                    if (healed) {
-                        consecutiveSvcFailures = 0
-                        consecutiveApDown = 0
-                        continue
+                    WatchdogAction.GRACE_WAIT -> {
+                        vpnGraceWaits++
+                    }
+
+                    WatchdogAction.HEAL -> {
+                        consecutiveHealFailures++
+                        vpnGraceWaits = 0
+                        if (tryHealTether(appContext)) {
+                            consecutiveHealFailures = 0
+                            consecutiveApDown = 0
+                        }
+                    }
+
+                    WatchdogAction.STOP_AP_CLOSED -> {
+                        GlobalState.log("Tether watchdog observed hotspot off while VPN stayed active")
+                        synchronized(lock) {
+                            if (active) {
+                                sessionEpoch++
+                                markSessionActive(appContext, false)
+                                lastError = ""
+                                stopLocked(notifyLoss = false, context = appContext)
+                            }
+                        }
+                        break
+                    }
+
+                    WatchdogAction.STOP_VPN_LOST -> {
+                        GlobalState.log("Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp vpn=$vpnRunning)")
+                        synchronized(lock) {
+                            if (active) {
+                                sessionEpoch++
+                                markSessionActive(appContext, false)
+                                lastError = appContext.localizedString(
+                                    CommonR.string.tether_err_watchdog_stopped,
+                                    "Hotspot was stopped automatically to prevent cellular IP leak.",
+                                )
+                                stopLocked(notifyLoss = true, context = appContext)
+                            }
+                        }
+                        break
                     }
                 }
-
-                GlobalState.log("Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
-                synchronized(lock) {
-                    if (active) {
-                        lastError = appContext.localizedString(
-                            CommonR.string.tether_err_watchdog_stopped,
-                            "Hotspot was stopped automatically to prevent cellular IP leak.",
-                        )
-                        stopLocked(notifyLoss = true, context = appContext)
-                    }
-                }
-                break
             }
         }
     }
@@ -617,7 +761,8 @@ object ShizukuTetherManager {
         LiveTelemetry.updateHotspot(false, 0)
         releaseAppKeepAwakeLocksLocked()
         runCatching { Core.stopTetherTun() }
-        runCatching { service?.stopTether() }
+        val helper = service ?: AdbHelperRegistry.live()
+        runCatching { helper?.stopTether() }
         if (!isAdbBound) {
             val conn = serviceConnection
             val args = boundArgs
@@ -640,13 +785,9 @@ object ShizukuTetherManager {
         }
     }
 
-    private fun bindHelperService(context: Context): ITetherService? {
+    private fun bindHelperService(context: Context): ITetherService? = synchronized(bindLock) {
         service?.let { existing ->
-            val healthy = runCatching {
-                existing.asBinder().pingBinder() &&
-                    existing.contractVersion == TetherUserService.CONTRACT_VERSION
-            }.getOrDefault(false)
-            if (healthy) return existing
+            if (isServiceHealthy(existing)) return@synchronized existing
             service = null
         }
         AdbHelperRegistry.live()?.let { live ->
@@ -656,21 +797,21 @@ object ShizukuTetherManager {
             if (current) {
                 isAdbBound = true
                 service = live
-                return live
+                return@synchronized live
             }
         }
         if (isShizukuUsable()) {
             isAdbBound = false
-            return bindShizukuUserService(context)
+            return@synchronized bindShizukuUserService(context)
         }
         if (RootTetherLauncher.hasSuBinary() && (RootTetherLauncher.isRootConfirmed || !isAdbReady(context))) {
             runCatching { RootTetherLauncher.launchOrAttach(context) }.getOrNull()?.let { rootSvc ->
                 isAdbBound = true
                 service = rootSvc
-                return rootSvc
+                return@synchronized rootSvc
             }
         }
-        return runCatching {
+        return@synchronized runCatching {
             val adbSvc = AdbTetherLauncher.launchOrAttach(context)
             isAdbBound = true
             service = adbSvc
@@ -680,7 +821,7 @@ object ShizukuTetherManager {
                 runCatching { RootTetherLauncher.launchOrAttach(context) }.getOrNull()?.let { rootSvc ->
                     isAdbBound = true
                     service = rootSvc
-                    return rootSvc
+                    return@synchronized rootSvc
                 }
             }
             lastError = sanitizeErrorMessage(context, TetherUserService.unwrapThrowableMessage(err))
@@ -724,14 +865,17 @@ object ShizukuTetherManager {
         return connected
     }
 
-    private fun resolvePrivilegeAndState(context: Context): Pair<String, String> {
+    private fun resolvePrivilegeAndState(
+        context: Context,
+        daemonAliveOverride: Boolean? = null,
+    ): Pair<String, String> {
         if (isShizukuUsable()) {
             return "shizuku" to (if (isActive()) "active" else "ready")
         }
         if (RootTetherLauncher.isRootConfirmed) {
             return "root" to (if (isActive()) "active" else "ready")
         }
-        if (isAdbReady(context)) {
+        if (isAdbReady(context, daemonAliveOverride)) {
             return "adb" to (if (isActive()) "active" else "ready")
         }
         if (RootTetherLauncher.hasSuBinary()) {
