@@ -1554,7 +1554,7 @@
   "carrierProbeCarrierLabel": "Opérateur",
   "carrierProbeStatusZeroRated": "SIM 0d — Option(s) zero-rating active(s) détectée(s) !",
   "carrierProbeStatusGeneralData": "Forfait 4G principal actif (tous les hôtes accessibles)",
-  "carrierProbeStatusAllBlocked": "Aucune option TLS 443 détectée (essayez les nœuds WS port 80)",
+  "carrierProbeStatusAllBlocked": "Aucune option zero-rating active détectée sur les ports 443 ou 80",
   "carrierProbeStatusNoCellular": "Données mobiles désactivées — activez la 4G pour scanner",
   "carrierProbeAutoMatch": "Sélectionner le nœud compatible",
   "carrierProbeAutoMatchDone": "Basculé sur le nœud compatible {node}",

@@ -151,6 +151,31 @@ proxies:
         availableGroupProxyNames: const {'VN-0d-WS', 'SG-Standard'},
       );
       expect(fallback?.proxyName, 'VN-0d-WS');
+
+      final candidates = listCandidateCarrierNodes(
+        summary: summary,
+        activePlanIds: const ['tiktok'],
+        availableGroupProxyNames: available,
+      );
+      expect(candidates.primary.map((n) => n.proxyName).toList(), [
+        'VN-TT-01',
+        'VN-TT-02',
+      ]);
+      expect(candidates.fallback.map((n) => n.proxyName).toList(), [
+        'VN-0d-WS',
+      ]);
+
+      final aliveFallback = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const ['tiktok'],
+        availableGroupProxyNames: available,
+        delaysByProxyName: const {
+          'VN-TT-01': -1,
+          'VN-TT-02': -1,
+          'VN-0d-WS': 80,
+        },
+      );
+      expect(aliveFallback?.proxyName, 'VN-0d-WS');
     },
   );
 }

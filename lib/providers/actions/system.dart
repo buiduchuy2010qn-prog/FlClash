@@ -110,7 +110,9 @@ class SystemAction extends _$SystemAction {
   }
 
   Future<void> handleClose([bool exit = true]) async {
-    if (ref.read(appSettingProvider).minimizeOnExit || !exit) {
+    if (ref.read(appSettingProvider).minimizeOnExit ||
+        !exit ||
+        (system.isAndroid && ref.read(isStartProvider))) {
       if (system.isDesktop) {
         await _savePreferencesSafely();
       }

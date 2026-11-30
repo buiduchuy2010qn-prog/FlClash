@@ -5145,8 +5145,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get carrierProbeStatusGeneralData => '通常 4G データ通信が有効（全ホスト到達可）';
 
   @override
-  String get carrierProbeStatusAllBlocked =>
-      'TLS 443 の対象プラン未検出（ポート 80 WS ノードをお試しください）';
+  String get carrierProbeStatusAllBlocked => 'ポート 443・80 のいずれでも対象プランは未検出です';
 
   @override
   String get carrierProbeStatusNoCellular =>

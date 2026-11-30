@@ -60,9 +60,29 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(4, TetherUserService.CONTRACT_VERSION)
+        assertEquals(5, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
+    }
+
+    @Test
+    fun tetherTunOptionsRespectsAllowQuicPreference() {
+        assertEquals("""{"mtu":1400,"allow-quic":false}""", ShizukuTetherManager.buildTetherTunOptions(false))
+        assertEquals("""{"mtu":1400,"allow-quic":true}""", ShizukuTetherManager.buildTetherTunOptions(true))
+    }
+
+    @Test
+    fun scopedCancelWaitingDoesNotCancelNewerWaiter() {
+        val first = AdbHelperRegistry.expectNew()
+        val second = AdbHelperRegistry.expectNew()
+        assertTrue(first.isCancelled)
+        assertFalse(second.isCancelled)
+
+        AdbHelperRegistry.cancelWaiting(first)
+        assertFalse(second.isCancelled)
+
+        AdbHelperRegistry.cancelWaiting(second)
+        assertTrue(second.isCancelled)
     }
 
     @Test

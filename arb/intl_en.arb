@@ -1934,7 +1934,7 @@
   "carrierProbeCarrierLabel": "Carrier",
   "carrierProbeStatusZeroRated": "0d SIM — Active zero-rating plan(s) found!",
   "carrierProbeStatusGeneralData": "Main 4G data active (all hosts reachable)",
-  "carrierProbeStatusAllBlocked": "No TLS 443 zero-rating plan detected (try port 80 WS nodes)",
+  "carrierProbeStatusAllBlocked": "No active zero-rating plan detected on port 443 or 80",
   "carrierProbeStatusNoCellular": "Mobile data (4G/5G) is off — turn on 4G to scan",
   "carrierProbeAutoMatch": "Auto-Select Matching Node",
   "carrierProbeAutoMatchDone": "Switched to matching node {node}",

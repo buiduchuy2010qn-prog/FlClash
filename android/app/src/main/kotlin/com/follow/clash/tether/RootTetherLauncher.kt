@@ -1,8 +1,6 @@
 package com.follow.clash.tether
 
 import android.content.Context
-import android.os.Build
-import android.os.Process
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
@@ -12,6 +10,7 @@ import java.util.concurrent.TimeUnit
 object RootTetherLauncher {
     private const val LOG_FILE = "/data/local/tmp/flclash_tether.log"
     private const val BINDER_TIMEOUT_SECONDS = 12L
+    private val rootLaunchLock = Any()
 
     @Volatile
     var isRootConfirmed: Boolean = false
@@ -40,16 +39,15 @@ object RootTetherLauncher {
         }.getOrDefault(false)
     }
 
-    fun launchOrAttach(context: Context): ITetherService {
+    fun launchOrAttach(context: Context): ITetherService = synchronized(rootLaunchLock) {
         val app = context.applicationContext
         AdbHelperRegistry.live()?.let { existing ->
-            if (runCatching { existing.contractVersion == TetherUserService.CONTRACT_VERSION }.getOrDefault(false)) {
-                return existing
-            }
-            runCatching { existing.destroyService() }
-            AdbHelperRegistry.expectNew()
-            AdbHelperRegistry.cancelWaiting()
-            runCatching { Thread.sleep(350L) }
+            if (isCurrentContract(existing)) return@synchronized existing
+            AdbTetherLauncher.retireAndRespawn(app, existing)?.let { return@synchronized it }
+        }
+        AdbHelperRegistry.wakeExistingDaemon(app, 2500L)?.let { woken ->
+            if (isCurrentContract(woken)) return@synchronized woken
+            AdbTetherLauncher.retireAndRespawn(app, woken)?.let { return@synchronized it }
         }
         if (!canUseRoot()) {
             error(
@@ -62,15 +60,8 @@ object RootTetherLauncher {
         val secret = AdbHelperRegistry.secret(app)
         val binderFuture = AdbHelperRegistry.expectNew()
 
-        val apk = app.applicationInfo.sourceDir
-        val abi = if (Process.is64Bit()) {
-            Build.SUPPORTED_64_BIT_ABIS.firstOrNull() ?: "arm64-v8a"
-        } else {
-            Build.SUPPORTED_32_BIT_ABIS.firstOrNull() ?: "armeabi-v7a"
-        }
-        val appProc = if (Process.is64Bit()) "app_process64" else "app_process32"
-        val libs = "$apk!/lib/$abi:${app.applicationInfo.nativeLibraryDir}"
-        val innerCmd = "(CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
+        val (apk, libs, appProc) = AdbTetherLauncher.buildLaunchPaths(app)
+        val innerCmd = "(trap '' HUP; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
             "--nice-name=${app.packageName}:adb ${TetherMain::class.java.name} " +
             "${app.packageName} $secret >$LOG_FILE 2>&1 </dev/null &)"
         val script = """
@@ -89,19 +80,23 @@ object RootTetherLauncher {
         }
         proc.waitFor(5000L, TimeUnit.MILLISECONDS)
 
-        return try {
-            val binder = binderFuture.get(BINDER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        try {
+            val binder = AdbHelperRegistry.waitForBinder(app, binderFuture, BINDER_TIMEOUT_SECONDS)
+                ?: error(
+                    app.localizedString(
+                        CommonR.string.adb_err_daemon_no_reply,
+                        "Helper process started via root but did not respond in time.",
+                    ),
+                )
             AdbPairClient.markHelperLaunchedThisBoot(app)
             ITetherService.Stub.asInterface(binder)
-        } catch (_: Throwable) {
-            error(
-                app.localizedString(
-                    CommonR.string.adb_err_daemon_no_reply,
-                    "Helper process started via root but did not respond in time.",
-                ),
-            )
         } finally {
-            AdbHelperRegistry.cancelWaiting()
+            AdbHelperRegistry.cancelWaiting(binderFuture)
         }
+    }
+
+    private fun isCurrentContract(service: ITetherService): Boolean {
+        return runCatching { service.contractVersion == TetherUserService.CONTRACT_VERSION }
+            .getOrDefault(false)
     }
 }

@@ -1554,7 +1554,7 @@
   "carrierProbeCarrierLabel": "Operador",
   "carrierProbeStatusZeroRated": "SIM 0d — ¡Plan(es) zero-rating activos detectados!",
   "carrierProbeStatusGeneralData": "Datos 4G principales activos (todos los hosts accesibles)",
-  "carrierProbeStatusAllBlocked": "Sin plan TLS 443 detectado (prueba nodos WS puerto 80)",
+  "carrierProbeStatusAllBlocked": "No se detectó ningún plan zero-rating activo en los puertos 443 u 80",
   "carrierProbeStatusNoCellular": "Datos móviles apagados — activa 4G para escanear",
   "carrierProbeAutoMatch": "Seleccionar nodo compatible automáticamente",
   "carrierProbeAutoMatchDone": "Cambiado al nodo compatible {node}",

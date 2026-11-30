@@ -9443,7 +9443,7 @@ abstract class AppLocalizations {
   /// No description provided for @carrierProbeStatusAllBlocked.
   ///
   /// In en, this message translates to:
-  /// **'No TLS 443 zero-rating plan detected (try port 80 WS nodes)'**
+  /// **'No active zero-rating plan detected on port 443 or 80'**
   String get carrierProbeStatusAllBlocked;
 
   /// No description provided for @carrierProbeStatusNoCellular.

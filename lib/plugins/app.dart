@@ -816,6 +816,7 @@ class DetectedCarrierPlan {
     required this.host,
     required this.reachable,
     required this.latencyMs,
+    this.protocol = '',
   });
 
   factory DetectedCarrierPlan.fromMap(Map<String, dynamic> raw) {
@@ -824,6 +825,7 @@ class DetectedCarrierPlan {
       host: raw['host']?.toString() ?? '',
       reachable: raw['reachable'] == true,
       latencyMs: (raw['latencyMs'] as num?)?.toInt() ?? -1,
+      protocol: raw['protocol']?.toString() ?? '',
     );
   }
 
@@ -831,6 +833,7 @@ class DetectedCarrierPlan {
   final String host;
   final bool reachable;
   final int latencyMs;
+  final String protocol;
 }
 
 class CarrierPlanProbeResult {

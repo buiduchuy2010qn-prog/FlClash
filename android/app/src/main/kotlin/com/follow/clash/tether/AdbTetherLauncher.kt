@@ -18,6 +18,7 @@ object AdbTetherLauncher {
     private const val LOG_FILE = "/data/local/tmp/flclash_tether.log"
     private const val BINDER_TIMEOUT_SECONDS = 18L
     private val warming = AtomicBoolean(false)
+    private val launchLock = Any()
 
     fun isDaemonReachable(context: Context): Boolean {
         if (AdbHelperRegistry.live() != null) return true
@@ -40,20 +41,20 @@ object AdbTetherLauncher {
         }
     }
 
-    fun launchOrAttach(context: Context): ITetherService {
+    fun launchOrAttach(context: Context): ITetherService = synchronized(launchLock) {
         val app = context.applicationContext
         AdbHelperRegistry.live()?.let { existing ->
-            if (isCurrentContract(existing)) return existing
-            retireAndRespawn(app, existing)?.let { return it }
+            if (isCurrentContract(existing)) return@synchronized existing
+            retireAndRespawn(app, existing)?.let { return@synchronized it }
         }
         AdbHelperRegistry.wakeExistingDaemon(app, 2500L)?.let { woken ->
-            if (isCurrentContract(woken)) return woken
-            retireAndRespawn(app, woken)?.let { return it }
+            if (isCurrentContract(woken)) return@synchronized woken
+            retireAndRespawn(app, woken)?.let { return@synchronized it }
         }
         if (AdbPairClient.wasHelperLaunchedThisBoot(app)) {
             AdbHelperRegistry.awaitExisting(2500L)?.let { existing ->
-                if (isCurrentContract(existing)) return existing
-                retireAndRespawn(app, existing)?.let { return it }
+                if (isCurrentContract(existing)) return@synchronized existing
+                retireAndRespawn(app, existing)?.let { return@synchronized it }
             }
         }
 
@@ -66,7 +67,7 @@ object AdbTetherLauncher {
         try {
             client = connectForLaunch(app, identity.first, identity.second)
             val (apk, libs, appProc) = buildLaunchPaths(app)
-            val cmd = "(CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
+            val cmd = "(trap '' HUP; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
                 "--nice-name=${app.packageName}:adb ${TetherMain::class.java.name} " +
                 "${app.packageName} $secret >$LOG_FILE 2>&1 </dev/null &); " +
                 "echo launched uid=\$(id -u)"
@@ -84,24 +85,23 @@ object AdbTetherLauncher {
             runCatching { client?.close() }
         }
 
-        return try {
-            val binder = binderFuture.get(BINDER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        try {
+            val binder = AdbHelperRegistry.waitForBinder(app, binderFuture, BINDER_TIMEOUT_SECONDS)
+                ?: error(
+                    app.localizedString(
+                        CommonR.string.adb_err_daemon_no_reply,
+                        "ADB helper launched but did not report back",
+                    ),
+                )
             AdbPairClient.markHelperLaunchedThisBoot(app)
             AdbPairClient.markPaired(app, true)
             ITetherService.Stub.asInterface(binder)
-        } catch (_: Throwable) {
-            error(
-                app.localizedString(
-                    CommonR.string.adb_err_daemon_no_reply,
-                    "ADB helper launched but did not report back",
-                ),
-            )
         } finally {
-            AdbHelperRegistry.cancelWaiting()
+            AdbHelperRegistry.cancelWaiting(binderFuture)
         }
     }
 
-    private fun buildLaunchPaths(app: Context): Triple<String, String, String> {
+    internal fun buildLaunchPaths(app: Context): Triple<String, String, String> {
         val apk = app.applicationInfo.sourceDir
         val abi = if (Process.is64Bit()) {
             Build.SUPPORTED_64_BIT_ABIS.firstOrNull() ?: "arm64-v8a"
@@ -201,7 +201,7 @@ object AdbTetherLauncher {
             .getOrDefault(false)
     }
 
-    private fun retireAndRespawn(app: Context, service: ITetherService): ITetherService? {
+    internal fun retireAndRespawn(app: Context, service: ITetherService): ITetherService? {
         val (apk, libs, _) = buildLaunchPaths(app)
         val secret = AdbHelperRegistry.secret(app)
         val future = AdbHelperRegistry.expectNew()
@@ -210,14 +210,14 @@ object AdbTetherLauncher {
         }.getOrDefault(false)
         if (respawned) {
             val upgraded = runCatching { future.get(6L, TimeUnit.SECONDS) }.getOrNull()
-            AdbHelperRegistry.cancelWaiting()
+            AdbHelperRegistry.cancelWaiting(future)
             if (upgraded != null) {
                 AdbPairClient.markHelperLaunchedThisBoot(app)
                 val iface = ITetherService.Stub.asInterface(upgraded)
                 if (isCurrentContract(iface)) return iface
             }
         } else {
-            AdbHelperRegistry.cancelWaiting()
+            AdbHelperRegistry.cancelWaiting(future)
         }
         runCatching { service.destroyService() }
         runCatching { Thread.sleep(450L) }

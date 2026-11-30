@@ -13,6 +13,7 @@ class BootReceiver : BroadcastReceiver() {
         val ctx = context?.applicationContext ?: return
         val action = intent?.action ?: return
         if (action !in SUPPORTED_ACTIONS) return
+        com.follow.clash.tether.ShizukuTetherManager.clearSessionRestore(ctx)
         if (!AutoVpnController.shouldStartOnBoot(ctx)) return
         if (VpnService.prepare(ctx) != null) return
 

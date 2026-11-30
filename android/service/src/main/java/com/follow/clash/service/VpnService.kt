@@ -7,6 +7,7 @@ import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
@@ -123,6 +124,17 @@ class VpnService : SystemVpnService(), ManagedService {
     override fun onRevoke() {
         stop()
         notifyVpnRevoked()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (synchronized(tunLock) { tunRunning }) {
+            runCatching {
+                val keepAlive = Intent(applicationContext, VpnService::class.java)
+                    .setAction(ManagedService.ACTION_INTERNAL_START)
+                ContextCompat.startForegroundService(applicationContext, keepAlive)
+            }
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     private fun handleStart(options: VpnOptions) {

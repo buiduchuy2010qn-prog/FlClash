@@ -5406,7 +5406,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'TLS 443 опции не найдены (попробуйте узлы WS порт 80)';
+      'Активные zero-rating опции не найдены на портах 443 и 80';
 
   @override
   String get carrierProbeStatusNoCellular =>

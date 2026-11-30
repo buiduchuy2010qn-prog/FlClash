@@ -5463,7 +5463,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'Sin plan TLS 443 detectado (prueba nodos WS puerto 80)';
+      'No se detectó ningún plan zero-rating activo en los puertos 443 u 80';
 
   @override
   String get carrierProbeStatusNoCellular =>

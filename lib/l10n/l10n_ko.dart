@@ -5230,7 +5230,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'TLS 443 전용 요금제 미감지 (포트 80 WS 노드 시도)';
+      '포트 443 또는 80에서 활성 전용 요금제가 감지되지 않았습니다';
 
   @override
   String get carrierProbeStatusNoCellular => '모바일 데이터 꺼짐 — 스캔하려면 4G를 켜세요';

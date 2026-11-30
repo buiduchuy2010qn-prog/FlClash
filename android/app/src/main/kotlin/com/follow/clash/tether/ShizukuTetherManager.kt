@@ -6,9 +6,11 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import com.follow.clash.OemCompatHelper
 import com.follow.clash.RunState
 import com.follow.clash.ServiceController
@@ -40,12 +42,15 @@ object ShizukuTetherManager {
     private const val PREFS_NAME = "flclash_shizuku_tether"
     private const val KEY_AUTO_SHARE_ON_VPN = "auto_share_on_vpn"
     private const val KEY_INCLUDE_USB = "tether_include_usb"
+    private const val KEY_SESSION_ACTIVE = "tether_session_active"
     private const val SHIZUKU_PERMISSION_REQ_CODE = 0x5445
     private const val TETHER_SUBNET_CIDR = "10.129.0.1/24"
     private const val TETHER_TUN_DNS = "0.0.0.0"
     private const val TETHER_TUN_STACK = "gvisor"
-    private const val TETHER_TUN_OPTIONS = """{"mtu":1400,"allow-quic":true}"""
+    private const val FLUTTER_PREFS = "FlutterSharedPreferences"
     private const val WATCHDOG_INTERVAL_MS = 4000L
+    private const val WATCHDOG_AP_DOWN_STRIKES = 3
+    private const val WATCHDOG_HEAL_MAX_ATTEMPTS = 2
     private const val WATCHDOG_ALERT_ID = 9331
 
     private val lock = Any()
@@ -68,6 +73,8 @@ object ShizukuTetherManager {
     @Volatile
     private var lastError = ""
     private var watchdogJob: Job? = null
+    private var appWakeLock: PowerManager.WakeLock? = null
+    private var appWifiLock: WifiManager.WifiLock? = null
 
     fun isAutoShareOnVpn(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_SHARE_ON_VPN, false)
@@ -81,6 +88,17 @@ object ShizukuTetherManager {
 
     fun setIncludeUsb(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_INCLUDE_USB, enabled).apply()
+    }
+
+    fun shouldRestoreSession(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SESSION_ACTIVE, false)
+
+    fun clearSessionRestore(context: Context) {
+        prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, false).apply()
+    }
+
+    private fun markSessionActive(context: Context, running: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, running).apply()
     }
 
     fun isActive(): Boolean = active && Core.isTetherTunRunning()
@@ -377,7 +395,7 @@ object ShizukuTetherManager {
                 stack = TETHER_TUN_STACK,
                 address = TETHER_SUBNET_CIDR,
                 dns = TETHER_TUN_DNS,
-                options = TETHER_TUN_OPTIONS,
+                options = buildTetherTunOptions(shouldAllowTetherQuic(context)),
             )
             if (!started) {
                 lastError = context.localizedString(
@@ -389,6 +407,8 @@ object ShizukuTetherManager {
             }
             active = true
             mutableActiveFlow.value = true
+            markSessionActive(context.applicationContext, true)
+            acquireAppKeepAwakeLocksLocked(context.applicationContext)
             startWatchdogLocked(context.applicationContext)
             GlobalState.log("VPN tether hotspot started via $privilegeMode ($TETHER_SUBNET_CIDR)")
             return mapOf("ok" to true, "status" to getStatus(context))
@@ -397,6 +417,7 @@ object ShizukuTetherManager {
 
     fun stop(context: Context = GlobalState.application): Map<String, Any?> {
         synchronized(lock) {
+            markSessionActive(context.applicationContext, false)
             stopLocked(notifyLoss = false, context = context)
             return getStatus(context)
         }
@@ -411,10 +432,83 @@ object ShizukuTetherManager {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun acquireAppKeepAwakeLocksLocked(appContext: Context) {
+        runCatching {
+            val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (appWakeLock == null && pm != null) {
+                appWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FlClash:HotspotWakeLock").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (appWakeLock?.isHeld == false) {
+                appWakeLock?.acquire()
+            }
+        }
+        runCatching {
+            val wm = appContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            if (appWifiLock == null && wm != null) {
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                appWifiLock = wm.createWifiLock(mode, "FlClash:HotspotWifiLock").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            if (appWifiLock?.isHeld == false) {
+                appWifiLock?.acquire()
+            }
+        }
+    }
+
+    private fun releaseAppKeepAwakeLocksLocked() {
+        runCatching {
+            if (appWakeLock?.isHeld == true) {
+                appWakeLock?.release()
+            }
+        }
+        appWakeLock = null
+        runCatching {
+            if (appWifiLock?.isHeld == true) {
+                appWifiLock?.release()
+            }
+        }
+        appWifiLock = null
+    }
+
+    private fun tryHealTetherLocked(appContext: Context): Boolean {
+        if (!active || ServiceController.runtime?.vpn != true) return false
+        service = null
+        val svc = bindHelperService(appContext) ?: return false
+        runCatching { svc.bindParentDeath(deathToken) }
+        val pfd = runCatching { svc.startTetherTun(isIncludeUsb(appContext), 1400) }.getOrNull() ?: return false
+        val rawFd = runCatching { pfd.detachFd() }.getOrElse {
+            runCatching { pfd.close() }
+            return false
+        }
+        val started = Core.startTetherTun(
+            fd = rawFd,
+            stack = TETHER_TUN_STACK,
+            address = TETHER_SUBNET_CIDR,
+            dns = TETHER_TUN_DNS,
+            options = buildTetherTunOptions(shouldAllowTetherQuic(appContext)),
+        )
+        if (!started) {
+            runCatching { svc.stopTether() }
+            return false
+        }
+        GlobalState.log("Tether watchdog self-healed hotspot tunnel seamlessly")
+        return true
+    }
+
     private fun startWatchdogLocked(appContext: Context) {
         watchdogJob?.cancel()
         watchdogJob = scope.launch {
             var hotspotSeenUp = false
+            var consecutiveApDown = 0
+            var consecutiveSvcFailures = 0
             while (isActive && active) {
                 delay(WATCHDOG_INTERVAL_MS)
                 if (!active) break
@@ -427,22 +521,53 @@ object ShizukuTetherManager {
                 }
                 val svcUp = binderUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
                 val hotspotUp = svcUp && runCatching { svc.isWifiHotspotActive }.getOrDefault(false)
-                if (hotspotUp) hotspotSeenUp = true
 
-                val broken = !coreUp || !svcUp || (hotspotSeenUp && !hotspotUp)
-                if (broken) {
-                    GlobalState.log("Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
-                    synchronized(lock) {
-                        if (active) {
-                            lastError = appContext.localizedString(
-                                CommonR.string.tether_err_watchdog_stopped,
-                                "Hotspot was stopped automatically to prevent cellular IP leak.",
-                            )
-                            stopLocked(notifyLoss = true, context = appContext)
+                if (coreUp && svcUp) {
+                    consecutiveSvcFailures = 0
+                    if (hotspotUp) {
+                        hotspotSeenUp = true
+                        consecutiveApDown = 0
+                    } else if (hotspotSeenUp) {
+                        consecutiveApDown++
+                        if (consecutiveApDown >= WATCHDOG_AP_DOWN_STRIKES) {
+                            GlobalState.log("Tether watchdog observed hotspot off for $consecutiveApDown polls")
+                            synchronized(lock) {
+                                if (active) {
+                                    markSessionActive(appContext, false)
+                                    lastError = appContext.localizedString(
+                                        CommonR.string.tether_err_watchdog_stopped,
+                                        "Hotspot was stopped automatically to prevent cellular IP leak.",
+                                    )
+                                    stopLocked(notifyLoss = true, context = appContext)
+                                }
+                            }
+                            break
                         }
                     }
-                    break
+                    continue
                 }
+
+                if (ServiceController.runtime?.vpn == true && consecutiveSvcFailures < WATCHDOG_HEAL_MAX_ATTEMPTS) {
+                    consecutiveSvcFailures++
+                    val healed = synchronized(lock) { tryHealTetherLocked(appContext) }
+                    if (healed) {
+                        consecutiveSvcFailures = 0
+                        consecutiveApDown = 0
+                        continue
+                    }
+                }
+
+                GlobalState.log("Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp)")
+                synchronized(lock) {
+                    if (active) {
+                        lastError = appContext.localizedString(
+                            CommonR.string.tether_err_watchdog_stopped,
+                            "Hotspot was stopped automatically to prevent cellular IP leak.",
+                        )
+                        stopLocked(notifyLoss = true, context = appContext)
+                    }
+                }
+                break
             }
         }
     }
@@ -452,6 +577,7 @@ object ShizukuTetherManager {
         watchdogJob = null
         active = false
         mutableActiveFlow.value = false
+        releaseAppKeepAwakeLocksLocked()
         runCatching { Core.stopTetherTun() }
         runCatching { service?.stopTether() }
         if (!isAdbBound) {
@@ -530,7 +656,7 @@ object ShizukuTetherManager {
         val args = Shizuku.UserServiceArgs(
             ComponentName(context.packageName, TetherUserService::class.java.name),
         )
-            .daemon(false)
+            .daemon(true)
             .processNameSuffix("tether")
             .debuggable(debuggable)
             .version(versionCode)
@@ -610,6 +736,19 @@ object ShizukuTetherManager {
                 info.versionCode
             }
         }.getOrDefault(1)
+    }
+
+    internal fun buildTetherTunOptions(allowQuic: Boolean): String =
+        """{"mtu":1400,"allow-quic":$allowQuic}"""
+
+    private fun shouldAllowTetherQuic(context: Context): Boolean {
+        val flutterPrefs = context.applicationContext.getSharedPreferences(
+            FLUTTER_PREFS,
+            Context.MODE_PRIVATE,
+        )
+        val optimize4g = flutterPrefs.getBoolean("flutter.optimize_4g_preset", true)
+        val speedBoost = flutterPrefs.getBoolean("flutter.speed_boost_preset", false)
+        return speedBoost && !optimize4g
     }
 
     private fun prefs(context: Context) =

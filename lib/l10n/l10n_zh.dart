@@ -5073,8 +5073,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get carrierProbeStatusGeneralData => '主流量正常可用（所有目标均可直连）';
 
   @override
-  String get carrierProbeStatusAllBlocked =>
-      '未检测到 443 TLS 定向通道（可尝试 80 端口 WS 节点）';
+  String get carrierProbeStatusAllBlocked => '未在 443 或 80 端口检测到可用的免流定向通道';
 
   @override
   String get carrierProbeStatusNoCellular => '移动数据 (4G/5G) 未开启 — 请开启 4G 后再扫描';

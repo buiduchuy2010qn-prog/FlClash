@@ -66,37 +66,54 @@ object AdbHelperRegistry {
         return false
     }
 
+    fun sendWakeSignal(context: Context): Boolean {
+        val token = secret(context.applicationContext)
+        for (port in WAKE_PORTS) {
+            val ok = runCatching {
+                Socket().use { sock ->
+                    sock.connect(InetSocketAddress("127.0.0.1", port), 250)
+                    sock.soTimeout = 500
+                    sock.getOutputStream().write("WAKE $token\n".toByteArray(StandardCharsets.UTF_8))
+                    sock.getOutputStream().flush()
+                    val reply = BufferedReader(
+                        InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8),
+                    ).readLine()
+                    reply?.startsWith("OK ") == true
+                }
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        return false
+    }
+
+    internal fun waitForBinder(
+        app: Context,
+        future: CompletableFuture<IBinder>,
+        timeoutSeconds: Long,
+    ): IBinder? {
+        val deadline = System.currentTimeMillis() + timeoutSeconds * 1000L
+        while (System.currentTimeMillis() < deadline) {
+            val remaining = (deadline - System.currentTimeMillis()).coerceIn(50L, 600L)
+            val got = runCatching { future.get(remaining, TimeUnit.MILLISECONDS) }.getOrNull()
+            if (got != null) return got
+            live()?.asBinder()?.let { return it }
+            sendWakeSignal(app)
+        }
+        return runCatching { future.get(50L, TimeUnit.MILLISECONDS) }.getOrNull()
+            ?: live()?.asBinder()
+    }
+
     fun wakeExistingDaemon(context: Context, timeoutMs: Long = 2500L): ITetherService? {
         live()?.let { return it }
         val app = context.applicationContext
-        val token = secret(app)
         val future = expectNew()
         try {
-            var woke = false
-            for (port in WAKE_PORTS) {
-                val ok = runCatching {
-                    Socket().use { sock ->
-                        sock.connect(InetSocketAddress("127.0.0.1", port), 250)
-                        sock.soTimeout = 600
-                        sock.getOutputStream().write("WAKE $token\n".toByteArray(StandardCharsets.UTF_8))
-                        sock.getOutputStream().flush()
-                        val reply = BufferedReader(
-                            InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8),
-                        ).readLine()
-                        reply?.startsWith("OK ") == true
-                    }
-                }.getOrDefault(false)
-                if (ok) {
-                    woke = true
-                    break
-                }
-            }
-            if (!woke) return null
+            if (!sendWakeSignal(app)) return null
             val binder = runCatching { future.get(timeoutMs, TimeUnit.MILLISECONDS) }.getOrNull() ?: return null
             AdbPairClient.markHelperLaunchedThisBoot(app)
             return ITetherService.Stub.asInterface(binder)
         } finally {
-            cancelWaiting()
+            cancelWaiting(future)
         }
     }
 
@@ -115,9 +132,11 @@ object AdbHelperRegistry {
         return live()
     }
 
-    fun cancelWaiting() = synchronized(lock) {
-        waiter?.cancel(false)
-        waiter = null
+    fun cancelWaiting(expected: CompletableFuture<IBinder>? = null) = synchronized(lock) {
+        if (expected == null || waiter === expected) {
+            waiter?.cancel(false)
+            waiter = null
+        }
     }
 
     internal fun accept(binder: IBinder) {
