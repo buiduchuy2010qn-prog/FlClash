@@ -1,0 +1,3 @@
+- Thêm quản lý thiết bị kết nối điểm phát Wi-Fi: theo dõi lưu lượng và thời gian online theo từng máy, đặt tên gợi nhớ, giới hạn thời gian hoặc dung lượng mỗi ngày, tự động chặn địa chỉ MAC khi vượt ngưỡng và xem lịch sử kết nối 30 ngày
+- Sửa lỗi tự tắt điểm phát Wi-Fi do cảnh báo Bảo vệ IP: mặc định giữ điểm phát ổn định và khóa rò rỉ mạng 4G gốc khi VPN chập chờn hoặc khởi động lại, tự nối lại ngay khi VPN hồi phục, kèm tùy chọn bật chế độ tự tắt nghiêm ngặt
+- Cải thiện ghép nối và dò cổng Gỡ lỗi không dây trên Android 11 đến 16 và thiết bị Samsung khi đang bật VPN
