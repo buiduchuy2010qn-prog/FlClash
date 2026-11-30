@@ -181,6 +181,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       final res = await app!.startShizukuTether(includeUsb: includeUsb);
       if (!mounted) return;
       if (res.ok && res.status != null) {
+        ref.read(rootHotspotShareProvider.notifier).value = false;
         setState(() => _status = res.status!);
       } else {
         await _refreshStatus();
@@ -273,6 +274,8 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       ref.read(rootHotspotShareProvider.notifier).value = false;
       dialogs.showBanner(l.hotspotRootFailed, level: BannerLevel.error);
     } else {
+      await _refreshStatus();
+      if (!mounted) return;
       dialogs.showBanner(l.hotspotRootEnabledTip);
     }
   }

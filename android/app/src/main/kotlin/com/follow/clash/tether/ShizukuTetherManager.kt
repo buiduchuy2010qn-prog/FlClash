@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import com.follow.clash.OemCompatHelper
+import com.follow.clash.RootHotspotManager
 import com.follow.clash.RunState
 import com.follow.clash.ServiceController
 import com.follow.clash.ServiceState
@@ -434,15 +435,20 @@ object ShizukuTetherManager {
                 )
                 return mapOf("ok" to false, "error" to "vpn_not_running", "message" to lastError)
             }
-            val svc = bindHelperService(context) ?: run {
-                if (lastError.isEmpty()) {
-                    lastError = context.localizedString(
-                        CommonR.string.tether_err_bind_timeout,
-                        "Timed out connecting to hotspot helper service.",
-                    )
+            val svc = if (isServiceHealthy(bound)) {
+                bound
+            } else {
+                bindHelperService(context) ?: run {
+                    if (lastError.isEmpty()) {
+                        lastError = context.localizedString(
+                            CommonR.string.tether_err_bind_timeout,
+                            "Timed out connecting to hotspot helper service.",
+                        )
+                    }
+                    return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
                 }
-                return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
             }
+            RootHotspotManager.disableIfActive()
             runCatching { svc.bindParentDeath(deathToken) }
             val pfd = runCatching { svc.startTetherTun(includeUsb, 1400) }.getOrNull()
             if (pfd == null) {

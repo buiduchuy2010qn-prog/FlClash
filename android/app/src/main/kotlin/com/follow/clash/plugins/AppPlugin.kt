@@ -401,6 +401,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "setRootHotspotShare" -> reply(result) {
                 if (call.argument<Boolean>("enabled") == true) {
+                    if (ShizukuTetherManager.isActive()) {
+                        ShizukuTetherManager.stop(GlobalState.application)
+                    }
                     RootHotspotManager.enable(GlobalState.application)
                 } else {
                     RootHotspotManager.disable()

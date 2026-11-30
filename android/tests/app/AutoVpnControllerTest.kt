@@ -61,4 +61,19 @@ class AutoVpnControllerTest {
             ),
         )
     }
+
+    @Test
+    fun activeHotspotPreventsAutoStopOnValidatedWifi() {
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                hotspotActive = true,
+            ),
+        )
+    }
 }

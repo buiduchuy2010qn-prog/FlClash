@@ -32,9 +32,10 @@ internal fun decideAutoVpnAction(
     hasValidatedWifi: Boolean,
     hasCellular: Boolean,
     isRunRequested: Boolean,
+    hotspotActive: Boolean = false,
 ): AutoVpnAction {
     if (offWifi && hasValidatedWifi) {
-        return if (isRunRequested) AutoVpnAction.STOP else AutoVpnAction.NONE
+        return if (isRunRequested && !hotspotActive) AutoVpnAction.STOP else AutoVpnAction.NONE
     }
     if (onCellular && !hasValidatedWifi && hasCellular) {
         return if (!isRunRequested) AutoVpnAction.START else AutoVpnAction.NONE
@@ -208,6 +209,8 @@ object AutoVpnController {
                 hasValidatedWifi = hasValidatedWifi,
                 hasCellular = hasCellular,
                 isRunRequested = ServiceState.isRunRequested,
+                hotspotActive = com.follow.clash.tether.ShizukuTetherManager.isActive() ||
+                    RootHotspotManager.isActive,
             )
         ) {
             AutoVpnAction.START -> {
