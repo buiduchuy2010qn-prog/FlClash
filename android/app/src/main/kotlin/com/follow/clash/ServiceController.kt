@@ -136,6 +136,7 @@ object ServiceController {
         )
         if (!options.enable) {
             ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
+            RootHotspotManager.disableIfActive()
         } else if (
             (ShizukuTetherManager.isAutoShareOnVpn(GlobalState.application) ||
                 ShizukuTetherManager.shouldRestoreSession(GlobalState.application)) &&
@@ -192,6 +193,7 @@ object ServiceController {
             }
             if (wasCurrent) {
                 ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
+                RootHotspotManager.disableIfActive()
                 ServiceState.handleServiceLost(token)
             }
         }

@@ -22,6 +22,7 @@ import com.follow.clash.service.models.tunMtu
 import com.follow.clash.service.models.tunOptions
 import com.follow.clash.service.modules.ServiceModules
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
 
@@ -35,6 +36,9 @@ class VpnService : SystemVpnService(), ManagedService {
         try {
             cleanup()
         } finally {
+            if (activeInstance === this) {
+                activeInstance = null
+            }
             super.onDestroy()
         }
     }
@@ -161,6 +165,7 @@ class VpnService : SystemVpnService(), ManagedService {
                     ),
                 )
             }
+            activeInstance = this@VpnService
             establish()?.detachFd()
                 ?: error("VPN establishment was rejected by the system")
         }
@@ -306,6 +311,9 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun stopTunLocked() {
+        if (activeInstance === this) {
+            activeInstance = null
+        }
         NetworkObserver.setUnderlyingNetworkListener(null)
         runCatching { setUnderlyingNetworks(null) }
         if (tunRunning) {
@@ -315,6 +323,13 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     companion object {
+        @Volatile
+        private var activeInstance: VpnService? = null
+
+        fun protectSocket(socket: Socket): Boolean {
+            val svc = activeInstance ?: return false
+            return runCatching { svc.protect(socket) }.getOrDefault(false)
+        }
         // mihomo's own TUN default: 198.18.0.0/15 is benchmarking space no LAN
         // uses, and its fake-ip pool starts at .4, past this /30.
         private const val IPV4_ADDRESS = "198.18.0.1/30"

@@ -7,6 +7,7 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.follow.clash.service.VpnService
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetSocketAddress
@@ -21,6 +22,8 @@ object AdbPorts {
         if (port !in 1..65535) return false
         return runCatching {
             Socket().use { socket ->
+                runCatching { socket.bind(null) }
+                VpnService.protectSocket(socket)
                 socket.connect(InetSocketAddress("127.0.0.1", port), timeoutMs)
                 true
             }

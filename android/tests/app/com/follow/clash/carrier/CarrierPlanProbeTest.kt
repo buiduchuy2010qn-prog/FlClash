@@ -186,4 +186,79 @@ class CarrierPlanProbeTest {
         )
         assertEquals(3, CarrierPlanProbe.selectBestCellularIndex(candidates))
     }
+
+    @Test
+    fun selectReadyCellularIndexFiltersOutSuspendedAndDnslessNetworks() {
+        val suspendedOrEmpty = listOf(
+            CarrierPlanProbe.CellularCandidate(
+                index = 0,
+                hasInternet = true,
+                notRestricted = true,
+                notSuspended = false,
+                hasIpv4 = true,
+                dnsCount = 2,
+                validated = true,
+                isActiveDefault = false,
+            ),
+            CarrierPlanProbe.CellularCandidate(
+                index = 1,
+                hasInternet = true,
+                notRestricted = true,
+                notSuspended = true,
+                hasIpv4 = false,
+                dnsCount = 0,
+                validated = false,
+                isActiveDefault = false,
+            ),
+        )
+        assertEquals(null, CarrierPlanProbe.selectReadyCellularIndex(suspendedOrEmpty))
+
+        val ready = suspendedOrEmpty + CarrierPlanProbe.CellularCandidate(
+            index = 2,
+            hasInternet = true,
+            notRestricted = true,
+            notSuspended = true,
+            hasIpv4 = true,
+            dnsCount = 2,
+            validated = false,
+            isActiveDefault = false,
+        )
+        assertEquals(2, CarrierPlanProbe.selectReadyCellularIndex(ready))
+    }
+
+    @Test
+    fun classifyProbeStateDetectsZeroRatedEvenWhenOneNeutralHostPasses() {
+        assertEquals(
+            "zero_rated_detected" to false,
+            CarrierPlanProbe.classifyProbeState(
+                neutralSuccessCount = 1,
+                reachablePlanCount = 5,
+                totalPlanCount = 8,
+            ),
+        )
+        assertEquals(
+            "general_data_active" to true,
+            CarrierPlanProbe.classifyProbeState(
+                neutralSuccessCount = 2,
+                reachablePlanCount = 5,
+                totalPlanCount = 8,
+            ),
+        )
+        assertEquals(
+            "general_data_active" to true,
+            CarrierPlanProbe.classifyProbeState(
+                neutralSuccessCount = 1,
+                reachablePlanCount = 0,
+                totalPlanCount = 8,
+            ),
+        )
+        assertEquals(
+            "all_blocked" to false,
+            CarrierPlanProbe.classifyProbeState(
+                neutralSuccessCount = 0,
+                reachablePlanCount = 0,
+                totalPlanCount = 8,
+            ),
+        )
+    }
 }

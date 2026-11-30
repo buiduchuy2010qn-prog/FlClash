@@ -264,4 +264,77 @@ class TetherUserServiceTest {
             ),
         )
     }
+
+    @Test
+    fun wlan0HotspotDetectionRejectsHomeWifiWhenSoftApDisabledAndAcceptsStdSubnets() {
+        assertFalse(
+            TetherUserService.isWlan0HotspotIpv4(
+                host = "192.168.1.10",
+                wifiTetheringStarted = true,
+                apExplicitlyDisabled = true,
+            ),
+        )
+        assertTrue(
+            TetherUserService.isWlan0HotspotIpv4(
+                host = "192.168.100.1",
+                wifiTetheringStarted = true,
+                apExplicitlyDisabled = false,
+            ),
+        )
+        assertTrue(
+            TetherUserService.isWlan0HotspotIpv4(
+                host = "192.168.43.1",
+                wifiTetheringStarted = false,
+                apExplicitlyDisabled = true,
+            ),
+        )
+    }
+
+    @Test
+    fun expectNewWithClearLatestFalseCancelsPreviousWaiterWithoutClearingCachePath() {
+        val first = AdbHelperRegistry.expectNew(clearLatest = false)
+        val second = AdbHelperRegistry.expectNew(clearLatest = false)
+        assertTrue(first.isCancelled)
+        assertFalse(second.isCancelled)
+        AdbHelperRegistry.cancelWaiting(second)
+        assertTrue(second.isCancelled)
+    }
+
+    @Test
+    fun clearStaleErrorClearsOfflineAdbPortMessagesWhenDaemonAliveOrHotspotActive() {
+        val viPortMissing =
+            "Chưa tìm thấy cổng Gỡ lỗi không dây. Hãy bật công tắc Gỡ lỗi không dây 1 lần khi có Wi-Fi hoặc giữ cổng TCP 5555."
+        assertTrue(
+            ShizukuTetherManager.shouldClearStaleError(
+                isRunning = false,
+                daemonAlive = true,
+                state = "ready",
+                error = viPortMissing,
+            ),
+        )
+        assertTrue(
+            ShizukuTetherManager.shouldClearStaleError(
+                isRunning = true,
+                daemonAlive = false,
+                state = "active",
+                error = viPortMissing,
+            ),
+        )
+        assertFalse(
+            ShizukuTetherManager.shouldClearStaleError(
+                isRunning = false,
+                daemonAlive = false,
+                state = "ready",
+                error = viPortMissing,
+            ),
+        )
+        assertFalse(
+            ShizukuTetherManager.shouldClearStaleError(
+                isRunning = false,
+                daemonAlive = true,
+                state = "ready",
+                error = "On Xiaomi/HyperOS, enable USB debugging (Security settings) and try again.",
+            ),
+        )
+    }
 }

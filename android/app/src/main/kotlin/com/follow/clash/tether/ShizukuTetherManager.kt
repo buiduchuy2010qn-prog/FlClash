@@ -212,23 +212,51 @@ object ShizukuTetherManager {
         }
     }
 
+    internal fun shouldClearStaleError(
+        isRunning: Boolean,
+        daemonAlive: Boolean,
+        state: String,
+        error: String,
+    ): Boolean {
+        if (error.isEmpty()) return false
+        if (isRunning) return true
+        if (daemonAlive && (state == "ready" || state == "active")) {
+            val lower = error.lowercase()
+            return error.startsWith("Shizuku state is ") ||
+                lower.contains("does not belong to 2000") ||
+                lower.contains("wireless debugging") ||
+                lower.contains("gỡ lỗi không dây") ||
+                lower.contains("5555") ||
+                lower.contains("adb") ||
+                lower.contains("bind") ||
+                lower.contains("helper service") ||
+                lower.contains("timeout") ||
+                lower.contains("timed out")
+        }
+        return false
+    }
+
     fun getStatus(context: Context): Map<String, Any?> {
-        val daemonAlive = AdbTetherLauncher.isDaemonReachable(context)
+        val activeHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
+            ?: AdbHelperRegistry.live()
+        val isRunning = isActive()
+        val daemonAlive = (isAdbBound && activeHelper != null) || AdbTetherLauncher.isDaemonReachable(context)
         val (privilegeMode, state) = resolvePrivilegeAndState(context, daemonAliveOverride = daemonAlive)
         val installed = isShizukuInstalled(context)
         val rootAvail = RootTetherLauncher.hasSuBinary()
-        if (AdbPairClient.isPaired(context) && !daemonAlive) {
+        if (!isRunning && AdbPairClient.isPaired(context) && AdbHelperRegistry.live() == null) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }
-        if ((state == "ready" || state == "active") &&
-            (lastError.startsWith("Shizuku state is ") || lastError.contains("does not belong to 2000"))
+        if (shouldClearStaleError(
+                isRunning = isRunning,
+                daemonAlive = daemonAlive,
+                state = state,
+                error = lastError,
+            )
         ) {
             lastError = ""
         }
-        val activeHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
-            ?: AdbHelperRegistry.live()
         val hotspotUp = runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
-        val isRunning = isActive()
         val clients = if (isRunning && activeHelper != null) {
             parseConnectedClientsJson(runCatching { activeHelper.connectedClientsJson }.getOrNull())
         } else {
@@ -402,6 +430,7 @@ object ShizukuTetherManager {
         val entryEpoch: Long
         synchronized(lock) {
             if (isActive()) {
+                lastError = ""
                 return mapOf("ok" to true, "status" to getStatus(context))
             }
             lastError = ""
@@ -426,6 +455,7 @@ object ShizukuTetherManager {
                 return mapOf("ok" to false, "error" to "cancelled", "message" to "")
             }
             if (isActive()) {
+                lastError = ""
                 return mapOf("ok" to true, "status" to getStatus(context))
             }
             if (ServiceController.runtime?.vpn != true) {
@@ -489,6 +519,7 @@ object ShizukuTetherManager {
                 return mapOf("ok" to false, "error" to "core_tether_failed", "message" to lastError)
             }
             active = true
+            lastError = ""
             mutableActiveFlow.value = true
             val initialClients = parseConnectedClientsJson(runCatching { svc.connectedClientsJson }.getOrNull())
             LiveTelemetry.updateHotspot(true, initialClients.size)
@@ -579,7 +610,11 @@ object ShizukuTetherManager {
             if (!active || ServiceController.runtime?.vpn != true) return false
             service?.takeIf(::isServiceHealthy) ?: AdbHelperRegistry.live()?.takeIf(::isServiceHealthy)
         }
-        val svc = currentSvc ?: bindHelperService(appContext) ?: return false
+        val savedError = lastError
+        val svc = currentSvc ?: bindHelperService(appContext) ?: run {
+            lastError = savedError
+            return false
+        }
         synchronized(lock) {
             if (!active || ServiceController.runtime?.vpn != true) return false
             service = svc

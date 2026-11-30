@@ -9,10 +9,13 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.SystemClock
 import android.telephony.TelephonyManager
+import com.follow.clash.service.VpnService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -229,6 +232,7 @@ object CarrierPlanProbe {
             val dnsCount = runCatching { lp?.dnsServers?.size ?: 0 }.getOrDefault(0)
             val captiveSlot = AtomicBoolean(false)
             val clockSkewSlot = AtomicLong(Long.MIN_VALUE)
+            val probeLimiter = Semaphore(4)
 
             val probeOutcome = coroutineScope {
                 val dnsDeferred = async(Dispatchers.IO) {
@@ -238,89 +242,134 @@ object CarrierPlanProbe {
                     }.getOrDefault(false)
                 }
                 val gstatic = async(Dispatchers.IO) {
-                    probeTlsSniHost(
-                        network,
-                        "connectivitycheck.gstatic.com",
-                        "/generate_204",
-                        2000,
-                        clockSkewSlot = clockSkewSlot,
-                    )
-                }
-                val cloudflare = async(Dispatchers.IO) {
-                    probeTlsSniHost(
-                        network,
-                        "one.one.one.one",
-                        "/",
-                        2000,
-                        connectIpOverride = "1.1.1.1",
-                        clockSkewSlot = clockSkewSlot,
-                    )
-                }
-                val plansDeferred = probeTargets.map { target ->
-                    async(Dispatchers.IO) {
-                        var matchedHost = target.hosts.first()
-                        var matchedProtocol = ""
-                        var ok = false
-                        var latency = -1
-                        for (host in target.hosts) {
-                            val (tlsOk, tlsMs) = probeTlsSniHost(
-                                network,
-                                host,
-                                "/",
-                                1800,
-                                clockSkewSlot = clockSkewSlot,
-                            )
-                            if (tlsOk) {
-                                matchedHost = host
-                                matchedProtocol = "TLS 443"
-                                ok = true
-                                latency = tlsMs
-                                break
-                            }
-                        }
-                        if (!ok) {
-                            for (host in target.hosts) {
-                                val (httpOk, httpMs) = probeHttp80Host(
-                                    network,
-                                    host,
-                                    1600,
-                                    captiveSlot = captiveSlot,
-                                    clockSkewSlot = clockSkewSlot,
-                                )
-                                if (httpOk) {
-                                    matchedHost = host
-                                    matchedProtocol = "HTTP 80"
-                                    ok = true
-                                    latency = httpMs
-                                    break
-                                }
-                            }
-                        }
-                        mapOf(
-                            "id" to target.id,
-                            "host" to matchedHost,
-                            "protocol" to matchedProtocol,
-                            "reachable" to ok,
-                            "latencyMs" to latency,
+                    probeLimiter.withPermit {
+                        probeTlsSniHost(
+                            network,
+                            "connectivitycheck.gstatic.com",
+                            "/generate_204",
+                            3000,
+                            clockSkewSlot = clockSkewSlot,
+                            expectedStatusCodes = setOf(204),
                         )
                     }
                 }
+                val cloudflare = async(Dispatchers.IO) {
+                    probeLimiter.withPermit {
+                        probeTlsSniHost(
+                            network,
+                            "one.one.one.one",
+                            "/",
+                            3000,
+                            connectIpOverride = "1.1.1.1",
+                            clockSkewSlot = clockSkewSlot,
+                            expectedStatusCodes = (200..399).toSet(),
+                        )
+                    }
+                }
+                val exampleCheck = async(Dispatchers.IO) {
+                    probeLimiter.withPermit {
+                        probeTlsSniHost(
+                            network,
+                            "example.com",
+                            "/",
+                            3000,
+                            clockSkewSlot = clockSkewSlot,
+                            expectedStatusCodes = setOf(200),
+                        )
+                    }
+                }
+                val plansDeferred = probeTargets.map { target ->
+                    async(Dispatchers.IO) {
+                        probeLimiter.withPermit {
+                            var matchedHost = target.hosts.first()
+                            var matchedProtocol = ""
+                            var ok = false
+                            var latency = -1
+                            val resolvedByHost = HashMap<String, List<InetAddress>>(target.hosts.size)
+                            for ((hostIdx, host) in target.hosts.withIndex()) {
+                                val targets = resolveHostTargets(network, host)
+                                resolvedByHost[host] = targets
+                                if (targets.isEmpty()) continue
+                                val attemptStart = SystemClock.elapsedRealtime()
+                                var (tlsOk, tlsMs) = probeTlsSniHost(
+                                    network,
+                                    host,
+                                    "/",
+                                    2800,
+                                    clockSkewSlot = clockSkewSlot,
+                                    preResolvedTargets = targets,
+                                )
+                                if (!tlsOk && hostIdx == 0 && (SystemClock.elapsedRealtime() - attemptStart) >= 2000L) {
+                                    val retry = probeTlsSniHost(
+                                        network,
+                                        host,
+                                        "/",
+                                        2800,
+                                        clockSkewSlot = clockSkewSlot,
+                                        preResolvedTargets = targets,
+                                    )
+                                    tlsOk = retry.first
+                                    tlsMs = retry.second
+                                }
+                                if (tlsOk) {
+                                    matchedHost = host
+                                    matchedProtocol = "TLS 443"
+                                    ok = true
+                                    latency = tlsMs
+                                    break
+                                }
+                            }
+                            if (!ok) {
+                                for (host in target.hosts) {
+                                    val targets = resolvedByHost[host]?.takeIf { it.isNotEmpty() }
+                                        ?: resolveHostTargets(network, host)
+                                    if (targets.isEmpty()) continue
+                                    val (httpOk, httpMs) = probeHttp80Host(
+                                        network,
+                                        host,
+                                        2200,
+                                        captiveSlot = captiveSlot,
+                                        clockSkewSlot = clockSkewSlot,
+                                        preResolvedTargets = targets,
+                                    )
+                                    if (httpOk) {
+                                        matchedHost = host
+                                        matchedProtocol = "HTTP 80"
+                                        ok = true
+                                        latency = httpMs
+                                        break
+                                    }
+                                }
+                            }
+                            mapOf(
+                                "id" to target.id,
+                                "host" to matchedHost,
+                                "protocol" to matchedProtocol,
+                                "reachable" to ok,
+                                "latencyMs" to latency,
+                            )
+                        }
+                    }
+                }
                 val dnsOk = dnsDeferred.await()
-                val g1 = gstatic.await().first
-                val g2 = cloudflare.await().first
+                val neutralSuccessCount = listOf(
+                    gstatic.await().first,
+                    cloudflare.await().first,
+                    exampleCheck.await().first,
+                ).count { it }
                 val plans = plansDeferred.awaitAll()
-                Triple(g1 || g2, dnsOk, plans)
+                Triple(neutralSuccessCount, dnsOk, plans)
             }
 
-            val hasGeneralData = probeOutcome.first
+            val neutralSuccessCount = probeOutcome.first
             val dnsWorks = probeOutcome.second
             val plans = probeOutcome.third
-            val anyPlanReachable = plans.any { it["reachable"] == true }
-            val state = when {
-                hasGeneralData -> "general_data_active"
-                anyPlanReachable -> "zero_rated_detected"
-                else -> "all_blocked"
-            }
+            val reachablePlanCount = plans.count { it["reachable"] == true }
+            val (state, hasGeneralData) = classifyProbeState(
+                neutralSuccessCount = neutralSuccessCount,
+                reachablePlanCount = reachablePlanCount,
+                totalPlanCount = plans.size,
+            )
 
             mapOf(
                 "ok" to true,
@@ -386,6 +435,40 @@ object CarrierPlanProbe {
         val isActiveDefault: Boolean,
     )
 
+    internal fun classifyProbeState(
+        neutralSuccessCount: Int,
+        reachablePlanCount: Int,
+        totalPlanCount: Int,
+    ): Pair<String, Boolean> {
+        if (neutralSuccessCount >= 2) {
+            return "general_data_active" to true
+        }
+        if (reachablePlanCount > 0) {
+            return "zero_rated_detected" to false
+        }
+        if (neutralSuccessCount == 1) {
+            return "general_data_active" to true
+        }
+        return "all_blocked" to false
+    }
+
+    internal fun selectReadyCellularIndex(candidates: List<CellularCandidate>): Int? =
+        candidates
+            .filter {
+                it.hasInternet &&
+                    it.notRestricted &&
+                    it.notSuspended &&
+                    (it.hasIpv4 || it.dnsCount > 0)
+            }
+            .maxWithOrNull(
+                compareBy<CellularCandidate>(
+                    { it.hasIpv4 },
+                    { it.dnsCount > 0 },
+                    { it.validated },
+                    { it.isActiveDefault },
+                ).thenByDescending { it.index },
+            )?.index
+
     internal fun selectBestCellularIndex(candidates: List<CellularCandidate>): Int? =
         candidates
             .filter { it.hasInternet && it.notRestricted }
@@ -403,14 +486,14 @@ object CarrierPlanProbe {
     private fun acquireCellularNetwork(
         cm: ConnectivityManager,
     ): Pair<Network?, ConnectivityManager.NetworkCallback?> {
-        val existing = runCatching {
-            val nets = cm.allNetworks
+        val nets = runCatching { cm.allNetworks }.getOrDefault(emptyArray())
+        val candidates = runCatching {
             val activeNet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 runCatching { cm.activeNetwork }.getOrNull()
             } else {
                 null
             }
-            val candidates = nets.mapIndexedNotNull { idx, net ->
+            nets.mapIndexedNotNull { idx, net ->
                 val caps = cm.getNetworkCapabilities(net) ?: return@mapIndexedNotNull null
                 if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
@@ -443,11 +526,9 @@ object CarrierPlanProbe {
                     isActiveDefault = net == activeNet,
                 )
             }
-            selectBestCellularIndex(candidates)?.let { nets[it] }
-        }.getOrNull()
-        if (existing != null) {
-            return existing to null
-        }
+        }.getOrDefault(emptyList())
+
+        selectReadyCellularIndex(candidates)?.let { return nets[it] to null }
 
         val slot = AtomicReference<Network?>(null)
         val latch = CountDownLatch(1)
@@ -468,22 +549,43 @@ object CarrierPlanProbe {
             .build()
         val requested = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                cm.requestNetwork(req, callback, 3000)
+                cm.requestNetwork(req, callback, 5000)
             } else {
                 cm.requestNetwork(req, callback)
             }
             true
         }.getOrDefault(false)
-        if (!requested) {
-            return null to null
-        }
-        runCatching { latch.await(3200L, TimeUnit.MILLISECONDS) }
-        val resolved = slot.get()
-        if (resolved == null) {
+        if (requested) {
+            runCatching { latch.await(5200L, TimeUnit.MILLISECONDS) }
+            val resolved = slot.get()
+            if (resolved != null) {
+                repeat(5) {
+                    val lp = runCatching { cm.getLinkProperties(resolved) }.getOrNull()
+                    if (lp != null && (lp.linkAddresses.isNotEmpty() || lp.dnsServers.isNotEmpty())) {
+                        return resolved to callback
+                    }
+                    runCatching { Thread.sleep(80L) }
+                }
+                return resolved to callback
+            }
             runCatching { cm.unregisterNetworkCallback(callback) }
-            return null to null
         }
-        return resolved to callback
+        val fallback = selectBestCellularIndex(candidates)?.let { nets[it] }
+        return fallback to null
+    }
+
+    private fun bindAndProtectSocket(network: Network, socket: Socket) {
+        runCatching { socket.bind(null) }
+        VpnService.protectSocket(socket)
+        network.bindSocket(socket)
+        VpnService.protectSocket(socket)
+    }
+
+    private fun resolveHostTargets(network: Network, host: String): List<InetAddress> {
+        val addrs = runCatching { network.getAllByName(host) }.getOrNull() ?: return emptyList()
+        return (addrs.filterIsInstance<Inet4Address>() + addrs.filterNot { it is Inet4Address })
+            .distinct()
+            .take(2)
     }
 
     private fun probeTlsSniHost(
@@ -493,6 +595,8 @@ object CarrierPlanProbe {
         timeoutMs: Int,
         connectIpOverride: String? = null,
         clockSkewSlot: AtomicLong? = null,
+        expectedStatusCodes: Set<Int>? = null,
+        preResolvedTargets: List<InetAddress>? = null,
     ): Pair<Boolean, Int> {
         val start = SystemClock.elapsedRealtime()
         var raw: Socket? = null
@@ -501,17 +605,14 @@ object CarrierPlanProbe {
             val targets = if (connectIpOverride != null) {
                 listOfNotNull(InetAddress.getByName(connectIpOverride))
             } else {
-                val addrs = network.getAllByName(host)
-                (addrs.filterIsInstance<Inet4Address>() + addrs.filterNot { it is Inet4Address })
-                    .distinct()
-                    .take(2)
+                preResolvedTargets ?: resolveHostTargets(network, host)
             }
             if (targets.isEmpty()) return false to -1
             var connected: Socket? = null
             for (idx in targets.indices) {
                 val candidateSocket = Socket()
                 try {
-                    network.bindSocket(candidateSocket)
+                    bindAndProtectSocket(network, candidateSocket)
                     candidateSocket.tcpNoDelay = true
                     candidateSocket.connect(InetSocketAddress(targets[idx], 443), timeoutMs)
                     connected = candidateSocket
@@ -547,18 +648,32 @@ object CarrierPlanProbe {
                 InputStreamReader(ssl.inputStream, StandardCharsets.US_ASCII),
             )
             val statusLine = reader.readLine().orEmpty()
-            val validHttp = statusLine.startsWith("HTTP/1.") || statusLine.startsWith("HTTP/2")
+            val statusCode = statusLine.split(' ').getOrNull(1)?.toIntOrNull()
+            val validHttp = (statusLine.startsWith("HTTP/1.") || statusLine.startsWith("HTTP/2")) &&
+                statusCode != null &&
+                statusCode < 500
             if (!validHttp) {
                 return false to -1
             }
+            if (expectedStatusCodes != null && statusCode !in expectedStatusCodes) {
+                return false to -1
+            }
+            val headers = mutableListOf<String>()
+            for (i in 0 until 16) {
+                val line = runCatching { reader.readLine() }.getOrNull() ?: break
+                if (line.isEmpty()) break
+                headers.add(line)
+            }
+            if (statusCode in 301..308) {
+                val location = headers.firstOrNull {
+                    it.trim().lowercase(Locale.ROOT).startsWith("location:")
+                }?.substringAfter(':')?.trim().orEmpty().lowercase(Locale.ROOT)
+                if (captiveIndicators.any { location.contains(it) }) {
+                    return false to -1
+                }
+            }
             val elapsed = (SystemClock.elapsedRealtime() - start).toInt().coerceAtLeast(1)
             if (clockSkewSlot != null && clockSkewSlot.get() == Long.MIN_VALUE) {
-                val headers = mutableListOf<String>()
-                for (i in 0 until 16) {
-                    val line = runCatching { reader.readLine() }.getOrNull() ?: break
-                    if (line.isEmpty()) break
-                    headers.add(line)
-                }
                 parseHttpDateSkewSeconds(headers, System.currentTimeMillis(), elapsed)?.let { skew ->
                     clockSkewSlot.compareAndSet(Long.MIN_VALUE, skew)
                 }
@@ -578,21 +693,18 @@ object CarrierPlanProbe {
         timeoutMs: Int,
         captiveSlot: AtomicBoolean? = null,
         clockSkewSlot: AtomicLong? = null,
+        preResolvedTargets: List<InetAddress>? = null,
     ): Pair<Boolean, Int> {
         val start = SystemClock.elapsedRealtime()
         var raw: Socket? = null
         return try {
-            val addrs = network.getAllByName(host)
-            val targets =
-                (addrs.filterIsInstance<Inet4Address>() + addrs.filterNot { it is Inet4Address })
-                    .distinct()
-                    .take(2)
+            val targets = preResolvedTargets ?: resolveHostTargets(network, host)
             if (targets.isEmpty()) return false to -1
             var connected: Socket? = null
             for (idx in targets.indices) {
                 val candidateSocket = Socket()
                 try {
-                    network.bindSocket(candidateSocket)
+                    bindAndProtectSocket(network, candidateSocket)
                     candidateSocket.tcpNoDelay = true
                     candidateSocket.connect(InetSocketAddress(targets[idx], 80), timeoutMs)
                     connected = candidateSocket

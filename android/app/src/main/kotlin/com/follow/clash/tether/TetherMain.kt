@@ -107,13 +107,14 @@ object TetherMain {
         runCatching { serverToClose?.close() }
 
         val appProc = if (Process.is64Bit()) "app_process64" else "app_process32"
-        val cmd = "(trap '' HUP; sleep 0.25; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
-            "--nice-name=$pkg:adb ${TetherMain::class.java.name} " +
-            "$pkg $tok >/data/local/tmp/flclash_tether.log 2>&1 </dev/null &)"
+        val inner = "sleep 0.35; exec $appProc -Djava.library.path='$libs' /system/bin " +
+            "--nice-name=$pkg:adb ${TetherMain::class.java.name} $pkg $tok"
+        val cmd = "trap '' HUP TERM; (nohup setsid sh -c \"CLASSPATH='$apk' $inner\" " +
+            "</dev/null >/data/local/tmp/flclash_tether.log 2>&1 &) &"
         return runCatching {
             ProcessBuilder("sh", "-c", cmd).start()
             thread(name = "flclash-tether-respawn-exit", isDaemon = true) {
-                runCatching { Thread.sleep(200L) }
+                runCatching { Thread.sleep(600L) }
                 exitProcess(0)
             }
             true
@@ -146,11 +147,18 @@ object TetherMain {
                             sock.getOutputStream().flush()
                         }
                         "WAKE" -> {
-                            runCatching { sendBinderToApp(service, packageName, secret) }
                             sock.getOutputStream().write(
                                 "OK ${TetherUserService.CONTRACT_VERSION}\n".toByteArray(StandardCharsets.UTF_8),
                             )
                             sock.getOutputStream().flush()
+                            thread(name = "flclash-tether-wake-deliver", isDaemon = true) {
+                                runCatching { sendBinderToApp(service, packageName, secret) }
+                                    .onFailure {
+                                        System.err.println(
+                                            "wake binder deliver failed: ${TetherUserService.unwrapThrowableMessage(it)}",
+                                        )
+                                    }
+                            }
                         }
                     }
                 }

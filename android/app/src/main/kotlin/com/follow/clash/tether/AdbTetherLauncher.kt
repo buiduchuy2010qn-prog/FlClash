@@ -29,11 +29,18 @@ object AdbTetherLauncher {
     fun ensureDaemonWarmAsync(context: Context) {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !AdbPairClient.isPaired(app)) return
-        if (isDaemonReachable(app)) return
+        if (AdbHelperRegistry.live() != null) return
         if (!warming.compareAndSet(false, true)) return
         thread(name = "flclash-adb-warm", isDaemon = true) {
             try {
-                if (!isDaemonReachable(app)) {
+                if (AdbHelperRegistry.live() != null) return@thread
+                if (AdbHelperRegistry.isDaemonWakePortAlive(app)) {
+                    AdbHelperRegistry.wakeExistingDaemon(app, 3500L)
+                    return@thread
+                }
+                val hasTcpPort = AdbPairClient.getActiveTcpPortThisBoot(app) > 0 ||
+                    AdbPorts.isPortListening(AdbPairClient.getTcpPort(app), 150)
+                if (hasWifiTransport(app) || hasTcpPort) {
                     runCatching { launchOrAttach(app) }
                 }
             } finally {
@@ -48,7 +55,7 @@ object AdbTetherLauncher {
             if (isCurrentContract(existing)) return@synchronized existing
             retireAndRespawn(app, existing)?.let { return@synchronized it }
         }
-        AdbHelperRegistry.wakeExistingDaemon(app, 2000L)?.let { woken ->
+        AdbHelperRegistry.wakeExistingDaemon(app, 3500L)?.let { woken ->
             if (isCurrentContract(woken)) return@synchronized woken
             retireAndRespawn(app, woken)?.let { return@synchronized it }
         }
@@ -62,16 +69,16 @@ object AdbTetherLauncher {
         val identity = AdbPairClient.loadOrCreateIdentity(app)
             ?: error(app.localizedString(CommonR.string.adb_err_identity_failed, "Failed to load ADB RSA identity"))
         val secret = AdbHelperRegistry.secret(app)
-        val binderFuture = AdbHelperRegistry.expectNew()
+        val binderFuture = AdbHelperRegistry.expectNew(clearLatest = false)
 
         var client: AdbProtocolClient? = null
         try {
             client = connectForLaunch(app, identity.first, identity.second)
             val (apk, libs, appProc) = buildLaunchPaths(app)
-            val cmd = "(trap '' HUP; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
-                "--nice-name=${app.packageName}:adb ${TetherMain::class.java.name} " +
-                "${app.packageName} $secret >$LOG_FILE 2>&1 </dev/null &); " +
-                "echo launched uid=\$(id -u)"
+            val cmd = "trap '' HUP TERM; (nohup setsid sh -c \"CLASSPATH='$apk' exec $appProc " +
+                "-Djava.library.path='$libs' /system/bin --nice-name=${app.packageName}:adb " +
+                "${TetherMain::class.java.name} ${app.packageName} $secret\" " +
+                "</dev/null >$LOG_FILE 2>&1 &) & echo launched uid=\$(id -u)"
             val reply = client.execShell(cmd)
             if (reply.contains("uid=") && !reply.contains("uid=2000") && !reply.contains("uid=0")) {
                 error(
@@ -217,12 +224,12 @@ object AdbTetherLauncher {
     internal fun retireAndRespawn(app: Context, service: ITetherService): ITetherService? {
         val (apk, libs, _) = buildLaunchPaths(app)
         val secret = AdbHelperRegistry.secret(app)
-        val future = AdbHelperRegistry.expectNew()
+        val future = AdbHelperRegistry.expectNew(clearLatest = false)
         val respawned = runCatching {
             service.respawnFromApk(apk, libs, app.packageName, secret)
         }.getOrDefault(false)
         if (respawned) {
-            val upgraded = runCatching { future.get(6L, TimeUnit.SECONDS) }.getOrNull()
+            val upgraded = runCatching { future.get(8L, TimeUnit.SECONDS) }.getOrNull()
             AdbHelperRegistry.cancelWaiting(future)
             if (upgraded != null) {
                 AdbPairClient.markHelperLaunchedThisBoot(app)
@@ -231,6 +238,12 @@ object AdbTetherLauncher {
             }
         } else {
             AdbHelperRegistry.cancelWaiting(future)
+        }
+        val canRelaunch = hasWifiTransport(app) ||
+            AdbPairClient.getActiveTcpPortThisBoot(app) > 0 ||
+            AdbPorts.isPortListening(AdbPairClient.getTcpPort(app), 150)
+        if (!canRelaunch && runCatching { service.asBinder().pingBinder() }.getOrDefault(false)) {
+            return service
         }
         runCatching { service.destroyService() }
         runCatching { Thread.sleep(450L) }

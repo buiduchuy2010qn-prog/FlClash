@@ -347,7 +347,7 @@ class TetherUserService() : ITetherService.Stub() {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
         if (hasTetheredIfaces(cm)) return true
         if (isWifiManagerApActive(context)) return true
-        if (hasDownstreamNetworkInterface()) return true
+        if (hasDownstreamNetworkInterface(allowWlan0GenericPrivate = !isWifiManagerApExplicitlyDisabled(context))) return true
         val ipLinkUp = readCommandOutput(listOf("sh", "-c", "ip -o link show up 2>/dev/null"))
         if (isHotspotActiveFromShellOutputs(ipLinkUp, "")) return true
         val dumpsysTethering = readCommandOutput(listOf("sh", "-c", "dumpsys tethering 2>/dev/null | head -n 80"))
@@ -493,7 +493,34 @@ class TetherUserService() : ITetherService.Stub() {
         }.getOrDefault(false)
     }
 
-    private fun hasDownstreamNetworkInterface(): Boolean {
+    private fun isWifiManagerApExplicitlyDisabled(context: Context): Boolean {
+        return runCatching {
+            val managers = listOfNotNull(
+                context.getSystemService("sem_wifi"),
+                context.getSystemService(Context.WIFI_SERVICE),
+            )
+            var sawDisabled = false
+            for (mgr in managers) {
+                for (methodName in listOf("semGetWifiApState", "getWifiApState")) {
+                    val stateMethod = mgr.javaClass.methods.firstOrNull {
+                        it.name == methodName && it.parameterTypes.isEmpty()
+                    }
+                    if (stateMethod != null) {
+                        val state = runCatching { stateMethod.invoke(mgr) as? Int }.getOrNull()
+                        if (state == 12 || state == 13) return false
+                        if (state == 10 || state == 11) sawDisabled = true
+                    }
+                }
+                val enabledMethod = mgr.javaClass.methods.firstOrNull {
+                    it.name == "isWifiApEnabled" && it.parameterTypes.isEmpty()
+                }
+                if ((enabledMethod?.invoke(mgr) as? Boolean) == true) return false
+            }
+            sawDisabled
+        }.getOrDefault(false)
+    }
+
+    private fun hasDownstreamNetworkInterface(allowWlan0GenericPrivate: Boolean = true): Boolean {
         return runCatching {
             val wifiTetheringStarted = TETHERING_WIFI in activeTetheringTypes
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return false
@@ -505,10 +532,11 @@ class TetherUserService() : ITetherService.Stub() {
                 if (name.equals("wlan0", ignoreCase = true)) {
                     val hasHotspotIp = ni.interfaceAddresses.any { addr ->
                         val host = (addr.address as? Inet4Address)?.hostAddress.orEmpty()
-                        host.startsWith("192.168.43.") ||
-                            host.startsWith("192.168.42.") ||
-                            host.startsWith("192.168.49.") ||
-                            (wifiTetheringStarted && isPrivateHotspotIpv4(host))
+                        isWlan0HotspotIpv4(
+                            host = host,
+                            wifiTetheringStarted = wifiTetheringStarted,
+                            apExplicitlyDisabled = !allowWlan0GenericPrivate,
+                        )
                     }
                     if (hasHotspotIp) return true
                 }
@@ -1392,6 +1420,20 @@ class TetherUserService() : ITetherService.Stub() {
             if (!ip.startsWith("172.")) return false
             val second = ip.substringAfter("172.").substringBefore('.').toIntOrNull() ?: return false
             return second in 16..31
+        }
+
+        internal fun isWlan0HotspotIpv4(
+            host: String,
+            wifiTetheringStarted: Boolean,
+            apExplicitlyDisabled: Boolean,
+        ): Boolean {
+            if (host.startsWith("192.168.43.") ||
+                host.startsWith("192.168.42.") ||
+                host.startsWith("192.168.49.")
+            ) {
+                return true
+            }
+            return wifiTetheringStarted && !apExplicitlyDisabled && isPrivateHotspotIpv4(host)
         }
 
         internal fun isHotspotActiveFromShellOutputs(

@@ -1,5 +1,6 @@
 package com.follow.clash.adbpair
 
+import com.follow.clash.service.VpnService
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.DataInputStream
@@ -128,6 +129,8 @@ class AdbProtocolClient private constructor(
             val rawSocket = Socket()
             try {
                 rawSocket.tcpNoDelay = true
+                runCatching { rawSocket.bind(null) }
+                VpnService.protectSocket(rawSocket)
                 rawSocket.connect(InetSocketAddress(host, port), timeoutMs)
                 rawSocket.soTimeout = timeoutMs
 
