@@ -11,7 +11,11 @@ on:
         required: false
         default: 'all'
       release_tag:
-        description: 'Optional explicit tag (e.g. v0.9.27)'
+        description: 'Optional explicit tag (e.g. v0.9.41)'
+        required: false
+        default: ''
+      release_notes:
+        description: 'Optional plain release notes bullets'
         required: false
         default: ''
 
@@ -75,9 +79,13 @@ jobs:
             release_tag="v${base}"
           fi
           committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
+          floor=2026113003
+          if ((${committed:-0} > floor)); then
+            floor="$committed"
+          fi
           build="$(date -u +%Y%m%d%H)"
-          if ((build <= ${committed:-0})); then
-            build=$((committed + 1))
+          if ((build <= floor)); then
+            build=$((floor + 1))
           fi
           app_version="${base}+${build}"
           target_platform="${INPUT_PLATFORM:-all}"
@@ -184,6 +192,9 @@ jobs:
           test/common/app_update_test.dart
           test/common/request_test.dart
           test/common/helpers_test.dart
+          test/common/carrier_plan_matcher_test.dart
+          test/common/cloudflare_warp_generator_test.dart
+          test/common/windows_hotspot_helper_test.dart
           test/widgets/update_dialog_test.dart
 
   build-android:
@@ -286,10 +297,25 @@ jobs:
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
+      - name: Run Android unit tests
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
       - name: Build Android APK (ARM64)
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
         run: dart tool/package.dart android --arch arm64 --tag "${{ needs.version.outputs.release_tag }}" --env stable -v
+
+      - name: Verify APK signing certificate
+        shell: bash
+        run: |
+          apk_file="$(find dist -maxdepth 1 -name '*.apk' | head -n 1)"
+          test -f "$apk_file"
+          apksigner_bin="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner_bin"
+          cert_out="$("$apksigner_bin" verify --print-certs "$apk_file")"
+          echo "$cert_out"
+          echo "$cert_out" | grep -qi "598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce"
 
       - name: List dist artifacts
         run: ls -lh dist
@@ -389,6 +415,11 @@ jobs:
     needs: [version, dart, build-android, build-windows]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
@@ -400,12 +431,33 @@ jobs:
         run: |
           mkdir -p ./dist
           find ./artifacts -maxdepth 2 -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) -exec cp -t ./dist {} +
-          find ./artifacts -maxdepth 2 -type f -name 'manifest.json' | head -n 1 | xargs -r -I{} cp "{}" ./dist/manifest.json
           sum_name="$(basename "$(find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' | head -n 1)")"
           test -n "$sum_name"
           find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' -exec cat {} + | tr -d '\r' | sort -k2 -u > "./dist/$sum_name"
+          jq -s --arg checksums "$sum_name" '{checksums: $checksums, artifacts: ([.[].artifacts[]] | unique_by(.name))}' ./artifacts/*/manifest.json > ./dist/manifest.json
           (cd dist && sha256sum -c "$sum_name")
           ls -lh dist
+
+      - name: Prepare plain release notes
+        shell: bash
+        env:
+          INPUT_NOTES: ${{ inputs.release_notes }}
+          CUR_TAG: ${{ needs.version.outputs.release_tag }}
+        run: |
+          if [ -n "${INPUT_NOTES//[[:space:]]/}" ]; then
+            printf '%s\n' "$INPUT_NOTES" > release_notes.txt
+          elif [ -s RELEASE_NOTES.md ]; then
+            sed 's/\*\*//g; s/`//g' RELEASE_NOTES.md > release_notes.txt
+          else
+            prev_tag="$(git tag -l 'v0.9.*' --sort=-v:refname | grep -Fxv "$CUR_TAG" | head -n 1)"
+            if [ -n "$prev_tag" ]; then
+              git log "${prev_tag}..HEAD" --no-merges --pretty=format:'- %s' > release_notes.txt || true
+            fi
+            if [ ! -s release_notes.txt ]; then
+              echo "- Cập nhật và tối ưu hiệu năng FlClash ${CUR_TAG}" > release_notes.txt
+            fi
+          fi
+          cat release_notes.txt
 
       - name: Cleanup legacy vi-latest tag
         if: "!startsWith(github.ref, 'refs/tags/v')"
@@ -420,15 +472,5 @@ jobs:
           tag_name: ${{ needs.version.outputs.release_tag }}
           name: FlClash ${{ needs.version.outputs.release_tag }}
           make_latest: ${{ needs.version.outputs.target_platform != 'windows' }}
-          body: |
-            <!-- flclash:changelog:begin -->
-            - Thêm bảng Mức dùng mạng theo ứng dụng (kèm đầy đủ icon ứng dụng, tốc độ tải lên/xuống trực tiếp và tổng dung lượng phiên — chạm vào thẻ Tốc độ mạng hoặc mở trong Trung tâm thông minh)
-            - Nhận diện thông minh máy chủ đường hầm 4G/SNI (VLESS/VMess/Trojan WebSocket cổng 80 hoặc bug-host TLS skip-cert-verify), giảm báo động giả cho các gói 4G nhưng vẫn cảnh báo mạnh với MITM, giả mạo ngân hàng hoặc proxy trần không mã hóa
-            - Thêm tùy chọn "Tin cậy gói này & không nhắc lại" ngay trong màn hình Kiểm tra an toàn gói VPN và cho phép bấm trực tiếp vào thông báo cảnh báo để xem chi tiết
-            <!-- flclash:changelog:end -->
-
-            ### Hướng dẫn chọn file tải phù hợp:
-            - **Android (`android-arm64.apk`)**: Điện thoại Android hiện đại (64-bit ARMv8).
-            - **Windows cài đặt (`windows-amd64-setup.exe`)**: Máy tính Windows 64-bit — **khuyên dùng**, hỗ trợ tự cập nhật OTA trong app.
-            - **Windows Portable (`windows-amd64-portable.zip`)**: Bản giải nén chạy ngay không cần cài đặt.
+          body_path: ./release_notes.txt
           files: ./dist/*
