@@ -1,11 +1,11 @@
 {
   "minVersionCode": 0,
-  "latestVersion": "0.9.40",
+  "latestVersion": "0.9.42",
   "downloadUrl": "",
   "message": "",
   "android": {
     "minVersionCode": 0,
-    "latestVersion": "0.9.40",
+    "latestVersion": "0.9.42",
     "downloadUrl": "",
     "message": ""
   },
