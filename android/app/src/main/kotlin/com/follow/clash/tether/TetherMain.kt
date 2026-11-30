@@ -9,19 +9,27 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.Keep
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
 import java.lang.reflect.Method
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 @Keep
 object TetherMain {
     private const val RESEND_MS = 2_500L
-    private const val NOBODY_CAME_MS = 90_000L
-    private const val ORPHAN_IDLE_MS = 30 * 60_000L
+    private const val INITIAL_BROADCAST_WINDOW_MS = 60_000L
     private const val POLL_MS = 500L
+    internal val WAKE_PORTS = intArrayOf(41937, 41938, 41939)
 
     @Volatile
-    private var lastClientSeen = SystemClock.elapsedRealtime()
+    private var wakeServer: ServerSocket? = null
 
     @Volatile
     var isAttached = false
@@ -38,7 +46,6 @@ object TetherMain {
             client.linkToDeath(
                 {
                     isAttached = false
-                    lastClientSeen = SystemClock.elapsedRealtime()
                 },
                 0,
             )
@@ -68,30 +75,109 @@ object TetherMain {
             exitProcess(1)
         }
 
+        service.keepAdbPersistentInShell()
+        thread(name = "flclash-tether-wake", isDaemon = true) {
+            runWakeServer(service, packageName, secret)
+        }
         thread(name = "flclash-adb-supervisor", isDaemon = true) {
-            supervise(service, packageName, secret)
+            superviseInitialAttach(service, packageName, secret)
         }
         println("flclash tether helper up, uid=${Process.myUid()}, pid=${Process.myPid()}")
         Looper.loop()
     }
 
-    private fun supervise(service: TetherUserService, packageName: String, secret: String) {
+    internal fun respawnFromApk(
+        apkPath: String?,
+        libPath: String?,
+        packageName: String?,
+        secret: String?,
+    ): Boolean {
+        val apk = apkPath?.trim().orEmpty()
+        val libs = libPath?.trim().orEmpty()
+        val pkg = packageName?.trim().orEmpty()
+        val tok = secret?.trim().orEmpty()
+        if (apk.isEmpty() || libs.isEmpty() || pkg.isEmpty() || tok.isEmpty()) return false
+        if (!File(apk).exists()) return false
+
+        val serverToClose = wakeServer
+        wakeServer = null
+        runCatching { serverToClose?.close() }
+
+        val appProc = if (Process.is64Bit()) "app_process64" else "app_process32"
+        val cmd = "(sleep 0.25; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
+            "--nice-name=$pkg:adb ${TetherMain::class.java.name} " +
+            "$pkg $tok >/data/local/tmp/flclash_tether.log 2>&1 </dev/null &)"
+        return runCatching {
+            ProcessBuilder("sh", "-c", cmd).start()
+            thread(name = "flclash-tether-respawn-exit", isDaemon = true) {
+                runCatching { Thread.sleep(200L) }
+                exitProcess(0)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun runWakeServer(service: TetherUserService, packageName: String, secret: String) {
+        val server = bindWakeServer() ?: return
+        wakeServer = server
+        val expectedBytes = secret.toByteArray(StandardCharsets.UTF_8)
+        while (!server.isClosed) {
+            val client = runCatching { server.accept() }.getOrNull() ?: continue
+            runCatching {
+                client.use { sock ->
+                    sock.soTimeout = 1500
+                    val reader = BufferedReader(InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8))
+                    val line = reader.readLine()?.trim().orEmpty()
+                    val splitIdx = line.indexOf(' ')
+                    if (splitIdx <= 0) return@use
+                    val cmd = line.substring(0, splitIdx)
+                    val given = line.substring(splitIdx + 1).trim()
+                    if (!MessageDigest.isEqual(expectedBytes, given.toByteArray(StandardCharsets.UTF_8))) {
+                        return@use
+                    }
+                    when (cmd) {
+                        "PING" -> {
+                            sock.getOutputStream().write(
+                                "OK ${TetherUserService.CONTRACT_VERSION}\n".toByteArray(StandardCharsets.UTF_8),
+                            )
+                            sock.getOutputStream().flush()
+                        }
+                        "WAKE" -> {
+                            runCatching { sendBinderToApp(service, packageName, secret) }
+                            sock.getOutputStream().write(
+                                "OK ${TetherUserService.CONTRACT_VERSION}\n".toByteArray(StandardCharsets.UTF_8),
+                            )
+                            sock.getOutputStream().flush()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun bindWakeServer(): ServerSocket? {
+        val loopback = InetAddress.getByName("127.0.0.1")
+        for (port in WAKE_PORTS) {
+            val bound = runCatching {
+                ServerSocket().apply {
+                    reuseAddress = true
+                    bind(InetSocketAddress(loopback, port), 8)
+                }
+            }.getOrNull()
+            if (bound != null) return bound
+        }
+        return null
+    }
+
+    private fun superviseInitialAttach(service: TetherUserService, packageName: String, secret: String) {
         val started = SystemClock.elapsedRealtime()
         var lastSent = 0L
-        while (true) {
+        while (!hasEverBeenAttached && SystemClock.elapsedRealtime() - started <= INITIAL_BROADCAST_WINDOW_MS) {
             val now = SystemClock.elapsedRealtime()
             if (!isAttached && (lastSent == 0L || now - lastSent >= RESEND_MS)) {
                 lastSent = now
                 runCatching { sendBinderToApp(service, packageName, secret) }
                     .onFailure { System.err.println("binder broadcast failed: $it") }
-            }
-            if (!isAttached) {
-                val waitedFor = if (hasEverBeenAttached) now - lastClientSeen else now - started
-                val limit = if (hasEverBeenAttached) ORPHAN_IDLE_MS else NOBODY_CAME_MS
-                if (waitedFor > limit && !service.isTetheringActive) {
-                    System.err.println("no app attached for ${waitedFor / 1000}s, exiting")
-                    exitProcess(0)
-                }
             }
             runCatching { Thread.sleep(POLL_MS) }
         }
@@ -105,7 +191,7 @@ object TetherMain {
                 Bundle().apply { putBinder(AdbHelperRegistry.KEY_BINDER, service) },
             )
             putExtra(AdbHelperRegistry.EXTRA_SECRET, secret)
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND or Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
         }
         try {
             broadcastAsShell(intent)

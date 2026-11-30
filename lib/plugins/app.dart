@@ -631,6 +631,42 @@ class App extends AppIconSource {
       return false;
     }
   }
+
+  Future<bool> openDeveloperOptions() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>('openDeveloperOptions') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<OemCompatStatus> getOemCompatStatus() async {
+    if (!Platform.isAndroid) return const OemCompatStatus.standard();
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'getOemCompatStatus',
+      );
+      return OemCompatStatus.fromMap(raw);
+    } catch (_) {
+      return const OemCompatStatus.standard();
+    }
+  }
+
+  Future<CarrierPlanProbeResult> probeCarrierPlans() async {
+    if (!Platform.isAndroid) {
+      return const CarrierPlanProbeResult.unavailable();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'probeCarrierPlans',
+      );
+      return CarrierPlanProbeResult.fromMap(raw);
+    } catch (_) {
+      return const CarrierPlanProbeResult.unavailable();
+    }
+  }
 }
 
 enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
@@ -648,9 +684,13 @@ class ShizukuTetherStatus {
     this.rootAvailable = false,
     this.adbPaired = false,
     this.adbHelperRunning = false,
+    this.adbDaemonAlive = false,
     this.adbTcpMode = true,
     this.adbTcpPort = 5555,
     this.adbTcpActivePort = 0,
+    this.oem = 'standard',
+    this.sdkInt = 0,
+    this.batteryUnrestricted = true,
     this.shizukuVersion,
   });
 
@@ -666,9 +706,13 @@ class ShizukuTetherStatus {
       rootAvailable = false,
       adbPaired = false,
       adbHelperRunning = false,
+      adbDaemonAlive = false,
       adbTcpMode = true,
       adbTcpPort = 5555,
       adbTcpActivePort = 0,
+      oem = 'standard',
+      sdkInt = 0,
+      batteryUnrestricted = true,
       shizukuVersion = null;
 
   factory ShizukuTetherStatus.fromMap(Map<String, dynamic>? raw) {
@@ -692,9 +736,13 @@ class ShizukuTetherStatus {
       rootAvailable: raw['rootAvailable'] == true,
       adbPaired: raw['adbPaired'] == true,
       adbHelperRunning: raw['adbHelperRunning'] == true,
+      adbDaemonAlive: raw['adbDaemonAlive'] == true,
       adbTcpMode: raw['adbTcpMode'] != false,
       adbTcpPort: (raw['adbTcpPort'] as num?)?.toInt() ?? 5555,
       adbTcpActivePort: (raw['adbTcpActivePort'] as num?)?.toInt() ?? 0,
+      oem: raw['oem']?.toString() ?? 'standard',
+      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
+      batteryUnrestricted: raw['batteryUnrestricted'] != false,
       shizukuVersion: (raw['shizukuVersion'] as num?)?.toInt(),
     );
   }
@@ -710,10 +758,127 @@ class ShizukuTetherStatus {
   final bool rootAvailable;
   final bool adbPaired;
   final bool adbHelperRunning;
+  final bool adbDaemonAlive;
   final bool adbTcpMode;
   final int adbTcpPort;
   final int adbTcpActivePort;
+  final String oem;
+  final int sdkInt;
+  final bool batteryUnrestricted;
   final int? shizukuVersion;
+}
+
+class OemCompatStatus {
+  const OemCompatStatus({
+    required this.oem,
+    required this.manufacturer,
+    required this.model,
+    required this.sdkInt,
+    required this.tetherSupported,
+    required this.batteryUnrestricted,
+    required this.needsExtraDeveloperToggle,
+  });
+
+  const OemCompatStatus.standard()
+    : oem = 'standard',
+      manufacturer = '',
+      model = '',
+      sdkInt = 0,
+      tetherSupported = true,
+      batteryUnrestricted = true,
+      needsExtraDeveloperToggle = false;
+
+  factory OemCompatStatus.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const OemCompatStatus.standard();
+    return OemCompatStatus(
+      oem: raw['oem']?.toString() ?? 'standard',
+      manufacturer: raw['manufacturer']?.toString() ?? '',
+      model: raw['model']?.toString() ?? '',
+      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
+      tetherSupported: raw['tetherSupported'] != false,
+      batteryUnrestricted: raw['batteryUnrestricted'] != false,
+      needsExtraDeveloperToggle: raw['needsExtraDeveloperToggle'] == true,
+    );
+  }
+
+  final String oem;
+  final String manufacturer;
+  final String model;
+  final int sdkInt;
+  final bool tetherSupported;
+  final bool batteryUnrestricted;
+  final bool needsExtraDeveloperToggle;
+}
+
+class DetectedCarrierPlan {
+  const DetectedCarrierPlan({
+    required this.id,
+    required this.host,
+    required this.reachable,
+    required this.latencyMs,
+  });
+
+  factory DetectedCarrierPlan.fromMap(Map<String, dynamic> raw) {
+    return DetectedCarrierPlan(
+      id: raw['id']?.toString() ?? '',
+      host: raw['host']?.toString() ?? '',
+      reachable: raw['reachable'] == true,
+      latencyMs: (raw['latencyMs'] as num?)?.toInt() ?? -1,
+    );
+  }
+
+  final String id;
+  final String host;
+  final bool reachable;
+  final int latencyMs;
+}
+
+class CarrierPlanProbeResult {
+  const CarrierPlanProbeResult({
+    required this.ok,
+    required this.state,
+    required this.carrier,
+    required this.hasGeneralData,
+    required this.cellularValidated,
+    required this.detectedPlans,
+  });
+
+  const CarrierPlanProbeResult.unavailable()
+    : ok = false,
+      state = 'no_cellular',
+      carrier = '4G/5G',
+      hasGeneralData = false,
+      cellularValidated = false,
+      detectedPlans = const [];
+
+  factory CarrierPlanProbeResult.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const CarrierPlanProbeResult.unavailable();
+    final plansRaw = raw['detectedPlans'];
+    final plans = <DetectedCarrierPlan>[
+      if (plansRaw is List)
+        for (final entry in plansRaw)
+          if (entry is Map)
+            DetectedCarrierPlan.fromMap(Map<String, dynamic>.from(entry)),
+    ];
+    return CarrierPlanProbeResult(
+      ok: raw['ok'] == true,
+      state: raw['state']?.toString() ?? 'no_cellular',
+      carrier: raw['carrier']?.toString() ?? '4G/5G',
+      hasGeneralData: raw['hasGeneralData'] == true,
+      cellularValidated: raw['cellularValidated'] == true,
+      detectedPlans: plans,
+    );
+  }
+
+  final bool ok;
+  final String state;
+  final String carrier;
+  final bool hasGeneralData;
+  final bool cellularValidated;
+  final List<DetectedCarrierPlan> detectedPlans;
+
+  List<DetectedCarrierPlan> get reachablePlans =>
+      detectedPlans.where((p) => p.reachable).toList();
 }
 
 class ShizukuTetherActionResult {

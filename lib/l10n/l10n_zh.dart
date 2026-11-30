@@ -5014,4 +5014,123 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quotaDailyBudgetLabel => '每日预算';
+
+  @override
+  String get adbDaemonReadyBadge => '后台守护就绪（关闭 Wi-Fi 共享 4G 持久可用）';
+
+  @override
+  String get tetherLegacyAndroidTitle => '检测到 Android 8–10 设备';
+
+  @override
+  String get tetherLegacyAndroidDesc =>
+      '无线调试共享热点需要 Android 11+，请使用下方的 Root 模式或局域网代理共享。';
+
+  @override
+  String get oemCompatSectionTitle => '机型兼容设置';
+
+  @override
+  String get oemXiaomiGuideTitle => '小米 / Redmi / POCO (MIUI / HyperOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '请在开发者选项中同时开启“USB 调试（安全设置）”，以免系统拦截热点权限。';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS / OriginOS)';
+
+  @override
+  String get oemOppoVivoGuideDesc => '请在开发者选项底部开启“禁止权限监控”，且不要误触顶部黄色提醒条。';
+
+  @override
+  String get oemOpenDeveloperOptions => '打开开发者选项';
+
+  @override
+  String get batteryUnrestrictedTitle => '保持后台运行（无限制电池策略）';
+
+  @override
+  String get batteryUnrestrictedDesc => '防止息屏后系统强行终止 VPN 或热点共享';
+
+  @override
+  String get carrierProbeTitle => 'SIM 免流套餐检测与选节点';
+
+  @override
+  String get carrierProbeSubtitle =>
+      '通过 4G 直连检测免流定向包（TikTok、传说对决、YouTube、TV360 等）并自动匹配节点';
+
+  @override
+  String get carrierProbeRun => '立即扫描 4G 免流定向包';
+
+  @override
+  String get carrierProbeRunning => '正在通过 4G 探测定向包...';
+
+  @override
+  String get carrierProbeCarrierLabel => '运营商';
+
+  @override
+  String get carrierProbeStatusZeroRated => '免流 SIM — 检测到可用定向包！';
+
+  @override
+  String get carrierProbeStatusGeneralData => '主流量正常可用（所有目标均可直连）';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      '未检测到 443 TLS 定向通道（可尝试 80 端口 WS 节点）';
+
+  @override
+  String get carrierProbeStatusNoCellular => '移动数据 (4G/5G) 未开启 — 请开启 4G 后再扫描';
+
+  @override
+  String get carrierProbeAutoMatch => '一键选择匹配的免流节点';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '已切换至匹配节点：$node';
+  }
+
+  @override
+  String get carrierProbeNoMatchingNode => '当前配置中未找到匹配的免流节点';
+
+  @override
+  String get carrierProbeNodesSection => '按免流类型分类的节点';
+
+  @override
+  String get carrierProbeEmptyNodes => '当前配置暂无可分类节点';
+
+  @override
+  String get carrierPlanLienQuan => '传说对决 (Garena)';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanGenericZero => '通用免流 / Bug-Host';
+
+  @override
+  String get carrierPlanStandard => '常规节点';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '畅通 · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeBlocked => '未通';
 }

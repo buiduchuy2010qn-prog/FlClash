@@ -173,6 +173,26 @@ class TetherUserService() : ITetherService.Stub() {
         exitProcess(0)
     }
 
+    override fun respawnFromApk(
+        apkPath: String?,
+        libPath: String?,
+        packageName: String?,
+        secret: String?,
+    ): Boolean {
+        runCatching { stopTether() }
+        return TetherMain.respawnFromApk(apkPath, libPath, packageName, secret)
+    }
+
+    internal fun keepAdbPersistentInShell() {
+        val uid = Process.myUid()
+        if (uid != 2000 && uid != 0) return
+        runCatching {
+            val cr = resolveShellContext().contentResolver
+            android.provider.Settings.Global.putInt(cr, android.provider.Settings.Global.ADB_ENABLED, 1)
+            android.provider.Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
+        }
+    }
+
     internal fun setAdbDaemonMode(enabled: Boolean) {
         adbDaemonMode = enabled
     }
@@ -890,7 +910,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 3
+        const val CONTRACT_VERSION = 4
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"

@@ -5087,4 +5087,123 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get quotaDailyBudgetLabel => '1日の目安';
+
+  @override
+  String get adbDaemonReadyBadge => 'バックグラウンド常駐準備完了 (Wi-Fi オフ 4G 対応)';
+
+  @override
+  String get tetherLegacyAndroidTitle => 'Android 8–10 端末を検出';
+
+  @override
+  String get tetherLegacyAndroidDesc =>
+      'ワイヤレスデバッグ経由のテザリングには Android 11 以降が必要です。下の Root または LAN プロキシをご利用ください。';
+
+  @override
+  String get oemCompatSectionTitle => 'メーカー別互換設定';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI・HyperOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '開発者向けオプションで「USB デバッグ（セキュリティ設定）」もオンにしてください。';
+
+  @override
+  String get oemOppoVivoGuideTitle => 'OPPO / Realme / Vivo (ColorOS・OriginOS)';
+
+  @override
+  String get oemOppoVivoGuideDesc => '開発者向けオプション最下部の「権限の監視を無効にする」をオンにしてください。';
+
+  @override
+  String get oemOpenDeveloperOptions => '開発者向けオプションを開く';
+
+  @override
+  String get batteryUnrestrictedTitle => 'バックグラウンド維持（バッテリー制限なし）';
+
+  @override
+  String get batteryUnrestrictedDesc => '画面ロック時に VPN やテザリングが強制終了されないようにします';
+
+  @override
+  String get carrierProbeTitle => 'SIM ゼロレーティング検出＆ノード選択';
+
+  @override
+  String get carrierProbeSubtitle =>
+      '4G 回線で対象プラン（TikTok・YouTube・Garena・TV360 等）を検出し一致ノードを選択';
+
+  @override
+  String get carrierProbeRun => '4G SIM プランを今すぐスキャン';
+
+  @override
+  String get carrierProbeRunning => '4G ゼロレーティング回線を検出中...';
+
+  @override
+  String get carrierProbeCarrierLabel => '通信キャリア';
+
+  @override
+  String get carrierProbeStatusZeroRated => '0d SIM — 有効な対象プランを検出しました！';
+
+  @override
+  String get carrierProbeStatusGeneralData => '通常 4G データ通信が有効（全ホスト到達可）';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'TLS 443 の対象プラン未検出（ポート 80 WS ノードをお試しください）';
+
+  @override
+  String get carrierProbeStatusNoCellular =>
+      'モバイルデータ通信オフ — 4G をオンにしてスキャンしてください';
+
+  @override
+  String get carrierProbeAutoMatch => '一致するノードを自動選択';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '一致ノード $node に切り替えました';
+  }
+
+  @override
+  String get carrierProbeNoMatchingNode => '現在のプロファイルに一致するノードがありません';
+
+  @override
+  String get carrierProbeNodesSection => 'プラン別プロファイルノード';
+
+  @override
+  String get carrierProbeEmptyNodes => '分類できるノードがありません';
+
+  @override
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanGenericZero => '0d / その他 Bug-Host';
+
+  @override
+  String get carrierPlanStandard => '通常ノード';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '疎通 · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeBlocked => '遮断';
 }

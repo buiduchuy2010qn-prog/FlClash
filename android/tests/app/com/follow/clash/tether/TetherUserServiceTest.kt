@@ -42,11 +42,27 @@ class TetherUserServiceTest {
         )
         assertFalse(ctxClean.contains("Android Context"))
         assertTrue(ctxClean.isNotBlank())
+
+        val xiaomiPerm = ShizukuTetherManager.sanitizeErrorMessage(
+            dummyContext,
+            "SecurityException: permission denied",
+            oemOverride = "xiaomi",
+        )
+        assertTrue(xiaomiPerm.contains("Security settings", ignoreCase = true))
+
+        val oppoPerm = ShizukuTetherManager.sanitizeErrorMessage(
+            dummyContext,
+            "SecurityException: permission denied",
+            oemOverride = "oppo",
+        )
+        assertTrue(oppoPerm.contains("permission monitoring", ignoreCase = true))
     }
 
     @Test
-    fun contractVersionBumpedForMainLooperShellContextFix() {
-        assertEquals(3, TetherUserService.CONTRACT_VERSION)
+    fun contractVersionBumpedForPersistentOfflineDaemon() {
+        assertEquals(4, TetherUserService.CONTRACT_VERSION)
+        assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
+        assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
 
     @Test

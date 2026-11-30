@@ -1,0 +1,441 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:collection/collection.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/database/database.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+Future<void> showCarrierPlanSheet(BuildContext context) {
+  return showNestedSheet<void>(
+    context,
+    builder: (_) => const CarrierPlanSheet(),
+  );
+}
+
+class CarrierPlanSheet extends ConsumerStatefulWidget {
+  const CarrierPlanSheet({super.key});
+
+  @override
+  ConsumerState<CarrierPlanSheet> createState() => _CarrierPlanSheetState();
+}
+
+class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
+  bool _probing = false;
+  bool _matching = false;
+  bool _loadingProfile = true;
+  CarrierPlanProbeResult? _probe;
+  ProfileCarrierPlanSummary _summary = const ProfileCarrierPlanSummary.empty();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadProfileNodes());
+    if (system.isAndroid) {
+      unawaited(_runProbe());
+    }
+  }
+
+  Future<String> _readProfileYaml(Profile profile) async {
+    if (profile.type == ProfileType.custom) {
+      final (proxies, rules) = await (
+        database.customProxiesDao.query().get(),
+        database.rulesDao.queryProfileRules(profile.id).get(),
+      ).wait;
+      return yaml.encode({
+        'proxies': [for (final p in proxies) p.definition],
+        'rules': [for (final r in rules) r.rawValue],
+      });
+    }
+    final path = await appPath.getProfilePath(profile.id.toString());
+    final file = File(path);
+    if (!await file.exists()) return '';
+    if (await file.length() > 4 * 1024 * 1024) return '';
+    final text = await file.readAsString();
+    if (profile.ageSecretKey.isNotEmpty &&
+        text.startsWith('age-encryption.org/')) {
+      try {
+        final decoded = await ref
+            .read(coreHandlerProvider)
+            .readConfig(profile.id);
+        return yaml.encode(decoded);
+      } catch (_) {
+        return '';
+      }
+    }
+    return text;
+  }
+
+  Future<void> _loadProfileNodes() async {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) {
+      if (mounted) {
+        setState(() {
+          _summary = const ProfileCarrierPlanSummary.empty();
+          _loadingProfile = false;
+        });
+      }
+      return;
+    }
+    try {
+      final rawYaml = await _readProfileYaml(profile);
+      final parsed = await compute(classifyProfileCarrierNodesTask, rawYaml);
+      if (!mounted) return;
+      setState(() {
+        _summary = parsed;
+        _loadingProfile = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingProfile = false);
+    }
+  }
+
+  Future<void> _runProbe() async {
+    if (_probing || !system.isAndroid || app == null) return;
+    setState(() => _probing = true);
+    try {
+      final res = await app!.probeCarrierPlans();
+      if (!mounted) return;
+      setState(() {
+        _probe = res;
+        _probing = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _probing = false);
+    }
+  }
+
+  Group? _resolvePrimaryGroup() {
+    final visible = ref.read(visibleGroupsStateProvider).value;
+    final allGroups = ref.read(groupsProvider);
+    if (visible.isEmpty && allGroups.isEmpty) return null;
+    final selectedMap = ref.read(selectedMapProvider);
+    final seed =
+        visible.firstWhereOrNull((g) => g.type == GroupType.Selector) ??
+        allGroups.firstWhereOrNull((g) => g.type == GroupType.Selector) ??
+        visible.firstOrNull ??
+        allGroups.firstOrNull;
+    if (seed == null) return null;
+    var current = allGroups.getGroup(seed.name) ?? seed;
+    final visited = <String>{current.name};
+    for (var i = 0; i < 8; i++) {
+      final pick = current.getCurrentSelectedName(
+        selectedMap[current.name] ?? '',
+      );
+      if (pick.isEmpty || visited.contains(pick)) break;
+      final next = allGroups.getGroup(pick);
+      if (next == null || next.type != GroupType.Selector) break;
+      visited.add(pick);
+      current = next;
+    }
+    return current;
+  }
+
+  Map<String, int?> _delaysForGroup(Group group) {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(selectedMapProvider);
+    final delayMap = ref.read(delayDataSourceProvider);
+    final testUrl = ref.read(realTestUrlProvider(group.testUrl));
+    return {
+      for (final p in group.all)
+        p.name: computeProxyDelayState(
+          proxyName: p.name,
+          testUrl: testUrl,
+          groups: groups,
+          selectedMap: selectedMap,
+          delayMap: delayMap,
+        ).delay,
+    };
+  }
+
+  Future<void> _selectNodeAndConnect(String proxyName) async {
+    final l = context.appLocalizations;
+    final group = _resolvePrimaryGroup();
+    if (group == null) {
+      dialogs.showBanner(
+        l.carrierProbeNoMatchingNode,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final targetGroup = group.all.any((p) => p.name == proxyName)
+        ? group
+        : ref
+              .read(groupsProvider)
+              .firstWhereOrNull(
+                (g) =>
+                    g.type == GroupType.Selector &&
+                    g.all.any((p) => p.name == proxyName),
+              );
+    if (targetGroup == null) {
+      dialogs.showBanner(
+        l.carrierProbeNoMatchingNode,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    setState(() => _matching = true);
+    try {
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: targetGroup.name, proxyName: proxyName);
+      if (!ref.read(isStartProvider)) {
+        await ref.read(setupActionProvider.notifier).setRunning(true);
+      }
+      final proxy = targetGroup.all.firstWhereOrNull(
+        (p) => p.name == proxyName,
+      );
+      if (proxy != null && ref.read(isStartProvider)) {
+        unawaited(
+          ref
+              .read(proxiesActionProvider.notifier)
+              .proxyDelayTest(proxy, targetGroup.testUrl),
+        );
+      }
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.carrierProbeAutoMatchDone(proxyName),
+        level: BannerLevel.success,
+      );
+    } finally {
+      if (mounted) setState(() => _matching = false);
+    }
+  }
+
+  Future<void> _autoSelectBestMatching() async {
+    if (_matching) return;
+    final l = context.appLocalizations;
+    final group = _resolvePrimaryGroup();
+    if (group == null) {
+      dialogs.showBanner(
+        l.carrierProbeNoMatchingNode,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final activeIds = _probe?.reachablePlans.map((p) => p.id) ?? const [];
+    final available = group.all.map((p) => p.name).toSet();
+    final best = pickBestMatchingCarrierNode(
+      summary: _summary,
+      activePlanIds: activeIds,
+      availableGroupProxyNames: available,
+      delaysByProxyName: _delaysForGroup(group),
+    );
+    if (best == null) {
+      dialogs.showBanner(
+        l.carrierProbeNoMatchingNode,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    await _selectNodeAndConnect(best.proxyName);
+  }
+
+  String _planLabel(BuildContext context, String id) {
+    final l = context.appLocalizations;
+    return switch (id) {
+      'lienquan' => l.carrierPlanLienQuan,
+      'tiktok' => l.carrierPlanTikTok,
+      'youtube' => l.carrierPlanYouTube,
+      'facebook' => l.carrierPlanFacebook,
+      'zalo' => l.carrierPlanZalo,
+      'tv360' => l.carrierPlanTv360,
+      'mytv' => l.carrierPlanMyTv,
+      'vieon' => l.carrierPlanVieOn,
+      'generic_zero' => l.carrierPlanGenericZero,
+      _ => l.carrierPlanStandard,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final activeTarget = ref.watch(activeProxyTargetProvider);
+    final probe = _probe;
+
+    final (stateText, stateColor) = switch (probe?.state) {
+      'zero_rated_detected' => (l.carrierProbeStatusZeroRated, colors.success),
+      'general_data_active' => (
+        l.carrierProbeStatusGeneralData,
+        colors.primary,
+      ),
+      'all_blocked' => (l.carrierProbeStatusAllBlocked, colors.warning),
+      'no_cellular' => (l.carrierProbeStatusNoCellular, colors.error),
+      _ => (l.carrierProbeSubtitle, colors.onSurfaceVariant),
+    };
+
+    final orderedCategories = [
+      CarrierPlanCategory.lienquan,
+      CarrierPlanCategory.tiktok,
+      CarrierPlanCategory.youtube,
+      CarrierPlanCategory.facebook,
+      CarrierPlanCategory.zalo,
+      CarrierPlanCategory.tv360,
+      CarrierPlanCategory.mytv,
+      CarrierPlanCategory.vieon,
+      CarrierPlanCategory.genericZeroDong,
+      CarrierPlanCategory.standard,
+    ];
+
+    return Scaffold(
+      title: l.carrierProbeTitle,
+      iconActions: [
+        if (system.isAndroid)
+          IconButtonData(
+            glyph: AppGlyphs.refresh,
+            tooltip: l.appTrafficRefresh,
+            isLoading: _probing,
+            onPressed: _probing ? null : () => unawaited(_runProbe()),
+          ),
+      ],
+      body: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+          top: context.contentTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          if (system.isAndroid) ...[
+            generateSection(
+              title: l.carrierProbeTitle,
+              items: [
+                if (probe != null)
+                  DetailRow(
+                    title: l.carrierProbeCarrierLabel,
+                    value: Text(
+                      probe.carrier,
+                      style: AppTextStyle.subheadline.of(
+                        context,
+                        emphasized: true,
+                      ),
+                    ),
+                  ),
+                DetailRow(
+                  title: l.status,
+                  value: _probing
+                      ? const SkeletonText(width: 120)
+                      : Text(
+                          stateText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.subheadline
+                              .of(context, emphasized: true)
+                              .copyWith(color: stateColor),
+                        ),
+                ),
+                ListItem(
+                  leading: _probing
+                      ? const ActivityIndicator(size: 18)
+                      : const GlyphIcon(AppGlyphs.radar),
+                  title: Text(
+                    _probing ? l.carrierProbeRunning : l.carrierProbeRun,
+                  ),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: _probing ? null : () => unawaited(_runProbe()),
+                ),
+                if (probe != null && _summary.zeroRatedCount > 0)
+                  ListItem(
+                    leading: _matching
+                        ? const ActivityIndicator(size: 18)
+                        : GlyphIcon(AppGlyphs.bolt, color: colors.success),
+                    title: Text(l.carrierProbeAutoMatch),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: _matching
+                        ? null
+                        : () => unawaited(_autoSelectBestMatching()),
+                  ),
+                if (probe != null && probe.detectedPlans.isNotEmpty)
+                  for (final plan in probe.detectedPlans)
+                    DetailRow(
+                      title: _planLabel(context, plan.id),
+                      value: Text(
+                        plan.reachable
+                            ? l.carrierProbeReachableMs(plan.latencyMs)
+                            : l.carrierProbeBlocked,
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: plan.reachable)
+                            .copyWith(
+                              color: plan.reachable
+                                  ? colors.success
+                                  : colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+          ],
+          if (_loadingProfile)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: ActivityIndicator(size: 22)),
+            )
+          else if (_summary.isEmpty)
+            generateSection(
+              title: l.carrierProbeNodesSection,
+              items: [
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.info),
+                  title: Text(l.carrierProbeEmptyNodes),
+                ),
+              ],
+            )
+          else
+            for (final category in orderedCategories)
+              if (_summary.byCategory[category] case final nodes?
+                  when nodes.isNotEmpty) ...[
+                generateSection(
+                  title:
+                      '${_planLabel(context, category.id)} (${nodes.length})',
+                  items: [
+                    for (final node in nodes)
+                      ListItem(
+                        leading: GlyphIcon(
+                          activeTarget?.proxyName == node.proxyName
+                              ? AppGlyphs.checkCircle
+                              : AppGlyphs.bolt,
+                          color: activeTarget?.proxyName == node.proxyName
+                              ? colors.success
+                              : (category.isZeroRated
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant),
+                        ),
+                        title: Text(
+                          node.proxyName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          node.bugHost.isNotEmpty
+                              ? '${node.proxyType.toUpperCase()} · ${node.bugHost}'
+                              : node.proxyType.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onTap: _matching
+                            ? null
+                            : () => unawaited(
+                                _selectNodeAndConnect(node.proxyName),
+                              ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: infoSectionSpacing),
+              ],
+        ],
+      ),
+    );
+  }
+}

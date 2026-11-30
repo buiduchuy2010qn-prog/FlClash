@@ -288,9 +288,7 @@ class AdbPairingService : Service() {
 
                 if (res.ok) {
                     isVerifying = false
-                    CoroutineScope(Dispatchers.IO).launch {
-                        runCatching { AdbTetherLauncher.launchOrAttach(applicationContext) }
-                    }
+                    AdbTetherLauncher.ensureDaemonWarmAsync(applicationContext)
                     postSuccessNotification()
                     mainHandler.post { stopAndDismiss() }
                 } else {

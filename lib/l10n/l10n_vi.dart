@@ -5339,4 +5339,132 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get quotaDailyBudgetLabel => 'Ngân sách ngày';
+
+  @override
+  String get adbDaemonReadyBadge =>
+      'Chế độ ngầm sẵn sàng (Tắt Wi-Fi phát 4G xuyên suốt)';
+
+  @override
+  String get tetherLegacyAndroidTitle => 'Thiết bị Android 8–10';
+
+  @override
+  String get tetherLegacyAndroidDesc =>
+      'Phát Wi-Fi qua Gỡ lỗi không dây yêu cầu Android 11+. Hãy dùng chế độ Root hoặc Chia sẻ Proxy LAN bên dưới.';
+
+  @override
+  String get oemCompatSectionTitle => 'Tương thích theo hãng máy';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Lưu ý riêng cho Xiaomi / Redmi / POCO';
+
+  @override
+  String get oemXiaomiGuideDesc =>
+      'Cần bật thêm \"Gỡ lỗi USB (Cài đặt bảo mật)\" trong Tùy chọn nhà phát triển để MIUI/HyperOS không chặn quyền phát Wi-Fi.';
+
+  @override
+  String get oemOppoVivoGuideTitle => 'Lưu ý riêng cho OPPO / Realme / Vivo';
+
+  @override
+  String get oemOppoVivoGuideDesc =>
+      'Hãy bật \"Tắt giám sát quyền\" ở cuối Tùy chọn nhà phát triển và không chạm vào thanh nhắc màu vàng trên đỉnh màn hình.';
+
+  @override
+  String get oemOpenDeveloperOptions => 'Mở Tùy chọn nhà phát triển';
+
+  @override
+  String get batteryUnrestrictedTitle =>
+      'Giữ chạy ngầm không bị ngắt (Tắt giới hạn pin)';
+
+  @override
+  String get batteryUnrestrictedDesc =>
+      'Ngăn hệ thống tự tắt VPN và Điểm phát Wi-Fi khi khóa màn hình lâu';
+
+  @override
+  String get carrierProbeTitle => 'Dò gói nền SIM & Chọn máy chủ';
+
+  @override
+  String get carrierProbeSubtitle =>
+      'Tự dò SIM 4G đang có gói nền nào (Liên Quân, TikTok, YouTube, TV360…) và chọn đúng máy chủ';
+
+  @override
+  String get carrierProbeRun => 'Quét gói nền SIM trên 4G ngay';
+
+  @override
+  String get carrierProbeRunning => 'Đang dò gói nền trực tiếp qua 4G...';
+
+  @override
+  String get carrierProbeCarrierLabel => 'Nhà mạng SIM';
+
+  @override
+  String get carrierProbeStatusZeroRated =>
+      'SIM 0đ — Phát hiện gói nền đang hoạt động!';
+
+  @override
+  String get carrierProbeStatusGeneralData =>
+      'SIM đang còn data tốc độ cao (mọi cổng đều thông)';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'Chưa thấy cổng nền 443 mở (hãy thử máy chủ cổng 80 WS)';
+
+  @override
+  String get carrierProbeStatusNoCellular =>
+      'Chưa bật dữ liệu di động 4G/5G — hãy bật 4G để quét';
+
+  @override
+  String get carrierProbeAutoMatch => 'Tự chọn máy chủ khớp gói nền';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return 'Đã chọn máy chủ khớp nền: $node';
+  }
+
+  @override
+  String get carrierProbeNoMatchingNode =>
+      'Không tìm thấy máy chủ khớp gói nền trong hồ sơ hiện tại';
+
+  @override
+  String get carrierProbeNodesSection => 'Phân loại máy chủ theo gói nền';
+
+  @override
+  String get carrierProbeEmptyNodes =>
+      'Chưa có máy chủ trong hồ sơ hiện tại để phân loại';
+
+  @override
+  String get carrierPlanLienQuan => 'Liên Quân (Garena)';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanGenericZero => '0đ / Bug-host khác';
+
+  @override
+  String get carrierPlanStandard => 'Máy chủ mạng thường';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return 'Thông · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeBlocked => 'Chặn';
 }

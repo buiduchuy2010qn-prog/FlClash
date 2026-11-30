@@ -5170,4 +5170,123 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get quotaDailyBudgetLabel => '일일 한도';
+
+  @override
+  String get adbDaemonReadyBadge => '백그라운드 데몬 준비됨 (Wi-Fi 꺼도 4G 가능)';
+
+  @override
+  String get tetherLegacyAndroidTitle => 'Android 8–10 기기 감지됨';
+
+  @override
+  String get tetherLegacyAndroidDesc =>
+      '무선 디버깅 핫스팟은 Android 11+가 필요합니다. 아래의 Root 또는 LAN 프록시를 사용하세요.';
+
+  @override
+  String get oemCompatSectionTitle => '제조사별 호환성 설정';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI & HyperOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '개발자 옵션에서 \"USB 디버깅 (보안 설정)\"도 함께 켜 주세요.';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS & OriginOS)';
+
+  @override
+  String get oemOppoVivoGuideDesc => '개발자 옵션 하단의 \"권한 모니터링 사용 안 함\"을 켜 주세요.';
+
+  @override
+  String get oemOpenDeveloperOptions => '개발자 옵션 열기';
+
+  @override
+  String get batteryUnrestrictedTitle => '백그라운드 유지 (배터리 제한 없음)';
+
+  @override
+  String get batteryUnrestrictedDesc => '화면이 꺼져도 VPN과 핫스팟이 종료되지 않도록 보호합니다';
+
+  @override
+  String get carrierProbeTitle => 'SIM 제로레이팅 요금제 감지 및 노드 매칭';
+
+  @override
+  String get carrierProbeSubtitle =>
+      '4G 망에서 활성화된 전용 요금제(TikTok, YouTube, Garena, TV360 등)를 감지하고 노드 선택';
+
+  @override
+  String get carrierProbeRun => '4G SIM 요금제 지금 스캔';
+
+  @override
+  String get carrierProbeRunning => '4G 통신사 요금제 스캔 중...';
+
+  @override
+  String get carrierProbeCarrierLabel => '통신사';
+
+  @override
+  String get carrierProbeStatusZeroRated => '0d SIM — 활성 제로레이팅 요금제 감지됨!';
+
+  @override
+  String get carrierProbeStatusGeneralData => '기본 4G 데이터 활성 (모든 호스트 연결 가능)';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'TLS 443 전용 요금제 미감지 (포트 80 WS 노드 시도)';
+
+  @override
+  String get carrierProbeStatusNoCellular => '모바일 데이터 꺼짐 — 스캔하려면 4G를 켜세요';
+
+  @override
+  String get carrierProbeAutoMatch => '일치하는 노드 자동 선택';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '일치하는 노드 $node(으)로 전환했습니다';
+  }
+
+  @override
+  String get carrierProbeNoMatchingNode => '현재 프로필에서 일치하는 노드를 찾지 못했습니다';
+
+  @override
+  String get carrierProbeNodesSection => '요금제별 프로필 노드';
+
+  @override
+  String get carrierProbeEmptyNodes => '분류할 활성 노드가 없습니다';
+
+  @override
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanGenericZero => '0d / 기타 Bug-Host';
+
+  @override
+  String get carrierPlanStandard => '일반 노드';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '연결됨 · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeBlocked => '차단됨';
 }

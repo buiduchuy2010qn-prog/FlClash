@@ -156,7 +156,7 @@ List<String> get _presetDnsResolvers => system.isDesktop
 
 List<String> get _presetBootstrapDns => system.isDesktop
     ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-    : const ['system', '1.1.1.1', '8.8.8.8'];
+    : const ['system'];
 
 const _presetDirectDns = ['1.1.1.1', '8.8.8.8'];
 

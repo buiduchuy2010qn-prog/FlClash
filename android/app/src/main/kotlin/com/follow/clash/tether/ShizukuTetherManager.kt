@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import com.follow.clash.OemCompatHelper
 import com.follow.clash.RunState
 import com.follow.clash.ServiceController
 import com.follow.clash.ServiceState
@@ -93,12 +94,12 @@ object ShizukuTetherManager {
     }
 
     fun isAdbReady(context: Context): Boolean {
-        if (AdbHelperRegistry.live() != null) return true
+        if (AdbTetherLauncher.isDaemonReachable(context)) return true
         if (AdbPairClient.isPaired(context)) return true
         val activePort = AdbPairClient.getActiveTcpPortThisBoot(context)
-        if (activePort in 1024..65535 && AdbPorts.isPortListening(activePort)) return true
+        if (activePort in 1024..65535) return true
         val configuredPort = AdbPairClient.getTcpPort(context)
-        return AdbPorts.isPortListening(configuredPort)
+        return AdbPorts.isPortListening(configuredPort, 200)
     }
 
     fun isShizukuInstalled(context: Context): Boolean {
@@ -116,16 +117,37 @@ object ShizukuTetherManager {
         }.getOrDefault(false)
     }
 
-    internal fun sanitizeErrorMessage(context: Context, raw: String): String {
+    internal fun sanitizeErrorMessage(
+        context: Context,
+        raw: String,
+        oemOverride: String? = null,
+    ): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
         val lower = trimmed.lowercase()
+        val oem = oemOverride ?: OemCompatHelper.detectOem()
         return when {
             lower.startsWith("shizuku state is ") ||
                 lower.contains("start shizuku or pair wireless debugging") -> {
                 context.localizedString(
                     CommonR.string.tether_err_need_privilege,
                     "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+                )
+            }
+            (lower.contains("securityexception") ||
+                lower.contains("permission denied") ||
+                lower.contains("neither user 2000")) && oem == "xiaomi" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_xiaomi_security,
+                    "On Xiaomi/HyperOS, enable \"USB debugging (Security settings)\" in Developer Options and try again.",
+                )
+            }
+            (lower.contains("securityexception") ||
+                lower.contains("permission denied") ||
+                lower.contains("neither user 2000")) && (oem == "oppo" || oem == "vivo") -> {
+                context.localizedString(
+                    CommonR.string.tether_err_oppo_vivo_perm,
+                    "On OPPO/Realme/Vivo, enable \"Disable permission monitoring\" at the bottom of Developer Options and try again.",
                 )
             }
             lower.contains("does not belong to 2000") ||
@@ -146,6 +168,10 @@ object ShizukuTetherManager {
         val (privilegeMode, state) = resolvePrivilegeAndState(context)
         val installed = isShizukuInstalled(context)
         val rootAvail = RootTetherLauncher.hasSuBinary()
+        val daemonAlive = AdbTetherLauncher.isDaemonReachable(context)
+        if (AdbPairClient.isPaired(context) && !daemonAlive) {
+            AdbTetherLauncher.ensureDaemonWarmAsync(context)
+        }
         if ((state == "ready" || state == "active") &&
             (lastError.startsWith("Shizuku state is ") || lastError.contains("does not belong to 2000"))
         ) {
@@ -177,9 +203,13 @@ object ShizukuTetherManager {
             "shizukuVersion" to shizukuVersion,
             "adbPaired" to AdbPairClient.isPaired(context),
             "adbHelperRunning" to (AdbHelperRegistry.live() != null),
+            "adbDaemonAlive" to daemonAlive,
             "adbTcpMode" to AdbPairClient.isTcpMode(context),
             "adbTcpPort" to AdbPairClient.getTcpPort(context),
             "adbTcpActivePort" to AdbPairClient.getActiveTcpPortThisBoot(context),
+            "oem" to OemCompatHelper.detectOem(),
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "batteryUnrestricted" to OemCompatHelper.isBatteryUnrestricted(context),
         )
     }
 

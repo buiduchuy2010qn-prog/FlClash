@@ -5396,4 +5396,133 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get quotaDailyBudgetLabel => 'Presupuesto diario';
+
+  @override
+  String get adbDaemonReadyBadge =>
+      'Servicio persistente listo (4G sin Wi-Fi OK)';
+
+  @override
+  String get tetherLegacyAndroidTitle => 'Dispositivo Android 8–10';
+
+  @override
+  String get tetherLegacyAndroidDesc =>
+      'El punto de acceso por ADB inalámbrico requiere Android 11+. Usa el modo Root o Proxy LAN abajo.';
+
+  @override
+  String get oemCompatSectionTitle => 'Compatibilidad por fabricante';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI y HyperOS)';
+
+  @override
+  String get oemXiaomiGuideDesc =>
+      'Activa también \"Depuración USB (Ajustes de seguridad)\" en Opciones de desarrollador.';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS y OriginOS)';
+
+  @override
+  String get oemOppoVivoGuideDesc =>
+      'Activa \"Desactivar supervisión de permisos\" al final de Opciones de desarrollador.';
+
+  @override
+  String get oemOpenDeveloperOptions => 'Abrir Opciones de desarrollador';
+
+  @override
+  String get batteryUnrestrictedTitle =>
+      'Mantener activo en segundo plano (Sin restricción de batería)';
+
+  @override
+  String get batteryUnrestrictedDesc =>
+      'Evita que el sistema cierre la VPN o el punto de acceso con pantalla apagada';
+
+  @override
+  String get carrierProbeTitle => 'Detector de planes SIM Zero-Rating';
+
+  @override
+  String get carrierProbeSubtitle =>
+      'Detecta paquetes de operador 4G (TikTok, YouTube, Garena, TV360…) y elige el nodo compatible';
+
+  @override
+  String get carrierProbeRun => 'Escanear planes SIM 4G';
+
+  @override
+  String get carrierProbeRunning => 'Probando planes del operador 4G...';
+
+  @override
+  String get carrierProbeCarrierLabel => 'Operador';
+
+  @override
+  String get carrierProbeStatusZeroRated =>
+      'SIM 0d — ¡Plan(es) zero-rating activos detectados!';
+
+  @override
+  String get carrierProbeStatusGeneralData =>
+      'Datos 4G principales activos (todos los hosts accesibles)';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'Sin plan TLS 443 detectado (prueba nodos WS puerto 80)';
+
+  @override
+  String get carrierProbeStatusNoCellular =>
+      'Datos móviles apagados — activa 4G para escanear';
+
+  @override
+  String get carrierProbeAutoMatch =>
+      'Seleccionar nodo compatible automáticamente';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return 'Cambiado al nodo compatible $node';
+  }
+
+  @override
+  String get carrierProbeNoMatchingNode =>
+      'No se encontró ningún nodo compatible en el perfil actual';
+
+  @override
+  String get carrierProbeNodesSection => 'Nodos del perfil por plan';
+
+  @override
+  String get carrierProbeEmptyNodes => 'No hay nodos activos para clasificar';
+
+  @override
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanGenericZero => '0d / Otros Bug-Host';
+
+  @override
+  String get carrierPlanStandard => 'Nodos estándar';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return 'Activo · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeBlocked => 'Cerrado';
 }
