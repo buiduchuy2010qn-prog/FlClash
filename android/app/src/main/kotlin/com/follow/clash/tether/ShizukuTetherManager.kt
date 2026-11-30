@@ -18,10 +18,12 @@ import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.common.postAlertNotification
 import com.follow.clash.core.Core
+import org.json.JSONArray
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -102,6 +104,28 @@ object ShizukuTetherManager {
     }
 
     fun isActive(): Boolean = active && Core.isTetherTunRunning()
+
+    fun canToggleInBackground(context: Context): Boolean =
+        isActive() || isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.hasSuBinary()
+
+    fun getLastError(context: Context): String = sanitizeErrorMessage(context, lastError)
+
+    internal fun parseConnectedClientsJson(raw: String?): List<Map<String, String>> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<Map<String, String>>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val ip = obj.optString("ip", "").trim()
+                val mac = obj.optString("mac", "").trim()
+                val hostname = obj.optString("hostname", "").trim()
+                if (ip.isEmpty() && mac.isEmpty()) continue
+                list.add(mapOf("ip" to ip, "mac" to mac, "hostname" to hostname))
+            }
+            list
+        }.getOrDefault(emptyList())
+    }
 
     fun isShizukuUsable(): Boolean {
         val pingOk = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
@@ -198,6 +222,13 @@ object ShizukuTetherManager {
         val activeHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
             ?: AdbHelperRegistry.live()
         val hotspotUp = runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
+        val isRunning = isActive()
+        val clients = if (isRunning && activeHelper != null) {
+            parseConnectedClientsJson(runCatching { activeHelper.connectedClientsJson }.getOrNull())
+        } else {
+            emptyList()
+        }
+        LiveTelemetry.updateHotspot(isRunning, clients.size)
         val shizukuVersion = if (privilegeMode == "shizuku") {
             runCatching { Shizuku.getVersion() }.getOrNull()
         } else {
@@ -213,8 +244,10 @@ object ShizukuTetherManager {
             "privilegeMode" to privilegeMode,
             "shizukuInstalled" to installed,
             "rootAvailable" to rootAvail,
-            "active" to isActive(),
+            "active" to isRunning,
             "wifiHotspotActive" to hotspotUp,
+            "connectedClients" to clients,
+            "connectedClientCount" to clients.size,
             "autoShareOnVpn" to isAutoShareOnVpn(context),
             "includeUsb" to isIncludeUsb(context),
             "lastError" to safeError,
@@ -407,6 +440,8 @@ object ShizukuTetherManager {
             }
             active = true
             mutableActiveFlow.value = true
+            val initialClients = parseConnectedClientsJson(runCatching { svc.connectedClientsJson }.getOrNull())
+            LiveTelemetry.updateHotspot(true, initialClients.size)
             markSessionActive(context.applicationContext, true)
             acquireAppKeepAwakeLocksLocked(context.applicationContext)
             startWatchdogLocked(context.applicationContext)
@@ -527,6 +562,8 @@ object ShizukuTetherManager {
                     if (hotspotUp) {
                         hotspotSeenUp = true
                         consecutiveApDown = 0
+                        val clients = parseConnectedClientsJson(runCatching { svc.connectedClientsJson }.getOrNull())
+                        LiveTelemetry.updateHotspot(true, clients.size)
                     } else if (hotspotSeenUp) {
                         consecutiveApDown++
                         if (consecutiveApDown >= WATCHDOG_AP_DOWN_STRIKES) {
@@ -577,6 +614,7 @@ object ShizukuTetherManager {
         watchdogJob = null
         active = false
         mutableActiveFlow.value = false
+        LiveTelemetry.updateHotspot(false, 0)
         releaseAppKeepAwakeLocksLocked()
         runCatching { Core.stopTetherTun() }
         runCatching { service?.stopTether() }

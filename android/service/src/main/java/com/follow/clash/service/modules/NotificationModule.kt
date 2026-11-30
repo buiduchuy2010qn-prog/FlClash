@@ -16,6 +16,7 @@ import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.ensureNotificationChannel
+import com.follow.clash.common.localizedString
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.receiveBroadcastFlow
 import com.follow.clash.common.startForeground
@@ -38,7 +39,9 @@ private data class ExtendedNotificationParams(
     val title: String,
     val stopText: String,
     val showStopAction: Boolean,
-    val contentText: String,
+    val speedText: String,
+    val hotspotActive: Boolean,
+    val hotspotClients: Int,
 )
 
 internal class NotificationModule(
@@ -54,22 +57,27 @@ internal class NotificationModule(
 
     private val speedTexts = SpeedTextReader()
 
-    private val NotificationParams.extended: ExtendedNotificationParams
-        get() = ExtendedNotificationParams(
-            title,
-            stopText,
-            showStopAction,
-            speedTexts.read(onlyStatisticsProxy),
-        )
+    private fun NotificationParams.toExtended(
+        hotspotActive: Boolean,
+        hotspotClients: Int,
+    ): ExtendedNotificationParams = ExtendedNotificationParams(
+        title = title,
+        stopText = stopText,
+        showStopAction = showStopAction,
+        speedText = speedTexts.read(onlyStatisticsProxy),
+        hotspotActive = hotspotActive,
+        hotspotClients = hotspotClients,
+    )
 
     override fun start() {
         service.ensureNotificationChannel()
-        update(ServiceConfig.notificationParams.value.extended)
+        update(
+            ServiceConfig.notificationParams.value.toExtended(
+                LiveTelemetry.hotspotActive.value,
+                LiveTelemetry.hotspotClientCount.value,
+            ),
+        )
         scope.launch {
-            // Some ROMs, vivo's among them, drop updates posted behind the
-            // keyguard, so unlocking restarts the loop to post once more.
-            // SystemUI, an app, sends USER_PRESENT, which a receiver that is
-            // not exported never gets; all three actions are protected.
             service.receiveBroadcastFlow(exported = true) {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -89,8 +97,10 @@ internal class NotificationModule(
                         }
                     },
                     ServiceConfig.notificationParams,
-                ) { _, params ->
-                    params.extended
+                    LiveTelemetry.hotspotActive,
+                    LiveTelemetry.hotspotClientCount,
+                ) { _, params, hotspotActive, hotspotClients ->
+                    params.toExtended(hotspotActive, hotspotClients)
                 }.distinctUntilChanged()
                     .collect(::update)
             }
@@ -132,17 +142,42 @@ internal class NotificationModule(
         )
     }
 
+    private val hotspotIntent by lazy {
+        PendingIntent.getBroadcast(
+            service,
+            3,
+            Intent(Components.ACTION_TOGGLE_HOTSPOT_BG).setComponent(Components.hotspotActionReceiver),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     private fun update(params: ExtendedNotificationParams) {
-        LiveTelemetry.updateSpeed(params.contentText)
+        LiveTelemetry.updateSpeed(params.speedText)
+        val displayText = if (params.hotspotActive) {
+            val prefix = service.localizedString(
+                CommonR.string.hotspot_status_prefix,
+                "Hotspot: %1\$d",
+                params.hotspotClients,
+            )
+            if (params.speedText.isNotBlank()) "$prefix · ${params.speedText}" else prefix
+        } else {
+            params.speedText
+        }
+        val hotspotLabel = if (params.hotspotActive) {
+            service.localizedString(CommonR.string.hotspot_action_stop, "Stop Hotspot")
+        } else {
+            service.localizedString(CommonR.string.hotspot_action_start, "Hotspot")
+        }
         val notification = with(notificationBuilder) {
             setContentTitle(params.title)
-            setContentText(params.contentText)
+            setContentText(displayText)
             clearActions()
             addAction(
                 0,
-                service.getString(CommonR.string.notification_switch_fastest),
+                service.localizedString(CommonR.string.notification_switch_fastest, "Fastest"),
                 switchFastestIntent,
             )
+            addAction(0, hotspotLabel, hotspotIntent)
             if (params.showStopAction) {
                 addAction(0, params.stopText, stopIntent)
             }

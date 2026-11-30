@@ -73,6 +73,10 @@ class ProxiesAction extends _$ProxiesAction {
 
   final Map<int, DateTime> _lastAutoSubRefreshAt = {};
 
+  final Map<String, String> _savedWifiSelectionByGroup = {};
+
+  int _networkSwitchSeq = 0;
+
   @override
   void build() {
     ref.onDispose(() {
@@ -331,6 +335,167 @@ class ProxiesAction extends _$ProxiesAction {
       automatic: automatic,
       manualHeal: manualHeal,
     );
+  }
+
+  Future<String> _readProfileYamlForAutoSwitch(Profile profile) async {
+    if (profile.type == ProfileType.custom) {
+      final (proxies, rules) = await (
+        database.customProxiesDao.query().get(),
+        database.rulesDao.queryProfileRules(profile.id).get(),
+      ).wait;
+      return yaml.encode({
+        'proxies': [for (final p in proxies) p.definition],
+        'rules': [for (final r in rules) r.rawValue],
+      });
+    }
+    final path = await appPath.getProfilePath(profile.id.toString());
+    final file = File(path);
+    if (!await file.exists()) return '';
+    if (await file.length() > 4 * 1024 * 1024) return '';
+    final text = await file.readAsString();
+    if (profile.ageSecretKey.isNotEmpty &&
+        text.startsWith('age-encryption.org/')) {
+      try {
+        final decoded = await _core.readConfig(profile.id);
+        return yaml.encode(decoded);
+      } catch (_) {
+        return '';
+      }
+    }
+    return text;
+  }
+
+  Future<void> handleNetworkTypeTransition({required bool isWifi}) async {
+    if (!system.isAndroid ||
+        !ref.read(autoSwitchNodeByNetworkProvider) ||
+        ref.read(runTimeProvider) == null ||
+        ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
+    }
+    final seq = ++_networkSwitchSeq;
+    final primary = _resolvePrimaryLeafSelectorGroup();
+    if (primary == null ||
+        primary.type != GroupType.Selector ||
+        primary.all.isEmpty) {
+      return;
+    }
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) return;
+    final rawYaml = await _readProfileYamlForAutoSwitch(profile);
+    if (seq != _networkSwitchSeq || !ref.mounted) return;
+    final summary = await compute(classifyProfileCarrierNodesTask, rawYaml);
+    if (seq != _networkSwitchSeq || !ref.mounted) return;
+    if (summary.zeroRatedCount == 0) return;
+
+    final zeroRatedNames = {
+      for (final entry in summary.byCategory.entries)
+        if (entry.key.isZeroRated)
+          for (final node in entry.value) node.proxyName,
+    };
+    final selectedMap = ref.read(
+      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+    );
+    final currentName = primary.getCurrentSelectedName(
+      selectedMap[primary.name] ?? '',
+    );
+    final defaultTestUrl = ref.read(realTestUrlProvider(primary.testUrl));
+    final byName = {for (final p in primary.all) p.name: p};
+
+    if (!isWifi) {
+      if (currentName.isNotEmpty && !zeroRatedNames.contains(currentName)) {
+        _savedWifiSelectionByGroup[primary.name] = currentName;
+      }
+      final probe = await app?.probeCarrierPlans();
+      if (seq != _networkSwitchSeq || !ref.mounted) return;
+      final activeIds =
+          probe?.reachablePlans.map((p) => p.id).toList() ?? const <String>[];
+      final available = primary.all.map((p) => p.name).toSet();
+      final candidateSets = listCandidateCarrierNodes(
+        summary: summary,
+        activePlanIds: activeIds,
+        availableGroupProxyNames: available,
+      );
+      final orderedNames = [
+        for (final n in candidateSets.primary.take(10)) n.proxyName,
+        if (candidateSets.primary.isEmpty)
+          for (final n in candidateSets.fallback.take(8)) n.proxyName,
+      ];
+      final candidates = [for (final name in orderedNames) ?byName[name]];
+      if (candidates.isEmpty) return;
+      await delayTest(candidates, primary.testUrl);
+      if (seq != _networkSwitchSeq || !ref.mounted) return;
+      final latestGroups = ref.read(groupsProvider);
+      final latestSelected = ref.read(
+        currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+      );
+      final latestDelays = ref.read(delayDataSourceProvider);
+      Proxy? best;
+      var bestDelay = 1 << 30;
+      for (final candidate in candidates) {
+        final ms = computeProxyDelayState(
+          proxyName: candidate.name,
+          testUrl: defaultTestUrl,
+          groups: latestGroups,
+          selectedMap: latestSelected,
+          delayMap: latestDelays,
+        ).delay;
+        if (ms > 0 && ms < bestDelay) {
+          bestDelay = ms;
+          best = candidate;
+        }
+      }
+      if (best != null && best.name != currentName) {
+        await changeProxy(groupName: primary.name, proxyName: best.name);
+        updateGroupsDebounce();
+        dialogs.showBanner(
+          currentAppLocalizations.networkAutoSwitched4gTip(
+            best.name,
+            '${bestDelay}ms',
+          ),
+          level: BannerLevel.info,
+        );
+      }
+      return;
+    }
+
+    final savedWifi = _savedWifiSelectionByGroup.remove(primary.name);
+    if (savedWifi != null && savedWifi != currentName) {
+      final savedProxy = byName[savedWifi];
+      if (savedProxy != null) {
+        await delayTest([savedProxy], primary.testUrl);
+        if (seq != _networkSwitchSeq || !ref.mounted) return;
+        final delay = computeProxyDelayState(
+          proxyName: savedProxy.name,
+          testUrl: defaultTestUrl,
+          groups: ref.read(groupsProvider),
+          selectedMap: ref.read(
+            currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+          ),
+          delayMap: ref.read(delayDataSourceProvider),
+        ).delay;
+        if (delay > 0 && delay < _failoverSlowDelayMs) {
+          await changeProxy(
+            groupName: primary.name,
+            proxyName: savedProxy.name,
+          );
+          updateGroupsDebounce();
+          dialogs.showBanner(
+            currentAppLocalizations.networkAutoSwitchedWifiTip(
+              savedProxy.name,
+              '${delay}ms',
+            ),
+            level: BannerLevel.info,
+          );
+          return;
+        }
+      }
+      await selectFastestProxy(primary.name, automatic: true);
+      return;
+    }
+
+    if (zeroRatedNames.contains(currentName)) {
+      await selectFastestProxy(primary.name, automatic: true);
+    }
   }
 
   Future<void> selectFastestProxy(

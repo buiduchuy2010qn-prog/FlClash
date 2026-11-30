@@ -667,6 +667,51 @@ class App extends AppIconSource {
       return const CarrierPlanProbeResult.unavailable();
     }
   }
+
+  Future<bool> openApnSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>('openApnSettings') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> openDateSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>('openDateSettings') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+class TetherConnectedClient {
+  const TetherConnectedClient({
+    required this.ip,
+    required this.mac,
+    required this.hostname,
+  });
+
+  factory TetherConnectedClient.fromMap(Map<String, dynamic> raw) {
+    return TetherConnectedClient(
+      ip: raw['ip']?.toString().trim() ?? '',
+      mac: raw['mac']?.toString().trim() ?? '',
+      hostname: raw['hostname']?.toString().trim() ?? '',
+    );
+  }
+
+  final String ip;
+  final String mac;
+  final String hostname;
+
+  String get displayTitle {
+    if (hostname.isNotEmpty) return hostname;
+    if (ip.isNotEmpty) return ip;
+    return mac.toUpperCase();
+  }
 }
 
 enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
@@ -692,6 +737,8 @@ class ShizukuTetherStatus {
     this.sdkInt = 0,
     this.batteryUnrestricted = true,
     this.shizukuVersion,
+    this.connectedClients = const [],
+    this.connectedClientCount = 0,
   });
 
   const ShizukuTetherStatus.unsupported()
@@ -713,7 +760,9 @@ class ShizukuTetherStatus {
       oem = 'standard',
       sdkInt = 0,
       batteryUnrestricted = true,
-      shizukuVersion = null;
+      shizukuVersion = null,
+      connectedClients = const [],
+      connectedClientCount = 0;
 
   factory ShizukuTetherStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const ShizukuTetherStatus.unsupported();
@@ -724,6 +773,13 @@ class ShizukuTetherStatus {
       'active' => ShizukuState.active,
       _ => ShizukuState.notInstalled,
     };
+    final clientsRaw = raw['connectedClients'];
+    final clients = <TetherConnectedClient>[
+      if (clientsRaw is List)
+        for (final entry in clientsRaw)
+          if (entry is Map)
+            TetherConnectedClient.fromMap(Map<String, dynamic>.from(entry)),
+    ];
     return ShizukuTetherStatus(
       state: state,
       active: raw['active'] == true,
@@ -744,6 +800,9 @@ class ShizukuTetherStatus {
       sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
       batteryUnrestricted: raw['batteryUnrestricted'] != false,
       shizukuVersion: (raw['shizukuVersion'] as num?)?.toInt(),
+      connectedClients: clients,
+      connectedClientCount:
+          (raw['connectedClientCount'] as num?)?.toInt() ?? clients.length,
     );
   }
 
@@ -766,6 +825,8 @@ class ShizukuTetherStatus {
   final int sdkInt;
   final bool batteryUnrestricted;
   final int? shizukuVersion;
+  final List<TetherConnectedClient> connectedClients;
+  final int connectedClientCount;
 }
 
 class OemCompatStatus {
@@ -844,6 +905,14 @@ class CarrierPlanProbeResult {
     required this.hasGeneralData,
     required this.cellularValidated,
     required this.detectedPlans,
+    this.dnsWorks = false,
+    this.dnsCount = 0,
+    this.captivePortalDetected = false,
+    this.apnHttpProxy = '',
+    this.hasIpv4 = false,
+    this.hasIpv6 = false,
+    this.mtu = 0,
+    this.clockSkewSeconds,
   });
 
   const CarrierPlanProbeResult.unavailable()
@@ -852,7 +921,15 @@ class CarrierPlanProbeResult {
       carrier = '4G/5G',
       hasGeneralData = false,
       cellularValidated = false,
-      detectedPlans = const [];
+      detectedPlans = const [],
+      dnsWorks = false,
+      dnsCount = 0,
+      captivePortalDetected = false,
+      apnHttpProxy = '',
+      hasIpv4 = false,
+      hasIpv6 = false,
+      mtu = 0,
+      clockSkewSeconds = null;
 
   factory CarrierPlanProbeResult.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const CarrierPlanProbeResult.unavailable();
@@ -870,6 +947,14 @@ class CarrierPlanProbeResult {
       hasGeneralData: raw['hasGeneralData'] == true,
       cellularValidated: raw['cellularValidated'] == true,
       detectedPlans: plans,
+      dnsWorks: raw['dnsWorks'] == true,
+      dnsCount: (raw['dnsCount'] as num?)?.toInt() ?? 0,
+      captivePortalDetected: raw['captivePortalDetected'] == true,
+      apnHttpProxy: raw['apnHttpProxy']?.toString().trim() ?? '',
+      hasIpv4: raw['hasIpv4'] == true,
+      hasIpv6: raw['hasIpv6'] == true,
+      mtu: (raw['mtu'] as num?)?.toInt() ?? 0,
+      clockSkewSeconds: (raw['clockSkewSeconds'] as num?)?.toInt(),
     );
   }
 
@@ -879,9 +964,24 @@ class CarrierPlanProbeResult {
   final bool hasGeneralData;
   final bool cellularValidated;
   final List<DetectedCarrierPlan> detectedPlans;
+  final bool dnsWorks;
+  final int dnsCount;
+  final bool captivePortalDetected;
+  final String apnHttpProxy;
+  final bool hasIpv4;
+  final bool hasIpv6;
+  final int mtu;
+  final int? clockSkewSeconds;
 
   List<DetectedCarrierPlan> get reachablePlans =>
       detectedPlans.where((p) => p.reachable).toList();
+
+  bool get hasApnProxyIssue => apnHttpProxy.isNotEmpty;
+
+  bool get missingClatIpv4 => hasIpv6 && !hasIpv4;
+
+  bool get hasClockSkewIssue =>
+      clockSkewSeconds != null && clockSkewSeconds!.abs() > 90;
 }
 
 class ShizukuTetherActionResult {

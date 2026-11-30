@@ -790,6 +790,51 @@ class ProfilesAction extends _$ProfilesAction {
     unawaited(addProfileFromLink(url));
   }
 
+  Future<bool> generateCloudflareWarpBackupProfile() async {
+    const warpLabel = 'Cloudflare WARP Free';
+    final l = currentAppLocalizations;
+    try {
+      final generated = await registerCloudflareWarpProfile();
+      if (!ref.mounted) return false;
+      final existing = ref
+          .read(profilesProvider)
+          .firstWhereOrNull(
+            (p) => p.type == ProfileType.file && p.label == warpLabel,
+          );
+      final target = existing ?? Profile.normal(label: warpLabel);
+      final saved = await target.saveFile(
+        generated.yamlBytes,
+        validate: (path, _) => _core.validateConfig(path),
+      );
+      if (!ref.mounted) return false;
+      ref.read(profilesProvider.notifier).put(saved);
+      ref.read(currentProfileIdProvider.notifier).value = saved.id;
+      unawaited(
+        ref
+            .read(profileSecurityProvider.notifier)
+            .scanProfile(saved, notifyIfDangerous: false),
+      );
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(silence: true);
+      dialogs.showBanner(
+        l.warpProfileCreatedTip(generated.ipv4),
+        level: BannerLevel.success,
+      );
+      return true;
+    } catch (error) {
+      commonPrint.log(
+        'generateCloudflareWarpBackupProfile failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      dialogs.showBanner(
+        l.warpProfileFailedTip(compactError(error)),
+        level: BannerLevel.error,
+      );
+      return false;
+    }
+  }
+
   Future<void> clearEffect(int profileId) async {
     final profilePath = await appPath.getProfilePath(profileId.toString());
     final profileFile = File(profilePath);

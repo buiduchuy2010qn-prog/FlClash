@@ -2,6 +2,7 @@ package com.follow.clash.carrier
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.LinkAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -16,14 +17,19 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
 import java.nio.charset.StandardCharsets
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
@@ -74,6 +80,35 @@ object CarrierPlanProbe {
             name.isNotEmpty() -> name
             else -> "4G/5G"
         }
+    }
+
+    internal fun parseHttpDateSkewSeconds(
+        headers: List<String>,
+        localEpochMs: Long,
+        rttMs: Int = 0,
+    ): Long? {
+        val rawDate = headers.firstOrNull {
+            it.trim().lowercase(Locale.ROOT).startsWith("date:")
+        }?.substringAfter(':')?.trim().orEmpty()
+        if (rawDate.isEmpty()) return null
+        val patterns = listOf(
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy",
+        )
+        for (pattern in patterns) {
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = TimeZone.getTimeZone("GMT")
+                }.parse(rawDate)
+            }.getOrNull()
+            if (parsed != null) {
+                val adjustedServerMs = parsed.time + (rttMs.coerceAtLeast(0) / 2L)
+                return (localEpochMs - adjustedServerMs) / 1000L
+            }
+        }
+        return null
     }
 
     internal fun isGenuineHttp80ZeroRatedResponse(
@@ -171,13 +206,55 @@ object CarrierPlanProbe {
         try {
             val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
             val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            val lp = runCatching { cm.getLinkProperties(network) }.getOrNull()
+            val apnHttpProxy = runCatching {
+                val proxy = lp?.httpProxy
+                val host = proxy?.host?.trim().orEmpty()
+                val port = proxy?.port ?: 0
+                if (host.isNotEmpty() && port > 0) "$host:$port" else ""
+            }.getOrDefault("")
+            val allLinkAddresses = runCatching {
+                @Suppress("UNCHECKED_CAST")
+                lp?.javaClass?.methods?.firstOrNull {
+                    it.name == "getAllLinkAddresses" && it.parameterTypes.isEmpty()
+                }?.invoke(lp) as? Iterable<*>
+            }.getOrNull() ?: lp?.linkAddresses.orEmpty()
+            val hasIpv4 = allLinkAddresses.any { (it as? LinkAddress)?.address is Inet4Address }
+            val hasIpv6 = allLinkAddresses.any { (it as? LinkAddress)?.address is Inet6Address }
+            val cellularMtu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching { lp?.mtu ?: 0 }.getOrDefault(0)
+            } else {
+                0
+            }
+            val dnsCount = runCatching { lp?.dnsServers?.size ?: 0 }.getOrDefault(0)
+            val captiveSlot = AtomicBoolean(false)
+            val clockSkewSlot = AtomicLong(Long.MIN_VALUE)
 
-            val generalDeferred = coroutineScope {
+            val probeOutcome = coroutineScope {
+                val dnsDeferred = async(Dispatchers.IO) {
+                    runCatching {
+                        network.getAllByName("m.youtube.com").isNotEmpty() ||
+                            network.getAllByName("zalo.me").isNotEmpty()
+                    }.getOrDefault(false)
+                }
                 val gstatic = async(Dispatchers.IO) {
-                    probeTlsSniHost(network, "connectivitycheck.gstatic.com", "/generate_204", 2000)
+                    probeTlsSniHost(
+                        network,
+                        "connectivitycheck.gstatic.com",
+                        "/generate_204",
+                        2000,
+                        clockSkewSlot = clockSkewSlot,
+                    )
                 }
                 val cloudflare = async(Dispatchers.IO) {
-                    probeTlsSniHost(network, "one.one.one.one", "/", 2000, connectIpOverride = "1.1.1.1")
+                    probeTlsSniHost(
+                        network,
+                        "one.one.one.one",
+                        "/",
+                        2000,
+                        connectIpOverride = "1.1.1.1",
+                        clockSkewSlot = clockSkewSlot,
+                    )
                 }
                 val plansDeferred = probeTargets.map { target ->
                     async(Dispatchers.IO) {
@@ -186,7 +263,13 @@ object CarrierPlanProbe {
                         var ok = false
                         var latency = -1
                         for (host in target.hosts) {
-                            val (tlsOk, tlsMs) = probeTlsSniHost(network, host, "/", 1800)
+                            val (tlsOk, tlsMs) = probeTlsSniHost(
+                                network,
+                                host,
+                                "/",
+                                1800,
+                                clockSkewSlot = clockSkewSlot,
+                            )
                             if (tlsOk) {
                                 matchedHost = host
                                 matchedProtocol = "TLS 443"
@@ -197,7 +280,13 @@ object CarrierPlanProbe {
                         }
                         if (!ok) {
                             for (host in target.hosts) {
-                                val (httpOk, httpMs) = probeHttp80Host(network, host, 1600)
+                                val (httpOk, httpMs) = probeHttp80Host(
+                                    network,
+                                    host,
+                                    1600,
+                                    captiveSlot = captiveSlot,
+                                    clockSkewSlot = clockSkewSlot,
+                                )
                                 if (httpOk) {
                                     matchedHost = host
                                     matchedProtocol = "HTTP 80"
@@ -216,14 +305,16 @@ object CarrierPlanProbe {
                         )
                     }
                 }
+                val dnsOk = dnsDeferred.await()
                 val g1 = gstatic.await().first
                 val g2 = cloudflare.await().first
                 val plans = plansDeferred.awaitAll()
-                Triple(g1 || g2, validated, plans)
+                Triple(g1 || g2, dnsOk, plans)
             }
 
-            val hasGeneralData = generalDeferred.first
-            val plans = generalDeferred.third
+            val hasGeneralData = probeOutcome.first
+            val dnsWorks = probeOutcome.second
+            val plans = probeOutcome.third
             val anyPlanReachable = plans.any { it["reachable"] == true }
             val state = when {
                 hasGeneralData -> "general_data_active"
@@ -236,8 +327,16 @@ object CarrierPlanProbe {
                 "state" to state,
                 "carrier" to carrier,
                 "hasGeneralData" to hasGeneralData,
-                "cellularValidated" to generalDeferred.second,
+                "cellularValidated" to validated,
                 "detectedPlans" to plans,
+                "dnsWorks" to dnsWorks,
+                "dnsCount" to dnsCount,
+                "captivePortalDetected" to captiveSlot.get(),
+                "apnHttpProxy" to apnHttpProxy,
+                "hasIpv4" to hasIpv4,
+                "hasIpv6" to hasIpv6,
+                "mtu" to cellularMtu,
+                "clockSkewSeconds" to clockSkewSlot.get().takeIf { it != Long.MIN_VALUE },
             )
         } finally {
             if (callback != null) {
@@ -253,6 +352,14 @@ object CarrierPlanProbe {
         "hasGeneralData" to false,
         "cellularValidated" to false,
         "detectedPlans" to emptyList<Map<String, Any?>>(),
+        "dnsWorks" to false,
+        "dnsCount" to 0,
+        "captivePortalDetected" to false,
+        "apnHttpProxy" to "",
+        "hasIpv4" to false,
+        "hasIpv6" to false,
+        "mtu" to 0,
+        "clockSkewSeconds" to null,
     )
 
     private fun readCurrentCarrierName(context: Context): String {
@@ -326,6 +433,7 @@ object CarrierPlanProbe {
         path: String,
         timeoutMs: Int,
         connectIpOverride: String? = null,
+        clockSkewSlot: AtomicLong? = null,
     ): Pair<Boolean, Int> {
         val start = SystemClock.elapsedRealtime()
         var raw: Socket? = null
@@ -362,14 +470,26 @@ object CarrierPlanProbe {
                 "Connection: close\r\n\r\n"
             ssl.outputStream.write(request.toByteArray(StandardCharsets.US_ASCII))
             ssl.outputStream.flush()
-            val statusLine = BufferedReader(
+            val reader = BufferedReader(
                 InputStreamReader(ssl.inputStream, StandardCharsets.US_ASCII),
-            ).readLine().orEmpty()
+            )
+            val statusLine = reader.readLine().orEmpty()
             val validHttp = statusLine.startsWith("HTTP/1.") || statusLine.startsWith("HTTP/2")
             if (!validHttp) {
                 return false to -1
             }
             val elapsed = (SystemClock.elapsedRealtime() - start).toInt().coerceAtLeast(1)
+            if (clockSkewSlot != null && clockSkewSlot.get() == Long.MIN_VALUE) {
+                val headers = mutableListOf<String>()
+                for (i in 0 until 16) {
+                    val line = runCatching { reader.readLine() }.getOrNull() ?: break
+                    if (line.isEmpty()) break
+                    headers.add(line)
+                }
+                parseHttpDateSkewSeconds(headers, System.currentTimeMillis(), elapsed)?.let { skew ->
+                    clockSkewSlot.compareAndSet(Long.MIN_VALUE, skew)
+                }
+            }
             true to elapsed
         } catch (_: Throwable) {
             false to -1
@@ -383,6 +503,8 @@ object CarrierPlanProbe {
         network: Network,
         host: String,
         timeoutMs: Int,
+        captiveSlot: AtomicBoolean? = null,
+        clockSkewSlot: AtomicLong? = null,
     ): Pair<Boolean, Int> {
         val start = SystemClock.elapsedRealtime()
         var raw: Socket? = null
@@ -416,9 +538,18 @@ object CarrierPlanProbe {
             val bodyPreview = if (bodyLen > 0) String(bodyBuf, 0, bodyLen) else ""
 
             if (!isGenuineHttp80ZeroRatedResponse(host, statusLine, headers, bodyPreview)) {
+                val combined = (headers.joinToString("\n") + "\n" + bodyPreview).lowercase(Locale.ROOT)
+                if (captiveIndicators.any { combined.contains(it) }) {
+                    captiveSlot?.set(true)
+                }
                 return false to -1
             }
             val elapsed = (SystemClock.elapsedRealtime() - start).toInt().coerceAtLeast(1)
+            if (clockSkewSlot != null && clockSkewSlot.get() == Long.MIN_VALUE) {
+                parseHttpDateSkewSeconds(headers, System.currentTimeMillis(), elapsed)?.let { skew ->
+                    clockSkewSlot.compareAndSet(Long.MIN_VALUE, skew)
+                }
+            }
             true to elapsed
         } catch (_: Throwable) {
             false to -1

@@ -17,6 +17,7 @@ import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
+import com.follow.clash.common.localizedString
 import com.follow.clash.common.quickIntent
 
 class VpnWidgetProvider : AppWidgetProvider() {
@@ -52,6 +53,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             val runState = ServiceState.runState.value
             val snapshot = VpnWidgetStore.load(context)
             val liveSpeed = LiveTelemetry.speedText.value
+            val hotspotActive = LiveTelemetry.hotspotActive.value
+            val hotspotClients = LiveTelemetry.hotspotClientCount.value
             val nowMs = System.currentTimeMillis()
 
             for (appWidgetId in appWidgetIds) {
@@ -60,6 +63,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     runState = runState,
                     snapshot = snapshot,
                     liveSpeed = liveSpeed,
+                    hotspotActive = hotspotActive,
+                    hotspotClients = hotspotClients,
                     nowMs = nowMs,
                 )
                 appWidgetManager.updateAppWidget(appWidgetId, views)
@@ -71,6 +76,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             runState: RunState,
             snapshot: VpnWidgetSnapshot,
             liveSpeed: String,
+            hotspotActive: Boolean,
+            hotspotClients: Int,
             nowMs: Long,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_vpn_control)
@@ -103,6 +110,29 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             views.setOnClickPendingIntent(R.id.widget_fastest_btn, fastestPi)
+
+            val hotspotIntent = Intent(Components.ACTION_TOGGLE_HOTSPOT_BG)
+                .setComponent(Components.hotspotActionReceiver)
+            val hotspotPi = PendingIntent.getBroadcast(
+                context,
+                103,
+                hotspotIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            views.setOnClickPendingIntent(R.id.widget_hotspot_btn, hotspotPi)
+            if (hotspotActive) {
+                views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_on)
+                views.setTextViewText(
+                    R.id.widget_hotspot_btn,
+                    context.localizedString(CommonR.string.widget_hotspot_on, "Wi-Fi · %1\$d", hotspotClients),
+                )
+            } else {
+                views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_secondary)
+                views.setTextViewText(
+                    R.id.widget_hotspot_btn,
+                    context.localizedString(CommonR.string.widget_hotspot_off, "Hotspot"),
+                )
+            }
 
             when (runState) {
                 RunState.STARTED -> {

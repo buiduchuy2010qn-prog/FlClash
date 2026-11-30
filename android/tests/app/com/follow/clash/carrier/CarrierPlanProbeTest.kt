@@ -85,4 +85,31 @@ class CarrierPlanProbeTest {
             ),
         )
     }
+
+    @Test
+    fun parseHttpDateSkewSecondsMeasuresPositiveNegativeAndMissingHeaders() {
+        val serverEpochMs = 1796025600000L
+        val dateHeader = "Date: Mon, 30 Nov 2026 08:00:00 GMT"
+        val exactSkew = CarrierPlanProbe.parseHttpDateSkewSeconds(
+            headers = listOf("Server: cloudflare", dateHeader),
+            localEpochMs = serverEpochMs + 180_000L,
+            rttMs = 100,
+        )
+        assertEquals(179L, exactSkew)
+
+        val behindSkew = CarrierPlanProbe.parseHttpDateSkewSeconds(
+            headers = listOf(dateHeader),
+            localEpochMs = serverEpochMs - 120_000L,
+            rttMs = 0,
+        )
+        assertEquals(-120L, behindSkew)
+
+        assertEquals(
+            null,
+            CarrierPlanProbe.parseHttpDateSkewSeconds(
+                headers = listOf("Server: cloudflare"),
+                localEpochMs = serverEpochMs,
+            ),
+        )
+    }
 }

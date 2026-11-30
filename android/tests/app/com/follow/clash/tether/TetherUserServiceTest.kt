@@ -60,9 +60,40 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(5, TetherUserService.CONTRACT_VERSION)
+        assertEquals(6, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
+    }
+
+    @Test
+    fun parseNeighborClientsExtractsDownstreamHotspotDevicesAndIgnoresUpstream() {
+        val ipNeigh = """
+            192.168.43.15 dev swlan0 lladdr aa:bb:cc:dd:ee:01 REACHABLE
+            192.168.43.16 dev ap0 lladdr aa:bb:cc:dd:ee:02 STALE
+            192.168.1.1 dev wlan0 lladdr 11:22:33:44:55:66 REACHABLE
+            192.168.43.17 dev swlan0 lladdr 00:00:00:00:00:00 FAILED
+        """.trimIndent()
+        val procArp = """
+            IP address       HW type     Flags       HW address            Mask     Device
+            192.168.43.15    0x1         0x2         aa:bb:cc:dd:ee:01     *        swlan0
+            192.168.43.22    0x1         0x2         aa:bb:cc:dd:ee:03     *        rndis0
+            10.0.0.1         0x1         0x2         de:ad:be:ef:00:01     *        rmnet_data0
+            192.168.43.99    0x1         0x0         aa:bb:cc:dd:ee:04     *        swlan0
+        """.trimIndent()
+        val leases = """
+            1796099999 aa:bb:cc:dd:ee:01 192.168.43.15 iPhone-Huy *
+            1796099999 aa:bb:cc:dd:ee:02 192.168.43.16 * *
+        """.trimIndent()
+
+        val clients = TetherUserService.parseNeighborClients(ipNeigh, procArp, leases)
+        assertEquals(3, clients.size)
+        assertEquals(Triple("192.168.43.15", "aa:bb:cc:dd:ee:01", "iPhone-Huy"), clients[0])
+        assertEquals(Triple("192.168.43.16", "aa:bb:cc:dd:ee:02", ""), clients[1])
+        assertEquals(Triple("192.168.43.22", "aa:bb:cc:dd:ee:03", ""), clients[2])
+
+        val encoded = TetherUserService.encodeClientsJson(clients)
+        assertTrue(encoded.contains("\"hostname\":\"iPhone-Huy\""))
+        assertTrue(encoded.contains("\"ip\":\"192.168.43.22\""))
     }
 
     @Test

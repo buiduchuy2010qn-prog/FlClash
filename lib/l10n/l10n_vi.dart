@@ -5467,4 +5467,193 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get carrierProbeBlocked => 'Chặn';
+
+  @override
+  String get warpBackupTitle => 'Tạo gói Cloudflare WARP Free dự phòng';
+
+  @override
+  String get warpBackupGenerating => 'Đang đăng ký khóa Cloudflare WARP…';
+
+  @override
+  String get warpBackupDesc =>
+      'Tạo hồ sơ WireGuard chính chủ Cloudflare 1 chạm — miễn phí, bảo mật 100/100, cứu nguy khi đứt gói sub';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return 'Đã tạo hồ sơ Cloudflare WARP Free ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return 'Không tạo được hồ sơ WARP: $error';
+  }
+
+  @override
+  String get networkAutoSwitchTitle =>
+      'Tự đổi máy chủ theo mạng (Wi-Fi ↔ 4G 0đ)';
+
+  @override
+  String get networkAutoSwitchDesc =>
+      'Ra ngoài dùng 4G tự chọn node gói nền 0đ nhanh nhất; về Wi-Fi tự khôi phục node thường';
+
+  @override
+  String networkAutoSwitched4gTip(String node, String delay) {
+    return 'Đã sang 4G, tự chọn máy chủ 0đ: $node ($delay)';
+  }
+
+  @override
+  String networkAutoSwitchedWifiTip(String node, String delay) {
+    return 'Đã về Wi-Fi, khôi phục máy chủ: $node ($delay)';
+  }
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Thiết bị đang kết nối ($count)';
+  }
+
+  @override
+  String get tetherConnectedClientsEmpty =>
+      'Chưa có thiết bị nào kết nối vào điểm phát';
+
+  @override
+  String get winHotspotSectionTitle =>
+      'Phát Wi-Fi VPN trên Máy tính (Windows Hotspot)';
+
+  @override
+  String get winHotspotToggleTitle => 'Bật phát Wi-Fi VPN từ máy tính';
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Tự bật FlClash TUN (chống chặn NAT) và bật Mobile Hotspot Windows chỉ với 1 chạm';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Đang phát $ssid · $clients/$maxClients máy kết nối';
+  }
+
+  @override
+  String get winHotspotSsidLabel => 'Tên mạng Wi-Fi (SSID)';
+
+  @override
+  String get winHotspotOpenSettings => 'Mở cài đặt Mobile Hotspot Windows';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Đã bật phát Wi-Fi VPN trên Windows ($ssid)';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Không bật được Mobile Hotspot Windows. Hãy đảm bảo Wi-Fi trên PC đang bật.';
+
+  @override
+  String get carrierDoctorSectionTitle => 'Bắt bệnh SIM & Gói 0đ (7 hạng mục)';
+
+  @override
+  String get carrierDoctorSimTitle => '1. Sóng di động 4G/5G & Dữ liệu SIM';
+
+  @override
+  String carrierDoctorSimOk(String carrier) {
+    return 'Sóng di động $carrier đang hoạt động';
+  }
+
+  @override
+  String get carrierDoctorSimFail =>
+      'Không thấy kết nối 4G/5G. Hãy bật Dữ liệu di động trên điện thoại.';
+
+  @override
+  String get carrierDoctorDataTitle => '2. Data nền tổng hợp & Cổng gói 0đ';
+
+  @override
+  String get carrierDoctorDataGeneral =>
+      'SIM vẫn còn dung lượng tốc độ cao — dùng node thường hay 0đ đều mượt';
+
+  @override
+  String carrierDoctorDataZeroRated(int count) {
+    return 'SIM hết Data chính nhưng thông $count cổng gói nền 0đ — hãy chọn node khớp SNI';
+  }
+
+  @override
+  String get carrierDoctorDataBlocked =>
+      'Chặn toàn bộ cổng dò — kiểm tra gia hạn gói nền hoặc bật tắt Máy bay lấy IP mới';
+
+  @override
+  String get carrierDoctorDnsTitle => '3. DNS nhà mạng trên sóng 4G';
+
+  @override
+  String carrierDoctorDnsOk(int count) {
+    return 'DNS 4G phân giải bình thường ($count máy chủ)';
+  }
+
+  @override
+  String get carrierDoctorDnsFail =>
+      'DNS trên sóng 4G bị chặn/lỗi — FlClash sẽ tự bọc DoH/Fake-IP để vượt qua';
+
+  @override
+  String get carrierDoctorPortsTitle =>
+      '4. Cổng TLS 443 / HTTP 80 & Trang chặn nạp tiền';
+
+  @override
+  String get carrierDoctorPortsCaptive =>
+      'Phát hiện nhà mạng chuyển hướng trang nạp tiền (Captive Portal) — kiểm tra lại gói nền';
+
+  @override
+  String carrierDoctorPortsTlsOk(int count) {
+    return 'Thông cổng TLS 443 chuẩn xác ($count gói nền mở)';
+  }
+
+  @override
+  String carrierDoctorPortsHttpOnly(int count) {
+    return 'Chỉ thông cổng HTTP 80 ($count gói nền) — ưu tiên dùng node WebSocket cổng 80';
+  }
+
+  @override
+  String get carrierDoctorPortsBlocked =>
+      'Cả cổng TLS 443 và HTTP 80 đều không phản hồi trên sóng 4G';
+
+  @override
+  String get carrierDoctorSmoothTitle => '5. Chế độ mượt gói 0đ & MTU sóng 4G';
+
+  @override
+  String carrierDoctorSmoothOn(int mtu) {
+    return 'Đang bật (chặn QUIC ép TCP/TLS ổn định · MTU $mtu)';
+  }
+
+  @override
+  String get carrierDoctorSmoothOff =>
+      'Đang tắt — chạm để bật Chế độ mượt 0đ (chặn QUIC tránh đứng mạng 4G)';
+
+  @override
+  String get carrierDoctorApnTitle => '6. APN Proxy & Đường dịch IPv4 (clatd)';
+
+  @override
+  String carrierDoctorApnProxyWarn(String proxy) {
+    return 'Phát hiện dính HTTP Proxy trong APN cũ ($proxy) — chạm để đặt lại APN mặc định (v-internet / m3-world)';
+  }
+
+  @override
+  String get carrierDoctorApnClatWarn =>
+      'SIM chỉ có IPv6, thiếu đường dịch IPv4 (clatd) khiến không vào được máy chủ VPN IPv4 — chạm đặt lại APN (v-internet / m3-world)';
+
+  @override
+  String get carrierDoctorApnOk =>
+      'APN chuẩn (có IPv4, không dính HTTP Proxy cũ)';
+
+  @override
+  String get carrierDoctorClockTitle =>
+      '7. Lệch giờ điện thoại (VMess / Trojan / TLS)';
+
+  @override
+  String carrierDoctorClockSkewWarn(int seconds) {
+    return 'Đồng hồ máy lệch $seconds giây (> 90s) — node VMess/Trojan/TLS sẽ từ chối kết nối! Chạm để chỉnh Ngày & Giờ tự động';
+  }
+
+  @override
+  String carrierDoctorClockOk(int seconds) {
+    return 'Đồng hồ chuẩn xác (lệch $seconds giây · trong ngưỡng 90s)';
+  }
+
+  @override
+  String get carrierDoctorClockUnknown =>
+      'Chưa đọc được mốc giờ HTTP Date trên sóng 4G';
 }

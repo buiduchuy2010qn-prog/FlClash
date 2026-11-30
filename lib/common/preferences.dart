@@ -86,6 +86,7 @@ class Preferences {
   static const _tetherIncludeUsbKey = 'tether_include_usb_v1';
   static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
   static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
+  static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network';
   static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
   static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
   static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
@@ -264,6 +265,12 @@ class Preferences {
 
   Future<void> setAutoSortAfterDelayTest(bool value) =>
       _setBool(_autoSortAfterDelayTestKey, value);
+
+  Future<bool> getAutoSwitchNodeByNetwork() =>
+      _getBool(_autoSwitchNodeByNetworkKey, false);
+
+  Future<void> setAutoSwitchNodeByNetwork(bool value) =>
+      _setBool(_autoSwitchNodeByNetworkKey, value);
 
   Future<bool> getBetltone0dSyncV0936() =>
       _getBool(_betltone0dSyncV0936Key, false);

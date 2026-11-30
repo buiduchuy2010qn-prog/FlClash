@@ -73,4 +73,11 @@
     <string name="tether_killswitch_body">VPN vừa ngắt kết nối nên hệ thống đã tự dừng phát Wi-Fi để không lộ mạng 4G gốc.</string>
     <string name="tether_err_xiaomi_security">Máy Xiaomi/HyperOS cần bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" trong Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="tether_err_oppo_vivo_perm">Máy OPPO/Realme/Vivo cần bật "Tắt giám sát quyền" ở cuối Tùy chọn nhà phát triển rồi thử lại.</string>
+    <string name="hotspot_action_start">Phát Wi-Fi</string>
+    <string name="hotspot_action_stop">Tắt phát</string>
+    <string name="hotspot_status_prefix">Phát: %1$d máy</string>
+    <string name="widget_hotspot_off">Phát Wi-Fi</string>
+    <string name="widget_hotspot_on">Phát · %1$d</string>
+    <string name="hotspot_tile_subtitle_active">Đang phát · %1$d máy</string>
+    <string name="hotspot_tile_subtitle_ready">Sẵn sàng</string>
 </resources>

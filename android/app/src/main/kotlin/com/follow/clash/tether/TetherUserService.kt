@@ -23,6 +23,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import androidx.annotation.Keep
+import java.io.File
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
@@ -86,6 +87,7 @@ class TetherUserService() : ITetherService.Stub() {
     private var activeTetheringTypes: MutableSet<Int> = mutableSetOf()
     private var tetheringEventCallback: Any? = null
     private val liveTetheredIfaces = AtomicReference<Set<String>>(emptySet())
+    private val callbackClients = AtomicReference<List<Triple<String, String, String>>>(emptyList())
     private var lastErrorMessage: String = ""
 
     constructor(context: Context) : this() {
@@ -221,6 +223,35 @@ class TetherUserService() : ITetherService.Stub() {
         return TetherMain.respawnFromApk(apkPath, libPath, packageName, secret)
     }
 
+    override fun getConnectedClientsJson(): String {
+        val cbList = callbackClients.get()
+        val ipNeigh = readCommandOutput(listOf("sh", "-c", "ip -4 neigh show 2>/dev/null"))
+        val procArp = readTextFileSafe("/proc/net/arp")
+        val leases = readTextFileSafe("/data/misc/dhcp/dnsmasq.leases")
+            .ifBlank { readTextFileSafe("/data/misc/wifi/dnsmasq.leases") }
+        val neighborList = parseNeighborClients(ipNeigh, procArp, leases)
+        val merged = mergeConnectedClients(cbList, neighborList)
+        return encodeClientsJson(merged)
+    }
+
+    private fun readCommandOutput(command: List<String>): String {
+        return runCatching {
+            val proc = ProcessBuilder(command).redirectErrorStream(false).start()
+            val text = proc.inputStream.bufferedReader().use { it.readText() }
+            if (!proc.waitFor(1500L, TimeUnit.MILLISECONDS)) {
+                proc.destroyForcibly()
+            }
+            text
+        }.getOrDefault("")
+    }
+
+    private fun readTextFileSafe(path: String): String {
+        return runCatching {
+            val file = File(path)
+            if (file.exists() && file.canRead()) file.readText() else ""
+        }.getOrDefault("")
+    }
+
     internal fun keepAdbPersistentInShell(appPackageName: String? = null) {
         val uid = Process.myUid()
         if (uid != 2000 && uid != 0) return
@@ -297,6 +328,11 @@ class TetherUserService() : ITetherService.Stub() {
                         liveTetheredIfaces.set(names)
                         null
                     }
+                    "onClientsChanged" -> {
+                        val raw = args?.firstOrNull()
+                        callbackClients.set(extractCallbackClients(raw))
+                        null
+                    }
                     "hashCode" -> System.identityHashCode(self)
                     "equals" -> self === args?.firstOrNull()
                     "toString" -> "TetheringEventCallback"
@@ -312,10 +348,58 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
+    private fun extractCallbackClients(raw: Any?): List<Triple<String, String, String>> {
+        val items = when (raw) {
+            is Iterable<*> -> raw
+            is Array<*> -> raw.asList()
+            else -> return emptyList()
+        }
+        val out = mutableListOf<Triple<String, String, String>>()
+        for (client in items) {
+            if (client == null) continue
+            val mac = runCatching {
+                client.javaClass.getMethod("getMacAddress").invoke(client)?.toString()
+            }.getOrNull()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+            var bestIp = ""
+            var bestHostname = ""
+            val addresses = runCatching {
+                client.javaClass.getMethod("getAddresses").invoke(client) as? Iterable<*>
+            }.getOrNull()
+            if (addresses != null) {
+                for (addrInfo in addresses) {
+                    if (addrInfo == null) continue
+                    val host = runCatching {
+                        addrInfo.javaClass.getMethod("getHostname").invoke(addrInfo)?.toString()
+                    }.getOrNull()?.trim().orEmpty()
+                    if (host.isNotEmpty() && host != "*" && bestHostname.isEmpty()) {
+                        bestHostname = host
+                    }
+                    val linkAddr = runCatching {
+                        addrInfo.javaClass.getMethod("getAddress").invoke(addrInfo)
+                    }.getOrNull()
+                    val inet = runCatching {
+                        linkAddr?.javaClass?.getMethod("getAddress")?.invoke(linkAddr) as? InetAddress
+                    }.getOrNull()
+                    val ipStr = inet?.hostAddress?.substringBefore('%')?.trim().orEmpty()
+                    if (ipStr.isNotEmpty()) {
+                        if (inet is Inet4Address || bestIp.isEmpty()) {
+                            bestIp = ipStr
+                        }
+                    }
+                }
+            }
+            if (bestIp.isNotEmpty() || mac.isNotEmpty()) {
+                out.add(Triple(bestIp, mac, bestHostname))
+            }
+        }
+        return out
+    }
+
     private fun unregisterTetheringEventCallback(tm: Any?) {
         val cb = tetheringEventCallback ?: return
         tetheringEventCallback = null
         liveTetheredIfaces.set(emptySet())
+        callbackClients.set(emptyList())
         if (tm == null) return
         runCatching {
             val unreg = tm.javaClass.methods.firstOrNull {
@@ -1073,7 +1157,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 5
+        const val CONTRACT_VERSION = 6
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
@@ -1200,6 +1284,124 @@ class TetherUserService() : ITetherService.Stub() {
                 lower == "wlan1" ||
                 lower == "wlan2" ||
                 (lower.startsWith("ap") && lower.length > 2 && lower[2].isDigit())
+        }
+
+        private val VALID_NEIGH_STATES = setOf("REACHABLE", "STALE", "DELAY", "PROBE", "PERMANENT")
+        private val WHITESPACE_REGEX = Regex("\\s+")
+
+        internal fun parseNeighborClients(
+            ipNeighOutput: String,
+            procArpOutput: String,
+            leasesOutput: String = "",
+        ): List<Triple<String, String, String>> {
+            val hostnamesByMac = mutableMapOf<String, String>()
+            val hostnamesByIp = mutableMapOf<String, String>()
+            for (line in leasesOutput.lineSequence()) {
+                val parts = line.trim().split(WHITESPACE_REGEX)
+                if (parts.size >= 4) {
+                    val mac = parts[1].trim().lowercase(Locale.ROOT)
+                    val ip = parts[2].trim()
+                    val host = parts[3].trim()
+                    if (host.isNotEmpty() && host != "*") {
+                        if (mac.isNotEmpty()) hostnamesByMac[mac] = host
+                        if (ip.isNotEmpty()) hostnamesByIp[ip] = host
+                    }
+                }
+            }
+            val parsed = mutableListOf<Triple<String, String, String>>()
+            for (line in ipNeighOutput.lineSequence()) {
+                val parts = line.trim().split(WHITESPACE_REGEX)
+                if (parts.size < 4) continue
+                val ip = parts[0].trim()
+                val devIdx = parts.indexOf("dev")
+                val lladdrIdx = parts.indexOf("lladdr")
+                if (devIdx < 0 || devIdx + 1 >= parts.size || lladdrIdx < 0 || lladdrIdx + 1 >= parts.size) {
+                    continue
+                }
+                val iface = parts[devIdx + 1].trim()
+                val mac = parts[lladdrIdx + 1].trim().lowercase(Locale.ROOT)
+                val state = parts.last().trim().uppercase(Locale.ROOT)
+                if (!isDownstreamHotspotInterfaceName(iface)) continue
+                if (state !in VALID_NEIGH_STATES) continue
+                if (ip.isEmpty() || mac.isEmpty() || mac == "00:00:00:00:00:00") continue
+                val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
+                parsed.add(Triple(ip, mac, host))
+            }
+            for (line in procArpOutput.lineSequence()) {
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("IP ")) continue
+                val parts = trimmed.split(WHITESPACE_REGEX)
+                if (parts.size < 6) continue
+                val ip = parts[0].trim()
+                val flags = parts[2].trim().lowercase(Locale.ROOT)
+                val mac = parts[3].trim().lowercase(Locale.ROOT)
+                val iface = parts[5].trim()
+                if (!isDownstreamHotspotInterfaceName(iface)) continue
+                if (flags == "0x0" || mac == "00:00:00:00:00:00" || mac.isEmpty() || ip.isEmpty()) continue
+                val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
+                parsed.add(Triple(ip, mac, host))
+            }
+            return mergeConnectedClients(parsed, emptyList())
+        }
+
+        internal fun mergeConnectedClients(
+            primary: List<Triple<String, String, String>>,
+            secondary: List<Triple<String, String, String>>,
+        ): List<Triple<String, String, String>> {
+            val byKey = LinkedHashMap<String, Triple<String, String, String>>()
+            for (item in primary + secondary) {
+                val ip = item.first.trim()
+                val mac = item.second.trim().lowercase(Locale.ROOT)
+                val host = item.third.trim()
+                if (ip.isEmpty() && mac.isEmpty()) continue
+                val key = mac.ifEmpty { ip }
+                val existing = byKey[key]
+                if (existing == null) {
+                    byKey[key] = Triple(ip, mac, host)
+                } else {
+                    val mergedIp = when {
+                        existing.first.contains('.') -> existing.first
+                        ip.contains('.') -> ip
+                        existing.first.isNotEmpty() -> existing.first
+                        else -> ip
+                    }
+                    val mergedMac = existing.second.ifEmpty { mac }
+                    val mergedHost = existing.third.ifEmpty { host }
+                    byKey[key] = Triple(mergedIp, mergedMac, mergedHost)
+                }
+            }
+            return byKey.values.toList()
+        }
+
+        private fun escapeJson(value: String): String {
+            val sb = StringBuilder(value.length)
+            for (ch in value) {
+                when (ch) {
+                    '\\' -> sb.append("\\\\")
+                    '"' -> sb.append("\\\"")
+                    '\n' -> sb.append("\\n")
+                    '\r' -> sb.append("\\r")
+                    '\t' -> sb.append("\\t")
+                    else -> if (ch.code >= 0x20) sb.append(ch)
+                }
+            }
+            return sb.toString()
+        }
+
+        internal fun encodeClientsJson(clients: List<Triple<String, String, String>>): String {
+            val sb = StringBuilder("[")
+            clients.forEachIndexed { idx, (ip, mac, host) ->
+                if (idx > 0) sb.append(',')
+                sb.append("{\"ip\":\"")
+                sb.append(escapeJson(ip))
+                sb.append("\",\"mac\":\"")
+                sb.append(escapeJson(mac))
+                sb.append("\",\"hostname\":\"")
+                sb.append(escapeJson(host))
+                sb.append("\"}")
+            }
+            sb.append(']')
+            return sb.toString()
         }
     }
 }
