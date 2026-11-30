@@ -1,6 +1,8 @@
 package com.follow.clash.tether
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Process
 import com.follow.clash.adbpair.AdbPairClient
@@ -16,9 +18,8 @@ import kotlin.concurrent.thread
 
 object AdbTetherLauncher {
     private const val LOG_FILE = "/data/local/tmp/flclash_tether.log"
-    private const val BINDER_TIMEOUT_SECONDS = 18L
+    private const val BINDER_TIMEOUT_SECONDS = 14L
     private val warming = AtomicBoolean(false)
-    private val launchLock = Any()
 
     fun isDaemonReachable(context: Context): Boolean {
         if (AdbHelperRegistry.live() != null) return true
@@ -41,18 +42,18 @@ object AdbTetherLauncher {
         }
     }
 
-    fun launchOrAttach(context: Context): ITetherService = synchronized(launchLock) {
+    fun launchOrAttach(context: Context): ITetherService = synchronized(AdbHelperRegistry.binderLaunchLock) {
         val app = context.applicationContext
         AdbHelperRegistry.live()?.let { existing ->
             if (isCurrentContract(existing)) return@synchronized existing
             retireAndRespawn(app, existing)?.let { return@synchronized it }
         }
-        AdbHelperRegistry.wakeExistingDaemon(app, 2500L)?.let { woken ->
+        AdbHelperRegistry.wakeExistingDaemon(app, 2000L)?.let { woken ->
             if (isCurrentContract(woken)) return@synchronized woken
             retireAndRespawn(app, woken)?.let { return@synchronized it }
         }
         if (AdbPairClient.wasHelperLaunchedThisBoot(app)) {
-            AdbHelperRegistry.awaitExisting(2500L)?.let { existing ->
+            AdbHelperRegistry.awaitExisting(1500L)?.let { existing ->
                 if (isCurrentContract(existing)) return@synchronized existing
                 retireAndRespawn(app, existing)?.let { return@synchronized it }
             }
@@ -113,6 +114,16 @@ object AdbTetherLauncher {
         return Triple(apk, libs, appProc)
     }
 
+    @Suppress("DEPRECATION")
+    private fun hasWifiTransport(app: Context): Boolean {
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return runCatching {
+            cm.allNetworks.any { net ->
+                cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            }
+        }.getOrDefault(false)
+    }
+
     private fun connectForLaunch(
         app: Context,
         privateKey: PrivateKey,
@@ -122,7 +133,7 @@ object AdbTetherLauncher {
         val configuredTcp = AdbPairClient.getTcpPort(app)
         val tcpCandidates = listOf(activeTcp, configuredTcp).filter { it in 1024..65535 }.distinct()
         for (port in tcpCandidates) {
-            if (AdbPorts.isPortListening(port)) {
+            if (AdbPorts.isPortListening(port, 150)) {
                 tryConnect(port, privateKey, certificate, attempts = 2)?.let { conn ->
                     AdbPairClient.setActiveTcpPortThisBoot(app, port)
                     return conn
@@ -130,7 +141,8 @@ object AdbTetherLauncher {
             }
         }
 
-        val tlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = 8000L)
+        val tlsWaitMs = if (hasWifiTransport(app)) 5000L else 1200L
+        val tlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = tlsWaitMs)
         if (tlsPort !in 1..65535) {
             error(
                 app.localizedString(
@@ -145,18 +157,19 @@ object AdbTetherLauncher {
             port = tlsPort,
             privateKey = privateKey,
             certificate = certificate,
-            timeoutMs = 8000,
+            timeoutMs = 6000,
         )
         if (!AdbPairClient.isTcpMode(app)) {
             return wireless
         }
 
-        val opened = wireless.enableTcpip(configuredTcp)
+        val opened = runCatching { wireless.enableTcpip(configuredTcp) }.getOrDefault(false)
+        runCatching { wireless.close() }
         if (opened) {
             AdbPairClient.setActiveTcpPortThisBoot(app, configuredTcp)
-            tryConnect(configuredTcp, privateKey, certificate, attempts = 6)?.let { return it }
+            tryConnect(configuredTcp, privateKey, certificate, attempts = 8)?.let { return it }
         }
-        val refreshedTlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = 5000L)
+        val refreshedTlsPort = AdbPorts.findWirelessConnectPort(app, timeoutMs = 3500L)
         if (refreshedTlsPort !in 1..65535) {
             error(
                 app.localizedString(
@@ -171,7 +184,7 @@ object AdbTetherLauncher {
             port = refreshedTlsPort,
             privateKey = privateKey,
             certificate = certificate,
-            timeoutMs = 8000,
+            timeoutMs = 6000,
         )
     }
 
@@ -188,10 +201,10 @@ object AdbTetherLauncher {
                     port = port,
                     privateKey = privateKey,
                     certificate = certificate,
-                    timeoutMs = 5000,
+                    timeoutMs = 4000,
                 )
             }
-            runCatching { Thread.sleep(450L) }
+            runCatching { Thread.sleep(350L) }
         }
         return null
     }

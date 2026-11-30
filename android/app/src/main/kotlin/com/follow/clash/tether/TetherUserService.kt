@@ -77,6 +77,7 @@ class TetherUserService() : ITetherService.Stub() {
     private var shellWakeLock: PowerManager.WakeLock? = null
     private var shellWifiLock: WifiManager.WifiLock? = null
     private var savedSoftApTimeoutEnabled: Int? = null
+    private var savedSoftApAutoShutdown: Boolean? = null
     private var testNetworkManager: Any? = null
     private var testNetworkBinder: Binder? = null
     private var testNetworkCallback: ConnectivityManager.NetworkCallback? = null
@@ -124,9 +125,31 @@ class TetherUserService() : ITetherService.Stub() {
                     ?: error("ConnectivityManager unavailable")
                 val tm = context.getSystemService("tethering")
                     ?: error("TetheringManager unavailable")
-                val reuseHotspot = adbDaemonMode &&
-                    TETHERING_WIFI in activeTetheringTypes &&
-                    isWifiHotspotActiveInternal(context, tm)
+
+                val existingPfd = tunPfd
+                val existingIface = testInterfaceName
+                if (existingPfd != null &&
+                    testNetworkBinder != null &&
+                    testNetwork != null &&
+                    isTunInterfaceUp(existingIface)
+                ) {
+                    registerTetheringEventCallback(tm)
+                    setPreferTestNetworks(tm, cm, true)
+                    acquireShellKeepAwakeLocks(context)
+                    disableSoftApIdleTimeout(context)
+                    if (!isWifiHotspotActiveInternal(context, tm)) {
+                        startTetheringTypes(context, tm, includeUsb)
+                    } else {
+                        activeTetheringTypes.add(TETHERING_WIFI)
+                        if (includeUsb) {
+                            startExtraTetheringTypes(tm)
+                        }
+                    }
+                    return ParcelFileDescriptor.dup(existingPfd.fileDescriptor)
+                }
+
+                val hotspotAlreadyUp = isWifiHotspotActiveInternal(context, tm)
+                val reuseHotspot = hotspotAlreadyUp && TETHERING_WIFI in activeTetheringTypes
                 if (reuseHotspot) {
                     stopTestNetworkOnlyLocked(keepPreferTest = true, context = context)
                 } else {
@@ -162,8 +185,11 @@ class TetherUserService() : ITetherService.Stub() {
                 disableSoftApIdleTimeout(context)
                 if (!reuseHotspot || !isWifiHotspotActiveInternal(context, tm)) {
                     startTetheringTypes(context, tm, includeUsb)
-                } else if (includeUsb) {
-                    startExtraTetheringTypes(tm)
+                } else {
+                    activeTetheringTypes.add(TETHERING_WIFI)
+                    if (includeUsb) {
+                        startExtraTetheringTypes(tm)
+                    }
                 }
                 ParcelFileDescriptor.dup(pfd.fileDescriptor)
             } catch (error: Throwable) {
@@ -300,6 +326,18 @@ class TetherUserService() : ITetherService.Stub() {
 
     internal fun shellContextForBroadcast(): Context = resolveShellContext()
 
+    private fun isTunInterfaceUp(ifaceName: String?): Boolean {
+        val name = ifaceName?.trim().orEmpty()
+        if (name.isEmpty()) return false
+        val sysUp = runCatching {
+            val ni = NetworkInterface.getByName(name)
+            ni != null && ni.isUp
+        }.getOrDefault(false)
+        if (sysUp) return true
+        val linkOut = readCommandOutput(listOf("sh", "-c", "ip -o link show dev '$name' up 2>/dev/null"))
+        return linkOut.contains("$name:", ignoreCase = false)
+    }
+
     private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean {
         val reported = liveTetheredIfaces.get()
         if (reported.any { isDownstreamHotspotInterfaceName(it) || it.startsWith("wlan", true) }) {
@@ -309,7 +347,12 @@ class TetherUserService() : ITetherService.Stub() {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
         if (hasTetheredIfaces(cm)) return true
         if (isWifiManagerApActive(context)) return true
-        return hasDownstreamNetworkInterface()
+        if (hasDownstreamNetworkInterface()) return true
+        val ipLinkUp = readCommandOutput(listOf("sh", "-c", "ip -o link show up 2>/dev/null"))
+        if (isHotspotActiveFromShellOutputs(ipLinkUp, "")) return true
+        val dumpsysTethering = readCommandOutput(listOf("sh", "-c", "dumpsys tethering 2>/dev/null | head -n 80"))
+        val dumpsysWifi = readCommandOutput(listOf("sh", "-c", "dumpsys wifi 2>/dev/null | grep -iE 'WifiApState|SoftAp' | head -n 20"))
+        return isHotspotActiveFromShellOutputs(ipLinkUp, "$dumpsysTethering\n$dumpsysWifi")
     }
 
     private fun registerTetheringEventCallback(tm: Any) {
@@ -465,7 +508,7 @@ class TetherUserService() : ITetherService.Stub() {
                         host.startsWith("192.168.43.") ||
                             host.startsWith("192.168.42.") ||
                             host.startsWith("192.168.49.") ||
-                            (wifiTetheringStarted && (host.startsWith("192.168.") || host.startsWith("172.")))
+                            (wifiTetheringStarted && isPrivateHotspotIpv4(host))
                     }
                     if (hasHotspotIp) return true
                 }
@@ -816,7 +859,10 @@ class TetherUserService() : ITetherService.Stub() {
         if (isWifiHotspotActiveInternal(context, tm)) {
             stopTetheringType(tm, TETHERING_WIFI)
             if (includeUsb) stopTetheringType(tm, TETHERING_USB)
-            runCatching { Thread.sleep(450) }
+            val deadline = System.currentTimeMillis() + 2000L
+            while (System.currentTimeMillis() < deadline && isWifiHotspotActiveInternal(context, tm)) {
+                runCatching { Thread.sleep(150L) }
+            }
         }
 
         val callbackExecutor = Executors.newSingleThreadExecutor()
@@ -1057,14 +1103,62 @@ class TetherUserService() : ITetherService.Stub() {
             }
             Settings.Global.putInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, 0)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
+                val getCfg = wm.javaClass.methods.firstOrNull {
+                    it.name == "getSoftApConfiguration" && it.parameterTypes.isEmpty()
+                } ?: return@runCatching
+                val setCfg = wm.javaClass.methods.firstOrNull {
+                    it.name == "setSoftApConfiguration" && it.parameterTypes.size == 1
+                } ?: return@runCatching
+                val current = getCfg.invoke(wm) ?: return@runCatching
+                val isAutoMethod = current.javaClass.methods.firstOrNull {
+                    it.name == "isAutoShutdownEnabled" && it.parameterTypes.isEmpty()
+                } ?: return@runCatching
+                val currentAuto = isAutoMethod.invoke(current) as? Boolean ?: return@runCatching
+                if (currentAuto) {
+                    if (savedSoftApAutoShutdown == null) {
+                        savedSoftApAutoShutdown = true
+                    }
+                    val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+                    val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                    builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
+                        .invoke(builder, false)
+                    val updated = builderClass.getMethod("build").invoke(builder)
+                    setCfg.invoke(wm, updated)
+                }
+            }
+        }
     }
 
     private fun restoreSoftApIdleTimeout(context: Context?) {
-        val prev = savedSoftApTimeoutEnabled ?: return
+        val prev = savedSoftApTimeoutEnabled
         savedSoftApTimeoutEnabled = null
-        if (context == null) return
-        runCatching {
-            Settings.Global.putInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, prev)
+        if (prev != null && context != null) {
+            runCatching {
+                Settings.Global.putInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, prev)
+            }
+        }
+        val prevAutoShutdown = savedSoftApAutoShutdown
+        savedSoftApAutoShutdown = null
+        if (prevAutoShutdown == true && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
+                val getCfg = wm.javaClass.methods.firstOrNull {
+                    it.name == "getSoftApConfiguration" && it.parameterTypes.isEmpty()
+                } ?: return@runCatching
+                val setCfg = wm.javaClass.methods.firstOrNull {
+                    it.name == "setSoftApConfiguration" && it.parameterTypes.size == 1
+                } ?: return@runCatching
+                val current = getCfg.invoke(wm) ?: return@runCatching
+                val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
+                    .invoke(builder, true)
+                val updated = builderClass.getMethod("build").invoke(builder)
+                setCfg.invoke(wm, updated)
+            }
         }
     }
 
@@ -1267,7 +1361,8 @@ class TetherUserService() : ITetherService.Stub() {
                 lower.startsWith("ccmni") ||
                 lower.startsWith("wwan") ||
                 lower.startsWith("tun") ||
-                lower.startsWith("testtun")
+                lower.startsWith("testtun") ||
+                lower.startsWith("tethertun")
             ) {
                 return false
             }
@@ -1275,6 +1370,11 @@ class TetherUserService() : ITetherService.Stub() {
                 lower.startsWith("softap") ||
                 lower.startsWith("ap_br") ||
                 lower.startsWith("ap-") ||
+                lower.startsWith("br_ap") ||
+                lower.startsWith("wifi-ap") ||
+                lower.startsWith("wifi_ap") ||
+                lower.startsWith("wlan_ap") ||
+                lower.startsWith("tether") ||
                 lower.startsWith("sap") ||
                 lower.startsWith("uap") ||
                 lower.startsWith("rndis") ||
@@ -1284,6 +1384,61 @@ class TetherUserService() : ITetherService.Stub() {
                 lower == "wlan1" ||
                 lower == "wlan2" ||
                 (lower.startsWith("ap") && lower.length > 2 && lower[2].isDigit())
+        }
+
+        internal fun isPrivateHotspotIpv4(host: String): Boolean {
+            val ip = host.trim()
+            if (ip.startsWith("192.168.") || ip.startsWith("10.")) return true
+            if (!ip.startsWith("172.")) return false
+            val second = ip.substringAfter("172.").substringBefore('.').toIntOrNull() ?: return false
+            return second in 16..31
+        }
+
+        internal fun isHotspotActiveFromShellOutputs(
+            ipLinkUpOutput: String,
+            dumpsysOutput: String,
+        ): Boolean {
+            for (line in ipLinkUpOutput.lineSequence()) {
+                val afterColon = line.substringAfter(':', "").trimStart()
+                if (afterColon.isEmpty()) continue
+                val rawIface = afterColon.substringBefore(':').substringBefore('@').trim()
+                if (isDownstreamHotspotInterfaceName(rawIface)) {
+                    return true
+                }
+            }
+            val lowerDump = dumpsysOutput.lowercase(Locale.ROOT)
+            if (lowerDump.contains("wifiapstate: enabled") ||
+                lowerDump.contains("wifiapstate=enabled") ||
+                lowerDump.contains("wifi_ap_state_enabled") ||
+                lowerDump.contains("curstate=startedstate") ||
+                lowerDump.contains("tetherstate=tethered")
+            ) {
+                return true
+            }
+            val tetheredLine = dumpsysOutput.lineSequence().firstOrNull { line ->
+                val l = line.trim().lowercase(Locale.ROOT)
+                l.startsWith("tethered interface list:") ||
+                    l.startsWith("tethered:") ||
+                    l.startsWith("tetheredifaces=")
+            }
+            if (tetheredLine != null) {
+                val tail = if (tetheredLine.contains(':')) {
+                    tetheredLine.substringAfter(':')
+                } else {
+                    tetheredLine.substringAfter('=')
+                }.trim()
+                if (tail.isNotEmpty() &&
+                    tail != "[]" &&
+                    !tail.equals("none", ignoreCase = true) &&
+                    !tail.equals("null", ignoreCase = true)
+                ) {
+                    val tokens = tail.trim('[', ']').split(',', ' ')
+                    if (tokens.any { isDownstreamHotspotInterfaceName(it) }) {
+                        return true
+                    }
+                }
+            }
+            return false
         }
 
         private val VALID_NEIGH_STATES = setOf("REACHABLE", "STALE", "DELAY", "PROBE", "PERMANENT")

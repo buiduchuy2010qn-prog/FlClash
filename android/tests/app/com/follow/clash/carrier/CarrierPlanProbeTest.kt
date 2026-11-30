@@ -112,4 +112,78 @@ class CarrierPlanProbeTest {
             ),
         )
     }
+
+    @Test
+    fun selectBestCellularIndexIgnoresImsAndRestrictedNetworks() {
+        val candidates = listOf(
+            CarrierPlanProbe.CellularCandidate(
+                index = 0,
+                hasInternet = false,
+                notRestricted = false,
+                notSuspended = true,
+                hasIpv4 = true,
+                dnsCount = 2,
+                validated = true,
+                isActiveDefault = false,
+            ),
+            CarrierPlanProbe.CellularCandidate(
+                index = 1,
+                hasInternet = true,
+                notRestricted = false,
+                notSuspended = true,
+                hasIpv4 = true,
+                dnsCount = 2,
+                validated = true,
+                isActiveDefault = false,
+            ),
+        )
+        assertEquals(null, CarrierPlanProbe.selectBestCellularIndex(candidates))
+    }
+
+    @Test
+    fun selectBestCellularIndexPrefersNotSuspendedIpv4ValidatedDataNetwork() {
+        val candidates = listOf(
+            CarrierPlanProbe.CellularCandidate(
+                index = 0,
+                hasInternet = false,
+                notRestricted = false,
+                notSuspended = true,
+                hasIpv4 = true,
+                dnsCount = 2,
+                validated = true,
+                isActiveDefault = true,
+            ),
+            CarrierPlanProbe.CellularCandidate(
+                index = 1,
+                hasInternet = true,
+                notRestricted = true,
+                notSuspended = false,
+                hasIpv4 = true,
+                dnsCount = 2,
+                validated = true,
+                isActiveDefault = false,
+            ),
+            CarrierPlanProbe.CellularCandidate(
+                index = 2,
+                hasInternet = true,
+                notRestricted = true,
+                notSuspended = true,
+                hasIpv4 = false,
+                dnsCount = 2,
+                validated = false,
+                isActiveDefault = false,
+            ),
+            CarrierPlanProbe.CellularCandidate(
+                index = 3,
+                hasInternet = true,
+                notRestricted = true,
+                notSuspended = true,
+                hasIpv4 = true,
+                dnsCount = 2,
+                validated = true,
+                isActiveDefault = false,
+            ),
+        )
+        assertEquals(3, CarrierPlanProbe.selectBestCellularIndex(candidates))
+    }
 }

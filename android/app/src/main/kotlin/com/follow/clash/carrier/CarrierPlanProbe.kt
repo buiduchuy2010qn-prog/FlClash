@@ -375,17 +375,75 @@ object CarrierPlanProbe {
         return identifyCarrier(opCode, opName)
     }
 
+    internal data class CellularCandidate(
+        val index: Int,
+        val hasInternet: Boolean,
+        val notRestricted: Boolean,
+        val notSuspended: Boolean,
+        val hasIpv4: Boolean,
+        val dnsCount: Int,
+        val validated: Boolean,
+        val isActiveDefault: Boolean,
+    )
+
+    internal fun selectBestCellularIndex(candidates: List<CellularCandidate>): Int? =
+        candidates
+            .filter { it.hasInternet && it.notRestricted }
+            .maxWithOrNull(
+                compareBy<CellularCandidate>(
+                    { it.notSuspended },
+                    { it.hasIpv4 },
+                    { it.dnsCount > 0 },
+                    { it.validated },
+                    { it.isActiveDefault },
+                ).thenByDescending { it.index },
+            )?.index
+
     @Suppress("DEPRECATION")
     private fun acquireCellularNetwork(
         cm: ConnectivityManager,
     ): Pair<Network?, ConnectivityManager.NetworkCallback?> {
         val existing = runCatching {
-            cm.allNetworks.firstOrNull { net ->
-                val caps = cm.getNetworkCapabilities(net)
-                caps != null &&
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val nets = cm.allNetworks
+            val activeNet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                runCatching { cm.activeNetwork }.getOrNull()
+            } else {
+                null
             }
+            val candidates = nets.mapIndexedNotNull { idx, net ->
+                val caps = cm.getNetworkCapabilities(net) ?: return@mapIndexedNotNull null
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ) {
+                    return@mapIndexedNotNull null
+                }
+                val lp = runCatching { cm.getLinkProperties(net) }.getOrNull()
+                val notSuspended =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)
+                    } else {
+                        true
+                    }
+                val validated =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    } else {
+                        true
+                    }
+                CellularCandidate(
+                    index = idx,
+                    hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                    notRestricted = caps.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED,
+                    ),
+                    notSuspended = notSuspended,
+                    hasIpv4 = lp?.linkAddresses?.any { it.address is Inet4Address } == true,
+                    dnsCount = lp?.dnsServers?.size ?: 0,
+                    validated = validated,
+                    isActiveDefault = net == activeNet,
+                )
+            }
+            selectBestCellularIndex(candidates)?.let { nets[it] }
         }.getOrNull()
         if (existing != null) {
             return existing to null
@@ -406,6 +464,7 @@ object CarrierPlanProbe {
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
             .build()
         val requested = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -439,16 +498,30 @@ object CarrierPlanProbe {
         var raw: Socket? = null
         var ssl: SSLSocket? = null
         return try {
-            val target = if (connectIpOverride != null) {
-                InetAddress.getByName(connectIpOverride)
+            val targets = if (connectIpOverride != null) {
+                listOfNotNull(InetAddress.getByName(connectIpOverride))
             } else {
                 val addrs = network.getAllByName(host)
-                addrs.firstOrNull { it is Inet4Address } ?: addrs.firstOrNull()
-            } ?: return false to -1
-            raw = Socket()
-            network.bindSocket(raw)
-            raw.tcpNoDelay = true
-            raw.connect(InetSocketAddress(target, 443), timeoutMs)
+                (addrs.filterIsInstance<Inet4Address>() + addrs.filterNot { it is Inet4Address })
+                    .distinct()
+                    .take(2)
+            }
+            if (targets.isEmpty()) return false to -1
+            var connected: Socket? = null
+            for (idx in targets.indices) {
+                val candidateSocket = Socket()
+                try {
+                    network.bindSocket(candidateSocket)
+                    candidateSocket.tcpNoDelay = true
+                    candidateSocket.connect(InetSocketAddress(targets[idx], 443), timeoutMs)
+                    connected = candidateSocket
+                    break
+                } catch (e: Throwable) {
+                    runCatching { candidateSocket.close() }
+                    if (idx == targets.lastIndex) throw e
+                }
+            }
+            raw = connected ?: return false to -1
             raw.soTimeout = timeoutMs
 
             val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
@@ -510,12 +583,26 @@ object CarrierPlanProbe {
         var raw: Socket? = null
         return try {
             val addrs = network.getAllByName(host)
-            val target = addrs.firstOrNull { it is Inet4Address } ?: addrs.firstOrNull()
-                ?: return false to -1
-            raw = Socket()
-            network.bindSocket(raw)
-            raw.tcpNoDelay = true
-            raw.connect(InetSocketAddress(target, 80), timeoutMs)
+            val targets =
+                (addrs.filterIsInstance<Inet4Address>() + addrs.filterNot { it is Inet4Address })
+                    .distinct()
+                    .take(2)
+            if (targets.isEmpty()) return false to -1
+            var connected: Socket? = null
+            for (idx in targets.indices) {
+                val candidateSocket = Socket()
+                try {
+                    network.bindSocket(candidateSocket)
+                    candidateSocket.tcpNoDelay = true
+                    candidateSocket.connect(InetSocketAddress(targets[idx], 80), timeoutMs)
+                    connected = candidateSocket
+                    break
+                } catch (e: Throwable) {
+                    runCatching { candidateSocket.close() }
+                    if (idx == targets.lastIndex) throw e
+                }
+            }
+            raw = connected ?: return false to -1
             raw.soTimeout = timeoutMs
 
             val request = "GET / HTTP/1.1\r\n" +

@@ -49,10 +49,10 @@ class AdbProtocolClient private constructor(
             }
         }
         close()
-        val deadline = System.currentTimeMillis() + 8000L
+        val deadline = System.currentTimeMillis() + 5000L
         while (System.currentTimeMillis() < deadline) {
-            if (AdbPorts.isPortListening(port)) return true
-            runCatching { Thread.sleep(250L) }
+            if (AdbPorts.isPortListening(port, 150)) return true
+            runCatching { Thread.sleep(150L) }
         }
         return false
     }
