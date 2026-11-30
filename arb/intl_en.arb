@@ -1915,5 +1915,52 @@
   "smartSharingTrafficSection": "Network Sharing & Traffic",
   "smartDiagnosticsSection": "Diagnostics & Self-Heal",
   "tetherBackendRoot": "Auto Root (su)",
-  "quotaDailyBudgetLabel": "Daily Budget"
+  "quotaDailyBudgetLabel": "Daily Budget",
+  "adbDaemonReadyBadge": "Background daemon ready (4G offline OK)",
+  "tetherLegacyAndroidTitle": "Android 8–10 device detected",
+  "tetherLegacyAndroidDesc": "Wireless Debugging hotspot requires Android 11+. Use Root mode or LAN Proxy sharing below.",
+  "oemCompatSectionTitle": "Device Brand Setup",
+  "oemXiaomiGuideTitle": "Xiaomi / Redmi / POCO (MIUI & HyperOS)",
+  "oemXiaomiGuideDesc": "Also turn ON \"USB debugging (Security settings)\" in Developer Options so hotspot permissions are not blocked.",
+  "oemOppoVivoGuideTitle": "OPPO / Realme / Vivo (ColorOS & OriginOS)",
+  "oemOppoVivoGuideDesc": "Turn ON \"Disable permission monitoring\" at the bottom of Developer Options and avoid tapping the top yellow bar.",
+  "oemOpenDeveloperOptions": "Open Developer Options",
+  "batteryUnrestrictedTitle": "Keep VPN & Hotspot Running (Unrestricted Battery)",
+  "batteryUnrestrictedDesc": "Prevent Android / Xiaomi / OPPO / Vivo from killing VPN or hotspot when the screen locks",
+  "carrierProbeTitle": "SIM Zero-Rating Plan Detector",
+  "carrierProbeSubtitle": "Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes",
+  "carrierProbeRun": "Scan 4G SIM Plans Now",
+  "carrierProbeRunning": "Probing 4G carrier plans...",
+  "carrierProbeCarrierLabel": "Carrier",
+  "carrierProbeStatusZeroRated": "0d SIM — Active zero-rating plan(s) found!",
+  "carrierProbeStatusGeneralData": "Main 4G data active (all hosts reachable)",
+  "carrierProbeStatusAllBlocked": "No TLS 443 zero-rating plan detected (try port 80 WS nodes)",
+  "carrierProbeStatusNoCellular": "Mobile data (4G/5G) is off — turn on 4G to scan",
+  "carrierProbeAutoMatch": "Auto-Select Matching Node",
+  "carrierProbeAutoMatchDone": "Switched to matching node {node}",
+  "@carrierProbeAutoMatchDone": {
+    "placeholders": {
+      "node": {}
+    }
+  },
+  "carrierProbeNoMatchingNode": "No matching zero-rating node found in current profile",
+  "carrierProbeNodesSection": "Profile Nodes by Carrier Plan",
+  "carrierProbeEmptyNodes": "No active profile nodes to classify",
+  "carrierPlanLienQuan": "Arena of Valor (Garena)",
+  "carrierPlanTikTok": "TikTok",
+  "carrierPlanYouTube": "YouTube",
+  "carrierPlanFacebook": "Facebook / Instagram",
+  "carrierPlanZalo": "Zalo",
+  "carrierPlanTv360": "TV360 (Viettel)",
+  "carrierPlanMyTv": "MyTV (VinaPhone)",
+  "carrierPlanVieOn": "VieON / ClipTV",
+  "carrierPlanGenericZero": "0d / Other Bug-Host",
+  "carrierPlanStandard": "Standard Nodes",
+  "carrierProbeReachableMs": "Active · {ms}ms",
+  "@carrierProbeReachableMs": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
+  "carrierProbeBlocked": "Closed"
 }

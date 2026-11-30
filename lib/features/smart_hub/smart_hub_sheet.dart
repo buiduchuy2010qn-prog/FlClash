@@ -6,6 +6,7 @@ import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/leak_check_sheet.dart';
 import 'package:fl_clash/features/smart_hub/app_traffic_sheet.dart';
+import 'package:fl_clash/features/smart_hub/carrier_plan_sheet.dart';
 import 'package:fl_clash/features/smart_hub/daily_traffic_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_account_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_connect_sheet.dart';
@@ -13,6 +14,7 @@ import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/battery.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/widgets/profile_detail.dart';
@@ -51,11 +53,33 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
   bool _healSuccess = true;
   bool _checkingWebs = false;
   Map<ServiceTarget, ServiceCheck>? _webResults;
+  bool _batteryUnrestricted = true;
+  StreamSubscription<bool>? _batterySub;
 
   @override
   void initState() {
     super.initState();
     unawaited(_refreshFootprint());
+    if (system.isAndroid) {
+      unawaited(_loadBatteryState());
+      _batterySub = batteryOptimization?.onChanged.listen((unrestricted) {
+        if (mounted) {
+          setState(() => _batteryUnrestricted = unrestricted);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_batterySub?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _loadBatteryState() async {
+    final compat = await app?.getOemCompatStatus();
+    if (!mounted || compat == null) return;
+    setState(() => _batteryUnrestricted = compat.batteryUnrestricted);
   }
 
   Future<void> _refreshFootprint({bool manual = false}) async {
@@ -591,6 +615,17 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 value: privacyMaxEnabled,
                 onChanged: _togglePrivacyMax,
               ),
+              if (system.isAndroid && !_batteryUnrestricted)
+                ListItem(
+                  leading: GlyphIcon(AppGlyphs.bolt, color: colors.warning),
+                  title: Text(l.batteryUnrestrictedTitle),
+                  subtitle: Text(l.batteryUnrestrictedDesc),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: () => unawaited(() async {
+                    await batteryOptimization?.requestIgnore();
+                    await _loadBatteryState();
+                  }()),
+                ),
             ],
           ),
           generateSection(
@@ -684,6 +719,13 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 ),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: _healing ? null : () => unawaited(_runSelfHeal()),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.sparkle),
+                title: Text(l.carrierProbeTitle),
+                subtitle: Text(l.carrierProbeSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showCarrierPlanSheet(context)),
               ),
               ListItem(
                 leading: _checkingWebs

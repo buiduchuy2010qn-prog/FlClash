@@ -71,4 +71,6 @@
     <string name="tether_notif_hotspot_failed">Không thể bật phát Wi-Fi VPN.</string>
     <string name="tether_killswitch_title">Đã ngắt điểm phát — Bảo vệ IP</string>
     <string name="tether_killswitch_body">VPN vừa ngắt kết nối nên hệ thống đã tự dừng phát Wi-Fi để không lộ mạng 4G gốc.</string>
+    <string name="tether_err_xiaomi_security">Máy Xiaomi/HyperOS cần bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" trong Tùy chọn nhà phát triển rồi thử lại.</string>
+    <string name="tether_err_oppo_vivo_perm">Máy OPPO/Realme/Vivo cần bật "Tắt giám sát quyền" ở cuối Tùy chọn nhà phát triển rồi thử lại.</string>
 </resources>

@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/battery.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -221,13 +222,23 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         _status.privilegeMode == 'root' ||
             (_status.rootAvailable &&
                 !_status.adbPaired &&
+                !_status.adbDaemonAlive &&
                 _status.adbTcpActivePort <= 0)
         ? (l.tetherBackendRoot, colors.success)
+        : _status.adbDaemonAlive
+        ? (l.adbDaemonReadyBadge, colors.success)
         : _status.adbTcpActivePort > 0
         ? (l.adbTcpActiveBadge(_status.adbTcpActivePort), colors.success)
         : _status.adbPaired
-        ? (l.adbPairedStatus, colors.success)
+        ? (l.adbPairedStatus, colors.warning)
         : (l.adbNotPairedStatus, colors.warning);
+
+    final isLegacyAndroid = _status.sdkInt > 0 && _status.sdkInt < 30;
+    final needsOemGuide =
+        !_status.rootAvailable &&
+        (_status.oem == 'xiaomi' ||
+            _status.oem == 'oppo' ||
+            _status.oem == 'vivo');
 
     final activeHotspotSubtitle = _status.active
         ? switch (_status.privilegeMode) {
@@ -292,119 +303,173 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
               ],
             ),
             const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.adbPairTitle,
-              items: [
-                DetailRow(
-                  title: l.status,
-                  value: Text(
-                    adbStatusLabel,
-                    style: AppTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .copyWith(color: adbStatusColor),
+            if (isLegacyAndroid)
+              generateSection(
+                title: l.tetherLegacyAndroidTitle,
+                items: [
+                  ListItem(
+                    leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+                    title: Text(l.tetherLegacyAndroidTitle),
+                    subtitle: Text(l.tetherLegacyAndroidDesc),
                   ),
-                ),
-                if (_status.lastError.isNotEmpty)
+                ],
+              )
+            else
+              generateSection(
+                title: l.adbPairTitle,
+                items: [
                   DetailRow(
-                    title: l.error,
+                    title: l.status,
                     value: Text(
-                      _status.lastError,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(color: colors.error),
+                      adbStatusLabel,
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(color: adbStatusColor),
                     ),
                   ),
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.bolt),
-                  title: Text(l.adbPairShowNotification),
-                  subtitle: Text(l.adbPairSubtitle),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () => unawaited(_showPairingNotification()),
-                ),
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.settings),
-                  title: Text(l.adbPairOpenSettings),
-                  trailing: const GlyphIcon(AppGlyphs.openExternal),
-                  onTap: () => unawaited(app?.openWirelessDebuggingSettings()),
-                ),
-                ListItem.toggle(
-                  title: Text(l.adbTcpModeTitle),
-                  subtitle: Text(l.adbTcpModeDesc),
-                  value: _status.adbTcpMode,
-                  onChanged: (value) => unawaited(() async {
-                    final next = await app?.setAdbTcpMode(enabled: value);
-                    if (mounted && next != null) {
-                      setState(() => _status = next);
-                    }
-                  }()),
-                ),
-                ListItem.toggle(
-                  title: Text(l.adbPairManualToggle),
-                  value: _showManualPair,
-                  onChanged: (value) => setState(() => _showManualPair = value),
-                ),
-                if (_showManualPair) ...[
-                  FormRow(
-                    title: l.adbPairCodeLabel,
-                    trailing: FormRowTextField(
-                      controller: _adbCodeController,
-                      hintText: '123456',
-                      keyboardType: TextInputType.number,
-                      autocorrect: false,
-                    ),
-                  ),
-                  FormRow(
-                    title: l.adbPairHostLabel,
-                    trailing: FormRowTextField(
-                      controller: _adbHostController,
-                      hintText: '192.168.1.x',
-                      autocorrect: false,
-                    ),
-                  ),
-                  FormRow(
-                    title: l.adbPairPortLabel,
-                    trailing: FormRowTextField(
-                      controller: _adbPortController,
-                      hintText: '37123',
-                      keyboardType: TextInputType.number,
-                      autocorrect: false,
-                    ),
-                  ),
-                  if (_pairFeedback != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                      child: Text(
-                        _pairFeedback!,
-                        style: AppTextStyle.caption1.of(context),
+                  if (_status.lastError.isNotEmpty)
+                    DetailRow(
+                      title: l.error,
+                      value: Text(
+                        _status.lastError,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.caption1
+                            .of(context)
+                            .copyWith(color: colors.error),
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _pairing
-                            ? null
-                            : () => unawaited(_submitManualPair()),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (_pairing)
-                              const ActivityIndicator(size: 16)
-                            else
-                              const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
-                            const SizedBox(width: 8),
-                            Text(l.adbPairSubmit),
-                          ],
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.bolt),
+                    title: Text(l.adbPairShowNotification),
+                    subtitle: Text(l.adbPairSubtitle),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(_showPairingNotification()),
+                  ),
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.settings),
+                    title: Text(l.adbPairOpenSettings),
+                    trailing: const GlyphIcon(AppGlyphs.openExternal),
+                    onTap: () =>
+                        unawaited(app?.openWirelessDebuggingSettings()),
+                  ),
+                  ListItem.toggle(
+                    title: Text(l.adbTcpModeTitle),
+                    subtitle: Text(l.adbTcpModeDesc),
+                    value: _status.adbTcpMode,
+                    onChanged: (value) => unawaited(() async {
+                      final next = await app?.setAdbTcpMode(enabled: value);
+                      if (mounted && next != null) {
+                        setState(() => _status = next);
+                      }
+                    }()),
+                  ),
+                  ListItem.toggle(
+                    title: Text(l.adbPairManualToggle),
+                    value: _showManualPair,
+                    onChanged: (value) =>
+                        setState(() => _showManualPair = value),
+                  ),
+                  if (_showManualPair) ...[
+                    FormRow(
+                      title: l.adbPairCodeLabel,
+                      trailing: FormRowTextField(
+                        controller: _adbCodeController,
+                        hintText: '123456',
+                        keyboardType: TextInputType.number,
+                        autocorrect: false,
+                      ),
+                    ),
+                    FormRow(
+                      title: l.adbPairHostLabel,
+                      trailing: FormRowTextField(
+                        controller: _adbHostController,
+                        hintText: '192.168.1.x',
+                        autocorrect: false,
+                      ),
+                    ),
+                    FormRow(
+                      title: l.adbPairPortLabel,
+                      trailing: FormRowTextField(
+                        controller: _adbPortController,
+                        hintText: '37123',
+                        keyboardType: TextInputType.number,
+                        autocorrect: false,
+                      ),
+                    ),
+                    if (_pairFeedback != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: Text(
+                          _pairFeedback!,
+                          style: AppTextStyle.caption1.of(context),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _pairing
+                              ? null
+                              : () => unawaited(_submitManualPair()),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (_pairing)
+                                const ActivityIndicator(size: 16)
+                              else
+                                const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
+                              const SizedBox(width: 8),
+                              Text(l.adbPairSubmit),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              ),
+            if (needsOemGuide || !_status.batteryUnrestricted) ...[
+              const SizedBox(height: infoSectionSpacing),
+              generateSection(
+                title: l.oemCompatSectionTitle,
+                items: [
+                  if (needsOemGuide)
+                    ListItem(
+                      leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+                      title: Text(
+                        _status.oem == 'xiaomi'
+                            ? l.oemXiaomiGuideTitle
+                            : l.oemOppoVivoGuideTitle,
+                      ),
+                      subtitle: Text(
+                        _status.oem == 'xiaomi'
+                            ? l.oemXiaomiGuideDesc
+                            : l.oemOppoVivoGuideDesc,
+                      ),
+                    ),
+                  if (needsOemGuide)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.settings),
+                      title: Text(l.oemOpenDeveloperOptions),
+                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      onTap: () => unawaited(app?.openDeveloperOptions()),
+                    ),
+                  if (!_status.batteryUnrestricted)
+                    ListItem(
+                      leading: GlyphIcon(AppGlyphs.bolt, color: colors.warning),
+                      title: Text(l.batteryUnrestrictedTitle),
+                      subtitle: Text(l.batteryUnrestrictedDesc),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(() async {
+                        await batteryOptimization?.requestIgnore();
+                        await _refreshStatus();
+                      }()),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: infoSectionSpacing),
           ],
           generateSection(

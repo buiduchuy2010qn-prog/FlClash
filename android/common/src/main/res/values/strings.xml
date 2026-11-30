@@ -72,4 +72,6 @@
     <string name="tether_notif_hotspot_failed">Could not start VPN hotspot.</string>
     <string name="tether_killswitch_title">Hotspot Stopped — IP Protected</string>
     <string name="tether_killswitch_body">Wi-Fi hotspot was stopped automatically because the VPN tunnel closed, preventing direct cellular leak.</string>
+    <string name="tether_err_xiaomi_security">On Xiaomi/HyperOS, enable "USB debugging (Security settings)" in Developer Options and try again.</string>
+    <string name="tether_err_oppo_vivo_perm">On OPPO/Realme/Vivo, enable "Disable permission monitoring" at the bottom of Developer Options and try again.</string>
 </resources>

@@ -2,6 +2,7 @@ export 'app_localizations.dart';
 export 'app_ports.dart';
 export 'app_update.dart';
 export 'backup.dart';
+export 'carrier_plan_matcher.dart';
 export 'changelog.dart';
 export 'cidr.dart';
 export 'compute.dart';

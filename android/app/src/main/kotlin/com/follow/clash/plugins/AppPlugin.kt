@@ -38,6 +38,7 @@ import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.follow.clash.AutoVpnController
+import com.follow.clash.OemCompatHelper
 import com.follow.clash.R
 import com.follow.clash.RootHotspotManager
 import com.follow.clash.ServiceController
@@ -45,6 +46,8 @@ import com.follow.clash.SystemCaStore
 import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPairingService
+import com.follow.clash.carrier.CarrierPlanProbe
+import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.PendingCallback
@@ -449,8 +452,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(VpnWidgetController.canPinWidget(GlobalState.application))
             }
 
-            "getShizukuTetherStatus" -> {
-                result.success(ShizukuTetherManager.getStatus(GlobalState.application))
+            "getShizukuTetherStatus" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.getStatus(GlobalState.application)
+                }
             }
 
             "requestShizukuPermission" -> reply(result) {
@@ -472,26 +477,32 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             }
 
             "stopShizukuTether" -> reply(result) {
-                ShizukuTetherManager.stop(GlobalState.application)
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.stop(GlobalState.application)
+                }
             }
 
-            "setAdbTcpMode" -> {
-                val enabled = call.argument<Boolean>("enabled") ?: true
-                AdbPairClient.setTcpMode(GlobalState.application, enabled)
-                call.argument<Number>("port")?.toInt()?.let { port ->
-                    AdbPairClient.setTcpPort(GlobalState.application, port)
+            "setAdbTcpMode" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val enabled = call.argument<Boolean>("enabled") ?: true
+                    AdbPairClient.setTcpMode(GlobalState.application, enabled)
+                    call.argument<Number>("port")?.toInt()?.let { port ->
+                        AdbPairClient.setTcpPort(GlobalState.application, port)
+                    }
+                    ShizukuTetherManager.getStatus(GlobalState.application)
                 }
-                result.success(ShizukuTetherManager.getStatus(GlobalState.application))
             }
 
-            "syncAutoShareOnVpn" -> {
-                call.argument<Boolean>("autoShareOnVpn")?.let {
-                    ShizukuTetherManager.setAutoShareOnVpn(GlobalState.application, it)
+            "syncAutoShareOnVpn" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    call.argument<Boolean>("autoShareOnVpn")?.let {
+                        ShizukuTetherManager.setAutoShareOnVpn(GlobalState.application, it)
+                    }
+                    call.argument<Boolean>("includeUsb")?.let {
+                        ShizukuTetherManager.setIncludeUsb(GlobalState.application, it)
+                    }
+                    ShizukuTetherManager.getStatus(GlobalState.application)
                 }
-                call.argument<Boolean>("includeUsb")?.let {
-                    ShizukuTetherManager.setIncludeUsb(GlobalState.application, it)
-                }
-                result.success(ShizukuTetherManager.getStatus(GlobalState.application))
             }
 
             "startAdbPairNotification" -> reply(result) {
@@ -534,6 +545,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                         AdbPairClient.pairWithAutoDiscovery(GlobalState.application, code)
                     }
                 }
+                if (pairResult.ok) {
+                    AdbTetherLauncher.ensureDaemonWarmAsync(GlobalState.application)
+                }
                 mapOf(
                     "ok" to pairResult.ok,
                     "message" to pairResult.message,
@@ -544,6 +558,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "openWirelessDebuggingSettings" -> {
                 result.success(AdbPairClient.openWirelessDebuggingSettings(GlobalState.application))
+            }
+
+            "openDeveloperOptions" -> {
+                result.success(OemCompatHelper.openDeveloperOptions(GlobalState.application))
+            }
+
+            "getOemCompatStatus" -> {
+                result.success(OemCompatHelper.getDeviceCompatStatus(GlobalState.application))
+            }
+
+            "probeCarrierPlans" -> reply(result) {
+                CarrierPlanProbe.probe(GlobalState.application)
             }
 
             else -> {

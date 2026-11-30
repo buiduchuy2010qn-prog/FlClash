@@ -141,6 +141,7 @@ object AutoVpnController {
                 synchronized(lock) {
                     wifiValidStates[network] = valid
                 }
+                appContext?.let { com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(it) }
             } else {
                 synchronized(lock) {
                     cellularNetworks.add(network)

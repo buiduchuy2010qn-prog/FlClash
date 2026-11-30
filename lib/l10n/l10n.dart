@@ -9331,6 +9331,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daily Budget'**
   String get quotaDailyBudgetLabel;
+
+  /// No description provided for @adbDaemonReadyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Background daemon ready (4G offline OK)'**
+  String get adbDaemonReadyBadge;
+
+  /// No description provided for @tetherLegacyAndroidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 8–10 device detected'**
+  String get tetherLegacyAndroidTitle;
+
+  /// No description provided for @tetherLegacyAndroidDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless Debugging hotspot requires Android 11+. Use Root mode or LAN Proxy sharing below.'**
+  String get tetherLegacyAndroidDesc;
+
+  /// No description provided for @oemCompatSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Brand Setup'**
+  String get oemCompatSectionTitle;
+
+  /// No description provided for @oemXiaomiGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi / Redmi / POCO (MIUI & HyperOS)'**
+  String get oemXiaomiGuideTitle;
+
+  /// No description provided for @oemXiaomiGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Also turn ON \"USB debugging (Security settings)\" in Developer Options so hotspot permissions are not blocked.'**
+  String get oemXiaomiGuideDesc;
+
+  /// No description provided for @oemOppoVivoGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OPPO / Realme / Vivo (ColorOS & OriginOS)'**
+  String get oemOppoVivoGuideTitle;
+
+  /// No description provided for @oemOppoVivoGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn ON \"Disable permission monitoring\" at the bottom of Developer Options and avoid tapping the top yellow bar.'**
+  String get oemOppoVivoGuideDesc;
+
+  /// No description provided for @oemOpenDeveloperOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Developer Options'**
+  String get oemOpenDeveloperOptions;
+
+  /// No description provided for @batteryUnrestrictedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep VPN & Hotspot Running (Unrestricted Battery)'**
+  String get batteryUnrestrictedTitle;
+
+  /// No description provided for @batteryUnrestrictedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent Android / Xiaomi / OPPO / Vivo from killing VPN or hotspot when the screen locks'**
+  String get batteryUnrestrictedDesc;
+
+  /// No description provided for @carrierProbeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM Zero-Rating Plan Detector'**
+  String get carrierProbeTitle;
+
+  /// No description provided for @carrierProbeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes'**
+  String get carrierProbeSubtitle;
+
+  /// No description provided for @carrierProbeRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan 4G SIM Plans Now'**
+  String get carrierProbeRun;
+
+  /// No description provided for @carrierProbeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Probing 4G carrier plans...'**
+  String get carrierProbeRunning;
+
+  /// No description provided for @carrierProbeCarrierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier'**
+  String get carrierProbeCarrierLabel;
+
+  /// No description provided for @carrierProbeStatusZeroRated.
+  ///
+  /// In en, this message translates to:
+  /// **'0d SIM — Active zero-rating plan(s) found!'**
+  String get carrierProbeStatusZeroRated;
+
+  /// No description provided for @carrierProbeStatusGeneralData.
+  ///
+  /// In en, this message translates to:
+  /// **'Main 4G data active (all hosts reachable)'**
+  String get carrierProbeStatusGeneralData;
+
+  /// No description provided for @carrierProbeStatusAllBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'No TLS 443 zero-rating plan detected (try port 80 WS nodes)'**
+  String get carrierProbeStatusAllBlocked;
+
+  /// No description provided for @carrierProbeStatusNoCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data (4G/5G) is off — turn on 4G to scan'**
+  String get carrierProbeStatusNoCellular;
+
+  /// No description provided for @carrierProbeAutoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Select Matching Node'**
+  String get carrierProbeAutoMatch;
+
+  /// No description provided for @carrierProbeAutoMatchDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to matching node {node}'**
+  String carrierProbeAutoMatchDone(Object node);
+
+  /// No description provided for @carrierProbeNoMatchingNode.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching zero-rating node found in current profile'**
+  String get carrierProbeNoMatchingNode;
+
+  /// No description provided for @carrierProbeNodesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile Nodes by Carrier Plan'**
+  String get carrierProbeNodesSection;
+
+  /// No description provided for @carrierProbeEmptyNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No active profile nodes to classify'**
+  String get carrierProbeEmptyNodes;
+
+  /// No description provided for @carrierPlanLienQuan.
+  ///
+  /// In en, this message translates to:
+  /// **'Arena of Valor (Garena)'**
+  String get carrierPlanLienQuan;
+
+  /// No description provided for @carrierPlanTikTok.
+  ///
+  /// In en, this message translates to:
+  /// **'TikTok'**
+  String get carrierPlanTikTok;
+
+  /// No description provided for @carrierPlanYouTube.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube'**
+  String get carrierPlanYouTube;
+
+  /// No description provided for @carrierPlanFacebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Facebook / Instagram'**
+  String get carrierPlanFacebook;
+
+  /// No description provided for @carrierPlanZalo.
+  ///
+  /// In en, this message translates to:
+  /// **'Zalo'**
+  String get carrierPlanZalo;
+
+  /// No description provided for @carrierPlanTv360.
+  ///
+  /// In en, this message translates to:
+  /// **'TV360 (Viettel)'**
+  String get carrierPlanTv360;
+
+  /// No description provided for @carrierPlanMyTv.
+  ///
+  /// In en, this message translates to:
+  /// **'MyTV (VinaPhone)'**
+  String get carrierPlanMyTv;
+
+  /// No description provided for @carrierPlanVieOn.
+  ///
+  /// In en, this message translates to:
+  /// **'VieON / ClipTV'**
+  String get carrierPlanVieOn;
+
+  /// No description provided for @carrierPlanGenericZero.
+  ///
+  /// In en, this message translates to:
+  /// **'0d / Other Bug-Host'**
+  String get carrierPlanGenericZero;
+
+  /// No description provided for @carrierPlanStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Nodes'**
+  String get carrierPlanStandard;
+
+  /// No description provided for @carrierProbeReachableMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Active · {ms}ms'**
+  String carrierProbeReachableMs(Object ms);
+
+  /// No description provided for @carrierProbeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get carrierProbeBlocked;
 }
 
 class _AppLocalizationsDelegate

@@ -5340,4 +5340,131 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get quotaDailyBudgetLabel => 'Дневной лимит';
+
+  @override
+  String get adbDaemonReadyBadge => 'Фоновый демон готов (4G без Wi-Fi ОК)';
+
+  @override
+  String get tetherLegacyAndroidTitle => 'Обнаружен Android 8–10';
+
+  @override
+  String get tetherLegacyAndroidDesc =>
+      'Раздача через беспроводную отладку требует Android 11+. Используйте Root или LAN-прокси ниже.';
+
+  @override
+  String get oemCompatSectionTitle => 'Настройки для вашей марки';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI и HyperOS)';
+
+  @override
+  String get oemXiaomiGuideDesc =>
+      'Также включите «Отладка по USB (Настройки безопасности)» в меню для разработчиков.';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS и OriginOS)';
+
+  @override
+  String get oemOppoVivoGuideDesc =>
+      'Включите «Отключить мониторинг разрешений» внизу меню для разработчиков.';
+
+  @override
+  String get oemOpenDeveloperOptions => 'Открыть параметры разработчика';
+
+  @override
+  String get batteryUnrestrictedTitle =>
+      'Не ограничивать работу в фоне (Батарея)';
+
+  @override
+  String get batteryUnrestrictedDesc =>
+      'Защищает VPN и точку доступа от закрытия при блокировке экрана';
+
+  @override
+  String get carrierProbeTitle => 'Детектор zero-rating тарифов SIM';
+
+  @override
+  String get carrierProbeSubtitle =>
+      'Проверяет 4G-опции оператора (TikTok, YouTube, Garena, TV360…) и подбирает узел VPN';
+
+  @override
+  String get carrierProbeRun => 'Сканировать 4G-опции SIM';
+
+  @override
+  String get carrierProbeRunning => 'Проверка 4G-опций оператора...';
+
+  @override
+  String get carrierProbeCarrierLabel => 'Оператор';
+
+  @override
+  String get carrierProbeStatusZeroRated =>
+      '0d SIM — обнаружены активные zero-rating опции!';
+
+  @override
+  String get carrierProbeStatusGeneralData =>
+      'Основной 4G-трафик активен (все хосты доступны)';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'TLS 443 опции не найдены (попробуйте узлы WS порт 80)';
+
+  @override
+  String get carrierProbeStatusNoCellular =>
+      'Мобильные данные выключены — включите 4G';
+
+  @override
+  String get carrierProbeAutoMatch => 'Автовыбор подходящего узла';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return 'Переключено на подходящий узел $node';
+  }
+
+  @override
+  String get carrierProbeNoMatchingNode =>
+      'Подходящих zero-rating узлов в текущем профиле не найдено';
+
+  @override
+  String get carrierProbeNodesSection => 'Узлы профиля по опциям';
+
+  @override
+  String get carrierProbeEmptyNodes => 'Нет узлов для классификации';
+
+  @override
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanGenericZero => '0d / Прочие Bug-Host';
+
+  @override
+  String get carrierPlanStandard => 'Обычные узлы';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return 'Доступен · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeBlocked => 'Закрыт';
 }

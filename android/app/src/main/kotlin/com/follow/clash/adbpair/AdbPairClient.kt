@@ -125,7 +125,7 @@ object AdbPairClient {
         val currentBoot = bootCount(context)
         if (savedBoot < 0 || savedBoot != currentBoot) return 0
         val port = p.getInt(KEY_TCP_ACTIVE_PORT, 0)
-        return if (port in 1024..65535) port else 0
+        return if (port in 1024..65535 && AdbPorts.isPortListening(port, 200)) port else 0
     }
 
     fun setActiveTcpPortThisBoot(context: Context, port: Int) {
