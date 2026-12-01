@@ -677,47 +677,47 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     title: Text(l.hotspotAutoTitle),
                     subtitle: Text(l.hotspotAutoDesc),
                     trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(
-                        showHotspotAutomationSheet(
-                          context,
-                          initialConfig: _status.automationConfig,
-                          onStatusUpdated: (next) {
-                            if (mounted) {
-                              setState(() => _applyAndroidStatus(next));
-                            }
-                          },
-                        ),
+                    onTap: () => unawaited(
+                      showHotspotAutomationSheet(
+                        context,
+                        initialConfig: _status.automationConfig,
+                        onStatusUpdated: (next) {
+                          if (mounted) {
+                            setState(() => _applyAndroidStatus(next));
+                          }
+                        },
                       ),
                     ),
-                    ListItem(
-                      leading: GlyphIcon(
-                        _bankPrivacy?.isBankSafe == true
-                            ? AppGlyphs.verified
-                            : AppGlyphs.lock,
-                        color: _bankPrivacy == null
-                            ? null
-                            : (_bankPrivacy!.isBankSafe
-                                  ? colors.success
-                                  : colors.warning),
-                      ),
-                      title: Text(l.bankPrivacyHotspotShortcutTitle),
-                      subtitle: Text(
-                        _bankPrivacy == null
-                            ? l.bankPrivacySubtitle
-                            : (_bankPrivacy!.isBankSafe
-                                  ? l.bankPrivacyHotspotShortcutDescSafe
-                                  : l.bankPrivacyHotspotShortcutDescExposed(
-                                      _bankPrivacy!.exposedCount,
-                                    )),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(() async {
-                        await showBankPrivacySheet(context);
-                        if (mounted) unawaited(_refreshStatus());
-                      }()),
+                  ),
+                  ListItem(
+                    leading: GlyphIcon(
+                      _bankPrivacy?.isBankSafe == true
+                          ? AppGlyphs.verified
+                          : AppGlyphs.lock,
+                      color: _bankPrivacy == null
+                          ? null
+                          : (_bankPrivacy!.isBankSafe
+                                ? colors.success
+                                : colors.warning),
                     ),
+                    title: Text(l.bankPrivacyHotspotShortcutTitle),
+                    subtitle: Text(
+                      _bankPrivacy == null
+                          ? l.bankPrivacySubtitle
+                          : (_bankPrivacy!.isBankSafe
+                                ? l.bankPrivacyHotspotShortcutDescSafe
+                                : l.bankPrivacyHotspotShortcutDescExposed(
+                                    _bankPrivacy!.exposedCount,
+                                  )),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(() async {
+                      await showBankPrivacySheet(context);
+                      if (mounted) unawaited(_refreshStatus());
+                    }()),
+                  ),
                 ],
               ),
               if (_status.active) ...[
