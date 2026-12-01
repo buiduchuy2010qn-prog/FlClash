@@ -1,4 +1,4 @@
-- Tự động khôi phục và khởi chạy lại tiến trình phát Wi-Fi khi hệ thống ngắt nền, tránh rớt về 0 thiết bị và chống rò rỉ mạng 4G gốc
-- Giữ nguyên kết nối Wi-Fi cho máy khách khi cầu mạng VPN tự nối lại mà không làm văng thiết bị
-- Phát hiện chính xác trạng thái TestNetwork bị mất kết nối để tự nối lại ngay lập tức
+- Tự động khôi phục tiến trình phát Wi-Fi VPN khi hệ thống ngắt nền, tránh rớt về 0 thiết bị và chống rò 4G gốc
+- Sửa thứ tự ưu tiên TestNetwork và kiểm tra upstream tự động để luôn định tuyến điểm phát qua VPN thay vì 4G gốc
+- Tự phát hiện khi TestNetwork mất kết nối hoặc bị chuyển hướng về 4G để nối lại kịp thời
 - Mở rộng nhận diện thiết bị kết nối trên Samsung One UI, dumpsys tethering và hàng xóm IPv6
