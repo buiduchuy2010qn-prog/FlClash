@@ -204,10 +204,11 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
         : (isSafe ? colors.success : colors.warning);
 
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: accent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: accent.withValues(alpha: 0.30)),
+        shape: AppShape.lg.copyWith(
+          side: BorderSide(color: accent.withValues(alpha: 0.30)),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -527,10 +528,11 @@ class _FlagStatusChip extends StatelessWidget {
     final accent = active ? colors.warning : colors.success;
     final statusWord = active ? activeLabel : hiddenLabel;
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
+        shape: AppShape.full.copyWith(
+          side: BorderSide(color: accent.withValues(alpha: 0.35)),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
