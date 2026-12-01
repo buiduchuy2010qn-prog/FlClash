@@ -6332,4 +6332,61 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       'Port HTTP 80 (KLVTLT) ouvert mais TLS 443 bloqué — privilégiez un nœud WebSocket port 80';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle => 'Dev masqué · Hotspot actif';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      'Options développeur et ADB Wi-Fi masqués tout en gardant le débogage USB actif pour ne pas couper le Hotspot VPN.';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      'Options développeur et ADB Wi-Fi masqués · Hotspot VPN actif';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle =>
+      'Discrétion légère · Garder Hotspot VPN';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      'Masque les options développeur et ADB Wi-Fi sans couper le débogage USB ni le partage 4G/5G.';
+
+  @override
+  String get bankPrivacyModeFullTitle => 'Discrétion totale · Banques strictes';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      'Désactive aussi le débogage USB pour les banques strictes. Met en pause le Hotspot VPN jusqu\'à restauration.';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle =>
+      'En 4G/5G sans Wi-Fi actuellement';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      'La discrétion totale arrête TCP 5555 sur Android 11+. Utilisez la discrétion légère pour partager en 4G.';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return 'Contournement VPN actif pour $count apps bancaires';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return 'Contournement VPN retiré pour $count apps bancaires';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      'SIM forfait zéro : laissez DÉSACTIVÉ et passez par un serveur VPN local.';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }

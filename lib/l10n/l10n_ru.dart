@@ -6269,4 +6269,61 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       'Порт HTTP 80 (KLVTLT) открыт, TLS 443 заблокирован — используйте узлы WebSocket на порту 80';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle =>
+      'Режим разраб. скрыт · Точка доступа активна';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      'Параметры разработчика и беспроводная отладка скрыты при активной отладке по USB — раздача VPN по Wi-Fi не прерывается.';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      'Параметры разраб. и Wi-Fi ADB скрыты · Раздача VPN работает';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle =>
+      'Лёгкое скрытие · Сохранить VPN-раздачу';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      'Скрывает параметры разработчика и Wi-Fi ADB без отключения USB-отладки, чтобы раздача работала даже в 4G/5G.';
+
+  @override
+  String get bankPrivacyModeFullTitle => 'Полное скрытие · Строгие банки';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      'Отключает также отладку по USB для строгих банков. Приостанавливает VPN-раздачу до восстановления.';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle => 'Сейчас 4G/5G без Wi-Fi';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      'Полное скрытие отключает TCP 5555 на Android 11+. Для раздачи по 4G используйте лёгкое скрытие.';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return 'Исключено $count банковских приложений из VPN (применено)';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return 'Обход VPN отключён для $count банковских приложений';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      'На тарифе 0₽ оставьте ВЫКЛ. и выберите сервер своей страны, чтобы банк работал через VPN.';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }

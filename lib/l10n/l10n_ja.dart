@@ -5997,4 +5997,59 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       'HTTP 80 (KLVTLT) のみ疎通可能・TLS 443は遮断中 — WebSocket 80番ノードを優先してください';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle => '開発者モード非表示 · テザリング維持';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      'USBデバッグを維持したまま開発者向けオプションとワイヤレスデバッグを非表示にし、VPNホットスポットの切断を防ぎます。';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      '開発者設定とワイヤレスADBを非表示 · VPN共有を維持中';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle => 'ライトステルス · VPN共有を維持';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      'USBデバッグを残し開発者設定とワイヤレスADBのみ非表示。4G/5G共有中も切れません。';
+
+  @override
+  String get bankPrivacyModeFullTitle => 'フルステルス · 厳格な銀行アプリ向け';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      'USBデバッグも含めて完全非表示にします。解除するまでVPNホットスポットは一時停止されます。';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle => '現在Wi-Fi未接続（4G/5G中）';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      'フルステルスはAndroid 11+のTCP 5555を停止します。4G共有を続ける場合はライトステルスを選択してください。';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return '$count個の銀行・決済アプリをVPNから除外中（適用済み）';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return '$count個の銀行アプリのVPN除外を解除しました';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      'ゼロデータSIMではOFFのまま現地VPNサーバー経由を推奨します。';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }

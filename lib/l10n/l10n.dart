@@ -10885,6 +10885,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes'**
   String get carrierDoctorPortsHttp80Klvtlt;
+
+  /// No description provided for @bankPrivacyHeroHotspotSafeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dev Hidden · Hotspot Active'**
+  String get bankPrivacyHeroHotspotSafeTitle;
+
+  /// No description provided for @bankPrivacyHeroHotspotSafeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Options & Wireless ADB are hidden while keeping USB Debugging active so Wi-Fi VPN Hotspot never drops (works on 4G/5G too).'**
+  String get bankPrivacyHeroHotspotSafeDesc;
+
+  /// No description provided for @bankPrivacyMasterToggleDescKeepHotspot.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Options & Wireless ADB hidden · Wi-Fi VPN Hotspot stays online'**
+  String get bankPrivacyMasterToggleDescKeepHotspot;
+
+  /// No description provided for @bankPrivacyModeKeepHotspotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Stealth · Keep Wi-Fi VPN Hotspot'**
+  String get bankPrivacyModeKeepHotspotTitle;
+
+  /// No description provided for @bankPrivacyModeKeepHotspotDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Developer Options & Wireless ADB while keeping USB Debugging on so VPN Hotspot stays active even on offline 4G/5G.'**
+  String get bankPrivacyModeKeepHotspotDesc;
+
+  /// No description provided for @bankPrivacyModeFullTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Stealth · Strict Banks (VCB / MB / VNeID)'**
+  String get bankPrivacyModeFullTitle;
+
+  /// No description provided for @bankPrivacyModeFullDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable USB Debugging too for strict bank checks. Pauses Wi-Fi VPN Hotspot until restored.'**
+  String get bankPrivacyModeFullDesc;
+
+  /// No description provided for @bankPrivacyOfflineFullWarnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On 4G/5G without Wi-Fi right now'**
+  String get bankPrivacyOfflineFullWarnTitle;
+
+  /// No description provided for @bankPrivacyOfflineFullWarnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Stealth stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or switch to Light Stealth) to keep sharing Hotspot.'**
+  String get bankPrivacyOfflineFullWarnDesc;
+
+  /// No description provided for @bankPrivacyBypassBankActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bypassed {count} banking/wallet & VNeID apps (applied cleanly)'**
+  String bankPrivacyBypassBankActiveDesc(int count);
+
+  /// No description provided for @bankPrivacyBypassBankRemovedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed VPN bypass for {count} banking/wallet apps'**
+  String bankPrivacyBypassBankRemovedTip(int count);
+
+  /// No description provided for @bankPrivacyBypassBankZeroDongNote.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM 0d / zero-rated plan: keep OFF and use a Vietnam VPN server so banks still have internet.'**
+  String get bankPrivacyBypassBankZeroDongNote;
+
+  /// No description provided for @carrierPlanFptPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'FPT Play'**
+  String get carrierPlanFptPlay;
+
+  /// No description provided for @carrierPlanSpotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify'**
+  String get carrierPlanSpotify;
+
+  /// No description provided for @carrierPlanNetflix.
+  ///
+  /// In en, this message translates to:
+  /// **'Netflix'**
+  String get carrierPlanNetflix;
 }
 
 class _AppLocalizationsDelegate

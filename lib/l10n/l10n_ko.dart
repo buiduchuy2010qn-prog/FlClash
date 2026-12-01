@@ -6083,4 +6083,59 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       'HTTP 80 (KLVTLT) 포트는 열려 있고 TLS 443은 차단됨 — WebSocket 80번 포트를 권장합니다';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle => '개발자 숨김 · 핫스팟 유지됨';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      'USB 디버깅은 유지한 채 개발자 옵션과 무선 디버깅만 숨겨 VPN 핫스팟이 끊기지 않습니다.';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      '개발자 옵션 및 무선 ADB 숨김 · VPN 핫스팟 유지';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle => '라이트 스텔스 · VPN 핫스팟 유지';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      'USB 디버깅은 켜두고 개발자 옵션/무선 ADB만 숨겨 4G/5G 공유 중에도 꺼지지 않습니다.';
+
+  @override
+  String get bankPrivacyModeFullTitle => '전체 스텔스 · 엄격한 금융 앱';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      'USB 디버깅까지 모두 숨깁니다. 복원 전까지 VPN 핫스팟은 일시 중단됩니다.';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle => '현재 Wi-Fi 없는 4G/5G 상태';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      '전체 스텔스는 Android 11+에서 TCP 5555를 중지합니다. 4G 공유를 유지하려면 라이트 스텔스를 선택하세요.';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return '금융 및 지갑 앱 $count개 VPN 우회 적용됨';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return '금융 앱 $count개의 VPN 우회를 해제했습니다';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      '제로 데이터 SIM에서는 끄고 현지 VPN 서버를 사용하세요.';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }

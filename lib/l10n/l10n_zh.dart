@@ -5885,4 +5885,59 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       '仅 HTTP 80 (KLVTLT) 端口连通且 TLS 443 受阻 — 建议优先使用 WebSocket 80 端口节点';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle => '已隐藏开发者 · 热点分享保持在线';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      '已隐藏开发者选项与无线调试，同时保留 USB 调试以防 Wi-Fi VPN 热点中断（支持纯 4G/5G）。';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      '开发者选项与无线 ADB 已隐藏 · VPN 热点保持运行';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle => '轻量隐藏 · 保持 Wi-Fi VPN 热点';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      '仅隐藏开发者选项与无线 ADB，保留 USB 调试，纯 4G/5G 下分享热点也不会断。';
+
+  @override
+  String get bankPrivacyModeFullTitle => '完全隐藏 · 严格银行检测';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      '同时关闭 USB 调试以通过严格风控。恢复前将暂停 Wi-Fi VPN 热点。';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle => '当前处于无 Wi-Fi 的 4G/5G 网络';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      '完全隐藏会在 Android 11+ 上停止 TCP 5555。若需继续在 4G 下开热点，请改用轻量隐藏。';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return '已将 $count 个银行与钱包应用设为直连（已生效）';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return '已取消 $count 个银行应用的 VPN 绕过';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      '免流/零余额卡请保持关闭，并使用本地 VPN 节点联网。';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }

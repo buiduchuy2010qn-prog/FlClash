@@ -6280,4 +6280,62 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       'Thông cổng HTTP 80 (KLVTLT), chưa có gói TLS 443 — hãy dùng node KLVTLT / WebSocket cổng 80';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle =>
+      'Đã ẩn Nhà phát triển · Vẫn phát Wi-Fi VPN';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      'Đã ẩn Tùy chọn nhà phát triển & Gỡ lỗi không dây, giữ nguyên Gỡ lỗi USB để Phát Wi-Fi VPN không bị tắt ngang (chạy cả 4G/5G).';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      'Đã ẩn Nhà phát triển & Gỡ lỗi KĐ · Phát Wi-Fi VPN vẫn giữ nguyên';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle => 'Ẩn nhẹ · Giữ phát Wi-Fi VPN';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      'Ẩn Tùy chọn nhà phát triển & Gỡ lỗi không dây, giữ Gỡ lỗi USB để phát Wi-Fi VPN xuyên suốt kể cả khi tắt Wi-Fi dùng 4G/5G.';
+
+  @override
+  String get bankPrivacyModeFullTitle =>
+      'Ẩn toàn bộ · Bank gắt (VCB / MB / VNeID)';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      'Tắt luôn cả Gỡ lỗi USB để qua app ngân hàng kiểm tra gắt. Sẽ tạm dừng Phát Wi-Fi VPN cho tới khi gạt khôi phục.';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle =>
+      'Đang dùng 4G/5G không có Wi-Fi';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      'Ẩn toàn bộ sẽ tắt TCP 5555 trên Android 11+. Nếu cần phát Wi-Fi VPN ngay trên 4G, hãy chọn \"Ẩn nhẹ\" ở trên.';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return 'Đang tách thẳng $count app Ngân hàng, Ví điện tử & VNeID (đã áp dụng)';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return 'Đã tắt tách VPN cho $count app Ngân hàng & Ví';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      'Lưu ý SIM 0đ / gói nền: TẮT tách app và chọn server Việt Nam để Bank có mạng.';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }

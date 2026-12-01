@@ -6273,4 +6273,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get carrierDoctorPortsHttp80Klvtlt =>
       'HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeTitle => 'Dev Hidden · Hotspot Active';
+
+  @override
+  String get bankPrivacyHeroHotspotSafeDesc =>
+      'Developer Options & Wireless ADB are hidden while keeping USB Debugging active so Wi-Fi VPN Hotspot never drops (works on 4G/5G too).';
+
+  @override
+  String get bankPrivacyMasterToggleDescKeepHotspot =>
+      'Developer Options & Wireless ADB hidden · Wi-Fi VPN Hotspot stays online';
+
+  @override
+  String get bankPrivacyModeKeepHotspotTitle =>
+      'Light Stealth · Keep Wi-Fi VPN Hotspot';
+
+  @override
+  String get bankPrivacyModeKeepHotspotDesc =>
+      'Hide Developer Options & Wireless ADB while keeping USB Debugging on so VPN Hotspot stays active even on offline 4G/5G.';
+
+  @override
+  String get bankPrivacyModeFullTitle =>
+      'Full Stealth · Strict Banks (VCB / MB / VNeID)';
+
+  @override
+  String get bankPrivacyModeFullDesc =>
+      'Disable USB Debugging too for strict bank checks. Pauses Wi-Fi VPN Hotspot until restored.';
+
+  @override
+  String get bankPrivacyOfflineFullWarnTitle =>
+      'On 4G/5G without Wi-Fi right now';
+
+  @override
+  String get bankPrivacyOfflineFullWarnDesc =>
+      'Full Stealth stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or switch to Light Stealth) to keep sharing Hotspot.';
+
+  @override
+  String bankPrivacyBypassBankActiveDesc(int count) {
+    return 'Bypassed $count banking/wallet & VNeID apps (applied cleanly)';
+  }
+
+  @override
+  String bankPrivacyBypassBankRemovedTip(int count) {
+    return 'Removed VPN bypass for $count banking/wallet apps';
+  }
+
+  @override
+  String get bankPrivacyBypassBankZeroDongNote =>
+      'SIM 0d / zero-rated plan: keep OFF and use a Vietnam VPN server so banks still have internet.';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
 }
