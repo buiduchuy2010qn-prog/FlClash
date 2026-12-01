@@ -131,16 +131,16 @@ int countBypassedEssentialApps(
     return (props: current, removedCount: 0);
   }
   if (current.mode == AccessControlMode.acceptSelected) {
-    final matched = installedPackageNames.where(isEssentialBypassPackage).toSet();
+    final matched = installedPackageNames
+        .where(isEssentialBypassPackage)
+        .toSet();
     final existing = current.acceptList.toSet();
     final missing = matched.where((pkg) => !existing.contains(pkg)).toList();
     if (missing.isEmpty) {
       return (props: current, removedCount: 0);
     }
     return (
-      props: current.copyWith(
-        acceptList: [...current.acceptList, ...missing],
-      ),
+      props: current.copyWith(acceptList: [...current.acceptList, ...missing]),
       removedCount: missing.length,
     );
   }

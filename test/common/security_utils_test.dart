@@ -81,7 +81,11 @@ void main() {
         const AccessControlProps(
           enable: true,
           mode: AccessControlMode.rejectSelected,
-          rejectList: ['com.vib.myvib2', 'com.vetc.customer', 'com.viettel.etc.epass'],
+          rejectList: [
+            'com.vib.myvib2',
+            'com.vetc.customer',
+            'com.viettel.etc.epass',
+          ],
         ),
         const ['com.vib.myvib2', 'com.vetc.customer', 'com.viettel.etc.epass'],
       );

@@ -118,7 +118,9 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
 
   Future<void> _selectStealthMode(String mode) async {
     if (!system.isAndroid || app == null || _busy) return;
-    if (_status.stealthMode == mode && !_status.isBankSafe && !_status.hotspotSafeHidden) {
+    if (_status.stealthMode == mode &&
+        !_status.isBankSafe &&
+        !_status.hotspotSafeHidden) {
       return;
     }
     unawaited(HapticFeedback.selectionClick());
@@ -434,7 +436,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
         : (_status.hotspotSafeHidden
               ? l.bankPrivacyMasterToggleDescKeepHotspot
               : l.bankPrivacyMasterToggleDescOff);
-    final showOfflineFullWarn = !_status.isKeepHotspotMode &&
+    final showOfflineFullWarn =
+        !_status.isKeepHotspotMode &&
         (_status.hotspotActive || _status.adbPaired) &&
         !_status.hasWifi &&
         !_status.isBankSafe;
@@ -563,7 +566,10 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                   ),
                 if (showOfflineFullWarn)
                   ListItem(
-                    leading: GlyphIcon(AppGlyphs.warning, color: colors.warning),
+                    leading: GlyphIcon(
+                      AppGlyphs.warning,
+                      color: colors.warning,
+                    ),
                     title: Text(l.bankPrivacyOfflineFullWarnTitle),
                     subtitle: Text(l.bankPrivacyOfflineFullWarnDesc),
                   ),

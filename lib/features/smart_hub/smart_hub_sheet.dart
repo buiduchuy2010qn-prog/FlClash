@@ -845,8 +845,9 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                   final subtitleText = switch (cachedProbe) {
                     null => l.carrierProbeSubtitle,
                     _ when !cachedProbe.ok => l.carrierProbeSubtitle,
-                    _ when cachedProbe.http80Open &&
-                        cachedProbe.reachablePlans.isEmpty =>
+                    _
+                        when cachedProbe.http80Open &&
+                            cachedProbe.reachablePlans.isEmpty =>
                       '${cachedProbe.carrierDisplayLabel} · ${l.carrierPlanHttp80Open}',
                     _ when cachedProbe.reachablePlans.isNotEmpty =>
                       '${cachedProbe.carrierDisplayLabel} · ${l.carrierDoctorDataZeroRated(cachedProbe.reachablePlans.length)}',
