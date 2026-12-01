@@ -5908,41 +5908,40 @@ class AppLocalizationsKo extends AppLocalizations {
       'Turn on VPN Hotspot above to route clients through VPN and track live devices.';
 
   @override
-  String get tetherUpstreamRouteLabel => 'IP Leak Protection';
+  String get tetherUpstreamRouteLabel => 'IP 유출 보호';
 
   @override
   String tetherUpstreamVpnLocked(String iface) {
-    return 'VPN Locked ($iface)';
+    return 'VPN 잠금 ($iface)';
   }
 
   @override
-  String get tetherUpstreamHealing => 'Reconnecting VPN tunnel...';
+  String get tetherUpstreamHealing => 'VPN 터널 재연결 중...';
 
   @override
-  String get tetherUpstreamVerifying => 'Verifying VPN route...';
+  String get tetherUpstreamVerifying => 'VPN 경로 확인 중...';
 
   @override
   String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
 
   @override
   String get oemHuaweiGuideDesc =>
-      'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.';
+      '개발자 옵션에서 \"충전 전용 모드에서 ADB 디버깅 허용\"을 켜고 FlClash의 배터리 자동 관리를 끄세요.';
 
   @override
   String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
 
   @override
   String get oemSamsungGuideDesc =>
-      'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.';
+      'FlClash 배터리를 \"제한 없음\"으로 설정하고 \"절전 예외 앱\"에 추가하여 화면이 꺼져도 핫스팟이 유지되도록 하세요.';
 
   @override
   String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
 
   @override
   String get oemTranssionGuideDesc =>
-      'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.';
+      'Phone Master에서 자동 실행을 켜고 핫스팟 도우미가 종료되지 않도록 ADB 및 개발자 옵션을 유지하세요.';
 
   @override
-  String get oemOpenBackgroundSettings =>
-      'Open Brand Background & Battery Settings';
+  String get oemOpenBackgroundSettings => '제조사 백그라운드 및 배터리 설정 열기';
 }

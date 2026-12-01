@@ -6086,41 +6086,41 @@ class AppLocalizationsRu extends AppLocalizations {
       'Turn on VPN Hotspot above to route clients through VPN and track live devices.';
 
   @override
-  String get tetherUpstreamRouteLabel => 'IP Leak Protection';
+  String get tetherUpstreamRouteLabel => 'Защита от утечки IP';
 
   @override
   String tetherUpstreamVpnLocked(String iface) {
-    return 'VPN Locked ($iface)';
+    return 'VPN зафиксирован ($iface)';
   }
 
   @override
-  String get tetherUpstreamHealing => 'Reconnecting VPN tunnel...';
+  String get tetherUpstreamHealing => 'Переподключение VPN-туннеля...';
 
   @override
-  String get tetherUpstreamVerifying => 'Verifying VPN route...';
+  String get tetherUpstreamVerifying => 'Проверка маршрута VPN...';
 
   @override
-  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
+  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI и MagicOS)';
 
   @override
   String get oemHuaweiGuideDesc =>
-      'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.';
+      'Включите «Разрешить отладку ADB только в режиме зарядки» в параметрах разработчика и отключите автоуправление батареей для FlClash.';
 
   @override
   String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
 
   @override
   String get oemSamsungGuideDesc =>
-      'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.';
+      'Установите для FlClash режим батареи «Не ограничен» и добавьте приложение в «Непереводимые в спящий режим», чтобы раздача Wi-Fi не прерывалась.';
 
   @override
-  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
+  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS и XOS)';
 
   @override
   String get oemTranssionGuideDesc =>
-      'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.';
+      'Включите автозапуск в Phone Master и держите ADB и параметры разработчика активными, чтобы система не закрывала службу точки доступа.';
 
   @override
   String get oemOpenBackgroundSettings =>
-      'Open Brand Background & Battery Settings';
+      'Открыть настройки фона и батареи производителя';
 }

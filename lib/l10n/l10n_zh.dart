@@ -5715,41 +5715,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tetherSystemHotspotOnWarnDesc => '点击立即将当前热点接入 VPN 通道并实时统计已连接设备。';
 
   @override
-  String get tetherUpstreamRouteLabel => 'IP Leak Protection';
+  String get tetherUpstreamRouteLabel => '防 IP 泄漏保护';
 
   @override
   String tetherUpstreamVpnLocked(String iface) {
-    return 'VPN Locked ($iface)';
+    return '已锁定 VPN ($iface)';
   }
 
   @override
-  String get tetherUpstreamHealing => 'Reconnecting VPN tunnel...';
+  String get tetherUpstreamHealing => '正在重连 VPN 通道...';
 
   @override
-  String get tetherUpstreamVerifying => 'Verifying VPN route...';
+  String get tetherUpstreamVerifying => '正在校验 VPN 路由...';
 
   @override
-  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
+  String get oemHuaweiGuideTitle => '华为 / 荣耀 (EMUI & MagicOS)';
 
   @override
   String get oemHuaweiGuideDesc =>
-      'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.';
+      '请在开发者选项中开启“仅充电模式下允许 ADB 调试”，并关闭 FlClash 的电池自动管理。';
 
   @override
-  String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
+  String get oemSamsungGuideTitle => '三星 Galaxy (One UI)';
 
   @override
   String get oemSamsungGuideDesc =>
-      'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.';
+      '将 FlClash 电池设为“无限制”并添加到“从不自动休眠的应用程序”，确保锁屏不断开共享。';
 
   @override
-  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
+  String get oemTranssionGuideTitle => '传音 Tecno / Infinix / itel (HiOS & XOS)';
 
   @override
   String get oemTranssionGuideDesc =>
-      'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.';
+      '请在手机管家 (Phone Master) 中开启自启动，并保持 ADB / 开发者选项开启以防热点服务被清理。';
 
   @override
-  String get oemOpenBackgroundSettings =>
-      'Open Brand Background & Battery Settings';
+  String get oemOpenBackgroundSettings => '打开品牌后台与电池设置';
 }

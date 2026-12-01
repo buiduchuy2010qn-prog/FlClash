@@ -6146,41 +6146,41 @@ class AppLocalizationsFr extends AppLocalizations {
       'Turn on VPN Hotspot above to route clients through VPN and track live devices.';
 
   @override
-  String get tetherUpstreamRouteLabel => 'IP Leak Protection';
+  String get tetherUpstreamRouteLabel => 'Protection contre les fuites IP';
 
   @override
   String tetherUpstreamVpnLocked(String iface) {
-    return 'VPN Locked ($iface)';
+    return 'VPN verrouillé ($iface)';
   }
 
   @override
-  String get tetherUpstreamHealing => 'Reconnecting VPN tunnel...';
+  String get tetherUpstreamHealing => 'Reconnexion du tunnel VPN...';
 
   @override
-  String get tetherUpstreamVerifying => 'Verifying VPN route...';
+  String get tetherUpstreamVerifying => 'Vérification de la route VPN...';
 
   @override
   String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
 
   @override
   String get oemHuaweiGuideDesc =>
-      'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.';
+      'Activez « Autoriser le débogage ADB en mode charge uniquement » dans les options pour développeurs et désactivez la gestion automatique de la batterie pour FlClash.';
 
   @override
   String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
 
   @override
   String get oemSamsungGuideDesc =>
-      'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.';
+      'Réglez la batterie de FlClash sur « Non restreinte » et ajoutez l\'application à « Applications jamais en veille » pour garder le partage Wi-Fi actif.';
 
   @override
   String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
 
   @override
   String get oemTranssionGuideDesc =>
-      'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.';
+      'Activez le démarrage automatique dans Phone Master et gardez ADB / les options pour développeurs actifs afin d\'éviter l\'arrêt du service.';
 
   @override
   String get oemOpenBackgroundSettings =>
-      'Open Brand Background & Battery Settings';
+      'Ouvrir les paramètres batterie / arrière-plan du fabricant';
 }
