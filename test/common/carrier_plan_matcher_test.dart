@@ -226,6 +226,14 @@ proxies:
     ws-opts:
       headers:
         Host: ws.example.net
+  - name: "Vietnamobile 0đ"
+    type: vmess
+    server: 103.5.5.5
+    port: 80
+    network: ws
+    ws-opts:
+      headers:
+        Host: vnm.example.net
 ''';
 
       final summary = classifyProfileCarrierNodes(multiSimYaml);
@@ -233,12 +241,31 @@ proxies:
 
       expect(
         summary.byCategory[CarrierPlanCategory.genericZeroDong]?.length,
-        3,
+        4,
       );
       expect(
         summary.byCategory[CarrierPlanCategory.tiktok]?.single.carrierFamily,
         'viettel',
       );
+      expect(
+        summary.nodes
+            .firstWhere((n) => n.proxyName == 'Vietnamobile 0đ')
+            .carrierFamily,
+        'vietnamobile',
+      );
+
+      final vnmPick = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const [],
+        availableGroupProxyNames: available,
+        activeCarrier: 'Vietnamobile',
+        delaysByProxyName: const {
+          'VNPT•ULTRA KLVTLT 01⚡': 40,
+          'Mobi Saymee Local 0đ': 45,
+          'Vietnamobile 0đ': 75,
+        },
+      );
+      expect(vnmPick?.proxyName, 'Vietnamobile 0đ');
 
       final itelKlvtlt = pickBestMatchingCarrierNode(
         summary: summary,

@@ -77,10 +77,21 @@ final _localWordRegex = RegExp(
   r'(?:^|[^a-z])(my)?local(?:[^a-z]|$)',
   caseSensitive: false,
 );
+final _mobiWordRegex = RegExp(
+  r'(?:^|[^a-z])mobi(?:fone)?(?:$|[^a-z])',
+  caseSensitive: false,
+);
+final _itelWordRegex = RegExp(
+  r'(?:^|[^a-z])itel(?:ecom)?(?:$|[^a-z])',
+  caseSensitive: false,
+);
 
 String normalizeCarrierFamily(String carrier) {
   final s = carrier.trim().toLowerCase();
   if (s.isEmpty) return '';
+  if (s.contains('vietnamobile') || _vnmWordRegex.hasMatch(s)) {
+    return 'vietnamobile';
+  }
   if (s.contains('viettel') || _vtlWordRegex.hasMatch(s)) {
     return 'viettel';
   }
@@ -89,13 +100,12 @@ String normalizeCarrierFamily(String carrier) {
       s.contains('vnpt') ||
       s.contains('wintel') ||
       s.contains('reddi') ||
-      s.contains('itel') ||
-      s.contains('itelecom') ||
+      _itelWordRegex.hasMatch(s) ||
       _vnpWordRegex.hasMatch(s)) {
     return 'vinaphone';
   }
   if (s.contains('mobifone') ||
-      s.contains('mobi') ||
+      _mobiWordRegex.hasMatch(s) ||
       s.contains('mylocal') ||
       s.contains('saymee') ||
       s.contains('vnsky') ||
@@ -103,9 +113,6 @@ String normalizeCarrierFamily(String carrier) {
       _mbfWordRegex.hasMatch(s) ||
       _localWordRegex.hasMatch(s)) {
     return 'mobifone';
-  }
-  if (s.contains('vietnamobile') || _vnmWordRegex.hasMatch(s)) {
-    return 'vietnamobile';
   }
   if (s.contains('gmobile') || s.contains('beeline')) {
     return 'gmobile';
@@ -127,13 +134,13 @@ String _detectNodeCarrierFamily(String name, String bugHost) {
       combined.contains('klvtlt') ||
       combined.contains('wintel') ||
       combined.contains('reddi') ||
-      combined.contains('itel') ||
+      _itelWordRegex.hasMatch(combined) ||
       combined.contains('mytv') ||
       _vnpWordRegex.hasMatch(combined)) {
     matched.add('vinaphone');
   }
   if (combined.contains('mobifone') ||
-      combined.contains('mobi') ||
+      _mobiWordRegex.hasMatch(combined) ||
       combined.contains('mylocal') ||
       combined.contains('saymee') ||
       combined.contains('vnsky') ||
