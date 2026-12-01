@@ -1,3 +1,7 @@
-- Thêm quản lý thiết bị kết nối điểm phát Wi-Fi: theo dõi lưu lượng và thời gian online theo từng máy, đặt tên gợi nhớ, giới hạn thời gian hoặc dung lượng mỗi ngày, tự động chặn địa chỉ MAC khi vượt ngưỡng và xem lịch sử kết nối 30 ngày
-- Sửa lỗi tự tắt điểm phát Wi-Fi do cảnh báo Bảo vệ IP: mặc định giữ điểm phát ổn định và khóa rò rỉ mạng 4G gốc khi VPN chập chờn hoặc khởi động lại, tự nối lại ngay khi VPN hồi phục, kèm tùy chọn bật chế độ tự tắt nghiêm ngặt
-- Cải thiện ghép nối và dò cổng Gỡ lỗi không dây trên Android 11 đến 16 và thiết bị Samsung khi đang bật VPN
+- Mã QR điểm phát Wi-Fi và chỉnh sửa trực tiếp tên Wi-Fi, mật khẩu và chế độ ẩn SSID ngay trong ứng dụng
+- Cảnh báo tức thì kèm nút Chặn ngay trên thông báo khi có máy lạ kết nối, giới hạn mặc định cho khách và cảnh báo sớm ở mức 80%
+- Tự động bảo vệ pin, hẹn giờ tắt và tự tắt điểm phát khi không có thiết bị kết nối
+- Chế độ Wi-Fi tin cậy cho Tự động VPN: chỉ tự tắt trên Wi-Fi nhà và tự bật VPN khi kết nối Wi-Fi công cộng
+- Lá chắn chặn quảng cáo và theo dõi 1 chạm cho cả điện thoại lẫn thiết bị bắt điểm phát Wi-Fi
+- Đo tốc độ tải thực 1 MB (Speedtest) cho top 5 node ping thấp nhất và chuyển node nhanh nhất trong 1 chạm
+- Chẩn đoán ADB và Shizuku 1 chạm, biểu đồ lưu lượng điểm phát 7 ngày, xuất nhập JSON quy tắc Hotspot và sao lưu trọn bộ cấu hình Trung tâm thông minh
