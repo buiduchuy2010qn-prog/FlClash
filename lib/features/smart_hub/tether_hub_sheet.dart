@@ -720,7 +720,8 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                                                         0
                                                     ? _bankPrivacy!
                                                           .debugExposedCount
-                                                    : _bankPrivacy!.exposedCount,
+                                                    : _bankPrivacy!
+                                                          .exposedCount,
                                               )))),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
