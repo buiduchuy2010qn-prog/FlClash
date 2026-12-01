@@ -1717,13 +1717,15 @@ object ShizukuTetherManager {
 
     internal fun parseUpstreamStatusJson(raw: String?): Pair<String, String> {
         if (raw.isNullOrBlank()) return "pending" to ""
-        return runCatching {
-            val obj = JSONObject(raw)
-            val state = obj.optString("state", "").trim().ifEmpty { "pending" }
-            val iface = obj.optString("observed", "").trim()
-                .ifEmpty { obj.optString("expected", "").trim() }
-            state to iface
-        }.getOrDefault("pending" to "")
+        fun extractStringField(json: String, key: String): String {
+            val pattern = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+            val rawVal = pattern.find(json)?.groupValues?.getOrNull(1) ?: return ""
+            return rawVal.replace("\\\"", "\"").replace("\\\\", "\\").trim()
+        }
+        val state = extractStringField(raw, "state").ifEmpty { "pending" }
+        val iface = extractStringField(raw, "observed")
+            .ifEmpty { extractStringField(raw, "expected") }
+        return state to iface
     }
 
     internal fun buildTetherTunOptions(allowQuic: Boolean): String =

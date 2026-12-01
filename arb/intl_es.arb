@@ -1742,5 +1742,16 @@
   "tetherHotspotStarting": "Starting VPN hotspot...",
   "tetherHotspotStopping": "Stopping VPN hotspot...",
   "tetherSystemHotspotOnWarnTitle": "System Hotspot is ON (not routed through VPN)",
-  "tetherSystemHotspotOnWarnDesc": "Turn on VPN Hotspot above to route clients through VPN and track live devices."
+  "tetherSystemHotspotOnWarnDesc": "Turn on VPN Hotspot above to route clients through VPN and track live devices.",
+  "tetherUpstreamRouteLabel": "Protección contra fugas de IP",
+  "tetherUpstreamVpnLocked": "VPN bloqueada ({iface})",
+  "tetherUpstreamHealing": "Reconectando túnel VPN...",
+  "tetherUpstreamVerifying": "Verificando ruta VPN...",
+  "oemHuaweiGuideTitle": "Huawei / Honor (EMUI & MagicOS)",
+  "oemHuaweiGuideDesc": "Activa \"Permitir depuración ADB solo en modo carga\" en Opciones de desarrollador y desactiva la gestión automática de batería para FlClash.",
+  "oemSamsungGuideTitle": "Samsung Galaxy (One UI)",
+  "oemSamsungGuideDesc": "Configura la batería de FlClash en \"Sin restricciones\" y añádela a \"Aplicaciones que nunca entran en reposo\" para que el punto de acceso no se detenga.",
+  "oemTranssionGuideTitle": "Tecno / Infinix / itel (HiOS & XOS)",
+  "oemTranssionGuideDesc": "Activa el inicio automático en Phone Master y mantén ADB / Opciones de desarrollador activos para evitar que el sistema cierre el asistente.",
+  "oemOpenBackgroundSettings": "Abrir ajustes de batería y segundo plano del fabricante"
 }

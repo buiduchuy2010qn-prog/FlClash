@@ -1742,5 +1742,16 @@
   "tetherHotspotStarting": "正在开启 VPN 热点...",
   "tetherHotspotStopping": "正在关闭 VPN 热点...",
   "tetherSystemHotspotOnWarnTitle": "系统热点已开启（尚未经过 VPN 保护）",
-  "tetherSystemHotspotOnWarnDesc": "点击立即将当前热点接入 VPN 通道并实时统计已连接设备。"
+  "tetherSystemHotspotOnWarnDesc": "点击立即将当前热点接入 VPN 通道并实时统计已连接设备。",
+  "tetherUpstreamRouteLabel": "防 IP 泄漏保护",
+  "tetherUpstreamVpnLocked": "已锁定 VPN ({iface})",
+  "tetherUpstreamHealing": "正在重连 VPN 通道...",
+  "tetherUpstreamVerifying": "正在校验 VPN 路由...",
+  "oemHuaweiGuideTitle": "华为 / 荣耀 (EMUI & MagicOS)",
+  "oemHuaweiGuideDesc": "请在开发者选项中开启“仅充电模式下允许 ADB 调试”，并关闭 FlClash 的电池自动管理。",
+  "oemSamsungGuideTitle": "三星 Galaxy (One UI)",
+  "oemSamsungGuideDesc": "将 FlClash 电池设为“无限制”并添加到“从不自动休眠的应用程序”，确保锁屏不断开共享。",
+  "oemTranssionGuideTitle": "传音 Tecno / Infinix / itel (HiOS & XOS)",
+  "oemTranssionGuideDesc": "请在手机管家 (Phone Master) 中开启自启动，并保持 ADB / 开发者选项开启以防热点服务被清理。",
+  "oemOpenBackgroundSettings": "打开品牌后台与电池设置"
 }
