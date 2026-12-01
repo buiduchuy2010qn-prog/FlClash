@@ -22,4 +22,6 @@ interface ITetherService {
     String getSoftApConfigJson();
     boolean updateSoftApConfig(String ssid, String passphrase, boolean hidden);
     String getUpstreamStatusJson();
+    boolean grantWriteSecureSettings(String packageName);
+    boolean applyDeveloperSettings(int devEnabled, int adbEnabled, int adbWifiEnabled);
 }

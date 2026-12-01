@@ -888,6 +888,104 @@ class App extends AppIconSource {
       return false;
     }
   }
+
+  Future<DeveloperPrivacyStatus> getDeveloperPrivacyStatus() async {
+    if (!Platform.isAndroid) return const DeveloperPrivacyStatus.unsupported();
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'getDeveloperPrivacyStatus',
+      );
+      return DeveloperPrivacyStatus.fromMap(raw);
+    } catch (_) {
+      return const DeveloperPrivacyStatus.unsupported();
+    }
+  }
+
+  Future<DeveloperPrivacyActionResult> setBankStealthMode(bool hide) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setBankStealthMode',
+        {'hide': hide},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<DeveloperPrivacyActionResult> setDeveloperPrivacyFlag({
+    required String flag,
+    required bool enabled,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setDeveloperPrivacyFlag',
+        {'flag': flag, 'enabled': enabled},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<DeveloperPrivacyActionResult> grantDeveloperPrivacyPermission() async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'grantDeveloperPrivacyPermission',
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
 }
 
 class TetherConnectedClient {
@@ -1539,6 +1637,108 @@ class ShizukuTetherActionResult {
   final String error;
   final String message;
   final ShizukuTetherStatus? status;
+}
+
+class DeveloperPrivacyStatus {
+  const DeveloperPrivacyStatus({
+    required this.sdkInt,
+    required this.developerOptionsEnabled,
+    required this.usbDebuggingEnabled,
+    required this.wirelessDebuggingEnabled,
+    required this.waitForDebuggerEnabled,
+    required this.exposedCount,
+    required this.isBankSafe,
+    required this.hasWriteSecureSettings,
+    required this.stealthActive,
+    required this.hasSnapshot,
+    required this.savedUsbDebugging,
+    required this.savedWirelessDebugging,
+    required this.hotspotActive,
+    required this.canAutoGrant,
+    required this.oem,
+    required this.adbGrantCommand,
+  });
+
+  const DeveloperPrivacyStatus.unsupported()
+    : sdkInt = 0,
+      developerOptionsEnabled = false,
+      usbDebuggingEnabled = false,
+      wirelessDebuggingEnabled = false,
+      waitForDebuggerEnabled = false,
+      exposedCount = 0,
+      isBankSafe = true,
+      hasWriteSecureSettings = false,
+      stealthActive = false,
+      hasSnapshot = false,
+      savedUsbDebugging = true,
+      savedWirelessDebugging = false,
+      hotspotActive = false,
+      canAutoGrant = false,
+      oem = 'standard',
+      adbGrantCommand =
+          'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS';
+
+  factory DeveloperPrivacyStatus.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const DeveloperPrivacyStatus.unsupported();
+    final dev = raw['developerOptionsEnabled'] == true;
+    final usb = raw['usbDebuggingEnabled'] == true;
+    final wifi = raw['wirelessDebuggingEnabled'] == true;
+    final waitDbg = raw['waitForDebuggerEnabled'] == true;
+    final exposed =
+        (raw['exposedCount'] as num?)?.toInt() ??
+        ((dev ? 1 : 0) + (usb ? 1 : 0) + (wifi ? 1 : 0) + (waitDbg ? 1 : 0));
+    return DeveloperPrivacyStatus(
+      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
+      developerOptionsEnabled: dev,
+      usbDebuggingEnabled: usb,
+      wirelessDebuggingEnabled: wifi,
+      waitForDebuggerEnabled: waitDbg,
+      exposedCount: exposed,
+      isBankSafe: raw['isBankSafe'] == true || exposed == 0,
+      hasWriteSecureSettings: raw['hasWriteSecureSettings'] == true,
+      stealthActive: raw['stealthActive'] == true,
+      hasSnapshot: raw['hasSnapshot'] == true,
+      savedUsbDebugging: raw['savedUsbDebugging'] != false,
+      savedWirelessDebugging: raw['savedWirelessDebugging'] == true,
+      hotspotActive: raw['hotspotActive'] == true,
+      canAutoGrant: raw['canAutoGrant'] == true,
+      oem: raw['oem']?.toString() ?? 'standard',
+      adbGrantCommand:
+          raw['adbGrantCommand']?.toString() ??
+          'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
+    );
+  }
+
+  final int sdkInt;
+  final bool developerOptionsEnabled;
+  final bool usbDebuggingEnabled;
+  final bool wirelessDebuggingEnabled;
+  final bool waitForDebuggerEnabled;
+  final int exposedCount;
+  final bool isBankSafe;
+  final bool hasWriteSecureSettings;
+  final bool stealthActive;
+  final bool hasSnapshot;
+  final bool savedUsbDebugging;
+  final bool savedWirelessDebugging;
+  final bool hotspotActive;
+  final bool canAutoGrant;
+  final String oem;
+  final String adbGrantCommand;
+}
+
+class DeveloperPrivacyActionResult {
+  const DeveloperPrivacyActionResult({
+    required this.ok,
+    this.error = '',
+    this.message = '',
+    this.status,
+  });
+
+  final bool ok;
+  final String error;
+  final String message;
+  final DeveloperPrivacyStatus? status;
 }
 
 class AdbPairNotificationResult {

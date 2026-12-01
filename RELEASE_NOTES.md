@@ -1,4 +1,4 @@
-- Mở rộng tương thích phát Wi-Fi VPN cho mọi hãng máy Android (Samsung, Xiaomi/Redmi/POCO, OPPO/Realme/OnePlus, Vivo/iQOO, Huawei/Honor, Tecno/Infinix/itel, ASUS, Motorola, Pixel)
-- Hiển thị trạng thái khóa đường truyền VPN trực tiếp ngay dưới nút phát để yên tâm chống rò 4G gốc
-- Bổ sung nút mở nhanh cài đặt chạy nền theo từng hãng máy và tối ưu nhận diện đa thiết bị kết nối
-- Nâng cấp quy trình build GitHub Actions nhanh hơn và ổn định hơn
+- Thêm chế độ Ẩn Nhà phát triển và Dùng Bank hoạt động độc lập cả khi không bật VPN
+- Ẩn toàn bộ Tùy chọn nhà phát triển, Gỡ lỗi USB và Gỡ lỗi không dây chỉ với 1 gạt và tự khôi phục cấu hình cũ khi tắt
+- Bổ sung ô Cài đặt nhanh Ẩn Nhà phát triển trên thanh trạng thái để bật tắt 1 chạm từ mọi ứng dụng
+- Tích hợp sẵn công tắc kiểm tra trực tiếp từng mục gỡ lỗi, cấp quyền 1 lần và nút tách nhanh app Ngân hàng, VNeID khỏi VPN

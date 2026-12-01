@@ -100,6 +100,13 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             subtitle: Text(l.tetherHubSubtitle),
             widget: const TetherHubSheet(),
           ),
+          if (system.isAndroid)
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.lock),
+              title: Text(l.bankPrivacyTitle),
+              subtitle: Text(l.bankPrivacySubtitle),
+              widget: const BankPrivacySheet(),
+            ),
           ListItem(
             leading: const GlyphIcon(AppGlyphs.appsList),
             title: Text(l.appTrafficTitle),

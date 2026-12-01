@@ -2380,5 +2380,55 @@
   "oemSamsungGuideDesc": "Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.",
   "oemTranssionGuideTitle": "Tecno / Infinix / itel (HiOS & XOS)",
   "oemTranssionGuideDesc": "Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.",
-  "oemOpenBackgroundSettings": "Open Brand Background & Battery Settings"
+  "oemOpenBackgroundSettings": "Open Brand Background & Battery Settings",
+  "bankPrivacyTitle": "Hide Dev Mode & Banking",
+  "bankPrivacySubtitle": "Hide Developer Options & USB/Wireless debugging in 1 tap (works without VPN)",
+  "bankPrivacyHeroSafeTitle": "Safe to Open Banking Apps",
+  "bankPrivacyHeroSafeDesc": "Developer Options, USB debugging, and Wireless debugging are all hidden. Banking apps and VNeID will not trigger debugging alerts.",
+  "bankPrivacyHeroExposedTitle": "{count} debugging flag(s) still ON",
+  "@bankPrivacyHeroExposedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyHeroExposedDesc": "Some banking apps & e-wallets may block login while Developer Options or Debugging is enabled.",
+  "bankPrivacyChipDev": "Dev Options",
+  "bankPrivacyChipUsb": "USB Debug",
+  "bankPrivacyChipWifi": "Wireless ADB",
+  "bankPrivacyChipHidden": "Hidden",
+  "bankPrivacyChipOn": "ON",
+  "bankPrivacyControlSection": "1-Tap Bank Privacy Shield",
+  "bankPrivacyMasterToggleTitle": "Hide Developer & Debugging Mode",
+  "bankPrivacyMasterToggleDescOff": "Turn ON before opening banking apps — saves your settings so you can restore later",
+  "bankPrivacyMasterToggleDescOn": "All debugging flags are hidden — toggle OFF anytime to restore your developer settings",
+  "bankPrivacyGrantAutoTitle": "Grant 1-Time Permission (Required Once)",
+  "bankPrivacyGrantAutoDescReady": "Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root",
+  "bankPrivacyGrantAutoDescPairFirst": "Requires 1-time Wireless ADB pairing (or Shizuku/Root) — tap to open setup now",
+  "bankPrivacyCopyAdbTitle": "Copy PC ADB Permission Command",
+  "bankPrivacyCopyAdbCopied": "Copied ADB grant command to clipboard",
+  "bankPrivacyHotspotWarnTitle": "VPN Hotspot is currently active",
+  "bankPrivacyHotspotWarnDesc": "Hiding USB Debugging stops Android's background ADB service on Android 11+, which may pause VPN Hotspot until you turn off Hide Dev Mode.",
+  "bankPrivacyFlagsSection": "Live Debugging Flags",
+  "bankPrivacyFlagDevTitle": "Developer Options",
+  "bankPrivacyFlagUsbTitle": "USB Debugging",
+  "bankPrivacyFlagWifiTitle": "Wireless Debugging",
+  "bankPrivacyOpenDevSettings": "Open System Developer Options",
+  "bankPrivacyBankToolsSection": "Banking VPN Bypass & Quick Shortcut",
+  "bankPrivacyBypassBankTitle": "Bypass Banking & VNeID from VPN",
+  "bankPrivacyBypassBankDesc": "Exclude banking apps, e-wallets, and VNeID from VPN IP so they don't reject foreign nodes",
+  "bankPrivacyManageAccessTitle": "Customize App Access Control",
+  "bankPrivacyTileTipTitle": "Quick Settings Tile: \"Hide Dev Mode\"",
+  "bankPrivacyTileTipDesc": "Pull down Quick Settings -> Edit -> drag \"Hide Dev Mode\" tile to toggle stealth in 1 tap from any app",
+  "bankPrivacyHotspotShortcutTitle": "Hide Dev Mode for Banking Apps",
+  "bankPrivacyHotspotShortcutDescSafe": "Developer & debugging flags are hidden — safe for banking",
+  "bankPrivacyHotspotShortcutDescExposed": "{count} debugging flag(s) ON — tap to hide before opening banking apps",
+  "@bankPrivacyHotspotShortcutDescExposed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -1,0 +1,434 @@
+package com.follow.clash
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
+import com.follow.clash.tether.AdbTetherLauncher
+import com.follow.clash.tether.RootTetherLauncher
+import com.follow.clash.tether.ShizukuTetherManager
+
+object DeveloperPrivacyManager {
+    private const val PREFS_NAME = "flclash_dev_privacy"
+    private const val KEY_STEALTH_ACTIVE = "stealth_active"
+    private const val KEY_SNAPSHOT_SAVED = "snapshot_saved"
+    private const val KEY_SAVED_DEV = "saved_dev"
+    private const val KEY_SAVED_USB = "saved_usb"
+    private const val KEY_SAVED_WIFI = "saved_wifi"
+
+    internal const val SETTING_DEV_OPTIONS = "development_settings_enabled"
+    internal const val SETTING_ADB_USB = "adb_enabled"
+    internal const val SETTING_ADB_WIFI = "adb_wifi_enabled"
+    internal const val SETTING_WAIT_DEBUGGER = "wait_for_debugger"
+
+    const val FLAG_DEVELOPER_OPTIONS = "developer_options"
+    const val FLAG_USB_DEBUGGING = "usb_debugging"
+    const val FLAG_WIRELESS_DEBUGGING = "wireless_debugging"
+
+    internal fun computeExposedCount(
+        dev: Boolean,
+        usb: Boolean,
+        wifi: Boolean,
+        waitForDebugger: Boolean = false,
+    ): Int {
+        var count = 0
+        if (dev) count++
+        if (usb) count++
+        if (wifi) count++
+        if (waitForDebugger) count++
+        return count
+    }
+
+    internal fun computeWritePlan(
+        enableStealth: Boolean,
+        savedDev: Boolean,
+        savedUsb: Boolean,
+        savedWifi: Boolean,
+        hasSnapshot: Boolean,
+        apiLevel: Int,
+        wifiConnected: Boolean,
+    ): List<Pair<String, Int>> {
+        if (enableStealth) {
+            return buildList {
+                if (apiLevel >= Build.VERSION_CODES.R) {
+                    add(SETTING_ADB_WIFI to 0)
+                }
+                add(SETTING_ADB_USB to 0)
+                add(SETTING_DEV_OPTIONS to 0)
+            }
+        }
+        val restoreUsb = if (hasSnapshot) savedUsb else true
+        val restoreWifi = if (hasSnapshot) savedWifi else false
+        val restoreDev = !hasSnapshot || savedDev || restoreUsb || restoreWifi
+        return buildList {
+            if (restoreDev) {
+                add(SETTING_DEV_OPTIONS to 1)
+            }
+            if (restoreUsb) {
+                add(SETTING_ADB_USB to 1)
+            }
+            if (restoreWifi && apiLevel >= Build.VERSION_CODES.R && wifiConnected) {
+                add(SETTING_ADB_WIFI to 1)
+            }
+        }
+    }
+
+    internal fun computeSingleFlagPlan(
+        flag: String,
+        enabled: Boolean,
+        apiLevel: Int,
+    ): List<Pair<String, Int>> {
+        return when (flag) {
+            FLAG_DEVELOPER_OPTIONS -> {
+                if (!enabled) {
+                    buildList {
+                        if (apiLevel >= Build.VERSION_CODES.R) {
+                            add(SETTING_ADB_WIFI to 0)
+                        }
+                        add(SETTING_ADB_USB to 0)
+                        add(SETTING_DEV_OPTIONS to 0)
+                    }
+                } else {
+                    listOf(SETTING_DEV_OPTIONS to 1)
+                }
+            }
+            FLAG_USB_DEBUGGING -> {
+                if (enabled) {
+                    listOf(SETTING_DEV_OPTIONS to 1, SETTING_ADB_USB to 1)
+                } else {
+                    listOf(SETTING_ADB_USB to 0)
+                }
+            }
+            FLAG_WIRELESS_DEBUGGING -> {
+                if (apiLevel < Build.VERSION_CODES.R) {
+                    emptyList()
+                } else if (enabled) {
+                    listOf(SETTING_DEV_OPTIONS to 1, SETTING_ADB_WIFI to 1)
+                } else {
+                    listOf(SETTING_ADB_WIFI to 0)
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    fun hasWriteSecureSettings(context: Context): Boolean {
+        val app = context.applicationContext
+        return runCatching {
+            ContextCompat.checkSelfPermission(
+                app,
+                Manifest.permission.WRITE_SECURE_SETTINGS,
+            ) == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+    }
+
+    fun readGlobalBool(context: Context, key: String): Boolean {
+        val app = context.applicationContext
+        return runCatching {
+            Settings.Global.getInt(app.contentResolver, key, 0) == 1
+        }.getOrDefault(false)
+    }
+
+    fun isStealthHidden(context: Context): Boolean {
+        val app = context.applicationContext
+        val p = prefs(app)
+        if (!p.getBoolean(KEY_STEALTH_ACTIVE, false)) return false
+        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        return !dev && !usb && !wifi
+    }
+
+    fun getStatusMap(context: Context): Map<String, Any?> {
+        val app = context.applicationContext
+        val p = prefs(app)
+        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        val waitDbg = readGlobalBool(app, SETTING_WAIT_DEBUGGER)
+        val exposedCount = computeExposedCount(dev, usb, wifi, waitDbg)
+        val isBankSafe = exposedCount == 0
+        if (p.getBoolean(KEY_STEALTH_ACTIVE, false) && !isBankSafe) {
+            p.edit().putBoolean(KEY_STEALTH_ACTIVE, false).apply()
+        }
+        val canAutoGrant = ShizukuTetherManager.isShizukuUsable() ||
+            RootTetherLauncher.hasSuBinary() ||
+            AdbPairClient.isPaired(app) ||
+            AdbTetherLauncher.isDaemonReachable(app) ||
+            ShizukuTetherManager.currentLiveHelper() != null
+
+        return mapOf(
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "developerOptionsEnabled" to dev,
+            "usbDebuggingEnabled" to usb,
+            "wirelessDebuggingEnabled" to wifi,
+            "waitForDebuggerEnabled" to waitDbg,
+            "exposedCount" to exposedCount,
+            "isBankSafe" to isBankSafe,
+            "hasWriteSecureSettings" to hasWriteSecureSettings(app),
+            "stealthActive" to (isBankSafe && p.getBoolean(KEY_STEALTH_ACTIVE, false)),
+            "hasSnapshot" to p.getBoolean(KEY_SNAPSHOT_SAVED, false),
+            "savedUsbDebugging" to p.getBoolean(KEY_SAVED_USB, true),
+            "savedWirelessDebugging" to p.getBoolean(KEY_SAVED_WIFI, false),
+            "hotspotActive" to ShizukuTetherManager.isActive(),
+            "canAutoGrant" to canAutoGrant,
+            "oem" to OemCompatHelper.detectOem(),
+            "adbGrantCommand" to "adb shell pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS",
+        )
+    }
+
+    fun grantPermission(context: Context): Map<String, Any?> {
+        val app = context.applicationContext
+        if (hasWriteSecureSettings(app)) {
+            BankModeTileService.requestSync(app)
+            return mapOf(
+                "ok" to true,
+                "message" to app.localizedString(
+                    CommonR.string.bank_mode_grant_ok,
+                    "One-time permission granted! You can now toggle Hide Developer Mode anytime.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val granted = ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app)
+        if (granted) {
+            BankModeTileService.requestSync(app)
+            return mapOf(
+                "ok" to true,
+                "message" to app.localizedString(
+                    CommonR.string.bank_mode_grant_ok,
+                    "One-time permission granted! You can now toggle Hide Developer Mode anytime.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        return mapOf(
+            "ok" to false,
+            "error" to app.localizedString(
+                CommonR.string.bank_mode_err_no_perm,
+                "One-time WRITE_SECURE_SETTINGS permission is required to toggle Developer Options automatically.",
+            ),
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun setBankStealthMode(context: Context, hide: Boolean): Map<String, Any?> {
+        val app = context.applicationContext
+        val p = prefs(app)
+        val curDev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val curUsb = readGlobalBool(app, SETTING_ADB_USB)
+        val curWifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        if (hide && (curDev || curUsb || curWifi || !p.getBoolean(KEY_SNAPSHOT_SAVED, false))) {
+            p.edit()
+                .putBoolean(KEY_SNAPSHOT_SAVED, true)
+                .putBoolean(KEY_SAVED_DEV, curDev || curUsb || curWifi)
+                .putBoolean(KEY_SAVED_USB, curUsb)
+                .putBoolean(KEY_SAVED_WIFI, curWifi)
+                .apply()
+        }
+
+        val plan = computeWritePlan(
+            enableStealth = hide,
+            savedDev = p.getBoolean(KEY_SAVED_DEV, true),
+            savedUsb = p.getBoolean(KEY_SAVED_USB, true),
+            savedWifi = p.getBoolean(KEY_SAVED_WIFI, false),
+            hasSnapshot = p.getBoolean(KEY_SNAPSHOT_SAVED, false),
+            apiLevel = Build.VERSION.SDK_INT,
+            wifiConnected = hasWifiTransport(app),
+        )
+        val applyResult = executePlan(app, plan, clearWaitDebugger = hide)
+        if (!applyResult.first) {
+            return mapOf(
+                "ok" to false,
+                "error" to applyResult.second,
+                "status" to getStatusMap(app),
+            )
+        }
+
+        val verified = if (hide) {
+            !readGlobalBool(app, SETTING_DEV_OPTIONS) &&
+                !readGlobalBool(app, SETTING_ADB_USB) &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !readGlobalBool(app, SETTING_ADB_WIFI))
+        } else {
+            readGlobalBool(app, SETTING_DEV_OPTIONS)
+        }
+        if (!verified) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_oem_blocked,
+                    "Your ROM blocked automatic change of Developer settings. Tap Open Developer Options to toggle manually.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+
+        p.edit().putBoolean(KEY_STEALTH_ACTIVE, hide).apply()
+        BankModeTileService.requestSync(app)
+        val msg = if (hide) {
+            app.localizedString(
+                CommonR.string.bank_mode_toast_hidden,
+                "Developer & debugging hidden — safe for banking",
+            )
+        } else {
+            app.localizedString(
+                CommonR.string.bank_mode_toast_restored,
+                "Developer Options restored",
+            )
+        }
+        return mapOf(
+            "ok" to true,
+            "message" to msg,
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun setSingleFlag(context: Context, flag: String, enabled: Boolean): Map<String, Any?> {
+        val app = context.applicationContext
+        val plan = computeSingleFlagPlan(flag, enabled, Build.VERSION.SDK_INT)
+        if (plan.isEmpty()) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_oem_blocked,
+                    "Cannot change this setting on this Android version.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val applyResult = executePlan(app, plan, clearWaitDebugger = (flag == FLAG_DEVELOPER_OPTIONS && !enabled))
+        if (!applyResult.first) {
+            return mapOf(
+                "ok" to false,
+                "error" to applyResult.second,
+                "status" to getStatusMap(app),
+            )
+        }
+        val targetKey = when (flag) {
+            FLAG_DEVELOPER_OPTIONS -> SETTING_DEV_OPTIONS
+            FLAG_USB_DEBUGGING -> SETTING_ADB_USB
+            FLAG_WIRELESS_DEBUGGING -> SETTING_ADB_WIFI
+            else -> SETTING_DEV_OPTIONS
+        }
+        val readback = readGlobalBool(app, targetKey)
+        if (readback != enabled) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_oem_blocked,
+                    "Your ROM blocked automatic change of this setting.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        prefs(app).edit().putBoolean(KEY_STEALTH_ACTIVE, !dev && !usb && !wifi).apply()
+        BankModeTileService.requestSync(app)
+        return mapOf(
+            "ok" to true,
+            "message" to "",
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun toggleBankStealth(context: Context): Map<String, Any?> {
+        val app = context.applicationContext
+        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        val currentlyBankSafe = !dev && !usb && !wifi
+        return setBankStealthMode(app, hide = !currentlyBankSafe)
+    }
+
+    private fun executePlan(
+        app: Context,
+        plan: List<Pair<String, Int>>,
+        clearWaitDebugger: Boolean,
+    ): Pair<Boolean, String> {
+        val canWriteDirect = hasWriteSecureSettings(app)
+        var directOk = false
+        if (canWriteDirect) {
+            directOk = runCatching {
+                val cr = app.contentResolver
+                if (clearWaitDebugger) {
+                    runCatching { Settings.Global.putInt(cr, SETTING_WAIT_DEBUGGER, 0) }
+                }
+                var allGood = true
+                for ((key, value) in plan) {
+                    if (!Settings.Global.putInt(cr, key, value)) {
+                        allGood = false
+                    }
+                }
+                allGood
+            }.getOrDefault(false)
+        }
+
+        val matchesDirect = if (directOk) {
+            plan.all { (key, value) -> readGlobalBool(app, key) == (value != 0) }
+        } else {
+            false
+        }
+        if (matchesDirect) return true to ""
+
+        val helper = ShizukuTetherManager.currentLiveHelper()
+        if (helper != null) {
+            val devArg = plan.firstOrNull { it.first == SETTING_DEV_OPTIONS }?.second ?: -1
+            val usbArg = plan.firstOrNull { it.first == SETTING_ADB_USB }?.second ?: -1
+            val wifiArg = plan.firstOrNull { it.first == SETTING_ADB_WIFI }?.second ?: -1
+            val helperOk = runCatching {
+                helper.applyDeveloperSettings(devArg, usbArg, wifiArg)
+            }.getOrDefault(false)
+            if (helperOk) return true to ""
+        }
+
+        if (!canWriteDirect) {
+            return false to app.localizedString(
+                CommonR.string.bank_mode_err_no_perm,
+                "One-time WRITE_SECURE_SETTINGS permission is required to toggle Developer Options automatically.",
+            )
+        }
+        return false to app.localizedString(
+            CommonR.string.bank_mode_err_oem_blocked,
+            "Your ROM blocked automatic change of Developer settings.",
+        )
+    }
+
+    private fun hasWifiTransport(context: Context): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val active = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(active) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}

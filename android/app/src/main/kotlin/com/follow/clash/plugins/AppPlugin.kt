@@ -38,6 +38,7 @@ import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.follow.clash.AutoVpnController
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
 import com.follow.clash.R
 import com.follow.clash.RootHotspotManager
@@ -685,6 +686,33 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "getOemCompatStatus" -> {
                 result.success(OemCompatHelper.getDeviceCompatStatus(GlobalState.application))
+            }
+
+            "getDeveloperPrivacyStatus" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.getStatusMap(GlobalState.application)
+                }
+            }
+
+            "setBankStealthMode" -> reply(result) {
+                val hide = call.argument<Boolean>("hide") ?: true
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.setBankStealthMode(GlobalState.application, hide)
+                }
+            }
+
+            "setDeveloperPrivacyFlag" -> reply(result) {
+                val flag = call.argument<String>("flag").orEmpty()
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.setSingleFlag(GlobalState.application, flag, enabled)
+                }
+            }
+
+            "grantDeveloperPrivacyPermission" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.grantPermission(GlobalState.application)
+                }
             }
 
             "probeCarrierPlans" -> reply(result) {

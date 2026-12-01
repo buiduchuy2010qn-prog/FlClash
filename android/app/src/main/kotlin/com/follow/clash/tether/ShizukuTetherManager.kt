@@ -1,5 +1,6 @@
 package com.follow.clash.tether
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -17,6 +18,8 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
 import com.follow.clash.RootHotspotManager
 import com.follow.clash.RunState
@@ -379,7 +382,11 @@ object ShizukuTetherManager {
         val (privilegeMode, state) = resolvePrivilegeAndState(context, daemonAliveOverride = daemonAlive)
         val installed = isShizukuInstalled(context)
         val rootAvail = RootTetherLauncher.hasSuBinary()
-        if (!isRunning && AdbPairClient.isPaired(context) && AdbHelperRegistry.live() == null) {
+        if (!isRunning &&
+            AdbPairClient.isPaired(context) &&
+            AdbHelperRegistry.live() == null &&
+            !DeveloperPrivacyManager.isStealthHidden(context)
+        ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }
         if (isRunning &&
@@ -1726,6 +1733,64 @@ object ShizukuTetherManager {
         val iface = extractStringField(raw, "observed")
             .ifEmpty { extractStringField(raw, "expected") }
         return state to iface
+    }
+
+    internal fun currentLiveHelper(): ITetherService? {
+        service?.let { existing ->
+            if (isServiceHealthy(existing)) return existing
+        }
+        return AdbHelperRegistry.live()?.takeIf { isServiceHealthy(it) }
+    }
+
+    fun grantSecureSettingsViaPrivilegedBackend(context: Context): Boolean {
+        val app = context.applicationContext
+        val pkg = app.packageName
+        if (ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return true
+        }
+        val safePkg = Regex("^[a-zA-Z0-9._]+$")
+        if (!safePkg.matches(pkg)) return false
+
+        currentLiveHelper()?.let { live ->
+            runCatching { live.grantWriteSecureSettings(pkg) }
+            if (ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return true
+            }
+        }
+
+        if (RootTetherLauncher.canUseRoot()) {
+            runCatching {
+                val proc = ProcessBuilder(
+                    "su",
+                    "-c",
+                    "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS",
+                ).redirectErrorStream(true).start()
+                if (!proc.waitFor(4000L, TimeUnit.MILLISECONDS)) {
+                    proc.destroyForcibly()
+                }
+            }
+            if (ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return true
+            }
+        }
+
+        val canBind = isShizukuUsable() ||
+            AdbPairClient.isPaired(app) ||
+            AdbTetherLauncher.isDaemonReachable(app) ||
+            RootTetherLauncher.hasSuBinary()
+        if (canBind) {
+            runCatching {
+                bindHelperService(app)?.grantWriteSecureSettings(pkg)
+            }
+        }
+        return ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     internal fun buildTetherTunOptions(allowQuic: Boolean): String =

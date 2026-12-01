@@ -6,6 +6,7 @@ import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/leak_check_sheet.dart';
 import 'package:fl_clash/features/smart_hub/app_traffic_sheet.dart';
+import 'package:fl_clash/features/smart_hub/bank_privacy_sheet.dart';
 import 'package:fl_clash/features/smart_hub/carrier_plan_sheet.dart';
 import 'package:fl_clash/features/smart_hub/daily_traffic_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_account_sheet.dart';
@@ -57,6 +58,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
   bool _generatingWarp = false;
   bool _batteryUnrestricted = true;
   ShizukuTetherStatus? _tetherStatus;
+  DeveloperPrivacyStatus? _bankPrivacyStatus;
   StreamSubscription<bool>? _batterySub;
 
   @override
@@ -66,6 +68,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     if (system.isAndroid) {
       unawaited(_loadBatteryState());
       unawaited(_loadTetherState());
+      unawaited(_loadBankPrivacyState());
       _batterySub = batteryOptimization?.onChanged.listen((unrestricted) {
         if (mounted) {
           setState(() => _batteryUnrestricted = unrestricted);
@@ -90,6 +93,12 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     final status = await app?.getShizukuTetherStatus();
     if (!mounted || status == null) return;
     setState(() => _tetherStatus = status);
+  }
+
+  Future<void> _loadBankPrivacyState() async {
+    final status = await app?.getDeveloperPrivacyStatus();
+    if (!mounted || status == null) return;
+    setState(() => _bankPrivacyStatus = status);
   }
 
   Future<void> _refreshFootprint({bool manual = false}) async {
@@ -707,9 +716,43 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                   await showTetherHubSheet(context);
                   if (system.isAndroid && mounted) {
                     unawaited(_loadTetherState());
+                    unawaited(_loadBankPrivacyState());
                   }
                 }()),
               ),
+              if (system.isAndroid)
+                ListItem(
+                  leading: GlyphIcon(
+                    _bankPrivacyStatus?.isBankSafe == true
+                        ? AppGlyphs.verified
+                        : AppGlyphs.lock,
+                    color: _bankPrivacyStatus == null
+                        ? null
+                        : (_bankPrivacyStatus!.isBankSafe
+                              ? colors.success
+                              : colors.warning),
+                  ),
+                  title: Text(l.bankPrivacyTitle),
+                  subtitle: Text(
+                    _bankPrivacyStatus == null
+                        ? l.bankPrivacySubtitle
+                        : (_bankPrivacyStatus!.isBankSafe
+                              ? l.bankPrivacyHeroSafeTitle
+                              : l.bankPrivacyHotspotShortcutDescExposed(
+                                  _bankPrivacyStatus!.exposedCount,
+                                )),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: () => unawaited(() async {
+                    await showBankPrivacySheet(context);
+                    if (system.isAndroid && mounted) {
+                      unawaited(_loadBankPrivacyState());
+                      unawaited(_loadTetherState());
+                    }
+                  }()),
+                ),
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.dataUsage),
                 title: Text(l.appTrafficTitle),

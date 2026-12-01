@@ -97,4 +97,14 @@
     <string name="widget_hotspot_on">Phát · %1$d</string>
     <string name="hotspot_tile_subtitle_active">Đang phát · %1$d máy</string>
     <string name="hotspot_tile_subtitle_ready">Sẵn sàng</string>
+    <string name="bank_mode_tile_label">Ẩn Nhà phát triển</string>
+    <string name="bank_mode_tile_safe">Đã ẩn · An toàn Bank</string>
+    <string name="bank_mode_tile_exposed">Đang bật · %1$d mục</string>
+    <string name="bank_mode_tile_setup">Cấp quyền 1 lần</string>
+    <string name="bank_mode_toast_hidden">Đã ẩn Nhà phát triển &amp; Gỡ lỗi — An toàn mở Bank</string>
+    <string name="bank_mode_toast_restored">Đã khôi phục Tùy chọn nhà phát triển</string>
+    <string name="bank_mode_toast_need_perm">Mở FlClash → Ẩn Nhà phát triển để cấp quyền 1 lần</string>
+    <string name="bank_mode_err_no_perm">Cần cấp quyền 1 lần (WRITE_SECURE_SETTINGS) để tự động bật/tắt Tùy chọn nhà phát triển.</string>
+    <string name="bank_mode_err_oem_blocked">Hệ điều hành hãng chặn thay đổi tự động mục Nhà phát triển. Hãy bấm "Mở Tùy chọn nhà phát triển" để tắt thủ công.</string>
+    <string name="bank_mode_grant_ok">Đã cấp quyền thành công! Giờ bạn có thể bật/tắt Ẩn Nhà phát triển mọi lúc, kể cả không bật VPN hay ADB.</string>
 </resources>

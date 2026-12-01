@@ -273,6 +273,86 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
+    override fun grantWriteSecureSettings(packageName: String?): Boolean {
+        val uid = Process.myUid()
+        if (uid != 2000 && uid != 0) return false
+        val pkg = packageName?.trim().orEmpty()
+        if (pkg.isEmpty() || !SAFE_PACKAGE_REGEX.matches(pkg)) return false
+        return runCatching {
+            val proc = ProcessBuilder(
+                "sh",
+                "-c",
+                "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1",
+            ).redirectErrorStream(true).start()
+            val finished = proc.waitFor(4000L, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                false
+            } else {
+                proc.exitValue() == 0
+            }
+        }.getOrDefault(false)
+    }
+
+    override fun applyDeveloperSettings(
+        devEnabled: Int,
+        adbEnabled: Int,
+        adbWifiEnabled: Int,
+    ): Boolean {
+        val uid = Process.myUid()
+        if (uid != 2000 && uid != 0) return false
+        val writes = mutableListOf<Pair<String, Int>>()
+        if (devEnabled == 0) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && adbWifiEnabled >= 0) {
+                writes.add("adb_wifi_enabled" to if (adbWifiEnabled == 0) 0 else 1)
+            }
+            if (adbEnabled >= 0) {
+                writes.add("adb_enabled" to if (adbEnabled == 0) 0 else 1)
+            }
+            writes.add("development_settings_enabled" to 0)
+        } else {
+            if (devEnabled > 0) {
+                writes.add("development_settings_enabled" to 1)
+            }
+            if (adbEnabled >= 0) {
+                writes.add("adb_enabled" to if (adbEnabled == 0) 0 else 1)
+            }
+            if (adbWifiEnabled >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                writes.add("adb_wifi_enabled" to if (adbWifiEnabled == 0) 0 else 1)
+            }
+        }
+        if (writes.isEmpty()) return false
+        val cr = runCatching { resolveShellContext().contentResolver }.getOrNull()
+        var anyWritten = false
+        for ((key, value) in writes) {
+            val wroteDirect = cr != null && runCatching {
+                Settings.Global.putInt(cr, key, value)
+            }.getOrDefault(false)
+            if (wroteDirect) {
+                anyWritten = true
+            } else {
+                val wroteShell = runCatching {
+                    val proc = ProcessBuilder(
+                        "sh",
+                        "-c",
+                        "settings put global $key $value >/dev/null 2>&1",
+                    ).redirectErrorStream(true).start()
+                    val finished = proc.waitFor(2500L, TimeUnit.MILLISECONDS)
+                    if (!finished) {
+                        proc.destroyForcibly()
+                        false
+                    } else {
+                        proc.exitValue() == 0
+                    }
+                }.getOrDefault(false)
+                if (wroteShell) {
+                    anyWritten = true
+                }
+            }
+        }
+        return anyWritten
+    }
+
     override fun getLastError(): String {
         synchronized(lock) {
             return lastErrorMessage
@@ -706,6 +786,7 @@ class TetherUserService() : ITetherService.Stub() {
             commands.add("cmd appops set $pkg START_FOREGROUND allow >/dev/null 2>&1")
             commands.add("cmd appops set $pkg WAKE_LOCK allow >/dev/null 2>&1")
             commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
+            commands.add("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1")
         }
         if (commands.isEmpty()) return
         val script = commands.joinToString("; ")
@@ -1900,7 +1981,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 12
+        const val CONTRACT_VERSION = 13
         const val SHELL_PACKAGE = "com.android.shell"
         private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }

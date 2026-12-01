@@ -1,4 +1,5 @@
 export 'app_traffic_sheet.dart';
+export 'bank_privacy_sheet.dart';
 export 'daily_traffic_sheet.dart';
 export 'hotspot_client_sheet.dart';
 export 'hotspot_qr_sheet.dart';

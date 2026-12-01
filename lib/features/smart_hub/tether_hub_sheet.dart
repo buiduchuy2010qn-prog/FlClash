@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/features/smart_hub/bank_privacy_sheet.dart';
 import 'package:fl_clash/features/smart_hub/hotspot_client_sheet.dart';
 import 'package:fl_clash/features/smart_hub/hotspot_qr_sheet.dart';
 import 'package:fl_clash/models/models.dart';
@@ -37,6 +38,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   late ShizukuTetherStatus _status = system.isAndroid
       ? (_cachedAndroidStatus ?? const ShizukuTetherStatus.unsupported())
       : const ShizukuTetherStatus.unsupported();
+  DeveloperPrivacyStatus? _bankPrivacy;
   WindowsHotspotStatus _winHotspot = const WindowsHotspotStatus.unsupported();
   late bool _loading = system.isAndroid && _cachedAndroidStatus == null;
   bool _refreshing = false;
@@ -147,10 +149,16 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     if (!system.isAndroid || app == null || _refreshing) return;
     _refreshing = true;
     try {
-      final next = await app!.getShizukuTetherStatus();
+      final results = await Future.wait<Object?>([
+        app!.getShizukuTetherStatus(),
+        app!.getDeveloperPrivacyStatus(),
+      ]);
       if (!mounted) return;
+      final next = results[0] as ShizukuTetherStatus;
+      final devPrivacy = results[1] as DeveloperPrivacyStatus;
       setState(() {
         _applyAndroidStatus(next);
+        _bankPrivacy = devPrivacy;
       });
     } finally {
       _refreshing = false;
@@ -669,18 +677,47 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     title: Text(l.hotspotAutoTitle),
                     subtitle: Text(l.hotspotAutoDesc),
                     trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: () => unawaited(
-                      showHotspotAutomationSheet(
-                        context,
-                        initialConfig: _status.automationConfig,
-                        onStatusUpdated: (next) {
-                          if (mounted) {
-                            setState(() => _applyAndroidStatus(next));
-                          }
-                        },
+                      onTap: () => unawaited(
+                        showHotspotAutomationSheet(
+                          context,
+                          initialConfig: _status.automationConfig,
+                          onStatusUpdated: (next) {
+                            if (mounted) {
+                              setState(() => _applyAndroidStatus(next));
+                            }
+                          },
+                        ),
                       ),
                     ),
-                  ),
+                    ListItem(
+                      leading: GlyphIcon(
+                        _bankPrivacy?.isBankSafe == true
+                            ? AppGlyphs.verified
+                            : AppGlyphs.lock,
+                        color: _bankPrivacy == null
+                            ? null
+                            : (_bankPrivacy!.isBankSafe
+                                  ? colors.success
+                                  : colors.warning),
+                      ),
+                      title: Text(l.bankPrivacyHotspotShortcutTitle),
+                      subtitle: Text(
+                        _bankPrivacy == null
+                            ? l.bankPrivacySubtitle
+                            : (_bankPrivacy!.isBankSafe
+                                  ? l.bankPrivacyHotspotShortcutDescSafe
+                                  : l.bankPrivacyHotspotShortcutDescExposed(
+                                      _bankPrivacy!.exposedCount,
+                                    )),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(() async {
+                        await showBankPrivacySheet(context);
+                        if (mounted) unawaited(_refreshStatus());
+                      }()),
+                    ),
                 ],
               ),
               if (_status.active) ...[
