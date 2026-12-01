@@ -76,4 +76,55 @@ class AutoVpnControllerTest {
             ),
         )
     }
+
+    @Test
+    fun trustedWifiSsidsControlAutoStopAndPublicWifiProtection() {
+        assertTrue(isSsidTrusted("\"Home_5G\"", setOf("home_5g", "Office")))
+        assertFalse(isSsidTrusted("<unknown ssid>", setOf("home_5g")))
+
+        assertEquals(
+            AutoVpnAction.STOP,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "home_5g",
+                onUntrustedWifi = true,
+            ),
+        )
+
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = false,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "Highlands_Free",
+                onUntrustedWifi = true,
+            ),
+        )
+
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "<unknown ssid>",
+                onUntrustedWifi = true,
+            ),
+        )
+    }
 }

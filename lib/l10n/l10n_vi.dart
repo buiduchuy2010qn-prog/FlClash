@@ -5772,4 +5772,290 @@ class AppLocalizationsVi extends AppLocalizations {
   String tetherClientSessionsCount(int count) {
     return '$count lượt';
   }
+
+  @override
+  String get adBlockShieldTitle => 'Chặn quảng cáo & theo dõi 1 chạm';
+
+  @override
+  String get adBlockShieldDesc =>
+      'Chặn tên miền quảng cáo/tracking cho cả máy và điểm phát Wi-Fi mà không làm lỗi Zalo, YouTube hay app ngân hàng';
+
+  @override
+  String get adBlockShieldAppliedTip =>
+      'Đã bật & áp dụng lá chắn chặn quảng cáo';
+
+  @override
+  String get adBlockShieldDisabledTip => 'Đã tắt lá chắn chặn quảng cáo';
+
+  @override
+  String get speedtestTitle => 'Đo tốc độ tải thực (Speedtest)';
+
+  @override
+  String get speedtestSubtitle =>
+      'Tải thử 1 MB qua 5 node ping thấp nhất để đo Mbps thật và chuyển 1 chạm';
+
+  @override
+  String get speedtestRun => 'Đo Top 5 Node';
+
+  @override
+  String speedtestRunning(int current, int total) {
+    return 'Đang đo node $current/$total...';
+  }
+
+  @override
+  String get speedtestVpnRequired => 'Hãy bật VPN trước khi đo tốc độ tải thực';
+
+  @override
+  String get speedtestNoNodes => 'Không có node phù hợp trong nhóm hiện tại';
+
+  @override
+  String speedtestBestBanner(String node, String mbps) {
+    return 'Nhanh nhất: $node ($mbps Mbps)';
+  }
+
+  @override
+  String get speedtestSwitchAction => 'Dùng';
+
+  @override
+  String speedtestSwitchedTip(String node, String mbps) {
+    return 'Đã chuyển sang $node ($mbps Mbps)';
+  }
+
+  @override
+  String get speedtestQuarantinedTag => 'Đang cách ly';
+
+  @override
+  String get speedtestFailedLabel => 'Lỗi đo';
+
+  @override
+  String get speedtestCurrentBadge => 'Đang dùng';
+
+  @override
+  String get hotspotQrTitle => 'Mã QR & Cấu hình Wi-Fi phát';
+
+  @override
+  String get hotspotQrDesc =>
+      'Quét mã QR để máy khác bắt Wi-Fi nhanh hoặc đổi tên Wi-Fi / mật khẩu phát';
+
+  @override
+  String get hotspotQrScanHint =>
+      'Dùng camera máy khác quét để kết nối vào điểm phát VPN';
+
+  @override
+  String get hotspotCopyPassword => 'Chép mật khẩu';
+
+  @override
+  String get hotspotPasswordCopied => 'Đã sao chép mật khẩu điểm phát';
+
+  @override
+  String get hotspotSsidLabel => 'Tên Wi-Fi phát (SSID)';
+
+  @override
+  String get hotspotPasswordLabel =>
+      'Mật khẩu (ít nhất 8 ký tự, bỏ trống = mở)';
+
+  @override
+  String get hotspotHiddenSsidToggle => 'Ẩn tên Wi-Fi (Hidden SSID)';
+
+  @override
+  String get hotspotSaveWifiConfig => 'Lưu cấu hình Wi-Fi';
+
+  @override
+  String get hotspotWifiSavedTip => 'Đã lưu tên & mật khẩu điểm phát Wi-Fi';
+
+  @override
+  String get hotspotSsidEmptyError => 'Tên Wi-Fi không được để trống';
+
+  @override
+  String get hotspotPasswordMinLenError =>
+      'Mật khẩu phải bỏ trống hoặc dài 8–63 ký tự';
+
+  @override
+  String get hotspotSoftApUnsupported =>
+      'ROM hoặc trạng thái quyền hiện tại chưa hỗ trợ đọc/sửa SoftAP';
+
+  @override
+  String get hotspotAutoTitle => 'Tự động hóa Hotspot & Giới hạn khách';
+
+  @override
+  String get hotspotAutoDesc =>
+      'Báo máy lạ kèm nút Chặn, giới hạn khách mặc định, cảnh báo 80%, giữ pin & hẹn giờ tắt';
+
+  @override
+  String get hotspotAutoNotifyNewClient => 'Cảnh báo khi có máy mới kết nối';
+
+  @override
+  String get hotspotAutoNotifyNewClientDesc =>
+      'Hiện thông báo tức thì kèm nút Chặn ngay cho thiết bị mới';
+
+  @override
+  String get hotspotAutoWarn80 => 'Cảnh báo trước khi chạm mức 80%';
+
+  @override
+  String get hotspotAutoWarn80Desc =>
+      'Thông báo sớm trước khi tự ngắt kết nối máy đạt giới hạn ngày';
+
+  @override
+  String get hotspotAutoGuestTimeLabel => 'Thời gian tối đa cho khách lạ';
+
+  @override
+  String get hotspotAutoGuestDataLabel => 'Dung lượng tối đa cho khách lạ';
+
+  @override
+  String get hotspotAutoBatteryGuardLabel => 'Tự tắt phát nếu pin dưới mức';
+
+  @override
+  String get hotspotAutoSleepTimerLabel => 'Hẹn giờ tự tắt điểm phát';
+
+  @override
+  String get hotspotAutoIdleStopLabel =>
+      'Tự tắt khi không có thiết bị (nhàn rỗi)';
+
+  @override
+  String get hotspotAutoOff => 'Tắt';
+
+  @override
+  String hotspotAutoBatteryOption(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String hotspotAutoMbOption(int mb) {
+    return '$mb MB';
+  }
+
+  @override
+  String hotspotAutoMinOption(int minutes) {
+    return '${minutes}p';
+  }
+
+  @override
+  String hotspotAutoSleepActiveUntil(String time) {
+    return 'Đang hẹn tắt lúc $time';
+  }
+
+  @override
+  String get hotspotAutoSavedTip => 'Đã lưu cấu hình tự động hóa Hotspot';
+
+  @override
+  String get adbDiagTitle => 'Chẩn đoán ADB & Shizuku 1 chạm';
+
+  @override
+  String get adbDiagDesc =>
+      'Kiểm tra nhanh ghép nối Gỡ lỗi không dây, TCP 5555, contract & quyền Shizuku';
+
+  @override
+  String get adbDiagRun => 'Chạy chẩn đoán lại';
+
+  @override
+  String get adbDiagSdkRow => 'Phiên bản Android SDK';
+
+  @override
+  String get adbDiagWifiRow => 'Kết nối Wi-Fi Internet';
+
+  @override
+  String get adbDiagPairedRow => 'Đã ghép nối Gỡ lỗi không dây';
+
+  @override
+  String get adbDiagDaemonRow => 'Tiến trình nền Hotspot';
+
+  @override
+  String get adbDiagContractRow => 'Phiên bản giao thức helper';
+
+  @override
+  String get adbDiagTcpRow => 'Cổng nội bộ TCP 5555';
+
+  @override
+  String get adbDiagWirelessPortRow => 'Cổng mDNS Gỡ lỗi không dây';
+
+  @override
+  String get adbDiagShizukuRow => 'Dịch vụ & quyền Shizuku';
+
+  @override
+  String get adbDiagRootRow => 'Quyền Root (su)';
+
+  @override
+  String get adbDiagRecReadyOffline =>
+      'Sẵn sàng — cổng nền/TCP 5555 đang hoạt động, có thể tắt Wi-Fi phát 4G ngay.';
+
+  @override
+  String get adbDiagRecReadyWifi =>
+      'Đã sẵn sàng trên Wi-Fi — có thể bật phát Wi-Fi VPN ngay.';
+
+  @override
+  String get adbDiagRecReadyShizuku => 'Shizuku đã cấp quyền và sẵn sàng.';
+
+  @override
+  String get adbDiagRecReadyRoot => 'Có quyền Root dự phòng.';
+
+  @override
+  String get adbDiagRecNeedAndroid11 =>
+      'Gỡ lỗi không dây cần Android 11+; hãy dùng Root hoặc Proxy LAN.';
+
+  @override
+  String get adbDiagRecNeedPair =>
+      'Bật thông báo dò mã rồi ghép nối 1 lần trong Cài đặt Gỡ lỗi không dây.';
+
+  @override
+  String get adbDiagRecNeedWifiOrTcp =>
+      'Sau khi khởi động lại máy, hãy bật Wi-Fi + Gỡ lỗi không dây vài giây để giữ TCP 5555 rồi mới phát 4G.';
+
+  @override
+  String get adbDiagRecNeedToggle =>
+      'Hãy tắt rồi bật lại công tắc Gỡ lỗi không dây khi đang nối Wi-Fi để dò cổng.';
+
+  @override
+  String get tetherHistoryChart7dTitle => 'Lưu lượng phát Wi-Fi 7 ngày qua';
+
+  @override
+  String get tetherHistoryTopDevicesTitle =>
+      'Thiết bị dùng nhiều nhất (7 ngày)';
+
+  @override
+  String get tetherHistoryExportJson => 'Xuất JSON';
+
+  @override
+  String get tetherHistoryImportJson => 'Nhập JSON';
+
+  @override
+  String get tetherHistoryExportCopied =>
+      'Đã sao chép JSON quy tắc & lịch sử Hotspot';
+
+  @override
+  String get tetherHistoryImportHint =>
+      'Dán chuỗi JSON Hotspot đã xuất vào đây';
+
+  @override
+  String get tetherHistoryImportSuccess =>
+      'Đã khôi phục quy tắc & lịch sử Hotspot';
+
+  @override
+  String get tetherHistoryImportFailed => 'JSON Hotspot không hợp lệ';
+
+  @override
+  String get autoVpnTrustedWifiOnly => 'Chỉ tự tắt VPN khi nối Wi-Fi tin cậy';
+
+  @override
+  String get autoVpnTrustedWifiOnlyDesc =>
+      'Giữ VPN khi dùng Wi-Fi công cộng; chỉ tự tắt nếu khớp danh sách SSID tin cậy bên dưới';
+
+  @override
+  String get autoVpnOnUntrustedWifi =>
+      'Tự bật VPN khi vào Wi-Fi lạ / công cộng';
+
+  @override
+  String get autoVpnOnUntrustedWifiDesc =>
+      'Tự động kích hoạt VPN ngay khi kết nối Wi-Fi ngoài danh sách tin cậy';
+
+  @override
+  String get addCurrentWifiSsid => 'Thêm Wi-Fi đang kết nối';
+
+  @override
+  String addedCurrentWifiSsidTip(String ssid) {
+    return 'Đã thêm Wi-Fi tin cậy: $ssid';
+  }
+
+  @override
+  String get currentWifiSsidUnavailable =>
+      'Không đọc được tên Wi-Fi hiện tại (hãy bật Wi-Fi và cấp quyền Vị trí)';
 }

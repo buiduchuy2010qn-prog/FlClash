@@ -1,5 +1,7 @@
 import 'package:fl_clash/features/smart_hub/carrier_plan_sheet.dart';
 import 'package:fl_clash/features/smart_hub/hotspot_client_sheet.dart';
+import 'package:fl_clash/features/smart_hub/hotspot_qr_sheet.dart';
+import 'package:fl_clash/features/smart_hub/speedtest_sheet.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -156,6 +158,61 @@ void main() {
       expect(historyPadding.bottom, 20 + historyContext.bottomInset);
       expect(formatHotspotDuration(930), '15p');
       expect(formatHotspotBytes(150 * 1024 * 1024), '150 MB');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'HotspotQrSheet, HotspotAutomationSheet, AdbDiagnosticSheet, and SpeedtestSheet honor insets',
+    (tester) async {
+      await _pumpSheet(tester, child: const HotspotQrSheet());
+      final qrList = find.byType(ListView);
+      expect(qrList, findsOneWidget);
+      final qrPadding =
+          (tester.widget<ListView>(qrList).padding as EdgeInsetsGeometry)
+              .resolve(TextDirection.ltr);
+      final qrContext = tester.element(qrList);
+      expect(qrPadding.top, qrContext.sectionsTopPadding);
+      expect(qrPadding.bottom, 20 + qrContext.bottomInset);
+      expect(tester.takeException(), isNull);
+
+      await _pumpSheet(
+        tester,
+        child: HotspotAutomationSheet(
+          initialConfig: const HotspotAutomationConfig(),
+          onStatusUpdated: (_) {},
+        ),
+      );
+      final autoList = find.byType(ListView);
+      expect(autoList, findsOneWidget);
+      final autoPadding =
+          (tester.widget<ListView>(autoList).padding as EdgeInsetsGeometry)
+              .resolve(TextDirection.ltr);
+      final autoContext = tester.element(autoList);
+      expect(autoPadding.top, autoContext.sectionsTopPadding);
+      expect(autoPadding.bottom, 20 + autoContext.bottomInset);
+      expect(tester.takeException(), isNull);
+
+      await _pumpSheet(tester, child: const AdbDiagnosticSheet());
+      final adbList = find.byType(ListView);
+      expect(adbList, findsOneWidget);
+      final adbPadding =
+          (tester.widget<ListView>(adbList).padding as EdgeInsetsGeometry)
+              .resolve(TextDirection.ltr);
+      final adbContext = tester.element(adbList);
+      expect(adbPadding.top, adbContext.sectionsTopPadding);
+      expect(adbPadding.bottom, 20 + adbContext.bottomInset);
+      expect(tester.takeException(), isNull);
+
+      await _pumpSheet(tester, child: const SpeedtestSheet());
+      final speedList = find.byType(ListView);
+      expect(speedList, findsOneWidget);
+      final speedPadding =
+          (tester.widget<ListView>(speedList).padding as EdgeInsetsGeometry)
+              .resolve(TextDirection.ltr);
+      final speedContext = tester.element(speedList);
+      expect(speedPadding.top, speedContext.sectionsTopPadding);
+      expect(speedPadding.bottom, 20 + speedContext.bottomInset);
       expect(tester.takeException(), isNull);
     },
   );

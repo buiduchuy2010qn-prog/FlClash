@@ -47,14 +47,51 @@ data class QuotaBlockEvent(
     val limitValue: Int,
 )
 
+data class HotspotAutomationConfig(
+    val notifyNewClient: Boolean = true,
+    val guestTimeLimitMinutes: Int = 0,
+    val guestDataLimitMb: Int = 0,
+    val warnAt80Percent: Boolean = true,
+    val batteryGuardPercent: Int = 0,
+    val sleepTimerEndMs: Long = 0L,
+    val idleAutoStopMinutes: Int = 0,
+) {
+    fun toPayloadMap(): Map<String, Any?> = mapOf(
+        "notifyNewClient" to notifyNewClient,
+        "guestTimeLimitMinutes" to guestTimeLimitMinutes,
+        "guestDataLimitMb" to guestDataLimitMb,
+        "warnAt80Percent" to warnAt80Percent,
+        "batteryGuardPercent" to batteryGuardPercent,
+        "sleepTimerEndMs" to sleepTimerEndMs,
+        "idleAutoStopMinutes" to idleAutoStopMinutes,
+    )
+}
+
+data class NewClientAlertEvent(
+    val mac: String,
+    val displayName: String,
+    val ip: String,
+)
+
+data class QuotaWarningEvent(
+    val mac: String,
+    val displayName: String,
+    val reason: String,
+    val percentUsed: Int,
+    val limitValue: Int,
+)
+
 data class PollEnforcementResult(
     val blockedMacs: Set<String>,
     val newlyBlocked: List<QuotaBlockEvent>,
+    val newlyConnectedClients: List<NewClientAlertEvent> = emptyList(),
+    val quotaWarnings: List<QuotaWarningEvent> = emptyList(),
 )
 
 class HotspotClientTracker {
     private val rules = linkedMapOf<String, ClientQuotaRule>()
     private val days = linkedMapOf<String, MutableMap<String, DailyClientRecord>>()
+    private var automationConfig = HotspotAutomationConfig()
 
     private var lastPollMs: Long = -1L
     private var hasTunBaseline: Boolean = false
@@ -62,6 +99,8 @@ class HotspotClientTracker {
     private var prevTunDown: Long = 0L
     private val prevPerMac = mutableMapOf<String, Pair<Long, Long>>()
     private val lastOnlineKeys = mutableSetOf<String>()
+    private val sessionSeenMacs = mutableSetOf<String>()
+    private val warnedTodayKeys = mutableSetOf<String>()
 
     fun resetLiveBaselines() {
         lastPollMs = -1L
@@ -70,6 +109,25 @@ class HotspotClientTracker {
         prevTunDown = 0L
         prevPerMac.clear()
         lastOnlineKeys.clear()
+        sessionSeenMacs.clear()
+    }
+
+    fun getAutomationConfig(): HotspotAutomationConfig = automationConfig
+
+    fun setAutomationConfig(config: HotspotAutomationConfig) {
+        automationConfig = config.copy(
+            guestTimeLimitMinutes = config.guestTimeLimitMinutes.coerceIn(0, 1440),
+            guestDataLimitMb = config.guestDataLimitMb.coerceIn(0, 102400),
+            batteryGuardPercent = config.batteryGuardPercent.coerceIn(0, 50),
+            sleepTimerEndMs = config.sleepTimerEndMs.coerceAtLeast(0L),
+            idleAutoStopMinutes = config.idleAutoStopMinutes.coerceIn(0, 240),
+        )
+    }
+
+    fun clearExpiredSleepTimer() {
+        if (automationConfig.sleepTimerEndMs > 0L) {
+            automationConfig = automationConfig.copy(sleepTimerEndMs = 0L)
+        }
     }
 
     fun onPoll(
@@ -140,6 +198,8 @@ class HotspotClientTracker {
         }
 
         val newlyBlocked = mutableListOf<QuotaBlockEvent>()
+        val newlyConnectedClients = mutableListOf<NewClientAlertEvent>()
+        val quotaWarnings = mutableListOf<QuotaWarningEvent>()
         val activeNonPerMac = normalizedClients.filter { it.mac.isEmpty() || !perMacDeltas.containsKey(it.mac) }
         val fallbackCount = activeNonPerMac.size.coerceAtLeast(1)
 
@@ -204,13 +264,32 @@ class HotspotClientTracker {
                     sessionCount = existing.sessionCount + (if (newSession) 1 else 0),
                 )
             }
+            val isFirstSeenToday = existing == null
             dayMap[client.key] = updated
 
             if (client.mac.isNotEmpty()) {
-                val event = evaluateQuotaForRecordLocked(client.mac, updated, dayKey)
-                if (event != null) {
-                    newlyBlocked.add(event)
+                val existingRule = rules[client.mac]
+                if (automationConfig.notifyNewClient &&
+                    client.mac !in sessionSeenMacs &&
+                    isFirstSeenToday &&
+                    existingRule?.nickname.isNullOrEmpty() &&
+                    existingRule?.manualBlocked != true
+                ) {
+                    val display = client.hostname.ifEmpty {
+                        client.ip.ifEmpty { client.mac.uppercase(Locale.ROOT) }
+                    }
+                    newlyConnectedClients.add(
+                        NewClientAlertEvent(
+                            mac = client.mac,
+                            displayName = display,
+                            ip = client.ip.ifEmpty { client.mac.uppercase(Locale.ROOT) },
+                        ),
+                    )
                 }
+                sessionSeenMacs.add(client.mac)
+                val eval = evaluateQuotaForRecordLocked(client.mac, updated, dayKey)
+                eval.blockEvent?.let { newlyBlocked.add(it) }
+                eval.warningEvent?.let { quotaWarnings.add(it) }
             }
         }
 
@@ -221,6 +300,8 @@ class HotspotClientTracker {
         return PollEnforcementResult(
             blockedMacs = effectiveBlockedMacs(dayKey),
             newlyBlocked = newlyBlocked,
+            newlyConnectedClients = newlyConnectedClients,
+            quotaWarnings = quotaWarnings,
         )
     }
 
@@ -390,12 +471,25 @@ class HotspotClientTracker {
             "blockedClients" to blockedList,
             "dailyClientHistory" to sortedDays,
             "todayHotspotBytes" to todayTotalBytes,
+            "automationConfig" to automationConfig.toPayloadMap(),
         )
     }
 
     fun encodeJson(): String {
         val root = JsonObject()
         root.addProperty("v", 1)
+        root.add(
+            "config",
+            JsonObject().apply {
+                addProperty("notifyNewClient", automationConfig.notifyNewClient)
+                addProperty("guestTimeLimitMinutes", automationConfig.guestTimeLimitMinutes)
+                addProperty("guestDataLimitMb", automationConfig.guestDataLimitMb)
+                addProperty("warnAt80Percent", automationConfig.warnAt80Percent)
+                addProperty("batteryGuardPercent", automationConfig.batteryGuardPercent)
+                addProperty("sleepTimerEndMs", automationConfig.sleepTimerEndMs)
+                addProperty("idleAutoStopMinutes", automationConfig.idleAutoStopMinutes)
+            },
+        )
 
         val rulesArr = JsonArray()
         for (rule in rules.values) {
@@ -441,11 +535,27 @@ class HotspotClientTracker {
     fun loadJson(raw: String?) {
         rules.clear()
         days.clear()
+        automationConfig = HotspotAutomationConfig()
+        warnedTodayKeys.clear()
         if (raw.isNullOrBlank()) return
         runCatching {
             val elem = JsonParser.parseString(raw)
             if (!elem.isJsonObject) return@runCatching
             val root = elem.asJsonObject
+            val cfgObj = root.optObj("config")
+            if (cfgObj != null) {
+                setAutomationConfig(
+                    HotspotAutomationConfig(
+                        notifyNewClient = cfgObj.optBoolean("notifyNewClient", true),
+                        guestTimeLimitMinutes = cfgObj.optInt("guestTimeLimitMinutes", 0),
+                        guestDataLimitMb = cfgObj.optInt("guestDataLimitMb", 0),
+                        warnAt80Percent = cfgObj.optBoolean("warnAt80Percent", true),
+                        batteryGuardPercent = cfgObj.optInt("batteryGuardPercent", 0),
+                        sleepTimerEndMs = cfgObj.optLong("sleepTimerEndMs", 0L),
+                        idleAutoStopMinutes = cfgObj.optInt("idleAutoStopMinutes", 0),
+                    ),
+                )
+            }
             val rulesArr = root.optArr("rules")
             if (rulesArr != null) {
                 for (item in rulesArr) {
@@ -500,35 +610,97 @@ class HotspotClientTracker {
         }
     }
 
+    private data class QuotaEvalResult(
+        val blockEvent: QuotaBlockEvent? = null,
+        val warningEvent: QuotaWarningEvent? = null,
+    )
+
     private fun evaluateQuotaForRecordLocked(
         mac: String,
         record: DailyClientRecord,
         dayKey: String,
-    ): QuotaBlockEvent? {
-        val rule = rules[mac] ?: return null
-        if (rule.quotaBlockedDayKey == dayKey) return null
+    ): QuotaEvalResult {
+        val rule = rules[mac]
+        if (rule?.quotaBlockedDayKey == dayKey || rule?.manualBlocked == true) {
+            return QuotaEvalResult()
+        }
 
-        val hitTime = rule.timeLimitMinutes > 0 && record.onlineSeconds >= rule.timeLimitMinutes * 60L
-        val hitData = rule.dataLimitMb > 0 && record.totalBytes >= rule.dataLimitMb.toLong() * BYTES_PER_MB
-        if (!hitTime && !hitData) return null
+        val isNicknamed = rule?.nickname?.isNotEmpty() == true
+        val hasExplicitLimit = (rule?.timeLimitMinutes ?: 0) > 0 || (rule?.dataLimitMb ?: 0) > 0
+        val effTimeMinutes = when {
+            hasExplicitLimit -> rule?.timeLimitMinutes ?: 0
+            isNicknamed -> 0
+            else -> automationConfig.guestTimeLimitMinutes
+        }
+        val effDataMb = when {
+            hasExplicitLimit -> rule?.dataLimitMb ?: 0
+            isNicknamed -> 0
+            else -> automationConfig.guestDataLimitMb
+        }
+        if (effTimeMinutes <= 0 && effDataMb <= 0) return QuotaEvalResult()
 
-        val reason = if (hitTime) REASON_TIME_LIMIT else REASON_DATA_LIMIT
-        val limitValue = if (hitTime) rule.timeLimitMinutes else rule.dataLimitMb
-        rules[mac] = rule.copy(
-            quotaBlockedDayKey = dayKey,
-            quotaBlockReason = reason,
-        )
-        val display = rule.nickname.ifEmpty {
+        val display = rule?.nickname.orEmpty().ifEmpty {
             record.hostname.ifEmpty {
                 record.ip.ifEmpty { mac.uppercase(Locale.ROOT) }
             }
         }
-        return QuotaBlockEvent(
-            mac = mac,
-            displayName = display,
-            reason = reason,
-            limitValue = limitValue,
-        )
+
+        val hitTime = effTimeMinutes > 0 && record.onlineSeconds >= effTimeMinutes * 60L
+        val hitData = effDataMb > 0 && record.totalBytes >= effDataMb.toLong() * BYTES_PER_MB
+        if (hitTime || hitData) {
+            val reason = if (hitTime) REASON_TIME_LIMIT else REASON_DATA_LIMIT
+            val limitValue = if (hitTime) effTimeMinutes else effDataMb
+            val baseRule = rule ?: ClientQuotaRule(mac = mac)
+            rules[mac] = baseRule.copy(
+                quotaBlockedDayKey = dayKey,
+                quotaBlockReason = reason,
+            )
+            return QuotaEvalResult(
+                blockEvent = QuotaBlockEvent(
+                    mac = mac,
+                    displayName = display,
+                    reason = reason,
+                    limitValue = limitValue,
+                ),
+            )
+        }
+
+        if (!automationConfig.warnAt80Percent) return QuotaEvalResult()
+        if (effTimeMinutes > 0) {
+            val thresholdSec = effTimeMinutes * 60L
+            val warnKey = "$dayKey|$mac|$REASON_TIME_LIMIT"
+            if (warnKey !in warnedTodayKeys && record.onlineSeconds * 100L >= thresholdSec * 80L) {
+                warnedTodayKeys.add(warnKey)
+                val pct = ((record.onlineSeconds * 100L) / thresholdSec).toInt().coerceIn(80, 99)
+                return QuotaEvalResult(
+                    warningEvent = QuotaWarningEvent(
+                        mac = mac,
+                        displayName = display,
+                        reason = REASON_TIME_LIMIT,
+                        percentUsed = pct,
+                        limitValue = effTimeMinutes,
+                    ),
+                )
+            }
+        }
+        if (effDataMb > 0) {
+            val thresholdBytes = effDataMb.toLong() * BYTES_PER_MB
+            val warnKey = "$dayKey|$mac|$REASON_DATA_LIMIT"
+            if (warnKey !in warnedTodayKeys && record.totalBytes * 100L >= thresholdBytes * 80L) {
+                warnedTodayKeys.add(warnKey)
+                val pct = ((record.totalBytes * 100L) / thresholdBytes).toInt().coerceIn(80, 99)
+                return QuotaEvalResult(
+                    warningEvent = QuotaWarningEvent(
+                        mac = mac,
+                        displayName = display,
+                        reason = REASON_DATA_LIMIT,
+                        percentUsed = pct,
+                        limitValue = effDataMb,
+                    ),
+                )
+            }
+        }
+        return QuotaEvalResult()
     }
 
     private fun expireStaleQuotaBlocksLocked(todayKey: String) {
@@ -766,6 +938,62 @@ object HotspotClientStore {
             ensureLoadedLocked(context)
             tracker.clearHistory(dayKey)
             persistLocked(context)
+        }
+    }
+
+    fun getAutomationConfig(context: Context): HotspotAutomationConfig {
+        return synchronized(lock) {
+            ensureLoadedLocked(context)
+            tracker.getAutomationConfig()
+        }
+    }
+
+    fun setAutomationConfig(
+        context: Context,
+        config: HotspotAutomationConfig,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Set<String> {
+        val dayKey = dayKeyFor(nowMs)
+        return synchronized(lock) {
+            ensureLoadedLocked(context)
+            tracker.setAutomationConfig(config)
+            persistLocked(context)
+            tracker.effectiveBlockedMacs(dayKey)
+        }
+    }
+
+    fun clearSleepTimer(context: Context) {
+        synchronized(lock) {
+            ensureLoadedLocked(context)
+            tracker.clearExpiredSleepTimer()
+            persistLocked(context)
+        }
+    }
+
+    fun exportStateJson(context: Context): String {
+        return synchronized(lock) {
+            ensureLoadedLocked(context)
+            tracker.encodeJson()
+        }
+    }
+
+    fun importStateJson(
+        context: Context,
+        raw: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val elem = runCatching { JsonParser.parseString(raw) }.getOrNull() ?: return false
+        if (!elem.isJsonObject) return false
+        val obj = elem.asJsonObject
+        if (!obj.has("v") && !obj.has("rules") && !obj.has("days") && !obj.has("config")) {
+            return false
+        }
+        return synchronized(lock) {
+            ensureLoadedLocked(context)
+            tracker.loadJson(raw)
+            tracker.resetLiveBaselines()
+            persistLocked(context)
+            true
         }
     }
 

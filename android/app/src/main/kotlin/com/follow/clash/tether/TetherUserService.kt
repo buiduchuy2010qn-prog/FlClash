@@ -346,6 +346,139 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     @SuppressLint("PrivateApi")
+    private fun resolveSoftApManagers(context: Context): List<Any> = listOfNotNull(
+        context.getSystemService(Context.WIFI_SERVICE),
+        context.getSystemService("sem_wifi"),
+    )
+
+    @SuppressLint("PrivateApi")
+    private fun readSoftApConfiguration(context: Context): Tuple3<Any, Any, Class<*>>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        for (mgr in resolveSoftApManagers(context)) {
+            val getCfg = mgr.javaClass.methods.firstOrNull {
+                (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                    it.parameterTypes.isEmpty()
+            } ?: continue
+            val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+            return Tuple3(mgr, current, current.javaClass)
+        }
+        return null
+    }
+
+    private data class Tuple3<A, B, C>(val first: A, val second: B, val third: C)
+
+    @SuppressLint("PrivateApi")
+    override fun getSoftApConfigJson(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return "{\"supported\":false}"
+        }
+        return runCatching {
+            val context = resolveShellContext()
+            val tuple = readSoftApConfiguration(context) ?: return@runCatching "{\"supported\":false}"
+            val cfg = tuple.second
+            val wifiSsidStr = runCatching {
+                cfg.javaClass.getMethod("getWifiSsid").invoke(cfg)?.toString()
+            }.getOrNull()
+            @Suppress("DEPRECATION")
+            val legacySsid = runCatching {
+                cfg.javaClass.getMethod("getSsid").invoke(cfg) as? String
+            }.getOrNull()
+            val ssid = (wifiSsidStr ?: legacySsid).orEmpty().trim().removeSurrounding("\"")
+            val passphrase = runCatching {
+                cfg.javaClass.getMethod("getPassphrase").invoke(cfg) as? String
+            }.getOrNull().orEmpty()
+            val hidden = runCatching {
+                cfg.javaClass.getMethod("isHiddenSsid").invoke(cfg) as? Boolean
+            }.getOrNull() ?: false
+            val securityType = runCatching {
+                cfg.javaClass.getMethod("getSecurityType").invoke(cfg) as? Int
+            }.getOrNull() ?: if (passphrase.isEmpty()) 0 else 1
+            val qrPayload = formatWifiQrPayload(ssid, passphrase, hidden)
+            val sb = StringBuilder()
+            sb.append("{\"supported\":true")
+            sb.append(",\"ssid\":\"").append(escapeJson(ssid)).append('"')
+            sb.append(",\"passphrase\":\"").append(escapeJson(passphrase)).append('"')
+            sb.append(",\"hidden\":").append(hidden)
+            sb.append(",\"securityType\":").append(securityType)
+            sb.append(",\"qrPayload\":\"").append(escapeJson(qrPayload)).append('"')
+            sb.append('}')
+            sb.toString()
+        }.getOrDefault("{\"supported\":false}")
+    }
+
+    @SuppressLint("PrivateApi")
+    override fun updateSoftApConfig(ssid: String?, passphrase: String?, hidden: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            lastErrorMessage = "Requires Android 11+"
+            return false
+        }
+        val cleanSsid = ssid?.trim().orEmpty()
+        val ssidBytes = cleanSsid.toByteArray(Charsets.UTF_8)
+        if (cleanSsid.isEmpty() || ssidBytes.size > 32) {
+            lastErrorMessage = "Wi-Fi SSID must be 1 to 32 bytes"
+            return false
+        }
+        val cleanPass = passphrase?.trim().orEmpty()
+        if (cleanPass.isNotEmpty() && (cleanPass.length < 8 || cleanPass.length > 63)) {
+            lastErrorMessage = "Wi-Fi password must be empty or 8 to 63 characters"
+            return false
+        }
+        return runCatching {
+            val context = resolveShellContext()
+            val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+            for (mgr in resolveSoftApManagers(context)) {
+                val getCfg = mgr.javaClass.methods.firstOrNull {
+                    (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                        it.parameterTypes.isEmpty()
+                } ?: continue
+                val setCfg = mgr.javaClass.methods.firstOrNull {
+                    (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
+                        it.parameterTypes.size == 1
+                } ?: continue
+                val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                val setWifiSsidOk = runCatching {
+                    val wifiSsidClass = Class.forName("android.net.wifi.WifiSsid")
+                    val fromBytes = wifiSsidClass.getMethod("fromBytes", ByteArray::class.java)
+                    val wifiSsidObj = fromBytes.invoke(null, ssidBytes)
+                    builderClass.getMethod("setWifiSsid", wifiSsidClass).invoke(builder, wifiSsidObj)
+                    true
+                }.getOrDefault(false)
+                if (!setWifiSsidOk) {
+                    runCatching {
+                        builderClass.getMethod("setSsid", String::class.java).invoke(builder, cleanSsid)
+                    }
+                }
+                val secType = if (cleanPass.isEmpty()) 0 else 1
+                runCatching {
+                    builderClass.getMethod(
+                        "setPassphrase",
+                        String::class.java,
+                        Int::class.javaPrimitiveType,
+                    ).invoke(builder, if (cleanPass.isEmpty()) null else cleanPass, secType)
+                }
+                runCatching {
+                    builderClass.getMethod(
+                        "setHiddenSsid",
+                        Boolean::class.javaPrimitiveType,
+                    ).invoke(builder, hidden)
+                }
+                val updated = builderClass.getMethod("build").invoke(builder)
+                val ok = setCfg.invoke(mgr, updated) as? Boolean ?: true
+                if (ok) {
+                    lastErrorMessage = ""
+                    return@runCatching true
+                }
+            }
+            lastErrorMessage = "Failed to update SoftAP configuration"
+            false
+        }.getOrElse { err ->
+            lastErrorMessage = unwrapThrowableMessage(err)
+            false
+        }
+    }
+
+    @SuppressLint("PrivateApi")
     private fun applySoftApBlockedClients(macs: Set<String>): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val context = resolveShellContext()
@@ -355,11 +488,7 @@ class TetherUserService() : ITetherService.Stub() {
             runCatching { fromString.invoke(null, mac) }.getOrNull()
         }
         val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-        val managers = listOfNotNull(
-            context.getSystemService(Context.WIFI_SERVICE),
-            context.getSystemService("sem_wifi"),
-        )
-        for (mgr in managers) {
+        for (mgr in resolveSoftApManagers(context)) {
             val getCfg = mgr.javaClass.methods.firstOrNull {
                 (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
                     it.parameterTypes.isEmpty()
@@ -1433,7 +1562,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 7
+        const val CONTRACT_VERSION = 8
         const val SHELL_PACKAGE = "com.android.shell"
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
@@ -1806,6 +1935,33 @@ class TetherUserService() : ITetherService.Stub() {
                 return false
             }
             return isDownstreamHotspotInterfaceName(lower)
+        }
+
+        internal fun formatWifiQrPayload(
+            ssid: String,
+            passphrase: String,
+            hidden: Boolean = false,
+        ): String {
+            fun escapeQrField(input: String): String {
+                val sb = StringBuilder(input.length)
+                for (ch in input) {
+                    if (ch == '\\' || ch == ';' || ch == ',' || ch == ':' || ch == '"') {
+                        sb.append('\\')
+                    }
+                    sb.append(ch)
+                }
+                return sb.toString()
+            }
+            val cleanSsid = ssid.trim()
+            if (cleanSsid.isEmpty()) return ""
+            val escSsid = escapeQrField(cleanSsid)
+            val cleanPass = passphrase
+            val hiddenPart = if (hidden) "H:true;" else ""
+            return if (cleanPass.isEmpty()) {
+                "WIFI:T:nopass;S:$escSsid;$hiddenPart;"
+            } else {
+                "WIFI:T:WPA;S:$escSsid;P:${escapeQrField(cleanPass)};$hiddenPart;"
+            }
         }
 
         private fun escapeJson(value: String): String {

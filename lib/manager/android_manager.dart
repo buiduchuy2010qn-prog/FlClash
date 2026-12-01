@@ -75,6 +75,20 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     service?.addListener(this);
     app?.onPackagesChanged = _reloadPackages;
     app?.onSwitchFastestProxy = _switchFastestProxy;
+    unawaited(() async {
+      await (
+        ref.read(autoVpnOnCellularProvider.notifier).ensureHydrated(),
+        ref.read(autoVpnOffWifiProvider.notifier).ensureHydrated(),
+        ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
+        ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
+        ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+      ).wait;
+      if (!mounted) return;
+      ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();
+    }());
+    ref.listenManual(excludeSSIDsProvider, (_, _) {
+      ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();
+    });
   }
 
   void _scheduleWidgetSync() {

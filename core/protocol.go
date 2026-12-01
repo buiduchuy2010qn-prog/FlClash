@@ -40,6 +40,7 @@ const (
 	proxyValidateMethod        CoreMethod = "proxy.validate"
 	proxyConvertMethod         CoreMethod = "proxy.convert"
 	proxySetAutoFailoverMethod CoreMethod = "proxy.setAutoFailover"
+	proxySpeedtestMethod       CoreMethod = "proxy.speedtest"
 	shareLinkEncodeMethod      CoreMethod = "shareLink.encode"
 	shareLinkDecodeMethod      CoreMethod = "shareLink.decode"
 	filterValidateMethod       CoreMethod = "filter.validate"
@@ -274,6 +275,23 @@ type Delay struct {
 	Url   string `json:"url"`
 	Name  string `json:"name"`
 	Value int32  `json:"value"`
+}
+
+type SpeedtestParams struct {
+	ProxyName string `json:"proxyName"`
+	Url       string `json:"url"`
+	MaxBytes  int64  `json:"maxBytes"`
+	Timeout   int64  `json:"timeout"`
+}
+
+type SpeedtestResult struct {
+	Name        string `json:"name"`
+	DelayMs     int64  `json:"delayMs"`
+	Bytes       int64  `json:"bytes"`
+	DurationMs  int64  `json:"durationMs"`
+	SpeedBps    int64  `json:"speedBps"`
+	Quarantined bool   `json:"quarantined"`
+	Error       string `json:"error,omitempty"`
 }
 
 type Traffic struct {

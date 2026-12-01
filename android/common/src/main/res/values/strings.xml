@@ -76,6 +76,17 @@
     <string name="tether_quota_blocked_title">Hotspot Device Limit Reached</string>
     <string name="tether_quota_blocked_time_body">%1$s reached its %2$d-minute daily limit and was blocked.</string>
     <string name="tether_quota_blocked_data_body">%1$s reached its %2$d MB daily limit and was blocked.</string>
+    <string name="tether_new_client_title">New Hotspot Device Joined</string>
+    <string name="tether_new_client_body">%1$s (%2$s) just connected to your VPN Wi-Fi hotspot.</string>
+    <string name="tether_action_block_now">Block Now</string>
+    <string name="tether_client_blocked_toast">Blocked %1$s from hotspot</string>
+    <string name="tether_quota_warn_title">Hotspot Limit Almost Reached</string>
+    <string name="tether_quota_warn_time_body">%1$s has used %2$d%% of its %3$d-minute daily time limit.</string>
+    <string name="tether_quota_warn_data_body">%1$s has used %2$d%% of its %3$d MB daily data limit.</string>
+    <string name="tether_autostop_title">Hotspot Auto-Stopped</string>
+    <string name="tether_autostop_timer_body">Hotspot stopped automatically because the sleep timer ended.</string>
+    <string name="tether_autostop_battery_body">Hotspot stopped because phone battery dropped to %1$d%%.</string>
+    <string name="tether_autostop_idle_body">Hotspot stopped automatically after %1$d minutes with no connected devices.</string>
     <string name="tether_err_xiaomi_security">On Xiaomi/HyperOS, enable "USB debugging (Security settings)" in Developer Options and try again.</string>
     <string name="tether_err_oppo_vivo_perm">On OPPO/Realme/Vivo, enable "Disable permission monitoring" at the bottom of Developer Options and try again.</string>
     <string name="hotspot_action_start">Hotspot</string>

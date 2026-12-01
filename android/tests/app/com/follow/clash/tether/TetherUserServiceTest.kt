@@ -60,7 +60,7 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(7, TetherUserService.CONTRACT_VERSION)
+        assertEquals(8, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
@@ -415,5 +415,22 @@ class TetherUserServiceTest {
                 error = "On Xiaomi/HyperOS, enable USB debugging (Security settings) and try again.",
             ),
         )
+    }
+
+    @Test
+    fun formatWifiQrPayloadEscapesSpecialCharactersAndSupportsOpenAndHiddenNetworks() {
+        assertEquals(
+            "WIFI:T:WPA;S:Home\\;Net;P:pass\\:123\\\\4;;",
+            TetherUserService.formatWifiQrPayload("Home;Net", "pass:123\\4", hidden = false),
+        )
+        assertEquals(
+            "WIFI:T:WPA;S:Office;P:secret123;H:true;;",
+            TetherUserService.formatWifiQrPayload("Office", "secret123", hidden = true),
+        )
+        assertEquals(
+            "WIFI:T:nopass;S:GuestFree;;",
+            TetherUserService.formatWifiQrPayload("GuestFree", "", hidden = false),
+        )
+        assertEquals("", TetherUserService.formatWifiQrPayload("   ", "secret123", hidden = false))
     }
 }

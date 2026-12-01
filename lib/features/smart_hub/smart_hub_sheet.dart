@@ -11,6 +11,7 @@ import 'package:fl_clash/features/smart_hub/daily_traffic_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_account_sheet.dart';
 import 'package:fl_clash/features/smart_hub/portal_connect_sheet.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
+import 'package:fl_clash/features/smart_hub/speedtest_sheet.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -336,6 +337,17 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     }
   }
 
+  Future<void> _toggleAdBlockShield(bool enable) async {
+    final l = context.appLocalizations;
+    ref.read(adBlockShieldProvider.notifier).value = enable;
+    await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    if (!mounted) return;
+    dialogs.showBanner(
+      enable ? l.adBlockShieldAppliedTip : l.adBlockShieldDisabledTip,
+      level: enable ? BannerLevel.success : BannerLevel.info,
+    );
+  }
+
   Future<void> _runMultiWebCheck() async {
     if (_checkingWebs) return;
     final l = context.appLocalizations;
@@ -515,6 +527,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
         ? ref.watch(autoSwitchNodeByNetworkProvider)
         : false;
     final speedBoostEnabled = ref.watch(speedBoostPresetProvider);
+    final adBlockEnabled = ref.watch(adBlockShieldProvider);
     final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
     final dailyTrafficEnabled = ref.watch(dailyTrafficEnabledProvider);
     final dailyLedger = ref.watch(dailyTrafficProvider);
@@ -623,6 +636,16 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 subtitle: Text(l.speedBoostPresetDesc),
                 value: speedBoostEnabled,
                 onChanged: (value) => unawaited(_toggleSpeedBoost(value)),
+              ),
+              ListItem.toggle(
+                leading: GlyphIcon(
+                  AppGlyphs.block,
+                  color: adBlockEnabled ? colors.success : null,
+                ),
+                title: Text(l.adBlockShieldTitle),
+                subtitle: Text(l.adBlockShieldDesc),
+                value: adBlockEnabled,
+                onChanged: (value) => unawaited(_toggleAdBlockShield(value)),
               ),
               ListItem.toggle(
                 leading: const GlyphIcon(AppGlyphs.verified),
@@ -792,6 +815,13 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 subtitle: Text(l.leakCheckDesc),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: () => unawaited(showLeakCheckSheet(context)),
+              ),
+              ListItem(
+                leading: GlyphIcon(AppGlyphs.speed, color: colors.primary),
+                title: Text(l.speedtestTitle),
+                subtitle: Text(l.speedtestSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showSpeedtestSheet(context)),
               ),
               if (profile != null)
                 buildProfileSecurityAuditItem(

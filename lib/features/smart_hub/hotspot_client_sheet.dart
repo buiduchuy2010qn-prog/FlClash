@@ -557,11 +557,102 @@ class _HotspotClientHistorySheetState extends State<HotspotClientHistorySheet> {
     }
   }
 
+  Future<void> _exportJson() async {
+    if (_busy || app == null) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      final raw = await app!.exportHotspotState();
+      if (!mounted) return;
+      if (raw == null || raw.trim().isEmpty) {
+        dialogs.showBanner(
+          l.tetherHistoryImportFailed,
+          level: BannerLevel.warning,
+        );
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: raw));
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.tetherHistoryExportCopied,
+        level: BannerLevel.success,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importJson() async {
+    if (_busy || app == null) return;
+    final l = context.appLocalizations;
+    final raw = await dialogs.showCommonDialog<String>(
+      child: InputDialog(
+        title: l.tetherHistoryImportJson,
+        value: '',
+        labelText: l.tetherHistoryImportHint,
+        validator: (value) {
+          if (value == null || value.trim().isEmpty) {
+            return l.tetherHistoryImportFailed;
+          }
+          return null;
+        },
+      ),
+    );
+    if (!mounted || raw == null || raw.trim().isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final res = await app!.importHotspotState(raw.trim());
+      if (!mounted) return;
+      if (res.ok) {
+        setState(() => _status = res.status);
+        widget.onStatusUpdated(res.status);
+        dialogs.showBanner(
+          l.tetherHistoryImportSuccess,
+          level: BannerLevel.success,
+        );
+      } else {
+        dialogs.showBanner(
+          l.tetherHistoryImportFailed,
+          level: BannerLevel.warning,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<({String label, int bytes})> _topDevices(
+    List<TetherDailyHistoryDay> days,
+  ) {
+    final totals = <String, int>{};
+    final labels = <String, String>{};
+    for (final day in days.take(7)) {
+      for (final d in day.devices) {
+        final key = d.normalizedMac.isNotEmpty
+            ? d.normalizedMac
+            : d.displayTitle;
+        totals[key] = (totals[key] ?? 0) + d.totalBytes;
+        labels.putIfAbsent(key, () => d.displayTitle);
+      }
+    }
+    final list = [
+      for (final entry in totals.entries)
+        (label: labels[entry.key] ?? entry.key, bytes: entry.value),
+    ]..sort((a, b) => b.bytes.compareTo(a.bytes));
+    return list.take(5).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final days = _status.dailyClientHistory;
+    final chartDays = days.take(7).toList().reversed.toList();
+    final maxChartBytes = chartDays.fold<int>(
+      0,
+      (prev, item) => item.totalBytes > prev ? item.totalBytes : prev,
+    );
+    final topDevices = _topDevices(days);
 
     return Scaffold(
       title: l.tetherClientHistoryTitle,
@@ -588,6 +679,111 @@ class _HotspotClientHistorySheetState extends State<HotspotClientHistorySheet> {
             bottom: 20 + context.bottomInset,
           ),
           children: [
+            generateSection(
+              items: [
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.copy),
+                  title: Text(l.tetherHistoryExportJson),
+                  onTap: _busy ? null : () => unawaited(_exportJson()),
+                ),
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.cloudDownload),
+                  title: Text(l.tetherHistoryImportJson),
+                  onTap: _busy ? null : () => unawaited(_importJson()),
+                ),
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            if (chartDays.isNotEmpty) ...[
+              generateSection(
+                title: l.tetherHistoryChart7dTitle,
+                items: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: SizedBox(
+                      height: 92,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final day in chartDays)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      formatHotspotBytes(day.totalBytes),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyle.caption2
+                                          .of(context)
+                                          .copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Expanded(
+                                      child: Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: FractionallySizedBox(
+                                          heightFactor: maxChartBytes > 0
+                                              ? (day.totalBytes / maxChartBytes)
+                                                    .clamp(0.08, 1.0)
+                                              : 0.08,
+                                          widthFactor: 0.72,
+                                          child: DecoratedBox(
+                                            decoration: ShapeDecoration(
+                                              shape: AppShape.xs,
+                                              color: day.totalBytes > 0
+                                                  ? colors.primary
+                                                  : colors
+                                                        .surfaceContainerHighest,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      day.dayKey.length >= 10
+                                          ? day.dayKey.substring(5)
+                                          : day.dayKey,
+                                      maxLines: 1,
+                                      style: AppTextStyle.caption2.of(context),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: infoSectionSpacing),
+            ],
+            if (topDevices.isNotEmpty) ...[
+              generateSection(
+                title: l.tetherHistoryTopDevicesTitle,
+                items: [
+                  for (final dev in topDevices)
+                    DetailRow(
+                      title: dev.label,
+                      value: Text(
+                        formatHotspotBytes(dev.bytes),
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: true)
+                            .copyWith(color: colors.primary),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: infoSectionSpacing),
+            ],
             if (days.isEmpty)
               generateSection(
                 items: [

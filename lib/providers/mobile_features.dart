@@ -63,19 +63,24 @@ abstract class _PersistedBoolNotifier extends Notifier<bool> {
     state = next;
     unawaited(writeValue(next));
     if (syncAndroidAutoVpn) {
-      _pushAutoVpnSettings();
+      pushAutoVpnSettings();
     }
   }
 
-  void _pushAutoVpnSettings() {
+  void pushAutoVpnSettings() {
     unawaited(
       app?.syncAutoVpnSettings(
         onCellular: ref.read(autoVpnOnCellularProvider),
         offWifi: ref.read(autoVpnOffWifiProvider),
         startOnBoot: ref.read(autoStartOnBootProvider),
+        trustedWifiOnly: ref.read(autoVpnTrustedWifiOnlyProvider),
+        onUntrustedWifi: ref.read(autoVpnOnUntrustedWifiProvider),
+        trustedSsids: ref.read(excludeSSIDsProvider),
       ),
     );
   }
+
+  void _pushAutoVpnSettings() => pushAutoVpnSettings();
 }
 
 class AutoVpnOnCellularNotifier extends _PersistedBoolNotifier {
@@ -123,6 +128,52 @@ class AutoStartOnBootNotifier extends _PersistedBoolNotifier {
 
 final autoStartOnBootProvider = NotifierProvider<AutoStartOnBootNotifier, bool>(
   AutoStartOnBootNotifier.new,
+);
+
+class AutoVpnTrustedWifiOnlyNotifier extends _PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnTrustedWifiOnly();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoVpnTrustedWifiOnly(value);
+}
+
+final autoVpnTrustedWifiOnlyProvider =
+    NotifierProvider<AutoVpnTrustedWifiOnlyNotifier, bool>(
+      AutoVpnTrustedWifiOnlyNotifier.new,
+    );
+
+class AutoVpnOnUntrustedWifiNotifier extends _PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnOnUntrustedWifi();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoVpnOnUntrustedWifi(value);
+}
+
+final autoVpnOnUntrustedWifiProvider =
+    NotifierProvider<AutoVpnOnUntrustedWifiNotifier, bool>(
+      AutoVpnOnUntrustedWifiNotifier.new,
+    );
+
+class AdBlockShieldNotifier extends _PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAdBlockShield();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setAdBlockShield(value);
+}
+
+final adBlockShieldProvider = NotifierProvider<AdBlockShieldNotifier, bool>(
+  AdBlockShieldNotifier.new,
 );
 
 class RootHotspotShareNotifier extends _PersistedBoolNotifier {

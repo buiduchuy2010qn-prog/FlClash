@@ -2207,5 +2207,151 @@
         "type": "int"
       }
     }
-  }
+  },
+  "adBlockShieldTitle": "1-Tap Ad & Tracker Shield",
+  "adBlockShieldDesc": "Reject known ad/tracking SDK domains across phone and hotspot clients while keeping apps & banking intact",
+  "adBlockShieldAppliedTip": "Ad & Tracker Shield enabled and applied",
+  "adBlockShieldDisabledTip": "Ad & Tracker Shield disabled",
+  "speedtestTitle": "Real Download Speedtest",
+  "speedtestSubtitle": "Test 1 MB real download throughput on top low-ping nodes and switch in 1 tap",
+  "speedtestRun": "Test Top 5 Nodes",
+  "speedtestRunning": "Testing node {current}/{total}...",
+  "@speedtestRunning": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "speedtestVpnRequired": "Connect VPN first before running download speedtest",
+  "speedtestNoNodes": "No selectable nodes available in current group",
+  "speedtestBestBanner": "Fastest: {node} ({mbps} Mbps)",
+  "@speedtestBestBanner": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      },
+      "mbps": {
+        "type": "String"
+      }
+    }
+  },
+  "speedtestSwitchAction": "Use",
+  "speedtestSwitchedTip": "Switched to {node} ({mbps} Mbps)",
+  "@speedtestSwitchedTip": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      },
+      "mbps": {
+        "type": "String"
+      }
+    }
+  },
+  "speedtestQuarantinedTag": "Quarantined",
+  "speedtestFailedLabel": "Failed",
+  "speedtestCurrentBadge": "Current",
+  "hotspotQrTitle": "Hotspot QR & Wi-Fi Config",
+  "hotspotQrDesc": "Scan QR to connect guests instantly or edit hotspot SSID and password",
+  "hotspotQrScanHint": "Scan with another phone camera to join VPN hotspot",
+  "hotspotCopyPassword": "Copy Password",
+  "hotspotPasswordCopied": "Hotspot password copied",
+  "hotspotSsidLabel": "Hotspot Name (SSID)",
+  "hotspotPasswordLabel": "Password (min 8 chars, blank = open)",
+  "hotspotHiddenSsidToggle": "Hide Wi-Fi name (Hidden SSID)",
+  "hotspotSaveWifiConfig": "Save Wi-Fi Config",
+  "hotspotWifiSavedTip": "Updated hotspot Wi-Fi configuration",
+  "hotspotSsidEmptyError": "Hotspot name cannot be empty",
+  "hotspotPasswordMinLenError": "Password must be blank or 8–63 characters",
+  "hotspotSoftApUnsupported": "This ROM or current privilege state does not expose SoftAP Wi-Fi configuration",
+  "hotspotAutoTitle": "Hotspot Automation & Guest Defaults",
+  "hotspotAutoDesc": "New-client alerts, guest limits, 80% warning, battery guard, sleep timer & idle stop",
+  "hotspotAutoNotifyNewClient": "Alert when a new device joins",
+  "hotspotAutoNotifyNewClientDesc": "Show a notification with 1-tap Block button for unknown devices",
+  "hotspotAutoWarn80": "Warn at 80% time or data limit",
+  "hotspotAutoWarn80Desc": "Notify before auto-blocking a client who reaches their daily limit",
+  "hotspotAutoGuestTimeLabel": "Default guest time limit",
+  "hotspotAutoGuestDataLabel": "Default guest data limit",
+  "hotspotAutoBatteryGuardLabel": "Battery guard (auto-stop below)",
+  "hotspotAutoSleepTimerLabel": "Sleep timer (auto-stop after)",
+  "hotspotAutoIdleStopLabel": "Idle auto-stop (0 clients)",
+  "hotspotAutoOff": "Off",
+  "hotspotAutoBatteryOption": "{percent}%",
+  "@hotspotAutoBatteryOption": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hotspotAutoMbOption": "{mb} MB",
+  "@hotspotAutoMbOption": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "hotspotAutoMinOption": "{minutes}m",
+  "@hotspotAutoMinOption": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hotspotAutoSleepActiveUntil": "Active until {time}",
+  "@hotspotAutoSleepActiveUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hotspotAutoSavedTip": "Saved hotspot automation settings",
+  "adbDiagTitle": "1-Tap ADB & Shizuku Diagnostic",
+  "adbDiagDesc": "Inspect Wireless Debugging, TCP 5555 daemon, contract version & Shizuku readiness",
+  "adbDiagRun": "Run Diagnostic",
+  "adbDiagSdkRow": "Android SDK",
+  "adbDiagWifiRow": "Wi-Fi Internet Connected",
+  "adbDiagPairedRow": "Wireless Debugging Paired",
+  "adbDiagDaemonRow": "Helper Daemon Alive",
+  "adbDiagContractRow": "Helper Contract Version",
+  "adbDiagTcpRow": "TCP Port 5555 Ready",
+  "adbDiagWirelessPortRow": "mDNS Connect Port",
+  "adbDiagShizukuRow": "Shizuku Service / Permission",
+  "adbDiagRootRow": "Root (su) Binary",
+  "adbDiagRecReadyOffline": "Ready — daemon/TCP 5555 is warm; hotspot works offline on 4G.",
+  "adbDiagRecReadyWifi": "Paired on Wi-Fi — you can start VPN hotspot directly.",
+  "adbDiagRecReadyShizuku": "Shizuku permission granted and ready.",
+  "adbDiagRecReadyRoot": "Root access available as fallback.",
+  "adbDiagRecNeedAndroid11": "Android 11+ is required for Wireless Debugging; use Root or LAN Proxy.",
+  "adbDiagRecNeedPair": "Tap auto-pair notification, then pair once in Wireless Debugging settings.",
+  "adbDiagRecNeedWifiOrTcp": "Turn on Wi-Fi + Wireless Debugging briefly after reboot so TCP 5555 warms up for 4G offline use.",
+  "adbDiagRecNeedToggle": "Toggle Wireless Debugging off and back on while on Wi-Fi so FlClash discovers the connect port.",
+  "tetherHistoryChart7dTitle": "7-Day Hotspot Usage",
+  "tetherHistoryTopDevicesTitle": "Top Data Devices (7 Days)",
+  "tetherHistoryExportJson": "Export JSON",
+  "tetherHistoryImportJson": "Import JSON",
+  "tetherHistoryExportCopied": "Copied hotspot rules & history JSON to clipboard",
+  "tetherHistoryImportHint": "Paste exported hotspot JSON here",
+  "tetherHistoryImportSuccess": "Imported hotspot rules & history cleanly",
+  "tetherHistoryImportFailed": "Invalid or unsupported hotspot JSON",
+  "autoVpnTrustedWifiOnly": "Auto-disconnect only on Trusted Wi-Fi",
+  "autoVpnTrustedWifiOnlyDesc": "Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below",
+  "autoVpnOnUntrustedWifi": "Auto-connect VPN on untrusted Wi-Fi",
+  "autoVpnOnUntrustedWifiDesc": "Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list",
+  "addCurrentWifiSsid": "Add current Wi-Fi",
+  "addedCurrentWifiSsidTip": "Added trusted Wi-Fi: {ssid}",
+  "@addedCurrentWifiSsidTip": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "currentWifiSsidUnavailable": "Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)"
 }

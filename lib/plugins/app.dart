@@ -331,6 +331,9 @@ class App extends AppIconSource {
     required bool onCellular,
     required bool offWifi,
     required bool startOnBoot,
+    bool? trustedWifiOnly,
+    bool? onUntrustedWifi,
+    List<String>? trustedSsids,
   }) async {
     if (!Platform.isAndroid) return;
     try {
@@ -338,6 +341,9 @@ class App extends AppIconSource {
         'onCellular': onCellular,
         'offWifi': offWifi,
         'startOnBoot': startOnBoot,
+        'trustedWifiOnly': ?trustedWifiOnly,
+        'onUntrustedWifi': ?onUntrustedWifi,
+        'trustedSsids': ?trustedSsids,
       });
     } catch (_) {}
   }
@@ -640,6 +646,102 @@ class App extends AppIconSource {
     }
   }
 
+  Future<ShizukuTetherStatus> setHotspotAutomationConfig(
+    HotspotAutomationConfig config,
+  ) async {
+    if (!Platform.isAndroid) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setHotspotAutomationConfig',
+        config.toMap(),
+      );
+      return ShizukuTetherStatus.fromMap(raw);
+    } catch (_) {
+      return const ShizukuTetherStatus.unsupported();
+    }
+  }
+
+  Future<SoftApConfigInfo> getSoftApConfig() async {
+    if (!Platform.isAndroid) {
+      return const SoftApConfigInfo.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'getSoftApConfig',
+      );
+      return SoftApConfigInfo.fromMap(raw);
+    } catch (e) {
+      return SoftApConfigInfo.unsupported(error: e.toString());
+    }
+  }
+
+  Future<SoftApConfigInfo> updateSoftApConfig({
+    required String ssid,
+    required String passphrase,
+    bool hidden = false,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const SoftApConfigInfo.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'updateSoftApConfig',
+        {'ssid': ssid, 'passphrase': passphrase, 'hidden': hidden},
+      );
+      return SoftApConfigInfo.fromMap(raw);
+    } catch (e) {
+      return SoftApConfigInfo.unsupported(error: e.toString());
+    }
+  }
+
+  Future<AdbDiagnosticResult> runAdbDiagnostic() async {
+    if (!Platform.isAndroid) {
+      return const AdbDiagnosticResult.unsupported();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'runAdbDiagnostic',
+      );
+      return AdbDiagnosticResult.fromMap(raw);
+    } catch (_) {
+      return const AdbDiagnosticResult.unsupported();
+    }
+  }
+
+  Future<String?> exportHotspotState() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await methodChannel.invokeMethod<String>('exportHotspotState');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({bool ok, ShizukuTetherStatus status})> importHotspotState(
+    String rawState,
+  ) async {
+    if (!Platform.isAndroid) {
+      return (ok: false, status: const ShizukuTetherStatus.unsupported());
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'importHotspotState',
+        {'raw': rawState},
+      );
+      final statusRaw = raw?['status'];
+      return (
+        ok: raw?['ok'] == true,
+        status: statusRaw is Map
+            ? ShizukuTetherStatus.fromMap(Map<String, dynamic>.from(statusRaw))
+            : const ShizukuTetherStatus.unsupported(),
+      );
+    } catch (_) {
+      return (ok: false, status: const ShizukuTetherStatus.unsupported());
+    }
+  }
+
   Future<AdbPairNotificationResult> startAdbPairNotification() async {
     if (!Platform.isAndroid) {
       return const AdbPairNotificationResult(shown: false);
@@ -881,6 +983,199 @@ class TetherDailyHistoryDay {
   final List<TetherConnectedClient> devices;
 }
 
+class HotspotAutomationConfig {
+  const HotspotAutomationConfig({
+    this.notifyNewClient = true,
+    this.guestTimeLimitMinutes = 0,
+    this.guestDataLimitMb = 0,
+    this.warnAt80Percent = true,
+    this.batteryGuardPercent = 0,
+    this.sleepTimerEndMs = 0,
+    this.idleAutoStopMinutes = 0,
+  });
+
+  factory HotspotAutomationConfig.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const HotspotAutomationConfig();
+    return HotspotAutomationConfig(
+      notifyNewClient: raw['notifyNewClient'] != false,
+      guestTimeLimitMinutes:
+          (raw['guestTimeLimitMinutes'] as num?)?.toInt() ?? 0,
+      guestDataLimitMb: (raw['guestDataLimitMb'] as num?)?.toInt() ?? 0,
+      warnAt80Percent: raw['warnAt80Percent'] != false,
+      batteryGuardPercent: (raw['batteryGuardPercent'] as num?)?.toInt() ?? 0,
+      sleepTimerEndMs: (raw['sleepTimerEndMs'] as num?)?.toInt() ?? 0,
+      idleAutoStopMinutes: (raw['idleAutoStopMinutes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final bool notifyNewClient;
+  final int guestTimeLimitMinutes;
+  final int guestDataLimitMb;
+  final bool warnAt80Percent;
+  final int batteryGuardPercent;
+  final int sleepTimerEndMs;
+  final int idleAutoStopMinutes;
+
+  HotspotAutomationConfig copyWith({
+    bool? notifyNewClient,
+    int? guestTimeLimitMinutes,
+    int? guestDataLimitMb,
+    bool? warnAt80Percent,
+    int? batteryGuardPercent,
+    int? sleepTimerEndMs,
+    int? idleAutoStopMinutes,
+  }) {
+    return HotspotAutomationConfig(
+      notifyNewClient: notifyNewClient ?? this.notifyNewClient,
+      guestTimeLimitMinutes:
+          guestTimeLimitMinutes ?? this.guestTimeLimitMinutes,
+      guestDataLimitMb: guestDataLimitMb ?? this.guestDataLimitMb,
+      warnAt80Percent: warnAt80Percent ?? this.warnAt80Percent,
+      batteryGuardPercent: batteryGuardPercent ?? this.batteryGuardPercent,
+      sleepTimerEndMs: sleepTimerEndMs ?? this.sleepTimerEndMs,
+      idleAutoStopMinutes: idleAutoStopMinutes ?? this.idleAutoStopMinutes,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'notifyNewClient': notifyNewClient,
+    'guestTimeLimitMinutes': guestTimeLimitMinutes,
+    'guestDataLimitMb': guestDataLimitMb,
+    'warnAt80Percent': warnAt80Percent,
+    'batteryGuardPercent': batteryGuardPercent,
+    'sleepTimerEndMs': sleepTimerEndMs,
+    'idleAutoStopMinutes': idleAutoStopMinutes,
+  };
+}
+
+class SoftApConfigInfo {
+  const SoftApConfigInfo({
+    required this.supported,
+    this.ok = false,
+    this.ssid = '',
+    this.passphrase = '',
+    this.hidden = false,
+    this.securityType = 1,
+    this.qrPayload = '',
+    this.active = false,
+    this.error = '',
+  });
+
+  const SoftApConfigInfo.unsupported({this.error = ''})
+    : supported = false,
+      ok = false,
+      ssid = '',
+      passphrase = '',
+      hidden = false,
+      securityType = 1,
+      qrPayload = '',
+      active = false;
+
+  factory SoftApConfigInfo.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const SoftApConfigInfo.unsupported();
+    return SoftApConfigInfo(
+      supported: raw['supported'] == true,
+      ok: raw['ok'] == true,
+      ssid: raw['ssid']?.toString() ?? '',
+      passphrase: raw['passphrase']?.toString() ?? '',
+      hidden: raw['hidden'] == true,
+      securityType: (raw['securityType'] as num?)?.toInt() ?? 1,
+      qrPayload: raw['qrPayload']?.toString() ?? '',
+      active: raw['active'] == true,
+      error: raw['error']?.toString() ?? '',
+    );
+  }
+
+  final bool supported;
+  final bool ok;
+  final String ssid;
+  final String passphrase;
+  final bool hidden;
+  final int securityType;
+  final String qrPayload;
+  final bool active;
+  final String error;
+}
+
+class AdbDiagnosticResult {
+  const AdbDiagnosticResult({
+    required this.sdkInt,
+    required this.wifiConnected,
+    required this.adbPaired,
+    required this.daemonAlive,
+    required this.contractVersion,
+    required this.expectedContractVersion,
+    required this.tcpModeEnabled,
+    required this.tcpPort,
+    required this.tcpPortListening,
+    required this.wirelessPort,
+    this.wirelessHost = '',
+    required this.shizukuInstalled,
+    required this.shizukuRunning,
+    required this.shizukuGranted,
+    required this.rootAvailable,
+    this.recommendation = '',
+  });
+
+  const AdbDiagnosticResult.unsupported()
+    : sdkInt = 0,
+      wifiConnected = false,
+      adbPaired = false,
+      daemonAlive = false,
+      contractVersion = 0,
+      expectedContractVersion = 0,
+      tcpModeEnabled = false,
+      tcpPort = 5555,
+      tcpPortListening = false,
+      wirelessPort = -1,
+      wirelessHost = '',
+      shizukuInstalled = false,
+      shizukuRunning = false,
+      shizukuGranted = false,
+      rootAvailable = false,
+      recommendation = '';
+
+  factory AdbDiagnosticResult.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const AdbDiagnosticResult.unsupported();
+    return AdbDiagnosticResult(
+      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
+      wifiConnected: raw['wifiConnected'] == true,
+      adbPaired: raw['adbPaired'] == true,
+      daemonAlive: raw['daemonAlive'] == true,
+      contractVersion: (raw['contractVersion'] as num?)?.toInt() ?? 0,
+      expectedContractVersion:
+          (raw['expectedContractVersion'] as num?)?.toInt() ?? 0,
+      tcpModeEnabled: raw['tcpModeEnabled'] == true,
+      tcpPort: (raw['tcpPort'] as num?)?.toInt() ?? 5555,
+      tcpPortListening: raw['tcpPortListening'] == true,
+      wirelessPort: (raw['wirelessPort'] as num?)?.toInt() ?? -1,
+      wirelessHost: raw['wirelessHost']?.toString() ?? '',
+      shizukuInstalled: raw['shizukuInstalled'] == true,
+      shizukuRunning: raw['shizukuRunning'] == true,
+      shizukuGranted: raw['shizukuGranted'] == true,
+      rootAvailable: raw['rootAvailable'] == true,
+      recommendation: raw['recommendation']?.toString() ?? '',
+    );
+  }
+
+  final int sdkInt;
+  final bool wifiConnected;
+  final bool adbPaired;
+  final bool daemonAlive;
+  final int contractVersion;
+  final int expectedContractVersion;
+  final bool tcpModeEnabled;
+  final int tcpPort;
+  final bool tcpPortListening;
+  final int wirelessPort;
+  final String wirelessHost;
+  final bool shizukuInstalled;
+  final bool shizukuRunning;
+  final bool shizukuGranted;
+  final bool rootAvailable;
+  final String recommendation;
+}
+
 enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
 
 class ShizukuTetherStatus {
@@ -911,6 +1206,7 @@ class ShizukuTetherStatus {
     this.todayHotspotBytes = 0,
     this.blockedClients = const [],
     this.dailyClientHistory = const [],
+    this.automationConfig = const HotspotAutomationConfig(),
   });
 
   const ShizukuTetherStatus.unsupported()
@@ -939,7 +1235,8 @@ class ShizukuTetherStatus {
       clientBlockingSupported = true,
       todayHotspotBytes = 0,
       blockedClients = const [],
-      dailyClientHistory = const [];
+      dailyClientHistory = const [],
+      automationConfig = const HotspotAutomationConfig();
 
   factory ShizukuTetherStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const ShizukuTetherStatus.unsupported();
@@ -971,6 +1268,7 @@ class ShizukuTetherStatus {
           if (entry is Map)
             TetherDailyHistoryDay.fromMap(Map<String, dynamic>.from(entry)),
     ];
+    final autoRaw = raw['automationConfig'];
     return ShizukuTetherStatus(
       state: state,
       active: raw['active'] == true,
@@ -999,6 +1297,9 @@ class ShizukuTetherStatus {
       todayHotspotBytes: (raw['todayHotspotBytes'] as num?)?.toInt() ?? 0,
       blockedClients: blocked,
       dailyClientHistory: history,
+      automationConfig: autoRaw is Map
+          ? HotspotAutomationConfig.fromMap(Map<String, dynamic>.from(autoRaw))
+          : const HotspotAutomationConfig(),
     );
   }
 
@@ -1028,6 +1329,7 @@ class ShizukuTetherStatus {
   final int todayHotspotBytes;
   final List<TetherConnectedClient> blockedClients;
   final List<TetherDailyHistoryDay> dailyClientHistory;
+  final HotspotAutomationConfig automationConfig;
 }
 
 class OemCompatStatus {

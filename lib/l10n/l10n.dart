@@ -10033,6 +10033,492 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} session(s)'**
   String tetherClientSessionsCount(int count);
+
+  /// No description provided for @adBlockShieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1-Tap Ad & Tracker Shield'**
+  String get adBlockShieldTitle;
+
+  /// No description provided for @adBlockShieldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject known ad/tracking SDK domains across phone and hotspot clients while keeping apps & banking intact'**
+  String get adBlockShieldDesc;
+
+  /// No description provided for @adBlockShieldAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield enabled and applied'**
+  String get adBlockShieldAppliedTip;
+
+  /// No description provided for @adBlockShieldDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield disabled'**
+  String get adBlockShieldDisabledTip;
+
+  /// No description provided for @speedtestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Real Download Speedtest'**
+  String get speedtestTitle;
+
+  /// No description provided for @speedtestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Test 1 MB real download throughput on top low-ping nodes and switch in 1 tap'**
+  String get speedtestSubtitle;
+
+  /// No description provided for @speedtestRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Top 5 Nodes'**
+  String get speedtestRun;
+
+  /// No description provided for @speedtestRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing node {current}/{total}...'**
+  String speedtestRunning(int current, int total);
+
+  /// No description provided for @speedtestVpnRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect VPN first before running download speedtest'**
+  String get speedtestVpnRequired;
+
+  /// No description provided for @speedtestNoNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'No selectable nodes available in current group'**
+  String get speedtestNoNodes;
+
+  /// No description provided for @speedtestBestBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest: {node} ({mbps} Mbps)'**
+  String speedtestBestBanner(String node, String mbps);
+
+  /// No description provided for @speedtestSwitchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get speedtestSwitchAction;
+
+  /// No description provided for @speedtestSwitchedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to {node} ({mbps} Mbps)'**
+  String speedtestSwitchedTip(String node, String mbps);
+
+  /// No description provided for @speedtestQuarantinedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarantined'**
+  String get speedtestQuarantinedTag;
+
+  /// No description provided for @speedtestFailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get speedtestFailedLabel;
+
+  /// No description provided for @speedtestCurrentBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get speedtestCurrentBadge;
+
+  /// No description provided for @hotspotQrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot QR & Wi-Fi Config'**
+  String get hotspotQrTitle;
+
+  /// No description provided for @hotspotQrDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR to connect guests instantly or edit hotspot SSID and password'**
+  String get hotspotQrDesc;
+
+  /// No description provided for @hotspotQrScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with another phone camera to join VPN hotspot'**
+  String get hotspotQrScanHint;
+
+  /// No description provided for @hotspotCopyPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Password'**
+  String get hotspotCopyPassword;
+
+  /// No description provided for @hotspotPasswordCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot password copied'**
+  String get hotspotPasswordCopied;
+
+  /// No description provided for @hotspotSsidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot Name (SSID)'**
+  String get hotspotSsidLabel;
+
+  /// No description provided for @hotspotPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (min 8 chars, blank = open)'**
+  String get hotspotPasswordLabel;
+
+  /// No description provided for @hotspotHiddenSsidToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Wi-Fi name (Hidden SSID)'**
+  String get hotspotHiddenSsidToggle;
+
+  /// No description provided for @hotspotSaveWifiConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Wi-Fi Config'**
+  String get hotspotSaveWifiConfig;
+
+  /// No description provided for @hotspotWifiSavedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated hotspot Wi-Fi configuration'**
+  String get hotspotWifiSavedTip;
+
+  /// No description provided for @hotspotSsidEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot name cannot be empty'**
+  String get hotspotSsidEmptyError;
+
+  /// No description provided for @hotspotPasswordMinLenError.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be blank or 8–63 characters'**
+  String get hotspotPasswordMinLenError;
+
+  /// No description provided for @hotspotSoftApUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This ROM or current privilege state does not expose SoftAP Wi-Fi configuration'**
+  String get hotspotSoftApUnsupported;
+
+  /// No description provided for @hotspotAutoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot Automation & Guest Defaults'**
+  String get hotspotAutoTitle;
+
+  /// No description provided for @hotspotAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'New-client alerts, guest limits, 80% warning, battery guard, sleep timer & idle stop'**
+  String get hotspotAutoDesc;
+
+  /// No description provided for @hotspotAutoNotifyNewClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert when a new device joins'**
+  String get hotspotAutoNotifyNewClient;
+
+  /// No description provided for @hotspotAutoNotifyNewClientDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a notification with 1-tap Block button for unknown devices'**
+  String get hotspotAutoNotifyNewClientDesc;
+
+  /// No description provided for @hotspotAutoWarn80.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn at 80% time or data limit'**
+  String get hotspotAutoWarn80;
+
+  /// No description provided for @hotspotAutoWarn80Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify before auto-blocking a client who reaches their daily limit'**
+  String get hotspotAutoWarn80Desc;
+
+  /// No description provided for @hotspotAutoGuestTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default guest time limit'**
+  String get hotspotAutoGuestTimeLabel;
+
+  /// No description provided for @hotspotAutoGuestDataLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default guest data limit'**
+  String get hotspotAutoGuestDataLabel;
+
+  /// No description provided for @hotspotAutoBatteryGuardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery guard (auto-stop below)'**
+  String get hotspotAutoBatteryGuardLabel;
+
+  /// No description provided for @hotspotAutoSleepTimerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer (auto-stop after)'**
+  String get hotspotAutoSleepTimerLabel;
+
+  /// No description provided for @hotspotAutoIdleStopLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle auto-stop (0 clients)'**
+  String get hotspotAutoIdleStopLabel;
+
+  /// No description provided for @hotspotAutoOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get hotspotAutoOff;
+
+  /// No description provided for @hotspotAutoBatteryOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String hotspotAutoBatteryOption(int percent);
+
+  /// No description provided for @hotspotAutoMbOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{mb} MB'**
+  String hotspotAutoMbOption(int mb);
+
+  /// No description provided for @hotspotAutoMinOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String hotspotAutoMinOption(int minutes);
+
+  /// No description provided for @hotspotAutoSleepActiveUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Active until {time}'**
+  String hotspotAutoSleepActiveUntil(String time);
+
+  /// No description provided for @hotspotAutoSavedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved hotspot automation settings'**
+  String get hotspotAutoSavedTip;
+
+  /// No description provided for @adbDiagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'1-Tap ADB & Shizuku Diagnostic'**
+  String get adbDiagTitle;
+
+  /// No description provided for @adbDiagDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect Wireless Debugging, TCP 5555 daemon, contract version & Shizuku readiness'**
+  String get adbDiagDesc;
+
+  /// No description provided for @adbDiagRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Diagnostic'**
+  String get adbDiagRun;
+
+  /// No description provided for @adbDiagSdkRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Android SDK'**
+  String get adbDiagSdkRow;
+
+  /// No description provided for @adbDiagWifiRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi Internet Connected'**
+  String get adbDiagWifiRow;
+
+  /// No description provided for @adbDiagPairedRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless Debugging Paired'**
+  String get adbDiagPairedRow;
+
+  /// No description provided for @adbDiagDaemonRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Helper Daemon Alive'**
+  String get adbDiagDaemonRow;
+
+  /// No description provided for @adbDiagContractRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Helper Contract Version'**
+  String get adbDiagContractRow;
+
+  /// No description provided for @adbDiagTcpRow.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP Port 5555 Ready'**
+  String get adbDiagTcpRow;
+
+  /// No description provided for @adbDiagWirelessPortRow.
+  ///
+  /// In en, this message translates to:
+  /// **'mDNS Connect Port'**
+  String get adbDiagWirelessPortRow;
+
+  /// No description provided for @adbDiagShizukuRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku Service / Permission'**
+  String get adbDiagShizukuRow;
+
+  /// No description provided for @adbDiagRootRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (su) Binary'**
+  String get adbDiagRootRow;
+
+  /// No description provided for @adbDiagRecReadyOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready — daemon/TCP 5555 is warm; hotspot works offline on 4G.'**
+  String get adbDiagRecReadyOffline;
+
+  /// No description provided for @adbDiagRecReadyWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired on Wi-Fi — you can start VPN hotspot directly.'**
+  String get adbDiagRecReadyWifi;
+
+  /// No description provided for @adbDiagRecReadyShizuku.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku permission granted and ready.'**
+  String get adbDiagRecReadyShizuku;
+
+  /// No description provided for @adbDiagRecReadyRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root access available as fallback.'**
+  String get adbDiagRecReadyRoot;
+
+  /// No description provided for @adbDiagRecNeedAndroid11.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 11+ is required for Wireless Debugging; use Root or LAN Proxy.'**
+  String get adbDiagRecNeedAndroid11;
+
+  /// No description provided for @adbDiagRecNeedPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap auto-pair notification, then pair once in Wireless Debugging settings.'**
+  String get adbDiagRecNeedPair;
+
+  /// No description provided for @adbDiagRecNeedWifiOrTcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Wi-Fi + Wireless Debugging briefly after reboot so TCP 5555 warms up for 4G offline use.'**
+  String get adbDiagRecNeedWifiOrTcp;
+
+  /// No description provided for @adbDiagRecNeedToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Wireless Debugging off and back on while on Wi-Fi so FlClash discovers the connect port.'**
+  String get adbDiagRecNeedToggle;
+
+  /// No description provided for @tetherHistoryChart7dTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'7-Day Hotspot Usage'**
+  String get tetherHistoryChart7dTitle;
+
+  /// No description provided for @tetherHistoryTopDevicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Data Devices (7 Days)'**
+  String get tetherHistoryTopDevicesTitle;
+
+  /// No description provided for @tetherHistoryExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON'**
+  String get tetherHistoryExportJson;
+
+  /// No description provided for @tetherHistoryImportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Import JSON'**
+  String get tetherHistoryImportJson;
+
+  /// No description provided for @tetherHistoryExportCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied hotspot rules & history JSON to clipboard'**
+  String get tetherHistoryExportCopied;
+
+  /// No description provided for @tetherHistoryImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste exported hotspot JSON here'**
+  String get tetherHistoryImportHint;
+
+  /// No description provided for @tetherHistoryImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported hotspot rules & history cleanly'**
+  String get tetherHistoryImportSuccess;
+
+  /// No description provided for @tetherHistoryImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid or unsupported hotspot JSON'**
+  String get tetherHistoryImportFailed;
+
+  /// No description provided for @autoVpnTrustedWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-disconnect only on Trusted Wi-Fi'**
+  String get autoVpnTrustedWifiOnly;
+
+  /// No description provided for @autoVpnTrustedWifiOnlyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below'**
+  String get autoVpnTrustedWifiOnlyDesc;
+
+  /// No description provided for @autoVpnOnUntrustedWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-connect VPN on untrusted Wi-Fi'**
+  String get autoVpnOnUntrustedWifi;
+
+  /// No description provided for @autoVpnOnUntrustedWifiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list'**
+  String get autoVpnOnUntrustedWifiDesc;
+
+  /// No description provided for @addCurrentWifiSsid.
+  ///
+  /// In en, this message translates to:
+  /// **'Add current Wi-Fi'**
+  String get addCurrentWifiSsid;
+
+  /// No description provided for @addedCurrentWifiSsidTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Added trusted Wi-Fi: {ssid}'**
+  String addedCurrentWifiSsidTip(String ssid);
+
+  /// No description provided for @currentWifiSsidUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)'**
+  String get currentWifiSsidUnavailable;
 }
 
 class _AppLocalizationsDelegate

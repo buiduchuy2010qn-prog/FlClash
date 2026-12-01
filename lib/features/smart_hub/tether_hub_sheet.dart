@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/features/smart_hub/hotspot_client_sheet.dart';
+import 'package:fl_clash/features/smart_hub/hotspot_qr_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/battery.dart';
@@ -514,6 +515,28 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       }
                     }()),
                   ),
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.qrCode),
+                    title: Text(l.hotspotQrTitle),
+                    subtitle: Text(l.hotspotQrDesc),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(showHotspotQrSheet(context)),
+                  ),
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.customize),
+                    title: Text(l.hotspotAutoTitle),
+                    subtitle: Text(l.hotspotAutoDesc),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(
+                      showHotspotAutomationSheet(
+                        context,
+                        initialConfig: _status.automationConfig,
+                        onStatusUpdated: (next) {
+                          if (mounted) setState(() => _status = next);
+                        },
+                      ),
+                    ),
+                  ),
                 ],
               ),
               if (_status.active) ...[
@@ -733,6 +756,13 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       trailing: const GlyphIcon(AppGlyphs.openExternal),
                       onTap: () =>
                           unawaited(app?.openWirelessDebuggingSettings()),
+                    ),
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.radar),
+                      title: Text(l.adbDiagTitle),
+                      subtitle: Text(l.adbDiagDesc),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(showAdbDiagnosticSheet(context)),
                     ),
                     ListItem.toggle(
                       title: Text(l.adbTcpModeTitle),

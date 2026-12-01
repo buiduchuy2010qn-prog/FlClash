@@ -140,6 +140,33 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     });
   }
 
+  Future<void> _handleAddCurrentWifi() async {
+    final l = context.appLocalizations;
+    final raw = await WifiSsidManager.instance.getSsid();
+    if (!mounted) return;
+    var clean = raw?.trim() ?? '';
+    if (clean.startsWith('"') && clean.endsWith('"') && clean.length >= 2) {
+      clean = clean.substring(1, clean.length - 1).trim();
+    }
+    if (clean.isEmpty || clean == '<unknown ssid>' || clean == '0x') {
+      dialogs.showBanner(
+        l.currentWifiSsidUnavailable,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final current = ref.read(excludeSSIDsProvider);
+    if (!current.contains(clean)) {
+      ref.read(excludeSSIDsProvider.notifier).update((state) {
+        return [...state.toSet(), clean];
+      });
+    }
+    dialogs.showBanner(
+      l.addedCurrentWifiSsidTip(clean),
+      level: BannerLevel.success,
+    );
+  }
+
   void _handleReorder(int oldIndex, newIndex) {
     ref.read(excludeSSIDsProvider.notifier).update((value) {
       return value.copyAndReorder(oldIndex, newIndex);
@@ -297,6 +324,8 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     final appLocalizations = context.appLocalizations;
     final onCellular = ref.watch(autoVpnOnCellularProvider);
     final offWifi = ref.watch(autoVpnOffWifiProvider);
+    final trustedWifiOnly = ref.watch(autoVpnTrustedWifiOnlyProvider);
+    final onUntrustedWifi = ref.watch(autoVpnOnUntrustedWifiProvider);
     final startOnBoot = ref.watch(autoStartOnBootProvider);
     return generateSection(
       title: appLocalizations.autoVpnSectionTitle,
@@ -315,6 +344,22 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
           value: offWifi,
           onChanged: (value) {
             ref.read(autoVpnOffWifiProvider.notifier).value = value;
+          },
+        ),
+        ListItem.toggle(
+          title: Text(appLocalizations.autoVpnTrustedWifiOnly),
+          subtitle: Text(appLocalizations.autoVpnTrustedWifiOnlyDesc),
+          value: trustedWifiOnly,
+          onChanged: (value) {
+            ref.read(autoVpnTrustedWifiOnlyProvider.notifier).value = value;
+          },
+        ),
+        ListItem.toggle(
+          title: Text(appLocalizations.autoVpnOnUntrustedWifi),
+          subtitle: Text(appLocalizations.autoVpnOnUntrustedWifiDesc),
+          value: onUntrustedWifi,
+          onChanged: (value) {
+            ref.read(autoVpnOnUntrustedWifiProvider.notifier).value = value;
           },
         ),
         ListItem.toggle(
@@ -361,12 +406,18 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
             tooltip: appLocalizations.selectAll,
             onPressed: _handleSelectAll,
           ),
-        ] else
+        ] else ...[
+          IconButtonData(
+            glyph: AppGlyphs.wifi,
+            tooltip: appLocalizations.addCurrentWifiSsid,
+            onPressed: () => unawaited(_handleAddCurrentWifi()),
+          ),
           IconButtonData(
             glyph: AppGlyphs.addCircle,
             tooltip: appLocalizations.add,
             onPressed: _handleAddOrUpdate,
           ),
+        ],
       ],
     );
   }

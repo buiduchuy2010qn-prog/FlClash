@@ -75,6 +75,17 @@
     <string name="tether_quota_blocked_title">Đã chặn thiết bị vượt giới hạn phát Wi-Fi</string>
     <string name="tether_quota_blocked_time_body">%1$s đã dùng hết %2$d phút trong ngày và vừa bị chặn.</string>
     <string name="tether_quota_blocked_data_body">%1$s đã dùng hết %2$d MB trong ngày và vừa bị chặn.</string>
+    <string name="tether_new_client_title">Có thiết bị lạ vừa bắt Wi-Fi VPN</string>
+    <string name="tether_new_client_body">%1$s (%2$s) vừa kết nối vào điểm phát Wi-Fi VPN của bạn.</string>
+    <string name="tether_action_block_now">Chặn ngay</string>
+    <string name="tether_client_blocked_toast">Đã chặn %1$s khỏi điểm phát Wi-Fi</string>
+    <string name="tether_quota_warn_title">Sắp chạm giới hạn phát Wi-Fi</string>
+    <string name="tether_quota_warn_time_body">%1$s đã dùng %2$d%% thời gian cho phép hôm nay (%3$d phút).</string>
+    <string name="tether_quota_warn_data_body">%1$s đã dùng %2$d%% dung lượng cho phép hôm nay (%3$d MB).</string>
+    <string name="tether_autostop_title">Đã tự tắt phát Wi-Fi</string>
+    <string name="tether_autostop_timer_body">Đã hết giờ hẹn tự tắt điểm phát Wi-Fi.</string>
+    <string name="tether_autostop_battery_body">Pin điện thoại còn %1$d%% nên app đã tự tắt phát Wi-Fi để giữ pin.</string>
+    <string name="tether_autostop_idle_body">Không có thiết bị nào kết nối suốt %1$d phút nên đã tự tắt phát Wi-Fi.</string>
     <string name="tether_err_xiaomi_security">Máy Xiaomi/HyperOS cần bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" trong Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="tether_err_oppo_vivo_perm">Máy OPPO/Realme/Vivo cần bật "Tắt giám sát quyền" ở cuối Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="hotspot_action_start">Phát Wi-Fi</string>

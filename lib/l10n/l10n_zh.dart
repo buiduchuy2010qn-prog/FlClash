@@ -5420,4 +5420,267 @@ class AppLocalizationsZh extends AppLocalizations {
   String tetherClientSessionsCount(int count) {
     return '$count 次连接';
   }
+
+  @override
+  String get adBlockShieldTitle => '一键广告与追踪拦截';
+
+  @override
+  String get adBlockShieldDesc => '为手机和热点共享设备拦截常见广告/埋点域名，同时保护常用应用与银行正常使用';
+
+  @override
+  String get adBlockShieldAppliedTip => '已开启并应用广告拦截护盾';
+
+  @override
+  String get adBlockShieldDisabledTip => '已关闭广告拦截护盾';
+
+  @override
+  String get speedtestTitle => '真实下载测速与优选节点';
+
+  @override
+  String get speedtestSubtitle => '对延迟最低的 5 个节点进行 1 MB 真实下载测速并一键切换最快节点';
+
+  @override
+  String get speedtestRun => '测试前 5 个节点';
+
+  @override
+  String speedtestRunning(int current, int total) {
+    return '正在测速 $current/$total...';
+  }
+
+  @override
+  String get speedtestVpnRequired => '请先连接 VPN，再运行下载测速';
+
+  @override
+  String get speedtestNoNodes => '当前分组中没有可测速的节点';
+
+  @override
+  String speedtestBestBanner(String node, String mbps) {
+    return '最快节点: $node ($mbps Mbps)';
+  }
+
+  @override
+  String get speedtestSwitchAction => '切换';
+
+  @override
+  String speedtestSwitchedTip(String node, String mbps) {
+    return '已切换至 $node ($mbps Mbps)';
+  }
+
+  @override
+  String get speedtestQuarantinedTag => '已隔离';
+
+  @override
+  String get speedtestFailedLabel => '测速失败';
+
+  @override
+  String get speedtestCurrentBadge => '当前';
+
+  @override
+  String get hotspotQrTitle => '热点二维码与 Wi-Fi 设置';
+
+  @override
+  String get hotspotQrDesc => '扫描二维码秒连 VPN 热点，或直接修改热点名称和密码';
+
+  @override
+  String get hotspotQrScanHint => '使用其他手机相机扫码即可连接 VPN 热点';
+
+  @override
+  String get hotspotCopyPassword => '复制密码';
+
+  @override
+  String get hotspotPasswordCopied => '已复制热点密码';
+
+  @override
+  String get hotspotSsidLabel => '热点名称 (SSID)';
+
+  @override
+  String get hotspotPasswordLabel => '热点密码（至少 8 位，留空为开放）';
+
+  @override
+  String get hotspotHiddenSsidToggle => '隐藏热点名称 (Hidden SSID)';
+
+  @override
+  String get hotspotSaveWifiConfig => '保存 Wi-Fi 设置';
+
+  @override
+  String get hotspotWifiSavedTip => '已更新热点 Wi-Fi 配置';
+
+  @override
+  String get hotspotSsidEmptyError => '热点名称不能为空';
+
+  @override
+  String get hotspotPasswordMinLenError => '密码需留空或为 8–63 位字符';
+
+  @override
+  String get hotspotSoftApUnsupported => '当前系统或权限状态暂不支持读取或修改热点配置';
+
+  @override
+  String get hotspotAutoTitle => '热点自动化与访客默认限额';
+
+  @override
+  String get hotspotAutoDesc => '新设备提醒与一键拉黑、访客限额、80% 预警、低电量保护及定时关闭';
+
+  @override
+  String get hotspotAutoNotifyNewClient => '新设备接入即时提醒';
+
+  @override
+  String get hotspotAutoNotifyNewClientDesc => '发现新设备连入热点时发送通知并附带“立即拉黑”按钮';
+
+  @override
+  String get hotspotAutoWarn80 => '达到 80% 时长或流量时预警';
+
+  @override
+  String get hotspotAutoWarn80Desc => '在设备因限额自动断网前提前发出通知';
+
+  @override
+  String get hotspotAutoGuestTimeLabel => '访客默认时长限制';
+
+  @override
+  String get hotspotAutoGuestDataLabel => '访客默认流量限制';
+
+  @override
+  String get hotspotAutoBatteryGuardLabel => '低电量保护（低于此电量自动停止）';
+
+  @override
+  String get hotspotAutoSleepTimerLabel => '定时自动关闭热点';
+
+  @override
+  String get hotspotAutoIdleStopLabel => '无设备连接自动停止（空闲）';
+
+  @override
+  String get hotspotAutoOff => '关闭';
+
+  @override
+  String hotspotAutoBatteryOption(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String hotspotAutoMbOption(int mb) {
+    return '$mb MB';
+  }
+
+  @override
+  String hotspotAutoMinOption(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String hotspotAutoSleepActiveUntil(String time) {
+    return '将在 $time 自动停止';
+  }
+
+  @override
+  String get hotspotAutoSavedTip => '已保存热点自动化设置';
+
+  @override
+  String get adbDiagTitle => '一键 ADB 与 Shizuku 诊断';
+
+  @override
+  String get adbDiagDesc => '检查无线调试配对、TCP 5555 守护进程、协议版本与 Shizuku 状态';
+
+  @override
+  String get adbDiagRun => '重新检测';
+
+  @override
+  String get adbDiagSdkRow => 'Android SDK 版本';
+
+  @override
+  String get adbDiagWifiRow => '已连接互联网 Wi-Fi';
+
+  @override
+  String get adbDiagPairedRow => '已配对无线调试';
+
+  @override
+  String get adbDiagDaemonRow => '后台共享守护进程';
+
+  @override
+  String get adbDiagContractRow => 'Helper 协议版本';
+
+  @override
+  String get adbDiagTcpRow => 'TCP 5555 端口就绪';
+
+  @override
+  String get adbDiagWirelessPortRow => 'mDNS 调试连接端口';
+
+  @override
+  String get adbDiagShizukuRow => 'Shizuku 服务与权限';
+
+  @override
+  String get adbDiagRootRow => 'Root (su) 权限';
+
+  @override
+  String get adbDiagRecReadyOffline =>
+      '就绪 — 守护进程/TCP 5555 已保活，关闭 Wi-Fi 共享 4G 可正常使用。';
+
+  @override
+  String get adbDiagRecReadyWifi => '已在 Wi-Fi 下配对就绪 — 可直接开启 VPN 热点。';
+
+  @override
+  String get adbDiagRecReadyShizuku => '已授予 Shizuku 权限并就绪。';
+
+  @override
+  String get adbDiagRecReadyRoot => '已检测到可用的 Root 权限。';
+
+  @override
+  String get adbDiagRecNeedAndroid11 => '无线调试需要 Android 11+，请改用 Root 或局域网代理模式。';
+
+  @override
+  String get adbDiagRecNeedPair => '请开启自动发现通知并在无线调试设置中完成一次配对。';
+
+  @override
+  String get adbDiagRecNeedWifiOrTcp =>
+      '重启手机后请在连接 Wi-Fi 时开启无线调试片刻以激活 TCP 5555，之后即可无 Wi-Fi 共享 4G。';
+
+  @override
+  String get adbDiagRecNeedToggle => '请在连接 Wi-Fi 时开关一次无线调试开关，以便识别端口。';
+
+  @override
+  String get tetherHistoryChart7dTitle => '近 7 天热点流量趋势';
+
+  @override
+  String get tetherHistoryTopDevicesTitle => '高频用量设备（近 7 天）';
+
+  @override
+  String get tetherHistoryExportJson => '导出 JSON';
+
+  @override
+  String get tetherHistoryImportJson => '导入 JSON';
+
+  @override
+  String get tetherHistoryExportCopied => '已复制热点规则与历史 JSON';
+
+  @override
+  String get tetherHistoryImportHint => '请粘贴导出的热点 JSON';
+
+  @override
+  String get tetherHistoryImportSuccess => '已成功导入热点规则与历史';
+
+  @override
+  String get tetherHistoryImportFailed => '无效或不支持的热点 JSON';
+
+  @override
+  String get autoVpnTrustedWifiOnly => '仅在受信任的 Wi-Fi 下自动断开 VPN';
+
+  @override
+  String get autoVpnTrustedWifiOnlyDesc =>
+      '公共 Wi-Fi 下保持 VPN 开启；仅当连接到下方信任列表中的 SSID 时才自动断开';
+
+  @override
+  String get autoVpnOnUntrustedWifi => '连接非信任 Wi-Fi 时自动开启 VPN';
+
+  @override
+  String get autoVpnOnUntrustedWifiDesc => '连接到信任列表以外的 Wi-Fi 时自动启用 VPN 保护';
+
+  @override
+  String get addCurrentWifiSsid => '添加当前 Wi-Fi';
+
+  @override
+  String addedCurrentWifiSsidTip(String ssid) {
+    return '已添加受信任 Wi-Fi：$ssid';
+  }
+
+  @override
+  String get currentWifiSsidUnavailable =>
+      '无法读取当前 Wi-Fi 名称（请先连接 Wi-Fi 并授予位置权限）';
 }

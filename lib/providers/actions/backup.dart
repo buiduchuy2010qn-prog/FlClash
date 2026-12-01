@@ -72,6 +72,11 @@ class BackupAction extends _$BackupAction {
     ).wait;
     final configMap = ref.read(configProvider).toJson();
     configMap['version'] = await preferences.getVersion();
+    configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
+      exportHotspotState: system.isAndroid
+          ? () => app?.exportHotspotState() ?? Future.value(null)
+          : null,
+    );
     final archivePath = join(workDir, 'backup.zip');
     await backupTask((
       archivePath: archivePath,
@@ -143,6 +148,33 @@ class BackupAction extends _$BackupAction {
     );
     if (unusableMixedPort(configMap?['patchClashConfig']) case final value?) {
       dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
+    }
+    if (configMap?[SmartHubBackupCodec.key] case final Map rawExtras) {
+      await SmartHubBackupCodec.restoreExtras(
+        Map<String, dynamic>.from(rawExtras),
+        importHotspotState: system.isAndroid
+            ? (rawJson) async {
+                await app?.importHotspotState(rawJson);
+              }
+            : null,
+      );
+      if (ref.mounted) {
+        ref.invalidate(adBlockShieldProvider);
+        ref.invalidate(optimize4gPresetProvider);
+        ref.invalidate(speedBoostPresetProvider);
+        ref.invalidate(autoVpnOnCellularProvider);
+        ref.invalidate(autoVpnOffWifiProvider);
+        ref.invalidate(autoStartOnBootProvider);
+        ref.invalidate(autoVpnTrustedWifiOnlyProvider);
+        ref.invalidate(autoVpnOnUntrustedWifiProvider);
+        ref.invalidate(autoShareOnVpnProvider);
+        ref.invalidate(tetherIncludeUsbProvider);
+        ref.invalidate(autoSwitchNodeByNetworkProvider);
+        ref.invalidate(expiryAlertsEnabledProvider);
+        ref.invalidate(dailyTrafficEnabledProvider);
+        ref.invalidate(dailyTrafficProvider);
+        ref.invalidate(trustedProfileSecurityProvider);
+      }
     }
     await _restoreMitmModules();
   }

@@ -1,3 +1,4 @@
+export 'adblock_rules.dart';
 export 'app_localizations.dart';
 export 'app_ports.dart';
 export 'app_update.dart';
@@ -47,6 +48,7 @@ export 'proxy.dart';
 export 'request.dart';
 export 'search.dart';
 export 'security_utils.dart';
+export 'smart_hub_backup.dart';
 export 'snowflake.dart';
 export 'string.dart';
 export 'subscription_insights.dart';

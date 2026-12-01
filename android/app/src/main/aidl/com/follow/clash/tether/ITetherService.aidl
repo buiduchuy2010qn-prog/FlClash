@@ -19,4 +19,6 @@ interface ITetherService {
     boolean setBlockedClientMacs(in String[] macs);
     String getBlockedClientMacsJson();
     boolean isClientBlockingSupported();
+    String getSoftApConfigJson();
+    boolean updateSoftApConfig(String ssid, String passphrase, boolean hidden);
 }

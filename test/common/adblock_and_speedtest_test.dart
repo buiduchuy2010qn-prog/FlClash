@@ -1,0 +1,144 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/plugins/app.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test(
+    'buildAdBlockRules produces unique REJECT DOMAIN-SUFFIX rules without touching critical apps',
+    () {
+      final rules = buildAdBlockRules();
+      expect(rules.length, greaterThanOrEqualTo(50));
+      expect(
+        adBlockDomainSuffixes.toSet().length,
+        adBlockDomainSuffixes.length,
+      );
+      for (final rule in rules) {
+        expect(rule.ruleAction, RuleAction.DOMAIN_SUFFIX);
+        expect(rule.ruleTarget, RuleTarget.REJECT.value);
+        expect(rule.content, isNotNull);
+      }
+
+      expect(isBlockedByAdBlock('doubleclick.net'), isTrue);
+      expect(isBlockedByAdBlock('pagead2.googlesyndication.com'), isTrue);
+      expect(isBlockedByAdBlock('ads.tiktok.com'), isTrue);
+      expect(isBlockedByAdBlock('admicro.vn'), isTrue);
+
+      expect(isBlockedByAdBlock('zalo.me'), isFalse);
+      expect(isBlockedByAdBlock('youtube.com'), isFalse);
+      expect(isBlockedByAdBlock('vietcombank.com.vn'), isFalse);
+      expect(isBlockedByAdBlock('techcombank.com.vn'), isFalse);
+      expect(isBlockedByAdBlock('momo.vn'), isFalse);
+      expect(isBlockedByAdBlock('tiktok.com'), isFalse);
+    },
+  );
+
+  test(
+    'ProxySpeedtestResult parses JSON and ranks clean higher Mbps nodes first',
+    () {
+      final fast = ProxySpeedtestResult.fromJson({
+        'name': 'HK-1',
+        'delayMs': 45,
+        'bytes': 1048576,
+        'durationMs': 250,
+        'speedBps': 4194304,
+        'quarantined': false,
+      });
+      final quarantinedFast = ProxySpeedtestResult.fromJson({
+        'name': 'SG-Q',
+        'delayMs': 20,
+        'bytes': 1048576,
+        'durationMs': 100,
+        'speedBps': 10485760,
+        'quarantined': true,
+      });
+      final slower = ProxySpeedtestResult.fromJson({
+        'name': 'JP-2',
+        'delayMs': 80,
+        'bytes': 1048576,
+        'durationMs': 1000,
+        'speedBps': 1048576,
+        'quarantined': false,
+      });
+      final failed = ProxySpeedtestResult.fromJson({
+        'name': 'US-Dead',
+        'error': 'timeout',
+      });
+
+      expect(fast.ok, isTrue);
+      expect(fast.mbps, closeTo(33.55, 0.1));
+      expect(failed.ok, isFalse);
+
+      final sorted = [failed, quarantinedFast, slower, fast]
+        ..sort(ProxySpeedtestResult.compareByQuality);
+      expect(sorted.map((e) => e.name).toList(), [
+        'HK-1',
+        'JP-2',
+        'SG-Q',
+        'US-Dead',
+      ]);
+    },
+  );
+
+  test(
+    'SmartHubBackupCodec round-trips preferences and optional hotspot JSON',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      await preferences.setAdBlockShield(true);
+      await preferences.setAutoVpnTrustedWifiOnly(true);
+      await preferences.setAutoVpnOnUntrustedWifi(true);
+      await preferences.setSpeedBoostPreset(true);
+
+      final exported = await SmartHubBackupCodec.exportExtras(
+        exportHotspotState: () async =>
+            '{"rules":{"aa:bb:cc:dd:ee:01":{"nickname":"Guest"}}}',
+      );
+      expect(exported['adBlockShield'], isTrue);
+      expect(exported['autoVpnTrustedWifiOnly'], isTrue);
+      expect(exported['autoVpnOnUntrustedWifi'], isTrue);
+      expect(exported['speedBoostPreset'], isTrue);
+      expect(exported['hotspotStateJson'], contains('Guest'));
+
+      SharedPreferences.setMockInitialValues({});
+      String? importedHotspot;
+      await SmartHubBackupCodec.restoreExtras(
+        exported,
+        importHotspotState: (raw) async {
+          importedHotspot = raw;
+        },
+      );
+      expect(await preferences.getAdBlockShield(), isTrue);
+      expect(await preferences.getAutoVpnTrustedWifiOnly(), isTrue);
+      expect(await preferences.getAutoVpnOnUntrustedWifi(), isTrue);
+      expect(await preferences.getSpeedBoostPreset(), isTrue);
+      expect(importedHotspot, contains('Guest'));
+    },
+  );
+
+  test('ShizukuTetherStatus parses automationConfig from native map', () {
+    final status = ShizukuTetherStatus.fromMap({
+      'state': 'active',
+      'active': true,
+      'wifiHotspotActive': true,
+      'autoShareOnVpn': false,
+      'includeUsb': false,
+      'lastError': '',
+      'automationConfig': {
+        'notifyNewClient': false,
+        'guestTimeLimitMinutes': 60,
+        'guestDataLimitMb': 500,
+        'warnAt80Percent': true,
+        'batteryGuardPercent': 20,
+        'sleepTimerEndMs': 0,
+        'idleAutoStopMinutes': 15,
+      },
+    });
+    expect(status.automationConfig.notifyNewClient, isFalse);
+    expect(status.automationConfig.guestTimeLimitMinutes, 60);
+    expect(status.automationConfig.guestDataLimitMb, 500);
+    expect(status.automationConfig.batteryGuardPercent, 20);
+    expect(status.automationConfig.idleAutoStopMinutes, 15);
+  });
+}

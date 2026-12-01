@@ -214,4 +214,133 @@ class HotspotClientTrackerTest {
         assertEquals(5678L, snapshot.tunDownBytes)
         assertEquals(111L to 222L, snapshot.perMac["aa:bb:cc:dd:ee:04"])
     }
+
+    @Test
+    fun guestDefaultLimitsAnd80PercentWarningAndNewClientAlertsWorkAsConfigured() {
+        val tracker = HotspotClientTracker()
+        val guestMac = "aa:bb:cc:dd:ee:20"
+        val trustedMac = "aa:bb:cc:dd:ee:21"
+        val day = "2026-12-01"
+
+        tracker.setClientLimit(trustedMac, timeLimitMinutes = 0, dataLimitMb = 0, nickname = "Laptop", dayKey = day)
+        tracker.setAutomationConfig(
+            HotspotAutomationConfig(
+                notifyNewClient = true,
+                guestTimeLimitMinutes = 10,
+                guestDataLimitMb = 100,
+                warnAt80Percent = true,
+                batteryGuardPercent = 20,
+                sleepTimerEndMs = 0L,
+                idleAutoStopMinutes = 15,
+            ),
+        )
+
+        val clients = listOf(
+            client(guestMac, "192.168.43.20", "Unknown-Phone"),
+            client(trustedMac, "192.168.43.21", "Work-Laptop"),
+        )
+        val first = tracker.onPoll(1_000L, day, clients, ClientTrafficSnapshot(0L, 0L))
+        assertEquals(1, first.newlyConnectedClients.size)
+        assertEquals(guestMac, first.newlyConnectedClients.first().mac)
+        assertTrue(first.quotaWarnings.isEmpty())
+
+        val repeatJoin = tracker.onPoll(6_000L, day, clients, ClientTrafficSnapshot(0L, 0L))
+        assertTrue(repeatJoin.newlyConnectedClients.isEmpty())
+
+        val bytes85Mb = 85L * 1024L * 1024L
+        val warnPoll = tracker.onPoll(
+            11_000L,
+            day,
+            listOf(client(guestMac, "192.168.43.20", "Unknown-Phone")),
+            ClientTrafficSnapshot(0L, bytes85Mb),
+        )
+        assertEquals(1, warnPoll.quotaWarnings.size)
+        assertEquals(HotspotClientTracker.REASON_DATA_LIMIT, warnPoll.quotaWarnings.first().reason)
+        assertEquals(100, warnPoll.quotaWarnings.first().limitValue)
+        assertTrue(warnPoll.blockedMacs.isEmpty())
+
+        val warnRepeatPoll = tracker.onPoll(
+            16_000L,
+            day,
+            listOf(client(guestMac, "192.168.43.20", "Unknown-Phone")),
+            ClientTrafficSnapshot(0L, bytes85Mb),
+        )
+        assertTrue(warnRepeatPoll.quotaWarnings.isEmpty())
+
+        val bytes105Mb = 105L * 1024L * 1024L
+        val blockPoll = tracker.onPoll(
+            21_000L,
+            day,
+            listOf(client(guestMac, "192.168.43.20", "Unknown-Phone")),
+            ClientTrafficSnapshot(0L, bytes105Mb),
+        )
+        assertTrue(guestMac in blockPoll.blockedMacs)
+        assertFalse(trustedMac in blockPoll.blockedMacs)
+
+        val roundTrip = HotspotClientTracker()
+        roundTrip.loadJson(tracker.encodeJson())
+        val cfg = roundTrip.getAutomationConfig()
+        assertEquals(10, cfg.guestTimeLimitMinutes)
+        assertEquals(100, cfg.guestDataLimitMb)
+        assertEquals(20, cfg.batteryGuardPercent)
+        assertEquals(15, cfg.idleAutoStopMinutes)
+        assertTrue(cfg.warnAt80Percent)
+        assertTrue(cfg.notifyNewClient)
+    }
+
+    @Test
+    fun decideAutomationStopReasonEvaluatesTimerBatteryAndIdleTimeouts() {
+        assertEquals(
+            ShizukuTetherManager.AutomationStopReason.SLEEP_TIMER,
+            ShizukuTetherManager.decideAutomationStopReason(
+                nowMs = 100_000L,
+                sleepTimerEndMs = 99_000L,
+                batteryGuardPercent = 20,
+                batteryPercent = 80,
+                isCharging = false,
+                idleAutoStopMinutes = 10,
+                clientCount = 1,
+                zeroClientsSinceMs = 0L,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.AutomationStopReason.NONE,
+            ShizukuTetherManager.decideAutomationStopReason(
+                nowMs = 100_000L,
+                sleepTimerEndMs = 0L,
+                batteryGuardPercent = 20,
+                batteryPercent = 15,
+                isCharging = true,
+                idleAutoStopMinutes = 0,
+                clientCount = 1,
+                zeroClientsSinceMs = 0L,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.AutomationStopReason.BATTERY_LOW,
+            ShizukuTetherManager.decideAutomationStopReason(
+                nowMs = 100_000L,
+                sleepTimerEndMs = 0L,
+                batteryGuardPercent = 20,
+                batteryPercent = 18,
+                isCharging = false,
+                idleAutoStopMinutes = 0,
+                clientCount = 1,
+                zeroClientsSinceMs = 0L,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.AutomationStopReason.IDLE_TIMEOUT,
+            ShizukuTetherManager.decideAutomationStopReason(
+                nowMs = 1_000_000L,
+                sleepTimerEndMs = 0L,
+                batteryGuardPercent = 0,
+                batteryPercent = 90,
+                isCharging = false,
+                idleAutoStopMinutes = 10,
+                clientCount = 0,
+                zeroClientsSinceMs = 300_000L,
+            ),
+        )
+    }
 }

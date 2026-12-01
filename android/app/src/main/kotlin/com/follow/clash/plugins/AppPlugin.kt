@@ -385,11 +385,17 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             }
 
             "syncAutoVpnSettings" -> {
+                @Suppress("UNCHECKED_CAST")
+                val trustedList = call.argument<List<Any?>>("trustedSsids")
+                    ?.mapNotNull { it?.toString() }
                 AutoVpnController.updateSettings(
                     GlobalState.application,
                     call.argument<Boolean>("onCellular") == true,
                     call.argument<Boolean>("offWifi") == true,
                     call.argument<Boolean>("startOnBoot") == true,
+                    trustedWifiOnly = call.argument<Boolean>("trustedWifiOnly"),
+                    onUntrustedWifi = call.argument<Boolean>("onUntrustedWifi"),
+                    trustedSsids = trustedList,
                 )
                 result.success(true)
             }
@@ -555,6 +561,60 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 withContext(Dispatchers.IO) {
                     val dayKey = call.argument<String>("dayKey")
                     ShizukuTetherManager.clearClientHistory(GlobalState.application, dayKey)
+                }
+            }
+
+            "setHotspotAutomationConfig" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val cfg = com.follow.clash.tether.HotspotAutomationConfig(
+                        notifyNewClient = call.argument<Boolean>("notifyNewClient") ?: true,
+                        guestTimeLimitMinutes = call.argument<Number>("guestTimeLimitMinutes")?.toInt() ?: 0,
+                        guestDataLimitMb = call.argument<Number>("guestDataLimitMb")?.toInt() ?: 0,
+                        warnAt80Percent = call.argument<Boolean>("warnAt80Percent") ?: true,
+                        batteryGuardPercent = call.argument<Number>("batteryGuardPercent")?.toInt() ?: 0,
+                        sleepTimerEndMs = call.argument<Number>("sleepTimerEndMs")?.toLong() ?: 0L,
+                        idleAutoStopMinutes = call.argument<Number>("idleAutoStopMinutes")?.toInt() ?: 0,
+                    )
+                    ShizukuTetherManager.setAutomationConfig(GlobalState.application, cfg)
+                }
+            }
+
+            "getSoftApConfig" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.getSoftApConfig(GlobalState.application)
+                }
+            }
+
+            "updateSoftApConfig" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val ssid = call.argument<String>("ssid").orEmpty()
+                    val passphrase = call.argument<String>("passphrase").orEmpty()
+                    val hidden = call.argument<Boolean>("hidden") ?: false
+                    ShizukuTetherManager.updateSoftApConfig(
+                        GlobalState.application,
+                        ssid = ssid,
+                        passphrase = passphrase,
+                        hidden = hidden,
+                    )
+                }
+            }
+
+            "runAdbDiagnostic" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.runAdbDiagnostic(GlobalState.application)
+                }
+            }
+
+            "exportHotspotState" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.exportHotspotState(GlobalState.application)
+                }
+            }
+
+            "importHotspotState" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    val raw = call.argument<String>("raw").orEmpty()
+                    ShizukuTetherManager.importHotspotState(GlobalState.application, raw)
                 }
             }
 

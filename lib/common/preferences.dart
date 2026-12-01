@@ -90,6 +90,9 @@ class Preferences {
   static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
   static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
   static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
+  static const _adBlockShieldKey = 'ad_block_shield_v1';
+  static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
+  static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
   String? _cachedDeviceHwid;
 
@@ -211,6 +214,23 @@ class Preferences {
 
   Future<void> setTrustedSecurityProfiles(String? value) =>
       _setString(_trustedSecurityProfilesKey, value);
+
+  Future<bool> getAdBlockShield() => _getBool(_adBlockShieldKey, false);
+
+  Future<void> setAdBlockShield(bool value) =>
+      _setBool(_adBlockShieldKey, value);
+
+  Future<bool> getAutoVpnTrustedWifiOnly() =>
+      _getBool(_autoVpnTrustedWifiOnlyKey, false);
+
+  Future<void> setAutoVpnTrustedWifiOnly(bool value) =>
+      _setBool(_autoVpnTrustedWifiOnlyKey, value);
+
+  Future<bool> getAutoVpnOnUntrustedWifi() =>
+      _getBool(_autoVpnOnUntrustedWifiKey, false);
+
+  Future<void> setAutoVpnOnUntrustedWifi(bool value) =>
+      _setBool(_autoVpnOnUntrustedWifiKey, value);
 
   Future<double> _getDouble(String key, double fallback) async {
     final sharedPreferencesIns = await _store.value;

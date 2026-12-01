@@ -203,6 +203,25 @@ abstract class CoreHandlerInterface {
     );
   }
 
+  Future<ProxySpeedtestResult> speedtestProxy({
+    required String proxyName,
+    String? url,
+    int maxBytes = 1024 * 1024,
+    int timeoutMs = 10000,
+  }) {
+    return _query(
+      CoreMethod.proxySpeedtest,
+      _model(ProxySpeedtestResult.fromJson),
+      arguments: {
+        'proxyName': proxyName,
+        if (url != null && url.isNotEmpty) 'url': url,
+        'maxBytes': maxBytes,
+        'timeout': timeoutMs,
+      },
+      timeout: Duration(milliseconds: timeoutMs + 4000),
+    );
+  }
+
   Future<Map<int, String>> validateProxies(List<Map<String, dynamic>> proxies) {
     return _query(
       CoreMethod.proxyValidate,
@@ -515,4 +534,54 @@ Map<int, String> _issues(Object data) => {
 
 CoreResultModel _presentConnections<R>(R Function(List<TrackerInfo>) present) {
   return (result) => present(trackerInfosOf(result));
+}
+
+class ProxySpeedtestResult {
+  const ProxySpeedtestResult({
+    required this.name,
+    this.delayMs = 0,
+    this.bytes = 0,
+    this.durationMs = 0,
+    this.speedBps = 0,
+    this.quarantined = false,
+    this.error = '',
+  });
+
+  factory ProxySpeedtestResult.fromJson(Map<String, dynamic> json) {
+    return ProxySpeedtestResult(
+      name: json['name']?.toString() ?? '',
+      delayMs: (json['delayMs'] as num?)?.toInt() ?? 0,
+      bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+      durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      speedBps: (json['speedBps'] as num?)?.toInt() ?? 0,
+      quarantined: json['quarantined'] == true,
+      error: json['error']?.toString() ?? '',
+    );
+  }
+
+  final String name;
+  final int delayMs;
+  final int bytes;
+  final int durationMs;
+  final int speedBps;
+  final bool quarantined;
+  final String error;
+
+  bool get ok => error.isEmpty && bytes > 0;
+
+  double get mbps => speedBps > 0 ? (speedBps * 8) / 1000000.0 : 0.0;
+
+  static int compareByQuality(ProxySpeedtestResult a, ProxySpeedtestResult b) {
+    if (a.ok != b.ok) {
+      return a.ok ? -1 : 1;
+    }
+    if (a.quarantined != b.quarantined) {
+      return a.quarantined ? 1 : -1;
+    }
+    final speedCmp = b.speedBps.compareTo(a.speedBps);
+    if (speedCmp != 0) return speedCmp;
+    final aDelay = a.delayMs > 0 ? a.delayMs : 1 << 30;
+    final bDelay = b.delayMs > 0 ? b.delayMs : 1 << 30;
+    return aDelay.compareTo(bDelay);
+  }
 }

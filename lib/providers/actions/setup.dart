@@ -636,10 +636,13 @@ class SetupAction extends _$SetupAction {
     final speedBoost = await ref
         .read(speedBoostPresetProvider.notifier)
         .ensureHydrated();
+    final adBlockEnabled = await ref
+        .read(adBlockShieldProvider.notifier)
+        .ensureHydrated();
     final effectivePatchConfig = (optimize4g || speedBoost)
         ? ref.read(patchClashConfigProvider)
         : patchConfig;
-    final effectiveOverrides = (optimize4g || speedBoost)
+    final effectiveOverrides = (optimize4g || speedBoost || adBlockEnabled)
         ? setupState.overrides.copyWith(
             sniffer: setupState.overrides.sniffer.copyWith(enable: true),
             snifferOverrideKeys: {
@@ -674,8 +677,12 @@ class SetupAction extends _$SetupAction {
             ),
           }
         : profileBase?.base.config ?? await _core.readConfig(profileId);
+    final adBlockRules = adBlockEnabled ? buildAdBlockRules() : const <Rule>[];
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
-    final rules = isCustom ? setupState.rules : <Rule>[];
+    final rules = isCustom ? [...adBlockRules, ...setupState.rules] : <Rule>[];
+    final addedRules = isCustom
+        ? setupState.addedRules
+        : [...adBlockRules, ...setupState.addedRules];
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
     }
@@ -705,7 +712,7 @@ class SetupAction extends _$SetupAction {
         // auto-route everywhere but macOS, where native does it through a
         // dynamic store entry that configd drops when the Core exits.
         defaultTunDnsMode: system.isMacOS ? 'native' : null,
-        addedRules: setupState.addedRules,
+        addedRules: addedRules,
         defaultUA: defaultUA,
         authentication: networkSetting.authentication.credentials,
         exitTargets: setupState.exitTargets,
