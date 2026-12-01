@@ -1896,8 +1896,8 @@
   "carrierDoctorSmoothOn": "Đang bật (chặn QUIC ép TCP/TLS ổn định · MTU {mtu})",
   "carrierDoctorSmoothOff": "Đang tắt — chạm để bật Chế độ mượt 0đ (chặn QUIC tránh đứng mạng 4G)",
   "carrierDoctorApnTitle": "6. APN Proxy & Đường dịch IPv4 (clatd)",
-  "carrierDoctorApnProxyWarn": "Phát hiện dính HTTP Proxy trong APN cũ ({proxy}) — chạm để đặt lại APN mặc định (v-internet / m3-world)",
-  "carrierDoctorApnClatWarn": "SIM chỉ có IPv6, thiếu đường dịch IPv4 (clatd) khiến không vào được máy chủ VPN IPv4 — chạm đặt lại APN (v-internet / m3-world)",
+  "carrierDoctorApnProxyWarn": "Phát hiện dính HTTP Proxy trong APN cũ ({proxy}) — chạm để đặt lại APN mặc định (v-internet / m3-world / m-wap)",
+  "carrierDoctorApnClatWarn": "SIM chỉ có IPv6, thiếu đường dịch IPv4 (clatd) khiến không vào được máy chủ VPN IPv4 — chạm đặt lại APN (v-internet / m3-world / m-wap)",
   "carrierDoctorApnOk": "APN chuẩn (có IPv4, không dính HTTP Proxy cũ)",
   "carrierDoctorClockTitle": "7. Lệch giờ điện thoại (VMess / Trojan / TLS)",
   "carrierDoctorClockSkewWarn": "Đồng hồ máy lệch {seconds} giây (> 90s) — node VMess/Trojan/TLS sẽ từ chối kết nối! Chạm để chỉnh Ngày & Giờ tự động",
@@ -2073,5 +2073,10 @@
   "bankPrivacyTileTipDesc": "Vuốt thanh thông báo xuống → Sửa nút → kéo nút \"Ẩn Nhà phát triển\" ra để ẩn/hiện 1 chạm ở mọi màn hình",
   "bankPrivacyHotspotShortcutTitle": "Ẩn Nhà phát triển để mở App Ngân hàng",
   "bankPrivacyHotspotShortcutDescSafe": "Đã ẩn toàn bộ Gỡ lỗi — an toàn vào Bank ngay lúc này",
-  "bankPrivacyHotspotShortcutDescExposed": "Còn {count} mục Gỡ lỗi đang bật — ấn để ẩn nhanh khi cần chuyển khoản"
+  "bankPrivacyHotspotShortcutDescExposed": "Còn {count} mục Gỡ lỗi đang bật — ấn để ẩn nhanh khi cần chuyển khoản",
+  "carrierProbeSupportedSimsLabel": "SIM hỗ trợ",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "Cổng HTTP 80 (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "SIM hết Data chính nhưng thông cổng HTTP 80 (KLVTLT) — ưu tiên chọn node WebSocket 80 / KLVTLT",
+  "carrierDoctorPortsHttp80Klvtlt": "Thông cổng HTTP 80 (KLVTLT), chưa có gói TLS 443 — hãy dùng node KLVTLT / WebSocket cổng 80"
 }

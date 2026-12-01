@@ -178,4 +178,116 @@ proxies:
       expect(aliveFallback?.proxyName, 'VN-0d-WS');
     },
   );
+
+  test(
+    'normalizeCarrierFamily and carrier-aware matching support all VN SIMs and MVNOs',
+    () {
+      expect(normalizeCarrierFamily('Viettel'), 'viettel');
+      expect(normalizeCarrierFamily('VinaPhone'), 'vinaphone');
+      expect(normalizeCarrierFamily('iTel'), 'vinaphone');
+      expect(normalizeCarrierFamily('Wintel'), 'vinaphone');
+      expect(normalizeCarrierFamily('MobiFone'), 'mobifone');
+      expect(normalizeCarrierFamily('Local'), 'mobifone');
+      expect(normalizeCarrierFamily('Saymee'), 'mobifone');
+      expect(normalizeCarrierFamily('VNSKY'), 'mobifone');
+      expect(normalizeCarrierFamily('FPT'), 'mobifone');
+      expect(normalizeCarrierFamily('Vietnamobile'), 'vietnamobile');
+      expect(normalizeCarrierFamily('Gmobile'), 'gmobile');
+
+      const multiSimYaml = '''
+proxies:
+  - name: "VNPT•ULTRA KLVTLT 01⚡"
+    type: vmess
+    server: 13.33.183.82
+    port: 80
+    network: ws
+    ws-opts:
+      headers:
+        Host: example.com
+  - name: "Viettel TikTok"
+    type: vless
+    server: 103.2.2.2
+    port: 443
+    tls: true
+    servername: m.tiktok.com
+  - name: "Mobi Saymee Local 0đ"
+    type: vmess
+    server: 103.3.3.3
+    port: 80
+    network: ws
+    ws-opts:
+      headers:
+        Host: edge.mobi.vn
+  - name: "iTel Wintel KLL"
+    type: vless
+    server: 103.4.4.4
+    port: 80
+    network: ws
+    ws-opts:
+      headers:
+        Host: ws.example.net
+''';
+
+      final summary = classifyProfileCarrierNodes(multiSimYaml);
+      final available = summary.nodes.map((n) => n.proxyName).toSet();
+
+      expect(
+        summary.byCategory[CarrierPlanCategory.genericZeroDong]?.length,
+        3,
+      );
+      expect(
+        summary.byCategory[CarrierPlanCategory.tiktok]?.single.carrierFamily,
+        'viettel',
+      );
+
+      final itelKlvtlt = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const [],
+        availableGroupProxyNames: available,
+        activeCarrier: 'iTel',
+        delaysByProxyName: const {
+          'VNPT•ULTRA KLVTLT 01⚡': 90,
+          'Mobi Saymee Local 0đ': 60,
+          'iTel Wintel KLL': 70,
+        },
+      );
+      expect(itelKlvtlt?.proxyName, 'iTel Wintel KLL');
+
+      final vinaHttp80AvoidCrossTikTok = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const ['tiktok'],
+        availableGroupProxyNames: available,
+        activeCarrier: 'VinaPhone',
+        delaysByProxyName: const {
+          'VNPT•ULTRA KLVTLT 01⚡': 73,
+          'Viettel TikTok': 50,
+        },
+      );
+      expect(vinaHttp80AvoidCrossTikTok?.proxyName, 'VNPT•ULTRA KLVTLT 01⚡');
+
+      final saymeePick = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const [],
+        availableGroupProxyNames: available,
+        activeCarrier: 'Saymee',
+        delaysByProxyName: const {
+          'VNPT•ULTRA KLVTLT 01⚡': 50,
+          'Mobi Saymee Local 0đ': 80,
+        },
+      );
+      expect(saymeePick?.proxyName, 'Mobi Saymee Local 0đ');
+
+      final viettelTikTok = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const ['tiktok'],
+        availableGroupProxyNames: available,
+        activeCarrier: 'Viettel',
+        delaysByProxyName: const {
+          'VNPT•ULTRA KLVTLT 01⚡': 40,
+          'Viettel TikTok': 65,
+        },
+      );
+      expect(viettelTikTok?.proxyName, 'Viettel TikTok');
+    },
+  );
 }

@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.SystemClock
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import com.follow.clash.service.VpnService
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,7 @@ object CarrierPlanProbe {
 
     private val probeTargets = listOf(
         PlanProbeTarget("lienquan", listOf("dl.ops.kgvn.garenanow.com", "kgvn.garenanow.com")),
-        PlanProbeTarget("tiktok", listOf("m.tiktok.com", "v16-webapp.tiktok.com")),
+        PlanProbeTarget("tiktok", listOf("m.tiktok.com", "v16-webapp.tiktok.com", "api16-normal-c-alisg.tiktokv.com")),
         PlanProbeTarget("youtube", listOf("m.youtube.com", "www.youtube.com")),
         PlanProbeTarget("facebook", listOf("m.facebook.com", "rupload.facebook.com")),
         PlanProbeTarget("zalo", listOf("zalo.me", "chat.zalo.me")),
@@ -63,8 +64,22 @@ object CarrierPlanProbe {
         "viettel.vn/thong-bao",
         "mobifone.vn",
         "vinaphone.com.vn",
+        "wintel.vn",
+        "itel.vn",
+        "saymee.vn",
+        "mylocal.vn",
+        "vnsky.vn",
+        "vietnamobile.com.vn",
         "het luu luong",
         "tai khoan goc",
+    )
+
+    private val LOCAL_BRAND_REGEX = Regex("(?i)(^|[^a-z])(my)?local([^a-z]|$)")
+
+    internal data class CarrierIdentity(
+        val brand: String,
+        val hostCarrier: String,
+        val recommendedApn: String,
     )
 
     internal fun identifyCarrier(opCode: String?, opName: String?): String {
@@ -72,16 +87,61 @@ object CarrierPlanProbe {
         val name = opName.orEmpty().trim()
         val lower = name.lowercase(Locale.ROOT)
         return when {
+            code == "45208" || lower.contains("itel") || lower.contains("itelecom") -> "iTel"
+            code == "45209" || lower.contains("wintel") || lower.contains("reddi") -> "Wintel"
+            lower.contains("mylocal") || lower.contains("asim") || LOCAL_BRAND_REGEX.containsMatchIn(lower) -> "Local"
+            lower.contains("saymee") -> "Saymee"
+            lower.contains("vnsky") -> "VNSKY"
+            lower.contains("fpt") -> "FPT"
             code == "45204" || lower.contains("viettel") -> "Viettel"
             code == "45202" || lower.contains("vinaphone") || lower.contains("vnpt") -> "VinaPhone"
             code == "45201" || lower.contains("mobifone") || lower.contains("vms") -> "MobiFone"
             code == "45205" || lower.contains("vietnamobile") -> "Vietnamobile"
-            code == "45208" || code == "45209" ||
-                lower.contains("wintel") ||
-                lower.contains("reddi") ||
-                lower.contains("local") -> "Wintel"
+            code == "45207" || lower.contains("gmobile") || lower.contains("beeline") -> "Gmobile"
             name.isNotEmpty() -> name
             else -> "4G/5G"
+        }
+    }
+
+    internal fun resolveCarrierIdentity(
+        simOpCode: String?,
+        simOpName: String?,
+        netOpCode: String?,
+        netOpName: String?,
+    ): CarrierIdentity {
+        val codes = listOf(simOpCode.orEmpty().trim(), netOpCode.orEmpty().trim())
+        val names = listOf(simOpName.orEmpty().trim(), netOpName.orEmpty().trim())
+        val lowerNames = names.map { it.lowercase(Locale.ROOT) }
+        val mvnoBrand = when {
+            codes.any { it == "45208" } ||
+                lowerNames.any { it.contains("itel") || it.contains("itelecom") } -> "iTel"
+            codes.any { it == "45209" } ||
+                lowerNames.any { it.contains("wintel") || it.contains("reddi") } -> "Wintel"
+            lowerNames.any {
+                it.contains("mylocal") || it.contains("asim") || LOCAL_BRAND_REGEX.containsMatchIn(it)
+            } -> "Local"
+            lowerNames.any { it.contains("saymee") } -> "Saymee"
+            lowerNames.any { it.contains("vnsky") } -> "VNSKY"
+            lowerNames.any { it.contains("fpt") } -> "FPT"
+            else -> null
+        }
+        if (mvnoBrand != null) {
+            return when (mvnoBrand) {
+                "iTel", "Wintel" -> CarrierIdentity(mvnoBrand, "VinaPhone", "m3-world")
+                "Local", "Saymee", "VNSKY", "FPT" -> CarrierIdentity(mvnoBrand, "MobiFone", "m-wap")
+                else -> CarrierIdentity(mvnoBrand, mvnoBrand, "")
+            }
+        }
+        val effectiveCode = netOpCode?.trim()?.takeIf { it.isNotEmpty() } ?: simOpCode?.trim()
+        val effectiveName = netOpName?.trim()?.takeIf { it.isNotEmpty() } ?: simOpName?.trim()
+        val brand = identifyCarrier(effectiveCode, effectiveName)
+        return when (brand) {
+            "Viettel" -> CarrierIdentity("Viettel", "Viettel", "v-internet")
+            "VinaPhone" -> CarrierIdentity("VinaPhone", "VinaPhone", "m3-world")
+            "MobiFone" -> CarrierIdentity("MobiFone", "MobiFone", "m-wap")
+            "Vietnamobile" -> CarrierIdentity("Vietnamobile", "Vietnamobile", "internet")
+            "Gmobile" -> CarrierIdentity("Gmobile", "Gmobile", "internet")
+            else -> CarrierIdentity(brand, brand, "")
         }
     }
 
@@ -119,6 +179,7 @@ object CarrierPlanProbe {
         statusLine: String,
         headers: List<String>,
         bodyPreview: String = "",
+        expectedStatusCodes: Set<Int>? = null,
     ): Boolean {
         val trimmedStatus = statusLine.trim()
         if (!trimmedStatus.startsWith("HTTP/1.0 ") && !trimmedStatus.startsWith("HTTP/1.1 ")) {
@@ -134,12 +195,22 @@ object CarrierPlanProbe {
         val isCarrierOwnHost = reqLower.contains("viettel") ||
             reqLower.contains("vinaphone") ||
             reqLower.contains("vnpt") ||
-            reqLower.contains("mobifone")
+            reqLower.contains("mobifone") ||
+            reqLower.contains("wintel") ||
+            reqLower.contains("itel") ||
+            reqLower.contains("saymee") ||
+            reqLower.contains("mylocal") ||
+            reqLower.contains("vnsky") ||
+            reqLower.contains("vietnamobile")
         val lowerHeaders = headers.map { it.lowercase(Locale.ROOT) }
         val combinedText = (lowerHeaders.joinToString("\n") + "\n" + bodyPreview.lowercase(Locale.ROOT))
 
         if (!isCarrierOwnHost && captiveIndicators.any { combinedText.contains(it) }) {
             return false
+        }
+
+        if (expectedStatusCodes != null) {
+            return statusCode in expectedStatusCodes
         }
 
         if (statusCode == 101) {
@@ -195,15 +266,15 @@ object CarrierPlanProbe {
 
     suspend fun probe(context: Context): Map<String, Any?> = withContext(Dispatchers.IO) {
         val app = context.applicationContext
-        val carrier = readCurrentCarrierName(app)
+        val identity = readCurrentCarrierIdentity(app)
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return@withContext emptyResult(carrier, "no_cellular")
+            ?: return@withContext emptyResult(identity, "no_cellular")
 
         val acquired = acquireCellularNetwork(cm)
         val network = acquired.first
         val callback = acquired.second
         if (network == null) {
-            return@withContext emptyResult(carrier, "no_cellular")
+            return@withContext emptyResult(identity, "no_cellular")
         }
 
         try {
@@ -240,6 +311,17 @@ object CarrierPlanProbe {
                         network.getAllByName("m.youtube.com").isNotEmpty() ||
                             network.getAllByName("zalo.me").isNotEmpty()
                     }.getOrDefault(false)
+                }
+                val neutralHttp80 = async(Dispatchers.IO) {
+                    probeHttp80Host(
+                        network = network,
+                        host = "connectivitycheck.gstatic.com",
+                        timeoutMs = 2200,
+                        path = "/generate_204",
+                        expectedStatusCodes = setOf(204),
+                        captiveSlot = captiveSlot,
+                        clockSkewSlot = clockSkewSlot,
+                    )
                 }
                 val gstatic = async(Dispatchers.IO) {
                     probeLimiter.withPermit {
@@ -280,12 +362,12 @@ object CarrierPlanProbe {
                 }
                 val plansDeferred = probeTargets.map { target ->
                     async(Dispatchers.IO) {
+                        var matchedHost = target.hosts.first()
+                        var matchedProtocol = ""
+                        var ok = false
+                        var latency = -1
+                        val resolvedByHost = HashMap<String, List<InetAddress>>(target.hosts.size)
                         probeLimiter.withPermit {
-                            var matchedHost = target.hosts.first()
-                            var matchedProtocol = ""
-                            var ok = false
-                            var latency = -1
-                            val resolvedByHost = HashMap<String, List<InetAddress>>(target.hosts.size)
                             for ((hostIdx, host) in target.hosts.withIndex()) {
                                 val targets = resolveHostTargets(network, host)
                                 resolvedByHost[host] = targets
@@ -319,63 +401,85 @@ object CarrierPlanProbe {
                                     break
                                 }
                             }
-                            if (!ok) {
-                                for (host in target.hosts) {
-                                    val targets = resolvedByHost[host]?.takeIf { it.isNotEmpty() }
-                                        ?: resolveHostTargets(network, host)
-                                    if (targets.isEmpty()) continue
-                                    val (httpOk, httpMs) = probeHttp80Host(
-                                        network,
-                                        host,
-                                        2200,
-                                        captiveSlot = captiveSlot,
-                                        clockSkewSlot = clockSkewSlot,
-                                        preResolvedTargets = targets,
-                                    )
-                                    if (httpOk) {
-                                        matchedHost = host
-                                        matchedProtocol = "HTTP 80"
-                                        ok = true
-                                        latency = httpMs
-                                        break
+                        }
+                        if (!ok) {
+                            val neutralHttp80Ok = neutralHttp80.await().first
+                            if (!neutralHttp80Ok) {
+                                probeLimiter.withPermit {
+                                    for (host in target.hosts) {
+                                        val targets = resolvedByHost[host]?.takeIf { it.isNotEmpty() }
+                                            ?: resolveHostTargets(network, host)
+                                        if (targets.isEmpty()) continue
+                                        val (httpOk, httpMs) = probeHttp80Host(
+                                            network,
+                                            host,
+                                            2200,
+                                            captiveSlot = captiveSlot,
+                                            clockSkewSlot = clockSkewSlot,
+                                            preResolvedTargets = targets,
+                                        )
+                                        if (httpOk) {
+                                            matchedHost = host
+                                            matchedProtocol = "HTTP 80"
+                                            ok = true
+                                            latency = httpMs
+                                            break
+                                        }
                                     }
                                 }
                             }
-                            mapOf(
-                                "id" to target.id,
-                                "host" to matchedHost,
-                                "protocol" to matchedProtocol,
-                                "reachable" to ok,
-                                "latencyMs" to latency,
-                            )
                         }
+                        mapOf(
+                            "id" to target.id,
+                            "host" to matchedHost,
+                            "protocol" to matchedProtocol,
+                            "reachable" to ok,
+                            "latencyMs" to latency,
+                        )
                     }
                 }
                 val dnsOk = dnsDeferred.await()
+                val neutralHttp80Result = neutralHttp80.await()
                 val neutralSuccessCount = listOf(
                     gstatic.await().first,
                     cloudflare.await().first,
                     exampleCheck.await().first,
                 ).count { it }
                 val plans = plansDeferred.awaitAll()
-                Triple(neutralSuccessCount, dnsOk, plans)
+                mapOf(
+                    "neutralSuccessCount" to neutralSuccessCount,
+                    "dnsOk" to dnsOk,
+                    "neutralHttp80Ok" to neutralHttp80Result.first,
+                    "neutralHttp80Ms" to neutralHttp80Result.second,
+                    "plans" to plans,
+                )
             }
 
-            val neutralSuccessCount = probeOutcome.first
-            val dnsWorks = probeOutcome.second
-            val plans = probeOutcome.third
+            val neutralSuccessCount = probeOutcome["neutralSuccessCount"] as Int
+            val dnsWorks = probeOutcome["dnsOk"] as Boolean
+            val neutralHttp80Ok = probeOutcome["neutralHttp80Ok"] as Boolean
+            val neutralHttp80Ms = probeOutcome["neutralHttp80Ms"] as Int
+            @Suppress("UNCHECKED_CAST")
+            val plans = probeOutcome["plans"] as List<Map<String, Any?>>
             val reachablePlanCount = plans.count { it["reachable"] == true }
+            val http80Open = neutralHttp80Ok && neutralSuccessCount < 2
+            val http80LatencyMs = if (http80Open) neutralHttp80Ms else -1
             val (state, hasGeneralData) = classifyProbeState(
                 neutralSuccessCount = neutralSuccessCount,
                 reachablePlanCount = reachablePlanCount,
                 totalPlanCount = plans.size,
+                http80Open = http80Open,
             )
 
             mapOf(
                 "ok" to true,
                 "state" to state,
-                "carrier" to carrier,
+                "carrier" to identity.brand,
+                "hostCarrier" to identity.hostCarrier,
+                "recommendedApn" to identity.recommendedApn,
                 "hasGeneralData" to hasGeneralData,
+                "http80Open" to http80Open,
+                "http80LatencyMs" to http80LatencyMs,
                 "cellularValidated" to validated,
                 "detectedPlans" to plans,
                 "dnsWorks" to dnsWorks,
@@ -394,11 +498,15 @@ object CarrierPlanProbe {
         }
     }
 
-    private fun emptyResult(carrier: String, state: String): Map<String, Any?> = mapOf(
+    private fun emptyResult(identity: CarrierIdentity, state: String): Map<String, Any?> = mapOf(
         "ok" to false,
         "state" to state,
-        "carrier" to carrier,
+        "carrier" to identity.brand,
+        "hostCarrier" to identity.hostCarrier,
+        "recommendedApn" to identity.recommendedApn,
         "hasGeneralData" to false,
+        "http80Open" to false,
+        "http80LatencyMs" to -1,
         "cellularValidated" to false,
         "detectedPlans" to emptyList<Map<String, Any?>>(),
         "dnsWorks" to false,
@@ -411,17 +519,37 @@ object CarrierPlanProbe {
         "clockSkewSeconds" to null,
     )
 
-    private fun readCurrentCarrierName(context: Context): String {
-        val tm = runCatching {
+    private fun readCurrentCarrierIdentity(context: Context): CarrierIdentity {
+        val baseTm = runCatching {
             context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-        }.getOrNull() ?: return "4G/5G"
-        val opCode = runCatching { tm.networkOperator }.getOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?: runCatching { tm.simOperator }.getOrNull()
-        val opName = runCatching { tm.networkOperatorName }.getOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?: runCatching { tm.simOperatorName }.getOrNull()
-        return identifyCarrier(opCode, opName)
+        }.getOrNull() ?: return CarrierIdentity("4G/5G", "4G/5G", "")
+        val dataTm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val dataSubId = runCatching { SubscriptionManager.getDefaultDataSubscriptionId() }
+                .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+            if (dataSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                runCatching { baseTm.createForSubscriptionId(dataSubId) }.getOrNull() ?: baseTm
+            } else {
+                baseTm
+            }
+        } else {
+            baseTm
+        }
+        val dNetCode = runCatching { dataTm.networkOperator }.getOrNull()?.trim().orEmpty()
+        val dSimCode = runCatching { dataTm.simOperator }.getOrNull()?.trim().orEmpty()
+        val dNetName = runCatching { dataTm.networkOperatorName }.getOrNull()?.trim().orEmpty()
+        val dSimName = runCatching { dataTm.simOperatorName }.getOrNull()?.trim().orEmpty()
+        val useBase = dataTm === baseTm ||
+            (dNetCode.isEmpty() && dSimCode.isEmpty() && dNetName.isEmpty() && dSimName.isEmpty())
+        val netOpCode = if (useBase) runCatching { baseTm.networkOperator }.getOrNull()?.trim() else dNetCode
+        val simOpCode = if (useBase) runCatching { baseTm.simOperator }.getOrNull()?.trim() else dSimCode
+        val netOpName = if (useBase) runCatching { baseTm.networkOperatorName }.getOrNull()?.trim() else dNetName
+        val simOpName = if (useBase) runCatching { baseTm.simOperatorName }.getOrNull()?.trim() else dSimName
+        return resolveCarrierIdentity(
+            simOpCode = simOpCode,
+            simOpName = simOpName,
+            netOpCode = netOpCode,
+            netOpName = netOpName,
+        )
     }
 
     internal data class CellularCandidate(
@@ -439,11 +567,12 @@ object CarrierPlanProbe {
         neutralSuccessCount: Int,
         reachablePlanCount: Int,
         totalPlanCount: Int,
+        http80Open: Boolean = false,
     ): Pair<String, Boolean> {
         if (neutralSuccessCount >= 2) {
             return "general_data_active" to true
         }
-        if (reachablePlanCount > 0) {
+        if (reachablePlanCount > 0 || http80Open) {
             return "zero_rated_detected" to false
         }
         if (neutralSuccessCount == 1) {
@@ -691,6 +820,8 @@ object CarrierPlanProbe {
         network: Network,
         host: String,
         timeoutMs: Int,
+        path: String = "/",
+        expectedStatusCodes: Set<Int>? = null,
         captiveSlot: AtomicBoolean? = null,
         clockSkewSlot: AtomicLong? = null,
         preResolvedTargets: List<InetAddress>? = null,
@@ -717,7 +848,7 @@ object CarrierPlanProbe {
             raw = connected ?: return false to -1
             raw.soTimeout = timeoutMs
 
-            val request = "GET / HTTP/1.1\r\n" +
+            val request = "GET $path HTTP/1.1\r\n" +
                 "Host: $host\r\n" +
                 "User-Agent: Mozilla/5.0\r\n" +
                 "Connection: close\r\n\r\n"
@@ -736,7 +867,14 @@ object CarrierPlanProbe {
             val bodyLen = runCatching { reader.read(bodyBuf, 0, bodyBuf.size) }.getOrDefault(-1)
             val bodyPreview = if (bodyLen > 0) String(bodyBuf, 0, bodyLen) else ""
 
-            if (!isGenuineHttp80ZeroRatedResponse(host, statusLine, headers, bodyPreview)) {
+            if (!isGenuineHttp80ZeroRatedResponse(
+                    host,
+                    statusLine,
+                    headers,
+                    bodyPreview,
+                    expectedStatusCodes = expectedStatusCodes,
+                )
+            ) {
                 val combined = (headers.joinToString("\n") + "\n" + bodyPreview).lowercase(Locale.ROOT)
                 if (captiveIndicators.any { combined.contains(it) }) {
                     captiveSlot?.set(true)

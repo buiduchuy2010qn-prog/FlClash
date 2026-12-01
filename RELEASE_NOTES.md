@@ -1,4 +1,4 @@
-- Thêm chế độ Ẩn Nhà phát triển và Dùng Bank hoạt động độc lập cả khi không bật VPN
-- Ẩn toàn bộ Tùy chọn nhà phát triển, Gỡ lỗi USB và Gỡ lỗi không dây chỉ với 1 gạt và tự khôi phục cấu hình cũ khi tắt
-- Bổ sung ô Cài đặt nhanh Ẩn Nhà phát triển trên thanh trạng thái để bật tắt 1 chạm từ mọi ứng dụng
-- Tích hợp sẵn công tắc kiểm tra trực tiếp từng mục gỡ lỗi, cấp quyền 1 lần và nút tách nhanh app Ngân hàng, VNeID khỏi VPN
+- Hỗ trợ nhận diện đầy đủ mọi SIM và nhà mạng Việt Nam (Viettel, VinaPhone, MobiFone, Local, Wintel, Saymee, iTel, Vietnamobile, VNSKY)
+- Đọc chính xác khe SIM đang bật 4G trên máy 2 SIM và tự phân biệt hạ tầng nhà mạng gốc
+- Tách riêng kiểm tra cổng HTTP 80 (KLVTLT Vina 0đ) với gói nền TLS 443 (như TikTok) để báo chuẩn và tránh dương tính giả
+- Tự động ưu tiên chọn node đúng nhà mạng và gói nền đang mở khi bấm Bắt node hoặc tự chuyển mạng

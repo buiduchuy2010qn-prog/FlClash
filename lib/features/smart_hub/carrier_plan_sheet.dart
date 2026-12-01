@@ -225,11 +225,13 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     }
     final activeIds =
         _probe?.reachablePlans.map((p) => p.id).toList() ?? const [];
+    final activeCarrier = _probe?.effectiveCarrierFamily ?? '';
     final initialAvailable = initialGroup.all.map((p) => p.name).toSet();
     final initialCandidates = listCandidateCarrierNodes(
       summary: _summary,
       activePlanIds: activeIds,
       availableGroupProxyNames: initialAvailable,
+      activeCarrier: activeCarrier,
     );
     if (initialCandidates.primary.isEmpty &&
         initialCandidates.fallback.isEmpty) {
@@ -251,6 +253,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
         summary: _summary,
         activePlanIds: activeIds,
         availableGroupProxyNames: available,
+        activeCarrier: activeCarrier,
       );
       final byName = {for (final p in group.all) p.name: p};
       final primaryProxies = [
@@ -285,6 +288,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
         activePlanIds: activeIds,
         availableGroupProxyNames: available,
         delaysByProxyName: delays,
+        activeCarrier: activeCarrier,
       );
       if (best == null) {
         if (!mounted) return;
@@ -355,19 +359,23 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     final dnsOk = probe.dnsWorks;
     final portsOk =
         !probe.captivePortalDetected &&
-        (probe.hasGeneralData || tlsCount > 0 || httpCount > 0);
+        (probe.hasGeneralData ||
+            tlsCount > 0 ||
+            httpCount > 0 ||
+            probe.http80Open);
     final apnOk = !probe.hasApnProxyIssue && !probe.missingClatIpv4;
     final clockOk = !probe.hasClockSkewIssue;
     final skewAbs = probe.clockSkewSeconds?.abs();
 
     final simSubtitle = simOk
-        ? l.carrierDoctorSimOk(probe.carrier)
+        ? l.carrierDoctorSimOk(probe.carrierDisplayLabel)
         : l.carrierDoctorSimFail;
     final dataSubtitle = switch (probe.state) {
       'general_data_active' => l.carrierDoctorDataGeneral,
-      'zero_rated_detected' => l.carrierDoctorDataZeroRated(
-        probe.reachablePlans.length,
-      ),
+      'zero_rated_detected' =>
+        (probe.http80Open && probe.reachablePlans.isEmpty)
+            ? l.carrierDoctorDataHttp80Only
+            : l.carrierDoctorDataZeroRated(probe.reachablePlans.length),
       'all_blocked' => l.carrierDoctorDataBlocked,
       _ => l.carrierDoctorSimFail,
     };
@@ -378,6 +386,8 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
         ? l.carrierDoctorPortsCaptive
         : (tlsCount > 0 || probe.hasGeneralData)
         ? l.carrierDoctorPortsTlsOk(tlsCount)
+        : probe.http80Open
+        ? l.carrierDoctorPortsHttp80Klvtlt
         : httpCount > 0
         ? l.carrierDoctorPortsHttpOnly(httpCount)
         : l.carrierDoctorPortsBlocked;
@@ -525,11 +535,22 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
               generateSection(
                 atTop: true,
                 items: [
+                  DetailRow(
+                    title: l.carrierProbeSupportedSimsLabel,
+                    value: Text(
+                      l.carrierProbeSupportedSimsValue,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.footnote
+                          .of(context)
+                          .copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
                   if (probe != null)
                     DetailRow(
                       title: l.carrierProbeCarrierLabel,
                       value: Text(
-                        probe.carrier,
+                        probe.carrierDisplayLabel,
                         style: AppTextStyle.subheadline.of(
                           context,
                           emphasized: true,
@@ -580,6 +601,20 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                           value;
                     },
                   ),
+                  if (probe != null &&
+                      probe.http80Open &&
+                      !probe.hasGeneralData)
+                    DetailRow(
+                      title: l.carrierPlanHttp80Open,
+                      value: Text(
+                        probe.http80LatencyMs > 0
+                            ? 'HTTP 80 · ${l.carrierProbeReachableMs(probe.http80LatencyMs)}'
+                            : 'HTTP 80',
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: true)
+                            .copyWith(color: colors.success),
+                      ),
+                    ),
                   if (probe != null && probe.detectedPlans.isNotEmpty)
                     for (final plan in probe.detectedPlans)
                       DetailRow(

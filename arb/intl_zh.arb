@@ -1789,5 +1789,10 @@
   "bankPrivacyTileTipDesc": "下拉系统快捷设置 -> 编辑 -> 添加“隐藏开发者”磁贴，随时随地一键切换",
   "bankPrivacyHotspotShortcutTitle": "使用银行前隐藏开发者模式",
   "bankPrivacyHotspotShortcutDescSafe": "调试开关已全面隐藏 — 可安全打开银行应用",
-  "bankPrivacyHotspotShortcutDescExposed": "有 {count} 项调试已开启 — 点击在打开银行前一键隐藏"
+  "bankPrivacyHotspotShortcutDescExposed": "有 {count} 项调试已开启 — 点击在打开银行前一键隐藏",
+  "carrierProbeSupportedSimsLabel": "支持 SIM 运营商",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "HTTP 80 已开放 (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "主流量已耗尽，但 HTTP 80 (KLVTLT) 端口连通 — 请选择 WebSocket 80 / KLVTLT 节点",
+  "carrierDoctorPortsHttp80Klvtlt": "仅 HTTP 80 (KLVTLT) 端口连通且 TLS 443 受阻 — 建议优先使用 WebSocket 80 端口节点"
 }

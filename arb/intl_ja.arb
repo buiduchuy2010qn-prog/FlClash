@@ -1789,5 +1789,10 @@
   "bankPrivacyTileTipDesc": "通知バーのクイック設定パネル編集からタイルを追加すると、どこからでも1タップで隠せます",
   "bankPrivacyHotspotShortcutTitle": "銀行アプリ用に開発者モードを隠す",
   "bankPrivacyHotspotShortcutDescSafe": "デバッグ項目は非表示 — 銀行アプリ利用可能",
-  "bankPrivacyHotspotShortcutDescExposed": "{count} 個がオン — 銀行を開く前にタップして非表示"
+  "bankPrivacyHotspotShortcutDescExposed": "{count} 個がオン — 銀行を開く前にタップして非表示",
+  "carrierProbeSupportedSimsLabel": "対応SIM",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "HTTP 80 開放 (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "通常通信は0ですがHTTP 80 (KLVTLT) が疎通可能です — WebSocket 80 / KLVTLTノードを選択してください",
+  "carrierDoctorPortsHttp80Klvtlt": "HTTP 80 (KLVTLT) のみ疎通可能・TLS 443は遮断中 — WebSocket 80番ノードを優先してください"
 }

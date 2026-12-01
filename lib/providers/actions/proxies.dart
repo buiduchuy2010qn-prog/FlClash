@@ -414,6 +414,7 @@ class ProxiesAction extends _$ProxiesAction {
         summary: summary,
         activePlanIds: activeIds,
         availableGroupProxyNames: available,
+        activeCarrier: probe?.effectiveCarrierFamily ?? '',
       );
       final orderedNames = [
         for (final n in candidateSets.primary.take(10)) n.proxyName,

@@ -1546,6 +1546,10 @@ class CarrierPlanProbeResult {
     required this.hasGeneralData,
     required this.cellularValidated,
     required this.detectedPlans,
+    this.hostCarrier = '',
+    this.recommendedApn = '',
+    this.http80Open = false,
+    this.http80LatencyMs = -1,
     this.dnsWorks = false,
     this.dnsCount = 0,
     this.captivePortalDetected = false,
@@ -1563,6 +1567,10 @@ class CarrierPlanProbeResult {
       hasGeneralData = false,
       cellularValidated = false,
       detectedPlans = const [],
+      hostCarrier = '',
+      recommendedApn = '',
+      http80Open = false,
+      http80LatencyMs = -1,
       dnsWorks = false,
       dnsCount = 0,
       captivePortalDetected = false,
@@ -1588,6 +1596,10 @@ class CarrierPlanProbeResult {
       hasGeneralData: raw['hasGeneralData'] == true,
       cellularValidated: raw['cellularValidated'] == true,
       detectedPlans: plans,
+      hostCarrier: raw['hostCarrier']?.toString().trim() ?? '',
+      recommendedApn: raw['recommendedApn']?.toString().trim() ?? '',
+      http80Open: raw['http80Open'] == true,
+      http80LatencyMs: (raw['http80LatencyMs'] as num?)?.toInt() ?? -1,
       dnsWorks: raw['dnsWorks'] == true,
       dnsCount: (raw['dnsCount'] as num?)?.toInt() ?? 0,
       captivePortalDetected: raw['captivePortalDetected'] == true,
@@ -1605,6 +1617,10 @@ class CarrierPlanProbeResult {
   final bool hasGeneralData;
   final bool cellularValidated;
   final List<DetectedCarrierPlan> detectedPlans;
+  final String hostCarrier;
+  final String recommendedApn;
+  final bool http80Open;
+  final int http80LatencyMs;
   final bool dnsWorks;
   final int dnsCount;
   final bool captivePortalDetected;
@@ -1613,6 +1629,15 @@ class CarrierPlanProbeResult {
   final bool hasIpv6;
   final int mtu;
   final int? clockSkewSeconds;
+
+  String get carrierDisplayLabel =>
+      (hostCarrier.isNotEmpty &&
+          hostCarrier.toLowerCase() != carrier.toLowerCase())
+      ? '$carrier ($hostCarrier)'
+      : carrier;
+
+  String get effectiveCarrierFamily =>
+      hostCarrier.isNotEmpty ? hostCarrier : carrier;
 
   List<DetectedCarrierPlan> get reachablePlans =>
       detectedPlans.where((p) => p.reachable).toList();

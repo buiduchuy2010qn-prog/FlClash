@@ -1789,5 +1789,10 @@
   "bankPrivacyTileTipDesc": "Desliza Ajustes rápidos -> Editar -> añade el botón de FlClash para alternar desde cualquier pantalla",
   "bankPrivacyHotspotShortcutTitle": "Ocultar modo Dev para usar el banco",
   "bankPrivacyHotspotShortcutDescSafe": "Depuración oculta — seguro para apps bancarias",
-  "bankPrivacyHotspotShortcutDescExposed": "{count} ajuste(s) activado(s) — toca para ocultar antes de abrir tu banco"
+  "bankPrivacyHotspotShortcutDescExposed": "{count} ajuste(s) activado(s) — toca para ocultar antes de abrir tu banco",
+  "carrierProbeSupportedSimsLabel": "SIM compatibles",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "HTTP 80 abierto (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "Sin datos principales, puerto HTTP 80 (KLVTLT) abierto — elige un nodo WebSocket 80 / KLVTLT",
+  "carrierDoctorPortsHttp80Klvtlt": "Puerto HTTP 80 (KLVTLT) abierto y TLS 443 bloqueado — prefiere nodos WebSocket puerto 80"
 }

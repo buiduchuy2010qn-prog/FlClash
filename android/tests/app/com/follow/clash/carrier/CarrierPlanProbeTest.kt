@@ -16,8 +16,97 @@ class CarrierPlanProbeTest {
         assertEquals("VinaPhone", CarrierPlanProbe.identifyCarrier("", "VNPT-VinaPhone"))
         assertEquals("MobiFone", CarrierPlanProbe.identifyCarrier("45201", ""))
         assertEquals("Vietnamobile", CarrierPlanProbe.identifyCarrier("45205", ""))
+        assertEquals("iTel", CarrierPlanProbe.identifyCarrier("45208", ""))
+        assertEquals("iTel", CarrierPlanProbe.identifyCarrier("45202", "iTel"))
+        assertEquals("iTel", CarrierPlanProbe.identifyCarrier("", "iTelecom"))
         assertEquals("Wintel", CarrierPlanProbe.identifyCarrier("45209", ""))
+        assertEquals("Wintel", CarrierPlanProbe.identifyCarrier("45202", "Reddi"))
+        assertEquals("Local", CarrierPlanProbe.identifyCarrier("45201", "myLocal"))
+        assertEquals("Local", CarrierPlanProbe.identifyCarrier("", "Local 4G"))
+        assertEquals("Local", CarrierPlanProbe.identifyCarrier("", "ASIM"))
+        assertEquals("Saymee", CarrierPlanProbe.identifyCarrier("45201", "Saymee"))
+        assertEquals("VNSKY", CarrierPlanProbe.identifyCarrier("45201", "VNSKY"))
+        assertEquals("FPT", CarrierPlanProbe.identifyCarrier("45201", "FPT"))
+        assertEquals("Gmobile", CarrierPlanProbe.identifyCarrier("45207", ""))
+        assertEquals("Gmobile", CarrierPlanProbe.identifyCarrier("", "Beeline VN"))
         assertEquals("4G/5G", CarrierPlanProbe.identifyCarrier("", ""))
+    }
+
+    @Test
+    fun resolveCarrierIdentityMapsAllVietnamMvnosAndHostInfra() {
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("iTel", "VinaPhone", "m3-world"),
+            CarrierPlanProbe.resolveCarrierIdentity("45208", "iTel", "45202", "VN VINAPHONE"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("Wintel", "VinaPhone", "m3-world"),
+            CarrierPlanProbe.resolveCarrierIdentity("45209", "Wintel", "45202", "VN VINAPHONE"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("Local", "MobiFone", "m-wap"),
+            CarrierPlanProbe.resolveCarrierIdentity("45201", "myLocal", "45201", "MobiFone"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("Saymee", "MobiFone", "m-wap"),
+            CarrierPlanProbe.resolveCarrierIdentity("45201", "Saymee", "45201", "MobiFone"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("VNSKY", "MobiFone", "m-wap"),
+            CarrierPlanProbe.resolveCarrierIdentity("45201", "VNSKY", "45201", "MobiFone"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("FPT", "MobiFone", "m-wap"),
+            CarrierPlanProbe.resolveCarrierIdentity("45201", "FPT Mobile", "45201", "MobiFone"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("Viettel", "Viettel", "v-internet"),
+            CarrierPlanProbe.resolveCarrierIdentity("45204", "Viettel", "45204", "Viettel"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("VinaPhone", "VinaPhone", "m3-world"),
+            CarrierPlanProbe.resolveCarrierIdentity("45202", "VN VINAPHONE", "45202", "VN VINAPHONE"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("MobiFone", "MobiFone", "m-wap"),
+            CarrierPlanProbe.resolveCarrierIdentity("45201", "MobiFone", "45201", "MobiFone"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("Vietnamobile", "Vietnamobile", "internet"),
+            CarrierPlanProbe.resolveCarrierIdentity("45205", "Vietnamobile", "45205", "Vietnamobile"),
+        )
+        assertEquals(
+            CarrierPlanProbe.CarrierIdentity("Gmobile", "Gmobile", "internet"),
+            CarrierPlanProbe.resolveCarrierIdentity("45207", "Gmobile", "45207", "Gmobile"),
+        )
+    }
+
+    @Test
+    fun http80FilterAcceptsNeutral204AndRejectsMvnoCaptivePortals() {
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "connectivitycheck.gstatic.com",
+                statusLine = "HTTP/1.1 204 No Content",
+                headers = listOf("Connection: close"),
+                expectedStatusCodes = setOf(204),
+            ),
+        )
+        for (portal in listOf(
+            "http://wintel.vn/naptien",
+            "http://itel.vn/het-dung-luong",
+            "http://saymee.vn/goi-cuoc",
+            "http://mylocal.vn/captive",
+            "http://vnsky.vn/portal",
+            "http://vietnamobile.com.vn/naptien",
+        )) {
+            assertFalse(
+                CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                    requestedHost = "connectivitycheck.gstatic.com",
+                    statusLine = "HTTP/1.1 302 Found",
+                    headers = listOf("Location: $portal"),
+                    expectedStatusCodes = setOf(204),
+                ),
+            )
+        }
     }
 
     @Test
@@ -250,6 +339,15 @@ class CarrierPlanProbeTest {
                 neutralSuccessCount = 1,
                 reachablePlanCount = 0,
                 totalPlanCount = 8,
+            ),
+        )
+        assertEquals(
+            "zero_rated_detected" to false,
+            CarrierPlanProbe.classifyProbeState(
+                neutralSuccessCount = 0,
+                reachablePlanCount = 0,
+                totalPlanCount = 8,
+                http80Open = true,
             ),
         )
         assertEquals(

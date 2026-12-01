@@ -1789,5 +1789,10 @@
   "bankPrivacyTileTipDesc": "Откройте шторку быстрых настроек -> Изменить -> добавьте плитку FlClash для переключения в 1 касание",
   "bankPrivacyHotspotShortcutTitle": "Скрыть режим разработчика для банка",
   "bankPrivacyHotspotShortcutDescSafe": "Отладка скрыта — можно безопасно открыть банк",
-  "bankPrivacyHotspotShortcutDescExposed": "Включено флагов: {count} — нажмите, чтобы скрыть перед входом в банк"
+  "bankPrivacyHotspotShortcutDescExposed": "Включено флагов: {count} — нажмите, чтобы скрыть перед входом в банк",
+  "carrierProbeSupportedSimsLabel": "Поддерживаемые SIM",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "Открыт HTTP 80 (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "Основной трафик равен 0, но открыт порт HTTP 80 (KLVTLT) — выберите узел WebSocket 80 / KLVTLT",
+  "carrierDoctorPortsHttp80Klvtlt": "Порт HTTP 80 (KLVTLT) открыт, TLS 443 заблокирован — используйте узлы WebSocket на порту 80"
 }

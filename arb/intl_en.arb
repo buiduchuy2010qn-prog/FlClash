@@ -2105,7 +2105,7 @@
   },
   "carrierDoctorSmoothOff": "Off — tap to enable Smooth 0đ Mode (blocks QUIC to prevent 4G stalls)",
   "carrierDoctorApnTitle": "6. APN Proxy & IPv4 Translation (clatd)",
-  "carrierDoctorApnProxyWarn": "Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world)",
+  "carrierDoctorApnProxyWarn": "Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world / m-wap)",
   "@carrierDoctorApnProxyWarn": {
     "placeholders": {
       "proxy": {
@@ -2113,7 +2113,7 @@
       }
     }
   },
-  "carrierDoctorApnClatWarn": "IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world)",
+  "carrierDoctorApnClatWarn": "IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world / m-wap)",
   "carrierDoctorApnOk": "Clean APN (IPv4 ready, no legacy HTTP proxy)",
   "carrierDoctorClockTitle": "7. Device Clock (VMess / Trojan / TLS)",
   "carrierDoctorClockSkewWarn": "Phone clock off by {seconds}s (> 90s) — VMess/Trojan/TLS will reject connections! Tap to fix Date & Time",
@@ -2430,5 +2430,10 @@
         "type": "int"
       }
     }
-  }
+  },
+  "carrierProbeSupportedSimsLabel": "Supported SIMs",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "HTTP 80 Open (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node",
+  "carrierDoctorPortsHttp80Klvtlt": "HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes"
 }

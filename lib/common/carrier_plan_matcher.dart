@@ -25,12 +25,14 @@ class ClassifiedCarrierNode {
     required this.proxyType,
     required this.category,
     required this.bugHost,
+    this.carrierFamily = '',
   });
 
   final String proxyName;
   final String proxyType;
   final CarrierPlanCategory category;
   final String bugHost;
+  final String carrierFamily;
 }
 
 class ProfileCarrierPlanSummary {
@@ -62,9 +64,90 @@ final _lqWordRegex = RegExp(
 );
 
 final _zeroDongHintRegex = RegExp(
-  r'(0đ|0d|nền|nen\s*4g|viettel|vina|mobi|free\s*4g|bug\s*host)',
+  r'(0đ|0d|nền|nen\s*4g|klvtlt|kll|khong\s*luu\s*luong|viettel|vtl|vina|vnpt|vnp|mobi|mbf|wintel|reddi|itel|itelecom|mylocal|saymee|vnsky|vietnamobile|gmobile|free\s*4g|bug\s*host|\blocal\b)',
   caseSensitive: false,
 );
+
+final _vtlWordRegex = RegExp(r'\bvtl\b', caseSensitive: false);
+final _vnpWordRegex = RegExp(r'\bvnp\b', caseSensitive: false);
+final _mbfWordRegex = RegExp(r'\bmbf\b', caseSensitive: false);
+final _vnmWordRegex = RegExp(r'\bvnm\b', caseSensitive: false);
+final _fptWordRegex = RegExp(r'\bfpt\b', caseSensitive: false);
+final _localWordRegex = RegExp(r'(?:^|[^a-z])(my)?local(?:[^a-z]|$)', caseSensitive: false);
+
+String normalizeCarrierFamily(String carrier) {
+  final s = carrier.trim().toLowerCase();
+  if (s.isEmpty) return '';
+  if (s.contains('viettel') || _vtlWordRegex.hasMatch(s)) {
+    return 'viettel';
+  }
+  if (s.contains('vinaphone') ||
+      s.contains('vina') ||
+      s.contains('vnpt') ||
+      s.contains('wintel') ||
+      s.contains('reddi') ||
+      s.contains('itel') ||
+      s.contains('itelecom') ||
+      _vnpWordRegex.hasMatch(s)) {
+    return 'vinaphone';
+  }
+  if (s.contains('mobifone') ||
+      s.contains('mobi') ||
+      s.contains('mylocal') ||
+      s.contains('saymee') ||
+      s.contains('vnsky') ||
+      _fptWordRegex.hasMatch(s) ||
+      _mbfWordRegex.hasMatch(s) ||
+      _localWordRegex.hasMatch(s)) {
+    return 'mobifone';
+  }
+  if (s.contains('vietnamobile') || _vnmWordRegex.hasMatch(s)) {
+    return 'vietnamobile';
+  }
+  if (s.contains('gmobile') || s.contains('beeline')) {
+    return 'gmobile';
+  }
+  return '';
+}
+
+String _detectNodeCarrierFamily(String name, String bugHost) {
+  final combined = '$bugHost $name'.toLowerCase();
+  final matched = <String>{};
+  if (combined.contains('viettel') ||
+      combined.contains('tv360') ||
+      _vtlWordRegex.hasMatch(combined)) {
+    matched.add('viettel');
+  }
+  if (combined.contains('vinaphone') ||
+      combined.contains('vina') ||
+      combined.contains('vnpt') ||
+      combined.contains('klvtlt') ||
+      combined.contains('wintel') ||
+      combined.contains('reddi') ||
+      combined.contains('itel') ||
+      combined.contains('mytv') ||
+      _vnpWordRegex.hasMatch(combined)) {
+    matched.add('vinaphone');
+  }
+  if (combined.contains('mobifone') ||
+      combined.contains('mobi') ||
+      combined.contains('mylocal') ||
+      combined.contains('saymee') ||
+      combined.contains('vnsky') ||
+      combined.contains('cliptv') ||
+      combined.contains('vieon') ||
+      _mbfWordRegex.hasMatch(combined) ||
+      _localWordRegex.hasMatch(combined)) {
+    matched.add('mobifone');
+  }
+  if (combined.contains('vietnamobile') || _vnmWordRegex.hasMatch(combined)) {
+    matched.add('vietnamobile');
+  }
+  if (combined.contains('gmobile') || combined.contains('beeline')) {
+    matched.add('gmobile');
+  }
+  return matched.length == 1 ? matched.first : '';
+}
 
 Map<String, Object?> _asLowerMap(Object? raw) {
   if (raw is! Map) return const {};
@@ -237,11 +320,13 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
     }
     final bugHost = _extractBugHost(proxy);
     final category = _matchDomainOrName(bugHost, name, server, proxy);
+    final carrierFamily = _detectNodeCarrierFamily(name, bugHost);
     final classified = ClassifiedCarrierNode(
       proxyName: name,
       proxyType: type,
       category: category,
       bugHost: bugHost,
+      carrierFamily: carrierFamily,
     );
     nodes.add(classified);
     grouped.putIfAbsent(category, () => []).add(classified);
@@ -261,6 +346,7 @@ listCandidateCarrierNodes({
   required ProfileCarrierPlanSummary summary,
   required Iterable<String> activePlanIds,
   required Set<String> availableGroupProxyNames,
+  String activeCarrier = '',
 }) {
   if (summary.isEmpty || availableGroupProxyNames.isEmpty) {
     return (primary: const [], fallback: const []);
@@ -272,18 +358,66 @@ listCandidateCarrierNodes({
   if (eligible.isEmpty) {
     return (primary: const [], fallback: const []);
   }
+  final targetFamily = normalizeCarrierFamily(activeCarrier);
   final generic = eligible
       .where((n) => n.category == CarrierPlanCategory.genericZeroDong)
       .toList();
+
+  List<ClassifiedCarrierNode> matchingOrNeutral(
+    List<ClassifiedCarrierNode> items,
+  ) {
+    if (targetFamily.isEmpty) return items;
+    final exactMatch = <ClassifiedCarrierNode>[];
+    final neutral = <ClassifiedCarrierNode>[];
+    for (final node in items) {
+      if (node.carrierFamily == targetFamily) {
+        exactMatch.add(node);
+      } else if (node.carrierFamily.isEmpty) {
+        neutral.add(node);
+      }
+    }
+    return [...exactMatch, ...neutral];
+  }
+
+  List<ClassifiedCarrierNode> crossCarrierOnly(
+    List<ClassifiedCarrierNode> items,
+  ) {
+    if (targetFamily.isEmpty) return const [];
+    return items
+        .where(
+          (node) =>
+              node.carrierFamily.isNotEmpty &&
+              node.carrierFamily != targetFamily,
+        )
+        .toList();
+  }
+
+  final genericPreferred = matchingOrNeutral(generic);
+  final genericCross = crossCarrierOnly(generic);
+
   if (activeIds.isNotEmpty) {
-    final exact = eligible
+    final exactPlan = eligible
         .where((n) => activeIds.contains(n.category.id))
         .toList();
-    if (exact.isNotEmpty) {
-      return (primary: exact, fallback: generic);
+    if (exactPlan.isNotEmpty) {
+      final exactPreferred = matchingOrNeutral(exactPlan);
+      final exactCross = crossCarrierOnly(exactPlan);
+      if (exactPreferred.isNotEmpty) {
+        return (
+          primary: exactPreferred,
+          fallback: [...genericPreferred, ...exactCross, ...genericCross],
+        );
+      }
+      if (genericPreferred.isNotEmpty) {
+        return (
+          primary: genericPreferred,
+          fallback: [...exactCross, ...genericCross],
+        );
+      }
+      return (primary: exactCross, fallback: genericCross);
     }
   }
-  return (primary: generic, fallback: const []);
+  return (primary: genericPreferred, fallback: genericCross);
 }
 
 ClassifiedCarrierNode? pickBestMatchingCarrierNode({
@@ -291,11 +425,13 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   required Iterable<String> activePlanIds,
   required Set<String> availableGroupProxyNames,
   Map<String, int?> delaysByProxyName = const {},
+  String activeCarrier = '',
 }) {
   final candidates = listCandidateCarrierNodes(
     summary: summary,
     activePlanIds: activePlanIds,
     availableGroupProxyNames: availableGroupProxyNames,
+    activeCarrier: activeCarrier,
   );
   if (candidates.primary.isEmpty && candidates.fallback.isEmpty) return null;
 
