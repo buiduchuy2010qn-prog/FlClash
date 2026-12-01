@@ -5867,4 +5867,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String bankPrivacyHotspotShortcutDescExposed(int count) {
     return '有 $count 项调试已开启 — 点击在打开银行前一键隐藏';
   }
+
+  @override
+  String get carrierProbeSupportedSimsLabel => '支持 SIM 运营商';
+
+  @override
+  String get carrierProbeSupportedSimsValue =>
+      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
+
+  @override
+  String get carrierPlanHttp80Open => 'HTTP 80 已开放 (KLVTLT / WebSocket)';
+
+  @override
+  String get carrierDoctorDataHttp80Only =>
+      '主流量已耗尽，但 HTTP 80 (KLVTLT) 端口连通 — 请选择 WebSocket 80 / KLVTLT 节点';
+
+  @override
+  String get carrierDoctorPortsHttp80Klvtlt =>
+      '仅 HTTP 80 (KLVTLT) 端口连通且 TLS 443 受阻 — 建议优先使用 WebSocket 80 端口节点';
 }

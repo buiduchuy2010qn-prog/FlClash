@@ -6251,4 +6251,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String bankPrivacyHotspotShortcutDescExposed(int count) {
     return 'Включено флагов: $count — нажмите, чтобы скрыть перед входом в банк';
   }
+
+  @override
+  String get carrierProbeSupportedSimsLabel => 'Поддерживаемые SIM';
+
+  @override
+  String get carrierProbeSupportedSimsValue =>
+      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
+
+  @override
+  String get carrierPlanHttp80Open => 'Открыт HTTP 80 (KLVTLT / WebSocket)';
+
+  @override
+  String get carrierDoctorDataHttp80Only =>
+      'Основной трафик равен 0, но открыт порт HTTP 80 (KLVTLT) — выберите узел WebSocket 80 / KLVTLT';
+
+  @override
+  String get carrierDoctorPortsHttp80Klvtlt =>
+      'Порт HTTP 80 (KLVTLT) открыт, TLS 443 заблокирован — используйте узлы WebSocket на порту 80';
 }

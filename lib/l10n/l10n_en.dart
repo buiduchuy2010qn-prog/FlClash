@@ -5629,12 +5629,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String carrierDoctorApnProxyWarn(String proxy) {
-    return 'Old APN HTTP proxy detected ($proxy) — tap to reset APN to default (v-internet / m3-world)';
+    return 'Old APN HTTP proxy detected ($proxy) — tap to reset APN to default (v-internet / m3-world / m-wap)';
   }
 
   @override
   String get carrierDoctorApnClatWarn =>
-      'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world)';
+      'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world / m-wap)';
 
   @override
   String get carrierDoctorApnOk =>
@@ -6255,4 +6255,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String bankPrivacyHotspotShortcutDescExposed(int count) {
     return '$count debugging flag(s) ON — tap to hide before opening banking apps';
   }
+
+  @override
+  String get carrierProbeSupportedSimsLabel => 'Supported SIMs';
+
+  @override
+  String get carrierProbeSupportedSimsValue =>
+      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
+
+  @override
+  String get carrierPlanHttp80Open => 'HTTP 80 Open (KLVTLT / WebSocket)';
+
+  @override
+  String get carrierDoctorDataHttp80Only =>
+      'Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node';
+
+  @override
+  String get carrierDoctorPortsHttp80Klvtlt =>
+      'HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes';
 }

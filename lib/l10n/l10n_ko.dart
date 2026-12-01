@@ -6065,4 +6065,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String bankPrivacyHotspotShortcutDescExposed(int count) {
     return '$count개 켜짐 — 은행 앱 열기 전 탭하여 숨기기';
   }
+
+  @override
+  String get carrierProbeSupportedSimsLabel => '지원 SIM';
+
+  @override
+  String get carrierProbeSupportedSimsValue =>
+      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
+
+  @override
+  String get carrierPlanHttp80Open => 'HTTP 80 열림 (KLVTLT / WebSocket)';
+
+  @override
+  String get carrierDoctorDataHttp80Only =>
+      '기본 데이터는 0이지만 HTTP 80 (KLVTLT) 포트가 열려 있습니다 — WebSocket 80 / KLVTLT 노드를 선택하세요';
+
+  @override
+  String get carrierDoctorPortsHttp80Klvtlt =>
+      'HTTP 80 (KLVTLT) 포트는 열려 있고 TLS 443은 차단됨 — WebSocket 80번 포트를 권장합니다';
 }

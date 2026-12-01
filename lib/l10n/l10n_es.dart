@@ -6309,4 +6309,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String bankPrivacyHotspotShortcutDescExposed(int count) {
     return '$count ajuste(s) activado(s) — toca para ocultar antes de abrir tu banco';
   }
+
+  @override
+  String get carrierProbeSupportedSimsLabel => 'SIM compatibles';
+
+  @override
+  String get carrierProbeSupportedSimsValue =>
+      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
+
+  @override
+  String get carrierPlanHttp80Open => 'HTTP 80 abierto (KLVTLT / WebSocket)';
+
+  @override
+  String get carrierDoctorDataHttp80Only =>
+      'Sin datos principales, puerto HTTP 80 (KLVTLT) abierto — elige un nodo WebSocket 80 / KLVTLT';
+
+  @override
+  String get carrierDoctorPortsHttp80Klvtlt =>
+      'Puerto HTTP 80 (KLVTLT) abierto y TLS 443 bloqueado — prefiere nodos WebSocket puerto 80';
 }

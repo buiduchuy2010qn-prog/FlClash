@@ -5628,12 +5628,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String carrierDoctorApnProxyWarn(String proxy) {
-    return 'Phát hiện dính HTTP Proxy trong APN cũ ($proxy) — chạm để đặt lại APN mặc định (v-internet / m3-world)';
+    return 'Phát hiện dính HTTP Proxy trong APN cũ ($proxy) — chạm để đặt lại APN mặc định (v-internet / m3-world / m-wap)';
   }
 
   @override
   String get carrierDoctorApnClatWarn =>
-      'SIM chỉ có IPv6, thiếu đường dịch IPv4 (clatd) khiến không vào được máy chủ VPN IPv4 — chạm đặt lại APN (v-internet / m3-world)';
+      'SIM chỉ có IPv6, thiếu đường dịch IPv4 (clatd) khiến không vào được máy chủ VPN IPv4 — chạm đặt lại APN (v-internet / m3-world / m-wap)';
 
   @override
   String get carrierDoctorApnOk =>
@@ -6262,4 +6262,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String bankPrivacyHotspotShortcutDescExposed(int count) {
     return 'Còn $count mục Gỡ lỗi đang bật — ấn để ẩn nhanh khi cần chuyển khoản';
   }
+
+  @override
+  String get carrierProbeSupportedSimsLabel => 'SIM hỗ trợ';
+
+  @override
+  String get carrierProbeSupportedSimsValue =>
+      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
+
+  @override
+  String get carrierPlanHttp80Open => 'Cổng HTTP 80 (KLVTLT / WebSocket)';
+
+  @override
+  String get carrierDoctorDataHttp80Only =>
+      'SIM hết Data chính nhưng thông cổng HTTP 80 (KLVTLT) — ưu tiên chọn node WebSocket 80 / KLVTLT';
+
+  @override
+  String get carrierDoctorPortsHttp80Klvtlt =>
+      'Thông cổng HTTP 80 (KLVTLT), chưa có gói TLS 443 — hãy dùng node KLVTLT / WebSocket cổng 80';
 }

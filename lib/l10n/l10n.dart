@@ -9791,13 +9791,13 @@ abstract class AppLocalizations {
   /// No description provided for @carrierDoctorApnProxyWarn.
   ///
   /// In en, this message translates to:
-  /// **'Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world)'**
+  /// **'Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world / m-wap)'**
   String carrierDoctorApnProxyWarn(String proxy);
 
   /// No description provided for @carrierDoctorApnClatWarn.
   ///
   /// In en, this message translates to:
-  /// **'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world)'**
+  /// **'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world / m-wap)'**
   String get carrierDoctorApnClatWarn;
 
   /// No description provided for @carrierDoctorApnOk.
@@ -10855,6 +10855,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} debugging flag(s) ON — tap to hide before opening banking apps'**
   String bankPrivacyHotspotShortcutDescExposed(int count);
+
+  /// No description provided for @carrierProbeSupportedSimsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported SIMs'**
+  String get carrierProbeSupportedSimsLabel;
+
+  /// No description provided for @carrierProbeSupportedSimsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY'**
+  String get carrierProbeSupportedSimsValue;
+
+  /// No description provided for @carrierPlanHttp80Open.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP 80 Open (KLVTLT / WebSocket)'**
+  String get carrierPlanHttp80Open;
+
+  /// No description provided for @carrierDoctorDataHttp80Only.
+  ///
+  /// In en, this message translates to:
+  /// **'Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node'**
+  String get carrierDoctorDataHttp80Only;
+
+  /// No description provided for @carrierDoctorPortsHttp80Klvtlt.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes'**
+  String get carrierDoctorPortsHttp80Klvtlt;
 }
 
 class _AppLocalizationsDelegate
