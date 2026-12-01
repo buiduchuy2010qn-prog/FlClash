@@ -5860,4 +5860,123 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get oemOpenBackgroundSettings => 'メーカーのバックグラウンド・バッテリー設定を開く';
+
+  @override
+  String get bankPrivacyTitle => '開発者モード隠し＆銀行保護';
+
+  @override
+  String get bankPrivacySubtitle => 'VPNなしでもワンタップで開発者向けオプションとデバッグを非表示';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => '銀行アプリを安全に開けます';
+
+  @override
+  String get bankPrivacyHeroSafeDesc => '開発者向けオプション・USBデバッグ・ワイヤレスデバッグはすべてオフです。';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return '$count 個のデバッグ設定がオンです';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      '開発者向けオプションやデバッグが有効な場合、一部の銀行アプリやウォレットが起動を制限することがあります。';
+
+  @override
+  String get bankPrivacyChipDev => '開発者向け';
+
+  @override
+  String get bankPrivacyChipUsb => 'USBデバッグ';
+
+  @override
+  String get bankPrivacyChipWifi => 'ワイヤレスADB';
+
+  @override
+  String get bankPrivacyChipHidden => '非表示';
+
+  @override
+  String get bankPrivacyChipOn => 'オン';
+
+  @override
+  String get bankPrivacyControlSection => 'ワンタップ銀行プライバシー保護';
+
+  @override
+  String get bankPrivacyMasterToggleTitle => '開発者・デバッグモードを隠す';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      '銀行アプリを開く前にオン — 元の設定を保存し後でワンタップ復元できます';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      'デバッグ設定を非表示中 — オフにすると以前の設定をすぐ復元します';
+
+  @override
+  String get bankPrivacyGrantAutoTitle => '初回権限を付与（1回のみ必要）';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'VPN・ADB・Rootなしでいつでも開発者設定を切り替えられるよう許可します';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      '初回のみワイヤレスデバッグのペアリング（またはShizuku/Root）が必要です';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => 'PC用ADB権限コマンドをコピー';
+
+  @override
+  String get bankPrivacyCopyAdbCopied => 'ADB権限コマンドをコピーしました';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'VPNホットスポット共有中';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Android 11以降でUSBデバッグをオフにするとADBサービスが停止し、VPNホットスポットが一時停止する場合があります。';
+
+  @override
+  String get bankPrivacyFlagsSection => '現在のデバッグ設定状態';
+
+  @override
+  String get bankPrivacyFlagDevTitle => '開発者向けオプション';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'USBデバッグ';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => 'ワイヤレスデバッグ';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'システムの開発者向けオプションを開く';
+
+  @override
+  String get bankPrivacyBankToolsSection => '銀行VPNバイパス＆クイックタイル';
+
+  @override
+  String get bankPrivacyBypassBankTitle => '銀行・電子決済アプリをVPNから除外';
+
+  @override
+  String get bankPrivacyBypassBankDesc => '銀行アプリが海外VPN IPでブロックされないよう直接通信させます';
+
+  @override
+  String get bankPrivacyManageAccessTitle => 'アプリ別アクセス制御を編集';
+
+  @override
+  String get bankPrivacyTileTipTitle => 'クイック設定タイル「Hide Dev Mode」';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      '通知バーのクイック設定パネル編集からタイルを追加すると、どこからでも1タップで隠せます';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle => '銀行アプリ用に開発者モードを隠す';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe => 'デバッグ項目は非表示 — 銀行アプリ利用可能';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return '$count 個がオン — 銀行を開く前にタップして非表示';
+  }
 }

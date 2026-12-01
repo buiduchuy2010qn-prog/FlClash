@@ -6123,4 +6123,132 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get oemOpenBackgroundSettings =>
       'Открыть настройки фона и батареи производителя';
+
+  @override
+  String get bankPrivacyTitle => 'Скрыть режим разработчика и банк';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Скрывайте параметры разработчика и отладку в 1 касание (работает без VPN)';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => 'Безопасно для банковских приложений';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      'Параметры разработчика, отладка по USB и по Wi-Fi отключены — банки не заблокируют вход.';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return 'Включено флагов отладки: $count';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      'Некоторые банковские приложения и кошельки блокируют работу при включённом режиме разработчика или отладке.';
+
+  @override
+  String get bankPrivacyChipDev => 'Режим разр.';
+
+  @override
+  String get bankPrivacyChipUsb => 'USB-отладка';
+
+  @override
+  String get bankPrivacyChipWifi => 'Беспр. ADB';
+
+  @override
+  String get bankPrivacyChipHidden => 'Скрыто';
+
+  @override
+  String get bankPrivacyChipOn => 'Вкл';
+
+  @override
+  String get bankPrivacyControlSection => 'Защита банковских приложений';
+
+  @override
+  String get bankPrivacyMasterToggleTitle =>
+      'Скрыть режим разработчика и отладку';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      'Включите перед открытием банка — текущие настройки сохранятся для восстановления';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      'Отладка скрыта — выключите в любой момент, чтобы вернуть прежние настройки';
+
+  @override
+  String get bankPrivacyGrantAutoTitle => 'Выдать разрешение 1 раз';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Разрешить FlClash переключать параметры разработчика без VPN, ADB и Root';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Требуется однократная привязка беспроводной отладки (или Shizuku/Root) — нажать для настройки';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => 'Скопировать ADB-команду для ПК';
+
+  @override
+  String get bankPrivacyCopyAdbCopied =>
+      'ADB-команда скопирована в буфер обмена';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'Сейчас активна точка доступа VPN';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Отключение отладки по USB на Android 11+ останавливает службу ADB и может приостановить точку доступа VPN до восстановления.';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Текущее состояние отладки';
+
+  @override
+  String get bankPrivacyFlagDevTitle => 'Для разработчиков';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'Отладка по USB';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => 'Беспроводная отладка';
+
+  @override
+  String get bankPrivacyOpenDevSettings =>
+      'Открыть системные параметры разработчика';
+
+  @override
+  String get bankPrivacyBankToolsSection => 'Обход VPN для банков и плитка';
+
+  @override
+  String get bankPrivacyBypassBankTitle => 'Пускать банки в обход VPN';
+
+  @override
+  String get bankPrivacyBypassBankDesc =>
+      'Исключить банковские приложения из VPN, чтобы они не блокировали вход с зарубежных IP';
+
+  @override
+  String get bankPrivacyManageAccessTitle =>
+      'Настроить доступ приложений через VPN';
+
+  @override
+  String get bankPrivacyTileTipTitle => 'Плитка быстрых настроек';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      'Откройте шторку быстрых настроек -> Изменить -> добавьте плитку FlClash для переключения в 1 касание';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle =>
+      'Скрыть режим разработчика для банка';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe =>
+      'Отладка скрыта — можно безопасно открыть банк';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return 'Включено флагов: $count — нажмите, чтобы скрыть перед входом в банк';
+  }
 }

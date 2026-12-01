@@ -6183,4 +6183,135 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get oemOpenBackgroundSettings =>
       'Ouvrir les paramètres batterie / arrière-plan du fabricant';
+
+  @override
+  String get bankPrivacyTitle => 'Masquer Dev & Banque';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Masquez les options développeur et le débogage USB/sans fil en 1 geste (sans VPN)';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => 'Sûr pour les applications bancaires';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      'Les options pour développeurs et le débogage USB/sans fil sont entièrement masqués.';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return '$count option(s) de débogage active(s)';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      'Certaines banques mobiles peuvent bloquer l\'accès tant que le mode développeur ou le débogage reste activé.';
+
+  @override
+  String get bankPrivacyChipDev => 'Mode Dev';
+
+  @override
+  String get bankPrivacyChipUsb => 'Débog. USB';
+
+  @override
+  String get bankPrivacyChipWifi => 'ADB Sans fil';
+
+  @override
+  String get bankPrivacyChipHidden => 'Masqué';
+
+  @override
+  String get bankPrivacyChipOn => 'Actif';
+
+  @override
+  String get bankPrivacyControlSection => 'Bouclier bancaire en 1 clic';
+
+  @override
+  String get bankPrivacyMasterToggleTitle =>
+      'Masquer le mode développeur et débogage';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      'Activez avant d\'ouvrir votre banque — sauvegarde vos réglages pour les restaurer ensuite';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      'Tout débogage est masqué — désactivez à tout moment pour restaurer vos réglages';
+
+  @override
+  String get bankPrivacyGrantAutoTitle =>
+      'Accorder l\'autorisation (1 seule fois)';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Touchez pour autoriser FlClash à basculer ces réglages sans VPN, ADB ni Root';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Nécessite d\'appairer le débogage sans fil 1 fois (ou Shizuku/Root) — touchez pour configurer';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => 'Copier la commande ADB pour PC';
+
+  @override
+  String get bankPrivacyCopyAdbCopied =>
+      'Commande ADB copiée dans le presse-papiers';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'Le partage Wi-Fi VPN est actif';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Masquer le débogage USB arrête le service ADB sous Android 11+, ce qui peut interrompre le partage VPN jusqu\'à la restauration.';
+
+  @override
+  String get bankPrivacyFlagsSection => 'État du débogage en direct';
+
+  @override
+  String get bankPrivacyFlagDevTitle => 'Options pour les développeurs';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'Débogage USB';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => 'Débogage sans fil';
+
+  @override
+  String get bankPrivacyOpenDevSettings =>
+      'Ouvrir les options développeur système';
+
+  @override
+  String get bankPrivacyBankToolsSection =>
+      'Contournement VPN bancaire & Raccourci';
+
+  @override
+  String get bankPrivacyBypassBankTitle =>
+      'Exclure les banques et e-wallets du VPN';
+
+  @override
+  String get bankPrivacyBypassBankDesc =>
+      'Laisse les apps bancaires utiliser la connexion directe plutôt que le nœud VPN';
+
+  @override
+  String get bankPrivacyManageAccessTitle =>
+      'Personnaliser le contrôle d\'accès par app';
+
+  @override
+  String get bankPrivacyTileTipTitle => 'Vignette rapide : « Masquer Dev »';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      'Ouvrez les réglages rapides -> Modifier -> ajoutez la vignette FlClash pour basculer depuis n\'importe quel écran';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle =>
+      'Masquer le mode Dev pour la banque';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe =>
+      'Débogage masqué — sûr pour vos apps bancaires';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return '$count option(s) active(s) — touchez pour masquer avant d\'ouvrir votre banque';
+  }
 }

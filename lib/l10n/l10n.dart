@@ -10639,6 +10639,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Brand Background & Battery Settings'**
   String get oemOpenBackgroundSettings;
+
+  /// No description provided for @bankPrivacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Dev Mode & Banking'**
+  String get bankPrivacyTitle;
+
+  /// No description provided for @bankPrivacySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Developer Options & USB/Wireless debugging in 1 tap (works without VPN)'**
+  String get bankPrivacySubtitle;
+
+  /// No description provided for @bankPrivacyHeroSafeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe to Open Banking Apps'**
+  String get bankPrivacyHeroSafeTitle;
+
+  /// No description provided for @bankPrivacyHeroSafeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Options, USB debugging, and Wireless debugging are all hidden. Banking apps and VNeID will not trigger debugging alerts.'**
+  String get bankPrivacyHeroSafeDesc;
+
+  /// No description provided for @bankPrivacyHeroExposedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} debugging flag(s) still ON'**
+  String bankPrivacyHeroExposedTitle(int count);
+
+  /// No description provided for @bankPrivacyHeroExposedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Some banking apps & e-wallets may block login while Developer Options or Debugging is enabled.'**
+  String get bankPrivacyHeroExposedDesc;
+
+  /// No description provided for @bankPrivacyChipDev.
+  ///
+  /// In en, this message translates to:
+  /// **'Dev Options'**
+  String get bankPrivacyChipDev;
+
+  /// No description provided for @bankPrivacyChipUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'USB Debug'**
+  String get bankPrivacyChipUsb;
+
+  /// No description provided for @bankPrivacyChipWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless ADB'**
+  String get bankPrivacyChipWifi;
+
+  /// No description provided for @bankPrivacyChipHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get bankPrivacyChipHidden;
+
+  /// No description provided for @bankPrivacyChipOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ON'**
+  String get bankPrivacyChipOn;
+
+  /// No description provided for @bankPrivacyControlSection.
+  ///
+  /// In en, this message translates to:
+  /// **'1-Tap Bank Privacy Shield'**
+  String get bankPrivacyControlSection;
+
+  /// No description provided for @bankPrivacyMasterToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Developer & Debugging Mode'**
+  String get bankPrivacyMasterToggleTitle;
+
+  /// No description provided for @bankPrivacyMasterToggleDescOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn ON before opening banking apps — saves your settings so you can restore later'**
+  String get bankPrivacyMasterToggleDescOff;
+
+  /// No description provided for @bankPrivacyMasterToggleDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'All debugging flags are hidden — toggle OFF anytime to restore your developer settings'**
+  String get bankPrivacyMasterToggleDescOn;
+
+  /// No description provided for @bankPrivacyGrantAutoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant 1-Time Permission (Required Once)'**
+  String get bankPrivacyGrantAutoTitle;
+
+  /// No description provided for @bankPrivacyGrantAutoDescReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root'**
+  String get bankPrivacyGrantAutoDescReady;
+
+  /// No description provided for @bankPrivacyGrantAutoDescPairFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires 1-time Wireless ADB pairing (or Shizuku/Root) — tap to open setup now'**
+  String get bankPrivacyGrantAutoDescPairFirst;
+
+  /// No description provided for @bankPrivacyCopyAdbTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy PC ADB Permission Command'**
+  String get bankPrivacyCopyAdbTitle;
+
+  /// No description provided for @bankPrivacyCopyAdbCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied ADB grant command to clipboard'**
+  String get bankPrivacyCopyAdbCopied;
+
+  /// No description provided for @bankPrivacyHotspotWarnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN Hotspot is currently active'**
+  String get bankPrivacyHotspotWarnTitle;
+
+  /// No description provided for @bankPrivacyHotspotWarnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hiding USB Debugging stops Android\'s background ADB service on Android 11+, which may pause VPN Hotspot until you turn off Hide Dev Mode.'**
+  String get bankPrivacyHotspotWarnDesc;
+
+  /// No description provided for @bankPrivacyFlagsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Debugging Flags'**
+  String get bankPrivacyFlagsSection;
+
+  /// No description provided for @bankPrivacyFlagDevTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Options'**
+  String get bankPrivacyFlagDevTitle;
+
+  /// No description provided for @bankPrivacyFlagUsbTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'USB Debugging'**
+  String get bankPrivacyFlagUsbTitle;
+
+  /// No description provided for @bankPrivacyFlagWifiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless Debugging'**
+  String get bankPrivacyFlagWifiTitle;
+
+  /// No description provided for @bankPrivacyOpenDevSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open System Developer Options'**
+  String get bankPrivacyOpenDevSettings;
+
+  /// No description provided for @bankPrivacyBankToolsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Banking VPN Bypass & Quick Shortcut'**
+  String get bankPrivacyBankToolsSection;
+
+  /// No description provided for @bankPrivacyBypassBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bypass Banking & VNeID from VPN'**
+  String get bankPrivacyBypassBankTitle;
+
+  /// No description provided for @bankPrivacyBypassBankDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude banking apps, e-wallets, and VNeID from VPN IP so they don\'t reject foreign nodes'**
+  String get bankPrivacyBypassBankDesc;
+
+  /// No description provided for @bankPrivacyManageAccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize App Access Control'**
+  String get bankPrivacyManageAccessTitle;
+
+  /// No description provided for @bankPrivacyTileTipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Settings Tile: \"Hide Dev Mode\"'**
+  String get bankPrivacyTileTipTitle;
+
+  /// No description provided for @bankPrivacyTileTipDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down Quick Settings -> Edit -> drag \"Hide Dev Mode\" tile to toggle stealth in 1 tap from any app'**
+  String get bankPrivacyTileTipDesc;
+
+  /// No description provided for @bankPrivacyHotspotShortcutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Dev Mode for Banking Apps'**
+  String get bankPrivacyHotspotShortcutTitle;
+
+  /// No description provided for @bankPrivacyHotspotShortcutDescSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer & debugging flags are hidden — safe for banking'**
+  String get bankPrivacyHotspotShortcutDescSafe;
+
+  /// No description provided for @bankPrivacyHotspotShortcutDescExposed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} debugging flag(s) ON — tap to hide before opening banking apps'**
+  String bankPrivacyHotspotShortcutDescExposed(int count);
 }
 
 class _AppLocalizationsDelegate

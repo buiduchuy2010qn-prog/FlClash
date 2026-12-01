@@ -6131,4 +6131,135 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get oemOpenBackgroundSettings => 'Mở cài đặt chạy nền / pin của hãng';
+
+  @override
+  String get bankPrivacyTitle => 'Ẩn Nhà phát triển & Dùng Bank';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Ẩn nhanh Gỡ lỗi & Tùy chọn nhà phát triển để mở Bank (không cần bật VPN)';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => 'An toàn mở App Ngân hàng';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      'Tùy chọn nhà phát triển, Gỡ lỗi USB và Gỡ lỗi không dây đều đã tắt sạch. Bạn có thể mở app Bank / VNeID bình thường.';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return 'Còn $count mục Gỡ lỗi đang bật';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      'Một số app ngân hàng & ví điện tử (VCB, MB, Techcombank, VNeID...) có thể chặn khi Tùy chọn nhà phát triển hoặc Gỡ lỗi đang bật.';
+
+  @override
+  String get bankPrivacyChipDev => 'Nhà phát triển';
+
+  @override
+  String get bankPrivacyChipUsb => 'Gỡ lỗi USB';
+
+  @override
+  String get bankPrivacyChipWifi => 'Gỡ lỗi KĐ';
+
+  @override
+  String get bankPrivacyChipHidden => 'Đã ẩn';
+
+  @override
+  String get bankPrivacyChipOn => 'Đang bật';
+
+  @override
+  String get bankPrivacyControlSection => 'Công tắc Ẩn Nhà Phát Triển';
+
+  @override
+  String get bankPrivacyMasterToggleTitle => 'Bật chế độ Ẩn Nhà phát triển';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      'Gạt bật để ẩn toàn bộ Gỡ lỗi trước khi mở Bank, tự lưu lại cấu hình cũ';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      'Đã ẩn sạch Gỡ lỗi & Nhà phát triển — gạt tắt bất cứ lúc nào để khôi phục lại';
+
+  @override
+  String get bankPrivacyGrantAutoTitle =>
+      'Cấp quyền tự động 1 lần (Dùng mãi mãi)';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Ấn 1 chạm để cấp quyền cho FlClash — từ sau bật/tắt không cần VPN hay ADB nữa';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Cần ghép nối Gỡ lỗi không dây 1 lần (hoặc mở Shizuku/Root) — ấn để thiết lập';
+
+  @override
+  String get bankPrivacyCopyAdbTitle =>
+      'Sao chép lệnh ADB cấp quyền qua máy tính';
+
+  @override
+  String get bankPrivacyCopyAdbCopied =>
+      'Đã chép lệnh ADB cấp quyền vào bộ nhớ tạm';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'Đang phát Wi-Fi VPN';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Ẩn Gỡ lỗi USB sẽ dừng dịch vụ nền ADB trên Android 11+, có thể tạm ngắt phát Wi-Fi VPN cho đến khi bạn tắt chế độ Ẩn.';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Chi tiết từng mục trên máy';
+
+  @override
+  String get bankPrivacyFlagDevTitle => 'Tùy chọn nhà phát triển';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'Gỡ lỗi USB';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => 'Gỡ lỗi không dây';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển của máy';
+
+  @override
+  String get bankPrivacyBankToolsSection =>
+      'Tiện ích Ngân hàng & Phím tắt nhanh';
+
+  @override
+  String get bankPrivacyBypassBankTitle =>
+      'Tách app Bank & VNeID đi thẳng (Bypass VPN)';
+
+  @override
+  String get bankPrivacyBypassBankDesc =>
+      'Cho VCB, MB, TCB, MoMo, VNeID... dùng mạng 4G gốc khi bật VPN phát Wi-Fi cho bạn bè';
+
+  @override
+  String get bankPrivacyManageAccessTitle =>
+      'Tùy chỉnh danh sách app đi qua / bỏ qua VPN';
+
+  @override
+  String get bankPrivacyTileTipTitle =>
+      'Nút bật/tắt nhanh trên thanh Trạng thái';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      'Vuốt thanh thông báo xuống → Sửa nút → kéo nút \"Ẩn Nhà phát triển\" ra để ẩn/hiện 1 chạm ở mọi màn hình';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle =>
+      'Ẩn Nhà phát triển để mở App Ngân hàng';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe =>
+      'Đã ẩn toàn bộ Gỡ lỗi — an toàn vào Bank ngay lúc này';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return 'Còn $count mục Gỡ lỗi đang bật — ấn để ẩn nhanh khi cần chuyển khoản';
+  }
 }

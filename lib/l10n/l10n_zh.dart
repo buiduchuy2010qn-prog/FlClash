@@ -5751,4 +5751,120 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get oemOpenBackgroundSettings => '打开品牌后台与电池设置';
+
+  @override
+  String get bankPrivacyTitle => '隐藏开发者模式与银行保护';
+
+  @override
+  String get bankPrivacySubtitle => '无需 VPN 即可一键隐藏开发者选项及 USB/无线调试，畅通打开银行 App';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => '可安全打开银行应用';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      '开发者选项、USB 调试与无线调试已全部隐藏，银行与政务应用不会触发安全拦截。';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return '仍有 $count 项调试状态开启';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc => '开启开发者选项或调试模式时，部分银行、支付与政务应用可能会拒绝运行。';
+
+  @override
+  String get bankPrivacyChipDev => '开发者选项';
+
+  @override
+  String get bankPrivacyChipUsb => 'USB 调试';
+
+  @override
+  String get bankPrivacyChipWifi => '无线调试';
+
+  @override
+  String get bankPrivacyChipHidden => '已隐藏';
+
+  @override
+  String get bankPrivacyChipOn => '已开启';
+
+  @override
+  String get bankPrivacyControlSection => '一键银行隐私开关';
+
+  @override
+  String get bankPrivacyMasterToggleTitle => '隐藏开发者与调试模式';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff => '打开银行前开启 — 会自动保存当前调试设置以便随时一键恢复';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn => '调试状态已全面隐藏 — 随时关闭即可恢复原有开发者设置';
+
+  @override
+  String get bankPrivacyGrantAutoTitle => '一次性授予权限（仅需一次）';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      '点击授权后即可免 VPN、免 ADB、免 Root 随时切换开发者选项';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      '需要先配对一次无线调试（或启动 Shizuku/Root）— 点击立即配置';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => '复制电脑 ADB 授权命令';
+
+  @override
+  String get bankPrivacyCopyAdbCopied => '已复制 ADB 授权命令到剪贴板';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'VPN 热点正在运行中';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Android 11+ 关闭 USB 调试会停止系统 ADB 后台，可能会暂停 VPN 热点，关闭隐藏模式即可恢复。';
+
+  @override
+  String get bankPrivacyFlagsSection => '当前调试开关实时状态';
+
+  @override
+  String get bankPrivacyFlagDevTitle => '开发者选项';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'USB 调试';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => '无线调试';
+
+  @override
+  String get bankPrivacyOpenDevSettings => '打开系统开发者选项';
+
+  @override
+  String get bankPrivacyBankToolsSection => '银行应用分流与快捷磁贴';
+
+  @override
+  String get bankPrivacyBypassBankTitle => '一键让银行/支付应用绕过 VPN';
+
+  @override
+  String get bankPrivacyBypassBankDesc => '让银行和政务应用直连本地网络，避免海外 VPN IP 导致登录受限';
+
+  @override
+  String get bankPrivacyManageAccessTitle => '自定义应用分流名单';
+
+  @override
+  String get bankPrivacyTileTipTitle => '下拉控制中心快捷磁贴';
+
+  @override
+  String get bankPrivacyTileTipDesc => '下拉系统快捷设置 -> 编辑 -> 添加“隐藏开发者”磁贴，随时随地一键切换';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle => '使用银行前隐藏开发者模式';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe => '调试开关已全面隐藏 — 可安全打开银行应用';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return '有 $count 项调试已开启 — 点击在打开银行前一键隐藏';
+  }
 }

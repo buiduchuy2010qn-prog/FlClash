@@ -6176,9 +6176,137 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get oemTranssionGuideDesc =>
-      'Activa el inicio automático en Phone Master y mantén ADB / Opciones de desarrollador activos para evitar que el sistema cierre el asistente.';
+      'Activa el inicio automático en Phone Master y mantén ADB / Opciones de desarrollador activos para evitar el cierre del servicio.';
 
   @override
   String get oemOpenBackgroundSettings =>
       'Abrir ajustes de batería y segundo plano del fabricante';
+
+  @override
+  String get bankPrivacyTitle => 'Ocultar Dev y Banca';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Oculta Opciones de desarrollador y depuración USB/inalámbrica en 1 toque (sin VPN)';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => 'Seguro para abrir apps bancarias';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      'Opciones de desarrollador, depuración USB y depuración inalámbrica están ocultas.';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return '$count ajuste(s) de depuración activado(s)';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      'Algunas apps bancarias y billeteras pueden bloquear el acceso mientras el modo desarrollador esté activo.';
+
+  @override
+  String get bankPrivacyChipDev => 'Modo Dev';
+
+  @override
+  String get bankPrivacyChipUsb => 'Dep. USB';
+
+  @override
+  String get bankPrivacyChipWifi => 'ADB Inal.';
+
+  @override
+  String get bankPrivacyChipHidden => 'Oculto';
+
+  @override
+  String get bankPrivacyChipOn => 'Activo';
+
+  @override
+  String get bankPrivacyControlSection => 'Escudo de privacidad bancaria';
+
+  @override
+  String get bankPrivacyMasterToggleTitle =>
+      'Ocultar modo desarrollador y depuración';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      'Actívalo antes de abrir tu banco — guarda tu configuración para restaurarla luego';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      'Toda la depuración está oculta — desactívalo cuando quieras para restaurar';
+
+  @override
+  String get bankPrivacyGrantAutoTitle =>
+      'Conceder permiso único (necesario una vez)';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Toca para permitir que FlClash cambie estas opciones sin necesitar VPN, ADB o Root';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Requiere emparejar Depuración inalámbrica una vez (o Shizuku/Root) — toca para configurar';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => 'Copiar comando ADB para PC';
+
+  @override
+  String get bankPrivacyCopyAdbCopied => 'Comando ADB copiado al portapapeles';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'Hotspot VPN activo actualmente';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Ocultar la depuración USB detiene el servicio ADB en Android 11+ y puede pausar el hotspot VPN hasta restaurarlo.';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Estado de depuración en vivo';
+
+  @override
+  String get bankPrivacyFlagDevTitle => 'Opciones de desarrollador';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'Depuración USB';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => 'Depuración inalámbrica';
+
+  @override
+  String get bankPrivacyOpenDevSettings =>
+      'Abrir Opciones de desarrollador del sistema';
+
+  @override
+  String get bankPrivacyBankToolsSection => 'Atajos bancarios y acceso rápido';
+
+  @override
+  String get bankPrivacyBypassBankTitle => 'Excluir apps bancarias de la VPN';
+
+  @override
+  String get bankPrivacyBypassBankDesc =>
+      'Permite que bancos y carteras usen conexión directa sin pasar por la IP de la VPN';
+
+  @override
+  String get bankPrivacyManageAccessTitle =>
+      'Personalizar control de acceso por app';
+
+  @override
+  String get bankPrivacyTileTipTitle => 'Acceso rápido: \"Ocultar Dev\"';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      'Desliza Ajustes rápidos -> Editar -> añade el botón de FlClash para alternar desde cualquier pantalla';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle =>
+      'Ocultar modo Dev para usar el banco';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe =>
+      'Depuración oculta — seguro para apps bancarias';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return '$count ajuste(s) activado(s) — toca para ocultar antes de abrir tu banco';
+  }
 }

@@ -5944,4 +5944,125 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get oemOpenBackgroundSettings => '제조사 백그라운드 및 배터리 설정 열기';
+
+  @override
+  String get bankPrivacyTitle => '개발자 모드 숨기기 & 뱅킹 보호';
+
+  @override
+  String get bankPrivacySubtitle => 'VPN 없이도 원터치로 개발자 옵션 및 USB/무선 디버깅 숨기기';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => '은행 앱 안전 사용 가능';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      '개발자 옵션, USB 디버깅 및 무선 디버깅이 모두 꺼져 있어 금융 앱 경고를 피할 수 있습니다.';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return '디버깅 항목 $count개 켜짐';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      '개발자 옵션이나 디버깅이 켜져 있으면 일부 은행·결제 앱에서 실행이 차단될 수 있습니다.';
+
+  @override
+  String get bankPrivacyChipDev => '개발자 옵션';
+
+  @override
+  String get bankPrivacyChipUsb => 'USB 디버깅';
+
+  @override
+  String get bankPrivacyChipWifi => '무선 ADB';
+
+  @override
+  String get bankPrivacyChipHidden => '숨겨짐';
+
+  @override
+  String get bankPrivacyChipOn => '켜짐';
+
+  @override
+  String get bankPrivacyControlSection => '원터치 뱅킹 보호 스위치';
+
+  @override
+  String get bankPrivacyMasterToggleTitle => '개발자 및 디버깅 모드 숨기기';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      '은행 앱 실행 전 켜세요 — 기존 설정을 저장해 나중에 바로 복원합니다';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      '모든 디버깅 항목 숨김 상태 — 끄면 언제든지 이전 설정이 복원됩니다';
+
+  @override
+  String get bankPrivacyGrantAutoTitle => '최초 1회 권한 부여 (필수)';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'VPN, ADB, 루트 없이 언제든 개발자 옵션을 전환할 수 있도록 허용합니다';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      '최초 1회 무선 디버깅 페어링(또는 Shizuku/루트)이 필요합니다 — 탭하여 설정';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => 'PC용 ADB 권한 명령 복사';
+
+  @override
+  String get bankPrivacyCopyAdbCopied => 'ADB 권한 명령을 복사했습니다';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'VPN 핫스팟 사용 중';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Android 11+에서는 USB 디버깅을 끄면 ADB 데몬이 중지되어 복원 전까지 VPN 핫스팟이 일시 정지될 수 있습니다.';
+
+  @override
+  String get bankPrivacyFlagsSection => '실시간 디버깅 상태';
+
+  @override
+  String get bankPrivacyFlagDevTitle => '개발자 옵션';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'USB 디버깅';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => '무선 디버깅';
+
+  @override
+  String get bankPrivacyOpenDevSettings => '시스템 개발자 옵션 열기';
+
+  @override
+  String get bankPrivacyBankToolsSection => '금융 앱 VPN 우회 및 빠른 타일';
+
+  @override
+  String get bankPrivacyBypassBankTitle => '은행·결제 앱 VPN 우회 적용';
+
+  @override
+  String get bankPrivacyBypassBankDesc =>
+      '해외 VPN IP 차단 방지를 위해 금융 앱을 직접 연결로 제외합니다';
+
+  @override
+  String get bankPrivacyManageAccessTitle => '앱별 접근 제어 상세 설정';
+
+  @override
+  String get bankPrivacyTileTipTitle => '빠른 설정 타일: \"개발자 모드 숨기기\"';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      '알림창 빠른 설정 편집에서 타일을 추가하면 어느 화면에서나 1초 만에 숨기거나 켤 수 있습니다';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle => '은행 앱용 개발자 모드 숨기기';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe => '디버깅 모두 숨김 — 은행 앱 사용 안전';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return '$count개 켜짐 — 은행 앱 열기 전 탭하여 숨기기';
+  }
 }

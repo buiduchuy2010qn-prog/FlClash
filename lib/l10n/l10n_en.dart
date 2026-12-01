@@ -6127,4 +6127,132 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get oemOpenBackgroundSettings =>
       'Open Brand Background & Battery Settings';
+
+  @override
+  String get bankPrivacyTitle => 'Hide Dev Mode & Banking';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Hide Developer Options & USB/Wireless debugging in 1 tap (works without VPN)';
+
+  @override
+  String get bankPrivacyHeroSafeTitle => 'Safe to Open Banking Apps';
+
+  @override
+  String get bankPrivacyHeroSafeDesc =>
+      'Developer Options, USB debugging, and Wireless debugging are all hidden. Banking apps and VNeID will not trigger debugging alerts.';
+
+  @override
+  String bankPrivacyHeroExposedTitle(int count) {
+    return '$count debugging flag(s) still ON';
+  }
+
+  @override
+  String get bankPrivacyHeroExposedDesc =>
+      'Some banking apps & e-wallets may block login while Developer Options or Debugging is enabled.';
+
+  @override
+  String get bankPrivacyChipDev => 'Dev Options';
+
+  @override
+  String get bankPrivacyChipUsb => 'USB Debug';
+
+  @override
+  String get bankPrivacyChipWifi => 'Wireless ADB';
+
+  @override
+  String get bankPrivacyChipHidden => 'Hidden';
+
+  @override
+  String get bankPrivacyChipOn => 'ON';
+
+  @override
+  String get bankPrivacyControlSection => '1-Tap Bank Privacy Shield';
+
+  @override
+  String get bankPrivacyMasterToggleTitle => 'Hide Developer & Debugging Mode';
+
+  @override
+  String get bankPrivacyMasterToggleDescOff =>
+      'Turn ON before opening banking apps — saves your settings so you can restore later';
+
+  @override
+  String get bankPrivacyMasterToggleDescOn =>
+      'All debugging flags are hidden — toggle OFF anytime to restore your developer settings';
+
+  @override
+  String get bankPrivacyGrantAutoTitle =>
+      'Grant 1-Time Permission (Required Once)';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Requires 1-time Wireless ADB pairing (or Shizuku/Root) — tap to open setup now';
+
+  @override
+  String get bankPrivacyCopyAdbTitle => 'Copy PC ADB Permission Command';
+
+  @override
+  String get bankPrivacyCopyAdbCopied =>
+      'Copied ADB grant command to clipboard';
+
+  @override
+  String get bankPrivacyHotspotWarnTitle => 'VPN Hotspot is currently active';
+
+  @override
+  String get bankPrivacyHotspotWarnDesc =>
+      'Hiding USB Debugging stops Android\'s background ADB service on Android 11+, which may pause VPN Hotspot until you turn off Hide Dev Mode.';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Live Debugging Flags';
+
+  @override
+  String get bankPrivacyFlagDevTitle => 'Developer Options';
+
+  @override
+  String get bankPrivacyFlagUsbTitle => 'USB Debugging';
+
+  @override
+  String get bankPrivacyFlagWifiTitle => 'Wireless Debugging';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Open System Developer Options';
+
+  @override
+  String get bankPrivacyBankToolsSection =>
+      'Banking VPN Bypass & Quick Shortcut';
+
+  @override
+  String get bankPrivacyBypassBankTitle => 'Bypass Banking & VNeID from VPN';
+
+  @override
+  String get bankPrivacyBypassBankDesc =>
+      'Exclude banking apps, e-wallets, and VNeID from VPN IP so they don\'t reject foreign nodes';
+
+  @override
+  String get bankPrivacyManageAccessTitle => 'Customize App Access Control';
+
+  @override
+  String get bankPrivacyTileTipTitle =>
+      'Quick Settings Tile: \"Hide Dev Mode\"';
+
+  @override
+  String get bankPrivacyTileTipDesc =>
+      'Pull down Quick Settings -> Edit -> drag \"Hide Dev Mode\" tile to toggle stealth in 1 tap from any app';
+
+  @override
+  String get bankPrivacyHotspotShortcutTitle =>
+      'Hide Dev Mode for Banking Apps';
+
+  @override
+  String get bankPrivacyHotspotShortcutDescSafe =>
+      'Developer & debugging flags are hidden — safe for banking';
+
+  @override
+  String bankPrivacyHotspotShortcutDescExposed(int count) {
+    return '$count debugging flag(s) ON — tap to hide before opening banking apps';
+  }
 }
