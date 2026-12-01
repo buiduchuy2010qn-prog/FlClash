@@ -1,5 +1,4 @@
-- Tự đồng bộ lại trạng thái Đang phát Wi-Fi VPN khi đóng mở lại ứng dụng trong lúc điểm phát vẫn chạy
-- Bắt chính xác và nhanh trạng thái tắt/bật điểm phát qua SoftApCallback kết hợp tắt điểm phát hệ thống dứt điểm
-- Bấm bật/tắt Phát Wi-Fi VPN phản hồi tức thì kèm rung nhẹ không còn khựng chờ
-- Tổng hợp đa nguồn thiết bị kết nối (Tethering, SoftAP, Samsung, ARP/DHCP) giúp không bị tụt về 0 thiết bị
-- Bộ đếm thời gian phát và thời gian từng thiết bị nhảy trực tiếp từng giây theo thời gian thực
+- Tự động khôi phục và khởi chạy lại tiến trình phát Wi-Fi khi hệ thống ngắt nền, tránh rớt về 0 thiết bị và chống rò rỉ mạng 4G gốc
+- Giữ nguyên kết nối Wi-Fi cho máy khách khi cầu mạng VPN tự nối lại mà không làm văng thiết bị
+- Phát hiện chính xác trạng thái TestNetwork bị mất kết nối để tự nối lại ngay lập tức
+- Mở rộng nhận diện thiết bị kết nối trên Samsung One UI, dumpsys tethering và hàng xóm IPv6

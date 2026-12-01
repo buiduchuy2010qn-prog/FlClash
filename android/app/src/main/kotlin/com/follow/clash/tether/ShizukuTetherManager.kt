@@ -374,6 +374,12 @@ object ShizukuTetherManager {
         if (!isRunning && AdbPairClient.isPaired(context) && AdbHelperRegistry.live() == null) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }
+        if (isRunning &&
+            (activeHelper == null || !isServiceHealthy(activeHelper)) &&
+            ServiceController.runtime?.vpn == true
+        ) {
+            healNowAsync(context)
+        }
         if (shouldClearStaleError(
                 isRunning = isRunning,
                 daemonAlive = daemonAlive,
@@ -729,7 +735,10 @@ object ShizukuTetherManager {
         val appCtx = context.applicationContext
         scope.launch {
             if (!active || ServiceController.runtime?.vpn != true) return@launch
-            if (Core.isTetherTunRunning()) return@launch
+            val healthySvc = service?.takeIf {
+                isServiceHealthy(it) && runCatching { it.isTetheringActive }.getOrDefault(false)
+            }
+            if (Core.isTetherTunRunning() && healthySvc != null) return@launch
             tryHealTether(appCtx)
         }
     }
@@ -1037,6 +1046,7 @@ object ShizukuTetherManager {
                 runCatching { pfd.close() }
                 return false
             }
+            runCatching { Core.stopTetherTun() }
             val started = Core.startTetherTun(
                 fd = rawFd,
                 stack = TETHER_TUN_STACK,
@@ -1047,6 +1057,17 @@ object ShizukuTetherManager {
             if (!started) {
                 return false
             }
+            val savedBlocked = HotspotClientStore.effectiveBlockedMacs(appContext)
+            if (savedBlocked.isNotEmpty()) {
+                runCatching {
+                    svc.setBlockedClientMacs(savedBlocked.toTypedArray())
+                    lastPushedBlockedMacs = savedBlocked
+                }
+            }
+            val refreshedClients = parseConnectedClientsJson(
+                runCatching { svc.connectedClientsJson }.getOrNull(),
+            )
+            LiveTelemetry.updateHotspot(true, refreshedClients.size)
             GlobalState.log("Tether watchdog self-healed hotspot tunnel seamlessly")
             return true
         }
@@ -1056,6 +1077,9 @@ object ShizukuTetherManager {
         val recovered = AdbHelperRegistry.live()?.takeIf(::isServiceHealthy)
             ?: AdbHelperRegistry.wakeExistingDaemon(appContext, 1500L)?.takeIf(::isServiceHealthy)
             ?: return false
+        if (!runCatching { recovered.isTetheringActive }.getOrDefault(false)) {
+            return false
+        }
         synchronized(lock) {
             if (!active) return false
             service = recovered
@@ -1253,7 +1277,11 @@ object ShizukuTetherManager {
     ): WatchdogAction {
         if (vpnRunning && coreUp) {
             if (!svcUp) {
-                return WatchdogAction.REATTACH_HELPER
+                return when {
+                    consecutiveHealFailures == 0 -> WatchdogAction.REATTACH_HELPER
+                    consecutiveHealFailures < healMaxAttempts -> WatchdogAction.HEAL
+                    else -> WatchdogAction.STOP_VPN_LOST
+                }
             }
             if (hotspotUp) return WatchdogAction.HEALTHY
             if (hotspotSeenUp) {
@@ -1273,11 +1301,10 @@ object ShizukuTetherManager {
             if (consecutiveHealFailures < healMaxAttempts) {
                 return WatchdogAction.HEAL
             }
-            return if (strictKillSwitch) {
-                WatchdogAction.STOP_VPN_LOST
-            } else {
-                WatchdogAction.GRACE_WAIT
+            if (!svcUp || strictKillSwitch) {
+                return WatchdogAction.STOP_VPN_LOST
             }
+            return WatchdogAction.GRACE_WAIT
         }
         if (svcUp && hotspotSeenUp && !hotspotUp && consecutiveApDown + 1 >= apDownStrikeLimit) {
             return WatchdogAction.STOP_AP_CLOSED
@@ -1418,9 +1445,17 @@ object ShizukuTetherManager {
                     }
 
                     WatchdogAction.REATTACH_HELPER -> {
-                        consecutiveHealFailures = 0
-                        vpnGraceWaits = 0
-                        tryReattachHelperOnly(appContext)
+                        if (tryReattachHelperOnly(appContext)) {
+                            consecutiveHealFailures = 0
+                            vpnGraceWaits = 0
+                        } else {
+                            consecutiveHealFailures++
+                            vpnGraceWaits = 0
+                            if (tryHealTether(appContext)) {
+                                consecutiveHealFailures = 0
+                                consecutiveApDown = 0
+                            }
+                        }
                     }
 
                     WatchdogAction.GRACE_WAIT -> {
@@ -1480,7 +1515,7 @@ object ShizukuTetherManager {
                                         "Hotspot was stopped automatically to prevent cellular IP leak.",
                                     )
                                 }
-                                stopLocked(notifyLoss = !vpnRunning, context = appContext)
+                                stopLocked(notifyLoss = !vpnRunning || !svcUp, context = appContext)
                             }
                         }
                         break

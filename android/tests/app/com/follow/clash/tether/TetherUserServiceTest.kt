@@ -60,7 +60,7 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(10, TetherUserService.CONTRACT_VERSION)
+        assertEquals(11, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
@@ -633,5 +633,143 @@ class TetherUserServiceTest {
         val withWlan0 = TetherUserService.parseNeighborClients(ipNeigh, "", "", includeWlan0 = true)
         assertEquals(1, withWlan0.size)
         assertEquals(Triple("192.168.43.42", "aa:bb:cc:dd:ee:05", ""), withWlan0.first())
+    }
+
+    @Test
+    fun watchdogEscapesReattachTrapToHealOrStopOnDeadHelper() {
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.REATTACH_HELPER,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+                strictKillSwitch = false,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.HEAL,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 1,
+                vpnGraceWaits = 0,
+                strictKillSwitch = false,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 6,
+                vpnGraceWaits = 0,
+                strictKillSwitch = false,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 6,
+                vpnGraceWaits = 0,
+                strictKillSwitch = false,
+            ),
+        )
+    }
+
+    @Test
+    fun parseSemWifiApStaListExtractsEmbeddedSamsungMacAndIp() {
+        val parsed = TetherUserService.parseSemWifiApStaList(
+            "aa:bb:cc:dd:ee:ff=192.168.212.246=DUCHUY\n" +
+                "SemWifiApClientDetails{mac=11:22:33:44:55:66, ip=192.168.212.100}",
+        )
+        assertEquals(2, parsed.size)
+        assertEquals(Triple("192.168.212.246", "aa:bb:cc:dd:ee:ff", ""), parsed[0])
+        assertEquals(Triple("192.168.212.100", "11:22:33:44:55:66", ""), parsed[1])
+    }
+
+    @Test
+    fun parseDumpsysTetheringClientsExtractsClientInformation() {
+        val sample = "    Client Information:\n" +
+            "      {android.net.ip.IpServer@9ba1245={/192.168.212.246=downstream: 32 (7e:62:1c:0a:98:a3), " +
+            "client: /192.168.212.246 (3c:0a:f3:d7:1a:cb)}}"
+        val parsed = TetherUserService.parseDumpsysTetheringClients(sample)
+        assertEquals(1, parsed.size)
+        assertEquals(Triple("192.168.212.246", "3c:0a:f3:d7:1a:cb", ""), parsed.first())
+    }
+
+    @Test
+    fun parseIpv6NeighborClientsExtractsDownstreamMacsAndFiltersWlan0() {
+        val ip6Neigh = """
+            fe80::f2b:497c:8139:5ed8 dev swlan0 lladdr 3c:0a:f3:d7:1a:cb STALE
+            2001:ee0::1 dev rmnet_data0 lladdr aa:aa:aa:aa:aa:aa REACHABLE
+            fe80::1 dev wlan0 lladdr bb:bb:bb:bb:bb:bb REACHABLE
+        """.trimIndent()
+        val parsed = TetherUserService.parseIpv6NeighborClients(ip6Neigh, includeWlan0 = false)
+        assertEquals(1, parsed.size)
+        assertEquals(Triple("", "3c:0a:f3:d7:1a:cb", ""), parsed.first())
+    }
+
+    @Test
+    fun parseDumpsysCurrentUpstreamsExtractsBracketedInterfaces() {
+        assertEquals(
+            listOf("testtun16"),
+            TetherUserService.parseDumpsysCurrentUpstreams(
+                "    Current upstream interface(s): [testtun16]\n",
+            ),
+        )
+        assertEquals(
+            listOf("rmnet_data0", "wlan0"),
+            TetherUserService.parseDumpsysCurrentUpstreams(
+                "Current upstream interface(s): [rmnet_data0, wlan0]",
+            ),
+        )
+        assertTrue(
+            TetherUserService.parseDumpsysCurrentUpstreams(
+                "Current upstream interface(s): null",
+            ).isEmpty(),
+        )
+        assertTrue(
+            TetherUserService.parseDumpsysCurrentUpstreams(
+                "Current upstream interface(s): []",
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun isUpstreamLeakedFlagsCellularBypassWhileAllowingExpectedTestTun() {
+        assertTrue(TetherUserService.isUpstreamLeaked("testtun16", "rmnet_data0"))
+        assertTrue(TetherUserService.isUpstreamLeaked("testtun16", "wlan0"))
+        assertFalse(TetherUserService.isUpstreamLeaked("testtun16", "testtun16"))
+        assertFalse(TetherUserService.isUpstreamLeaked("testtun16", "TESTTUN16"))
+        assertFalse(TetherUserService.isUpstreamLeaked("testtun16", null))
+        assertFalse(TetherUserService.isUpstreamLeaked("testtun16", ""))
+        assertFalse(TetherUserService.isUpstreamLeaked(null, "rmnet_data0"))
     }
 }

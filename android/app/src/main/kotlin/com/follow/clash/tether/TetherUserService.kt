@@ -86,6 +86,10 @@ class TetherUserService() : ITetherService.Stub() {
     private var testNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var testTunInterface: Any? = null
     private var testNetwork: Network? = null
+    @Volatile
+    private var testNetworkLost = false
+    @Volatile
+    private var tetherReadyAtMs: Long = 0L
     private var tunPfd: ParcelFileDescriptor? = null
     private var testInterfaceName: String? = null
     private var activeTetheringTypes: MutableSet<Int> = mutableSetOf()
@@ -93,6 +97,8 @@ class TetherUserService() : ITetherService.Stub() {
     private var softApCallback: Any? = null
     private val liveWifiApState = AtomicInteger(-1)
     private val liveTetheredIfaces = AtomicReference<Set<String>>(emptySet())
+    private val liveUpstreamNetwork = AtomicReference<Network?>(null)
+    private val liveUpstreamIface = AtomicReference<String?>(null)
     private val callbackClients = AtomicReference<List<Triple<String, String, String>>>(emptyList())
     private val softApClientsByInstance = ConcurrentHashMap<String, List<Triple<String, String, String>>>()
     private val knownClientMetaByMac = ConcurrentHashMap<String, Pair<String, String>>()
@@ -140,9 +146,11 @@ class TetherUserService() : ITetherService.Stub() {
                 if (existingPfd != null &&
                     testNetworkBinder != null &&
                     testNetwork != null &&
-                    isTunInterfaceUp(existingIface)
+                    !testNetworkLost &&
+                    isTunInterfaceUp(existingIface) &&
+                    !isUpstreamLeaked(existingIface, liveUpstreamIface.get())
                 ) {
-                    registerTetheringEventCallback(tm)
+                    registerTetheringEventCallback(tm, cm)
                     registerSoftApCallback(context)
                     setPreferTestNetworks(tm, cm, true)
                     acquireShellKeepAwakeLocks(context)
@@ -159,14 +167,15 @@ class TetherUserService() : ITetherService.Stub() {
                 }
 
                 val hotspotAlreadyUp = isWifiHotspotActiveInternal(context, tm)
-                val reuseHotspot = hotspotAlreadyUp && TETHERING_WIFI in activeTetheringTypes
+                val reuseHotspot = hotspotAlreadyUp
                 if (reuseHotspot) {
                     stopTestNetworkOnlyLocked(keepPreferTest = true, context = context)
                 } else {
                     stopTetherLocked()
                 }
-                registerTetheringEventCallback(tm)
+                registerTetheringEventCallback(tm, cm)
                 registerSoftApCallback(context)
+                setPreferTestNetworks(tm, cm, true)
                 val tnm = resolveTestNetworkManager(context)
                 testNetworkManager = tnm
 
@@ -185,16 +194,16 @@ class TetherUserService() : ITetherService.Stub() {
 
                 val binder = Binder()
                 testNetworkBinder = binder
+                testNetworkLost = false
                 setupTestNetwork(tnm, ifaceName, linkAddr, binder)
                 testNetwork = awaitTestNetwork(cm, ifaceName, networkSlot, 6000L)
 
-                if (!reuseHotspot) {
-                    runCatching { setPreferTestNetworks(tm, cm, false) }
-                }
                 setPreferTestNetworks(tm, cm, true)
                 acquireShellKeepAwakeLocks(context)
                 disableSoftApIdleTimeout(context)
                 if (!reuseHotspot || !isWifiHotspotActiveInternal(context, tm)) {
+                    startTetheringTypes(context, tm, includeUsb)
+                } else if (!awaitUpstreamInterface(cm, ifaceName, timeoutMs = 2200L)) {
                     startTetheringTypes(context, tm, includeUsb)
                 } else {
                     activeTetheringTypes.add(TETHERING_WIFI)
@@ -202,6 +211,7 @@ class TetherUserService() : ITetherService.Stub() {
                         startExtraTetheringTypes(tm)
                     }
                 }
+                tetherReadyAtMs = System.currentTimeMillis()
                 ParcelFileDescriptor.dup(pfd.fileDescriptor)
             } catch (error: Throwable) {
                 lastErrorMessage = unwrapThrowableMessage(error)
@@ -219,7 +229,17 @@ class TetherUserService() : ITetherService.Stub() {
 
     override fun isTetheringActive(): Boolean {
         synchronized(lock) {
-            return testNetworkBinder != null && tunPfd != null
+            if (testNetworkBinder == null || tunPfd == null || testNetworkLost) return false
+            val iface = testInterfaceName
+            if (!iface.isNullOrBlank() && !isTunInterfaceUp(iface)) return false
+            if (!iface.isNullOrBlank() &&
+                tetherReadyAtMs > 0L &&
+                System.currentTimeMillis() - tetherReadyAtMs >= 3000L &&
+                isUpstreamLeaked(iface, liveUpstreamIface.get())
+            ) {
+                return false
+            }
+            return true
         }
     }
 
@@ -266,7 +286,9 @@ class TetherUserService() : ITetherService.Stub() {
         val apList = softApClientsByInstance.values.flatten()
         val semList = if (context != null) readSemWifiApStaList(context) else emptyList()
         val iwList = readIwStationClients()
+        val includeWlan0 = isWlan0HostingSoftAp(context)
         val ipNeigh = readCommandOutput(listOf("sh", "-c", "ip -4 neigh show 2>/dev/null"))
+        val ip6Neigh = readCommandOutput(listOf("sh", "-c", "ip -6 neigh show 2>/dev/null"))
         val procArp = readTextFileSafe("/proc/net/arp")
         val leases = readTextFileSafe("/data/misc/dhcp/dnsmasq.leases")
             .ifBlank { readTextFileSafe("/data/misc/wifi/dnsmasq.leases") }
@@ -274,9 +296,22 @@ class TetherUserService() : ITetherService.Stub() {
             ipNeighOutput = ipNeigh,
             procArpOutput = procArp,
             leasesOutput = leases,
-            includeWlan0 = isWlan0HostingSoftAp(context),
+            includeWlan0 = includeWlan0,
         )
-        val merged = mergeConnectedClients(cbList + neighborList, apList + semList + iwList)
+        val ipv6NeighborList = parseIpv6NeighborClients(
+            ip6NeighOutput = ip6Neigh,
+            includeWlan0 = includeWlan0,
+        )
+        var merged = mergeConnectedClients(cbList + neighborList, apList + semList + iwList + ipv6NeighborList)
+        if (merged.isEmpty()) {
+            val tetheringDump = readCommandOutput(
+                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep -i 'client:' | head -n 40"),
+            )
+            val dumpClients = parseDumpsysTetheringClients(tetheringDump)
+            if (dumpClients.isNotEmpty()) {
+                merged = mergeConnectedClients(dumpClients, emptyList())
+            }
+        }
         val enriched = enrichClientsWithMetaCache(merged, knownClientMetaByMac)
         return encodeClientsJson(enriched)
     }
@@ -288,7 +323,14 @@ class TetherUserService() : ITetherService.Stub() {
                 context.getSystemService(Context.WIFI_SERVICE),
             )
             for (mgr in managers) {
-                for (name in listOf("semGetWifiApStaList", "getWifiApStaList")) {
+                for (name in listOf(
+                    "semGetWifiApStaList",
+                    "getWifiApStaList",
+                    "getWifiApStaListDetail",
+                    "getSoftApConnectedClients",
+                    "getWifiApClientList",
+                    "semGetWifiApClientList",
+                )) {
                     val m = mgr.javaClass.methods.firstOrNull {
                         it.name == name && it.parameterTypes.isEmpty()
                     } ?: continue
@@ -792,7 +834,7 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
-    private fun registerTetheringEventCallback(tm: Any) {
+    private fun registerTetheringEventCallback(tm: Any, cm: ConnectivityManager? = null) {
         if (tetheringEventCallback != null) return
         runCatching {
             val cbClass = Class.forName("android.net.TetheringManager\$TetheringEventCallback")
@@ -806,6 +848,15 @@ class TetherUserService() : ITetherService.Stub() {
                             else -> emptySet()
                         }
                         liveTetheredIfaces.set(names)
+                        null
+                    }
+                    "onUpstreamChanged" -> {
+                        val net = args?.firstOrNull() as? Network
+                        liveUpstreamNetwork.set(net)
+                        val upstreamIface = net?.let { n ->
+                            runCatching { cm?.getLinkProperties(n)?.interfaceName }.getOrNull()
+                        }
+                        liveUpstreamIface.set(upstreamIface)
                         null
                     }
                     "onClientsChanged" -> {
@@ -879,6 +930,8 @@ class TetherUserService() : ITetherService.Stub() {
         val cb = tetheringEventCallback ?: return
         tetheringEventCallback = null
         liveTetheredIfaces.set(emptySet())
+        liveUpstreamNetwork.set(null)
+        liveUpstreamIface.set(null)
         callbackClients.set(emptyList())
         if (tm == null) return
         runCatching {
@@ -1155,6 +1208,12 @@ class TetherUserService() : ITetherService.Stub() {
             override fun onAvailable(network: Network) {
                 networkSlot.compareAndSet(null, network)
             }
+
+            override fun onLost(network: Network) {
+                if (network == testNetwork) {
+                    testNetworkLost = true
+                }
+            }
         }
         val request = builder.build()
         val mainLooper = Looper.getMainLooper()
@@ -1178,21 +1237,65 @@ class TetherUserService() : ITetherService.Stub() {
         timeoutMs: Long,
     ): Network? {
         val deadline = System.currentTimeMillis() + timeoutMs
+        var found: Network? = null
         while (System.currentTimeMillis() < deadline) {
             val matched = runCatching {
                 cm.allNetworks.firstOrNull { net ->
                     cm.getLinkProperties(net)?.interfaceName == ifaceName
                 }
             }.getOrNull()
-            if (matched != null) return matched
+            if (matched != null) {
+                found = matched
+                break
+            }
             val fromCb = networkSlot.get()
             if (fromCb != null) {
                 val cbIface = runCatching { cm.getLinkProperties(fromCb)?.interfaceName }.getOrNull()
-                if (cbIface == null || cbIface == ifaceName) return fromCb
+                if (cbIface == null || cbIface == ifaceName) {
+                    found = fromCb
+                    break
+                }
             }
             runCatching { Thread.sleep(80) }
         }
-        return networkSlot.get()
+        val net = found ?: networkSlot.get() ?: return null
+        val validatedDeadline = minOf(deadline, System.currentTimeMillis() + 1200L)
+        while (System.currentTimeMillis() < validatedDeadline) {
+            val validated = runCatching {
+                cm.getNetworkCapabilities(net)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            }.getOrDefault(false)
+            if (validated) break
+            runCatching { Thread.sleep(80) }
+        }
+        return net
+    }
+
+    private fun awaitUpstreamInterface(
+        cm: ConnectivityManager,
+        expectedIface: String,
+        timeoutMs: Long,
+    ): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val liveIface = liveUpstreamIface.get()
+                ?: liveUpstreamNetwork.get()?.let { net ->
+                    runCatching { cm.getLinkProperties(net)?.interfaceName }.getOrNull()
+                }
+            if (liveIface.equals(expectedIface, ignoreCase = true)) {
+                liveUpstreamIface.set(expectedIface)
+                return true
+            }
+            val dump = readCommandOutput(
+                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
+            )
+            val upstreams = parseDumpsysCurrentUpstreams(dump)
+            if (upstreams.any { it.equals(expectedIface, ignoreCase = true) }) {
+                liveUpstreamIface.set(expectedIface)
+                return true
+            }
+            runCatching { Thread.sleep(200) }
+        }
+        return false
     }
 
     private fun setupTestNetwork(
@@ -1657,6 +1760,10 @@ class TetherUserService() : ITetherService.Stub() {
             }
         }
         testNetwork = null
+        testNetworkLost = false
+        tetherReadyAtMs = 0L
+        liveUpstreamNetwork.set(null)
+        liveUpstreamIface.set(null)
         testNetworkBinder = null
         testNetworkManager = null
         testInterfaceName = null
@@ -1723,7 +1830,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 10
+        const val CONTRACT_VERSION = 11
         const val SHELL_PACKAGE = "com.android.shell"
         private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }
@@ -2002,17 +2109,70 @@ class TetherUserService() : ITetherService.Stub() {
             return mergeConnectedClients(parsed, emptyList())
         }
 
-        internal fun parseSemWifiApStaList(raw: Any?): List<Triple<String, String, String>> {
+        internal fun parseIpv6NeighborClients(
+            ip6NeighOutput: String,
+            includeWlan0: Boolean = false,
+        ): List<Triple<String, String, String>> {
             val out = mutableListOf<Triple<String, String, String>>()
-            val tokens = mutableListOf<String>()
-            when (raw) {
-                is String -> tokens.addAll(raw.trim().split(Regex("[\\s,;]+")))
-                is Iterable<*> -> raw.forEach { if (it != null) tokens.addAll(it.toString().trim().split(Regex("[\\s,;]+"))) }
-                is Array<*> -> raw.forEach { if (it != null) tokens.addAll(it.toString().trim().split(Regex("[\\s,;]+"))) }
-            }
-            for (tok in tokens) {
-                val mac = normalizeMac(tok) ?: continue
+            for (line in ip6NeighOutput.lineSequence()) {
+                val parts = line.trim().split(WHITESPACE_REGEX)
+                if (parts.size < 4) continue
+                val devIdx = parts.indexOf("dev")
+                val lladdrIdx = parts.indexOf("lladdr")
+                if (devIdx < 0 || devIdx + 1 >= parts.size || lladdrIdx < 0 || lladdrIdx + 1 >= parts.size) {
+                    continue
+                }
+                val iface = parts[devIdx + 1].trim()
+                val mac = normalizeMac(parts[lladdrIdx + 1]) ?: continue
+                val state = parts.last().trim().uppercase(Locale.ROOT)
+                val accepted = isDownstreamHotspotInterfaceName(iface) ||
+                    (includeWlan0 && iface.equals("wlan0", ignoreCase = true))
+                if (!accepted || state !in VALID_NEIGH_STATES) continue
                 out.add(Triple("", mac, ""))
+            }
+            return mergeConnectedClients(out, emptyList())
+        }
+
+        internal fun parseDumpsysTetheringClients(dumpsysOutput: String): List<Triple<String, String, String>> {
+            if (dumpsysOutput.isBlank()) return emptyList()
+            val out = mutableListOf<Triple<String, String, String>>()
+            for (match in DUMPSYS_CLIENT_REGEX.findAll(dumpsysOutput)) {
+                val ip = match.groupValues[1].trim()
+                val mac = normalizeMac(match.groupValues[2]) ?: continue
+                if (!isPrivateHotspotIpv4(ip) || ip.endsWith(".1") || ip.endsWith(".0")) continue
+                out.add(Triple(ip, mac, ""))
+            }
+            return mergeConnectedClients(out, emptyList())
+        }
+
+        internal fun parseSemWifiApStaList(raw: Any?): List<Triple<String, String, String>> {
+            val entries = mutableListOf<String>()
+            when (raw) {
+                is String -> raw.lineSequence().forEach { line ->
+                    val t = line.trim()
+                    if (t.isNotEmpty()) entries.add(t)
+                }
+                is Iterable<*> -> raw.forEach { item ->
+                    item?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(entries::add)
+                }
+                is Array<*> -> raw.forEach { item ->
+                    item?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(entries::add)
+                }
+            }
+            val out = mutableListOf<Triple<String, String, String>>()
+            for (entry in entries) {
+                val macMatches = MAC_FIND_REGEX.findAll(entry).mapNotNull { normalizeMac(it.value) }.toList()
+                if (macMatches.isEmpty()) continue
+                val ip = if (macMatches.size == 1) {
+                    IPV4_FIND_REGEX.find(entry)?.groupValues?.getOrNull(1)?.takeIf { candidate ->
+                        isPrivateHotspotIpv4(candidate) && !candidate.endsWith(".1") && !candidate.endsWith(".0")
+                    }.orEmpty()
+                } else {
+                    ""
+                }
+                for (mac in macMatches) {
+                    out.add(Triple(ip, mac, ""))
+                }
             }
             return mergeConnectedClients(out, emptyList())
         }
@@ -2068,9 +2228,31 @@ class TetherUserService() : ITetherService.Stub() {
         }
 
         private val MAC_REGEX = Regex("^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$")
+        private val MAC_FIND_REGEX = Regex("([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}")
+        private val IPV4_FIND_REGEX = Regex("\\b((?:\\d{1,3}\\.){3}\\d{1,3})\\b")
+        private val DUMPSYS_CLIENT_REGEX = Regex("client:\\s*/((?:\\d{1,3}\\.){3}\\d{1,3})\\s*\\(([0-9a-fA-F:]{17})\\)", RegexOption.IGNORE_CASE)
+        private val DUMPSYS_UPSTREAM_REGEX = Regex("Current upstream interface\\(s\\):\\s*\\[([^\\]]*)\\]", RegexOption.IGNORE_CASE)
         private val STATION_HEADER_REGEX = Regex("Station\\s+([0-9a-fA-F:]{17})")
         private val STATION_RX_BYTES_REGEX = Regex("rx\\s+bytes:\\s*(\\d+)")
         private val STATION_TX_BYTES_REGEX = Regex("tx\\s+bytes:\\s*(\\d+)")
+
+        internal fun parseDumpsysCurrentUpstreams(dumpsysOutput: String): List<String> {
+            val match = DUMPSYS_UPSTREAM_REGEX.find(dumpsysOutput) ?: return emptyList()
+            val raw = match.groupValues.getOrNull(1)?.trim().orEmpty()
+            if (raw.isEmpty() || raw.equals("null", ignoreCase = true) || raw.equals("none", ignoreCase = true)) {
+                return emptyList()
+            }
+            return raw.split(',').mapNotNull { token ->
+                token.trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+            }
+        }
+
+        internal fun isUpstreamLeaked(expectedIface: String?, observedUpstreamIface: String?): Boolean {
+            val expected = expectedIface?.trim().orEmpty()
+            val observed = observedUpstreamIface?.trim().orEmpty()
+            if (expected.isEmpty() || observed.isEmpty()) return false
+            return !observed.equals(expected, ignoreCase = true)
+        }
 
         internal fun normalizeMac(raw: String): String? {
             val trimmed = raw.trim()
