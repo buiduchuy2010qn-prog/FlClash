@@ -73,7 +73,10 @@ final _vnpWordRegex = RegExp(r'\bvnp\b', caseSensitive: false);
 final _mbfWordRegex = RegExp(r'\bmbf\b', caseSensitive: false);
 final _vnmWordRegex = RegExp(r'\bvnm\b', caseSensitive: false);
 final _fptWordRegex = RegExp(r'\bfpt\b', caseSensitive: false);
-final _localWordRegex = RegExp(r'(?:^|[^a-z])(my)?local(?:[^a-z]|$)', caseSensitive: false);
+final _localWordRegex = RegExp(
+  r'(?:^|[^a-z])(my)?local(?:[^a-z]|$)',
+  caseSensitive: false,
+);
 
 String normalizeCarrierFamily(String carrier) {
   final s = carrier.trim().toLowerCase();
