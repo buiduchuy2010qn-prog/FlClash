@@ -14,7 +14,11 @@ import (
 const (
 	delayTestConcurrency    = 50
 	defaultTestURL          = "https://www.gstatic.com/generate_204"
+	fallbackTestURL         = "https://cp.cloudflare.com/generate_204"
 	defaultDelayTestTimeout = 5 * time.Second
+	delayRetryMinBudget     = 4 * time.Second
+	delayFirstAttemptCap    = 3500 * time.Millisecond
+	delayRetryMinRemaining  = 1500 * time.Millisecond
 )
 
 var (
@@ -84,6 +88,65 @@ func normalizeProbeURL(rawURL string) string {
 	}
 }
 
+func fallbackProbeURL(probeURL string) string {
+	switch probeURL {
+	case "https://www.gstatic.com/generate_204",
+		"https://connectivitycheck.gstatic.com/generate_204":
+		return fallbackTestURL
+	default:
+		return probeURL
+	}
+}
+
+func firstDelayAttemptTimeout(total time.Duration) (time.Duration, bool) {
+	if total < delayRetryMinBudget {
+		return total, false
+	}
+	first := total / 2
+	if first > delayFirstAttemptCap {
+		first = delayFirstAttemptCap
+	}
+	return first, true
+}
+
+func probeProxyDelay(parent context.Context, proxy constant.Proxy, probeURL string, timeout time.Duration) (uint16, bool) {
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+
+	runAttempt := func(attemptCtx context.Context, targetURL string) uint16 {
+		delay, err := proxy.URLTest(attemptCtx, targetURL, defaultExpectedDelayStatus)
+		if err != nil || !proxy.AliveForTestUrl(targetURL) {
+			return 0
+		}
+		return delay
+	}
+
+	firstTimeout, canRetry := firstDelayAttemptTimeout(timeout)
+	if !canRetry {
+		delay := runAttempt(ctx, probeURL)
+		return delay, ctx.Err() != nil
+	}
+
+	firstCtx, firstCancel := context.WithTimeout(ctx, firstTimeout)
+	delay := runAttempt(firstCtx, probeURL)
+	firstTimedOut := firstCtx.Err() != nil
+	firstCancel()
+	if delay > 0 {
+		return delay, false
+	}
+	if parent.Err() != nil {
+		return 0, ctx.Err() != nil
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) >= delayRetryMinRemaining {
+		retryURL := fallbackProbeURL(probeURL)
+		delay = runAttempt(ctx, retryURL)
+		if delay > 0 {
+			return delay, false
+		}
+	}
+	return 0, firstTimedOut || ctx.Err() != nil
+}
+
 // A nil answer means the test never got a slot, which says nothing about the proxy.
 func handleTestDelay(params *TestDelayParams) *Delay {
 	url := params.TestUrl
@@ -108,13 +171,8 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 	}
 	defer delayTestSlots.release()
 
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	delay, err := proxy.URLTest(ctx, probeURL, defaultExpectedDelayStatus)
-	if err != nil || !proxy.AliveForTestUrl(probeURL) {
-		delay = 0
-	}
-	result.Value = delayValue(delay, ctx.Err() != nil)
+	delay, timedOut := probeProxyDelay(context.Background(), proxy, probeURL, timeout)
+	result.Value = delayValue(delay, timedOut)
 	return result
 }
 

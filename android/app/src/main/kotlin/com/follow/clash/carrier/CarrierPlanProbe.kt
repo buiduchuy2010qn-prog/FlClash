@@ -43,6 +43,11 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 object CarrierPlanProbe {
+    private const val PROBE_CONCURRENCY = 6
+    private const val NEUTRAL_TLS_TIMEOUT_MS = 2200
+    private const val PLAN_TLS_TIMEOUT_MS = 2000
+    private const val HTTP80_TIMEOUT_MS = 1800
+
     private data class PlanProbeTarget(
         val id: String,
         val hosts: List<String>,
@@ -366,7 +371,7 @@ object CarrierPlanProbe {
             val dnsCount = runCatching { lp?.dnsServers?.size ?: 0 }.getOrDefault(0)
             val captiveSlot = AtomicBoolean(false)
             val clockSkewSlot = AtomicLong(Long.MIN_VALUE)
-            val probeLimiter = Semaphore(4)
+            val probeLimiter = Semaphore(PROBE_CONCURRENCY)
 
             val probeOutcome = coroutineScope {
                 val dnsDeferred = async(Dispatchers.IO) {
@@ -379,7 +384,7 @@ object CarrierPlanProbe {
                     probeHttp80Host(
                         network = network,
                         host = "connectivitycheck.gstatic.com",
-                        timeoutMs = 2200,
+                        timeoutMs = HTTP80_TIMEOUT_MS,
                         path = "/generate_204",
                         expectedStatusCodes = setOf(204),
                         captiveSlot = captiveSlot,
@@ -392,9 +397,14 @@ object CarrierPlanProbe {
                             network,
                             "connectivitycheck.gstatic.com",
                             "/generate_204",
-                            3000,
+                            NEUTRAL_TLS_TIMEOUT_MS,
                             clockSkewSlot = clockSkewSlot,
                             expectedStatusCodes = setOf(204),
+                            preResolvedTargets = resolveHostTargets(
+                                network,
+                                "connectivitycheck.gstatic.com",
+                                maxTargets = 1,
+                            ),
                         )
                     }
                 }
@@ -404,7 +414,7 @@ object CarrierPlanProbe {
                             network,
                             "one.one.one.one",
                             "/",
-                            3000,
+                            NEUTRAL_TLS_TIMEOUT_MS,
                             connectIpOverride = "1.1.1.1",
                             clockSkewSlot = clockSkewSlot,
                             expectedStatusCodes = (200..399).toSet(),
@@ -417,9 +427,14 @@ object CarrierPlanProbe {
                             network,
                             "example.com",
                             "/",
-                            3000,
+                            NEUTRAL_TLS_TIMEOUT_MS,
                             clockSkewSlot = clockSkewSlot,
                             expectedStatusCodes = setOf(200),
+                            preResolvedTargets = resolveHostTargets(
+                                network,
+                                "example.com",
+                                maxTargets = 1,
+                            ),
                         )
                     }
                 }
@@ -432,30 +447,21 @@ object CarrierPlanProbe {
                         val resolvedByHost = HashMap<String, List<InetAddress>>(target.hosts.size)
                         probeLimiter.withPermit {
                             for ((hostIdx, host) in target.hosts.withIndex()) {
-                                val targets = resolveHostTargets(network, host)
+                                val targets = resolveHostTargets(
+                                    network,
+                                    host,
+                                    maxTargets = if (hostIdx == 0) 2 else 1,
+                                )
                                 resolvedByHost[host] = targets
                                 if (targets.isEmpty()) continue
-                                val attemptStart = SystemClock.elapsedRealtime()
-                                var (tlsOk, tlsMs) = probeTlsSniHost(
+                                val (tlsOk, tlsMs) = probeTlsSniHost(
                                     network,
                                     host,
                                     "/",
-                                    2800,
+                                    PLAN_TLS_TIMEOUT_MS,
                                     clockSkewSlot = clockSkewSlot,
                                     preResolvedTargets = targets,
                                 )
-                                if (!tlsOk && hostIdx == 0 && (SystemClock.elapsedRealtime() - attemptStart) >= 2000L) {
-                                    val retry = probeTlsSniHost(
-                                        network,
-                                        host,
-                                        "/",
-                                        2800,
-                                        clockSkewSlot = clockSkewSlot,
-                                        preResolvedTargets = targets,
-                                    )
-                                    tlsOk = retry.first
-                                    tlsMs = retry.second
-                                }
                                 if (tlsOk) {
                                     matchedHost = host
                                     matchedProtocol = "TLS 443"
@@ -471,12 +477,12 @@ object CarrierPlanProbe {
                                 probeLimiter.withPermit {
                                     for (host in target.hosts) {
                                         val targets = resolvedByHost[host]?.takeIf { it.isNotEmpty() }
-                                            ?: resolveHostTargets(network, host)
+                                            ?: resolveHostTargets(network, host, maxTargets = 1)
                                         if (targets.isEmpty()) continue
                                         val (httpOk, httpMs) = probeHttp80Host(
                                             network,
                                             host,
-                                            2200,
+                                            HTTP80_TIMEOUT_MS,
                                             captiveSlot = captiveSlot,
                                             clockSkewSlot = clockSkewSlot,
                                             preResolvedTargets = targets,
@@ -780,11 +786,15 @@ object CarrierPlanProbe {
         VpnService.protectSocket(socket)
     }
 
-    private fun resolveHostTargets(network: Network, host: String): List<InetAddress> {
+    private fun resolveHostTargets(
+        network: Network,
+        host: String,
+        maxTargets: Int = 2,
+    ): List<InetAddress> {
         val addrs = runCatching { network.getAllByName(host) }.getOrNull() ?: return emptyList()
         return (addrs.filterIsInstance<Inet4Address>() + addrs.filterNot { it is Inet4Address })
             .distinct()
-            .take(2)
+            .take(maxTargets.coerceAtLeast(1))
     }
 
     private fun probeTlsSniHost(

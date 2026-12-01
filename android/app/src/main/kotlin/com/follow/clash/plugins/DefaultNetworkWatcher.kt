@@ -7,13 +7,34 @@ import android.os.Handler
 import android.os.Looper
 import com.follow.clash.common.GlobalState
 
+internal data class NetworkReportKey(
+    val network: Any?,
+    val wifi: Boolean,
+    val vpn: Boolean,
+)
+
+internal class DefaultNetworkDeduplicator {
+    private var last: NetworkReportKey? = null
+
+    fun shouldEmit(next: NetworkReportKey): Boolean {
+        if (last == next) return false
+        last = next
+        return true
+    }
+
+    fun reset() {
+        last = null
+    }
+}
+
 // `activeNetwork` can name the previous default for seconds after the callbacks moved on.
 class DefaultNetworkWatcher(
     private val connectivity: ConnectivityManager,
     private val onChanged: (Map<String, Boolean>) -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
-    private val report = Runnable { onChanged(state()) }
+    private val deduplicator = DefaultNetworkDeduplicator()
+    private val report = Runnable { emitIfChanged() }
     private var registered = false
 
     @Volatile
@@ -46,6 +67,8 @@ class DefaultNetworkWatcher(
 
     fun stop() {
         handler.removeCallbacks(report)
+        deduplicator.reset()
+        current = null
         if (!registered) return
         runCatching { connectivity.unregisterNetworkCallback(callback) }
         registered = false
@@ -56,8 +79,20 @@ class DefaultNetworkWatcher(
         handler.postDelayed(report, SETTLE_MILLIS)
     }
 
-    private fun state(): Map<String, Boolean> {
-        val capabilities = current?.second
+    private fun emitIfChanged() {
+        val snapshot = current
+        val nextState = state(snapshot?.second)
+        val key = NetworkReportKey(
+            network = snapshot?.first,
+            wifi = nextState["wifi"] == true,
+            vpn = nextState["vpn"] == true,
+        )
+        if (deduplicator.shouldEmit(key)) {
+            onChanged(nextState)
+        }
+    }
+
+    private fun state(capabilities: NetworkCapabilities? = current?.second): Map<String, Boolean> {
         fun has(transport: Int) = capabilities?.hasTransport(transport) == true
         return mapOf(
             "wifi" to (has(NetworkCapabilities.TRANSPORT_WIFI) ||

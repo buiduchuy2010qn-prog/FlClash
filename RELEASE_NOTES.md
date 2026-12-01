@@ -1,5 +1,5 @@
-- Sửa lỗi ấn Ẩn Nhà phát triển làm tắt Gỡ lỗi USB khiến Phát Wi-Fi VPN bị ngắt theo, bổ sung 2 chế độ Ẩn nhẹ (giữ Phát Wi-Fi VPN) và Ẩn toàn bộ (qua app Bank gắt)
-- Tự động dừng sạch Hotspot trước khi bật Ẩn toàn bộ và tự khôi phục dịch vụ ADB / cổng 5555 khi khôi phục lại, không lo rò hay kẹt cầu VPN
-- Tự động cấp luôn quyền Thông báo, Vị trí Wi-Fi tin cậy, Chạy nền không hạn chế và Chỉnh cài đặt Nhà phát triển ngay sau 1 lần ghép nối Gỡ lỗi không dây
-- Nâng cấp sâu 4G/5G và SIM 0đ: nhận diện chuẩn 5G NR / 4G LTE, tự thử lại cập nhật sub qua VPN khi gặp trang nạp tiền 0đ, hạ MTU TUN Android xuống 1400 và thêm dò FPT Play, Spotify, Netflix + bắt chuẩn node WebSocket cổng 80 KLVTLT
-- Bổ sung nút gạt Tách app Ngân hàng (thêm MyVIB, ShopeePay, Shinhan, BVBank, PVConnect, VETC, ePass...) áp dụng ngay lập tức khi đang bật VPN
+- Chặn spam sự kiện đổi mạng ảo trên 4G 0đ và gói nền giúp hết báo Timeout ảo khi kiểm tra IP và dịch vụ
+- Tự động thử lại đo độ trễ trên socket mới và dự phòng sang Cloudflare khi gstatic bị nghẽn hoặc rớt gói trên 4G
+- Rút ngắn thời gian chờ socket TCP treo ngầm trên Android từ 30 giây xuống 15 giây giúp mạng hồi nhanh gấp đôi
+- Chuyển mặc định vân tay TLS cho node thường sang chrome120 gọn trong 1 gói TCP, tránh vỡ gói SNI qua DPI gói nền
+- Tối ưu quét gói nền SIM nhanh hơn 4 lần và giảm nghẽn kết nối khi SIM chặn cổng 443

@@ -647,7 +647,7 @@ func applyXrayStreamSettings(proxy, stream map[string]any, protocol string) {
 		if fp := stringField(tls, "fingerprint"); fp != "" {
 			proxy["client-fingerprint"] = fp
 		} else {
-			proxy["client-fingerprint"] = "chrome"
+			proxy["client-fingerprint"] = "chrome120"
 		}
 	case "reality":
 		proxy["tls"] = true

@@ -481,8 +481,8 @@ func TestOptimizeConfigDocumentPersistsToConfigYaml(t *testing.T) {
 	if vlessProxy["udp"] != true {
 		t.Errorf("proxy b udp = %#v, want true", vlessProxy["udp"])
 	}
-	if vlessProxy["client-fingerprint"] != "chrome" {
-		t.Errorf("proxy b client-fingerprint = %#v, want chrome", vlessProxy["client-fingerprint"])
+	if vlessProxy["client-fingerprint"] != "chrome120" {
+		t.Errorf("proxy b client-fingerprint = %#v, want chrome120", vlessProxy["client-fingerprint"])
 	}
 	if vlessProxy["ip-version"] != "ipv4" {
 		t.Errorf("proxy b ip-version = %#v, want ipv4", vlessProxy["ip-version"])

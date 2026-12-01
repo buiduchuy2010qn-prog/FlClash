@@ -192,7 +192,11 @@ func optimizeProxyNodes(root *yaml.Node) {
 			if proxyType != "ss" && isExplicitBool(mappingValue(item, "tls"), true) {
 				fpNode := resolveAlias(mappingValue(item, "client-fingerprint"))
 				if fpNode == nil || fpNode.Kind != yaml.ScalarNode || strings.TrimSpace(fpNode.Value) == "" {
-					setMappingValue(item, "client-fingerprint", strNode("chrome"))
+					defaultFP := "chrome120"
+					if mappingValue(item, "reality-opts") != nil {
+						defaultFP = "chrome"
+					}
+					setMappingValue(item, "client-fingerprint", strNode(defaultFP))
 				}
 			}
 		case "hysteria2":

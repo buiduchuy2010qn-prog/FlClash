@@ -404,16 +404,8 @@ func probeLeafDelayMs(ctx context.Context, proxyName, probeURL string, timeout t
 	if proxy == nil {
 		return int(delayFailed)
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	delay, err := proxy.URLTest(probeCtx, probeURL, defaultExpectedDelayStatus)
-	if err != nil || !proxy.AliveForTestUrl(probeURL) {
-		return int(delayFailed)
-	}
-	if delay == 0 {
-		return int(delayTimedOut)
-	}
-	return int(delay)
+	delay, timedOut := probeProxyDelay(ctx, proxy, probeURL, timeout)
+	return int(delayValue(delay, timedOut))
 }
 
 func selectFailoverCandidateSequential(

@@ -265,6 +265,61 @@ func TestDelayValue(t *testing.T) {
 	}
 }
 
+func TestFallbackProbeURL(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{
+			in:   "https://www.gstatic.com/generate_204",
+			want: fallbackTestURL,
+		},
+		{
+			in:   "https://connectivitycheck.gstatic.com/generate_204",
+			want: fallbackTestURL,
+		},
+		{
+			in:   "https://cp.cloudflare.com/generate_204",
+			want: "https://cp.cloudflare.com/generate_204",
+		},
+		{
+			in:   "https://example.com/health",
+			want: "https://example.com/health",
+		},
+	}
+	for _, test := range tests {
+		if got := fallbackProbeURL(test.in); got != test.want {
+			t.Errorf("fallbackProbeURL(%q) = %q, want %q", test.in, got, test.want)
+		}
+	}
+}
+
+func TestFirstDelayAttemptTimeout(t *testing.T) {
+	tests := []struct {
+		total     time.Duration
+		wantFirst time.Duration
+		wantRetry bool
+	}{
+		{total: 2 * time.Second, wantFirst: 2 * time.Second, wantRetry: false},
+		{total: 3500 * time.Millisecond, wantFirst: 3500 * time.Millisecond, wantRetry: false},
+		{total: 5 * time.Second, wantFirst: 2500 * time.Millisecond, wantRetry: true},
+		{total: 8 * time.Second, wantFirst: 3500 * time.Millisecond, wantRetry: true},
+	}
+	for _, test := range tests {
+		gotFirst, gotRetry := firstDelayAttemptTimeout(test.total)
+		if gotFirst != test.wantFirst || gotRetry != test.wantRetry {
+			t.Errorf(
+				"firstDelayAttemptTimeout(%v) = (%v, %v), want (%v, %v)",
+				test.total,
+				gotFirst,
+				gotRetry,
+				test.wantFirst,
+				test.wantRetry,
+			)
+		}
+	}
+}
+
 func TestProviderPathsStayUnderTheRoot(t *testing.T) {
 	home := filepath.Join("var", "home")
 	root, target := providerPaths(home, 1234567890123)
