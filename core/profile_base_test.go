@@ -481,8 +481,8 @@ func TestOptimizeConfigDocumentPersistsToConfigYaml(t *testing.T) {
 	if vlessProxy["udp"] != true {
 		t.Errorf("proxy b udp = %#v, want true", vlessProxy["udp"])
 	}
-	if vlessProxy["client-fingerprint"] != "chrome120" {
-		t.Errorf("proxy b client-fingerprint = %#v, want chrome120", vlessProxy["client-fingerprint"])
+	if vlessProxy["client-fingerprint"] != "chrome" {
+		t.Errorf("proxy b client-fingerprint = %#v, want chrome", vlessProxy["client-fingerprint"])
 	}
 	if vlessProxy["ip-version"] != "ipv4" {
 		t.Errorf("proxy b ip-version = %#v, want ipv4", vlessProxy["ip-version"])
@@ -605,5 +605,59 @@ func TestPruneUnusedGeoFilesReclaimsDiskSpace(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, "GEOIP.metadb")); err != nil {
 		t.Errorf("GEOIP.metadb stat error = %v, want used MMDB file preserved", err)
+	}
+}
+
+func TestOptimizeProxyNodesDefaultsNonRealityTlsToChrome120(t *testing.T) {
+	const docYAML = `proxies:
+  - name: plain-tls
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 2a70e3a9-b4ce-4f20-908d-e99950a0a611
+    tls: true
+  - name: reality-tls
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 2a70e3a9-b4ce-4f20-908d-e99950a0a611
+    tls: true
+    reality-opts: {public-key: SbVKOEMjK0sIlbwg4akyBg5mL5KZwwB-ed4eEE7YnRc, short-id: 0123}
+  - name: explicit-fp
+    type: trojan
+    server: 1.2.3.4
+    port: 443
+    password: secret
+    tls: true
+    client-fingerprint: firefox
+`
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(docYAML), &doc); err != nil {
+		t.Fatalf("yaml.Unmarshal = %v", err)
+	}
+	root, err := documentMapping(&doc)
+	if err != nil {
+		t.Fatalf("documentMapping = %v", err)
+	}
+	optimizeProxyNodes(root)
+
+	var decoded struct {
+		Proxies []map[string]any `yaml:"proxies"`
+	}
+	if err := doc.Decode(&decoded); err != nil {
+		t.Fatalf("doc.Decode = %v", err)
+	}
+	got := map[string]any{}
+	for _, p := range decoded.Proxies {
+		got[fmt.Sprint(p["name"])] = p["client-fingerprint"]
+	}
+	if got["plain-tls"] != "chrome120" {
+		t.Errorf("plain-tls client-fingerprint = %#v, want chrome120", got["plain-tls"])
+	}
+	if got["reality-tls"] != "chrome" {
+		t.Errorf("reality-tls client-fingerprint = %#v, want chrome", got["reality-tls"])
+	}
+	if got["explicit-fp"] != "firefox" {
+		t.Errorf("explicit-fp client-fingerprint = %#v, want firefox", got["explicit-fp"])
 	}
 }
