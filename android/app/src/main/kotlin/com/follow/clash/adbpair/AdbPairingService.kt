@@ -31,14 +31,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.ArrayDeque
-import java.util.concurrent.Executors
 
 class AdbPairingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val nsdExecutor = Executors.newSingleThreadExecutor()
     private val queueLock = Any()
     private val resolveQueue = ArrayDeque<NsdServiceInfo>()
+
+    @Volatile
+    private var destroyed: Boolean = false
 
     private var multicastLock: WifiManager.MulticastLock? = null
     private var nsdManager: NsdManager? = null
@@ -97,11 +98,11 @@ class AdbPairingService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         cleanupDiscovery()
         timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         timeoutRunnable = null
         serviceScope.cancel()
-        nsdExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -203,6 +204,7 @@ class AdbPairingService : Service() {
                 override fun onServiceInfoCallbackUnregistered() = Unit
 
                 override fun onServiceLost() {
+                    if (destroyed) return
                     val snapPort = detectedPort
                     val snapHost = detectedHost
                     serviceScope.launch {
@@ -220,6 +222,7 @@ class AdbPairingService : Service() {
                 }
 
                 override fun onServiceUpdated(updated: NsdServiceInfo) {
+                    if (destroyed) return
                     val port = updated.port
                     val host = AdbPorts.preferIpv4Address(updated.hostAddresses) ?: "127.0.0.1"
                     if (port in 1..65535) {
@@ -229,7 +232,7 @@ class AdbPairingService : Service() {
             }
             activeInfoCallback = callback
             runCatching {
-                nsd.registerServiceInfoCallback(info, nsdExecutor, callback)
+                nsd.registerServiceInfoCallback(info, AdbPorts.safeNsdExecutor, callback)
             }
             return
         }
@@ -308,6 +311,7 @@ class AdbPairingService : Service() {
 
                 if (res.ok) {
                     isVerifying = false
+                    AdbTetherLauncher.resetWarmCooldown()
                     AdbTetherLauncher.ensureDaemonWarmAsync(applicationContext)
                     postSuccessNotification()
                     mainHandler.post { stopAndDismiss() }

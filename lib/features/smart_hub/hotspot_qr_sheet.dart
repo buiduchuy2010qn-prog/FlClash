@@ -544,21 +544,24 @@ class _AdbDiagnosticSheetState extends State<AdbDiagnosticSheet> {
 
   String _recommendationText(AppLocalizations l) {
     return switch (_diag.recommendation) {
+      'ready_wifi_need_usb_debug' => l.adbDiagRecReadyNeedUsbDebug,
       'ready_offline' => l.adbDiagRecReadyOffline,
       'ready_wifi_adb' => l.adbDiagRecReadyWifi,
       'ready_shizuku' => l.adbDiagRecReadyShizuku,
       'ready_root' => l.adbDiagRecReadyRoot,
       'need_android_11' => l.adbDiagRecNeedAndroid11,
       'need_pair' => l.adbDiagRecNeedPair,
+      'need_usb_debug_for_offline' => l.adbDiagRecNeedUsbDebugOffline,
       'need_wifi_or_tcp' => l.adbDiagRecNeedWifiOrTcp,
       _ => l.adbDiagRecNeedToggle,
     };
   }
 
   bool get _isHealthy =>
-      _diag.recommendation.startsWith('ready_') ||
-      _diag.daemonAlive ||
-      _diag.tcpPortListening;
+      _diag.recommendation != 'ready_wifi_need_usb_debug' &&
+      (_diag.recommendation.startsWith('ready_') ||
+          _diag.daemonAlive ||
+          _diag.tcpPortListening);
 
   @override
   Widget build(BuildContext context) {
@@ -620,6 +623,7 @@ class _AdbDiagnosticSheetState extends State<AdbDiagnosticSheet> {
                   ),
                   boolRow(l.adbDiagWifiRow, _diag.wifiConnected),
                   boolRow(l.adbDiagPairedRow, _diag.adbPaired),
+                  boolRow(l.adbDiagUsbDebugRow, _diag.usbDebuggingEnabled),
                   boolRow(l.adbDiagDaemonRow, _diag.daemonAlive),
                   DetailRow(
                     title: l.adbDiagContractRow,
@@ -663,6 +667,13 @@ class _AdbDiagnosticSheetState extends State<AdbDiagnosticSheet> {
                     ),
                   ),
                   boolRow(l.adbDiagRootRow, _diag.rootAvailable),
+                  if (!_diag.usbDebuggingEnabled && !_diag.rootAvailable)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.settings),
+                      title: Text(l.oemOpenDeveloperOptions),
+                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      onTap: () => unawaited(app?.openDeveloperOptions()),
+                    ),
                 ],
               ],
             ),

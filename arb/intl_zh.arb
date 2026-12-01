@@ -1733,5 +1733,10 @@
   "autoVpnOnUntrustedWifiDesc": "连接到信任列表以外的 Wi-Fi 时自动启用 VPN 保护",
   "addCurrentWifiSsid": "添加当前 Wi-Fi",
   "addedCurrentWifiSsidTip": "已添加受信任 Wi-Fi：{ssid}",
-  "currentWifiSsidUnavailable": "无法读取当前 Wi-Fi 名称（请先连接 Wi-Fi 并授予位置权限）"
+  "currentWifiSsidUnavailable": "无法读取当前 Wi-Fi 名称（请先连接 Wi-Fi 并授予位置权限）",
+  "adbUsbDebugOfflineWarnTitle": "保持 USB 调试开启以在关闭 Wi-Fi 时使用 4G 共享",
+  "adbUsbDebugOfflineWarnDesc": "在 Android 11+ 上，若关闭 USB 调试，断开 Wi-Fi 时系统会自动停止 ADB 并关闭 TCP 5555 端口。点此打开开发者选项并保持 USB 调试开启（无需连接数据线）。",
+  "adbDiagUsbDebugRow": "USB 调试（断 Wi-Fi 时保活 TCP 5555）",
+  "adbDiagRecReadyNeedUsbDebug": "当前可正常共享，但 USB 调试已关闭 — 关闭 Wi-Fi 后 Android 11+ 会停止 TCP 5555。请保持开启 USB 调试以支持无 Wi-Fi 共享 4G。",
+  "adbDiagRecNeedUsbDebugOffline": "当前 Wi-Fi 与 USB 调试均已关闭，系统已停止 ADB/TCP 5555。请在开发者选项中开启 USB 调试，然后连接一次 Wi-Fi 并开启无线调试以激活 TCP 5555。"
 }

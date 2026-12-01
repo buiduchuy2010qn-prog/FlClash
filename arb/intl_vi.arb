@@ -1783,7 +1783,7 @@
   "adbPairedStatus": "Đã ghép nối",
   "adbNotPairedStatus": "Chưa ghép nối",
   "adbTcpModeTitle": "Giữ cổng TCP 5555 (Phát 4G khi tắt Wi-Fi)",
-  "adbTcpModeDesc": "Tự giữ cổng nội bộ sau lần chạy đầu mỗi khi mở máy để tắt Wi-Fi vẫn bật/tắt phát 4G ngay",
+  "adbTcpModeDesc": "Tự giữ cổng nội bộ sau lần chạy đầu khi có Wi-Fi (cần giữ Gỡ lỗi USB bật để tắt Wi-Fi vẫn phát 4G ngay)",
   "adbTcpActiveBadge": "TCP {port} sẵn sàng (Tắt Wi-Fi phát 4G OK)",
   "tetherFallbackSection": "Dự phòng LAN Proxy & Root",
   "dailyTrafficRange7d": "7 ngày",
@@ -2017,5 +2017,10 @@
   "autoVpnOnUntrustedWifiDesc": "Tự động kích hoạt VPN ngay khi kết nối Wi-Fi ngoài danh sách tin cậy",
   "addCurrentWifiSsid": "Thêm Wi-Fi đang kết nối",
   "addedCurrentWifiSsidTip": "Đã thêm Wi-Fi tin cậy: {ssid}",
-  "currentWifiSsidUnavailable": "Không đọc được tên Wi-Fi hiện tại (hãy bật Wi-Fi và cấp quyền Vị trí)"
+  "currentWifiSsidUnavailable": "Không đọc được tên Wi-Fi hiện tại (hãy bật Wi-Fi và cấp quyền Vị trí)",
+  "adbUsbDebugOfflineWarnTitle": "Giữ Gỡ lỗi USB bật để phát 4G khi tắt Wi-Fi",
+  "adbUsbDebugOfflineWarnDesc": "Android 11+ sẽ tự đóng cổng TCP 5555 khi tắt Wi-Fi nếu Gỡ lỗi USB đang tắt. Chạm để mở Tùy chọn nhà phát triển và giữ Gỡ lỗi USB bật (không cần cắm cáp).",
+  "adbDiagUsbDebugRow": "Gỡ lỗi USB (Giữ TCP 5555 khi tắt Wi-Fi)",
+  "adbDiagRecReadyNeedUsbDebug": "Hiện đang chạy tốt, nhưng Gỡ lỗi USB đang TẮT — khi tắt Wi-Fi, Android 11+ sẽ đóng TCP 5555. Hãy giữ Gỡ lỗi USB bật để phát 4G không cần Wi-Fi.",
+  "adbDiagRecNeedUsbDebugOffline": "Cả Wi-Fi và Gỡ lỗi USB đều đang TẮT nên Android đã dừng ADB/TCP 5555. Hãy bật Gỡ lỗi USB trong Tùy chọn nhà phát triển, rồi bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại TCP 5555."
 }

@@ -8,15 +8,16 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import com.follow.clash.service.VpnService
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.ArrayDeque
+import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
@@ -27,6 +28,16 @@ data class AdbEndpoint(
 
 object AdbPorts {
     private const val TLS_CONNECT_SERVICE = "_adb-tls-connect._tcp"
+
+    private val sharedNsdThreadPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "flclash-nsd").apply { isDaemon = true }
+    }
+
+    internal fun createSafeCallbackExecutor(delegate: Executor): Executor = Executor { command ->
+        runCatching { delegate.execute(command) }
+    }
+
+    internal val safeNsdExecutor: Executor = createSafeCallbackExecutor(sharedNsdThreadPool)
 
     fun isEndpointListening(host: String, port: Int, timeoutMs: Int = 400): Boolean {
         val targetHost = host.trim().ifEmpty { "127.0.0.1" }
@@ -80,7 +91,6 @@ object AdbPorts {
         val queue = ArrayDeque<NsdServiceInfo>()
         val queueLock = Any()
         val handler = Handler(Looper.getMainLooper())
-        val nsdExecutor = Executors.newSingleThreadExecutor()
         val activeCallbacks = mutableListOf<Any>()
         var resolving = false
         var stopped = false
@@ -145,6 +155,7 @@ object AdbPorts {
                         override fun onServiceLost() = Unit
 
                         override fun onServiceUpdated(updated: NsdServiceInfo) {
+                            if (stopped || found.get() != null) return
                             val host = preferIpv4Address(updated.hostAddresses)
                             acceptResolved(updated.port, host)
                         }
@@ -153,7 +164,7 @@ object AdbPorts {
                         if (stopped) return
                         activeCallbacks.add(cb)
                     }
-                    runCatching { nsd.registerServiceInfoCallback(serviceInfo, nsdExecutor, cb) }
+                    runCatching { nsd.registerServiceInfoCallback(serviceInfo, safeNsdExecutor, cb) }
                     return
                 }
                 synchronized(queueLock) { queue.add(serviceInfo) }
@@ -170,10 +181,6 @@ object AdbPorts {
             val deadline = SystemClock.elapsedRealtime() + timeoutMs
             while (SystemClock.elapsedRealtime() < deadline) {
                 found.get()?.let { return it }
-                val propPort = readTlsPortProperty()
-                if (propPort in 1..65535 && isPortListening(propPort)) {
-                    return AdbEndpoint("127.0.0.1", propPort)
-                }
                 runCatching { Thread.sleep(200L) }
             }
             found.get()
@@ -192,7 +199,6 @@ object AdbPorts {
                 }
                 runCatching { nsd.stopServiceDiscovery(listener) }
             }
-            nsdExecutor.shutdownNow()
             runCatching {
                 if (multicastLock?.isHeld == true) {
                     multicastLock.release()
@@ -206,20 +212,16 @@ object AdbPorts {
 
     @SuppressLint("PrivateApi")
     private fun readTlsPortProperty(): Int {
-        runCatching {
+        val uid = runCatching { Process.myUid() }.getOrDefault(Process.FIRST_APPLICATION_UID)
+        if (uid >= Process.FIRST_APPLICATION_UID) {
+            return -1
+        }
+        return runCatching {
             val sp = Class.forName("android.os.SystemProperties")
             val raw = sp.getMethod("get", String::class.java, String::class.java)
                 .invoke(null, "service.adb.tls.port", "") as? String
             val parsed = raw?.trim()?.toIntOrNull()
-            if (parsed != null && parsed in 1..65535) return parsed
-        }
-        return runCatching {
-            val proc = ProcessBuilder("getprop", "service.adb.tls.port")
-                .redirectErrorStream(true)
-                .start()
-            val line = BufferedReader(InputStreamReader(proc.inputStream)).use { it.readLine() }
-            proc.destroy()
-            line?.trim()?.toIntOrNull() ?: -1
+            if (parsed != null && parsed in 1..65535) parsed else -1
         }.getOrDefault(-1)
     }
 }

@@ -6051,4 +6051,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get currentWifiSsidUnavailable =>
       'Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)';
+
+  @override
+  String get adbUsbDebugOfflineWarnTitle =>
+      'Keep USB Debugging ON for offline 4G';
+
+  @override
+  String get adbUsbDebugOfflineWarnDesc =>
+      'Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).';
+
+  @override
+  String get adbDiagUsbDebugRow => 'USB Debugging (Keeps TCP 5555 Offline)';
+
+  @override
+  String get adbDiagRecReadyNeedUsbDebug =>
+      'Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.';
+
+  @override
+  String get adbDiagRecNeedUsbDebugOffline =>
+      'Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.';
 }

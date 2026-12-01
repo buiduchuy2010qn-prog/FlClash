@@ -54,6 +54,7 @@
     <string name="adb_err_pair_rejected">Wrong 6-digit code or pairing session expired.</string>
     <string name="adb_err_pair_timeout">Timed out waiting for Wireless Debugging response.</string>
     <string name="adb_err_connect_port_missing">Wireless Debugging port not found. Turn on Wireless Debugging once on Wi-Fi or keep TCP port %1$d enabled.</string>
+    <string name="adb_err_offline_need_usb_debug">Wi-Fi is off and USB Debugging is disabled, so Android stopped the background ADB service (TCP %1$d). Keep USB Debugging ON in Developer Options, then briefly connect to Wi-Fi once to re-open TCP %1$d for offline 4G hotspot.</string>
     <string name="adb_err_tcp_reconnect_failed">ADB restarted for TCP port %1$d but could not reconnect. Please retry.</string>
     <string name="adb_err_daemon_no_reply">ADB hotspot helper started but did not respond in time.</string>
     <string name="adb_err_unexpected_uid">Unexpected ADB shell privilege (%1$s).</string>

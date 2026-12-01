@@ -33,6 +33,7 @@ import java.net.NetworkInterface
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -555,7 +556,6 @@ class TetherUserService() : ITetherService.Stub() {
         if (uid != 2000 && uid != 0) return
         runCatching {
             val cr = resolveShellContext().contentResolver
-            Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
             Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 runCatching {
@@ -1165,37 +1165,33 @@ class TetherUserService() : ITetherService.Stub() {
             }
         }
 
-        val callbackExecutor = Executors.newSingleThreadExecutor()
-        try {
-            val exemptErr = invokeStartTethering(tm, TETHERING_WIFI, callbackExecutor, exemptEntitlement = true)
-            if (exemptErr == null) {
+        val callbackExecutor = tetheringCallbackExecutor
+        val exemptErr = invokeStartTethering(tm, TETHERING_WIFI, callbackExecutor, exemptEntitlement = true)
+        if (exemptErr == null) {
+            activeTetheringTypes.add(TETHERING_WIFI)
+        } else {
+            val plainErr = invokeStartTethering(tm, TETHERING_WIFI, callbackExecutor, exemptEntitlement = false)
+            if (plainErr == null) {
                 activeTetheringTypes.add(TETHERING_WIFI)
             } else {
-                val plainErr = invokeStartTethering(tm, TETHERING_WIFI, callbackExecutor, exemptEntitlement = false)
-                if (plainErr == null) {
-                    activeTetheringTypes.add(TETHERING_WIFI)
-                } else {
-                    val wifiErr = startWifiHotspotFallback(context)
-                    if (wifiErr != null) {
-                        error("Failed to start Wi-Fi hotspot: exempt[$exemptErr]; plain[$plainErr]; wifi[$wifiErr]")
-                    }
-                    activeTetheringTypes.add(TETHERING_WIFI)
+                val wifiErr = startWifiHotspotFallback(context)
+                if (wifiErr != null) {
+                    error("Failed to start Wi-Fi hotspot: exempt[$exemptErr]; plain[$plainErr]; wifi[$wifiErr]")
                 }
+                activeTetheringTypes.add(TETHERING_WIFI)
             }
-            if (includeUsb) {
-                val usbOk = invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = true) == null ||
-                    invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = false) == null
-                if (usbOk) {
-                    activeTetheringTypes.add(TETHERING_USB)
-                }
-                val ethOk = invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = true) == null ||
-                    invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = false) == null
-                if (ethOk) {
-                    activeTetheringTypes.add(TETHERING_ETHERNET)
-                }
+        }
+        if (includeUsb) {
+            val usbOk = invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = true) == null ||
+                invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = false) == null
+            if (usbOk) {
+                activeTetheringTypes.add(TETHERING_USB)
             }
-        } finally {
-            callbackExecutor.shutdownNow()
+            val ethOk = invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = true) == null ||
+                invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = false) == null
+            if (ethOk) {
+                activeTetheringTypes.add(TETHERING_ETHERNET)
+            }
         }
     }
 
@@ -1329,20 +1325,16 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     private fun startExtraTetheringTypes(tm: Any) {
-        val callbackExecutor = Executors.newSingleThreadExecutor()
-        try {
-            if (TETHERING_USB !in activeTetheringTypes) {
-                val usbOk = invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = true) == null ||
-                    invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = false) == null
-                if (usbOk) activeTetheringTypes.add(TETHERING_USB)
-            }
-            if (TETHERING_ETHERNET !in activeTetheringTypes) {
-                val ethOk = invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = true) == null ||
-                    invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = false) == null
-                if (ethOk) activeTetheringTypes.add(TETHERING_ETHERNET)
-            }
-        } finally {
-            callbackExecutor.shutdownNow()
+        val callbackExecutor = tetheringCallbackExecutor
+        if (TETHERING_USB !in activeTetheringTypes) {
+            val usbOk = invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = true) == null ||
+                invokeStartTethering(tm, TETHERING_USB, callbackExecutor, exemptEntitlement = false) == null
+            if (usbOk) activeTetheringTypes.add(TETHERING_USB)
+        }
+        if (TETHERING_ETHERNET !in activeTetheringTypes) {
+            val ethOk = invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = true) == null ||
+                invokeStartTethering(tm, TETHERING_ETHERNET, callbackExecutor, exemptEntitlement = false) == null
+            if (ethOk) activeTetheringTypes.add(TETHERING_ETHERNET)
         }
     }
 
@@ -1562,8 +1554,14 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 8
+        const val CONTRACT_VERSION = 9
         const val SHELL_PACKAGE = "com.android.shell"
+        private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }
+        }
+        internal val tetheringCallbackExecutor: Executor = Executor { command ->
+            runCatching { tetheringCallbackPool.execute(command) }
+        }
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
         const val FALLBACK_PUBLIC_DNS_IP = "1.1.1.1"

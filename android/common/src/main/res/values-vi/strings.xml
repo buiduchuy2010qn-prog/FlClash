@@ -53,6 +53,7 @@
     <string name="adb_err_pair_rejected">Sai mã 6 số hoặc mã ghép nối đã hết hạn.</string>
     <string name="adb_err_pair_timeout">Hết thời gian chờ phản hồi từ Gỡ lỗi không dây.</string>
     <string name="adb_err_connect_port_missing">Chưa tìm thấy cổng Gỡ lỗi không dây. Hãy bật công tắc Gỡ lỗi không dây 1 lần khi có Wi-Fi hoặc giữ cổng TCP %1$d.</string>
+    <string name="adb_err_offline_need_usb_debug">Khi tắt Wi-Fi mà Gỡ lỗi USB cũng đang tắt, Android sẽ tự dừng dịch vụ nền ADB và đóng cổng TCP %1$d. Hãy giữ Gỡ lỗi USB luôn bật trong Tùy chọn nhà phát triển, sau đó bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại cổng TCP %1$d phát 4G ngoại tuyến.</string>
     <string name="adb_err_tcp_reconnect_failed">Đã mở cổng TCP %1$d nhưng chưa kết nối lại được. Hãy thử bật lại.</string>
     <string name="adb_err_daemon_no_reply">Tiến trình phát mạng ADB đã khởi chạy nhưng không phản hồi kịp.</string>
     <string name="adb_err_unexpected_uid">Quyền shell ADB không hợp lệ (%1$s).</string>

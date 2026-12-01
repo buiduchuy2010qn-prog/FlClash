@@ -16,6 +16,10 @@ import java.security.MessageDigest
 import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class AdbProtocolClientTest {
@@ -148,5 +152,27 @@ class AdbProtocolClientTest {
         assertEquals(listOf("192.168.1.42", "127.0.0.1"), AdbPairClient.orderedPairHosts("192.168.1.42"))
         assertEquals(listOf("127.0.0.1"), AdbPairClient.orderedPairHosts("127.0.0.1"))
         assertEquals(listOf("127.0.0.1"), AdbPairClient.orderedPairHosts(""))
+    }
+
+    @Test
+    fun safeCallbackExecutorSwallowsRejectedExecutionAfterShutdown() {
+        val delegate = Executors.newSingleThreadExecutor()
+        val safe = AdbPorts.createSafeCallbackExecutor(delegate)
+        val latch = CountDownLatch(1)
+        val count = AtomicInteger(0)
+
+        safe.execute {
+            count.incrementAndGet()
+            latch.countDown()
+        }
+        assertTrue(latch.await(2, TimeUnit.SECONDS))
+        assertEquals(1, count.get())
+
+        delegate.shutdownNow()
+        delegate.awaitTermination(2, TimeUnit.SECONDS)
+
+        // Late callbacks from NsdManager after shutdown must be ignored safely rather than throwing RejectedExecutionException.
+        safe.execute { count.incrementAndGet() }
+        assertEquals(1, count.get())
     }
 }

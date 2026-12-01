@@ -775,6 +775,19 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         }
                       }()),
                     ),
+                    if (!_status.rootAvailable &&
+                        _status.adbTcpMode &&
+                        !_status.usbDebuggingEnabled)
+                      ListItem(
+                        leading: GlyphIcon(
+                          AppGlyphs.info,
+                          color: colors.warning,
+                        ),
+                        title: Text(l.adbUsbDebugOfflineWarnTitle),
+                        subtitle: Text(l.adbUsbDebugOfflineWarnDesc),
+                        trailing: const GlyphIcon(AppGlyphs.openExternal),
+                        onTap: () => unawaited(app?.openDeveloperOptions()),
+                      ),
                     ListItem.toggle(
                       title: Text(l.adbPairManualToggle),
                       value: _showManualPair,

@@ -9113,7 +9113,7 @@ abstract class AppLocalizations {
   /// No description provided for @adbTcpModeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Allows restarting hotspot later on 4G without Wi-Fi once started after boot'**
+  /// **'Allows restarting hotspot later on 4G without Wi-Fi once started after boot (requires keeping USB Debugging ON)'**
   String get adbTcpModeDesc;
 
   /// No description provided for @adbTcpActiveBadge.
@@ -10519,6 +10519,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)'**
   String get currentWifiSsidUnavailable;
+
+  /// No description provided for @adbUsbDebugOfflineWarnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep USB Debugging ON for offline 4G'**
+  String get adbUsbDebugOfflineWarnTitle;
+
+  /// No description provided for @adbUsbDebugOfflineWarnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).'**
+  String get adbUsbDebugOfflineWarnDesc;
+
+  /// No description provided for @adbDiagUsbDebugRow.
+  ///
+  /// In en, this message translates to:
+  /// **'USB Debugging (Keeps TCP 5555 Offline)'**
+  String get adbDiagUsbDebugRow;
+
+  /// No description provided for @adbDiagRecReadyNeedUsbDebug.
+  ///
+  /// In en, this message translates to:
+  /// **'Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.'**
+  String get adbDiagRecReadyNeedUsbDebug;
+
+  /// No description provided for @adbDiagRecNeedUsbDebugOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.'**
+  String get adbDiagRecNeedUsbDebugOffline;
 }
 
 class _AppLocalizationsDelegate

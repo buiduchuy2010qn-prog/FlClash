@@ -1,7 +1,4 @@
-- Mã QR điểm phát Wi-Fi và chỉnh sửa trực tiếp tên Wi-Fi, mật khẩu và chế độ ẩn SSID ngay trong ứng dụng
-- Cảnh báo tức thì kèm nút Chặn ngay trên thông báo khi có máy lạ kết nối, giới hạn mặc định cho khách và cảnh báo sớm ở mức 80%
-- Tự động bảo vệ pin, hẹn giờ tắt và tự tắt điểm phát khi không có thiết bị kết nối
-- Chế độ Wi-Fi tin cậy cho Tự động VPN: chỉ tự tắt trên Wi-Fi nhà và tự bật VPN khi kết nối Wi-Fi công cộng
-- Lá chắn chặn quảng cáo và theo dõi 1 chạm cho cả điện thoại lẫn thiết bị bắt điểm phát Wi-Fi
-- Đo tốc độ tải thực 1 MB (Speedtest) cho top 5 node ping thấp nhất và chuyển node nhanh nhất trong 1 chạm
-- Chẩn đoán ADB và Shizuku 1 chạm, biểu đồ lưu lượng điểm phát 7 ngày, xuất nhập JSON quy tắc Hotspot và sao lưu trọn bộ cấu hình Trung tâm thông minh
+- Sửa triệt để lỗi tự động bật lại Gỡ lỗi USB liên tục trong nền khi người dùng đã tắt
+- Sửa lỗi văng ứng dụng đột ngột trên Android 14+ khi dò cổng Gỡ lỗi không dây (ConnectivityThread NsdManager)
+- Hiển thị rõ trạng thái Gỡ lỗi USB và hướng dẫn 1 chạm giúp giữ cổng TCP 5555 ổn định khi tắt Wi-Fi phát 4G VPN trên mọi máy Android 11 đến 16
+- Loại bỏ spam log SELinux và giảm tiêu thụ pin khi chờ kết nối ADB trong nền

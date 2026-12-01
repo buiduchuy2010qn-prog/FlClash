@@ -60,7 +60,7 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(8, TetherUserService.CONTRACT_VERSION)
+        assertEquals(9, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
@@ -413,6 +413,161 @@ class TetherUserServiceTest {
                 daemonAlive = true,
                 state = "ready",
                 error = "On Xiaomi/HyperOS, enable USB debugging (Security settings) and try again.",
+            ),
+        )
+        assertFalse(
+            ShizukuTetherManager.shouldClearStaleError(
+                isRunning = false,
+                daemonAlive = true,
+                state = "ready",
+                error = "Máy Xiaomi/HyperOS cần bật thêm \"Gỡ lỗi USB (Cài đặt bảo mật)\" trong Tùy chọn nhà phát triển rồi thử lại.",
+            ),
+        )
+        assertTrue(
+            ShizukuTetherManager.shouldClearStaleError(
+                isRunning = false,
+                daemonAlive = true,
+                state = "ready",
+                error = "Khi tắt Wi-Fi mà Gỡ lỗi USB cũng đang tắt, Android sẽ tự dừng dịch vụ nền ADB và đóng cổng TCP 5555.",
+            ),
+        )
+    }
+
+    @Test
+    fun adbDiagnosticRecommendationHandlesUsbDebuggingOfflineStates() {
+        assertEquals(
+            "need_android_11",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 29,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = false,
+                adbPaired = false,
+                wifiConnected = true,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "ready_offline",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = true,
+                usbDebuggingEnabled = true,
+                adbPaired = true,
+                wifiConnected = false,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "ready_wifi_need_usb_debug",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = true,
+                tcpPortListening = false,
+                usbDebuggingEnabled = false,
+                adbPaired = true,
+                wifiConnected = true,
+                wirelessPortFound = true,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "need_usb_debug_for_offline",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = false,
+                adbPaired = true,
+                wifiConnected = false,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "need_wifi_or_tcp",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = true,
+                adbPaired = true,
+                wifiConnected = false,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "ready_shizuku",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = false,
+                adbPaired = false,
+                wifiConnected = false,
+                wirelessPortFound = false,
+                shizukuRunning = true,
+                shizukuGranted = true,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "ready_root",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = false,
+                adbPaired = false,
+                wifiConnected = false,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = true,
+            ),
+        )
+        assertEquals(
+            "need_pair",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = true,
+                adbPaired = false,
+                wifiConnected = true,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+        assertEquals(
+            "need_wireless_debug_toggle",
+            ShizukuTetherManager.resolveAdbDiagnosticRecommendation(
+                sdkInt = 34,
+                daemonAlive = false,
+                tcpPortListening = false,
+                usbDebuggingEnabled = true,
+                adbPaired = true,
+                wifiConnected = true,
+                wirelessPortFound = false,
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
             ),
         )
     }

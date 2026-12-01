@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
+import com.follow.clash.OemCompatHelper
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.adbpair.AdbProtocolClient
@@ -19,7 +21,14 @@ import kotlin.concurrent.thread
 object AdbTetherLauncher {
     private const val LOG_FILE = "/data/local/tmp/flclash_tether.log"
     private const val BINDER_TIMEOUT_SECONDS = 14L
+    private const val WARM_FAILURE_COOLDOWN_MS = 25_000L
     private val warming = AtomicBoolean(false)
+    @Volatile
+    private var lastWarmFailureAtMs: Long = 0L
+
+    fun resetWarmCooldown() {
+        lastWarmFailureAtMs = 0L
+    }
 
     fun isDaemonReachable(context: Context): Boolean {
         if (AdbHelperRegistry.live() != null) return true
@@ -36,12 +45,21 @@ object AdbTetherLauncher {
                 if (AdbHelperRegistry.live() != null) return@thread
                 if (AdbHelperRegistry.isDaemonWakePortAlive(app)) {
                     AdbHelperRegistry.wakeExistingDaemon(app, 3500L)
+                    lastWarmFailureAtMs = 0L
                     return@thread
                 }
-                val hasTcpPort = AdbPairClient.getActiveTcpPortThisBoot(app) > 0 ||
-                    AdbPorts.isPortListening(AdbPairClient.getTcpPort(app), 150)
+                val hasTcpPort = AdbPorts.isPortListening(AdbPairClient.getTcpPort(app), 150) ||
+                    AdbPairClient.getActiveTcpPortThisBoot(app) > 0
+                if (!hasTcpPort) {
+                    val lastFail = lastWarmFailureAtMs
+                    if (lastFail > 0L && SystemClock.elapsedRealtime() - lastFail < WARM_FAILURE_COOLDOWN_MS) {
+                        return@thread
+                    }
+                }
                 if (hasWifiTransport(app) || hasTcpPort) {
-                    runCatching { launchOrAttach(app) }
+                    runCatching { launchOrAttach(app, backgroundWarm = true) }
+                        .onSuccess { lastWarmFailureAtMs = 0L }
+                        .onFailure { lastWarmFailureAtMs = SystemClock.elapsedRealtime() }
                 }
             } finally {
                 warming.set(false)
@@ -49,65 +67,69 @@ object AdbTetherLauncher {
         }
     }
 
-    fun launchOrAttach(context: Context): ITetherService = synchronized(AdbHelperRegistry.binderLaunchLock) {
-        val app = context.applicationContext
-        AdbHelperRegistry.live()?.let { existing ->
-            if (isCurrentContract(existing)) return@synchronized existing
-            retireAndRespawn(app, existing)?.let { return@synchronized it }
-        }
-        AdbHelperRegistry.wakeExistingDaemon(app, 3500L)?.let { woken ->
-            if (isCurrentContract(woken)) return@synchronized woken
-            retireAndRespawn(app, woken)?.let { return@synchronized it }
-        }
-        if (AdbPairClient.wasHelperLaunchedThisBoot(app)) {
-            AdbHelperRegistry.awaitExisting(1500L)?.let { existing ->
+    fun launchOrAttach(context: Context, backgroundWarm: Boolean = false): ITetherService =
+        synchronized(AdbHelperRegistry.binderLaunchLock) {
+            if (!backgroundWarm) {
+                resetWarmCooldown()
+            }
+            val app = context.applicationContext
+            AdbHelperRegistry.live()?.let { existing ->
                 if (isCurrentContract(existing)) return@synchronized existing
                 retireAndRespawn(app, existing)?.let { return@synchronized it }
             }
-        }
-
-        val identity = AdbPairClient.loadOrCreateIdentity(app)
-            ?: error(app.localizedString(CommonR.string.adb_err_identity_failed, "Failed to load ADB RSA identity"))
-        val secret = AdbHelperRegistry.secret(app)
-        val binderFuture = AdbHelperRegistry.expectNew(clearLatest = false)
-
-        var client: AdbProtocolClient? = null
-        try {
-            client = connectForLaunch(app, identity.first, identity.second)
-            val (apk, libs, appProc) = buildLaunchPaths(app)
-            val cmd = "trap '' HUP TERM; (nohup setsid sh -c \"CLASSPATH='$apk' exec $appProc " +
-                "-Djava.library.path='$libs' /system/bin --nice-name=${app.packageName}:adb " +
-                "${TetherMain::class.java.name} ${app.packageName} $secret\" " +
-                "</dev/null >$LOG_FILE 2>&1 &) & echo launched uid=\$(id -u)"
-            val reply = client.execShell(cmd)
-            if (reply.contains("uid=") && !reply.contains("uid=2000") && !reply.contains("uid=0")) {
-                error(
-                    app.localizedString(
-                        CommonR.string.adb_err_unexpected_uid,
-                        "Unexpected shell UID from ADB: %1\$s",
-                        reply.trim(),
-                    ),
-                )
+            AdbHelperRegistry.wakeExistingDaemon(app, 3500L)?.let { woken ->
+                if (isCurrentContract(woken)) return@synchronized woken
+                retireAndRespawn(app, woken)?.let { return@synchronized it }
             }
-        } finally {
-            runCatching { client?.close() }
-        }
+            if (AdbPairClient.wasHelperLaunchedThisBoot(app)) {
+                AdbHelperRegistry.awaitExisting(1500L)?.let { existing ->
+                    if (isCurrentContract(existing)) return@synchronized existing
+                    retireAndRespawn(app, existing)?.let { return@synchronized it }
+                }
+            }
 
-        try {
-            val binder = AdbHelperRegistry.waitForBinder(app, binderFuture, BINDER_TIMEOUT_SECONDS)
-                ?: error(
-                    app.localizedString(
-                        CommonR.string.adb_err_daemon_no_reply,
-                        "ADB helper launched but did not report back",
-                    ),
-                )
-            AdbPairClient.markHelperLaunchedThisBoot(app)
-            AdbPairClient.markPaired(app, true)
-            ITetherService.Stub.asInterface(binder)
-        } finally {
-            AdbHelperRegistry.cancelWaiting(binderFuture)
+            val identity = AdbPairClient.loadOrCreateIdentity(app)
+                ?: error(app.localizedString(CommonR.string.adb_err_identity_failed, "Failed to load ADB RSA identity"))
+            val secret = AdbHelperRegistry.secret(app)
+            val binderFuture = AdbHelperRegistry.expectNew(clearLatest = false)
+
+            var client: AdbProtocolClient? = null
+            try {
+                client = connectForLaunch(app, identity.first, identity.second, backgroundWarm)
+                val (apk, libs, appProc) = buildLaunchPaths(app)
+                val cmd = "trap '' HUP TERM; (nohup setsid sh -c \"CLASSPATH='$apk' exec $appProc " +
+                    "-Djava.library.path='$libs' /system/bin --nice-name=${app.packageName}:adb " +
+                    "${TetherMain::class.java.name} ${app.packageName} $secret\" " +
+                    "</dev/null >$LOG_FILE 2>&1 &) & echo launched uid=\$(id -u)"
+                val reply = client.execShell(cmd)
+                if (reply.contains("uid=") && !reply.contains("uid=2000") && !reply.contains("uid=0")) {
+                    error(
+                        app.localizedString(
+                            CommonR.string.adb_err_unexpected_uid,
+                            "Unexpected shell UID from ADB: %1\$s",
+                            reply.trim(),
+                        ),
+                    )
+                }
+            } finally {
+                runCatching { client?.close() }
+            }
+
+            try {
+                val binder = AdbHelperRegistry.waitForBinder(app, binderFuture, BINDER_TIMEOUT_SECONDS)
+                    ?: error(
+                        app.localizedString(
+                            CommonR.string.adb_err_daemon_no_reply,
+                            "ADB helper launched but did not report back",
+                        ),
+                    )
+                AdbPairClient.markHelperLaunchedThisBoot(app)
+                AdbPairClient.markPaired(app, true)
+                ITetherService.Stub.asInterface(binder)
+            } finally {
+                AdbHelperRegistry.cancelWaiting(binderFuture)
+            }
         }
-    }
 
     internal fun buildLaunchPaths(app: Context): Triple<String, String, String> {
         val apk = app.applicationInfo.sourceDir
@@ -135,6 +157,7 @@ object AdbTetherLauncher {
         app: Context,
         privateKey: PrivateKey,
         certificate: X509Certificate,
+        backgroundWarm: Boolean = false,
     ): AdbProtocolClient {
         val activeTcp = AdbPairClient.getActiveTcpPortThisBoot(app)
         val configuredTcp = AdbPairClient.getTcpPort(app)
@@ -148,15 +171,30 @@ object AdbTetherLauncher {
             }
         }
 
-        val tlsWaitMs = if (hasWifiTransport(app)) 5000L else 1200L
+        val hasWifi = hasWifiTransport(app)
+        val tlsWaitMs = when {
+            backgroundWarm -> 1600L
+            hasWifi -> 5000L
+            else -> 1200L
+        }
         val tlsEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = tlsWaitMs)
-            ?: error(
-                app.localizedString(
-                    CommonR.string.adb_err_connect_port_missing,
-                    "Wireless Debugging port not found. Enable Wireless Debugging on Wi-Fi once after boot, or open TCP %1\$d.",
-                    configuredTcp,
-                ),
-            )
+            ?: if (!hasWifi && !OemCompatHelper.isUsbDebuggingEnabled(app)) {
+                error(
+                    app.localizedString(
+                        CommonR.string.adb_err_offline_need_usb_debug,
+                        "Wi-Fi is off and USB Debugging is disabled, so Android stopped the background ADB service (TCP %1\$d). Keep USB Debugging ON in Developer Options, then briefly connect to Wi-Fi once to re-open TCP %1\$d for offline 4G hotspot.",
+                        configuredTcp,
+                    ),
+                )
+            } else {
+                error(
+                    app.localizedString(
+                        CommonR.string.adb_err_connect_port_missing,
+                        "Wireless Debugging port not found. Enable Wireless Debugging on Wi-Fi once after boot, or open TCP %1\$d.",
+                        configuredTcp,
+                    ),
+                )
+            }
         val wireless = connectEndpointWithLoopbackFallback(
             host = tlsEndpoint.host,
             port = tlsEndpoint.port,

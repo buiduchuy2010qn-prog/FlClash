@@ -77,6 +77,16 @@ object OemCompatHelper {
         }.getOrDefault(false)
     }
 
+    fun isUsbDebuggingEnabled(context: Context): Boolean {
+        return runCatching {
+            Settings.Global.getInt(
+                context.applicationContext.contentResolver,
+                Settings.Global.ADB_ENABLED,
+                0,
+            ) == 1
+        }.getOrDefault(false)
+    }
+
     fun openDeveloperOptions(context: Context): Boolean {
         val candidates = listOf(
             Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
@@ -103,6 +113,7 @@ object OemCompatHelper {
             "sdkInt" to Build.VERSION.SDK_INT,
             "tetherSupported" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R),
             "batteryUnrestricted" to isBatteryUnrestricted(context),
+            "usbDebuggingEnabled" to isUsbDebuggingEnabled(context),
             "needsExtraDeveloperToggle" to (oem in setOf("xiaomi", "oppo", "vivo")),
         )
     }

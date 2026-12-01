@@ -5222,7 +5222,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get adbTcpModeDesc =>
-      'Tự giữ cổng nội bộ sau lần chạy đầu mỗi khi mở máy để tắt Wi-Fi vẫn bật/tắt phát 4G ngay';
+      'Tự giữ cổng nội bộ sau lần chạy đầu khi có Wi-Fi (cần giữ Gỡ lỗi USB bật để tắt Wi-Fi vẫn phát 4G ngay)';
 
   @override
   String adbTcpActiveBadge(Object port) {
@@ -6058,4 +6058,23 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get currentWifiSsidUnavailable =>
       'Không đọc được tên Wi-Fi hiện tại (hãy bật Wi-Fi và cấp quyền Vị trí)';
+
+  @override
+  String get adbUsbDebugOfflineWarnTitle =>
+      'Giữ Gỡ lỗi USB bật để phát 4G khi tắt Wi-Fi';
+
+  @override
+  String get adbUsbDebugOfflineWarnDesc =>
+      'Android 11+ sẽ tự đóng cổng TCP 5555 khi tắt Wi-Fi nếu Gỡ lỗi USB đang tắt. Chạm để mở Tùy chọn nhà phát triển và giữ Gỡ lỗi USB bật (không cần cắm cáp).';
+
+  @override
+  String get adbDiagUsbDebugRow => 'Gỡ lỗi USB (Giữ TCP 5555 khi tắt Wi-Fi)';
+
+  @override
+  String get adbDiagRecReadyNeedUsbDebug =>
+      'Hiện đang chạy tốt, nhưng Gỡ lỗi USB đang TẮT — khi tắt Wi-Fi, Android 11+ sẽ đóng TCP 5555. Hãy giữ Gỡ lỗi USB bật để phát 4G không cần Wi-Fi.';
+
+  @override
+  String get adbDiagRecNeedUsbDebugOffline =>
+      'Cả Wi-Fi và Gỡ lỗi USB đều đang TẮT nên Android đã dừng ADB/TCP 5555. Hãy bật Gỡ lỗi USB trong Tùy chọn nhà phát triển, rồi bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại TCP 5555.';
 }

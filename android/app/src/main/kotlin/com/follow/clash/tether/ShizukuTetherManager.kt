@@ -259,10 +259,17 @@ object ShizukuTetherManager {
         if (isRunning) return true
         if (daemonAlive && (state == "ready" || state == "active")) {
             val lower = error.lowercase()
+            val isOemSecurityHint = lower.contains("security settings") ||
+                lower.contains("cài đặt bảo mật") ||
+                lower.contains("permission monitoring") ||
+                lower.contains("giám sát quyền")
+            if (isOemSecurityHint) return false
             return error.startsWith("Shizuku state is ") ||
                 lower.contains("does not belong to 2000") ||
                 lower.contains("wireless debugging") ||
                 lower.contains("gỡ lỗi không dây") ||
+                lower.contains("usb debugging") ||
+                lower.contains("gỡ lỗi usb") ||
                 lower.contains("5555") ||
                 lower.contains("adb") ||
                 lower.contains("bind") ||
@@ -346,6 +353,7 @@ object ShizukuTetherManager {
             "adbTcpMode" to AdbPairClient.isTcpMode(context),
             "adbTcpPort" to AdbPairClient.getTcpPort(context),
             "adbTcpActivePort" to AdbPairClient.getActiveTcpPortThisBoot(context),
+            "usbDebuggingEnabled" to OemCompatHelper.isUsbDebuggingEnabled(context),
             "oem" to OemCompatHelper.detectOem(),
             "sdkInt" to Build.VERSION.SDK_INT,
             "batteryUnrestricted" to OemCompatHelper.isBatteryUnrestricted(context),
@@ -464,6 +472,7 @@ object ShizukuTetherManager {
         vpnRunning: Boolean,
         includeUsb: Boolean = isIncludeUsb(context),
     ): Map<String, Any?> {
+        AdbTetherLauncher.resetWarmCooldown()
         setIncludeUsb(context, includeUsb)
         if (!vpnRunning) {
             lastError = context.localizedString(
@@ -763,6 +772,30 @@ object ShizukuTetherManager {
         return latest
     }
 
+    internal fun resolveAdbDiagnosticRecommendation(
+        sdkInt: Int,
+        daemonAlive: Boolean,
+        tcpPortListening: Boolean,
+        usbDebuggingEnabled: Boolean,
+        adbPaired: Boolean,
+        wifiConnected: Boolean,
+        wirelessPortFound: Boolean,
+        shizukuRunning: Boolean,
+        shizukuGranted: Boolean,
+        rootAvailable: Boolean,
+    ): String = when {
+        sdkInt < Build.VERSION_CODES.R -> "need_android_11"
+        (daemonAlive || tcpPortListening) && !usbDebuggingEnabled && !rootAvailable && !shizukuGranted -> "ready_wifi_need_usb_debug"
+        daemonAlive || tcpPortListening -> "ready_offline"
+        adbPaired && wirelessPortFound -> "ready_wifi_adb"
+        shizukuRunning && shizukuGranted -> "ready_shizuku"
+        rootAvailable -> "ready_root"
+        !adbPaired -> "need_pair"
+        !wifiConnected && !usbDebuggingEnabled -> "need_usb_debug_for_offline"
+        !wifiConnected -> "need_wifi_or_tcp"
+        else -> "need_wireless_debug_toggle"
+    }
+
     fun runAdbDiagnostic(context: Context): Map<String, Any?> {
         val appCtx = context.applicationContext
         val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -779,8 +812,8 @@ object ShizukuTetherManager {
         val contractVersion = runCatching { activeHelper?.contractVersion }.getOrNull() ?: 0
         val tcpModeEnabled = AdbPairClient.isTcpMode(appCtx)
         val tcpPort = AdbPairClient.getTcpPort(appCtx)
-        val tcpPortListening = AdbPairClient.getActiveTcpPortThisBoot(appCtx) > 0 ||
-            AdbPorts.isPortListening(tcpPort, 200)
+        val tcpPortListening = AdbPorts.isPortListening(tcpPort, 200)
+        val usbDebuggingEnabled = OemCompatHelper.isUsbDebuggingEnabled(appCtx)
         val endpoint = if (wifiConnected) {
             AdbPorts.findWirelessConnectEndpoint(appCtx, timeoutMs = 1500L)
         } else {
@@ -793,16 +826,18 @@ object ShizukuTetherManager {
         }.getOrDefault(false)
         val rootAvail = RootTetherLauncher.hasSuBinary()
 
-        val recommendation = when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> "need_android_11"
-            daemonAlive || tcpPortListening -> "ready_offline"
-            adbPaired && endpoint != null -> "ready_wifi_adb"
-            shizukuRunning && shizukuGranted -> "ready_shizuku"
-            rootAvail -> "ready_root"
-            !adbPaired -> "need_pair"
-            !wifiConnected -> "need_wifi_or_tcp"
-            else -> "need_wireless_debug_toggle"
-        }
+        val recommendation = resolveAdbDiagnosticRecommendation(
+            sdkInt = Build.VERSION.SDK_INT,
+            daemonAlive = daemonAlive,
+            tcpPortListening = tcpPortListening,
+            usbDebuggingEnabled = usbDebuggingEnabled,
+            adbPaired = adbPaired,
+            wifiConnected = wifiConnected,
+            wirelessPortFound = endpoint != null,
+            shizukuRunning = shizukuRunning,
+            shizukuGranted = shizukuGranted,
+            rootAvailable = rootAvail,
+        )
 
         return mapOf(
             "sdkInt" to Build.VERSION.SDK_INT,
@@ -814,6 +849,7 @@ object ShizukuTetherManager {
             "tcpModeEnabled" to tcpModeEnabled,
             "tcpPort" to tcpPort,
             "tcpPortListening" to tcpPortListening,
+            "usbDebuggingEnabled" to usbDebuggingEnabled,
             "wirelessPort" to (endpoint?.port ?: -1),
             "wirelessHost" to endpoint?.host,
             "shizukuInstalled" to shizukuInstalled,

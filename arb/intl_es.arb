@@ -1733,5 +1733,10 @@
   "autoVpnOnUntrustedWifiDesc": "Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list",
   "addCurrentWifiSsid": "Add current Wi-Fi",
   "addedCurrentWifiSsidTip": "Added trusted Wi-Fi: {ssid}",
-  "currentWifiSsidUnavailable": "Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)"
+  "currentWifiSsidUnavailable": "Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)",
+  "adbUsbDebugOfflineWarnTitle": "Keep USB Debugging ON for offline 4G",
+  "adbUsbDebugOfflineWarnDesc": "Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).",
+  "adbDiagUsbDebugRow": "USB Debugging (Keeps TCP 5555 Offline)",
+  "adbDiagRecReadyNeedUsbDebug": "Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.",
+  "adbDiagRecNeedUsbDebugOffline": "Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555."
 }

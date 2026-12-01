@@ -1114,6 +1114,7 @@ class AdbDiagnosticResult {
     required this.shizukuRunning,
     required this.shizukuGranted,
     required this.rootAvailable,
+    this.usbDebuggingEnabled = true,
     this.recommendation = '',
   });
 
@@ -1133,6 +1134,7 @@ class AdbDiagnosticResult {
       shizukuRunning = false,
       shizukuGranted = false,
       rootAvailable = false,
+      usbDebuggingEnabled = true,
       recommendation = '';
 
   factory AdbDiagnosticResult.fromMap(Map<String, dynamic>? raw) {
@@ -1154,6 +1156,9 @@ class AdbDiagnosticResult {
       shizukuRunning: raw['shizukuRunning'] == true,
       shizukuGranted: raw['shizukuGranted'] == true,
       rootAvailable: raw['rootAvailable'] == true,
+      usbDebuggingEnabled: raw.containsKey('usbDebuggingEnabled')
+          ? raw['usbDebuggingEnabled'] == true
+          : true,
       recommendation: raw['recommendation']?.toString() ?? '',
     );
   }
@@ -1173,6 +1178,7 @@ class AdbDiagnosticResult {
   final bool shizukuRunning;
   final bool shizukuGranted;
   final bool rootAvailable;
+  final bool usbDebuggingEnabled;
   final String recommendation;
 }
 
@@ -1195,6 +1201,7 @@ class ShizukuTetherStatus {
     this.adbTcpMode = true,
     this.adbTcpPort = 5555,
     this.adbTcpActivePort = 0,
+    this.usbDebuggingEnabled = true,
     this.oem = 'standard',
     this.sdkInt = 0,
     this.batteryUnrestricted = true,
@@ -1225,6 +1232,7 @@ class ShizukuTetherStatus {
       adbTcpMode = true,
       adbTcpPort = 5555,
       adbTcpActivePort = 0,
+      usbDebuggingEnabled = true,
       oem = 'standard',
       sdkInt = 0,
       batteryUnrestricted = true,
@@ -1285,6 +1293,9 @@ class ShizukuTetherStatus {
       adbTcpMode: raw['adbTcpMode'] != false,
       adbTcpPort: (raw['adbTcpPort'] as num?)?.toInt() ?? 5555,
       adbTcpActivePort: (raw['adbTcpActivePort'] as num?)?.toInt() ?? 0,
+      usbDebuggingEnabled: raw.containsKey('usbDebuggingEnabled')
+          ? raw['usbDebuggingEnabled'] == true
+          : true,
       oem: raw['oem']?.toString() ?? 'standard',
       sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
       batteryUnrestricted: raw['batteryUnrestricted'] != false,
@@ -1318,6 +1329,7 @@ class ShizukuTetherStatus {
   final bool adbTcpMode;
   final int adbTcpPort;
   final int adbTcpActivePort;
+  final bool usbDebuggingEnabled;
   final String oem;
   final int sdkInt;
   final bool batteryUnrestricted;

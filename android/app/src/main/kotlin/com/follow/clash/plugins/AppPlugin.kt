@@ -498,6 +498,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     call.argument<Number>("port")?.toInt()?.let { port ->
                         AdbPairClient.setTcpPort(GlobalState.application, port)
                     }
+                    AdbTetherLauncher.resetWarmCooldown()
                     ShizukuTetherManager.getStatus(GlobalState.application)
                 }
             }
@@ -659,6 +660,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     }
                 }
                 if (pairResult.ok) {
+                    AdbTetherLauncher.resetWarmCooldown()
                     AdbTetherLauncher.ensureDaemonWarmAsync(GlobalState.application)
                 }
                 mapOf(

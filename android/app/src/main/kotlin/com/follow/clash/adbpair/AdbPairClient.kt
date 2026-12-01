@@ -37,7 +37,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.AEADBadTagException
@@ -228,7 +227,6 @@ object AdbPairClient {
         val discovered = AtomicReference<DiscoveredAdbService?>(null)
         val queue = ArrayDeque<NsdServiceInfo>()
         val queueLock = Any()
-        val nsdExecutor = Executors.newSingleThreadExecutor()
         val activeCallbacks = mutableListOf<Any>()
         var resolving = false
         var stopped = false
@@ -295,6 +293,7 @@ object AdbPairClient {
                         override fun onServiceLost() = Unit
 
                         override fun onServiceUpdated(updated: NsdServiceInfo) {
+                            if (stopped || latch.count == 0L) return
                             val hostAddr = AdbPorts.preferIpv4Address(updated.hostAddresses) ?: "127.0.0.1"
                             recordDiscovered(hostAddr, updated.port, updated.serviceName.orEmpty())
                         }
@@ -303,7 +302,7 @@ object AdbPairClient {
                         if (stopped) return
                         activeCallbacks.add(cb)
                     }
-                    runCatching { nsd.registerServiceInfoCallback(serviceInfo, nsdExecutor, cb) }
+                    runCatching { nsd.registerServiceInfoCallback(serviceInfo, AdbPorts.safeNsdExecutor, cb) }
                     return
                 }
                 synchronized(queueLock) { queue.add(serviceInfo) }
@@ -330,7 +329,6 @@ object AdbPairClient {
                 }
             }
             runCatching { nsd.stopServiceDiscovery(discoveryListener) }
-            nsdExecutor.shutdownNow()
             runCatching {
                 if (multicastLock?.isHeld == true) {
                     multicastLock.release()
