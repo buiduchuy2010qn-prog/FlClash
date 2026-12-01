@@ -251,6 +251,28 @@ class TetherUserService() : ITetherService.Stub() {
         }.getOrDefault(false)
     }
 
+    override fun getUpstreamStatusJson(): String {
+        synchronized(lock) {
+            val expected = testInterfaceName?.trim().orEmpty()
+            val lost = testNetworkLost
+            var observed = liveUpstreamIface.get()?.trim().orEmpty()
+            if (expected.isNotEmpty() && observed.isEmpty()) {
+                val dump = readCommandOutput(
+                    listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
+                )
+                val upstreams = parseDumpsysCurrentUpstreams(dump)
+                if (upstreams.isNotEmpty()) {
+                    observed = upstreams.first()
+                    liveUpstreamIface.set(observed)
+                }
+            }
+            val state = classifyUpstreamState(expected, observed, lost)
+            return "{\"expected\":\"${escapeJson(expected)}\"," +
+                "\"observed\":\"${escapeJson(observed)}\"," +
+                "\"state\":\"${escapeJson(state)}\"}"
+        }
+    }
+
     override fun getLastError(): String {
         synchronized(lock) {
             return lastErrorMessage
@@ -302,16 +324,14 @@ class TetherUserService() : ITetherService.Stub() {
             ip6NeighOutput = ip6Neigh,
             includeWlan0 = includeWlan0,
         )
-        var merged = mergeConnectedClients(cbList + neighborList, apList + semList + iwList + ipv6NeighborList)
-        if (merged.isEmpty()) {
-            val tetheringDump = readCommandOutput(
-                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep -i 'client:' | head -n 40"),
-            )
-            val dumpClients = parseDumpsysTetheringClients(tetheringDump)
-            if (dumpClients.isNotEmpty()) {
-                merged = mergeConnectedClients(dumpClients, emptyList())
-            }
-        }
+        val tetheringDump = readCommandOutput(
+            listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep -i 'client:' | head -n 40"),
+        )
+        val dumpClients = parseDumpsysTetheringClients(tetheringDump)
+        val merged = mergeConnectedClients(
+            cbList + neighborList + dumpClients,
+            apList + semList + iwList + ipv6NeighborList,
+        )
         val enriched = enrichClientsWithMetaCache(merged, knownClientMetaByMac)
         return encodeClientsJson(enriched)
     }
@@ -677,11 +697,13 @@ class TetherUserService() : ITetherService.Stub() {
             commands.add("device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1")
             commands.add("device_config put activity_manager max_phantom_processes 2147483647 >/dev/null 2>&1")
         }
+        commands.add("cmd appops set com.android.shell WAKE_LOCK allow >/dev/null 2>&1")
         val pkg = appPackageName?.trim().orEmpty()
         if (pkg.isNotEmpty() && SAFE_PACKAGE_REGEX.matches(pkg)) {
             commands.add("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1")
             commands.add("cmd appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1")
             commands.add("cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1")
+            commands.add("cmd appops set $pkg START_FOREGROUND allow >/dev/null 2>&1")
             commands.add("cmd appops set $pkg WAKE_LOCK allow >/dev/null 2>&1")
             commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
         }
@@ -724,7 +746,9 @@ class TetherUserService() : ITetherService.Stub() {
         return lower.startsWith("rndis") ||
             lower.startsWith("ncm") ||
             lower.startsWith("usb") ||
-            lower == "eth1"
+            lower == "eth1" ||
+            lower == "eth2" ||
+            lower.startsWith("enx")
     }
 
     private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean {
@@ -1520,6 +1544,52 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     private fun startWifiHotspotFallback(context: Context): String? {
+        val semOk = runCatching {
+            val semWifi = context.getSystemService("sem_wifi") ?: return@runCatching false
+            val semSet = semWifi.javaClass.methods.firstOrNull {
+                it.name == "semSetWifiApEnabled" &&
+                    it.parameterTypes.size == 2 &&
+                    it.parameterTypes[1] == Boolean::class.javaPrimitiveType
+            } ?: return@runCatching false
+            semSet.isAccessible = true
+            if ((semSet.invoke(semWifi, null, true) as? Boolean) != true) return@runCatching false
+            val deadline = System.currentTimeMillis() + 2500L
+            while (System.currentTimeMillis() < deadline && !isWifiHotspotActiveInternal(context, null)) {
+                runCatching { Thread.sleep(150L) }
+            }
+            isWifiHotspotActiveInternal(context, null)
+        }.getOrDefault(false)
+        if (semOk) return null
+
+        val legacyCmOk = runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) ?: return@runCatching false
+            val cbClass = Class.forName("android.net.ConnectivityManager\$OnStartTetheringCallback")
+            val startMethod = cm.javaClass.methods.firstOrNull {
+                it.name == "startTethering" &&
+                    it.parameterTypes.size >= 3 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                    it.parameterTypes[1] == Boolean::class.javaPrimitiveType &&
+                    cbClass.isAssignableFrom(it.parameterTypes[2])
+            } ?: return@runCatching false
+            val cb = if (cbClass.isInterface) {
+                Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { _, _, _ -> null }
+            } else {
+                null
+            }
+            startMethod.isAccessible = true
+            if (startMethod.parameterTypes.size == 3) {
+                startMethod.invoke(cm, TETHERING_WIFI, false, cb)
+            } else {
+                startMethod.invoke(cm, TETHERING_WIFI, false, cb, Handler(Looper.getMainLooper()))
+            }
+            val deadline = System.currentTimeMillis() + 2500L
+            while (System.currentTimeMillis() < deadline && !isWifiHotspotActiveInternal(context, null)) {
+                runCatching { Thread.sleep(150L) }
+            }
+            isWifiHotspotActiveInternal(context, null)
+        }.getOrDefault(false)
+        if (legacyCmOk) return null
+
         val wifiErr = try {
             val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
                 ?: return startWifiHotspotViaCmd("wifi service unavailable")
@@ -1830,7 +1900,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 11
+        const val CONTRACT_VERSION = 12
         const val SHELL_PACKAGE = "com.android.shell"
         private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }
@@ -1944,8 +2014,16 @@ class TetherUserService() : ITetherService.Stub() {
             val lower = name.trim().lowercase(Locale.ROOT)
             if (lower.isEmpty() || lower == "lo") return false
             if (lower.startsWith("rmnet") ||
+                lower.startsWith("v4-rmnet") ||
                 lower.startsWith("ccmni") ||
+                lower.startsWith("v4-ccmni") ||
+                lower.startsWith("seth_lte") ||
+                lower.startsWith("v4-seth") ||
+                lower.startsWith("pdp") ||
+                lower.startsWith("hisi") ||
+                lower.startsWith("clat") ||
                 lower.startsWith("wwan") ||
+                lower.startsWith("dummy") ||
                 lower.startsWith("tun") ||
                 lower.startsWith("testtun") ||
                 lower.startsWith("tethertun")
@@ -1960,16 +2038,35 @@ class TetherUserService() : ITetherService.Stub() {
                 lower.startsWith("wifi-ap") ||
                 lower.startsWith("wifi_ap") ||
                 lower.startsWith("wlan_ap") ||
+                lower.startsWith("wlan0_ap") ||
                 lower.startsWith("tether") ||
                 lower.startsWith("sap") ||
                 lower.startsWith("uap") ||
+                lower.startsWith("wl0.") ||
                 lower.startsWith("rndis") ||
                 lower.startsWith("ncm") ||
                 lower.startsWith("usb") ||
                 lower == "eth1" ||
+                lower == "eth2" ||
+                lower.startsWith("enx") ||
                 lower == "wlan1" ||
                 lower == "wlan2" ||
+                lower == "wlan3" ||
                 (lower.startsWith("ap") && lower.length > 2 && lower[2].isDigit())
+        }
+
+        internal fun classifyUpstreamState(
+            expectedIface: String?,
+            observedIface: String?,
+            testNetworkLost: Boolean,
+        ): String {
+            val expected = expectedIface?.trim().orEmpty()
+            if (expected.isEmpty()) return "off"
+            if (testNetworkLost) return "healing"
+            val observed = observedIface?.trim().orEmpty()
+            if (observed.isEmpty()) return "pending"
+            if (isUpstreamLeaked(expected, observed)) return "leaked"
+            return "vpn_locked"
         }
 
         internal fun isPrivateHotspotIpv4(host: String): Boolean {
@@ -2325,7 +2422,9 @@ class TetherUserService() : ITetherService.Stub() {
                 lower.startsWith("rndis") ||
                 lower.startsWith("ncm") ||
                 lower.startsWith("usb") ||
-                lower == "eth1"
+                lower == "eth1" ||
+                lower == "eth2" ||
+                lower.startsWith("enx")
             ) {
                 return false
             }

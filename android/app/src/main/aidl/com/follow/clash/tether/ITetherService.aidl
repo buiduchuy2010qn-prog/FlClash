@@ -21,4 +21,5 @@ interface ITetherService {
     boolean isClientBlockingSupported();
     String getSoftApConfigJson();
     boolean updateSoftApConfig(String ssid, String passphrase, boolean hidden);
+    String getUpstreamStatusJson();
 }

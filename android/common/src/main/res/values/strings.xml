@@ -90,6 +90,7 @@
     <string name="tether_autostop_idle_body">Hotspot stopped automatically after %1$d minutes with no connected devices.</string>
     <string name="tether_err_xiaomi_security">On Xiaomi/HyperOS, enable "USB debugging (Security settings)" in Developer Options and try again.</string>
     <string name="tether_err_oppo_vivo_perm">On OPPO/Realme/Vivo, enable "Disable permission monitoring" at the bottom of Developer Options and try again.</string>
+    <string name="tether_err_huawei_adb">On Huawei/Honor, enable "Allow ADB debugging in charge-only mode" in Developer Options and try again.</string>
     <string name="hotspot_action_start">Hotspot</string>
     <string name="hotspot_action_stop">Stop Hotspot</string>
     <string name="hotspot_status_prefix">Hotspot: %1$d</string>

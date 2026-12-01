@@ -1,8 +1,10 @@
 package com.follow.clash
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -17,6 +19,9 @@ object OemCompatHelper {
         miuiVer: String? = null,
         oppoVer: String? = null,
         vivoVer: String? = null,
+        emuiVer: String? = null,
+        magicVer: String? = null,
+        transsionVer: String? = null,
     ): String {
         val m = manufacturer.orEmpty().trim().lowercase(Locale.ROOT)
         val b = brand.orEmpty().trim().lowercase(Locale.ROOT)
@@ -45,19 +50,42 @@ object OemCompatHelper {
         if (combined.contains("samsung")) {
             return "samsung"
         }
-        if (combined.contains("huawei") || combined.contains("honor")) {
+        if (!emuiVer.isNullOrBlank() ||
+            !magicVer.isNullOrBlank() ||
+            combined.contains("huawei") ||
+            combined.contains("honor")
+        ) {
             return "huawei"
+        }
+        if (!transsionVer.isNullOrBlank() ||
+            combined.contains("tecno") ||
+            combined.contains("infinix") ||
+            combined.contains("itel") ||
+            combined.contains("transsion")
+        ) {
+            return "transsion"
+        }
+        if (combined.contains("asus") || combined.contains("rog")) {
+            return "asus"
+        }
+        if (combined.contains("motorola") || combined.contains("lenovo")) {
+            return "motorola"
         }
         return "standard"
     }
 
     fun detectOem(): String {
+        val transsionVer = readSystemProperty("ro.os_product.version")
+            .ifBlank { readSystemProperty("ro.tranos.version") }
         return classifyOem(
             manufacturer = Build.MANUFACTURER,
             brand = Build.BRAND,
             miuiVer = readSystemProperty("ro.miui.ui.version.name"),
             oppoVer = readSystemProperty("ro.build.version.opporom"),
             vivoVer = readSystemProperty("ro.vivo.os.version"),
+            emuiVer = readSystemProperty("ro.build.version.emui"),
+            magicVer = readSystemProperty("ro.build.version.magic"),
+            transsionVer = transsionVer,
         )
     }
 
@@ -93,6 +121,141 @@ object OemCompatHelper {
             Intent("com.android.settings.APPLICATION_DEVELOPMENT_SETTINGS"),
             Intent(Settings.ACTION_SETTINGS),
         )
+        return launchFirstAvailable(context, candidates)
+    }
+
+    @SuppressLint("BatteryLife")
+    fun openOemBackgroundSettings(context: Context): Boolean {
+        val app = context.applicationContext
+        val pkg = app.packageName
+        val label = runCatching {
+            app.applicationInfo.loadLabel(app.packageManager).toString()
+        }.getOrDefault(pkg)
+        val pkgUri = Uri.fromParts("package", pkg, null)
+        val oem = detectOem()
+        val candidates = mutableListOf<Intent>()
+        when (oem) {
+            "xiaomi" -> {
+                candidates.add(
+                    Intent()
+                        .setComponent(
+                            ComponentName(
+                                "com.miui.powerkeeper",
+                                "com.miui.powerkeeper.ui.HiddenAppsConfigActivity",
+                            ),
+                        )
+                        .putExtra("package_name", pkg)
+                        .putExtra("package_label", label),
+                )
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                        ),
+                    ),
+                )
+            }
+            "oppo" -> {
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.coloros.safecenter",
+                            "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                        ),
+                    ),
+                )
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.oplus.battery",
+                            "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity",
+                        ),
+                    ),
+                )
+            }
+            "vivo" -> {
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.iqoo.powersaving",
+                            "com.iqoo.powersaving.PowerSavingManagerActivity",
+                        ),
+                    ),
+                )
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.vivo.permissionmanager",
+                            "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                        ),
+                    ),
+                )
+            }
+            "samsung" -> {
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.samsung.android.lool",
+                            "com.samsung.android.sm.battery.ui.BatteryActivity",
+                        ),
+                    ),
+                )
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.samsung.android.sm",
+                            "com.samsung.android.sm.battery.ui.BatteryActivity",
+                        ),
+                    ),
+                )
+            }
+            "huawei" -> {
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.huawei.systemmanager",
+                            "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                        ),
+                    ),
+                )
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.huawei.systemmanager",
+                            "com.huawei.systemmanager.optimize.process.ProtectActivity",
+                        ),
+                    ),
+                )
+            }
+            "transsion" -> {
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.transsion.phonemaster",
+                            "com.cyin.himgr.autostart.AutoStartActivity",
+                        ),
+                    ),
+                )
+            }
+            "asus" -> {
+                candidates.add(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.asus.mobilemanager",
+                            "com.asus.mobilemanager.powersaver.PowerSaverSettings",
+                        ),
+                    ),
+                )
+            }
+        }
+        candidates.add(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri))
+        candidates.add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        candidates.add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
+        return launchFirstAvailable(app, candidates)
+    }
+
+    private fun launchFirstAvailable(context: Context, candidates: List<Intent>): Boolean {
         for (intent in candidates) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val launched = runCatching {
@@ -114,7 +277,7 @@ object OemCompatHelper {
             "tetherSupported" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R),
             "batteryUnrestricted" to isBatteryUnrestricted(context),
             "usbDebuggingEnabled" to isUsbDebuggingEnabled(context),
-            "needsExtraDeveloperToggle" to (oem in setOf("xiaomi", "oppo", "vivo")),
+            "needsExtraDeveloperToggle" to (oem in setOf("xiaomi", "oppo", "vivo", "huawei")),
         )
     }
 

@@ -60,7 +60,7 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(11, TetherUserService.CONTRACT_VERSION)
+        assertEquals(12, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
@@ -771,5 +771,99 @@ class TetherUserServiceTest {
         assertFalse(TetherUserService.isUpstreamLeaked("testtun16", null))
         assertFalse(TetherUserService.isUpstreamLeaked("testtun16", ""))
         assertFalse(TetherUserService.isUpstreamLeaked(null, "rmnet_data0"))
+    }
+
+    @Test
+    fun classifyUpstreamStateHandlesAllLifecycleStates() {
+        assertEquals("off", TetherUserService.classifyUpstreamState(null, "testtun16", false))
+        assertEquals("off", TetherUserService.classifyUpstreamState("", "", false))
+        assertEquals("healing", TetherUserService.classifyUpstreamState("testtun16", "testtun16", true))
+        assertEquals("pending", TetherUserService.classifyUpstreamState("testtun16", "", false))
+        assertEquals("leaked", TetherUserService.classifyUpstreamState("testtun16", "rmnet_data0", false))
+        assertEquals("vpn_locked", TetherUserService.classifyUpstreamState("testtun16", "testtun16", false))
+    }
+
+    @Test
+    fun isDownstreamHotspotInterfaceNameCoversAllOemAndRejectsCellularChipsets() {
+        for (iface in listOf(
+            "swlan0",
+            "softap0",
+            "ap_br_wlan2",
+            "ap0",
+            "ap1",
+            "wlan_ap0",
+            "wlan0_ap",
+            "wl0.1",
+            "uap0",
+            "sap0",
+            "rndis0",
+            "ncm0",
+            "eth2",
+            "enx001122334455",
+            "wlan3",
+        )) {
+            assertTrue("Expected $iface to be downstream hotspot", TetherUserService.isDownstreamHotspotInterfaceName(iface))
+        }
+        for (upstream in listOf(
+            "rmnet_data0",
+            "v4-rmnet_data0",
+            "ccmni0",
+            "v4-ccmni1",
+            "seth_lte0",
+            "v4-seth_lte0",
+            "pdp0",
+            "hisi0",
+            "clat4",
+            "dummy0",
+            "tun0",
+            "testtun16",
+            "wlan0",
+        )) {
+            assertFalse("Expected $upstream to be excluded", TetherUserService.isDownstreamHotspotInterfaceName(upstream))
+        }
+    }
+
+    @Test
+    fun classifyOemIdentifiesAllMajorAndroidBrands() {
+        assertEquals("xiaomi", com.follow.clash.OemCompatHelper.classifyOem("Xiaomi", "Redmi"))
+        assertEquals("xiaomi", com.follow.clash.OemCompatHelper.classifyOem("POCO", "poco", miuiVer = "V816"))
+        assertEquals("oppo", com.follow.clash.OemCompatHelper.classifyOem("OnePlus", "OnePlus"))
+        assertEquals("oppo", com.follow.clash.OemCompatHelper.classifyOem("realme", "realme"))
+        assertEquals("vivo", com.follow.clash.OemCompatHelper.classifyOem("vivo", "iQOO"))
+        assertEquals("samsung", com.follow.clash.OemCompatHelper.classifyOem("samsung", "samsung"))
+        assertEquals("huawei", com.follow.clash.OemCompatHelper.classifyOem("HUAWEI", "HONOR"))
+        assertEquals("huawei", com.follow.clash.OemCompatHelper.classifyOem("Other", "Other", magicVer = "8.0"))
+        assertEquals("transsion", com.follow.clash.OemCompatHelper.classifyOem("TECNO", "TECNO"))
+        assertEquals("transsion", com.follow.clash.OemCompatHelper.classifyOem("INFINIX", "Infinix"))
+        assertEquals("transsion", com.follow.clash.OemCompatHelper.classifyOem("itel", "itel"))
+        assertEquals("asus", com.follow.clash.OemCompatHelper.classifyOem("asus", "ROG"))
+        assertEquals("motorola", com.follow.clash.OemCompatHelper.classifyOem("motorola", "motorola"))
+        assertEquals("standard", com.follow.clash.OemCompatHelper.classifyOem("Google", "Pixel 9"))
+    }
+
+    @Test
+    fun parseUpstreamStatusJsonExtractsStateAndObservedOrExpectedInterface() {
+        assertEquals(
+            "vpn_locked" to "testtun16",
+            ShizukuTetherManager.parseUpstreamStatusJson(
+                """{"expected":"testtun16","observed":"testtun16","state":"vpn_locked"}""",
+            ),
+        )
+        assertEquals(
+            "pending" to "testtun16",
+            ShizukuTetherManager.parseUpstreamStatusJson(
+                """{"expected":"testtun16","observed":"","state":"pending"}""",
+            ),
+        )
+        assertEquals(
+            "leaked" to "rmnet_data0",
+            ShizukuTetherManager.parseUpstreamStatusJson(
+                """{"expected":"testtun16","observed":"rmnet_data0","state":"leaked"}""",
+            ),
+        )
+        assertEquals(
+            "pending" to "",
+            ShizukuTetherManager.parseUpstreamStatusJson(null),
+        )
     }
 }

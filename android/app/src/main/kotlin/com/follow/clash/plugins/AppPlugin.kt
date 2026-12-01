@@ -679,6 +679,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(OemCompatHelper.openDeveloperOptions(GlobalState.application))
             }
 
+            "openOemBackgroundSettings" -> {
+                result.success(OemCompatHelper.openOemBackgroundSettings(GlobalState.application))
+            }
+
             "getOemCompatStatus" -> {
                 result.success(OemCompatHelper.getDeviceCompatStatus(GlobalState.application))
             }

@@ -409,11 +409,25 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         : (l.adbNotPairedStatus, colors.warning);
 
     final isLegacyAndroid = _status.sdkInt > 0 && _status.sdkInt < 30;
-    final needsOemGuide =
+    final needsOemDevGuide =
         !_status.rootAvailable &&
         (_status.oem == 'xiaomi' ||
             _status.oem == 'oppo' ||
-            _status.oem == 'vivo');
+            _status.oem == 'vivo' ||
+            _status.oem == 'huawei');
+    final needsOemBgGuide =
+        (_status.oem == 'samsung' || _status.oem == 'transsion') &&
+        !_status.batteryUnrestricted;
+    final showBrandGuide = needsOemDevGuide || needsOemBgGuide;
+    final showBgSettings =
+        !_status.batteryUnrestricted ||
+        (_status.oem == 'xiaomi' ||
+            _status.oem == 'oppo' ||
+            _status.oem == 'vivo' ||
+            _status.oem == 'samsung' ||
+            _status.oem == 'huawei' ||
+            _status.oem == 'transsion' ||
+            _status.oem == 'asus');
 
     final effectiveHotspotActive = _pendingActive ?? _status.active;
     final baseSessionSeconds =
@@ -580,6 +594,30 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         ? null
                         : (value) => unawaited(_toggleHotspot(value)),
                   ),
+                  if (_status.active && !_toggling)
+                    DetailRow(
+                      title: l.tetherUpstreamRouteLabel,
+                      value: Text(
+                        switch (_status.upstreamStatus) {
+                          'vpn_locked' => l.tetherUpstreamVpnLocked(
+                            _status.upstreamIface.isNotEmpty
+                                ? _status.upstreamIface
+                                : 'VPN',
+                          ),
+                          'healing' || 'leaked' => l.tetherUpstreamHealing,
+                          _ => l.tetherUpstreamVerifying,
+                        },
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: true)
+                            .copyWith(
+                              color: switch (_status.upstreamStatus) {
+                                'vpn_locked' => colors.success,
+                                'healing' || 'leaked' => colors.warning,
+                                _ => colors.primary,
+                              },
+                            ),
+                      ),
+                    ),
                   if (!_toggling &&
                       !_status.active &&
                       _status.wifiHotspotActive)
@@ -980,29 +1018,35 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     ],
                   ],
                 ),
-              if (needsOemGuide || !_status.batteryUnrestricted) ...[
+              if (showBrandGuide ||
+                  !_status.batteryUnrestricted ||
+                  showBgSettings) ...[
                 const SizedBox(height: infoSectionSpacing),
                 generateSection(
                   title: l.oemCompatSectionTitle,
                   items: [
-                    if (needsOemGuide)
+                    if (showBrandGuide)
                       ListItem(
                         leading: GlyphIcon(
                           AppGlyphs.info,
                           color: colors.warning,
                         ),
-                        title: Text(
-                          _status.oem == 'xiaomi'
-                              ? l.oemXiaomiGuideTitle
-                              : l.oemOppoVivoGuideTitle,
-                        ),
-                        subtitle: Text(
-                          _status.oem == 'xiaomi'
-                              ? l.oemXiaomiGuideDesc
-                              : l.oemOppoVivoGuideDesc,
-                        ),
+                        title: Text(switch (_status.oem) {
+                          'xiaomi' => l.oemXiaomiGuideTitle,
+                          'huawei' => l.oemHuaweiGuideTitle,
+                          'samsung' => l.oemSamsungGuideTitle,
+                          'transsion' => l.oemTranssionGuideTitle,
+                          _ => l.oemOppoVivoGuideTitle,
+                        }),
+                        subtitle: Text(switch (_status.oem) {
+                          'xiaomi' => l.oemXiaomiGuideDesc,
+                          'huawei' => l.oemHuaweiGuideDesc,
+                          'samsung' => l.oemSamsungGuideDesc,
+                          'transsion' => l.oemTranssionGuideDesc,
+                          _ => l.oemOppoVivoGuideDesc,
+                        }),
                       ),
-                    if (needsOemGuide)
+                    if (needsOemDevGuide)
                       ListItem(
                         leading: const GlyphIcon(AppGlyphs.settings),
                         title: Text(l.oemOpenDeveloperOptions),
@@ -1020,6 +1064,16 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         trailing: const GlyphIcon(AppGlyphs.chevronForward),
                         onTap: () => unawaited(() async {
                           await batteryOptimization?.requestIgnore();
+                          await _refreshStatus();
+                        }()),
+                      ),
+                    if (showBgSettings)
+                      ListItem(
+                        leading: const GlyphIcon(AppGlyphs.settings),
+                        title: Text(l.oemOpenBackgroundSettings),
+                        trailing: const GlyphIcon(AppGlyphs.openExternal),
+                        onTap: () => unawaited(() async {
+                          await app?.openOemBackgroundSettings();
                           await _refreshStatus();
                         }()),
                       ),

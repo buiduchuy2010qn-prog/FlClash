@@ -1,4 +1,4 @@
-- Tự động khôi phục tiến trình phát Wi-Fi VPN khi hệ thống ngắt nền, tránh rớt về 0 thiết bị và chống rò 4G gốc
-- Sửa thứ tự ưu tiên TestNetwork và kiểm tra upstream tự động để luôn định tuyến điểm phát qua VPN thay vì 4G gốc
-- Tự phát hiện khi TestNetwork mất kết nối hoặc bị chuyển hướng về 4G để nối lại kịp thời
-- Mở rộng nhận diện thiết bị kết nối trên Samsung One UI, dumpsys tethering và hàng xóm IPv6
+- Mở rộng tương thích phát Wi-Fi VPN cho mọi hãng máy Android (Samsung, Xiaomi/Redmi/POCO, OPPO/Realme/OnePlus, Vivo/iQOO, Huawei/Honor, Tecno/Infinix/itel, ASUS, Motorola, Pixel)
+- Hiển thị trạng thái khóa đường truyền VPN trực tiếp ngay dưới nút phát để yên tâm chống rò 4G gốc
+- Bổ sung nút mở nhanh cài đặt chạy nền theo từng hãng máy và tối ưu nhận diện đa thiết bị kết nối
+- Nâng cấp quy trình build GitHub Actions nhanh hơn và ổn định hơn

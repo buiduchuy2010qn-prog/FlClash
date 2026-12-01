@@ -2026,5 +2026,16 @@
   "tetherHotspotStarting": "Đang bật phát Wi-Fi VPN...",
   "tetherHotspotStopping": "Đang tắt phát Wi-Fi VPN...",
   "tetherSystemHotspotOnWarnTitle": "Điểm phát hệ thống đang BẬT (chưa đi qua VPN)",
-  "tetherSystemHotspotOnWarnDesc": "Chạm để chuyển điểm phát hiện tại sang luồng VPN & đếm thiết bị trực tiếp."
+  "tetherSystemHotspotOnWarnDesc": "Chạm để chuyển điểm phát hiện tại sang luồng VPN & đếm thiết bị trực tiếp.",
+  "tetherUpstreamRouteLabel": "Chống rò IP 4G gốc",
+  "tetherUpstreamVpnLocked": "Đang khóa qua VPN ({iface})",
+  "tetherUpstreamHealing": "Đang tự khôi phục cầu VPN...",
+  "tetherUpstreamVerifying": "Đang xác minh luồng VPN...",
+  "oemHuaweiGuideTitle": "Lưu ý riêng cho Huawei / Honor (EMUI & MagicOS)",
+  "oemHuaweiGuideDesc": "Bật thêm \"Cho phép gỡ lỗi ADB ở chế độ chỉ sạc\" trong Tùy chọn nhà phát triển và tắt tự quản lý pin cho FlClash.",
+  "oemSamsungGuideTitle": "Lưu ý riêng cho Samsung Galaxy (One UI)",
+  "oemSamsungGuideDesc": "Đặt pin FlClash sang \"Không hạn chế\" và thêm vào mục \"Ứng dụng không bao giờ nghỉ\" để phát Wi-Fi xuyên đêm không bị ngắt.",
+  "oemTranssionGuideTitle": "Lưu ý riêng cho Tecno / Infinix / itel (HiOS & XOS)",
+  "oemTranssionGuideDesc": "Bật Tự khởi chạy trong Phone Master và giữ chế độ chạy nền để hệ thống không đóng dịch vụ phát Wi-Fi.",
+  "oemOpenBackgroundSettings": "Mở cài đặt chạy nền / pin của hãng"
 }

@@ -9,12 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
+import com.follow.clash.OemCompatHelper
 import com.follow.clash.common.Components
 import com.follow.clash.common.PendingCallback
 import com.follow.clash.common.registerReceiverCompat
@@ -222,7 +222,8 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     }
 
     private companion object {
-        val isXiaomi = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true)
+        val isXiaomi: Boolean
+            get() = OemCompatHelper.detectOem() == "xiaomi"
 
         // Every plugin on the activity sees every result; AppPlugin holds 1001-1004.
         const val REQUEST_CODE = 1005

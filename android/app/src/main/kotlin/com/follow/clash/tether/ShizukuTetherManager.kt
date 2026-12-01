@@ -317,6 +317,14 @@ object ShizukuTetherManager {
                     "On OPPO/Realme/Vivo, enable \"Disable permission monitoring\" at the bottom of Developer Options and try again.",
                 )
             }
+            (lower.contains("securityexception") ||
+                lower.contains("permission denied") ||
+                lower.contains("neither user 2000")) && oem == "huawei" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_huawei_adb,
+                    "On Huawei/Honor, enable \"Allow ADB debugging in charge-only mode\" in Developer Options and try again.",
+                )
+            }
             lower.contains("does not belong to 2000") ||
                 lower.contains("unable to acquire android context") ||
                 lower.contains("shell process") ||
@@ -406,6 +414,16 @@ object ShizukuTetherManager {
         val blockingSupported = runCatching {
             activeHelper?.isClientBlockingSupported
         }.getOrNull() ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || rootAvail)
+        val upstreamJson = if (isRunning && activeHelper != null) {
+            runCatching { activeHelper.upstreamStatusJson }.getOrNull()
+        } else {
+            null
+        }
+        val (upstreamStatus, upstreamIface) = when {
+            !isRunning -> "off" to ""
+            activeHelper == null -> "healing" to ""
+            else -> parseUpstreamStatusJson(upstreamJson)
+        }
         LiveTelemetry.updateHotspot(isRunning, rawClients.size)
         val shizukuVersion = if (privilegeMode == "shizuku") {
             runCatching { Shizuku.getVersion() }.getOrNull()
@@ -452,6 +470,8 @@ object ShizukuTetherManager {
             "oem" to OemCompatHelper.detectOem(),
             "sdkInt" to Build.VERSION.SDK_INT,
             "batteryUnrestricted" to OemCompatHelper.isBatteryUnrestricted(context),
+            "upstreamStatus" to upstreamStatus,
+            "upstreamIface" to upstreamIface,
             "sessionStartedAtMs" to resolvedStartedAtMs,
             "serverNowMs" to System.currentTimeMillis(),
         )
@@ -1693,6 +1713,17 @@ object ShizukuTetherManager {
                 info.versionCode
             }
         }.getOrDefault(1)
+    }
+
+    internal fun parseUpstreamStatusJson(raw: String?): Pair<String, String> {
+        if (raw.isNullOrBlank()) return "pending" to ""
+        return runCatching {
+            val obj = JSONObject(raw)
+            val state = obj.optString("state", "").trim().ifEmpty { "pending" }
+            val iface = obj.optString("observed", "").trim()
+                .ifEmpty { obj.optString("expected", "").trim() }
+            state to iface
+        }.getOrDefault("pending" to "")
     }
 
     internal fun buildTetherTunOptions(allowQuic: Boolean): String =

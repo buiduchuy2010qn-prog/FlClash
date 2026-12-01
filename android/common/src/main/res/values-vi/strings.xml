@@ -89,6 +89,7 @@
     <string name="tether_autostop_idle_body">Không có thiết bị nào kết nối suốt %1$d phút nên đã tự tắt phát Wi-Fi.</string>
     <string name="tether_err_xiaomi_security">Máy Xiaomi/HyperOS cần bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" trong Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="tether_err_oppo_vivo_perm">Máy OPPO/Realme/Vivo cần bật "Tắt giám sát quyền" ở cuối Tùy chọn nhà phát triển rồi thử lại.</string>
+    <string name="tether_err_huawei_adb">Máy Huawei/Honor cần bật "Cho phép gỡ lỗi ADB ở chế độ chỉ sạc" trong Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="hotspot_action_start">Phát Wi-Fi</string>
     <string name="hotspot_action_stop">Tắt phát</string>
     <string name="hotspot_status_prefix">Phát: %1$d máy</string>

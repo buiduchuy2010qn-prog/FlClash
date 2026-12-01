@@ -832,6 +832,18 @@ class App extends AppIconSource {
     }
   }
 
+  Future<bool> openOemBackgroundSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'openOemBackgroundSettings',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<OemCompatStatus> getOemCompatStatus() async {
     if (!Platform.isAndroid) return const OemCompatStatus.standard();
     try {
@@ -1205,6 +1217,8 @@ class ShizukuTetherStatus {
     this.oem = 'standard',
     this.sdkInt = 0,
     this.batteryUnrestricted = true,
+    this.upstreamStatus = 'off',
+    this.upstreamIface = '',
     this.sessionStartedAtMs = 0,
     this.serverNowMs = 0,
     this.shizukuVersion,
@@ -1238,6 +1252,8 @@ class ShizukuTetherStatus {
       oem = 'standard',
       sdkInt = 0,
       batteryUnrestricted = true,
+      upstreamStatus = 'off',
+      upstreamIface = '',
       sessionStartedAtMs = 0,
       serverNowMs = 0,
       shizukuVersion = null,
@@ -1303,6 +1319,8 @@ class ShizukuTetherStatus {
       oem: raw['oem']?.toString() ?? 'standard',
       sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
       batteryUnrestricted: raw['batteryUnrestricted'] != false,
+      upstreamStatus: raw['upstreamStatus']?.toString() ?? 'off',
+      upstreamIface: raw['upstreamIface']?.toString() ?? '',
       sessionStartedAtMs: (raw['sessionStartedAtMs'] as num?)?.toInt() ?? 0,
       serverNowMs: (raw['serverNowMs'] as num?)?.toInt() ?? 0,
       shizukuVersion: (raw['shizukuVersion'] as num?)?.toInt(),
@@ -1339,6 +1357,8 @@ class ShizukuTetherStatus {
   final String oem;
   final int sdkInt;
   final bool batteryUnrestricted;
+  final String upstreamStatus;
+  final String upstreamIface;
   final int sessionStartedAtMs;
   final int serverNowMs;
   final int? shizukuVersion;
