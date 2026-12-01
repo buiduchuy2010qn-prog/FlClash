@@ -1794,5 +1794,20 @@
   "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
   "carrierPlanHttp80Open": "HTTP 80 열림 (KLVTLT / WebSocket)",
   "carrierDoctorDataHttp80Only": "기본 데이터는 0이지만 HTTP 80 (KLVTLT) 포트가 열려 있습니다 — WebSocket 80 / KLVTLT 노드를 선택하세요",
-  "carrierDoctorPortsHttp80Klvtlt": "HTTP 80 (KLVTLT) 포트는 열려 있고 TLS 443은 차단됨 — WebSocket 80번 포트를 권장합니다"
+  "carrierDoctorPortsHttp80Klvtlt": "HTTP 80 (KLVTLT) 포트는 열려 있고 TLS 443은 차단됨 — WebSocket 80번 포트를 권장합니다",
+  "bankPrivacyHeroHotspotSafeTitle": "개발자 숨김 · 핫스팟 유지됨",
+  "bankPrivacyHeroHotspotSafeDesc": "USB 디버깅은 유지한 채 개발자 옵션과 무선 디버깅만 숨겨 VPN 핫스팟이 끊기지 않습니다.",
+  "bankPrivacyMasterToggleDescKeepHotspot": "개발자 옵션 및 무선 ADB 숨김 · VPN 핫스팟 유지",
+  "bankPrivacyModeKeepHotspotTitle": "라이트 스텔스 · VPN 핫스팟 유지",
+  "bankPrivacyModeKeepHotspotDesc": "USB 디버깅은 켜두고 개발자 옵션/무선 ADB만 숨겨 4G/5G 공유 중에도 꺼지지 않습니다.",
+  "bankPrivacyModeFullTitle": "전체 스텔스 · 엄격한 금융 앱",
+  "bankPrivacyModeFullDesc": "USB 디버깅까지 모두 숨깁니다. 복원 전까지 VPN 핫스팟은 일시 중단됩니다.",
+  "bankPrivacyOfflineFullWarnTitle": "현재 Wi-Fi 없는 4G/5G 상태",
+  "bankPrivacyOfflineFullWarnDesc": "전체 스텔스는 Android 11+에서 TCP 5555를 중지합니다. 4G 공유를 유지하려면 라이트 스텔스를 선택하세요.",
+  "bankPrivacyBypassBankActiveDesc": "금융 및 지갑 앱 {count}개 VPN 우회 적용됨",
+  "bankPrivacyBypassBankRemovedTip": "금융 앱 {count}개의 VPN 우회를 해제했습니다",
+  "bankPrivacyBypassBankZeroDongNote": "제로 데이터 SIM에서는 끄고 현지 VPN 서버를 사용하세요.",
+  "carrierPlanFptPlay": "FPT Play",
+  "carrierPlanSpotify": "Spotify",
+  "carrierPlanNetflix": "Netflix"
 }

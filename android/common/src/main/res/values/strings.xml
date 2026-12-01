@@ -100,9 +100,11 @@
     <string name="hotspot_tile_subtitle_ready">Ready</string>
     <string name="bank_mode_tile_label">Hide Dev Mode</string>
     <string name="bank_mode_tile_safe">Hidden · Bank safe</string>
+    <string name="bank_mode_tile_keep_hotspot">Hidden · Hotspot OK</string>
     <string name="bank_mode_tile_exposed">Exposed · %1$d on</string>
     <string name="bank_mode_tile_setup">Grant once in app</string>
     <string name="bank_mode_toast_hidden">Developer &amp; debugging hidden — safe for banking</string>
+    <string name="bank_mode_toast_hidden_keep_hotspot">Developer Options hidden — Wi-Fi VPN Hotspot stays active</string>
     <string name="bank_mode_toast_restored">Developer Options restored</string>
     <string name="bank_mode_toast_need_perm">Open FlClash → Bank Privacy to grant 1-time permission</string>
     <string name="bank_mode_err_no_perm">One-time WRITE_SECURE_SETTINGS permission is required to toggle Developer Options automatically.</string>

@@ -696,8 +696,16 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "setBankStealthMode" -> reply(result) {
                 val hide = call.argument<Boolean>("hide") ?: true
+                val mode = call.argument<String>("mode")
                 withContext(Dispatchers.IO) {
-                    DeveloperPrivacyManager.setBankStealthMode(GlobalState.application, hide)
+                    DeveloperPrivacyManager.setBankStealthMode(GlobalState.application, hide, mode)
+                }
+            }
+
+            "setBankStealthModePreference" -> reply(result) {
+                val mode = call.argument<String>("mode").orEmpty()
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.setStealthModePreference(GlobalState.application, mode)
                 }
             }
 

@@ -2435,5 +2435,34 @@
   "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
   "carrierPlanHttp80Open": "HTTP 80 Open (KLVTLT / WebSocket)",
   "carrierDoctorDataHttp80Only": "Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node",
-  "carrierDoctorPortsHttp80Klvtlt": "HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes"
+  "carrierDoctorPortsHttp80Klvtlt": "HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes",
+  "bankPrivacyHeroHotspotSafeTitle": "Dev Hidden · Hotspot Active",
+  "bankPrivacyHeroHotspotSafeDesc": "Developer Options & Wireless ADB are hidden while keeping USB Debugging active so Wi-Fi VPN Hotspot never drops (works on 4G/5G too).",
+  "bankPrivacyMasterToggleDescKeepHotspot": "Developer Options & Wireless ADB hidden · Wi-Fi VPN Hotspot stays online",
+  "bankPrivacyModeKeepHotspotTitle": "Light Stealth · Keep Wi-Fi VPN Hotspot",
+  "bankPrivacyModeKeepHotspotDesc": "Hide Developer Options & Wireless ADB while keeping USB Debugging on so VPN Hotspot stays active even on offline 4G/5G.",
+  "bankPrivacyModeFullTitle": "Full Stealth · Strict Banks (VCB / MB / VNeID)",
+  "bankPrivacyModeFullDesc": "Disable USB Debugging too for strict bank checks. Pauses Wi-Fi VPN Hotspot until restored.",
+  "bankPrivacyOfflineFullWarnTitle": "On 4G/5G without Wi-Fi right now",
+  "bankPrivacyOfflineFullWarnDesc": "Full Stealth stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or switch to Light Stealth) to keep sharing Hotspot.",
+  "bankPrivacyBypassBankActiveDesc": "Bypassed {count} banking/wallet & VNeID apps (applied cleanly)",
+  "@bankPrivacyBypassBankActiveDesc": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyBypassBankRemovedTip": "Removed VPN bypass for {count} banking/wallet apps",
+  "@bankPrivacyBypassBankRemovedTip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyBypassBankZeroDongNote": "SIM 0d / zero-rated plan: keep OFF and use a Vietnam VPN server so banks still have internet.",
+  "carrierPlanFptPlay": "FPT Play",
+  "carrierPlanSpotify": "Spotify",
+  "carrierPlanNetflix": "Netflix"
 }

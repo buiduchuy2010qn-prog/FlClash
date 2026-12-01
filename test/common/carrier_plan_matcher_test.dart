@@ -317,4 +317,67 @@ proxies:
       expect(viettelTikTok?.proxyName, 'Viettel TikTok');
     },
   );
+
+  test(
+    'classifies fptplay/spotify/netflix and http80Open picks plain WS/HTTP plan-named nodes',
+    () {
+      const yaml = '''
+proxies:
+  - name: "Vina-LQ-WS80"
+    type: vmess
+    server: 13.33.183.82
+    port: 80
+    network: ws
+    ws-opts:
+      headers:
+        Host: example.com
+  - name: "FPTPlay-01"
+    type: vless
+    server: 103.1.1.1
+    port: 443
+    tls: true
+    servername: fptplay.vn
+  - name: "Spotify-01"
+    type: vless
+    server: 103.1.1.2
+    port: 443
+    tls: true
+    servername: open.spotify.com
+  - name: "Netflix-01"
+    type: vless
+    server: 103.1.1.3
+    port: 443
+    tls: true
+    servername: www.netflix.com
+''';
+      final summary = classifyProfileCarrierNodes(yaml);
+      expect(
+        summary.byCategory[CarrierPlanCategory.fptplay]?.single.proxyName,
+        'FPTPlay-01',
+      );
+      expect(
+        summary.byCategory[CarrierPlanCategory.spotify]?.single.proxyName,
+        'Spotify-01',
+      );
+      expect(
+        summary.byCategory[CarrierPlanCategory.netflix]?.single.proxyName,
+        'Netflix-01',
+      );
+      final wsNode = summary.nodes.firstWhere(
+        (n) => n.proxyName == 'Vina-LQ-WS80',
+      );
+      expect(wsNode.category, CarrierPlanCategory.lienquan);
+      expect(wsNode.isPlainWsHttp, isTrue);
+
+      final picked = pickBestMatchingCarrierNode(
+        summary: summary,
+        activePlanIds: const [],
+        availableGroupProxyNames: summary.nodes.map((n) => n.proxyName).toSet(),
+        activeCarrier: 'VinaPhone',
+        http80Open: true,
+        delaysByProxyName: const {'Vina-LQ-WS80': 42},
+      );
+      expect(picked?.proxyName, 'Vina-LQ-WS80');
+    },
+  );
 }

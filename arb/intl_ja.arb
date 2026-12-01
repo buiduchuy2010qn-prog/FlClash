@@ -1794,5 +1794,20 @@
   "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
   "carrierPlanHttp80Open": "HTTP 80 開放 (KLVTLT / WebSocket)",
   "carrierDoctorDataHttp80Only": "通常通信は0ですがHTTP 80 (KLVTLT) が疎通可能です — WebSocket 80 / KLVTLTノードを選択してください",
-  "carrierDoctorPortsHttp80Klvtlt": "HTTP 80 (KLVTLT) のみ疎通可能・TLS 443は遮断中 — WebSocket 80番ノードを優先してください"
+  "carrierDoctorPortsHttp80Klvtlt": "HTTP 80 (KLVTLT) のみ疎通可能・TLS 443は遮断中 — WebSocket 80番ノードを優先してください",
+  "bankPrivacyHeroHotspotSafeTitle": "開発者モード非表示 · テザリング維持",
+  "bankPrivacyHeroHotspotSafeDesc": "USBデバッグを維持したまま開発者向けオプションとワイヤレスデバッグを非表示にし、VPNホットスポットの切断を防ぎます。",
+  "bankPrivacyMasterToggleDescKeepHotspot": "開発者設定とワイヤレスADBを非表示 · VPN共有を維持中",
+  "bankPrivacyModeKeepHotspotTitle": "ライトステルス · VPN共有を維持",
+  "bankPrivacyModeKeepHotspotDesc": "USBデバッグを残し開発者設定とワイヤレスADBのみ非表示。4G/5G共有中も切れません。",
+  "bankPrivacyModeFullTitle": "フルステルス · 厳格な銀行アプリ向け",
+  "bankPrivacyModeFullDesc": "USBデバッグも含めて完全非表示にします。解除するまでVPNホットスポットは一時停止されます。",
+  "bankPrivacyOfflineFullWarnTitle": "現在Wi-Fi未接続（4G/5G中）",
+  "bankPrivacyOfflineFullWarnDesc": "フルステルスはAndroid 11+のTCP 5555を停止します。4G共有を続ける場合はライトステルスを選択してください。",
+  "bankPrivacyBypassBankActiveDesc": "{count}個の銀行・決済アプリをVPNから除外中（適用済み）",
+  "bankPrivacyBypassBankRemovedTip": "{count}個の銀行アプリのVPN除外を解除しました",
+  "bankPrivacyBypassBankZeroDongNote": "ゼロデータSIMではOFFのまま現地VPNサーバー経由を推奨します。",
+  "carrierPlanFptPlay": "FPT Play",
+  "carrierPlanSpotify": "Spotify",
+  "carrierPlanNetflix": "Netflix"
 }

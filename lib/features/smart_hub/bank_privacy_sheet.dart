@@ -40,6 +40,11 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     WidgetsBinding.instance.addObserver(this);
     if (system.isAndroid) {
       unawaited(_refresh());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(packagesProvider).isEmpty) {
+          unawaited(ref.read(systemActionProvider.notifier).getPackages());
+        }
+      });
     } else {
       _loading = false;
     }
@@ -73,7 +78,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     unawaited(HapticFeedback.selectionClick());
     setState(() => _busy = true);
     try {
-      var res = await app!.setBankStealthMode(hide);
+      final mode = _status.stealthMode;
+      var res = await app!.setBankStealthMode(hide, mode: mode);
       if (!mounted) return;
       if (!res.ok &&
           res.status != null &&
@@ -82,12 +88,58 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
         final grantRes = await app!.grantDeveloperPrivacyPermission();
         if (!mounted) return;
         if (grantRes.ok) {
-          res = await app!.setBankStealthMode(hide);
+          res = await app!.setBankStealthMode(hide, mode: mode);
           if (!mounted) return;
         } else {
           res = grantRes;
         }
       }
+      if (res.status != null) {
+        setState(() => _status = res.status!);
+      } else {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final bannerText = res.ok
+          ? res.message
+          : (res.error.isNotEmpty ? res.error : res.message);
+      if (bannerText.isNotEmpty) {
+        dialogs.showBanner(
+          bannerText,
+          level: res.ok ? BannerLevel.success : BannerLevel.warning,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _selectStealthMode(String mode) async {
+    if (!system.isAndroid || app == null || _busy) return;
+    if (_status.stealthMode == mode && !_status.isBankSafe && !_status.hotspotSafeHidden) {
+      return;
+    }
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _busy = true);
+    try {
+      final currentlyHidden = _status.isBankSafe || _status.hotspotSafeHidden;
+      DeveloperPrivacyActionResult res;
+      if (!currentlyHidden) {
+        res = await app!.setBankStealthModePreference(mode);
+      } else if (mode == 'keep_hotspot' && !_status.usbDebuggingEnabled) {
+        final restoreRes = await app!.setBankStealthMode(false);
+        if (!mounted) return;
+        if (restoreRes.ok) {
+          res = await app!.setBankStealthMode(true, mode: 'keep_hotspot');
+        } else {
+          res = restoreRes;
+        }
+      } else {
+        res = await app!.setBankStealthMode(true, mode: mode);
+      }
+      if (!mounted) return;
       if (res.status != null) {
         setState(() => _status = res.status!);
       } else {
@@ -163,7 +215,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
-  Future<void> _applyBankingBypass() async {
+  Future<void> _toggleBankingBypass(bool enable) async {
     if (_bypassingBanks) return;
     final l = context.appLocalizations;
     setState(() => _bypassingBanks = true);
@@ -173,22 +225,41 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
         packages = await ref.read(systemActionProvider.notifier).getPackages();
       }
       if (!mounted) return;
+      final pkgNames = packages.map((item) => item.packageName);
       final currentAccess = ref.read(
         vpnSettingProvider.select((s) => s.accessControlProps),
       );
-      final res = applyEssentialAppsBypass(
-        currentAccess,
-        packages.map((item) => item.packageName),
-      );
-      if (res.matchedCount > 0) {
-        ref
-            .read(vpnSettingProvider.notifier)
-            .update((state) => state.copyWith(accessControlProps: res.props));
+      if (enable) {
+        final res = applyEssentialAppsBypass(currentAccess, pkgNames);
+        if (res.matchedCount > 0) {
+          ref
+              .read(vpnSettingProvider.notifier)
+              .update((state) => state.copyWith(accessControlProps: res.props));
+          if (ref.read(isStartProvider)) {
+            await ref.read(setupActionProvider.notifier).restartVpn();
+            if (!mounted) return;
+          }
+        }
+        dialogs.showBanner(
+          l.bypassEssentialAppsTip(res.matchedCount),
+          level: res.matchedCount > 0 ? BannerLevel.success : BannerLevel.info,
+        );
+      } else {
+        final res = removeEssentialAppsBypass(currentAccess, pkgNames);
+        if (res.removedCount > 0) {
+          ref
+              .read(vpnSettingProvider.notifier)
+              .update((state) => state.copyWith(accessControlProps: res.props));
+          if (ref.read(isStartProvider)) {
+            await ref.read(setupActionProvider.notifier).restartVpn();
+            if (!mounted) return;
+          }
+        }
+        dialogs.showBanner(
+          l.bankPrivacyBypassBankRemovedTip(res.removedCount),
+          level: res.removedCount > 0 ? BannerLevel.success : BannerLevel.info,
+        );
       }
-      dialogs.showBanner(
-        l.bypassEssentialAppsTip(res.matchedCount),
-        level: res.matchedCount > 0 ? BannerLevel.success : BannerLevel.info,
-      );
     } finally {
       if (mounted) {
         setState(() => _bypassingBanks = false);
@@ -198,10 +269,22 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
 
   Widget _buildHeroCard(BuildContext context, AppLocalizations l) {
     final colors = context.colorScheme;
-    final isSafe = _status.isBankSafe;
+    final isFullySafe = _status.isBankSafe;
+    final isHotspotSafe = _status.hotspotSafeHidden;
+    final isSafe = isFullySafe || isHotspotSafe;
     final accent = _loading
         ? colors.primary
         : (isSafe ? colors.success : colors.warning);
+    final heroTitle = isFullySafe
+        ? l.bankPrivacyHeroSafeTitle
+        : (isHotspotSafe
+              ? l.bankPrivacyHeroHotspotSafeTitle
+              : l.bankPrivacyHeroExposedTitle(_status.exposedCount));
+    final heroDesc = isFullySafe
+        ? l.bankPrivacyHeroSafeDesc
+        : (isHotspotSafe
+              ? l.bankPrivacyHeroHotspotSafeDesc
+              : l.bankPrivacyHeroExposedDesc);
 
     return DecoratedBox(
       decoration: ShapeDecoration(
@@ -240,20 +323,14 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                         const SkeletonText(width: 170)
                       else
                         Text(
-                          isSafe
-                              ? l.bankPrivacyHeroSafeTitle
-                              : l.bankPrivacyHeroExposedTitle(
-                                  _status.exposedCount,
-                                ),
+                          heroTitle,
                           style: AppTextStyle.headline
                               .of(context)
                               .copyWith(color: accent),
                         ),
                       const SizedBox(height: 4),
                       Text(
-                        isSafe
-                            ? l.bankPrivacyHeroSafeDesc
-                            : l.bankPrivacyHeroExposedDesc,
+                        heroDesc,
                         style: AppTextStyle.footnote
                             .of(context)
                             .copyWith(color: colors.onSurfaceVariant),
@@ -342,6 +419,25 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final supportsWirelessAdb = _status.sdkInt == 0 || _status.sdkInt >= 30;
+    final accessProps = ref.watch(
+      vpnSettingProvider.select((s) => s.accessControlProps),
+    );
+    final packages = ref.watch(packagesProvider);
+    final bypassedCount = countBypassedEssentialApps(
+      accessProps,
+      packages.map((item) => item.packageName),
+    );
+    final isBypassed = bypassedCount > 0;
+    final isHidden = _status.isHiddenForCurrentMode;
+    final masterSubtitle = _status.isBankSafe
+        ? l.bankPrivacyMasterToggleDescOn
+        : (_status.hotspotSafeHidden
+              ? l.bankPrivacyMasterToggleDescKeepHotspot
+              : l.bankPrivacyMasterToggleDescOff);
+    final showOfflineFullWarn = !_status.isKeepHotspotMode &&
+        (_status.hotspotActive || _status.adbPaired) &&
+        !_status.hasWifi &&
+        !_status.isBankSafe;
 
     return Scaffold(
       title: l.bankPrivacyTitle,
@@ -371,23 +467,47 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                   leading: _busy
                       ? const ActivityIndicator(size: 18)
                       : GlyphIcon(
-                          _status.isBankSafe
-                              ? AppGlyphs.lock
-                              : AppGlyphs.lockOpen,
-                          color: _status.isBankSafe
-                              ? colors.success
-                              : colors.warning,
+                          isHidden ? AppGlyphs.lock : AppGlyphs.lockOpen,
+                          color: isHidden ? colors.success : colors.warning,
                         ),
                   title: Text(l.bankPrivacyMasterToggleTitle),
-                  subtitle: Text(
-                    _status.isBankSafe
-                        ? l.bankPrivacyMasterToggleDescOn
-                        : l.bankPrivacyMasterToggleDescOff,
-                  ),
-                  value: _status.isBankSafe,
+                  subtitle: Text(masterSubtitle),
+                  value: isHidden,
                   onChanged: (_busy || _loading)
                       ? null
                       : (value) => unawaited(_toggleStealth(value)),
+                ),
+                ListItem(
+                  leading: GlyphIcon(
+                    _status.isKeepHotspotMode
+                        ? AppGlyphs.checkCircle
+                        : AppGlyphs.wifi,
+                    color: _status.isKeepHotspotMode ? colors.success : null,
+                  ),
+                  title: Text(l.bankPrivacyModeKeepHotspotTitle),
+                  subtitle: Text(l.bankPrivacyModeKeepHotspotDesc),
+                  trailing: _status.isKeepHotspotMode
+                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.success)
+                      : null,
+                  onTap: (_busy || _loading)
+                      ? null
+                      : () => unawaited(_selectStealthMode('keep_hotspot')),
+                ),
+                ListItem(
+                  leading: GlyphIcon(
+                    !_status.isKeepHotspotMode
+                        ? AppGlyphs.checkCircle
+                        : AppGlyphs.lock,
+                    color: !_status.isKeepHotspotMode ? colors.success : null,
+                  ),
+                  title: Text(l.bankPrivacyModeFullTitle),
+                  subtitle: Text(l.bankPrivacyModeFullDesc),
+                  trailing: !_status.isKeepHotspotMode
+                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.success)
+                      : null,
+                  onTap: (_busy || _loading)
+                      ? null
+                      : () => unawaited(_selectStealthMode('full')),
                 ),
                 if (!_status.hasWriteSecureSettings) ...[
                   ListItem(
@@ -433,11 +553,19 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                     }()),
                   ),
                 ],
-                if (_status.hotspotActive && !_status.isBankSafe)
+                if (_status.hotspotActive &&
+                    !_status.isKeepHotspotMode &&
+                    !_status.isBankSafe)
                   ListItem(
-                    leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+                    leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
                     title: Text(l.bankPrivacyHotspotWarnTitle),
                     subtitle: Text(l.bankPrivacyHotspotWarnDesc),
+                  ),
+                if (showOfflineFullWarn)
+                  ListItem(
+                    leading: GlyphIcon(AppGlyphs.warning, color: colors.warning),
+                    title: Text(l.bankPrivacyOfflineFullWarnTitle),
+                    subtitle: Text(l.bankPrivacyOfflineFullWarnDesc),
                   ),
               ],
             ),
@@ -479,16 +607,23 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
             generateSection(
               title: l.bankPrivacyBankToolsSection,
               items: [
-                ListItem(
+                ListItem.toggle(
                   leading: _bypassingBanks
                       ? const ActivityIndicator(size: 18)
-                      : const GlyphIcon(AppGlyphs.verified),
+                      : GlyphIcon(
+                          AppGlyphs.verified,
+                          color: isBypassed ? colors.success : null,
+                        ),
                   title: Text(l.bankPrivacyBypassBankTitle),
-                  subtitle: Text(l.bankPrivacyBypassBankDesc),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: _bypassingBanks
+                  subtitle: Text(
+                    isBypassed
+                        ? '${l.bankPrivacyBypassBankActiveDesc(bypassedCount)}\n${l.bankPrivacyBypassBankZeroDongNote}'
+                        : '${l.bankPrivacyBypassBankDesc}\n${l.bankPrivacyBypassBankZeroDongNote}',
+                  ),
+                  value: isBypassed,
+                  onChanged: _bypassingBanks
                       ? null
-                      : () => unawaited(_applyBankingBypass()),
+                      : (value) => unawaited(_toggleBankingBypass(value)),
                 ),
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.appsList),

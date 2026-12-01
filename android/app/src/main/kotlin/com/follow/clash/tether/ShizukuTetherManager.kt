@@ -385,7 +385,7 @@ object ShizukuTetherManager {
         if (!isRunning &&
             AdbPairClient.isPaired(context) &&
             AdbHelperRegistry.live() == null &&
-            !DeveloperPrivacyManager.isStealthHidden(context)
+            !DeveloperPrivacyManager.isFullStealthHidden(context)
         ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }

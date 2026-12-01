@@ -1794,5 +1794,20 @@
   "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
   "carrierPlanHttp80Open": "Открыт HTTP 80 (KLVTLT / WebSocket)",
   "carrierDoctorDataHttp80Only": "Основной трафик равен 0, но открыт порт HTTP 80 (KLVTLT) — выберите узел WebSocket 80 / KLVTLT",
-  "carrierDoctorPortsHttp80Klvtlt": "Порт HTTP 80 (KLVTLT) открыт, TLS 443 заблокирован — используйте узлы WebSocket на порту 80"
+  "carrierDoctorPortsHttp80Klvtlt": "Порт HTTP 80 (KLVTLT) открыт, TLS 443 заблокирован — используйте узлы WebSocket на порту 80",
+  "bankPrivacyHeroHotspotSafeTitle": "Режим разраб. скрыт · Точка доступа активна",
+  "bankPrivacyHeroHotspotSafeDesc": "Параметры разработчика и беспроводная отладка скрыты при активной отладке по USB — раздача VPN по Wi-Fi не прерывается.",
+  "bankPrivacyMasterToggleDescKeepHotspot": "Параметры разраб. и Wi-Fi ADB скрыты · Раздача VPN работает",
+  "bankPrivacyModeKeepHotspotTitle": "Лёгкое скрытие · Сохранить VPN-раздачу",
+  "bankPrivacyModeKeepHotspotDesc": "Скрывает параметры разработчика и Wi-Fi ADB без отключения USB-отладки, чтобы раздача работала даже в 4G/5G.",
+  "bankPrivacyModeFullTitle": "Полное скрытие · Строгие банки",
+  "bankPrivacyModeFullDesc": "Отключает также отладку по USB для строгих банков. Приостанавливает VPN-раздачу до восстановления.",
+  "bankPrivacyOfflineFullWarnTitle": "Сейчас 4G/5G без Wi-Fi",
+  "bankPrivacyOfflineFullWarnDesc": "Полное скрытие отключает TCP 5555 на Android 11+. Для раздачи по 4G используйте лёгкое скрытие.",
+  "bankPrivacyBypassBankActiveDesc": "Исключено {count} банковских приложений из VPN (применено)",
+  "bankPrivacyBypassBankRemovedTip": "Обход VPN отключён для {count} банковских приложений",
+  "bankPrivacyBypassBankZeroDongNote": "На тарифе 0₽ оставьте ВЫКЛ. и выберите сервер своей страны, чтобы банк работал через VPN.",
+  "carrierPlanFptPlay": "FPT Play",
+  "carrierPlanSpotify": "Spotify",
+  "carrierPlanNetflix": "Netflix"
 }

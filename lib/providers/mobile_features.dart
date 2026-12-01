@@ -189,7 +189,7 @@ final rootHotspotShareProvider =
       RootHotspotShareNotifier.new,
     );
 
-const _androidZeroDongTunMtu = 1500;
+const _androidZeroDongTunMtu = 1400;
 
 List<String> get _presetDnsResolvers => system.isDesktop
     ? const [

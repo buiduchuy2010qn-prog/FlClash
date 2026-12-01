@@ -9,6 +9,9 @@ enum CarrierPlanCategory {
   tv360('tv360'),
   mytv('mytv'),
   vieon('vieon'),
+  fptplay('fptplay'),
+  spotify('spotify'),
+  netflix('netflix'),
   genericZeroDong('generic_zero'),
   standard('standard');
 
@@ -26,6 +29,7 @@ class ClassifiedCarrierNode {
     required this.category,
     required this.bugHost,
     this.carrierFamily = '',
+    this.isPlainWsHttp = false,
   });
 
   final String proxyName;
@@ -33,6 +37,7 @@ class ClassifiedCarrierNode {
   final CarrierPlanCategory category;
   final String bugHost;
   final String carrierFamily;
+  final bool isPlainWsHttp;
 }
 
 class ProfileCarrierPlanSummary {
@@ -275,21 +280,35 @@ CarrierPlanCategory _matchDomainOrName(
   if (combined.contains('vieon') || combined.contains('cliptv')) {
     return CarrierPlanCategory.vieon;
   }
+  if (combined.contains('fptplay')) {
+    return CarrierPlanCategory.fptplay;
+  }
+  if (combined.contains('spotify') || h.contains('scdn.co')) {
+    return CarrierPlanCategory.spotify;
+  }
+  if (combined.contains('netflix') ||
+      h.contains('nflxvideo') ||
+      h.contains('fast.com')) {
+    return CarrierPlanCategory.netflix;
+  }
 
-  final network = _strVal(proxy['network']).toLowerCase();
-  final tls = _boolVal(proxy['tls']);
-  final hasReality =
-      proxy['reality-opts'] is Map && (proxy['reality-opts'] as Map).isNotEmpty;
-  final isWsTunnel =
-      !tls &&
-      !hasReality &&
-      (network == 'ws' || network == 'httpupgrade' || network == 'http');
+  final isWsTunnel = _isPlainWsHttp(proxy);
   final hasDifferentSni =
       bugHost.isNotEmpty && server.isNotEmpty && bugHost != server;
   if (isWsTunnel || hasDifferentSni || _zeroDongHintRegex.hasMatch(name)) {
     return CarrierPlanCategory.genericZeroDong;
   }
   return CarrierPlanCategory.standard;
+}
+
+bool _isPlainWsHttp(Map<String, Object?> proxy) {
+  final network = _strVal(proxy['network']).toLowerCase();
+  final tls = _boolVal(proxy['tls']);
+  final hasReality =
+      proxy['reality-opts'] is Map && (proxy['reality-opts'] as Map).isNotEmpty;
+  return !tls &&
+      !hasReality &&
+      (network == 'ws' || network == 'httpupgrade' || network == 'http');
 }
 
 ProfileCarrierPlanSummary classifyProfileCarrierNodesTask(String rawYaml) {
@@ -337,6 +356,7 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
       category: category,
       bugHost: bugHost,
       carrierFamily: carrierFamily,
+      isPlainWsHttp: _isPlainWsHttp(proxy),
     );
     nodes.add(classified);
     grouped.putIfAbsent(category, () => []).add(classified);
@@ -351,12 +371,28 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
   );
 }
 
+List<ClassifiedCarrierNode> _mergeUniqueNodes(
+  Iterable<ClassifiedCarrierNode> primary,
+  Iterable<ClassifiedCarrierNode> secondary,
+) {
+  final seen = <String>{};
+  final merged = <ClassifiedCarrierNode>[];
+  for (final node in primary) {
+    if (seen.add(node.proxyName)) merged.add(node);
+  }
+  for (final node in secondary) {
+    if (seen.add(node.proxyName)) merged.add(node);
+  }
+  return merged;
+}
+
 ({List<ClassifiedCarrierNode> primary, List<ClassifiedCarrierNode> fallback})
 listCandidateCarrierNodes({
   required ProfileCarrierPlanSummary summary,
   required Iterable<String> activePlanIds,
   required Set<String> availableGroupProxyNames,
   String activeCarrier = '',
+  bool http80Open = false,
 }) {
   if (summary.isEmpty || availableGroupProxyNames.isEmpty) {
     return (primary: const [], fallback: const []);
@@ -369,9 +405,15 @@ listCandidateCarrierNodes({
     return (primary: const [], fallback: const []);
   }
   final targetFamily = normalizeCarrierFamily(activeCarrier);
+  final plainWsHttp = http80Open
+      ? eligible.where((n) => n.isPlainWsHttp).toList()
+      : const <ClassifiedCarrierNode>[];
   final generic = eligible
       .where((n) => n.category == CarrierPlanCategory.genericZeroDong)
       .toList();
+  final genericPool = http80Open
+      ? _mergeUniqueNodes(plainWsHttp, generic)
+      : generic;
 
   List<ClassifiedCarrierNode> matchingOrNeutral(
     List<ClassifiedCarrierNode> items,
@@ -402,8 +444,8 @@ listCandidateCarrierNodes({
         .toList();
   }
 
-  final genericPreferred = matchingOrNeutral(generic);
-  final genericCross = crossCarrierOnly(generic);
+  final genericPreferred = matchingOrNeutral(genericPool);
+  final genericCross = crossCarrierOnly(genericPool);
 
   if (activeIds.isNotEmpty) {
     final exactPlan = eligible
@@ -436,12 +478,14 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   required Set<String> availableGroupProxyNames,
   Map<String, int?> delaysByProxyName = const {},
   String activeCarrier = '',
+  bool http80Open = false,
 }) {
   final candidates = listCandidateCarrierNodes(
     summary: summary,
     activePlanIds: activePlanIds,
     availableGroupProxyNames: availableGroupProxyNames,
     activeCarrier: activeCarrier,
+    http80Open: http80Open,
   );
   if (candidates.primary.isEmpty && candidates.fallback.isEmpty) return null;
 

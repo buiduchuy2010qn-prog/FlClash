@@ -901,7 +901,10 @@ class App extends AppIconSource {
     }
   }
 
-  Future<DeveloperPrivacyActionResult> setBankStealthMode(bool hide) async {
+  Future<DeveloperPrivacyActionResult> setBankStealthMode(
+    bool hide, {
+    String? mode,
+  }) async {
     if (!Platform.isAndroid) {
       return const DeveloperPrivacyActionResult(
         ok: false,
@@ -911,7 +914,37 @@ class App extends AppIconSource {
     try {
       final raw = await methodChannel.invokeMapMethod<String, dynamic>(
         'setBankStealthMode',
-        {'hide': hide},
+        {'hide': hide, if (mode != null) 'mode': mode},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<DeveloperPrivacyActionResult> setBankStealthModePreference(
+    String mode,
+  ) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setBankStealthModePreference',
+        {'mode': mode},
       );
       final statusRaw = raw?['status'];
       return DeveloperPrivacyActionResult(
@@ -1548,6 +1581,7 @@ class CarrierPlanProbeResult {
     required this.detectedPlans,
     this.hostCarrier = '',
     this.recommendedApn = '',
+    this.networkGeneration = '',
     this.http80Open = false,
     this.http80LatencyMs = -1,
     this.dnsWorks = false,
@@ -1569,6 +1603,7 @@ class CarrierPlanProbeResult {
       detectedPlans = const [],
       hostCarrier = '',
       recommendedApn = '',
+      networkGeneration = '',
       http80Open = false,
       http80LatencyMs = -1,
       dnsWorks = false,
@@ -1598,6 +1633,7 @@ class CarrierPlanProbeResult {
       detectedPlans: plans,
       hostCarrier: raw['hostCarrier']?.toString().trim() ?? '',
       recommendedApn: raw['recommendedApn']?.toString().trim() ?? '',
+      networkGeneration: raw['networkGeneration']?.toString().trim() ?? '',
       http80Open: raw['http80Open'] == true,
       http80LatencyMs: (raw['http80LatencyMs'] as num?)?.toInt() ?? -1,
       dnsWorks: raw['dnsWorks'] == true,
@@ -1619,6 +1655,7 @@ class CarrierPlanProbeResult {
   final List<DetectedCarrierPlan> detectedPlans;
   final String hostCarrier;
   final String recommendedApn;
+  final String networkGeneration;
   final bool http80Open;
   final int http80LatencyMs;
   final bool dnsWorks;
@@ -1630,11 +1667,18 @@ class CarrierPlanProbeResult {
   final int mtu;
   final int? clockSkewSeconds;
 
-  String get carrierDisplayLabel =>
-      (hostCarrier.isNotEmpty &&
-          hostCarrier.toLowerCase() != carrier.toLowerCase())
-      ? '$carrier ($hostCarrier)'
-      : carrier;
+  String get carrierDisplayLabel {
+    final base =
+        (hostCarrier.isNotEmpty &&
+            hostCarrier.toLowerCase() != carrier.toLowerCase())
+        ? '$carrier ($hostCarrier)'
+        : carrier;
+    if (networkGeneration.isNotEmpty &&
+        !base.toUpperCase().contains(networkGeneration.toUpperCase())) {
+      return '$base $networkGeneration';
+    }
+    return base;
+  }
 
   String get effectiveCarrierFamily =>
       hostCarrier.isNotEmpty ? hostCarrier : carrier;
@@ -1682,6 +1726,10 @@ class DeveloperPrivacyStatus {
     required this.canAutoGrant,
     required this.oem,
     required this.adbGrantCommand,
+    this.stealthMode = 'full',
+    this.hotspotSafeHidden = false,
+    this.hasWifi = false,
+    this.adbPaired = false,
   });
 
   const DeveloperPrivacyStatus.unsupported()
@@ -1701,7 +1749,11 @@ class DeveloperPrivacyStatus {
       canAutoGrant = false,
       oem = 'standard',
       adbGrantCommand =
-          'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS';
+          'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
+      stealthMode = 'full',
+      hotspotSafeHidden = false,
+      hasWifi = false,
+      adbPaired = false;
 
   factory DeveloperPrivacyStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const DeveloperPrivacyStatus.unsupported();
@@ -1731,6 +1783,10 @@ class DeveloperPrivacyStatus {
       adbGrantCommand:
           raw['adbGrantCommand']?.toString() ??
           'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
+      stealthMode: raw['stealthMode']?.toString() ?? 'full',
+      hotspotSafeHidden: raw['hotspotSafeHidden'] == true,
+      hasWifi: raw['hasWifi'] == true,
+      adbPaired: raw['adbPaired'] == true,
     );
   }
 
@@ -1750,6 +1806,15 @@ class DeveloperPrivacyStatus {
   final bool canAutoGrant;
   final String oem;
   final String adbGrantCommand;
+  final String stealthMode;
+  final bool hotspotSafeHidden;
+  final bool hasWifi;
+  final bool adbPaired;
+
+  bool get isKeepHotspotMode => stealthMode == 'keep_hotspot';
+
+  bool get isHiddenForCurrentMode =>
+      isBankSafe || (isKeepHotspotMode && hotspotSafeHidden);
 }
 
 class DeveloperPrivacyActionResult {

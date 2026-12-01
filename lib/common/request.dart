@@ -180,20 +180,32 @@ class Request {
     Uri targetUri,
     Map<String, Object> extraHeaders,
   ) async {
+    final hasProxyFallback =
+        _findProxy(targetUri) != 'DIRECT' || allowProxyFallbackForTesting;
     try {
-      return await _downloadWithClient<Uint8List>(
+      final directRes = await _downloadWithClient<Uint8List>(
         directDio,
         url,
         ResponseType.bytes,
         extraHeaders: extraHeaders,
       );
+      if (hasProxyFallback &&
+          !looksLikeValidSubscriptionPayload(directRes.data)) {
+        try {
+          final proxyRes = await _downloadWithClient<Uint8List>(
+            _clashDio,
+            url,
+            ResponseType.bytes,
+            extraHeaders: extraHeaders,
+          );
+          if (looksLikeValidSubscriptionPayload(proxyRes.data)) {
+            return proxyRes;
+          }
+        } catch (_) {}
+      }
+      return directRes;
     } on DioException catch (e) {
-      final hasProxyFallback = _findProxy(targetUri) != 'DIRECT';
-      final isNetworkFailure =
-          e.type != DioExceptionType.badResponse &&
-          e.type != DioExceptionType.cancel;
-      if (!isNetworkFailure ||
-          (!hasProxyFallback && !allowProxyFallbackForTesting)) {
+      if (e.type == DioExceptionType.cancel || !hasProxyFallback) {
         rethrow;
       }
       return _downloadWithClient<Uint8List>(

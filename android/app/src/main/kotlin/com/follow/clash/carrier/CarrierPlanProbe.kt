@@ -1,8 +1,10 @@
 package com.follow.clash.carrier
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkAddress
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -55,6 +57,9 @@ object CarrierPlanProbe {
         PlanProbeTarget("tv360", listOf("tv360.vn", "s.tv360.vn")),
         PlanProbeTarget("mytv", listOf("mytv.com.vn", "b2c.mytv.com.vn")),
         PlanProbeTarget("vieon", listOf("vieon.vn", "cliptv.vn")),
+        PlanProbeTarget("fptplay", listOf("fptplay.vn", "api.fptplay.net")),
+        PlanProbeTarget("spotify", listOf("open.spotify.com", "api.spotify.com")),
+        PlanProbeTarget("netflix", listOf("www.netflix.com", "fast.com")),
     )
 
     private val captiveIndicators = listOf(
@@ -252,6 +257,9 @@ object CarrierPlanProbe {
             listOf("tv360"),
             listOf("mytv"),
             listOf("vieon", "cliptv"),
+            listOf("fptplay"),
+            listOf("spotify", "scdn.co"),
+            listOf("netflix", "nflxvideo", "nflxext", "fast.com"),
         )
         for (family in families) {
             if (family.any { requestedHost.contains(it) }) {
@@ -264,17 +272,77 @@ object CarrierPlanProbe {
         return reqParts.takeLast(2) == redParts.takeLast(2)
     }
 
+    internal fun classifyNetworkGeneration(networkType: Int): String = when (networkType) {
+        20 -> "5G" // TelephonyManager.NETWORK_TYPE_NR
+        TelephonyManager.NETWORK_TYPE_LTE,
+        TelephonyManager.NETWORK_TYPE_IWLAN,
+        19 -> "4G" // NETWORK_TYPE_LTE_CA
+        TelephonyManager.NETWORK_TYPE_UMTS,
+        TelephonyManager.NETWORK_TYPE_EVDO_0,
+        TelephonyManager.NETWORK_TYPE_EVDO_A,
+        TelephonyManager.NETWORK_TYPE_HSDPA,
+        TelephonyManager.NETWORK_TYPE_HSUPA,
+        TelephonyManager.NETWORK_TYPE_HSPA,
+        TelephonyManager.NETWORK_TYPE_EVDO_B,
+        TelephonyManager.NETWORK_TYPE_EHRPD,
+        TelephonyManager.NETWORK_TYPE_HSPAP,
+        TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
+        TelephonyManager.NETWORK_TYPE_GPRS,
+        TelephonyManager.NETWORK_TYPE_EDGE,
+        TelephonyManager.NETWORK_TYPE_CDMA,
+        TelephonyManager.NETWORK_TYPE_1xRTT,
+        TelephonyManager.NETWORK_TYPE_IDEN,
+        TelephonyManager.NETWORK_TYPE_GSM -> "2G"
+        else -> ""
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readNetworkGeneration(context: Context): String = runCatching {
+        val baseTm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return@runCatching ""
+        val dataTm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val dataSubId = runCatching { SubscriptionManager.getDefaultDataSubscriptionId() }
+                .getOrDefault(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+            if (dataSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                runCatching { baseTm.createForSubscriptionId(dataSubId) }.getOrNull() ?: baseTm
+            } else {
+                baseTm
+            }
+        } else {
+            baseTm
+        }
+        val netType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            dataTm.dataNetworkType
+        } else {
+            @Suppress("DEPRECATION")
+            dataTm.networkType
+        }
+        classifyNetworkGeneration(netType)
+    }.getOrDefault("")
+
+    private fun extractAllLinkAddresses(lp: LinkProperties?): List<LinkAddress> {
+        if (lp == null) return emptyList()
+        val reflected = runCatching {
+            val method = lp.javaClass.methods.firstOrNull {
+                it.name == "getAllLinkAddresses" && it.parameterTypes.isEmpty()
+            }
+            (method?.invoke(lp) as? Iterable<*>)?.filterIsInstance<LinkAddress>()
+        }.getOrNull()
+        return reflected ?: lp.linkAddresses
+    }
+
     suspend fun probe(context: Context): Map<String, Any?> = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val identity = readCurrentCarrierIdentity(app)
+        val networkGeneration = readNetworkGeneration(app)
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return@withContext emptyResult(identity, "no_cellular")
+            ?: return@withContext emptyResult(identity, "no_cellular", networkGeneration)
 
         val acquired = acquireCellularNetwork(cm)
         val network = acquired.first
         val callback = acquired.second
         if (network == null) {
-            return@withContext emptyResult(identity, "no_cellular")
+            return@withContext emptyResult(identity, "no_cellular", networkGeneration)
         }
 
         try {
@@ -287,14 +355,9 @@ object CarrierPlanProbe {
                 val port = proxy?.port ?: 0
                 if (host.isNotEmpty() && port > 0) "$host:$port" else ""
             }.getOrDefault("")
-            val allLinkAddresses = runCatching {
-                @Suppress("UNCHECKED_CAST")
-                lp?.javaClass?.methods?.firstOrNull {
-                    it.name == "getAllLinkAddresses" && it.parameterTypes.isEmpty()
-                }?.invoke(lp) as? Iterable<*>
-            }.getOrNull() ?: lp?.linkAddresses.orEmpty()
-            val hasIpv4 = allLinkAddresses.any { (it as? LinkAddress)?.address is Inet4Address }
-            val hasIpv6 = allLinkAddresses.any { (it as? LinkAddress)?.address is Inet6Address }
+            val allLinkAddresses = extractAllLinkAddresses(lp)
+            val hasIpv4 = allLinkAddresses.any { it.address is Inet4Address }
+            val hasIpv6 = allLinkAddresses.any { it.address is Inet6Address }
             val cellularMtu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 runCatching { lp?.mtu ?: 0 }.getOrDefault(0)
             } else {
@@ -477,6 +540,7 @@ object CarrierPlanProbe {
                 "carrier" to identity.brand,
                 "hostCarrier" to identity.hostCarrier,
                 "recommendedApn" to identity.recommendedApn,
+                "networkGeneration" to networkGeneration,
                 "hasGeneralData" to hasGeneralData,
                 "http80Open" to http80Open,
                 "http80LatencyMs" to http80LatencyMs,
@@ -498,12 +562,17 @@ object CarrierPlanProbe {
         }
     }
 
-    private fun emptyResult(identity: CarrierIdentity, state: String): Map<String, Any?> = mapOf(
+    private fun emptyResult(
+        identity: CarrierIdentity,
+        state: String,
+        networkGeneration: String = "",
+    ): Map<String, Any?> = mapOf(
         "ok" to false,
         "state" to state,
         "carrier" to identity.brand,
         "hostCarrier" to identity.hostCarrier,
         "recommendedApn" to identity.recommendedApn,
+        "networkGeneration" to networkGeneration,
         "hasGeneralData" to false,
         "http80Open" to false,
         "http80LatencyMs" to -1,
@@ -642,6 +711,7 @@ object CarrierPlanProbe {
                     } else {
                         true
                     }
+                val allAddrs = extractAllLinkAddresses(lp)
                 CellularCandidate(
                     index = idx,
                     hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
@@ -649,7 +719,7 @@ object CarrierPlanProbe {
                         NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED,
                     ),
                     notSuspended = notSuspended,
-                    hasIpv4 = lp?.linkAddresses?.any { it.address is Inet4Address } == true,
+                    hasIpv4 = allAddrs.any { it.address is Inet4Address },
                     dnsCount = lp?.dnsServers?.size ?: 0,
                     validated = validated,
                     isActiveDefault = net == activeNet,

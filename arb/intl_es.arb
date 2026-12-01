@@ -1794,5 +1794,20 @@
   "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
   "carrierPlanHttp80Open": "HTTP 80 abierto (KLVTLT / WebSocket)",
   "carrierDoctorDataHttp80Only": "Sin datos principales, puerto HTTP 80 (KLVTLT) abierto — elige un nodo WebSocket 80 / KLVTLT",
-  "carrierDoctorPortsHttp80Klvtlt": "Puerto HTTP 80 (KLVTLT) abierto y TLS 443 bloqueado — prefiere nodos WebSocket puerto 80"
+  "carrierDoctorPortsHttp80Klvtlt": "Puerto HTTP 80 (KLVTLT) abierto y TLS 443 bloqueado — prefiere nodos WebSocket puerto 80",
+  "bankPrivacyHeroHotspotSafeTitle": "Dev oculto · Hotspot activo",
+  "bankPrivacyHeroHotspotSafeDesc": "Opciones de desarrollador y ADB inalámbrico ocultos manteniendo Depuración USB para que el Hotspot VPN nunca se corte.",
+  "bankPrivacyMasterToggleDescKeepHotspot": "Opciones de desarrollador y ADB Wi-Fi ocultos · El Hotspot VPN sigue activo",
+  "bankPrivacyModeKeepHotspotTitle": "Sigilo ligero · Mantener Hotspot VPN",
+  "bankPrivacyModeKeepHotspotDesc": "Oculta Opciones de desarrollador y ADB Wi-Fi sin cortar Depuración USB, ideal para compartir 4G/5G.",
+  "bankPrivacyModeFullTitle": "Sigilo total · Bancos estrictos",
+  "bankPrivacyModeFullDesc": "Desactiva también Depuración USB para apps bancarias estrictas. Pausa el Hotspot VPN hasta restaurar.",
+  "bankPrivacyOfflineFullWarnTitle": "En 4G/5G sin Wi-Fi ahora",
+  "bankPrivacyOfflineFullWarnDesc": "El sigilo total detiene TCP 5555 en Android 11+. Usa Sigilo ligero para mantener Hotspot por 4G.",
+  "bankPrivacyBypassBankActiveDesc": "Omitiendo VPN para {count} apps bancarias y billeteras (activo)",
+  "bankPrivacyBypassBankRemovedTip": "Se desactivó la omisión VPN para {count} apps bancarias",
+  "bankPrivacyBypassBankZeroDongNote": "SIM sin datos: mantenlo desactivado y usa un nodo de tu país para tener internet en el banco.",
+  "carrierPlanFptPlay": "FPT Play",
+  "carrierPlanSpotify": "Spotify",
+  "carrierPlanNetflix": "Netflix"
 }

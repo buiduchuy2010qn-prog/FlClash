@@ -14,6 +14,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+final ValueNotifier<CarrierPlanProbeResult?> lastCarrierProbeNotifier =
+    ValueNotifier<CarrierPlanProbeResult?>(null);
+
 Future<void> showCarrierPlanSheet(BuildContext context) {
   return showNestedSheet<void>(
     context,
@@ -104,6 +107,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     setState(() => _probing = true);
     try {
       final res = await app!.probeCarrierPlans();
+      lastCarrierProbeNotifier.value = res;
       if (!mounted) return;
       setState(() {
         _probe = res;
@@ -226,12 +230,14 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     final activeIds =
         _probe?.reachablePlans.map((p) => p.id).toList() ?? const [];
     final activeCarrier = _probe?.effectiveCarrierFamily ?? '';
+    final http80Open = _probe?.http80Open == true;
     final initialAvailable = initialGroup.all.map((p) => p.name).toSet();
     final initialCandidates = listCandidateCarrierNodes(
       summary: _summary,
       activePlanIds: activeIds,
       availableGroupProxyNames: initialAvailable,
       activeCarrier: activeCarrier,
+      http80Open: http80Open,
     );
     if (initialCandidates.primary.isEmpty &&
         initialCandidates.fallback.isEmpty) {
@@ -254,6 +260,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
         activePlanIds: activeIds,
         availableGroupProxyNames: available,
         activeCarrier: activeCarrier,
+        http80Open: http80Open,
       );
       final byName = {for (final p in group.all) p.name: p};
       final primaryProxies = [
@@ -289,6 +296,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
         availableGroupProxyNames: available,
         delaysByProxyName: delays,
         activeCarrier: activeCarrier,
+        http80Open: http80Open,
       );
       if (best == null) {
         if (!mounted) return;
@@ -322,6 +330,9 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
       'tv360' => l.carrierPlanTv360,
       'mytv' => l.carrierPlanMyTv,
       'vieon' => l.carrierPlanVieOn,
+      'fptplay' => l.carrierPlanFptPlay,
+      'spotify' => l.carrierPlanSpotify,
+      'netflix' => l.carrierPlanNetflix,
       'generic_zero' => l.carrierPlanGenericZero,
       _ => l.carrierPlanStandard,
     };

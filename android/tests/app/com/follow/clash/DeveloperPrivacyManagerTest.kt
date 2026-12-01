@@ -1,6 +1,7 @@
 package com.follow.clash
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -148,16 +149,98 @@ class DeveloperPrivacyManagerTest {
             ),
         )
         assertEquals(
-            listOf(
-                DeveloperPrivacyManager.SETTING_ADB_WIFI to 0,
-                DeveloperPrivacyManager.SETTING_ADB_USB to 0,
-                DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 0,
-            ),
+            listOf(DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 0),
             DeveloperPrivacyManager.computeSingleFlagPlan(
                 DeveloperPrivacyManager.FLAG_DEVELOPER_OPTIONS,
                 enabled = false,
                 apiLevel = 34,
             ),
         )
+    }
+
+    @Test
+    fun computeWritePlanKeepHotspotPreservesUsbAdbToPreventHotspotDrop() {
+        val planApi34 = DeveloperPrivacyManager.computeWritePlan(
+            enableStealth = true,
+            savedDev = true,
+            savedUsb = true,
+            savedWifi = true,
+            hasSnapshot = true,
+            apiLevel = 34,
+            wifiConnected = true,
+            keepHotspot = true,
+        )
+        assertEquals(
+            listOf(
+                DeveloperPrivacyManager.SETTING_ADB_WIFI to 0,
+                DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 0,
+            ),
+            planApi34,
+        )
+        assertFalse(planApi34.any { it.first == DeveloperPrivacyManager.SETTING_ADB_USB })
+
+        val planApi29 = DeveloperPrivacyManager.computeWritePlan(
+            enableStealth = true,
+            savedDev = true,
+            savedUsb = true,
+            savedWifi = false,
+            hasSnapshot = true,
+            apiLevel = 29,
+            wifiConnected = false,
+            keepHotspot = true,
+        )
+        assertEquals(
+            listOf(DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 0),
+            planApi29,
+        )
+    }
+
+    @Test
+    fun computeWritePlanRestoreRewarmsWirelessAdbOnlyOnWifi() {
+        val restoreWithWifi = DeveloperPrivacyManager.computeWritePlan(
+            enableStealth = false,
+            savedDev = true,
+            savedUsb = true,
+            savedWifi = false,
+            hasSnapshot = true,
+            apiLevel = 34,
+            wifiConnected = true,
+            rewarmAdbWifiOnRestore = true,
+        )
+        assertEquals(
+            listOf(
+                DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 1,
+                DeveloperPrivacyManager.SETTING_ADB_USB to 1,
+                DeveloperPrivacyManager.SETTING_ADB_WIFI to 1,
+            ),
+            restoreWithWifi,
+        )
+
+        val restoreOffline4G = DeveloperPrivacyManager.computeWritePlan(
+            enableStealth = false,
+            savedDev = true,
+            savedUsb = true,
+            savedWifi = false,
+            hasSnapshot = true,
+            apiLevel = 34,
+            wifiConnected = false,
+            rewarmAdbWifiOnRestore = true,
+        )
+        assertEquals(
+            listOf(
+                DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 1,
+                DeveloperPrivacyManager.SETTING_ADB_USB to 1,
+            ),
+            restoreOffline4G,
+        )
+    }
+
+    @Test
+    fun isHotspotSafeHiddenMatchesDevOffWifiOffUsbOn() {
+        assertTrue(DeveloperPrivacyManager.isHotspotSafeHidden(dev = false, usb = true, wifi = false))
+        assertFalse(DeveloperPrivacyManager.isHotspotSafeHidden(dev = false, usb = false, wifi = false))
+        assertFalse(DeveloperPrivacyManager.isHotspotSafeHidden(dev = true, usb = true, wifi = false))
+        assertFalse(DeveloperPrivacyManager.isHotspotSafeHidden(dev = false, usb = true, wifi = true))
+        assertFalse(DeveloperPrivacyManager.isHotspotSafeHidden(dev = false, usb = true, wifi = false, waitForDebugger = true))
     }
 }

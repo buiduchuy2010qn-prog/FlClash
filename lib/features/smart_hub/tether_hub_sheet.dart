@@ -691,12 +691,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                   ),
                   ListItem(
                     leading: GlyphIcon(
-                      _bankPrivacy?.isBankSafe == true
+                      (_bankPrivacy?.isBankSafe == true ||
+                              _bankPrivacy?.hotspotSafeHidden == true)
                           ? AppGlyphs.verified
                           : AppGlyphs.lock,
                       color: _bankPrivacy == null
                           ? null
-                          : (_bankPrivacy!.isBankSafe
+                          : ((_bankPrivacy!.isBankSafe ||
+                                    _bankPrivacy!.hotspotSafeHidden)
                                 ? colors.success
                                 : colors.warning),
                     ),
@@ -706,9 +708,11 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                           ? l.bankPrivacySubtitle
                           : (_bankPrivacy!.isBankSafe
                                 ? l.bankPrivacyHotspotShortcutDescSafe
-                                : l.bankPrivacyHotspotShortcutDescExposed(
-                                    _bankPrivacy!.exposedCount,
-                                  )),
+                                : (_bankPrivacy!.hotspotSafeHidden
+                                      ? l.bankPrivacyHeroHotspotSafeTitle
+                                      : l.bankPrivacyHotspotShortcutDescExposed(
+                                          _bankPrivacy!.exposedCount,
+                                        ))),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

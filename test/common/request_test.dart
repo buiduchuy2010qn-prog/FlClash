@@ -871,6 +871,44 @@ void main() {
         expect(releaseHeaders.single.containsKey('x-device-os'), isFalse);
       },
     );
+
+    test(
+      'getSubscriptionResponseForUrl falls back to clashDio on captive portal HTML or badResponse',
+      () async {
+        await mockPreferences();
+        final req = Request();
+        req.allowProxyFallbackForTesting = true;
+        var clashCalls = 0;
+
+        req.directDio.httpClientAdapter = _CaptureAdapter(
+          (_) => ResponseBody.fromString(
+            '<html><body>Nap tien 4G</body></html>',
+            200,
+          ),
+        );
+        req.clashDio.httpClientAdapter = _CaptureAdapter((_) {
+          clashCalls++;
+          return ResponseBody.fromString('proxies: []', 200);
+        });
+
+        final htmlFallback = await req.getSubscriptionResponseForUrl(
+          'https://sub.example.com/profile',
+          hwid: '0123456789abcdef0123456789abcdef',
+        );
+        expect(utf8.decode(htmlFallback.data!), 'proxies: []');
+        expect(clashCalls, 1);
+
+        req.directDio.httpClientAdapter = _FailingAdapter(
+          DioExceptionType.badResponse,
+        );
+        final badRespFallback = await req.getSubscriptionResponseForUrl(
+          'https://sub.example.com/profile',
+          hwid: '0123456789abcdef0123456789abcdef',
+        );
+        expect(utf8.decode(badRespFallback.data!), 'proxies: []');
+        expect(clashCalls, 2);
+      },
+    );
   });
 }
 

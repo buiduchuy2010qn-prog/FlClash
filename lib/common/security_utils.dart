@@ -53,6 +53,21 @@ const _essentialBypassExactPackages = <String>{
   'ops.namabank.com.vn',
   'com.seabank.mbanking',
   'com.lpbank.lv24h',
+  'com.vib.myvib2',
+  'com.shopee.sz',
+  'com.beeasy.toppay',
+  'com.shinhan.global.vn.bank',
+  'vn.banvietbank.digimi',
+  'com.pvcombank.pvconnect',
+  'com.vetc.customer',
+  'com.viettel.etc.epass',
+  'com.wooribank.smart.vn',
+  'com.uob.mightyvn',
+  'com.kienlongbank.klbplus',
+  'com.abbank.abditizen',
+  'com.bacabank.mobile',
+  'vn.com.eximbank.edigi',
+  'vn.com.ncb.izimobile',
 };
 
 const _essentialBypassPrefixes = <String>['vn.gov.', 'gov.vn.', 'com.vnpay.'];
@@ -62,6 +77,21 @@ bool isEssentialBypassPackage(String packageName) {
     return true;
   }
   return _essentialBypassPrefixes.any(packageName.startsWith);
+}
+
+int countBypassedEssentialApps(
+  AccessControlProps current,
+  Iterable<String> installedPackageNames,
+) {
+  if (!current.enable) return 0;
+  final matched = installedPackageNames.where(isEssentialBypassPackage).toSet();
+  if (matched.isEmpty) return 0;
+  if (current.mode == AccessControlMode.acceptSelected) {
+    final accepted = current.acceptList.toSet();
+    return matched.where((pkg) => !accepted.contains(pkg)).length;
+  }
+  final rejected = current.rejectList.toSet();
+  return matched.where(rejected.contains).length;
 }
 
 ({AccessControlProps props, int matchedCount}) applyEssentialAppsBypass(
@@ -90,6 +120,48 @@ bool isEssentialBypassPackage(String packageName) {
       rejectList: nextReject,
     ),
     matchedCount: matched.length,
+  );
+}
+
+({AccessControlProps props, int removedCount}) removeEssentialAppsBypass(
+  AccessControlProps current,
+  Iterable<String> installedPackageNames,
+) {
+  if (!current.enable) {
+    return (props: current, removedCount: 0);
+  }
+  if (current.mode == AccessControlMode.acceptSelected) {
+    final matched = installedPackageNames.where(isEssentialBypassPackage).toSet();
+    final existing = current.acceptList.toSet();
+    final missing = matched.where((pkg) => !existing.contains(pkg)).toList();
+    if (missing.isEmpty) {
+      return (props: current, removedCount: 0);
+    }
+    return (
+      props: current.copyWith(
+        acceptList: [...current.acceptList, ...missing],
+      ),
+      removedCount: missing.length,
+    );
+  }
+  final nextReject = <String>[];
+  var removed = 0;
+  for (final pkg in current.rejectList) {
+    if (isEssentialBypassPackage(pkg)) {
+      removed++;
+    } else {
+      nextReject.add(pkg);
+    }
+  }
+  if (removed == 0) {
+    return (props: current, removedCount: 0);
+  }
+  return (
+    props: current.copyWith(
+      enable: nextReject.isNotEmpty,
+      rejectList: nextReject,
+    ),
+    removedCount: removed,
   );
 }
 

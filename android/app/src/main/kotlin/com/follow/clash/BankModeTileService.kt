@@ -59,9 +59,14 @@ class BankModeTileService : android.service.quicksettings.TileService() {
         val status = DeveloperPrivacyManager.getStatusMap(appCtx)
         val hasPerm = status["hasWriteSecureSettings"] == true
         val isBankSafe = status["isBankSafe"] == true
+        val hotspotSafeHidden = status["hotspotSafeHidden"] == true
         val exposedCount = (status["exposedCount"] as? Int) ?: 0
         qsTile?.apply {
-            state = if (hasPerm && isBankSafe) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            state = if (hasPerm && (isBankSafe || hotspotSafeHidden)) {
+                Tile.STATE_ACTIVE
+            } else {
+                Tile.STATE_INACTIVE
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 subtitle = when {
                     !hasPerm -> appCtx.localizedString(
@@ -71,6 +76,10 @@ class BankModeTileService : android.service.quicksettings.TileService() {
                     isBankSafe -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_safe,
                         "Hidden · Bank safe",
+                    )
+                    hotspotSafeHidden -> appCtx.localizedString(
+                        CommonR.string.bank_mode_tile_keep_hotspot,
+                        "Hidden · Hotspot OK",
                     )
                     else -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_exposed,

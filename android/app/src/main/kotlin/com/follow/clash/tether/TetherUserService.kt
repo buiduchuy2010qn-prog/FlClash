@@ -787,6 +787,11 @@ class TetherUserService() : ITetherService.Stub() {
             commands.add("cmd appops set $pkg WAKE_LOCK allow >/dev/null 2>&1")
             commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
             commands.add("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                commands.add("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1")
+            }
+            commands.add("pm grant $pkg android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1")
+            commands.add("pm grant $pkg android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1")
         }
         if (commands.isEmpty()) return
         val script = commands.joinToString("; ")

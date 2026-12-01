@@ -359,4 +359,40 @@ class CarrierPlanProbeTest {
             ),
         )
     }
+
+    @Test
+    fun classifyNetworkGenerationDetects5g4g3g2gAndUnknown() {
+        assertEquals("5G", CarrierPlanProbe.classifyNetworkGeneration(20))
+        assertEquals("4G", CarrierPlanProbe.classifyNetworkGeneration(13))
+        assertEquals("4G", CarrierPlanProbe.classifyNetworkGeneration(18))
+        assertEquals("4G", CarrierPlanProbe.classifyNetworkGeneration(19))
+        assertEquals("3G", CarrierPlanProbe.classifyNetworkGeneration(15))
+        assertEquals("2G", CarrierPlanProbe.classifyNetworkGeneration(2))
+        assertEquals("", CarrierPlanProbe.classifyNetworkGeneration(0))
+    }
+
+    @Test
+    fun http80FilterRecognizesNewMediaBrandFamilies() {
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "fptplay.vn",
+                statusLine = "HTTP/1.1 302 Found",
+                headers = listOf("Location: https://fptplay.vn/"),
+            ),
+        )
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "open.spotify.com",
+                statusLine = "HTTP/1.1 301 Moved Permanently",
+                headers = listOf("Location: https://i.scdn.co/test"),
+            ),
+        )
+        assertTrue(
+            CarrierPlanProbe.isGenuineHttp80ZeroRatedResponse(
+                requestedHost = "www.netflix.com",
+                statusLine = "HTTP/1.1 302 Found",
+                headers = listOf("Location: https://fast.com/"),
+            ),
+        )
+    }
 }

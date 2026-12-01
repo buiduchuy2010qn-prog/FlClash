@@ -723,12 +723,14 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
               if (system.isAndroid)
                 ListItem(
                   leading: GlyphIcon(
-                    _bankPrivacyStatus?.isBankSafe == true
+                    (_bankPrivacyStatus?.isBankSafe == true ||
+                            _bankPrivacyStatus?.hotspotSafeHidden == true)
                         ? AppGlyphs.verified
                         : AppGlyphs.lock,
                     color: _bankPrivacyStatus == null
                         ? null
-                        : (_bankPrivacyStatus!.isBankSafe
+                        : ((_bankPrivacyStatus!.isBankSafe ||
+                                  _bankPrivacyStatus!.hotspotSafeHidden)
                               ? colors.success
                               : colors.warning),
                   ),
@@ -738,9 +740,11 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                         ? l.bankPrivacySubtitle
                         : (_bankPrivacyStatus!.isBankSafe
                               ? l.bankPrivacyHeroSafeTitle
-                              : l.bankPrivacyHotspotShortcutDescExposed(
-                                  _bankPrivacyStatus!.exposedCount,
-                                )),
+                              : (_bankPrivacyStatus!.hotspotSafeHidden
+                                    ? l.bankPrivacyHeroHotspotSafeTitle
+                                    : l.bankPrivacyHotspotShortcutDescExposed(
+                                        _bankPrivacyStatus!.exposedCount,
+                                      ))),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -835,12 +839,37 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: _healing ? null : () => unawaited(_runSelfHeal()),
               ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.sparkle),
-                title: Text(l.carrierProbeTitle),
-                subtitle: Text(l.carrierProbeSubtitle),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showCarrierPlanSheet(context)),
+              ValueListenableBuilder<CarrierPlanProbeResult?>(
+                valueListenable: lastCarrierProbeNotifier,
+                builder: (context, cachedProbe, _) {
+                  final subtitleText = switch (cachedProbe) {
+                    null => l.carrierProbeSubtitle,
+                    _ when !cachedProbe.ok => l.carrierProbeSubtitle,
+                    _ when cachedProbe.http80Open &&
+                        cachedProbe.reachablePlans.isEmpty =>
+                      '${cachedProbe.carrierDisplayLabel} · ${l.carrierPlanHttp80Open}',
+                    _ when cachedProbe.reachablePlans.isNotEmpty =>
+                      '${cachedProbe.carrierDisplayLabel} · ${l.carrierDoctorDataZeroRated(cachedProbe.reachablePlans.length)}',
+                    _ =>
+                      '${cachedProbe.carrierDisplayLabel} · ${l.carrierProbeSubtitle}',
+                  };
+                  return ListItem(
+                    leading: GlyphIcon(
+                      AppGlyphs.sparkle,
+                      color: cachedProbe != null && cachedProbe.ok
+                          ? colors.primary
+                          : null,
+                    ),
+                    title: Text(l.carrierProbeTitle),
+                    subtitle: Text(
+                      subtitleText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(showCarrierPlanSheet(context)),
+                  );
+                },
               ),
               ListItem(
                 leading: _generatingWarp

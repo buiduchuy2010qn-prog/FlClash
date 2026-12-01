@@ -58,6 +58,36 @@ void main() {
       expect(wlRes.matchedCount, 1);
       expect(wlRes.props.mode, AccessControlMode.acceptSelected);
       expect(wlRes.props.acceptList, ['com.example.browser']);
+
+      final countReject = countBypassedEssentialApps(res.props, const [
+        'com.VCB',
+        'com.vnid',
+        'com.vnpay.bidv',
+        'com.example.browser',
+      ]);
+      expect(countReject, 3);
+
+      final removed = removeEssentialAppsBypass(res.props, const [
+        'com.VCB',
+        'com.vnid',
+        'com.vnpay.bidv',
+        'com.example.browser',
+      ]);
+      expect(removed.removedCount, 3);
+      expect(removed.props.rejectList, ['com.existing.app']);
+      expect(removed.props.enable, isTrue);
+
+      final removedEmpty = removeEssentialAppsBypass(
+        const AccessControlProps(
+          enable: true,
+          mode: AccessControlMode.rejectSelected,
+          rejectList: ['com.vib.myvib2', 'com.vetc.customer', 'com.viettel.etc.epass'],
+        ),
+        const ['com.vib.myvib2', 'com.vetc.customer', 'com.viettel.etc.epass'],
+      );
+      expect(removedEmpty.removedCount, 3);
+      expect(removedEmpty.props.enable, isFalse);
+      expect(removedEmpty.props.rejectList, isEmpty);
     });
 
     test(
