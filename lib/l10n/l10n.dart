@@ -10573,6 +10573,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on VPN Hotspot above to route clients through VPN and track live devices.'**
   String get tetherSystemHotspotOnWarnDesc;
+
+  /// No description provided for @tetherUpstreamRouteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IP Leak Protection'**
+  String get tetherUpstreamRouteLabel;
+
+  /// No description provided for @tetherUpstreamVpnLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN Locked ({iface})'**
+  String tetherUpstreamVpnLocked(String iface);
+
+  /// No description provided for @tetherUpstreamHealing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting VPN tunnel...'**
+  String get tetherUpstreamHealing;
+
+  /// No description provided for @tetherUpstreamVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying VPN route...'**
+  String get tetherUpstreamVerifying;
+
+  /// No description provided for @oemHuaweiGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Huawei / Honor (EMUI & MagicOS)'**
+  String get oemHuaweiGuideTitle;
+
+  /// No description provided for @oemHuaweiGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.'**
+  String get oemHuaweiGuideDesc;
+
+  /// No description provided for @oemSamsungGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung Galaxy (One UI)'**
+  String get oemSamsungGuideTitle;
+
+  /// No description provided for @oemSamsungGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.'**
+  String get oemSamsungGuideDesc;
+
+  /// No description provided for @oemTranssionGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tecno / Infinix / itel (HiOS & XOS)'**
+  String get oemTranssionGuideTitle;
+
+  /// No description provided for @oemTranssionGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.'**
+  String get oemTranssionGuideDesc;
+
+  /// No description provided for @oemOpenBackgroundSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Brand Background & Battery Settings'**
+  String get oemOpenBackgroundSettings;
 }
 
 class _AppLocalizationsDelegate

@@ -6091,4 +6091,44 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get tetherSystemHotspotOnWarnDesc =>
       'Chạm để chuyển điểm phát hiện tại sang luồng VPN & đếm thiết bị trực tiếp.';
+
+  @override
+  String get tetherUpstreamRouteLabel => 'Chống rò IP 4G gốc';
+
+  @override
+  String tetherUpstreamVpnLocked(String iface) {
+    return 'Đang khóa qua VPN ($iface)';
+  }
+
+  @override
+  String get tetherUpstreamHealing => 'Đang tự khôi phục cầu VPN...';
+
+  @override
+  String get tetherUpstreamVerifying => 'Đang xác minh luồng VPN...';
+
+  @override
+  String get oemHuaweiGuideTitle =>
+      'Lưu ý riêng cho Huawei / Honor (EMUI & MagicOS)';
+
+  @override
+  String get oemHuaweiGuideDesc =>
+      'Bật thêm \"Cho phép gỡ lỗi ADB ở chế độ chỉ sạc\" trong Tùy chọn nhà phát triển và tắt tự quản lý pin cho FlClash.';
+
+  @override
+  String get oemSamsungGuideTitle => 'Lưu ý riêng cho Samsung Galaxy (One UI)';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      'Đặt pin FlClash sang \"Không hạn chế\" và thêm vào mục \"Ứng dụng không bao giờ nghỉ\" để phát Wi-Fi xuyên đêm không bị ngắt.';
+
+  @override
+  String get oemTranssionGuideTitle =>
+      'Lưu ý riêng cho Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      'Bật Tự khởi chạy trong Phone Master và giữ chế độ chạy nền để hệ thống không đóng dịch vụ phát Wi-Fi.';
+
+  @override
+  String get oemOpenBackgroundSettings => 'Mở cài đặt chạy nền / pin của hãng';
 }
