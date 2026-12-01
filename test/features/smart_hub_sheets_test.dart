@@ -157,6 +157,14 @@ void main() {
       expect(historyPadding.top, historyContext.sectionsTopPadding);
       expect(historyPadding.bottom, 20 + historyContext.bottomInset);
       expect(formatHotspotDuration(930), '15p');
+      expect(formatHotspotLiveDuration(0), '0s');
+      expect(formatHotspotLiveDuration(45), '45s');
+      expect(formatHotspotLiveDuration(65), '1p 05s');
+      expect(formatHotspotLiveDuration(3723), '1h 02p 03s');
+      expect(formatHotspotSessionClock(0), '00:00');
+      expect(formatHotspotSessionClock(45), '00:45');
+      expect(formatHotspotSessionClock(258), '04:18');
+      expect(formatHotspotSessionClock(3723), '1:02:03');
       expect(formatHotspotBytes(150 * 1024 * 1024), '150 MB');
       expect(tester.takeException(), isNull);
     },

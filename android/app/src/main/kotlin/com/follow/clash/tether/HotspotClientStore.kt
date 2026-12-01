@@ -94,6 +94,7 @@ class HotspotClientTracker {
     private var automationConfig = HotspotAutomationConfig()
 
     private var lastPollMs: Long = -1L
+    private var pendingTimeMs: Long = 0L
     private var hasTunBaseline: Boolean = false
     private var prevTunUp: Long = 0L
     private var prevTunDown: Long = 0L
@@ -104,6 +105,7 @@ class HotspotClientTracker {
 
     fun resetLiveBaselines() {
         lastPollMs = -1L
+        pendingTimeMs = 0L
         hasTunBaseline = false
         prevTunUp = 0L
         prevTunDown = 0L
@@ -138,12 +140,14 @@ class HotspotClientTracker {
     ): PollEnforcementResult {
         expireStaleQuotaBlocksLocked(dayKey)
 
-        val elapsedMs = if (lastPollMs >= 0L && nowMs > lastPollMs) nowMs - lastPollMs else 0L
-        val dtSec = if (elapsedMs >= 500L) {
-            ((elapsedMs + 500L) / 1000L).coerceIn(1L, 15L)
+        val rawElapsedMs = if (lastPollMs >= 0L && nowMs > lastPollMs) {
+            (nowMs - lastPollMs).coerceAtMost(60_000L)
         } else {
             0L
         }
+        val totalMs = pendingTimeMs + rawElapsedMs
+        val dtSec = totalMs / 1000L
+        pendingTimeMs = totalMs % 1000L
 
         val tunUpDelta: Long
         val tunDownDelta: Long

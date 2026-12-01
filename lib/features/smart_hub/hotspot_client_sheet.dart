@@ -36,6 +36,27 @@ String formatHotspotDuration(int seconds) {
   return '${hours}h ${mins}p';
 }
 
+String formatHotspotLiveDuration(int seconds) {
+  if (seconds <= 0) return '0s';
+  if (seconds < 60) return '${seconds}s';
+  final totalMin = seconds ~/ 60;
+  final secs = seconds % 60;
+  final sStr = secs.toString().padLeft(2, '0');
+  if (totalMin < 60) return '${totalMin}p ${sStr}s';
+  final hours = totalMin ~/ 60;
+  final mins = (totalMin % 60).toString().padLeft(2, '0');
+  return '${hours}h ${mins}p ${sStr}s';
+}
+
+String formatHotspotSessionClock(int seconds) {
+  if (seconds <= 0) return '00:00';
+  final hours = seconds ~/ 3600;
+  final mins = ((seconds % 3600) ~/ 60).toString().padLeft(2, '0');
+  final secs = (seconds % 60).toString().padLeft(2, '0');
+  if (hours > 0) return '$hours:$mins:$secs';
+  return '$mins:$secs';
+}
+
 String formatHotspotTimeRange(int firstSeenMs, int lastSeenMs) {
   if (firstSeenMs <= 0 && lastSeenMs <= 0) return '';
   String fmt(int ms) {
@@ -75,9 +96,15 @@ String describeBlockReason(String reason, AppLocalizations l) {
 
 String buildHotspotClientSummaryLine(
   TetherConnectedClient client,
-  AppLocalizations l,
-) {
-  final dur = formatHotspotDuration(client.onlineSeconds);
+  AppLocalizations l, {
+  bool live = false,
+  int extraSeconds = 0,
+}) {
+  final effectiveSeconds =
+      client.onlineSeconds + (live ? extraSeconds.clamp(0, 120) : 0);
+  final dur = live
+      ? formatHotspotLiveDuration(effectiveSeconds)
+      : formatHotspotDuration(client.onlineSeconds);
   final dataStr = formatHotspotBytes(client.totalBytes);
   final approx = client.estimatedTraffic ? '~' : '';
   final timeQuota = client.timeLimitMinutes > 0

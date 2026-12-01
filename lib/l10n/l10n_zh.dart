@@ -5701,4 +5701,16 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get adbDiagRecNeedUsbDebugOffline =>
       '当前 Wi-Fi 与 USB 调试均已关闭，系统已停止 ADB/TCP 5555。请在开发者选项中开启 USB 调试，然后连接一次 Wi-Fi 并开启无线调试以激活 TCP 5555。';
+
+  @override
+  String get tetherHotspotStarting => '正在开启 VPN 热点...';
+
+  @override
+  String get tetherHotspotStopping => '正在关闭 VPN 热点...';
+
+  @override
+  String get tetherSystemHotspotOnWarnTitle => '系统热点已开启（尚未经过 VPN 保护）';
+
+  @override
+  String get tetherSystemHotspotOnWarnDesc => '点击立即将当前热点接入 VPN 通道并实时统计已连接设备。';
 }

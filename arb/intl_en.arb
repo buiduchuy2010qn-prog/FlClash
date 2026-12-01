@@ -2358,5 +2358,9 @@
   "adbUsbDebugOfflineWarnDesc": "Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).",
   "adbDiagUsbDebugRow": "USB Debugging (Keeps TCP 5555 Offline)",
   "adbDiagRecReadyNeedUsbDebug": "Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.",
-  "adbDiagRecNeedUsbDebugOffline": "Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555."
+  "adbDiagRecNeedUsbDebugOffline": "Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.",
+  "tetherHotspotStarting": "Starting VPN hotspot...",
+  "tetherHotspotStopping": "Stopping VPN hotspot...",
+  "tetherSystemHotspotOnWarnTitle": "System Hotspot is ON (not routed through VPN)",
+  "tetherSystemHotspotOnWarnDesc": "Turn on VPN Hotspot above to route clients through VPN and track live devices."
 }

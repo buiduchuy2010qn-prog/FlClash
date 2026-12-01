@@ -28,29 +28,48 @@ class TetherHubSheet extends ConsumerStatefulWidget {
 }
 
 class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
+  static ShizukuTetherStatus? _cachedAndroidStatus;
+
   final _adbHostController = TextEditingController();
   final _adbPortController = TextEditingController();
   final _adbCodeController = TextEditingController();
 
-  ShizukuTetherStatus _status = const ShizukuTetherStatus.unsupported();
+  late ShizukuTetherStatus _status = system.isAndroid
+      ? (_cachedAndroidStatus ?? const ShizukuTetherStatus.unsupported())
+      : const ShizukuTetherStatus.unsupported();
   WindowsHotspotStatus _winHotspot = const WindowsHotspotStatus.unsupported();
-  bool _loading = true;
+  late bool _loading = system.isAndroid && _cachedAndroidStatus == null;
   bool _refreshing = false;
   bool _toggling = false;
+  bool? _pendingActive;
   bool _winToggling = false;
   bool _pairing = false;
   bool _showManualPair = false;
   String? _pairFeedback;
+  DateTime _statusSyncedAt = DateTime.now();
+  int _liveExtraSeconds = 0;
+  final Map<String, int> _liveClientFloorSec = {};
   Timer? _clientPollTimer;
+  Timer? _liveClockTimer;
 
   @override
   void initState() {
     super.initState();
     if (system.isAndroid) {
       unawaited(_refreshStatus());
-      _clientPollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      _clientPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
         if (mounted && !_toggling && !_refreshing) {
           unawaited(_refreshStatus());
+        }
+      });
+      _liveClockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || !_status.active || _toggling) return;
+        final elapsed = DateTime.now()
+            .difference(_statusSyncedAt)
+            .inSeconds
+            .clamp(0, 60);
+        if (elapsed != _liveExtraSeconds) {
+          setState(() => _liveExtraSeconds = elapsed);
         }
       });
     } else if (system.isWindows) {
@@ -68,10 +87,56 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   @override
   void dispose() {
     _clientPollTimer?.cancel();
+    _liveClockTimer?.cancel();
     _adbHostController.dispose();
     _adbPortController.dispose();
     _adbCodeController.dispose();
     super.dispose();
+  }
+
+  String _clientLiveKey(TetherConnectedClient client) {
+    return client.mac.isNotEmpty ? client.mac.toLowerCase() : client.ip;
+  }
+
+  int _liveClientExtraSeconds(TetherConnectedClient client) {
+    final key = _clientLiveKey(client);
+    final raw = client.onlineSeconds + _liveExtraSeconds;
+    if (key.isEmpty) return _liveExtraSeconds;
+    final prev = _liveClientFloorSec[key] ?? 0;
+    final eff = raw >= prev ? raw : prev;
+    _liveClientFloorSec[key] = eff;
+    return (eff - client.onlineSeconds).clamp(0, 120);
+  }
+
+  bool _isClientOnlineNow(TetherConnectedClient device) {
+    if (!_status.active) return false;
+    final mac = device.mac.toLowerCase();
+    return _status.connectedClients.any(
+      (c) =>
+          (mac.isNotEmpty && c.mac.toLowerCase() == mac) ||
+          (device.ip.isNotEmpty && c.ip == device.ip),
+    );
+  }
+
+  void _applyAndroidStatus(ShizukuTetherStatus next) {
+    _cachedAndroidStatus = next;
+    _status = next;
+    _loading = false;
+    _statusSyncedAt = DateTime.now();
+    _liveExtraSeconds = 0;
+    if (!next.active) {
+      _liveClientFloorSec.clear();
+    } else {
+      final activeByKey = <String, TetherConnectedClient>{
+        for (final client in next.connectedClients)
+          if (_clientLiveKey(client).isNotEmpty) _clientLiveKey(client): client,
+      };
+      _liveClientFloorSec.removeWhere((key, floorSec) {
+        final c = activeByKey[key];
+        if (c == null) return true;
+        return c.onlineSeconds + 5 < floorSec;
+      });
+    }
   }
 
   Future<void> _refreshStatus() async {
@@ -85,8 +150,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       final next = await app!.getShizukuTetherStatus();
       if (!mounted) return;
       setState(() {
-        _status = next;
-        _loading = false;
+        _applyAndroidStatus(next);
       });
     } finally {
       _refreshing = false;
@@ -157,11 +221,17 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   Future<void> _toggleHotspot(bool enable) async {
     if (_toggling || !system.isAndroid || app == null) return;
     final l = context.appLocalizations;
-    setState(() => _toggling = true);
+    unawaited(HapticFeedback.selectionClick());
+    setState(() {
+      _toggling = true;
+      _pendingActive = enable;
+    });
     try {
       if (!enable) {
         final stopped = await app!.stopShizukuTether();
-        if (mounted) setState(() => _status = stopped);
+        if (mounted) {
+          setState(() => _applyAndroidStatus(stopped));
+        }
         return;
       }
       final includeUsb = ref.read(tetherIncludeUsbProvider);
@@ -184,7 +254,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       if (!mounted) return;
       if (res.ok && res.status != null) {
         ref.read(rootHotspotShareProvider.notifier).value = false;
-        setState(() => _status = res.status!);
+        setState(() => _applyAndroidStatus(res.status!));
       } else {
         await _refreshStatus();
         if (!mounted) return;
@@ -194,7 +264,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         dialogs.showBanner(msg, level: BannerLevel.error);
       }
     } finally {
-      if (mounted) setState(() => _toggling = false);
+      if (mounted) {
+        setState(() {
+          _toggling = false;
+          _pendingActive = null;
+        });
+      }
     }
   }
 
@@ -340,12 +415,27 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
             _status.oem == 'oppo' ||
             _status.oem == 'vivo');
 
-    final activeHotspotSubtitle = _status.active
-        ? switch (_status.privilegeMode) {
-            'root' => '${l.shizukuStateActive} · ${l.tetherBackendRoot}',
-            'shizuku' => '${l.shizukuStateActive} · ${l.tetherBackendShizuku}',
-            _ => '${l.shizukuStateActive} · ${l.tetherBackendAdb}',
-          }
+    final effectiveHotspotActive = _pendingActive ?? _status.active;
+    final baseSessionSeconds =
+        (_status.active &&
+            _status.sessionStartedAtMs > 0 &&
+            _status.serverNowMs >= _status.sessionStartedAtMs)
+        ? (_status.serverNowMs - _status.sessionStartedAtMs) ~/ 1000
+        : 0;
+    final liveSessionSeconds = _status.active
+        ? baseSessionSeconds + _liveExtraSeconds
+        : 0;
+    final backendLabel = switch (_status.privilegeMode) {
+      'root' => l.tetherBackendRoot,
+      'shizuku' => l.tetherBackendShizuku,
+      _ => l.tetherBackendAdb,
+    };
+    final activeHotspotSubtitle = _toggling && _pendingActive != null
+        ? (_pendingActive! ? l.tetherHotspotStarting : l.tetherHotspotStopping)
+        : _status.active
+        ? (_status.sessionStartedAtMs > 0
+              ? '${l.shizukuStateActive} · ${formatHotspotSessionClock(liveSessionSeconds)} · $backendLabel'
+              : '${l.shizukuStateActive} · $backendLabel')
         : l.tetherHotspotToggleDesc;
 
     return Scaffold(
@@ -476,16 +566,30 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     leading: _toggling
                         ? const ActivityIndicator(size: 18)
                         : GlyphIcon(
-                            _status.active ? AppGlyphs.wifi : AppGlyphs.wifiOff,
-                            color: _status.active ? colors.success : null,
+                            effectiveHotspotActive
+                                ? AppGlyphs.wifi
+                                : AppGlyphs.wifiOff,
+                            color: effectiveHotspotActive
+                                ? colors.success
+                                : null,
                           ),
                     title: Text(l.tetherHotspotToggle),
                     subtitle: Text(activeHotspotSubtitle),
-                    value: _status.active,
+                    value: effectiveHotspotActive,
                     onChanged: _toggling
                         ? null
                         : (value) => unawaited(_toggleHotspot(value)),
                   ),
+                  if (!_toggling &&
+                      !_status.active &&
+                      _status.wifiHotspotActive)
+                    ListItem(
+                      leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+                      title: Text(l.tetherSystemHotspotOnWarnTitle),
+                      subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(_toggleHotspot(true)),
+                    ),
                   ListItem.toggle(
                     title: Text(l.tetherAutoShareOnVpn),
                     subtitle: Text(l.tetherAutoShareOnVpnDesc),
@@ -511,7 +615,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         enabled: value,
                       );
                       if (mounted && next != null) {
-                        setState(() => _status = next);
+                        setState(() => _applyAndroidStatus(next));
                       }
                     }()),
                   ),
@@ -532,7 +636,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         context,
                         initialConfig: _status.automationConfig,
                         onStatusUpdated: (next) {
-                          if (mounted) setState(() => _status = next);
+                          if (mounted) {
+                            setState(() => _applyAndroidStatus(next));
+                          }
                         },
                       ),
                     ),
@@ -568,7 +674,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${buildHotspotClientSummaryLine(client, l)}'
+                            '${buildHotspotClientSummaryLine(client, l, live: true, extraSeconds: _liveClientExtraSeconds(client))}'
                             '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -581,7 +687,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                               clientBlockingSupported:
                                   _status.clientBlockingSupported,
                               onStatusUpdated: (next) {
-                                if (mounted) setState(() => _status = next);
+                                if (mounted) {
+                                  setState(() => _applyAndroidStatus(next));
+                                }
                               },
                             ),
                           ),
@@ -621,7 +729,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             clientBlockingSupported:
                                 _status.clientBlockingSupported,
                             onStatusUpdated: (next) {
-                              if (mounted) setState(() => _status = next);
+                              if (mounted) {
+                                setState(() => _applyAndroidStatus(next));
+                              }
                             },
                           ),
                         ),
@@ -667,7 +777,16 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            buildHotspotClientSummaryLine(device, l),
+                            _isClientOnlineNow(device)
+                                ? buildHotspotClientSummaryLine(
+                                    device,
+                                    l,
+                                    live: true,
+                                    extraSeconds: _liveClientExtraSeconds(
+                                      device,
+                                    ),
+                                  )
+                                : buildHotspotClientSummaryLine(device, l),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -679,7 +798,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                               clientBlockingSupported:
                                   _status.clientBlockingSupported,
                               onStatusUpdated: (next) {
-                                if (mounted) setState(() => _status = next);
+                                if (mounted) {
+                                  setState(() => _applyAndroidStatus(next));
+                                }
                               },
                             ),
                           ),
@@ -698,7 +819,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                           context,
                           initialStatus: _status,
                           onStatusUpdated: (next) {
-                            if (mounted) setState(() => _status = next);
+                            if (mounted) {
+                              setState(() => _applyAndroidStatus(next));
+                            }
                           },
                         ),
                       ),
@@ -771,7 +894,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       onChanged: (value) => unawaited(() async {
                         final next = await app?.setAdbTcpMode(enabled: value);
                         if (mounted && next != null) {
-                          setState(() => _status = next);
+                          setState(() => _applyAndroidStatus(next));
                         }
                       }()),
                     ),

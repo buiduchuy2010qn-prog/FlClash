@@ -56,6 +56,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
   Map<ServiceTarget, ServiceCheck>? _webResults;
   bool _generatingWarp = false;
   bool _batteryUnrestricted = true;
+  ShizukuTetherStatus? _tetherStatus;
   StreamSubscription<bool>? _batterySub;
 
   @override
@@ -64,6 +65,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     unawaited(_refreshFootprint());
     if (system.isAndroid) {
       unawaited(_loadBatteryState());
+      unawaited(_loadTetherState());
       _batterySub = batteryOptimization?.onChanged.listen((unrestricted) {
         if (mounted) {
           setState(() => _batteryUnrestricted = unrestricted);
@@ -82,6 +84,12 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     final compat = await app?.getOemCompatStatus();
     if (!mounted || compat == null) return;
     setState(() => _batteryUnrestricted = compat.batteryUnrestricted);
+  }
+
+  Future<void> _loadTetherState() async {
+    final status = await app?.getShizukuTetherStatus();
+    if (!mounted || status == null) return;
+    setState(() => _tetherStatus = status);
   }
 
   Future<void> _refreshFootprint({bool manual = false}) async {
@@ -684,11 +692,23 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
             title: l.smartSharingTrafficSection,
             items: [
               ListItem(
-                leading: const GlyphIcon(AppGlyphs.wifi),
+                leading: GlyphIcon(
+                  AppGlyphs.wifi,
+                  color: _tetherStatus?.active == true ? colors.success : null,
+                ),
                 title: Text(l.tetherHubTitle),
-                subtitle: Text(l.tetherHubSubtitle),
+                subtitle: Text(
+                  _tetherStatus?.active == true
+                      ? '${l.shizukuStateActive} · ${l.tetherConnectedClientsTitle(_tetherStatus!.connectedClientCount)}'
+                      : l.tetherHubSubtitle,
+                ),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showTetherHubSheet(context)),
+                onTap: () => unawaited(() async {
+                  await showTetherHubSheet(context);
+                  if (system.isAndroid && mounted) {
+                    unawaited(_loadTetherState());
+                  }
+                }()),
               ),
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.dataUsage),

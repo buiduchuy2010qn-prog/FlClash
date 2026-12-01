@@ -343,4 +343,22 @@ class HotspotClientTrackerTest {
             ),
         )
     }
+
+    @Test
+    fun fractionalSubSecondPollsAccumulateWithoutDroppingTime() {
+        val tracker = HotspotClientTracker()
+        val mac = "aa:bb:cc:dd:ee:77"
+        val day = "2026-12-01"
+
+        tracker.onPoll(1_000L, day, listOf(client(mac)), ClientTrafficSnapshot())
+        tracker.onPoll(1_300L, day, listOf(client(mac)), ClientTrafficSnapshot())
+        tracker.onPoll(2_000L, day, listOf(client(mac)), ClientTrafficSnapshot())
+        tracker.onPoll(2_500L, day, listOf(client(mac)), ClientTrafficSnapshot())
+        tracker.onPoll(3_000L, day, listOf(client(mac)), ClientTrafficSnapshot())
+
+        val status = tracker.buildStatusPayload(listOf(client(mac)), day)
+        @Suppress("UNCHECKED_CAST")
+        val connected = status["connectedClients"] as List<Map<String, Any?>>
+        assertEquals(2L, connected.first()["onlineSeconds"])
+    }
 }

@@ -31,11 +31,13 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
@@ -88,8 +90,12 @@ class TetherUserService() : ITetherService.Stub() {
     private var testInterfaceName: String? = null
     private var activeTetheringTypes: MutableSet<Int> = mutableSetOf()
     private var tetheringEventCallback: Any? = null
+    private var softApCallback: Any? = null
+    private val liveWifiApState = AtomicInteger(-1)
     private val liveTetheredIfaces = AtomicReference<Set<String>>(emptySet())
     private val callbackClients = AtomicReference<List<Triple<String, String, String>>>(emptyList())
+    private val softApClientsByInstance = ConcurrentHashMap<String, List<Triple<String, String, String>>>()
+    private val knownClientMetaByMac = ConcurrentHashMap<String, Pair<String, String>>()
     @Volatile
     private var blockedClientMacs: Set<String> = emptySet()
     private var lastErrorMessage: String = ""
@@ -137,6 +143,7 @@ class TetherUserService() : ITetherService.Stub() {
                     isTunInterfaceUp(existingIface)
                 ) {
                     registerTetheringEventCallback(tm)
+                    registerSoftApCallback(context)
                     setPreferTestNetworks(tm, cm, true)
                     acquireShellKeepAwakeLocks(context)
                     disableSoftApIdleTimeout(context)
@@ -159,6 +166,7 @@ class TetherUserService() : ITetherService.Stub() {
                     stopTetherLocked()
                 }
                 registerTetheringEventCallback(tm)
+                registerSoftApCallback(context)
                 val tnm = resolveTestNetworkManager(context)
                 testNetworkManager = tnm
 
@@ -253,14 +261,73 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     override fun getConnectedClientsJson(): String {
+        val context = runCatching { resolveShellContext() }.getOrNull()
         val cbList = callbackClients.get()
+        val apList = softApClientsByInstance.values.flatten()
+        val semList = if (context != null) readSemWifiApStaList(context) else emptyList()
+        val iwList = readIwStationClients()
         val ipNeigh = readCommandOutput(listOf("sh", "-c", "ip -4 neigh show 2>/dev/null"))
         val procArp = readTextFileSafe("/proc/net/arp")
         val leases = readTextFileSafe("/data/misc/dhcp/dnsmasq.leases")
             .ifBlank { readTextFileSafe("/data/misc/wifi/dnsmasq.leases") }
-        val neighborList = parseNeighborClients(ipNeigh, procArp, leases)
-        val merged = mergeConnectedClients(cbList, neighborList)
-        return encodeClientsJson(merged)
+        val neighborList = parseNeighborClients(
+            ipNeighOutput = ipNeigh,
+            procArpOutput = procArp,
+            leasesOutput = leases,
+            includeWlan0 = isWlan0HostingSoftAp(context),
+        )
+        val merged = mergeConnectedClients(cbList + neighborList, apList + semList + iwList)
+        val enriched = enrichClientsWithMetaCache(merged, knownClientMetaByMac)
+        return encodeClientsJson(enriched)
+    }
+
+    private fun readSemWifiApStaList(context: Context): List<Triple<String, String, String>> {
+        return runCatching {
+            val managers = listOfNotNull(
+                context.getSystemService("sem_wifi"),
+                context.getSystemService(Context.WIFI_SERVICE),
+            )
+            for (mgr in managers) {
+                for (name in listOf("semGetWifiApStaList", "getWifiApStaList")) {
+                    val m = mgr.javaClass.methods.firstOrNull {
+                        it.name == name && it.parameterTypes.isEmpty()
+                    } ?: continue
+                    val raw = runCatching { m.invoke(mgr) }.getOrNull() ?: continue
+                    val parsed = parseSemWifiApStaList(raw)
+                    if (parsed.isNotEmpty()) return@runCatching parsed
+                }
+            }
+            emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    private fun readIwStationClients(): List<Triple<String, String, String>> {
+        val out = mutableListOf<Triple<String, String, String>>()
+        for (apIface in resolveDownstreamWifiApIfaces()) {
+            val dump = readCommandOutput(listOf("sh", "-c", "iw dev '$apIface' station dump 2>/dev/null"))
+            for (mac in parseIwStationDump(dump).keys) {
+                out.add(Triple("", mac, ""))
+            }
+        }
+        return out
+    }
+
+    private fun isWlan0HostingSoftAp(context: Context?): Boolean {
+        val apActive = context != null && isWifiManagerApActive(context)
+        val explicitDisabled = context != null && isWifiManagerApExplicitlyDisabled(context)
+        if (!apActive && explicitDisabled) return false
+        return runCatching {
+            val ni = NetworkInterface.getByName("wlan0") ?: return@runCatching false
+            if (!ni.isUp) return@runCatching false
+            ni.interfaceAddresses.any { addr ->
+                val host = (addr.address as? Inet4Address)?.hostAddress.orEmpty()
+                isWlan0HotspotIpv4(
+                    host = host,
+                    wifiTetheringStarted = TETHERING_WIFI in activeTetheringTypes || apActive,
+                    apExplicitlyDisabled = explicitDisabled,
+                )
+            }
+        }.getOrDefault(false)
     }
 
     override fun getClientTrafficStatsJson(): String {
@@ -610,7 +677,24 @@ class TetherUserService() : ITetherService.Stub() {
         return linkOut.contains("$name:", ignoreCase = false)
     }
 
+    private fun isUsbOrEthInterfaceName(name: String): Boolean {
+        val lower = name.trim().lowercase(Locale.ROOT)
+        return lower.startsWith("rndis") ||
+            lower.startsWith("ncm") ||
+            lower.startsWith("usb") ||
+            lower == "eth1"
+    }
+
     private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean {
+        val apState = readWifiManagerApState(context)
+        if (apState == 12 || apState == 13) return true
+        if (apState == 10 || apState == 11) {
+            if (TETHERING_USB in activeTetheringTypes || TETHERING_ETHERNET in activeTetheringTypes) {
+                if (liveTetheredIfaces.get().any { isUsbOrEthInterfaceName(it) }) return true
+                if (hasTetheredIfaces(tm)) return true
+            }
+            return false
+        }
         val reported = liveTetheredIfaces.get()
         if (reported.any { isDownstreamHotspotInterfaceName(it) || it.startsWith("wlan", true) }) {
             return true
@@ -618,13 +702,94 @@ class TetherUserService() : ITetherService.Stub() {
         if (hasTetheredIfaces(tm)) return true
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
         if (hasTetheredIfaces(cm)) return true
-        if (isWifiManagerApActive(context)) return true
-        if (hasDownstreamNetworkInterface(allowWlan0GenericPrivate = !isWifiManagerApExplicitlyDisabled(context))) return true
+        if (hasDownstreamNetworkInterface(allowWlan0GenericPrivate = true)) return true
         val ipLinkUp = readCommandOutput(listOf("sh", "-c", "ip -o link show up 2>/dev/null"))
-        if (isHotspotActiveFromShellOutputs(ipLinkUp, "")) return true
-        val dumpsysTethering = readCommandOutput(listOf("sh", "-c", "dumpsys tethering 2>/dev/null | head -n 80"))
-        val dumpsysWifi = readCommandOutput(listOf("sh", "-c", "dumpsys wifi 2>/dev/null | grep -iE 'WifiApState|SoftAp' | head -n 20"))
-        return isHotspotActiveFromShellOutputs(ipLinkUp, "$dumpsysTethering\n$dumpsysWifi")
+        return isHotspotActiveFromShellOutputs(ipLinkUp, "")
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun registerSoftApCallback(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || softApCallback != null) return
+        runCatching {
+            val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+            val cbClass = Class.forName("android.net.wifi.WifiManager\$SoftApCallback")
+            val proxy = Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { self, method, args ->
+                when (method.name) {
+                    "onStateChanged" -> {
+                        val st = args?.firstOrNull() as? Int
+                        if (st != null) {
+                            liveWifiApState.set(st)
+                            if (st == 10 || st == 11) {
+                                softApClientsByInstance.clear()
+                            }
+                        }
+                        null
+                    }
+                    "onConnectedClientsChanged" -> {
+                        val rawList = (args?.lastOrNull() as? Iterable<*>)
+                            ?: (args?.firstOrNull { it is Iterable<*> } as? Iterable<*>)
+                        val list = mutableListOf<Triple<String, String, String>>()
+                        if (rawList != null) {
+                            for (client in rawList) {
+                                if (client == null) continue
+                                val rawMac = runCatching {
+                                    client.javaClass.getMethod("getMacAddress").invoke(client)?.toString()
+                                }.getOrNull().orEmpty()
+                                val mac = normalizeMac(rawMac) ?: continue
+                                list.add(Triple("", mac, ""))
+                            }
+                        }
+                        if (args != null && args.size >= 2) {
+                            val info = args[0]
+                            val instanceKey = runCatching {
+                                info?.javaClass?.getMethod("getApInstanceIdentifier")?.invoke(info)?.toString()
+                            }.getOrNull()?.takeIf { it.isNotBlank() }
+                                ?: info?.toString()?.takeIf { it.isNotBlank() }
+                                ?: "default"
+                            softApClientsByInstance[instanceKey] = list
+                        } else {
+                            softApClientsByInstance.clear()
+                            softApClientsByInstance["default"] = list
+                        }
+                        null
+                    }
+                    "hashCode" -> System.identityHashCode(self)
+                    "equals" -> self === args?.firstOrNull()
+                    "toString" -> "SoftApCallback"
+                    else -> null
+                }
+            }
+            val reg = wm.javaClass.methods.firstOrNull {
+                it.name == "registerSoftApCallback" &&
+                    it.parameterTypes.size == 2 &&
+                    Executor::class.java.isAssignableFrom(it.parameterTypes[0])
+            } ?: return
+            reg.isAccessible = true
+            reg.invoke(wm, tetheringCallbackExecutor, proxy)
+            softApCallback = proxy
+        }
+    }
+
+    private fun unregisterSoftApCallback(context: Context?) {
+        val cb = softApCallback ?: run {
+            liveWifiApState.set(-1)
+            softApClientsByInstance.clear()
+            knownClientMetaByMac.clear()
+            return
+        }
+        softApCallback = null
+        liveWifiApState.set(-1)
+        softApClientsByInstance.clear()
+        knownClientMetaByMac.clear()
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        runCatching {
+            val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+            val unreg = wm.javaClass.methods.firstOrNull {
+                it.name == "unregisterSoftApCallback" && it.parameterTypes.size == 1
+            } ?: return
+            unreg.isAccessible = true
+            unreg.invoke(wm, cb)
+        }
     }
 
     private fun registerTetheringEventCallback(tm: Any) {
@@ -732,20 +897,22 @@ class TetherUserService() : ITetherService.Stub() {
                 it.name == "getTetheredIfaces" && it.parameterTypes.isEmpty()
             } ?: return false
             method.isAccessible = true
-            when (val value = method.invoke(manager)) {
-                is Array<*> -> value.any { (it as? String)?.isNotBlank() == true }
-                is Collection<*> -> value.any { (it as? String)?.isNotBlank() == true }
+            val value = method.invoke(manager)
+            when {
+                value is Array<*> -> value.any { (it as? String)?.isNotBlank() == true }
+                value is Collection<*> -> value.any { (it as? String)?.isNotBlank() == true }
                 else -> false
             }
         }.getOrDefault(false)
     }
 
-    private fun isWifiManagerApActive(context: Context): Boolean {
+    private fun readWifiManagerApState(context: Context): Int {
         return runCatching {
             val managers = listOfNotNull(
                 context.getSystemService("sem_wifi"),
                 context.getSystemService(Context.WIFI_SERVICE),
             )
+            var disabledState = -1
             for (mgr in managers) {
                 for (methodName in listOf("semGetWifiApState", "getWifiApState")) {
                     val stateMethod = mgr.javaClass.methods.firstOrNull {
@@ -753,43 +920,31 @@ class TetherUserService() : ITetherService.Stub() {
                     }
                     if (stateMethod != null) {
                         val state = runCatching { stateMethod.invoke(mgr) as? Int }.getOrNull()
-                        if (state == 12 || state == 13) return true
+                        if (state == 12 || state == 13) return@runCatching state
+                        if ((state == 10 || state == 11) && disabledState == -1) {
+                            disabledState = state
+                        }
                     }
                 }
                 val enabledMethod = mgr.javaClass.methods.firstOrNull {
                     it.name == "isWifiApEnabled" && it.parameterTypes.isEmpty()
                 }
-                if ((enabledMethod?.invoke(mgr) as? Boolean) == true) return true
+                if ((enabledMethod?.invoke(mgr) as? Boolean) == true) return@runCatching 13
             }
-            false
-        }.getOrDefault(false)
+            if (disabledState >= 10) return@runCatching disabledState
+            val cbState = liveWifiApState.get()
+            if (cbState >= 10) cbState else -1
+        }.getOrDefault(-1)
+    }
+
+    private fun isWifiManagerApActive(context: Context): Boolean {
+        val st = readWifiManagerApState(context)
+        return st == 12 || st == 13
     }
 
     private fun isWifiManagerApExplicitlyDisabled(context: Context): Boolean {
-        return runCatching {
-            val managers = listOfNotNull(
-                context.getSystemService("sem_wifi"),
-                context.getSystemService(Context.WIFI_SERVICE),
-            )
-            var sawDisabled = false
-            for (mgr in managers) {
-                for (methodName in listOf("semGetWifiApState", "getWifiApState")) {
-                    val stateMethod = mgr.javaClass.methods.firstOrNull {
-                        it.name == methodName && it.parameterTypes.isEmpty()
-                    }
-                    if (stateMethod != null) {
-                        val state = runCatching { stateMethod.invoke(mgr) as? Int }.getOrNull()
-                        if (state == 12 || state == 13) return false
-                        if (state == 10 || state == 11) sawDisabled = true
-                    }
-                }
-                val enabledMethod = mgr.javaClass.methods.firstOrNull {
-                    it.name == "isWifiApEnabled" && it.parameterTypes.isEmpty()
-                }
-                if ((enabledMethod?.invoke(mgr) as? Boolean) == true) return false
-            }
-            sawDisabled
-        }.getOrDefault(false)
+        val st = readWifiManagerApState(context)
+        return st == 10 || st == 11
     }
 
     private fun hasDownstreamNetworkInterface(allowWlan0GenericPrivate: Boolean = true): Boolean {
@@ -1108,7 +1263,7 @@ class TetherUserService() : ITetherService.Stub() {
             return
         }
 
-        if (lastErr != null) throw lastErr!!
+        lastErr?.let { throw it }
         error("No compatible TestNetworkManager.setupTestNetwork overload found")
     }
 
@@ -1520,19 +1675,33 @@ class TetherUserService() : ITetherService.Stub() {
     private fun stopTetherLocked() {
         val context = runCatching { resolveShellContext() }.getOrNull()
         val tm = context?.getSystemService("tethering")
+        unregisterSoftApCallback(context)
         unregisterTetheringEventCallback(tm)
 
+        val typesToStop = (activeTetheringTypes + TETHERING_WIFI).distinct()
         if (tm != null) {
-            for (type in activeTetheringTypes.toList()) {
+            for (type in typesToStop) {
                 stopTetheringType(tm, type)
             }
         }
-        if (context != null && TETHERING_WIFI in activeTetheringTypes) {
+        if (context != null) {
             runCatching {
                 val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
                 wifiManager?.javaClass?.methods?.firstOrNull {
                     it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
                 }?.invoke(wifiManager)
+            }
+            runCatching {
+                val semWifi = context.getSystemService("sem_wifi")
+                if (semWifi != null) {
+                    semWifi.javaClass.methods.firstOrNull {
+                        it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
+                    }?.invoke(semWifi)
+                    semWifi.javaClass.methods.firstOrNull {
+                        it.name == "semSetWifiApEnabled" && it.parameterTypes.size == 2 &&
+                            it.parameterTypes[1] == Boolean::class.javaPrimitiveType
+                    }?.invoke(semWifi, null, false)
+                }
             }
         }
         activeTetheringTypes.clear()
@@ -1554,7 +1723,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 9
+        const val CONTRACT_VERSION = 10
         const val SHELL_PACKAGE = "com.android.shell"
         private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }
@@ -1772,7 +1941,17 @@ class TetherUserService() : ITetherService.Stub() {
             ipNeighOutput: String,
             procArpOutput: String,
             leasesOutput: String = "",
+            includeWlan0: Boolean = false,
         ): List<Triple<String, String, String>> {
+            fun isAcceptedIface(iface: String): Boolean {
+                if (isDownstreamHotspotInterfaceName(iface)) return true
+                return includeWlan0 && iface.equals("wlan0", ignoreCase = true)
+            }
+            fun isValidClientIp(iface: String, ip: String): Boolean {
+                if (!includeWlan0 || !iface.equals("wlan0", ignoreCase = true)) return true
+                return isPrivateHotspotIpv4(ip) && !ip.endsWith(".1") && !ip.endsWith(".0")
+            }
+
             val hostnamesByMac = mutableMapOf<String, String>()
             val hostnamesByIp = mutableMapOf<String, String>()
             for (line in leasesOutput.lineSequence()) {
@@ -1800,7 +1979,7 @@ class TetherUserService() : ITetherService.Stub() {
                 val iface = parts[devIdx + 1].trim()
                 val mac = parts[lladdrIdx + 1].trim().lowercase(Locale.ROOT)
                 val state = parts.last().trim().uppercase(Locale.ROOT)
-                if (!isDownstreamHotspotInterfaceName(iface)) continue
+                if (!isAcceptedIface(iface) || !isValidClientIp(iface, ip)) continue
                 if (state !in VALID_NEIGH_STATES) continue
                 if (ip.isEmpty() || mac.isEmpty() || mac == "00:00:00:00:00:00") continue
                 val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
@@ -1815,12 +1994,48 @@ class TetherUserService() : ITetherService.Stub() {
                 val flags = parts[2].trim().lowercase(Locale.ROOT)
                 val mac = parts[3].trim().lowercase(Locale.ROOT)
                 val iface = parts[5].trim()
-                if (!isDownstreamHotspotInterfaceName(iface)) continue
+                if (!isAcceptedIface(iface) || !isValidClientIp(iface, ip)) continue
                 if (flags == "0x0" || mac == "00:00:00:00:00:00" || mac.isEmpty() || ip.isEmpty()) continue
                 val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
                 parsed.add(Triple(ip, mac, host))
             }
             return mergeConnectedClients(parsed, emptyList())
+        }
+
+        internal fun parseSemWifiApStaList(raw: Any?): List<Triple<String, String, String>> {
+            val out = mutableListOf<Triple<String, String, String>>()
+            val tokens = mutableListOf<String>()
+            when (raw) {
+                is String -> tokens.addAll(raw.trim().split(Regex("[\\s,;]+")))
+                is Iterable<*> -> raw.forEach { if (it != null) tokens.addAll(it.toString().trim().split(Regex("[\\s,;]+"))) }
+                is Array<*> -> raw.forEach { if (it != null) tokens.addAll(it.toString().trim().split(Regex("[\\s,;]+"))) }
+            }
+            for (tok in tokens) {
+                val mac = normalizeMac(tok) ?: continue
+                out.add(Triple("", mac, ""))
+            }
+            return mergeConnectedClients(out, emptyList())
+        }
+
+        internal fun enrichClientsWithMetaCache(
+            clients: List<Triple<String, String, String>>,
+            cache: MutableMap<String, Pair<String, String>>,
+        ): List<Triple<String, String, String>> {
+            return clients.map { (rawIp, rawMac, rawHost) ->
+                val ip = rawIp.trim()
+                val mac = rawMac.trim().lowercase(Locale.ROOT)
+                val host = rawHost.trim()
+                if (mac.isEmpty()) {
+                    return@map Triple(ip, mac, host)
+                }
+                val prev = cache[mac]
+                val finalIp = ip.ifEmpty { prev?.first.orEmpty() }
+                val finalHost = host.ifEmpty { prev?.second.orEmpty() }
+                if (finalIp.isNotEmpty() || finalHost.isNotEmpty()) {
+                    cache[mac] = finalIp to finalHost
+                }
+                Triple(finalIp, mac, finalHost)
+            }
         }
 
         internal fun mergeConnectedClients(

@@ -1205,6 +1205,8 @@ class ShizukuTetherStatus {
     this.oem = 'standard',
     this.sdkInt = 0,
     this.batteryUnrestricted = true,
+    this.sessionStartedAtMs = 0,
+    this.serverNowMs = 0,
     this.shizukuVersion,
     this.connectedClients = const [],
     this.connectedClientCount = 0,
@@ -1236,6 +1238,8 @@ class ShizukuTetherStatus {
       oem = 'standard',
       sdkInt = 0,
       batteryUnrestricted = true,
+      sessionStartedAtMs = 0,
+      serverNowMs = 0,
       shizukuVersion = null,
       connectedClients = const [],
       connectedClientCount = 0,
@@ -1299,6 +1303,8 @@ class ShizukuTetherStatus {
       oem: raw['oem']?.toString() ?? 'standard',
       sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
       batteryUnrestricted: raw['batteryUnrestricted'] != false,
+      sessionStartedAtMs: (raw['sessionStartedAtMs'] as num?)?.toInt() ?? 0,
+      serverNowMs: (raw['serverNowMs'] as num?)?.toInt() ?? 0,
       shizukuVersion: (raw['shizukuVersion'] as num?)?.toInt(),
       connectedClients: clients,
       connectedClientCount:
@@ -1333,6 +1339,8 @@ class ShizukuTetherStatus {
   final String oem;
   final int sdkInt;
   final bool batteryUnrestricted;
+  final int sessionStartedAtMs;
+  final int serverNowMs;
   final int? shizukuVersion;
   final List<TetherConnectedClient> connectedClients;
   final int connectedClientCount;

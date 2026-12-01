@@ -1,4 +1,5 @@
-- Sửa triệt để lỗi tự động bật lại Gỡ lỗi USB liên tục trong nền khi người dùng đã tắt
-- Sửa lỗi văng ứng dụng đột ngột trên Android 14+ khi dò cổng Gỡ lỗi không dây (ConnectivityThread NsdManager)
-- Hiển thị rõ trạng thái Gỡ lỗi USB và hướng dẫn 1 chạm giúp giữ cổng TCP 5555 ổn định khi tắt Wi-Fi phát 4G VPN trên mọi máy Android 11 đến 16
-- Loại bỏ spam log SELinux và giảm tiêu thụ pin khi chờ kết nối ADB trong nền
+- Tự đồng bộ lại trạng thái Đang phát Wi-Fi VPN khi đóng mở lại ứng dụng trong lúc điểm phát vẫn chạy
+- Bắt chính xác và nhanh trạng thái tắt/bật điểm phát qua SoftApCallback kết hợp tắt điểm phát hệ thống dứt điểm
+- Bấm bật/tắt Phát Wi-Fi VPN phản hồi tức thì kèm rung nhẹ không còn khựng chờ
+- Tổng hợp đa nguồn thiết bị kết nối (Tethering, SoftAP, Samsung, ARP/DHCP) giúp không bị tụt về 0 thiết bị
+- Bộ đếm thời gian phát và thời gian từng thiết bị nhảy trực tiếp từng giây theo thời gian thực

@@ -5808,4 +5808,18 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get adbDiagRecNeedUsbDebugOffline =>
       'Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.';
+
+  @override
+  String get tetherHotspotStarting => 'Starting VPN hotspot...';
+
+  @override
+  String get tetherHotspotStopping => 'Stopping VPN hotspot...';
+
+  @override
+  String get tetherSystemHotspotOnWarnTitle =>
+      'System Hotspot is ON (not routed through VPN)';
+
+  @override
+  String get tetherSystemHotspotOnWarnDesc =>
+      'Turn on VPN Hotspot above to route clients through VPN and track live devices.';
 }

@@ -56,6 +56,7 @@ object ShizukuTetherManager {
     private const val KEY_AUTO_SHARE_ON_VPN = "auto_share_on_vpn"
     private const val KEY_INCLUDE_USB = "tether_include_usb"
     private const val KEY_SESSION_ACTIVE = "tether_session_active"
+    private const val KEY_SESSION_STARTED_AT_MS = "tether_session_started_at_ms"
     private const val KEY_STRICT_KILL_SWITCH = "tether_strict_kill_switch"
     private const val KEY_MANAGED_SOFTAP_BLOCKS = "tether_managed_softap_blocks"
     private const val SHIZUKU_PERMISSION_REQ_CODE = 0x5445
@@ -63,9 +64,9 @@ object ShizukuTetherManager {
     private const val TETHER_TUN_DNS = "0.0.0.0"
     private const val TETHER_TUN_STACK = "gvisor"
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
-    private const val WATCHDOG_INTERVAL_MS = 5000L
-    private const val WATCHDOG_AP_DOWN_STRIKES = 6
-    private const val WATCHDOG_AP_STARTUP_POLLS = 8
+    private const val WATCHDOG_INTERVAL_MS = 2500L
+    private const val WATCHDOG_AP_DOWN_STRIKES = 3
+    private const val WATCHDOG_AP_STARTUP_POLLS = 10
     private const val WATCHDOG_HEAL_MAX_ATTEMPTS = 6
     private const val WATCHDOG_VPN_GRACE_POLLS = 4
     private const val WATCHDOG_ALERT_ID = 9331
@@ -92,6 +93,8 @@ object ShizukuTetherManager {
     private var boundArgs: Shizuku.UserServiceArgs? = null
     @Volatile
     private var active = false
+    @Volatile
+    private var sessionStartedAtMs = 0L
     @Volatile
     private var sessionEpoch = 0L
     @Volatile
@@ -142,11 +145,90 @@ object ShizukuTetherManager {
         prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, false).apply()
     }
 
-    private fun markSessionActive(context: Context, running: Boolean) {
-        prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, running).apply()
+    private fun markSessionActive(context: Context, running: Boolean, startedAtMs: Long = sessionStartedAtMs) {
+        val editor = prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, running)
+        if (running && startedAtMs > 0L) {
+            editor.putLong(KEY_SESSION_STARTED_AT_MS, startedAtMs)
+        } else if (!running) {
+            editor.putLong(KEY_SESSION_STARTED_AT_MS, 0L)
+        }
+        editor.apply()
     }
 
-    fun isActive(): Boolean = active && (Core.isTetherTunRunning() || isInVpnRestartGrace())
+    fun isActive(): Boolean = active && (
+        Core.isTetherTunRunning() ||
+            isInVpnRestartGrace() ||
+            !isStrictKillSwitch(GlobalState.application)
+        )
+
+    fun reconcileOnAppLaunchAsync(context: Context) {
+        val appCtx = context.applicationContext
+        scope.launch {
+            runCatching {
+                val candidate = service?.takeIf(::isServiceHealthy) ?: AdbHelperRegistry.live()
+                reconcileRunningSessionIfNeeded(appCtx, candidate)
+            }
+        }
+    }
+
+    private fun reconcileRunningSessionIfNeeded(
+        context: Context,
+        candidateHelper: ITetherService?,
+    ): ITetherService? {
+        val appCtx = context.applicationContext
+        if (active) {
+            if (!Core.isTetherTunRunning() &&
+                ServiceController.runtime?.vpn == true &&
+                !isInVpnRestartGrace()
+            ) {
+                healNowAsync(appCtx)
+            }
+            return candidateHelper
+        }
+        val fromAdbRegistry = (candidateHelper == null) || (candidateHelper === AdbHelperRegistry.live())
+        val helper = candidateHelper?.takeIf(::isServiceHealthy) ?: run {
+            if ((shouldRestoreSession(appCtx) || AdbPairClient.isPaired(appCtx)) &&
+                AdbHelperRegistry.isDaemonWakePortAlive(appCtx)
+            ) {
+                AdbHelperRegistry.wakeExistingDaemon(appCtx, 1200L)?.takeIf(::isServiceHealthy)
+            } else {
+                null
+            }
+        } ?: return null
+
+        val helperTether = runCatching { helper.isTetheringActive }.getOrDefault(false)
+        val helperAp = runCatching { helper.isWifiHotspotActive }.getOrDefault(false)
+        if (helperTether && helperAp) {
+            synchronized(lock) {
+                if (!active) {
+                    service = helper
+                    isAdbBound = fromAdbRegistry || !isShizukuUsable()
+                    active = true
+                    val savedStart = prefs(appCtx).getLong(KEY_SESSION_STARTED_AT_MS, 0L)
+                    sessionStartedAtMs = if (savedStart > 0L) savedStart else System.currentTimeMillis()
+                    if (!Core.isTetherTunRunning()) {
+                        vpnRestartGraceUntilMs = SystemClock.elapsedRealtime() + 6_000L
+                    }
+                    mutableActiveFlow.value = true
+                    markSessionActive(appCtx, true, sessionStartedAtMs)
+                    runCatching { helper.bindParentDeath(deathToken) }
+                    acquireAppKeepAwakeLocksLocked(appCtx)
+                    startWatchdogLocked(appCtx)
+                }
+            }
+            if (!Core.isTetherTunRunning() && ServiceController.runtime?.vpn == true) {
+                healNowAsync(appCtx)
+            }
+        } else if (helperTether && !helperAp) {
+            runCatching { helper.stopTether() }
+            sessionStartedAtMs = 0L
+            markSessionActive(appCtx, false)
+        } else if (!helperTether && !helperAp && shouldRestoreSession(appCtx)) {
+            sessionStartedAtMs = 0L
+            markSessionActive(appCtx, false)
+        }
+        return helper
+    }
 
     fun canToggleInBackground(context: Context): Boolean =
         isActive() || isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.hasSuBinary()
@@ -281,8 +363,9 @@ object ShizukuTetherManager {
     }
 
     fun getStatus(context: Context): Map<String, Any?> {
-        val activeHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
+        val initialHelper = service?.takeIf { runCatching { it.asBinder().pingBinder() }.getOrDefault(false) }
             ?: AdbHelperRegistry.live()
+        val activeHelper = reconcileRunningSessionIfNeeded(context, initialHelper) ?: initialHelper
         val isRunning = isActive()
         val daemonAlive = (isAdbBound && activeHelper != null) || AdbTetherLauncher.isDaemonReachable(context)
         val (privilegeMode, state) = resolvePrivilegeAndState(context, daemonAliveOverride = daemonAlive)
@@ -328,6 +411,12 @@ object ShizukuTetherManager {
         } else {
             sanitizeErrorMessage(context, lastError)
         }
+        val resolvedStartedAtMs = if (isRunning) {
+            sessionStartedAtMs.takeIf { it > 0L }
+                ?: prefs(context.applicationContext).getLong(KEY_SESSION_STARTED_AT_MS, 0L)
+        } else {
+            0L
+        }
         return mapOf(
             "state" to state,
             "privilegeMode" to privilegeMode,
@@ -357,6 +446,8 @@ object ShizukuTetherManager {
             "oem" to OemCompatHelper.detectOem(),
             "sdkInt" to Build.VERSION.SDK_INT,
             "batteryUnrestricted" to OemCompatHelper.isBatteryUnrestricted(context),
+            "sessionStartedAtMs" to resolvedStartedAtMs,
+            "serverNowMs" to System.currentTimeMillis(),
         )
     }
 
@@ -582,6 +673,7 @@ object ShizukuTetherManager {
                 return mapOf("ok" to false, "error" to "core_tether_failed", "message" to lastError)
             }
             active = true
+            sessionStartedAtMs = System.currentTimeMillis()
             lastError = ""
             vpnRestartGraceUntilMs = 0L
             lastPushedBlockedMacs = emptySet()
@@ -599,7 +691,7 @@ object ShizukuTetherManager {
                     prefs(appCtx).edit().putBoolean(KEY_MANAGED_SOFTAP_BLOCKS, savedBlocked.isNotEmpty()).apply()
                 }
             }
-            markSessionActive(context.applicationContext, true)
+            markSessionActive(context.applicationContext, true, sessionStartedAtMs)
             acquireAppKeepAwakeLocksLocked(context.applicationContext)
             startWatchdogLocked(context.applicationContext)
             GlobalState.log("VPN tether hotspot started via $privilegeMode ($TETHER_SUBNET_CIDR)")
@@ -1249,7 +1341,7 @@ object ShizukuTetherManager {
                     WatchdogAction.HEALTHY -> {
                         consecutiveHealFailures = 0
                         vpnGraceWaits = 0
-                        if (hotspotUp && svc != null) {
+                        if (hotspotUp) {
                             hotspotSeenUp = true
                             consecutiveApDown = 0
                             val clients = parseConnectedClientsJson(
@@ -1402,6 +1494,7 @@ object ShizukuTetherManager {
         watchdogJob?.cancel()
         watchdogJob = null
         active = false
+        sessionStartedAtMs = 0L
         lastPushedBlockedMacs = emptySet()
         HotspotClientStore.resetLiveBaselines()
         mutableActiveFlow.value = false

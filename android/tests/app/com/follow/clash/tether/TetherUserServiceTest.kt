@@ -60,7 +60,7 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(9, TetherUserService.CONTRACT_VERSION)
+        assertEquals(10, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
@@ -587,5 +587,51 @@ class TetherUserServiceTest {
             TetherUserService.formatWifiQrPayload("GuestFree", "", hidden = false),
         )
         assertEquals("", TetherUserService.formatWifiQrPayload("   ", "secret123", hidden = false))
+    }
+
+    @Test
+    fun parseSemWifiApStaListExtractsAndDeduplicatesClientMacs() {
+        val fromString = TetherUserService.parseSemWifiApStaList(
+            "AA:BB:CC:DD:EE:01\n192.168.43.15 aa-bb-cc-dd-ee-02 ; invalid aa:bb:cc:dd:ee:01",
+        )
+        assertEquals(2, fromString.size)
+        assertEquals("aa:bb:cc:dd:ee:01", fromString[0].second)
+        assertEquals("aa:bb:cc:dd:ee:02", fromString[1].second)
+
+        val fromList = TetherUserService.parseSemWifiApStaList(
+            listOf("11:22:33:44:55:66", "11:22:33:44:55:66"),
+        )
+        assertEquals(1, fromList.size)
+        assertEquals("11:22:33:44:55:66", fromList.first().second)
+    }
+
+    @Test
+    fun enrichClientsWithMetaCacheRetainsIpAndHostnameWhenArpExpires() {
+        val cache = mutableMapOf<String, Pair<String, String>>()
+        val initial = TetherUserService.enrichClientsWithMetaCache(
+            listOf(Triple("192.168.43.25", "aa:bb:cc:dd:ee:09", "iPhone-Huy")),
+            cache,
+        )
+        assertEquals(Triple("192.168.43.25", "aa:bb:cc:dd:ee:09", "iPhone-Huy"), initial.first())
+
+        val macOnlyPoll = TetherUserService.enrichClientsWithMetaCache(
+            listOf(Triple("", "AA:BB:CC:DD:EE:09", "")),
+            cache,
+        )
+        assertEquals(Triple("192.168.43.25", "aa:bb:cc:dd:ee:09", "iPhone-Huy"), macOnlyPoll.first())
+    }
+
+    @Test
+    fun parseNeighborClientsSupportsOptionalWlan0SoftApFilteringOutGateway() {
+        val ipNeigh = """
+            192.168.43.1 dev wlan0 lladdr aa:bb:cc:dd:ee:00 REACHABLE
+            192.168.43.42 dev wlan0 lladdr aa:bb:cc:dd:ee:05 STALE
+            8.8.8.8 dev wlan0 lladdr aa:bb:cc:dd:ee:06 REACHABLE
+        """.trimIndent()
+        assertTrue(TetherUserService.parseNeighborClients(ipNeigh, "", "", includeWlan0 = false).isEmpty())
+
+        val withWlan0 = TetherUserService.parseNeighborClients(ipNeigh, "", "", includeWlan0 = true)
+        assertEquals(1, withWlan0.size)
+        assertEquals(Triple("192.168.43.42", "aa:bb:cc:dd:ee:05", ""), withWlan0.first())
     }
 }

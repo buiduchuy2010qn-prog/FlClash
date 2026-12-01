@@ -10549,6 +10549,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.'**
   String get adbDiagRecNeedUsbDebugOffline;
+
+  /// No description provided for @tetherHotspotStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting VPN hotspot...'**
+  String get tetherHotspotStarting;
+
+  /// No description provided for @tetherHotspotStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping VPN hotspot...'**
+  String get tetherHotspotStopping;
+
+  /// No description provided for @tetherSystemHotspotOnWarnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System Hotspot is ON (not routed through VPN)'**
+  String get tetherSystemHotspotOnWarnTitle;
+
+  /// No description provided for @tetherSystemHotspotOnWarnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on VPN Hotspot above to route clients through VPN and track live devices.'**
+  String get tetherSystemHotspotOnWarnDesc;
 }
 
 class _AppLocalizationsDelegate

@@ -2022,5 +2022,9 @@
   "adbUsbDebugOfflineWarnDesc": "Android 11+ sẽ tự đóng cổng TCP 5555 khi tắt Wi-Fi nếu Gỡ lỗi USB đang tắt. Chạm để mở Tùy chọn nhà phát triển và giữ Gỡ lỗi USB bật (không cần cắm cáp).",
   "adbDiagUsbDebugRow": "Gỡ lỗi USB (Giữ TCP 5555 khi tắt Wi-Fi)",
   "adbDiagRecReadyNeedUsbDebug": "Hiện đang chạy tốt, nhưng Gỡ lỗi USB đang TẮT — khi tắt Wi-Fi, Android 11+ sẽ đóng TCP 5555. Hãy giữ Gỡ lỗi USB bật để phát 4G không cần Wi-Fi.",
-  "adbDiagRecNeedUsbDebugOffline": "Cả Wi-Fi và Gỡ lỗi USB đều đang TẮT nên Android đã dừng ADB/TCP 5555. Hãy bật Gỡ lỗi USB trong Tùy chọn nhà phát triển, rồi bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại TCP 5555."
+  "adbDiagRecNeedUsbDebugOffline": "Cả Wi-Fi và Gỡ lỗi USB đều đang TẮT nên Android đã dừng ADB/TCP 5555. Hãy bật Gỡ lỗi USB trong Tùy chọn nhà phát triển, rồi bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại TCP 5555.",
+  "tetherHotspotStarting": "Đang bật phát Wi-Fi VPN...",
+  "tetherHotspotStopping": "Đang tắt phát Wi-Fi VPN...",
+  "tetherSystemHotspotOnWarnTitle": "Điểm phát hệ thống đang BẬT (chưa đi qua VPN)",
+  "tetherSystemHotspotOnWarnDesc": "Chạm để chuyển điểm phát hiện tại sang luồng VPN & đếm thiết bị trực tiếp."
 }

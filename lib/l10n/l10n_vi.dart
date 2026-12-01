@@ -6077,4 +6077,18 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get adbDiagRecNeedUsbDebugOffline =>
       'Cả Wi-Fi và Gỡ lỗi USB đều đang TẮT nên Android đã dừng ADB/TCP 5555. Hãy bật Gỡ lỗi USB trong Tùy chọn nhà phát triển, rồi bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại TCP 5555.';
+
+  @override
+  String get tetherHotspotStarting => 'Đang bật phát Wi-Fi VPN...';
+
+  @override
+  String get tetherHotspotStopping => 'Đang tắt phát Wi-Fi VPN...';
+
+  @override
+  String get tetherSystemHotspotOnWarnTitle =>
+      'Điểm phát hệ thống đang BẬT (chưa đi qua VPN)';
+
+  @override
+  String get tetherSystemHotspotOnWarnDesc =>
+      'Chạm để chuyển điểm phát hiện tại sang luồng VPN & đếm thiết bị trực tiếp.';
 }
