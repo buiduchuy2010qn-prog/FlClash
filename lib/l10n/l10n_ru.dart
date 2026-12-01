@@ -6125,11 +6125,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Открыть настройки фона и батареи производителя';
 
   @override
-  String get bankPrivacyTitle => 'Скрыть режим разработчика и банк';
+  String get bankPrivacyTitle => 'Скрытие отладки и банки';
 
   @override
   String get bankPrivacySubtitle =>
-      'Скрывайте параметры разработчика и отладку в 1 касание (работает без VPN)';
+      'Скрывайте USB и беспроводную отладку в 1 касание перед банком (без VPN)';
 
   @override
   String get bankPrivacyHeroSafeTitle => 'Безопасно для банковских приложений';
@@ -6163,15 +6163,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bankPrivacyChipOn => 'Вкл';
 
   @override
-  String get bankPrivacyControlSection => 'Защита банковских приложений';
+  String get bankPrivacyControlSection => 'Режим скрытия и права';
 
   @override
-  String get bankPrivacyMasterToggleTitle =>
-      'Скрыть режим разработчика и отладку';
+  String get bankPrivacyMasterToggleTitle => 'Скрыть отладку для банков';
 
   @override
   String get bankPrivacyMasterToggleDescOff =>
-      'Включите перед открытием банка — текущие настройки сохранятся для восстановления';
+      'Включите, чтобы скрыть по выбранному режиму ниже (настройки сохраняются)';
 
   @override
   String get bankPrivacyMasterToggleDescOn =>
@@ -6272,7 +6271,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bankPrivacyHeroHotspotSafeTitle =>
-      'Режим разраб. скрыт · Точка доступа активна';
+      'Разраб. скрыт · USB-отладка вкл.';
 
   @override
   String get bankPrivacyHeroHotspotSafeDesc =>
@@ -6280,29 +6279,29 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bankPrivacyMasterToggleDescKeepHotspot =>
-      'Параметры разраб. и Wi-Fi ADB скрыты · Раздача VPN работает';
+      'Разраб. скрыт · USB-отладка оставлена для раздачи VPN (строгие банки могут блокировать)';
 
   @override
   String get bankPrivacyModeKeepHotspotTitle =>
-      'Лёгкое скрытие · Сохранить VPN-раздачу';
+      'Сохранить USB-отладку · Точка доступа';
 
   @override
   String get bankPrivacyModeKeepHotspotDesc =>
-      'Скрывает параметры разработчика и Wi-Fi ADB без отключения USB-отладки, чтобы раздача работала даже в 4G/5G.';
+      'Оставляет USB-отладку включённой для раздачи VPN по 4G/5G и скрывает только Разраб. и Wi-Fi ADB. Строгие банки могут блокировать.';
 
   @override
-  String get bankPrivacyModeFullTitle => 'Полное скрытие · Строгие банки';
+  String get bankPrivacyModeFullTitle => 'Скрыть всё · Строжайшие банки';
 
   @override
   String get bankPrivacyModeFullDesc =>
-      'Отключает также отладку по USB для строгих банков. Приостанавливает VPN-раздачу до восстановления.';
+      'Отключает Параметры разработчика, USB-отладку и Wi-Fi ADB. Приостанавливает точку доступа ADB до восстановления.';
 
   @override
   String get bankPrivacyOfflineFullWarnTitle => 'Сейчас 4G/5G без Wi-Fi';
 
   @override
   String get bankPrivacyOfflineFullWarnDesc =>
-      'Полное скрытие отключает TCP 5555 на Android 11+. Для раздачи по 4G используйте лёгкое скрытие.';
+      'Отключение USB-отладки останавливает TCP 5555 на Android 11+. Восстановите при Wi-Fi или используйте LAN Proxy для раздачи.';
 
   @override
   String bankPrivacyBypassBankActiveDesc(int count) {
@@ -6326,4 +6325,55 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get bankPrivacyHeroDebugOnlyTitle =>
+      '2 флага отладки скрыты · Банк готов';
+
+  @override
+  String get bankPrivacyMasterToggleDescDebugOnly =>
+      'USB и беспроводная отладка выключены (режим разработчика оставлен) — можно вернуть в 1 касание';
+
+  @override
+  String get bankPrivacyModeDebugOnlyTitle =>
+      'Скрыть 2 отладки · Оставить разраб. (по умолч.)';
+
+  @override
+  String get bankPrivacyModeDebugOnlyDesc =>
+      'Отключает USB и беспроводную отладку для банков, не скрывая меню разработчика. Пауза точки доступа ADB до возврата.';
+
+  @override
+  String get bankPrivacyHotspotCompatLabel => 'Точка доступа VPN (ADB)';
+
+  @override
+  String get bankPrivacyHotspotCompatReady => 'Доступна (USB-отладка вкл.)';
+
+  @override
+  String get bankPrivacyHotspotCompatPaused => 'На паузе (USB-отладка выкл.)';
+
+  @override
+  String get bankPrivacyFlagUsbDescOn =>
+      'Включена (нужна для раздачи VPN · выключайте перед строгим банком)';
+
+  @override
+  String get bankPrivacyFlagWifiDescOn =>
+      'Включена (выключите, чтобы скрыть от банков)';
+
+  @override
+  String get bankPrivacyFlagDevDescOn =>
+      'Включена (большинство банков допускают при выкл. отладке)';
+
+  @override
+  String get bankPrivacyFlagHiddenDesc =>
+      'Выключено · Скрыто от банковских приложений';
+
+  @override
+  String bankPrivacyFlagToggledOffTip(String flag) {
+    return 'Выключено и скрыто: $flag';
+  }
+
+  @override
+  String bankPrivacyFlagToggledOnTip(String flag) {
+    return 'Включено: $flag';
+  }
 }

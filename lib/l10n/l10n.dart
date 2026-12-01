@@ -10643,13 +10643,13 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hide Dev Mode & Banking'**
+  /// **'Hide Debugging & Banking'**
   String get bankPrivacyTitle;
 
   /// No description provided for @bankPrivacySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Hide Developer Options & USB/Wireless debugging in 1 tap (works without VPN)'**
+  /// **'Hide USB & Wireless debugging in 1 tap before banking (no VPN needed)'**
   String get bankPrivacySubtitle;
 
   /// No description provided for @bankPrivacyHeroSafeTitle.
@@ -10709,19 +10709,19 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyControlSection.
   ///
   /// In en, this message translates to:
-  /// **'1-Tap Bank Privacy Shield'**
+  /// **'Stealth Mode & Setup'**
   String get bankPrivacyControlSection;
 
   /// No description provided for @bankPrivacyMasterToggleTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hide Developer & Debugging Mode'**
+  /// **'Hide Debugging for Banking'**
   String get bankPrivacyMasterToggleTitle;
 
   /// No description provided for @bankPrivacyMasterToggleDescOff.
   ///
   /// In en, this message translates to:
-  /// **'Turn ON before opening banking apps — saves your settings so you can restore later'**
+  /// **'Turn ON to hide according to your chosen mode below (settings are saved for 1-tap restore)'**
   String get bankPrivacyMasterToggleDescOff;
 
   /// No description provided for @bankPrivacyMasterToggleDescOn.
@@ -10889,7 +10889,7 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyHeroHotspotSafeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Dev Hidden · Hotspot Active'**
+  /// **'Dev Hidden · USB Debug Kept'**
   String get bankPrivacyHeroHotspotSafeTitle;
 
   /// No description provided for @bankPrivacyHeroHotspotSafeDesc.
@@ -10901,31 +10901,31 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyMasterToggleDescKeepHotspot.
   ///
   /// In en, this message translates to:
-  /// **'Developer Options & Wireless ADB hidden · Wi-Fi VPN Hotspot stays online'**
+  /// **'Dev Options hidden · USB Debugging stays ON for Hotspot (strict banks may still check USB Debug)'**
   String get bankPrivacyMasterToggleDescKeepHotspot;
 
   /// No description provided for @bankPrivacyModeKeepHotspotTitle.
   ///
   /// In en, this message translates to:
-  /// **'Light Stealth · Keep Wi-Fi VPN Hotspot'**
+  /// **'Keep USB Debug · Hotspot Mode'**
   String get bankPrivacyModeKeepHotspotTitle;
 
   /// No description provided for @bankPrivacyModeKeepHotspotDesc.
   ///
   /// In en, this message translates to:
-  /// **'Hide Developer Options & Wireless ADB while keeping USB Debugging on so VPN Hotspot stays active even on offline 4G/5G.'**
+  /// **'Keeps USB Debugging ON so Wi-Fi VPN Hotspot works on 4G/5G, and only hides Dev Options & Wireless ADB. Strict banks may still block.'**
   String get bankPrivacyModeKeepHotspotDesc;
 
   /// No description provided for @bankPrivacyModeFullTitle.
   ///
   /// In en, this message translates to:
-  /// **'Full Stealth · Strict Banks (VCB / MB / VNeID)'**
+  /// **'Hide All · Strictest Bank Mode'**
   String get bankPrivacyModeFullTitle;
 
   /// No description provided for @bankPrivacyModeFullDesc.
   ///
   /// In en, this message translates to:
-  /// **'Disable USB Debugging too for strict bank checks. Pauses Wi-Fi VPN Hotspot until restored.'**
+  /// **'Hides Dev Options, USB Debugging, and Wireless ADB. Pauses ADB Wi-Fi Hotspot until restored.'**
   String get bankPrivacyModeFullDesc;
 
   /// No description provided for @bankPrivacyOfflineFullWarnTitle.
@@ -10937,7 +10937,7 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyOfflineFullWarnDesc.
   ///
   /// In en, this message translates to:
-  /// **'Full Stealth stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or switch to Light Stealth) to keep sharing Hotspot.'**
+  /// **'Hiding USB Debugging stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or use Proxy LAN) if you need Wi-Fi sharing again.'**
   String get bankPrivacyOfflineFullWarnDesc;
 
   /// No description provided for @bankPrivacyBypassBankActiveDesc.
@@ -10975,6 +10975,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Netflix'**
   String get carrierPlanNetflix;
+
+  /// No description provided for @bankPrivacyHeroDebugOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2 Debugging Flags Hidden · Bank Ready'**
+  String get bankPrivacyHeroDebugOnlyTitle;
+
+  /// No description provided for @bankPrivacyMasterToggleDescDebugOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'USB & Wireless Debugging are OFF (Developer Options stayed ON) — toggle OFF anytime to restore'**
+  String get bankPrivacyMasterToggleDescDebugOnly;
+
+  /// No description provided for @bankPrivacyModeDebugOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide 2 Debugging Flags · Keep Dev Options (Default)'**
+  String get bankPrivacyModeDebugOnlyTitle;
+
+  /// No description provided for @bankPrivacyModeDebugOnlyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns OFF USB & Wireless Debugging for banking apps while leaving Developer Options ON. Pauses ADB Hotspot until restored.'**
+  String get bankPrivacyModeDebugOnlyDesc;
+
+  /// No description provided for @bankPrivacyHotspotCompatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB Wi-Fi VPN Hotspot'**
+  String get bankPrivacyHotspotCompatLabel;
+
+  /// No description provided for @bankPrivacyHotspotCompatReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Available (USB Debug ON)'**
+  String get bankPrivacyHotspotCompatReady;
+
+  /// No description provided for @bankPrivacyHotspotCompatPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused (USB Debug OFF)'**
+  String get bankPrivacyHotspotCompatPaused;
+
+  /// No description provided for @bankPrivacyFlagUsbDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently ON (needed for ADB Wi-Fi Hotspot · toggle OFF before strict banking)'**
+  String get bankPrivacyFlagUsbDescOn;
+
+  /// No description provided for @bankPrivacyFlagWifiDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently ON (toggle OFF to hide from banking apps)'**
+  String get bankPrivacyFlagWifiDescOn;
+
+  /// No description provided for @bankPrivacyFlagDevDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently ON (most banks allow this when USB & Wireless Debugging are OFF)'**
+  String get bankPrivacyFlagDevDescOn;
+
+  /// No description provided for @bankPrivacyFlagHiddenDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned OFF · Hidden from banking apps'**
+  String get bankPrivacyFlagHiddenDesc;
+
+  /// No description provided for @bankPrivacyFlagToggledOffTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned OFF & hidden: {flag}'**
+  String bankPrivacyFlagToggledOffTip(String flag);
+
+  /// No description provided for @bankPrivacyFlagToggledOnTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned ON: {flag}'**
+  String bankPrivacyFlagToggledOnTip(String flag);
 }
 
 class _AppLocalizationsDelegate

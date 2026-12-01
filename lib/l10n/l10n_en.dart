@@ -6129,11 +6129,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open Brand Background & Battery Settings';
 
   @override
-  String get bankPrivacyTitle => 'Hide Dev Mode & Banking';
+  String get bankPrivacyTitle => 'Hide Debugging & Banking';
 
   @override
   String get bankPrivacySubtitle =>
-      'Hide Developer Options & USB/Wireless debugging in 1 tap (works without VPN)';
+      'Hide USB & Wireless debugging in 1 tap before banking (no VPN needed)';
 
   @override
   String get bankPrivacyHeroSafeTitle => 'Safe to Open Banking Apps';
@@ -6167,14 +6167,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bankPrivacyChipOn => 'ON';
 
   @override
-  String get bankPrivacyControlSection => '1-Tap Bank Privacy Shield';
+  String get bankPrivacyControlSection => 'Stealth Mode & Setup';
 
   @override
-  String get bankPrivacyMasterToggleTitle => 'Hide Developer & Debugging Mode';
+  String get bankPrivacyMasterToggleTitle => 'Hide Debugging for Banking';
 
   @override
   String get bankPrivacyMasterToggleDescOff =>
-      'Turn ON before opening banking apps — saves your settings so you can restore later';
+      'Turn ON to hide according to your chosen mode below (settings are saved for 1-tap restore)';
 
   @override
   String get bankPrivacyMasterToggleDescOn =>
@@ -6275,7 +6275,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes';
 
   @override
-  String get bankPrivacyHeroHotspotSafeTitle => 'Dev Hidden · Hotspot Active';
+  String get bankPrivacyHeroHotspotSafeTitle => 'Dev Hidden · USB Debug Kept';
 
   @override
   String get bankPrivacyHeroHotspotSafeDesc =>
@@ -6283,23 +6283,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bankPrivacyMasterToggleDescKeepHotspot =>
-      'Developer Options & Wireless ADB hidden · Wi-Fi VPN Hotspot stays online';
+      'Dev Options hidden · USB Debugging stays ON for Hotspot (strict banks may still check USB Debug)';
 
   @override
-  String get bankPrivacyModeKeepHotspotTitle =>
-      'Light Stealth · Keep Wi-Fi VPN Hotspot';
+  String get bankPrivacyModeKeepHotspotTitle => 'Keep USB Debug · Hotspot Mode';
 
   @override
   String get bankPrivacyModeKeepHotspotDesc =>
-      'Hide Developer Options & Wireless ADB while keeping USB Debugging on so VPN Hotspot stays active even on offline 4G/5G.';
+      'Keeps USB Debugging ON so Wi-Fi VPN Hotspot works on 4G/5G, and only hides Dev Options & Wireless ADB. Strict banks may still block.';
 
   @override
-  String get bankPrivacyModeFullTitle =>
-      'Full Stealth · Strict Banks (VCB / MB / VNeID)';
+  String get bankPrivacyModeFullTitle => 'Hide All · Strictest Bank Mode';
 
   @override
   String get bankPrivacyModeFullDesc =>
-      'Disable USB Debugging too for strict bank checks. Pauses Wi-Fi VPN Hotspot until restored.';
+      'Hides Dev Options, USB Debugging, and Wireless ADB. Pauses ADB Wi-Fi Hotspot until restored.';
 
   @override
   String get bankPrivacyOfflineFullWarnTitle =>
@@ -6307,7 +6305,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bankPrivacyOfflineFullWarnDesc =>
-      'Full Stealth stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or switch to Light Stealth) to keep sharing Hotspot.';
+      'Hiding USB Debugging stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or use Proxy LAN) if you need Wi-Fi sharing again.';
 
   @override
   String bankPrivacyBypassBankActiveDesc(int count) {
@@ -6331,4 +6329,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get bankPrivacyHeroDebugOnlyTitle =>
+      '2 Debugging Flags Hidden · Bank Ready';
+
+  @override
+  String get bankPrivacyMasterToggleDescDebugOnly =>
+      'USB & Wireless Debugging are OFF (Developer Options stayed ON) — toggle OFF anytime to restore';
+
+  @override
+  String get bankPrivacyModeDebugOnlyTitle =>
+      'Hide 2 Debugging Flags · Keep Dev Options (Default)';
+
+  @override
+  String get bankPrivacyModeDebugOnlyDesc =>
+      'Turns OFF USB & Wireless Debugging for banking apps while leaving Developer Options ON. Pauses ADB Hotspot until restored.';
+
+  @override
+  String get bankPrivacyHotspotCompatLabel => 'ADB Wi-Fi VPN Hotspot';
+
+  @override
+  String get bankPrivacyHotspotCompatReady => 'Available (USB Debug ON)';
+
+  @override
+  String get bankPrivacyHotspotCompatPaused => 'Paused (USB Debug OFF)';
+
+  @override
+  String get bankPrivacyFlagUsbDescOn =>
+      'Currently ON (needed for ADB Wi-Fi Hotspot · toggle OFF before strict banking)';
+
+  @override
+  String get bankPrivacyFlagWifiDescOn =>
+      'Currently ON (toggle OFF to hide from banking apps)';
+
+  @override
+  String get bankPrivacyFlagDevDescOn =>
+      'Currently ON (most banks allow this when USB & Wireless Debugging are OFF)';
+
+  @override
+  String get bankPrivacyFlagHiddenDesc =>
+      'Turned OFF · Hidden from banking apps';
+
+  @override
+  String bankPrivacyFlagToggledOffTip(String flag) {
+    return 'Turned OFF & hidden: $flag';
+  }
+
+  @override
+  String bankPrivacyFlagToggledOnTip(String flag) {
+    return 'Turned ON: $flag';
+  }
 }

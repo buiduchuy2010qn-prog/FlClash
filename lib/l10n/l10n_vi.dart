@@ -6133,11 +6133,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get oemOpenBackgroundSettings => 'Mở cài đặt chạy nền / pin của hãng';
 
   @override
-  String get bankPrivacyTitle => 'Ẩn Nhà phát triển & Dùng Bank';
+  String get bankPrivacyTitle => 'Ẩn Gỡ lỗi & Dùng Bank';
 
   @override
   String get bankPrivacySubtitle =>
-      'Ẩn nhanh Gỡ lỗi & Tùy chọn nhà phát triển để mở Bank (không cần bật VPN)';
+      'Ẩn nhanh Gỡ lỗi USB & Không dây 1 chạm để mở Bank (không cần bật VPN)';
 
   @override
   String get bankPrivacyHeroSafeTitle => 'An toàn mở App Ngân hàng';
@@ -6171,14 +6171,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bankPrivacyChipOn => 'Đang bật';
 
   @override
-  String get bankPrivacyControlSection => 'Công tắc Ẩn Nhà Phát Triển';
+  String get bankPrivacyControlSection => 'Chế độ Ẩn & Quyền';
 
   @override
-  String get bankPrivacyMasterToggleTitle => 'Bật chế độ Ẩn Nhà phát triển';
+  String get bankPrivacyMasterToggleTitle => 'Ẩn Gỡ lỗi cho App Ngân hàng';
 
   @override
   String get bankPrivacyMasterToggleDescOff =>
-      'Gạt bật để ẩn toàn bộ Gỡ lỗi trước khi mở Bank, tự lưu lại cấu hình cũ';
+      'Gạt bật để ẩn theo chế độ đã chọn bên dưới (tự lưu cấu hình cũ để khôi phục)';
 
   @override
   String get bankPrivacyMasterToggleDescOn =>
@@ -6283,7 +6283,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get bankPrivacyHeroHotspotSafeTitle =>
-      'Đã ẩn Nhà phát triển · Vẫn phát Wi-Fi VPN';
+      'Đã ẩn Nhà phát triển · Giữ Gỡ lỗi USB';
 
   @override
   String get bankPrivacyHeroHotspotSafeDesc =>
@@ -6291,22 +6291,22 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get bankPrivacyMasterToggleDescKeepHotspot =>
-      'Đã ẩn Nhà phát triển & Gỡ lỗi KĐ · Phát Wi-Fi VPN vẫn giữ nguyên';
+      'Đã ẩn Nhà phát triển · Gỡ lỗi USB vẫn BẬT để phát Wi-Fi VPN (Bank gắt vẫn có thể chặn)';
 
   @override
-  String get bankPrivacyModeKeepHotspotTitle => 'Ẩn nhẹ · Giữ phát Wi-Fi VPN';
+  String get bankPrivacyModeKeepHotspotTitle =>
+      'Giữ Gỡ lỗi USB · Phát Wi-Fi VPN';
 
   @override
   String get bankPrivacyModeKeepHotspotDesc =>
-      'Ẩn Tùy chọn nhà phát triển & Gỡ lỗi không dây, giữ Gỡ lỗi USB để phát Wi-Fi VPN xuyên suốt kể cả khi tắt Wi-Fi dùng 4G/5G.';
+      'Chỉ ẩn Nhà phát triển & Gỡ lỗi không dây để giữ Phát Wi-Fi VPN chạy trên 4G/5G. Lưu ý: VCB/MB/TCB/VNeID vẫn kiểm tra Gỡ lỗi USB.';
 
   @override
-  String get bankPrivacyModeFullTitle =>
-      'Ẩn toàn bộ · Bank gắt (VCB / MB / VNeID)';
+  String get bankPrivacyModeFullTitle => 'Ẩn toàn bộ · Bank cực gắt';
 
   @override
   String get bankPrivacyModeFullDesc =>
-      'Tắt luôn cả Gỡ lỗi USB để qua app ngân hàng kiểm tra gắt. Sẽ tạm dừng Phát Wi-Fi VPN cho tới khi gạt khôi phục.';
+      'Tắt hết Nhà phát triển, Gỡ lỗi USB và Gỡ lỗi không dây. Tạm dừng Phát Wi-Fi VPN ADB cho tới khi gạt khôi phục.';
 
   @override
   String get bankPrivacyOfflineFullWarnTitle =>
@@ -6314,7 +6314,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get bankPrivacyOfflineFullWarnDesc =>
-      'Ẩn toàn bộ sẽ tắt TCP 5555 trên Android 11+. Nếu cần phát Wi-Fi VPN ngay trên 4G, hãy chọn \"Ẩn nhẹ\" ở trên.';
+      'Tắt Gỡ lỗi USB sẽ đóng TCP 5555 trên Android 11+. Nếu cần phát Wi-Fi ADB lại, hãy bật lại Wi-Fi rồi khôi phục (hoặc dùng Proxy LAN :7890).';
 
   @override
   String bankPrivacyBypassBankActiveDesc(int count) {
@@ -6338,4 +6338,54 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get bankPrivacyHeroDebugOnlyTitle =>
+      'Đã ẩn 2 mục Gỡ lỗi · An toàn Bank';
+
+  @override
+  String get bankPrivacyMasterToggleDescDebugOnly =>
+      'Đã tắt Gỡ lỗi USB & Không dây (giữ nguyên Nhà phát triển) — gạt tắt để bật lại';
+
+  @override
+  String get bankPrivacyModeDebugOnlyTitle =>
+      'Ẩn 2 Gỡ lỗi · Giữ Nhà phát triển (Mặc định)';
+
+  @override
+  String get bankPrivacyModeDebugOnlyDesc =>
+      'Tắt Gỡ lỗi USB & Gỡ lỗi không dây để qua app Bank mà không cần ẩn Tùy chọn nhà phát triển. Tạm dừng Phát Wi-Fi ADB cho tới khi bật lại.';
+
+  @override
+  String get bankPrivacyHotspotCompatLabel => 'Phát Wi-Fi VPN (ADB)';
+
+  @override
+  String get bankPrivacyHotspotCompatReady => 'Sẵn sàng (đang giữ Gỡ lỗi USB)';
+
+  @override
+  String get bankPrivacyHotspotCompatPaused => 'Tạm dừng (đang tắt Gỡ lỗi USB)';
+
+  @override
+  String get bankPrivacyFlagUsbDescOn =>
+      'Đang bật (giữ để Phát Wi-Fi VPN · gạt tắt khi mở Bank)';
+
+  @override
+  String get bankPrivacyFlagWifiDescOn =>
+      'Đang bật (gạt tắt để ẩn khỏi app Bank)';
+
+  @override
+  String get bankPrivacyFlagDevDescOn =>
+      'Đang bật (đa số Bank chỉ kiểm tra 2 mục Gỡ lỗi ở trên)';
+
+  @override
+  String get bankPrivacyFlagHiddenDesc => 'Đã tắt · Đã ẩn khỏi app Ngân hàng';
+
+  @override
+  String bankPrivacyFlagToggledOffTip(String flag) {
+    return 'Đã tắt & ẩn: $flag';
+  }
+
+  @override
+  String bankPrivacyFlagToggledOnTip(String flag) {
+    return 'Đã bật lại: $flag';
+  }
 }

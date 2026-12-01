@@ -5753,10 +5753,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get oemOpenBackgroundSettings => '打开品牌后台与电池设置';
 
   @override
-  String get bankPrivacyTitle => '隐藏开发者模式与银行保护';
+  String get bankPrivacyTitle => '隐藏调试与银行保护';
 
   @override
-  String get bankPrivacySubtitle => '无需 VPN 即可一键隐藏开发者选项及 USB/无线调试，畅通打开银行 App';
+  String get bankPrivacySubtitle => '无需 VPN，一键隐藏 USB 与无线调试后打开银行 App';
 
   @override
   String get bankPrivacyHeroSafeTitle => '可安全打开银行应用';
@@ -5789,13 +5789,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bankPrivacyChipOn => '已开启';
 
   @override
-  String get bankPrivacyControlSection => '一键银行隐私开关';
+  String get bankPrivacyControlSection => '隐藏模式与权限';
 
   @override
-  String get bankPrivacyMasterToggleTitle => '隐藏开发者与调试模式';
+  String get bankPrivacyMasterToggleTitle => '为银行应用隐藏调试模式';
 
   @override
-  String get bankPrivacyMasterToggleDescOff => '打开银行前开启 — 会自动保存当前调试设置以便随时一键恢复';
+  String get bankPrivacyMasterToggleDescOff => '开启后按下方选定模式隐藏（自动保存当前配置以便恢复）';
 
   @override
   String get bankPrivacyMasterToggleDescOn => '调试状态已全面隐藏 — 随时关闭即可恢复原有开发者设置';
@@ -5887,7 +5887,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅 HTTP 80 (KLVTLT) 端口连通且 TLS 443 受阻 — 建议优先使用 WebSocket 80 端口节点';
 
   @override
-  String get bankPrivacyHeroHotspotSafeTitle => '已隐藏开发者 · 热点分享保持在线';
+  String get bankPrivacyHeroHotspotSafeTitle => '已隐藏开发者 · 保留 USB 调试';
 
   @override
   String get bankPrivacyHeroHotspotSafeDesc =>
@@ -5895,28 +5895,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bankPrivacyMasterToggleDescKeepHotspot =>
-      '开发者选项与无线 ADB 已隐藏 · VPN 热点保持运行';
+      '开发者选项已隐藏 · USB 调试保持开启以分享热点（严格银行仍可能拦截）';
 
   @override
-  String get bankPrivacyModeKeepHotspotTitle => '轻量隐藏 · 保持 Wi-Fi VPN 热点';
+  String get bankPrivacyModeKeepHotspotTitle => '保留 USB 调试 · VPN 热点模式';
 
   @override
   String get bankPrivacyModeKeepHotspotDesc =>
-      '仅隐藏开发者选项与无线 ADB，保留 USB 调试，纯 4G/5G 下分享热点也不会断。';
+      '保持 USB 调试开启以便在 4G/5G 下共享热点，仅隐藏开发者选项与无线 ADB。注意：严格银行仍会检测 USB 调试。';
 
   @override
-  String get bankPrivacyModeFullTitle => '完全隐藏 · 严格银行检测';
+  String get bankPrivacyModeFullTitle => '全部隐藏 · 最严格银行检测';
 
   @override
   String get bankPrivacyModeFullDesc =>
-      '同时关闭 USB 调试以通过严格风控。恢复前将暂停 Wi-Fi VPN 热点。';
+      '同时关闭开发者选项、USB 调试与无线 ADB。恢复前会暂停 ADB Wi-Fi 热点。';
 
   @override
   String get bankPrivacyOfflineFullWarnTitle => '当前处于无 Wi-Fi 的 4G/5G 网络';
 
   @override
   String get bankPrivacyOfflineFullWarnDesc =>
-      '完全隐藏会在 Android 11+ 上停止 TCP 5555。若需继续在 4G 下开热点，请改用轻量隐藏。';
+      '关闭 USB 调试会在 Android 11+ 上停止 TCP 5555。若需再开热点请连 Wi-Fi 后恢复，或改用局域网代理。';
 
   @override
   String bankPrivacyBypassBankActiveDesc(int count) {
@@ -5940,4 +5940,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get bankPrivacyHeroDebugOnlyTitle => '已隐藏 2 项调试 · 银行就绪';
+
+  @override
+  String get bankPrivacyMasterToggleDescDebugOnly =>
+      'USB 与无线调试已关闭（开发者选项保持开启）— 随时关闭开关即可恢复';
+
+  @override
+  String get bankPrivacyModeDebugOnlyTitle => '仅隐藏 2 项调试 · 保留开发者（默认）';
+
+  @override
+  String get bankPrivacyModeDebugOnlyDesc =>
+      '关闭 USB 与无线调试以通过银行检测，同时保留开发者选项。恢复前将暂停 ADB 热点。';
+
+  @override
+  String get bankPrivacyHotspotCompatLabel => 'VPN 热点 (ADB)';
+
+  @override
+  String get bankPrivacyHotspotCompatReady => '可用（USB 调试开启）';
+
+  @override
+  String get bankPrivacyHotspotCompatPaused => '已暂停（USB 调试关闭）';
+
+  @override
+  String get bankPrivacyFlagUsbDescOn => '当前开启（用于开启 VPN 热点 · 打开银行前请关闭）';
+
+  @override
+  String get bankPrivacyFlagWifiDescOn => '当前开启（关闭即可向银行隐藏）';
+
+  @override
+  String get bankPrivacyFlagDevDescOn => '当前开启（关闭两项调试后多数银行均可放行）';
+
+  @override
+  String get bankPrivacyFlagHiddenDesc => '已关闭 · 已向银行应用隐藏';
+
+  @override
+  String bankPrivacyFlagToggledOffTip(String flag) {
+    return '已关闭并隐藏：$flag';
+  }
+
+  @override
+  String bankPrivacyFlagToggledOnTip(String flag) {
+    return '已开启：$flag';
+  }
 }

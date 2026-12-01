@@ -6185,11 +6185,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ouvrir les paramètres batterie / arrière-plan du fabricant';
 
   @override
-  String get bankPrivacyTitle => 'Masquer Dev & Banque';
+  String get bankPrivacyTitle => 'Masquer Débogage & Banque';
 
   @override
   String get bankPrivacySubtitle =>
-      'Masquez les options développeur et le débogage USB/sans fil en 1 geste (sans VPN)';
+      'Masquez le débogage USB/sans fil en 1 geste avant d\'ouvrir votre banque (sans VPN)';
 
   @override
   String get bankPrivacyHeroSafeTitle => 'Sûr pour les applications bancaires';
@@ -6223,15 +6223,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bankPrivacyChipOn => 'Actif';
 
   @override
-  String get bankPrivacyControlSection => 'Bouclier bancaire en 1 clic';
+  String get bankPrivacyControlSection => 'Mode de discrétion et droits';
 
   @override
   String get bankPrivacyMasterToggleTitle =>
-      'Masquer le mode développeur et débogage';
+      'Masquer le débogage pour la banque';
 
   @override
   String get bankPrivacyMasterToggleDescOff =>
-      'Activez avant d\'ouvrir votre banque — sauvegarde vos réglages pour les restaurer ensuite';
+      'Activez pour masquer selon le mode choisi ci-dessous (vos réglages sont sauvegardés)';
 
   @override
   String get bankPrivacyMasterToggleDescOn =>
@@ -6334,7 +6334,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Port HTTP 80 (KLVTLT) ouvert mais TLS 443 bloqué — privilégiez un nœud WebSocket port 80';
 
   @override
-  String get bankPrivacyHeroHotspotSafeTitle => 'Dev masqué · Hotspot actif';
+  String get bankPrivacyHeroHotspotSafeTitle =>
+      'Dev masqué · Débogage USB gardé';
 
   @override
   String get bankPrivacyHeroHotspotSafeDesc =>
@@ -6342,22 +6343,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bankPrivacyMasterToggleDescKeepHotspot =>
-      'Options développeur et ADB Wi-Fi masqués · Hotspot VPN actif';
+      'Dev masqué · Débogage USB actif pour Hotspot (les banques strictes peuvent bloquer)';
 
   @override
   String get bankPrivacyModeKeepHotspotTitle =>
-      'Discrétion légère · Garder Hotspot VPN';
+      'Garder Débogage USB · Mode Hotspot';
 
   @override
   String get bankPrivacyModeKeepHotspotDesc =>
-      'Masque les options développeur et ADB Wi-Fi sans couper le débogage USB ni le partage 4G/5G.';
+      'Garde le débogage USB actif pour le Hotspot VPN 4G/5G et masque Dev + ADB Wi-Fi. Les banques strictes peuvent bloquer.';
 
   @override
-  String get bankPrivacyModeFullTitle => 'Discrétion totale · Banques strictes';
+  String get bankPrivacyModeFullTitle => 'Tout masquer · Banques très strictes';
 
   @override
   String get bankPrivacyModeFullDesc =>
-      'Désactive aussi le débogage USB pour les banques strictes. Met en pause le Hotspot VPN jusqu\'à restauration.';
+      'Désactive Options développeur, débogage USB et ADB Wi-Fi. Met en pause le Hotspot ADB jusqu\'à restauration.';
 
   @override
   String get bankPrivacyOfflineFullWarnTitle =>
@@ -6365,7 +6366,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bankPrivacyOfflineFullWarnDesc =>
-      'La discrétion totale arrête TCP 5555 sur Android 11+. Utilisez la discrétion légère pour partager en 4G.';
+      'Couper le débogage USB arrête TCP 5555 sur Android 11+. Restaurez en Wi-Fi ou utilisez le Proxy LAN pour partager à nouveau.';
 
   @override
   String bankPrivacyBypassBankActiveDesc(int count) {
@@ -6389,4 +6390,54 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get bankPrivacyHeroDebugOnlyTitle =>
+      '2 débogages masqués · Prêt banque';
+
+  @override
+  String get bankPrivacyMasterToggleDescDebugOnly =>
+      'Débogages USB et sans fil coupés (Options développeur gardées) — désactivez pour restaurer';
+
+  @override
+  String get bankPrivacyModeDebugOnlyTitle =>
+      'Masquer 2 débogages · Garder Dev (Défaut)';
+
+  @override
+  String get bankPrivacyModeDebugOnlyDesc =>
+      'Coupe les débogages USB et sans fil tout en laissant Options développeur actif. Met en pause le Hotspot ADB.';
+
+  @override
+  String get bankPrivacyHotspotCompatLabel => 'Hotspot VPN (ADB)';
+
+  @override
+  String get bankPrivacyHotspotCompatReady => 'Disponible (Débogage USB actif)';
+
+  @override
+  String get bankPrivacyHotspotCompatPaused => 'En pause (Débogage USB coupé)';
+
+  @override
+  String get bankPrivacyFlagUsbDescOn =>
+      'Actif (requis pour Hotspot VPN · désactivez avant banque)';
+
+  @override
+  String get bankPrivacyFlagWifiDescOn =>
+      'Actif (désactivez pour masquer aux apps bancaires)';
+
+  @override
+  String get bankPrivacyFlagDevDescOn =>
+      'Actif (toléré par la plupart des banques si le débogage est coupé)';
+
+  @override
+  String get bankPrivacyFlagHiddenDesc => 'Désactivé · Masqué pour les banques';
+
+  @override
+  String bankPrivacyFlagToggledOffTip(String flag) {
+    return 'Désactivé et masqué : $flag';
+  }
+
+  @override
+  String bankPrivacyFlagToggledOnTip(String flag) {
+    return 'Activé : $flag';
+  }
 }

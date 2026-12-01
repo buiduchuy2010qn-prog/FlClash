@@ -5946,10 +5946,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get oemOpenBackgroundSettings => '제조사 백그라운드 및 배터리 설정 열기';
 
   @override
-  String get bankPrivacyTitle => '개발자 모드 숨기기 & 뱅킹 보호';
+  String get bankPrivacyTitle => '디버깅 숨기기 & 뱅킹 보호';
 
   @override
-  String get bankPrivacySubtitle => 'VPN 없이도 원터치로 개발자 옵션 및 USB/무선 디버깅 숨기기';
+  String get bankPrivacySubtitle => 'VPN 없이도 은행 앱 실행 전 USB/무선 디버깅을 원터치로 숨깁니다';
 
   @override
   String get bankPrivacyHeroSafeTitle => '은행 앱 안전 사용 가능';
@@ -5983,14 +5983,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get bankPrivacyChipOn => '켜짐';
 
   @override
-  String get bankPrivacyControlSection => '원터치 뱅킹 보호 스위치';
+  String get bankPrivacyControlSection => '숨김 모드 및 권한';
 
   @override
-  String get bankPrivacyMasterToggleTitle => '개발자 및 디버깅 모드 숨기기';
+  String get bankPrivacyMasterToggleTitle => '은행 앱용 디버깅 숨기기';
 
   @override
   String get bankPrivacyMasterToggleDescOff =>
-      '은행 앱 실행 전 켜세요 — 기존 설정을 저장해 나중에 바로 복원합니다';
+      '아래 선택한 모드에 따라 숨깁니다 (복원용 설정 자동 저장)';
 
   @override
   String get bankPrivacyMasterToggleDescOn =>
@@ -6085,7 +6085,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'HTTP 80 (KLVTLT) 포트는 열려 있고 TLS 443은 차단됨 — WebSocket 80번 포트를 권장합니다';
 
   @override
-  String get bankPrivacyHeroHotspotSafeTitle => '개발자 숨김 · 핫스팟 유지됨';
+  String get bankPrivacyHeroHotspotSafeTitle => '개발자 옵션 숨김 · USB 디버깅 유지';
 
   @override
   String get bankPrivacyHeroHotspotSafeDesc =>
@@ -6093,28 +6093,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bankPrivacyMasterToggleDescKeepHotspot =>
-      '개발자 옵션 및 무선 ADB 숨김 · VPN 핫스팟 유지';
+      '개발자 옵션 숨김 · 핫스팟용 USB 디버깅 유지됨 (엄격한 은행은 차단 가능)';
 
   @override
-  String get bankPrivacyModeKeepHotspotTitle => '라이트 스텔스 · VPN 핫스팟 유지';
+  String get bankPrivacyModeKeepHotspotTitle => 'USB 디버깅 유지 · 핫스팟 모드';
 
   @override
   String get bankPrivacyModeKeepHotspotDesc =>
-      'USB 디버깅은 켜두고 개발자 옵션/무선 ADB만 숨겨 4G/5G 공유 중에도 꺼지지 않습니다.';
+      '4G/5G 핫스팟을 위해 USB 디버깅은 유지하고 개발자 옵션과 무선 ADB만 숨깁니다. 엄격한 은행 앱은 차단할 수 있습니다.';
 
   @override
-  String get bankPrivacyModeFullTitle => '전체 스텔스 · 엄격한 금융 앱';
+  String get bankPrivacyModeFullTitle => '전체 숨김 · 가장 엄격한 금융 앱';
 
   @override
   String get bankPrivacyModeFullDesc =>
-      'USB 디버깅까지 모두 숨깁니다. 복원 전까지 VPN 핫스팟은 일시 중단됩니다.';
+      '개발자 옵션, USB 디버깅 및 무선 ADB를 모두 끕니다. 복원 전까지 ADB 핫스팟이 일시 중단됩니다.';
 
   @override
   String get bankPrivacyOfflineFullWarnTitle => '현재 Wi-Fi 없는 4G/5G 상태';
 
   @override
   String get bankPrivacyOfflineFullWarnDesc =>
-      '전체 스텔스는 Android 11+에서 TCP 5555를 중지합니다. 4G 공유를 유지하려면 라이트 스텔스를 선택하세요.';
+      'USB 디버깅을 끄면 Android 11+에서 TCP 5555가 중지됩니다. 다시 공유하려면 Wi-Fi 연결 후 복원하거나 LAN 프록시를 사용하세요.';
 
   @override
   String bankPrivacyBypassBankActiveDesc(int count) {
@@ -6138,4 +6138,49 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get bankPrivacyHeroDebugOnlyTitle => '디버깅 2개 숨김 · 뱅킹 준비 완료';
+
+  @override
+  String get bankPrivacyMasterToggleDescDebugOnly =>
+      'USB 및 무선 디버깅 꺼짐 (개발자 옵션 유지) — 언제든지 꺼서 복원 가능';
+
+  @override
+  String get bankPrivacyModeDebugOnlyTitle => '디버깅 2개만 숨기기 · 개발자 유지 (기본값)';
+
+  @override
+  String get bankPrivacyModeDebugOnlyDesc =>
+      '개발자 옵션은 켜둔 채 USB·무선 디버깅만 끕니다. 복원 전까지 ADB 핫스팟은 일시 중단됩니다.';
+
+  @override
+  String get bankPrivacyHotspotCompatLabel => 'VPN 핫스팟 (ADB)';
+
+  @override
+  String get bankPrivacyHotspotCompatReady => '사용 가능 (USB 디버깅 켜짐)';
+
+  @override
+  String get bankPrivacyHotspotCompatPaused => '일시 중지됨 (USB 디버깅 꺼짐)';
+
+  @override
+  String get bankPrivacyFlagUsbDescOn => '켜짐 (VPN 핫스팟에 필요 · 은행 사용 시 끄기 권장)';
+
+  @override
+  String get bankPrivacyFlagWifiDescOn => '켜짐 (은행 앱에서 숨기려면 끄세요)';
+
+  @override
+  String get bankPrivacyFlagDevDescOn => '켜짐 (대부분의 은행은 USB·무선 디버깅만 끄면 통과)';
+
+  @override
+  String get bankPrivacyFlagHiddenDesc => '꺼짐 · 은행 앱에서 숨겨짐';
+
+  @override
+  String bankPrivacyFlagToggledOffTip(String flag) {
+    return '끄고 숨겼습니다: $flag';
+  }
+
+  @override
+  String bankPrivacyFlagToggledOnTip(String flag) {
+    return '켰습니다: $flag';
+  }
 }
