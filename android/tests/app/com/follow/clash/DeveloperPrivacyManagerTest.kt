@@ -243,4 +243,69 @@ class DeveloperPrivacyManagerTest {
         assertFalse(DeveloperPrivacyManager.isHotspotSafeHidden(dev = false, usb = true, wifi = true))
         assertFalse(DeveloperPrivacyManager.isHotspotSafeHidden(dev = false, usb = true, wifi = false, waitForDebugger = true))
     }
+
+    @Test
+    fun computeWritePlanDebugOnlyHidesTwoDebuggingFlagsAndKeepsDevOptions() {
+        val planApi34 = DeveloperPrivacyManager.computeWritePlan(
+            enableStealth = true,
+            savedDev = true,
+            savedUsb = true,
+            savedWifi = true,
+            hasSnapshot = true,
+            apiLevel = 34,
+            wifiConnected = true,
+            keepHotspot = false,
+            hideDevOptions = false,
+        )
+        assertEquals(
+            listOf(
+                DeveloperPrivacyManager.SETTING_ADB_WIFI to 0,
+                DeveloperPrivacyManager.SETTING_ADB_USB to 0,
+            ),
+            planApi34,
+        )
+        assertFalse(planApi34.any { it.first == DeveloperPrivacyManager.SETTING_DEV_OPTIONS })
+
+        val planApi29 = DeveloperPrivacyManager.computeWritePlan(
+            enableStealth = true,
+            savedDev = true,
+            savedUsb = true,
+            savedWifi = false,
+            hasSnapshot = true,
+            apiLevel = 29,
+            wifiConnected = false,
+            keepHotspot = false,
+            hideDevOptions = false,
+        )
+        assertEquals(
+            listOf(DeveloperPrivacyManager.SETTING_ADB_USB to 0),
+            planApi29,
+        )
+        assertFalse(planApi29.any { it.first == DeveloperPrivacyManager.SETTING_DEV_OPTIONS })
+    }
+
+    @Test
+    fun isDebugOnlyHiddenMatchesUsbOffWifiOffRegardlessOfDevOptions() {
+        assertTrue(DeveloperPrivacyManager.isDebugOnlyHidden(usb = false, wifi = false))
+        assertFalse(DeveloperPrivacyManager.isDebugOnlyHidden(usb = true, wifi = false))
+        assertFalse(DeveloperPrivacyManager.isDebugOnlyHidden(usb = false, wifi = true))
+        assertFalse(DeveloperPrivacyManager.isDebugOnlyHidden(usb = false, wifi = false, waitForDebugger = true))
+    }
+
+    @Test
+    fun normalizeStealthModeAcceptsDebugOnlyKeepHotspotAndFull() {
+        assertEquals(
+            DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY,
+            DeveloperPrivacyManager.normalizeStealthMode(" debug_only "),
+        )
+        assertEquals(
+            DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
+            DeveloperPrivacyManager.normalizeStealthMode("keep_hotspot"),
+        )
+        assertEquals(
+            DeveloperPrivacyManager.STEALTH_MODE_FULL,
+            DeveloperPrivacyManager.normalizeStealthMode("full"),
+        )
+        assertEquals(null, DeveloperPrivacyManager.normalizeStealthMode("unknown"))
+    }
 }

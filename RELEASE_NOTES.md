@@ -1,5 +1,5 @@
-- Chặn spam sự kiện đổi mạng ảo trên 4G 0đ và gói nền giúp hết báo Timeout ảo khi kiểm tra IP và dịch vụ
-- Tự động thử lại đo độ trễ trên socket mới và dự phòng sang Cloudflare khi gstatic bị nghẽn hoặc rớt gói trên 4G
-- Rút ngắn thời gian chờ socket TCP treo ngầm trên Android từ 30 giây xuống 15 giây giúp mạng hồi nhanh gấp đôi
-- Chuyển mặc định vân tay TLS cho node thường sang chrome120 gọn trong 1 gói TCP, tránh vỡ gói SNI qua DPI gói nền
-- Tối ưu quét gói nền SIM nhanh hơn 4 lần và giảm nghẽn kết nối khi SIM chặn cổng 443
+- Thêm chế độ mặc định Ẩn 2 Gỡ lỗi (USB & Không dây) mà vẫn giữ nguyên Tùy chọn nhà phát triển
+- Xóa khung cảnh báo màu vàng và đồng bộ toàn bộ giao diện màn hình Ẩn Gỡ lỗi theo chủ đề sáng/tối của app
+- Sắp xếp lại công tắc Gỡ lỗi USB, Gỡ lỗi không dây rõ trạng thái bật/tắt kèm thông báo xác nhận ngay khi gạt
+- Tách rõ trạng thái giữ Gỡ lỗi USB phát Wi-Fi VPN và trạng thái ẩn sạch Gỡ lỗi cho ứng dụng ngân hàng
+- Bổ sung nhận diện tách VPN cho thêm 7 ứng dụng ngân hàng và ví Việt Nam (ZaloPay, Cake, MSB, PVcomBank, LPBank, ABBank, BankHub)

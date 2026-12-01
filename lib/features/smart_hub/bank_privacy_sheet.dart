@@ -118,15 +118,17 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
 
   Future<void> _selectStealthMode(String mode) async {
     if (!system.isAndroid || app == null || _busy) return;
+    final currentlyHidden =
+        _status.isBankSafe ||
+        _status.debugOnlyHidden ||
+        _status.hotspotSafeHidden;
     if (_status.stealthMode == mode &&
-        !_status.isBankSafe &&
-        !_status.hotspotSafeHidden) {
+        (!currentlyHidden || _status.isHiddenForCurrentMode)) {
       return;
     }
     unawaited(HapticFeedback.selectionClick());
     setState(() => _busy = true);
     try {
-      final currentlyHidden = _status.isBankSafe || _status.hotspotSafeHidden;
       DeveloperPrivacyActionResult res;
       if (!currentlyHidden) {
         res = await app!.setBankStealthModePreference(mode);
@@ -191,7 +193,11 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
-  Future<void> _toggleSingleFlag(String flag, bool enabled) async {
+  Future<void> _toggleSingleFlag(
+    String flag,
+    bool enabled,
+    String flagLabel,
+  ) async {
     if (!system.isAndroid || app == null || _busy || _busyFlag != null) return;
     unawaited(HapticFeedback.selectionClick());
     setState(() => _busyFlag = flag);
@@ -207,7 +213,15 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
         await _refresh();
       }
       if (!mounted) return;
-      if (!res.ok && res.error.isNotEmpty) {
+      final l = context.appLocalizations;
+      if (res.ok) {
+        dialogs.showBanner(
+          enabled
+              ? l.bankPrivacyFlagToggledOnTip(flagLabel)
+              : l.bankPrivacyFlagToggledOffTip(flagLabel),
+          level: BannerLevel.success,
+        );
+      } else if (res.error.isNotEmpty) {
         dialogs.showBanner(res.error, level: BannerLevel.warning);
       }
     } finally {
@@ -269,148 +283,43 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
-  Widget _buildHeroCard(BuildContext context, AppLocalizations l) {
-    final colors = context.colorScheme;
-    final isFullySafe = _status.isBankSafe;
-    final isHotspotSafe = _status.hotspotSafeHidden;
-    final isSafe = isFullySafe || isHotspotSafe;
-    final accent = _loading
-        ? colors.primary
-        : (isSafe ? colors.success : colors.warning);
-    final heroTitle = isFullySafe
-        ? l.bankPrivacyHeroSafeTitle
-        : (isHotspotSafe
-              ? l.bankPrivacyHeroHotspotSafeTitle
-              : l.bankPrivacyHeroExposedTitle(_status.exposedCount));
-    final heroDesc = isFullySafe
-        ? l.bankPrivacyHeroSafeDesc
-        : (isHotspotSafe
-              ? l.bankPrivacyHeroHotspotSafeDesc
-              : l.bankPrivacyHeroExposedDesc);
-
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: accent.withValues(alpha: 0.10),
-        shape: AppShape.lg.copyWith(
-          side: BorderSide(color: accent.withValues(alpha: 0.30)),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: GlyphIcon(
-                      isSafe ? AppGlyphs.verified : AppGlyphs.warning,
-                      color: accent,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_loading)
-                        const SkeletonText(width: 170)
-                      else
-                        Text(
-                          heroTitle,
-                          style: AppTextStyle.headline
-                              .of(context)
-                              .copyWith(color: accent),
-                        ),
-                      const SizedBox(height: 4),
-                      Text(
-                        heroDesc,
-                        style: AppTextStyle.footnote
-                            .of(context)
-                            .copyWith(color: colors.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _FlagStatusChip(
-                  label: l.bankPrivacyChipDev,
-                  active: _status.developerOptionsEnabled,
-                  hiddenLabel: l.bankPrivacyChipHidden,
-                  activeLabel: l.bankPrivacyChipOn,
-                ),
-                _FlagStatusChip(
-                  label: l.bankPrivacyChipUsb,
-                  active: _status.usbDebuggingEnabled,
-                  hiddenLabel: l.bankPrivacyChipHidden,
-                  activeLabel: l.bankPrivacyChipOn,
-                ),
-                if (_status.sdkInt == 0 || _status.sdkInt >= 30)
-                  _FlagStatusChip(
-                    label: l.bankPrivacyChipWifi,
-                    active: _status.wirelessDebuggingEnabled,
-                    hiddenLabel: l.bankPrivacyChipHidden,
-                    activeLabel: l.bankPrivacyChipOn,
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildFlagRow(
     BuildContext context,
     AppLocalizations l, {
     required String flagKey,
     required String title,
     required bool value,
+    required String activeSubtitle,
+    required Glyph activeIcon,
+    required Color activeColor,
   }) {
     final colors = context.colorScheme;
-    final accent = value ? colors.warning : colors.success;
-    final stateText = value ? l.bankPrivacyChipOn : l.bankPrivacyChipHidden;
+    final iconColor = value ? activeColor : colors.success;
+    final iconGlyph = value ? activeIcon : AppGlyphs.checkCircle;
+    final stateSubtitle = value ? activeSubtitle : l.bankPrivacyFlagHiddenDesc;
+    final stateWord = value ? l.bankPrivacyChipOn : l.bankPrivacyChipHidden;
     if (_status.hasWriteSecureSettings) {
       return ListItem.toggle(
         leading: _busyFlag == flagKey
             ? const ActivityIndicator(size: 18)
-            : GlyphIcon(
-                value ? AppGlyphs.warning : AppGlyphs.checkCircle,
-                color: accent,
-              ),
+            : GlyphIcon(iconGlyph, color: iconColor),
         title: Text(title),
-        subtitle: Text(stateText),
+        subtitle: Text(stateSubtitle),
         value: value,
         onChanged: (_busy || _busyFlag != null)
             ? null
-            : (next) => unawaited(_toggleSingleFlag(flagKey, next)),
+            : (next) => unawaited(_toggleSingleFlag(flagKey, next, title)),
       );
     }
     return ListItem(
-      leading: GlyphIcon(
-        value ? AppGlyphs.warning : AppGlyphs.checkCircle,
-        color: accent,
-      ),
+      leading: GlyphIcon(iconGlyph, color: iconColor),
       title: Text(title),
+      subtitle: Text(stateSubtitle),
       trailing: Text(
-        stateText,
+        stateWord,
         style: AppTextStyle.subheadline
             .of(context, emphasized: true)
-            .copyWith(color: accent),
+            .copyWith(color: value ? colors.onSurfaceVariant : colors.success),
       ),
       onTap: () => unawaited(app?.openDeveloperOptions()),
     );
@@ -431,16 +340,35 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     );
     final isBypassed = bypassedCount > 0;
     final isHidden = _status.isHiddenForCurrentMode;
+    final (statusTitle, statusColor) = switch ((
+      _status.isBankSafe,
+      _status.debugOnlyHidden,
+      _status.hotspotSafeHidden,
+    )) {
+      (true, _, _) => (l.bankPrivacyHeroSafeTitle, colors.success),
+      (_, true, _) => (l.bankPrivacyHeroDebugOnlyTitle, colors.success),
+      (_, _, true) => (l.bankPrivacyHeroHotspotSafeTitle, colors.primary),
+      _ => (
+        l.bankPrivacyHeroExposedTitle(
+          _status.debugExposedCount > 0
+              ? _status.debugExposedCount
+              : _status.exposedCount,
+        ),
+        colors.onSurface,
+      ),
+    };
     final masterSubtitle = _status.isBankSafe
         ? l.bankPrivacyMasterToggleDescOn
-        : (_status.hotspotSafeHidden
-              ? l.bankPrivacyMasterToggleDescKeepHotspot
-              : l.bankPrivacyMasterToggleDescOff);
+        : (_status.debugOnlyHidden
+              ? l.bankPrivacyMasterToggleDescDebugOnly
+              : (_status.hotspotSafeHidden
+                    ? l.bankPrivacyMasterToggleDescKeepHotspot
+                    : l.bankPrivacyMasterToggleDescOff));
     final showOfflineFullWarn =
         !_status.isKeepHotspotMode &&
         (_status.hotspotActive || _status.adbPaired) &&
         !_status.hasWifi &&
-        !_status.isBankSafe;
+        !_status.isBankReady;
 
     return Scaffold(
       title: l.bankPrivacyTitle,
@@ -457,21 +385,58 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
         builder: (context) => ListView(
           shrinkWrap: true,
           padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
+            top: context.contentTopPadding,
             bottom: 20 + context.bottomInset,
           ),
           children: [
-            _buildHeroCard(context, l),
-            const SizedBox(height: infoSectionSpacing),
             generateSection(
-              title: l.bankPrivacyControlSection,
+              atTop: true,
               items: [
+                DetailRow(
+                  title: l.status,
+                  value: _loading
+                      ? const SkeletonText(width: 140)
+                      : Text(
+                          statusTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.subheadline
+                              .of(context, emphasized: true)
+                              .copyWith(color: statusColor),
+                        ),
+                ),
+                DetailRow(
+                  title: l.bankPrivacyHotspotCompatLabel,
+                  value: _loading
+                      ? const SkeletonText(width: 130)
+                      : Text(
+                          _status.usbDebuggingEnabled
+                              ? l.bankPrivacyHotspotCompatReady
+                              : l.bankPrivacyHotspotCompatPaused,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.subheadline
+                              .of(
+                                context,
+                                emphasized: _status.usbDebuggingEnabled,
+                              )
+                              .copyWith(
+                                color: _status.usbDebuggingEnabled
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                              ),
+                        ),
+                ),
                 ListItem.toggle(
                   leading: _busy
                       ? const ActivityIndicator(size: 18)
                       : GlyphIcon(
-                          isHidden ? AppGlyphs.lock : AppGlyphs.lockOpen,
-                          color: isHidden ? colors.success : colors.warning,
+                          _status.isBankReady
+                              ? AppGlyphs.verified
+                              : (isHidden ? AppGlyphs.wifi : AppGlyphs.lock),
+                          color: _status.isBankReady
+                              ? colors.success
+                              : colors.primary,
                         ),
                   title: Text(l.bankPrivacyMasterToggleTitle),
                   subtitle: Text(masterSubtitle),
@@ -480,41 +445,104 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                       ? null
                       : (value) => unawaited(_toggleStealth(value)),
                 ),
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            generateSection(
+              title: l.bankPrivacyFlagsSection,
+              items: [
+                _buildFlagRow(
+                  context,
+                  l,
+                  flagKey: 'usb_debugging',
+                  title: l.bankPrivacyFlagUsbTitle,
+                  value: _status.usbDebuggingEnabled,
+                  activeSubtitle: l.bankPrivacyFlagUsbDescOn,
+                  activeIcon: AppGlyphs.wifi,
+                  activeColor: colors.primary,
+                ),
+                if (supportsWirelessAdb)
+                  _buildFlagRow(
+                    context,
+                    l,
+                    flagKey: 'wireless_debugging',
+                    title: l.bankPrivacyFlagWifiTitle,
+                    value: _status.wirelessDebuggingEnabled,
+                    activeSubtitle: l.bankPrivacyFlagWifiDescOn,
+                    activeIcon: AppGlyphs.radar,
+                    activeColor: colors.primary,
+                  ),
+                _buildFlagRow(
+                  context,
+                  l,
+                  flagKey: 'developer_options',
+                  title: l.bankPrivacyFlagDevTitle,
+                  value: _status.developerOptionsEnabled,
+                  activeSubtitle: l.bankPrivacyFlagDevDescOn,
+                  activeIcon: AppGlyphs.settings,
+                  activeColor: colors.onSurfaceVariant,
+                ),
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.settings),
+                  title: Text(l.bankPrivacyOpenDevSettings),
+                  trailing: const GlyphIcon(AppGlyphs.openExternal),
+                  onTap: () => unawaited(app?.openDeveloperOptions()),
+                ),
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            generateSection(
+              title: l.bankPrivacyControlSection,
+              items: [
                 ListItem(
                   leading: GlyphIcon(
-                    _status.isKeepHotspotMode
+                    _status.isDebugOnlyMode
                         ? AppGlyphs.checkCircle
-                        : AppGlyphs.wifi,
-                    color: _status.isKeepHotspotMode ? colors.success : null,
+                        : AppGlyphs.verified,
+                    color: _status.isDebugOnlyMode ? colors.primary : null,
                   ),
-                  title: Text(l.bankPrivacyModeKeepHotspotTitle),
-                  subtitle: Text(l.bankPrivacyModeKeepHotspotDesc),
-                  trailing: _status.isKeepHotspotMode
-                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.success)
+                  title: Text(l.bankPrivacyModeDebugOnlyTitle),
+                  subtitle: Text(l.bankPrivacyModeDebugOnlyDesc),
+                  trailing: _status.isDebugOnlyMode
+                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.primary)
                       : null,
                   onTap: (_busy || _loading)
                       ? null
-                      : () => unawaited(_selectStealthMode('keep_hotspot')),
+                      : () => unawaited(_selectStealthMode('debug_only')),
                 ),
                 ListItem(
                   leading: GlyphIcon(
-                    !_status.isKeepHotspotMode
-                        ? AppGlyphs.checkCircle
-                        : AppGlyphs.lock,
-                    color: !_status.isKeepHotspotMode ? colors.success : null,
+                    _status.isFullMode ? AppGlyphs.checkCircle : AppGlyphs.lock,
+                    color: _status.isFullMode ? colors.primary : null,
                   ),
                   title: Text(l.bankPrivacyModeFullTitle),
                   subtitle: Text(l.bankPrivacyModeFullDesc),
-                  trailing: !_status.isKeepHotspotMode
-                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.success)
+                  trailing: _status.isFullMode
+                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.primary)
                       : null,
                   onTap: (_busy || _loading)
                       ? null
                       : () => unawaited(_selectStealthMode('full')),
                 ),
+                ListItem(
+                  leading: GlyphIcon(
+                    _status.isKeepHotspotMode
+                        ? AppGlyphs.checkCircle
+                        : AppGlyphs.wifi,
+                    color: _status.isKeepHotspotMode ? colors.primary : null,
+                  ),
+                  title: Text(l.bankPrivacyModeKeepHotspotTitle),
+                  subtitle: Text(l.bankPrivacyModeKeepHotspotDesc),
+                  trailing: _status.isKeepHotspotMode
+                      ? GlyphIcon(AppGlyphs.checkCircle, color: colors.primary)
+                      : null,
+                  onTap: (_busy || _loading)
+                      ? null
+                      : () => unawaited(_selectStealthMode('keep_hotspot')),
+                ),
                 if (!_status.hasWriteSecureSettings) ...[
                   ListItem(
-                    leading: GlyphIcon(AppGlyphs.key, color: colors.warning),
+                    leading: GlyphIcon(AppGlyphs.key, color: colors.primary),
                     title: Text(l.bankPrivacyGrantAutoTitle),
                     subtitle: Text(
                       _status.canAutoGrant
@@ -558,55 +586,18 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                 ],
                 if (_status.hotspotActive &&
                     !_status.isKeepHotspotMode &&
-                    !_status.isBankSafe)
+                    !_status.isBankReady)
                   ListItem(
-                    leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+                    leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
                     title: Text(l.bankPrivacyHotspotWarnTitle),
                     subtitle: Text(l.bankPrivacyHotspotWarnDesc),
                   ),
                 if (showOfflineFullWarn)
                   ListItem(
-                    leading: GlyphIcon(
-                      AppGlyphs.warning,
-                      color: colors.warning,
-                    ),
+                    leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
                     title: Text(l.bankPrivacyOfflineFullWarnTitle),
                     subtitle: Text(l.bankPrivacyOfflineFullWarnDesc),
                   ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.bankPrivacyFlagsSection,
-              items: [
-                _buildFlagRow(
-                  context,
-                  l,
-                  flagKey: 'developer_options',
-                  title: l.bankPrivacyFlagDevTitle,
-                  value: _status.developerOptionsEnabled,
-                ),
-                _buildFlagRow(
-                  context,
-                  l,
-                  flagKey: 'usb_debugging',
-                  title: l.bankPrivacyFlagUsbTitle,
-                  value: _status.usbDebuggingEnabled,
-                ),
-                if (supportsWirelessAdb)
-                  _buildFlagRow(
-                    context,
-                    l,
-                    flagKey: 'wireless_debugging',
-                    title: l.bankPrivacyFlagWifiTitle,
-                    value: _status.wirelessDebuggingEnabled,
-                  ),
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.settings),
-                  title: Text(l.bankPrivacyOpenDevSettings),
-                  trailing: const GlyphIcon(AppGlyphs.openExternal),
-                  onTap: () => unawaited(app?.openDeveloperOptions()),
-                ),
               ],
             ),
             const SizedBox(height: infoSectionSpacing),
@@ -642,60 +633,6 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                   subtitle: Text(l.bankPrivacyTileTipDesc),
                 ),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FlagStatusChip extends StatelessWidget {
-  const _FlagStatusChip({
-    required this.label,
-    required this.active,
-    required this.hiddenLabel,
-    required this.activeLabel,
-  });
-
-  final String label;
-  final bool active;
-  final String hiddenLabel;
-  final String activeLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    final accent = active ? colors.warning : colors.success;
-    final statusWord = active ? activeLabel : hiddenLabel;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.72),
-        shape: AppShape.full.copyWith(
-          side: BorderSide(color: accent.withValues(alpha: 0.35)),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 7,
-              height: 7,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              '$label · $statusWord',
-              style: AppTextStyle.caption1
-                  .of(context, emphasized: true)
-                  .copyWith(color: colors.onSurface),
             ),
           ],
         ),

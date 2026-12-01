@@ -59,10 +59,11 @@ class BankModeTileService : android.service.quicksettings.TileService() {
         val status = DeveloperPrivacyManager.getStatusMap(appCtx)
         val hasPerm = status["hasWriteSecureSettings"] == true
         val isBankSafe = status["isBankSafe"] == true
+        val debugOnlyHidden = status["debugOnlyHidden"] == true
         val hotspotSafeHidden = status["hotspotSafeHidden"] == true
         val exposedCount = (status["exposedCount"] as? Int) ?: 0
         qsTile?.apply {
-            state = if (hasPerm && (isBankSafe || hotspotSafeHidden)) {
+            state = if (hasPerm && (isBankSafe || debugOnlyHidden || hotspotSafeHidden)) {
                 Tile.STATE_ACTIVE
             } else {
                 Tile.STATE_INACTIVE
@@ -77,9 +78,13 @@ class BankModeTileService : android.service.quicksettings.TileService() {
                         CommonR.string.bank_mode_tile_safe,
                         "Hidden · Bank safe",
                     )
+                    debugOnlyHidden -> appCtx.localizedString(
+                        CommonR.string.bank_mode_tile_debug_only,
+                        "Debugging hidden · Bank safe",
+                    )
                     hotspotSafeHidden -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_keep_hotspot,
-                        "Hidden · Hotspot OK",
+                        "USB Debug kept · Hotspot",
                     )
                     else -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_exposed,

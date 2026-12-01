@@ -1726,7 +1726,8 @@ class DeveloperPrivacyStatus {
     required this.canAutoGrant,
     required this.oem,
     required this.adbGrantCommand,
-    this.stealthMode = 'full',
+    this.stealthMode = 'debug_only',
+    this.debugOnlyHidden = false,
     this.hotspotSafeHidden = false,
     this.hasWifi = false,
     this.adbPaired = false,
@@ -1750,7 +1751,8 @@ class DeveloperPrivacyStatus {
       oem = 'standard',
       adbGrantCommand =
           'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
-      stealthMode = 'full',
+      stealthMode = 'debug_only',
+      debugOnlyHidden = false,
       hotspotSafeHidden = false,
       hasWifi = false,
       adbPaired = false;
@@ -1783,7 +1785,9 @@ class DeveloperPrivacyStatus {
       adbGrantCommand:
           raw['adbGrantCommand']?.toString() ??
           'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
-      stealthMode: raw['stealthMode']?.toString() ?? 'full',
+      stealthMode: raw['stealthMode']?.toString() ?? 'debug_only',
+      debugOnlyHidden:
+          raw['debugOnlyHidden'] == true || (!usb && !wifi && !waitDbg),
       hotspotSafeHidden: raw['hotspotSafeHidden'] == true,
       hasWifi: raw['hasWifi'] == true,
       adbPaired: raw['adbPaired'] == true,
@@ -1807,14 +1811,29 @@ class DeveloperPrivacyStatus {
   final String oem;
   final String adbGrantCommand;
   final String stealthMode;
+  final bool debugOnlyHidden;
   final bool hotspotSafeHidden;
   final bool hasWifi;
   final bool adbPaired;
 
+  bool get isDebugOnlyMode => stealthMode == 'debug_only';
+
   bool get isKeepHotspotMode => stealthMode == 'keep_hotspot';
 
-  bool get isHiddenForCurrentMode =>
-      isBankSafe || (isKeepHotspotMode && hotspotSafeHidden);
+  bool get isFullMode => stealthMode == 'full';
+
+  int get debugExposedCount =>
+      (usbDebuggingEnabled ? 1 : 0) +
+      (wirelessDebuggingEnabled ? 1 : 0) +
+      (waitForDebuggerEnabled ? 1 : 0);
+
+  bool get isBankReady => isBankSafe || debugOnlyHidden;
+
+  bool get isHiddenForCurrentMode => switch (stealthMode) {
+    'keep_hotspot' => isBankSafe || hotspotSafeHidden,
+    'debug_only' => debugOnlyHidden,
+    _ => isBankSafe,
+  };
 }
 
 class DeveloperPrivacyActionResult {

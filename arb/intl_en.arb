@@ -2381,8 +2381,8 @@
   "oemTranssionGuideTitle": "Tecno / Infinix / itel (HiOS & XOS)",
   "oemTranssionGuideDesc": "Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.",
   "oemOpenBackgroundSettings": "Open Brand Background & Battery Settings",
-  "bankPrivacyTitle": "Hide Dev Mode & Banking",
-  "bankPrivacySubtitle": "Hide Developer Options & USB/Wireless debugging in 1 tap (works without VPN)",
+  "bankPrivacyTitle": "Hide Debugging & Banking",
+  "bankPrivacySubtitle": "Hide USB & Wireless debugging in 1 tap before banking (no VPN needed)",
   "bankPrivacyHeroSafeTitle": "Safe to Open Banking Apps",
   "bankPrivacyHeroSafeDesc": "Developer Options, USB debugging, and Wireless debugging are all hidden. Banking apps and VNeID will not trigger debugging alerts.",
   "bankPrivacyHeroExposedTitle": "{count} debugging flag(s) still ON",
@@ -2399,9 +2399,9 @@
   "bankPrivacyChipWifi": "Wireless ADB",
   "bankPrivacyChipHidden": "Hidden",
   "bankPrivacyChipOn": "ON",
-  "bankPrivacyControlSection": "1-Tap Bank Privacy Shield",
-  "bankPrivacyMasterToggleTitle": "Hide Developer & Debugging Mode",
-  "bankPrivacyMasterToggleDescOff": "Turn ON before opening banking apps — saves your settings so you can restore later",
+  "bankPrivacyControlSection": "Stealth Mode & Setup",
+  "bankPrivacyMasterToggleTitle": "Hide Debugging for Banking",
+  "bankPrivacyMasterToggleDescOff": "Turn ON to hide according to your chosen mode below (settings are saved for 1-tap restore)",
   "bankPrivacyMasterToggleDescOn": "All debugging flags are hidden — toggle OFF anytime to restore your developer settings",
   "bankPrivacyGrantAutoTitle": "Grant 1-Time Permission (Required Once)",
   "bankPrivacyGrantAutoDescReady": "Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root",
@@ -2436,15 +2436,15 @@
   "carrierPlanHttp80Open": "HTTP 80 Open (KLVTLT / WebSocket)",
   "carrierDoctorDataHttp80Only": "Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node",
   "carrierDoctorPortsHttp80Klvtlt": "HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes",
-  "bankPrivacyHeroHotspotSafeTitle": "Dev Hidden · Hotspot Active",
+  "bankPrivacyHeroHotspotSafeTitle": "Dev Hidden · USB Debug Kept",
   "bankPrivacyHeroHotspotSafeDesc": "Developer Options & Wireless ADB are hidden while keeping USB Debugging active so Wi-Fi VPN Hotspot never drops (works on 4G/5G too).",
-  "bankPrivacyMasterToggleDescKeepHotspot": "Developer Options & Wireless ADB hidden · Wi-Fi VPN Hotspot stays online",
-  "bankPrivacyModeKeepHotspotTitle": "Light Stealth · Keep Wi-Fi VPN Hotspot",
-  "bankPrivacyModeKeepHotspotDesc": "Hide Developer Options & Wireless ADB while keeping USB Debugging on so VPN Hotspot stays active even on offline 4G/5G.",
-  "bankPrivacyModeFullTitle": "Full Stealth · Strict Banks (VCB / MB / VNeID)",
-  "bankPrivacyModeFullDesc": "Disable USB Debugging too for strict bank checks. Pauses Wi-Fi VPN Hotspot until restored.",
+  "bankPrivacyMasterToggleDescKeepHotspot": "Dev Options hidden · USB Debugging stays ON for Hotspot (strict banks may still check USB Debug)",
+  "bankPrivacyModeKeepHotspotTitle": "Keep USB Debug · Hotspot Mode",
+  "bankPrivacyModeKeepHotspotDesc": "Keeps USB Debugging ON so Wi-Fi VPN Hotspot works on 4G/5G, and only hides Dev Options & Wireless ADB. Strict banks may still block.",
+  "bankPrivacyModeFullTitle": "Hide All · Strictest Bank Mode",
+  "bankPrivacyModeFullDesc": "Hides Dev Options, USB Debugging, and Wireless ADB. Pauses ADB Wi-Fi Hotspot until restored.",
   "bankPrivacyOfflineFullWarnTitle": "On 4G/5G without Wi-Fi right now",
-  "bankPrivacyOfflineFullWarnDesc": "Full Stealth stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or switch to Light Stealth) to keep sharing Hotspot.",
+  "bankPrivacyOfflineFullWarnDesc": "Hiding USB Debugging stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or use Proxy LAN) if you need Wi-Fi sharing again.",
   "bankPrivacyBypassBankActiveDesc": "Bypassed {count} banking/wallet & VNeID apps (applied cleanly)",
   "@bankPrivacyBypassBankActiveDesc": {
     "placeholders": {
@@ -2464,5 +2464,32 @@
   "bankPrivacyBypassBankZeroDongNote": "SIM 0d / zero-rated plan: keep OFF and use a Vietnam VPN server so banks still have internet.",
   "carrierPlanFptPlay": "FPT Play",
   "carrierPlanSpotify": "Spotify",
-  "carrierPlanNetflix": "Netflix"
+  "carrierPlanNetflix": "Netflix",
+  "bankPrivacyHeroDebugOnlyTitle": "2 Debugging Flags Hidden · Bank Ready",
+  "bankPrivacyMasterToggleDescDebugOnly": "USB & Wireless Debugging are OFF (Developer Options stayed ON) — toggle OFF anytime to restore",
+  "bankPrivacyModeDebugOnlyTitle": "Hide 2 Debugging Flags · Keep Dev Options (Default)",
+  "bankPrivacyModeDebugOnlyDesc": "Turns OFF USB & Wireless Debugging for banking apps while leaving Developer Options ON. Pauses ADB Hotspot until restored.",
+  "bankPrivacyHotspotCompatLabel": "ADB Wi-Fi VPN Hotspot",
+  "bankPrivacyHotspotCompatReady": "Available (USB Debug ON)",
+  "bankPrivacyHotspotCompatPaused": "Paused (USB Debug OFF)",
+  "bankPrivacyFlagUsbDescOn": "Currently ON (needed for ADB Wi-Fi Hotspot · toggle OFF before strict banking)",
+  "bankPrivacyFlagWifiDescOn": "Currently ON (toggle OFF to hide from banking apps)",
+  "bankPrivacyFlagDevDescOn": "Currently ON (most banks allow this when USB & Wireless Debugging are OFF)",
+  "bankPrivacyFlagHiddenDesc": "Turned OFF · Hidden from banking apps",
+  "bankPrivacyFlagToggledOffTip": "Turned OFF & hidden: {flag}",
+  "@bankPrivacyFlagToggledOffTip": {
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPrivacyFlagToggledOnTip": "Turned ON: {flag}",
+  "@bankPrivacyFlagToggledOnTip": {
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      }
+    }
+  }
 }

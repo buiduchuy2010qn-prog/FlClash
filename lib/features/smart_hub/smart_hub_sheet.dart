@@ -723,16 +723,18 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
               if (system.isAndroid)
                 ListItem(
                   leading: GlyphIcon(
-                    (_bankPrivacyStatus?.isBankSafe == true ||
-                            _bankPrivacyStatus?.hotspotSafeHidden == true)
+                    _bankPrivacyStatus?.isBankReady == true
                         ? AppGlyphs.verified
-                        : AppGlyphs.lock,
+                        : (_bankPrivacyStatus?.hotspotSafeHidden == true
+                              ? AppGlyphs.wifi
+                              : AppGlyphs.lock),
                     color: _bankPrivacyStatus == null
                         ? null
-                        : ((_bankPrivacyStatus!.isBankSafe ||
-                                  _bankPrivacyStatus!.hotspotSafeHidden)
+                        : (_bankPrivacyStatus!.isBankReady
                               ? colors.success
-                              : colors.warning),
+                              : (_bankPrivacyStatus!.hotspotSafeHidden
+                                    ? colors.primary
+                                    : null)),
                   ),
                   title: Text(l.bankPrivacyTitle),
                   subtitle: Text(
@@ -740,11 +742,19 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                         ? l.bankPrivacySubtitle
                         : (_bankPrivacyStatus!.isBankSafe
                               ? l.bankPrivacyHeroSafeTitle
-                              : (_bankPrivacyStatus!.hotspotSafeHidden
-                                    ? l.bankPrivacyHeroHotspotSafeTitle
-                                    : l.bankPrivacyHotspotShortcutDescExposed(
-                                        _bankPrivacyStatus!.exposedCount,
-                                      ))),
+                              : (_bankPrivacyStatus!.debugOnlyHidden
+                                    ? l.bankPrivacyHeroDebugOnlyTitle
+                                    : (_bankPrivacyStatus!.hotspotSafeHidden
+                                          ? l.bankPrivacyHeroHotspotSafeTitle
+                                          : l.bankPrivacyHotspotShortcutDescExposed(
+                                              _bankPrivacyStatus!
+                                                          .debugExposedCount >
+                                                      0
+                                                  ? _bankPrivacyStatus!
+                                                        .debugExposedCount
+                                                  : _bankPrivacyStatus!
+                                                        .exposedCount,
+                                            )))),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

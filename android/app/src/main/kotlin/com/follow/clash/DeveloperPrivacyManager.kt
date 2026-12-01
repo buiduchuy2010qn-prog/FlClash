@@ -24,6 +24,7 @@ object DeveloperPrivacyManager {
     private const val KEY_SAVED_USB = "saved_usb"
     private const val KEY_SAVED_WIFI = "saved_wifi"
 
+    const val STEALTH_MODE_DEBUG_ONLY = "debug_only"
     const val STEALTH_MODE_KEEP_HOTSPOT = "keep_hotspot"
     const val STEALTH_MODE_FULL = "full"
 
@@ -37,10 +38,17 @@ object DeveloperPrivacyManager {
     const val FLAG_WIRELESS_DEBUGGING = "wireless_debugging"
 
     internal fun normalizeStealthMode(raw: String?): String? = when (raw?.trim()) {
+        STEALTH_MODE_DEBUG_ONLY -> STEALTH_MODE_DEBUG_ONLY
         STEALTH_MODE_KEEP_HOTSPOT -> STEALTH_MODE_KEEP_HOTSPOT
         STEALTH_MODE_FULL -> STEALTH_MODE_FULL
         else -> null
     }
+
+    internal fun isDebugOnlyHidden(
+        usb: Boolean,
+        wifi: Boolean,
+        waitForDebugger: Boolean = false,
+    ): Boolean = !usb && !wifi && !waitForDebugger
 
     internal fun isHotspotSafeHidden(
         dev: Boolean,
@@ -72,6 +80,7 @@ object DeveloperPrivacyManager {
         apiLevel: Int,
         wifiConnected: Boolean,
         keepHotspot: Boolean = false,
+        hideDevOptions: Boolean = true,
         rewarmAdbWifiOnRestore: Boolean = false,
     ): List<Pair<String, Int>> {
         if (enableStealth) {
@@ -82,7 +91,9 @@ object DeveloperPrivacyManager {
                 if (!keepHotspot) {
                     add(SETTING_ADB_USB to 0)
                 }
-                add(SETTING_DEV_OPTIONS to 0)
+                if (hideDevOptions) {
+                    add(SETTING_DEV_OPTIONS to 0)
+                }
             }
         }
         val restoreUsb = if (hasSnapshot) savedUsb else true
@@ -154,13 +165,7 @@ object DeveloperPrivacyManager {
     fun resolveStealthMode(context: Context): String {
         val app = context.applicationContext
         val saved = normalizeStealthMode(prefs(app).getString(KEY_STEALTH_MODE, null))
-        if (saved != null) return saved
-        val usesPrivilegedHotspot = ShizukuTetherManager.isActive() ||
-            AdbPairClient.isPaired(app) ||
-            AdbTetherLauncher.isDaemonReachable(app) ||
-            ShizukuTetherManager.isShizukuUsable() ||
-            RootTetherLauncher.hasSuBinary()
-        return if (usesPrivilegedHotspot) STEALTH_MODE_KEEP_HOTSPOT else STEALTH_MODE_FULL
+        return saved ?: STEALTH_MODE_DEBUG_ONLY
     }
 
     fun setStealthModePreference(context: Context, mode: String): Map<String, Any?> {
@@ -183,14 +188,13 @@ object DeveloperPrivacyManager {
         val app = context.applicationContext
         val p = prefs(app)
         if (!p.getBoolean(KEY_STEALTH_ACTIVE, false)) return false
-        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
         val usb = readGlobalBool(app, SETTING_ADB_USB)
         val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             readGlobalBool(app, SETTING_ADB_WIFI)
         } else {
             false
         }
-        return !dev && !usb && !wifi
+        return !usb && !wifi
     }
 
     fun isStealthHidden(context: Context): Boolean = isFullStealthHidden(context)
@@ -209,10 +213,14 @@ object DeveloperPrivacyManager {
         val exposedCount = computeExposedCount(dev, usb, wifi, waitDbg)
         val isBankSafe = exposedCount == 0
         val stealthMode = resolveStealthMode(app)
+        val debugOnlyHidden = isDebugOnlyHidden(usb, wifi, waitDbg)
         val hotspotSafeHidden = isHotspotSafeHidden(dev, usb, wifi, waitDbg)
-        val hiddenForCurrentMode = isBankSafe ||
-            (stealthMode == STEALTH_MODE_KEEP_HOTSPOT && hotspotSafeHidden)
-        if (p.getBoolean(KEY_STEALTH_ACTIVE, false) && !isBankSafe && !hotspotSafeHidden) {
+        val hiddenForCurrentMode = when (stealthMode) {
+            STEALTH_MODE_KEEP_HOTSPOT -> isBankSafe || hotspotSafeHidden
+            STEALTH_MODE_DEBUG_ONLY -> debugOnlyHidden
+            else -> isBankSafe
+        }
+        if (p.getBoolean(KEY_STEALTH_ACTIVE, false) && !isBankSafe && !debugOnlyHidden && !hotspotSafeHidden) {
             p.edit().putBoolean(KEY_STEALTH_ACTIVE, false).apply()
         }
         val canAutoGrant = ShizukuTetherManager.isShizukuUsable() ||
@@ -229,6 +237,7 @@ object DeveloperPrivacyManager {
             "waitForDebuggerEnabled" to waitDbg,
             "exposedCount" to exposedCount,
             "isBankSafe" to isBankSafe,
+            "debugOnlyHidden" to debugOnlyHidden,
             "hotspotSafeHidden" to hotspotSafeHidden,
             "stealthMode" to stealthMode,
             "hasWifi" to hasWifiTransport(app),
@@ -293,6 +302,7 @@ object DeveloperPrivacyManager {
         }
         val effectiveMode = explicitMode ?: resolveStealthMode(app)
         val keepHotspot = effectiveMode == STEALTH_MODE_KEEP_HOTSPOT
+        val hideDevOptions = effectiveMode != STEALTH_MODE_DEBUG_ONLY
 
         val curDev = readGlobalBool(app, SETTING_DEV_OPTIONS)
         val curUsb = readGlobalBool(app, SETTING_ADB_USB)
@@ -310,9 +320,9 @@ object DeveloperPrivacyManager {
                     .putBoolean(KEY_SAVED_USB, curUsb || AdbPairClient.isPaired(app))
                     .putBoolean(KEY_SAVED_WIFI, curWifi)
                     .apply()
-            } else if (curDev || curWifi) {
+            } else if (curDev || curUsb || curWifi) {
                 p.edit()
-                    .putBoolean(KEY_SAVED_DEV, true)
+                    .putBoolean(KEY_SAVED_DEV, curDev || p.getBoolean(KEY_SAVED_DEV, true))
                     .putBoolean(KEY_SAVED_USB, curUsb || p.getBoolean(KEY_SAVED_USB, true))
                     .putBoolean(KEY_SAVED_WIFI, curWifi || p.getBoolean(KEY_SAVED_WIFI, false))
                     .apply()
@@ -338,6 +348,7 @@ object DeveloperPrivacyManager {
             apiLevel = Build.VERSION.SDK_INT,
             wifiConnected = wifiConnected,
             keepHotspot = keepHotspot,
+            hideDevOptions = hideDevOptions,
             rewarmAdbWifiOnRestore = needsAdbRewarm,
         )
         val applyResult = executePlan(app, plan, clearWaitDebugger = hide)
@@ -350,13 +361,13 @@ object DeveloperPrivacyManager {
         }
 
         val verified = if (hide) {
-            val devOff = !readGlobalBool(app, SETTING_DEV_OPTIONS)
+            val devOff = !hideDevOptions || !readGlobalBool(app, SETTING_DEV_OPTIONS)
             val wifiOff = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
                 !readGlobalBool(app, SETTING_ADB_WIFI)
             val usbOff = keepHotspot || !readGlobalBool(app, SETTING_ADB_USB)
             devOff && wifiOff && usbOff
         } else {
-            readGlobalBool(app, SETTING_DEV_OPTIONS)
+            readGlobalBool(app, SETTING_DEV_OPTIONS) || readGlobalBool(app, SETTING_ADB_USB)
         }
         if (!verified) {
             return mapOf(
@@ -386,7 +397,11 @@ object DeveloperPrivacyManager {
         val msg = when {
             hide && keepHotspot -> app.localizedString(
                 CommonR.string.bank_mode_toast_hidden_keep_hotspot,
-                "Developer Options hidden — Wi-Fi VPN Hotspot stays active",
+                "Dev Options hidden — USB Debugging kept for Hotspot (strict banks may block)",
+            )
+            hide && !hideDevOptions -> app.localizedString(
+                CommonR.string.bank_mode_toast_hidden_debug_only,
+                "USB & Wireless Debugging hidden — Developer Options kept",
             )
             hide -> app.localizedString(
                 CommonR.string.bank_mode_toast_hidden,
@@ -416,6 +431,9 @@ object DeveloperPrivacyManager {
                 ),
                 "status" to getStatusMap(app),
             )
+        }
+        if (flag == FLAG_USB_DEBUGGING && !enabled && ShizukuTetherManager.isActive()) {
+            runCatching { ShizukuTetherManager.stop(app) }
         }
         val applyResult = executePlan(app, plan, clearWaitDebugger = (flag == FLAG_DEVELOPER_OPTIONS && !enabled))
         if (!applyResult.first) {
@@ -449,7 +467,12 @@ object DeveloperPrivacyManager {
         } else {
             false
         }
-        val stealthNow = !dev && !wifi && (!usb || resolveStealthMode(app) == STEALTH_MODE_KEEP_HOTSPOT)
+        val mode = resolveStealthMode(app)
+        val stealthNow = when (mode) {
+            STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi
+            STEALTH_MODE_DEBUG_ONLY -> !usb && !wifi
+            else -> !dev && !usb && !wifi
+        }
         prefs(app).edit().putBoolean(KEY_STEALTH_ACTIVE, stealthNow).apply()
         if (enabled && (flag == FLAG_USB_DEBUGGING || flag == FLAG_WIRELESS_DEBUGGING) &&
             AdbPairClient.isPaired(app) &&
@@ -476,10 +499,10 @@ object DeveloperPrivacyManager {
         } else {
             false
         }
-        val currentlyHidden = if (mode == STEALTH_MODE_KEEP_HOTSPOT) {
-            !dev && !wifi
-        } else {
-            !dev && !usb && !wifi
+        val currentlyHidden = when (mode) {
+            STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi
+            STEALTH_MODE_DEBUG_ONLY -> !usb && !wifi
+            else -> !dev && !usb && !wifi
         }
         return setBankStealthMode(app, hide = !currentlyHidden, modeOverride = mode)
     }

@@ -94,6 +94,27 @@ void main() {
       expect(removedEmpty.props.rejectList, isEmpty);
     });
 
+    test('isEssentialBypassPackage matches newly added VN bank/wallet IDs', () {
+      const addedPackages = [
+        'vn.com.vng.zalopay',
+        'xyz.be.cake',
+        'com.msb.digibank.retail',
+        'com.pvcombank.retail',
+        'vn.com.lpbank.digibank',
+        'vn.abbank.retail',
+        'vn.bankhub.mobile',
+      ];
+      for (final pkg in addedPackages) {
+        expect(isEssentialBypassPackage(pkg), isTrue, reason: pkg);
+      }
+      final res = applyEssentialAppsBypass(
+        const AccessControlProps(enable: false),
+        addedPackages,
+      );
+      expect(res.matchedCount, addedPackages.length);
+      expect(res.props.rejectList, containsAll(addedPackages));
+    });
+
     test(
       'evaluateSubscriptionAlert detects low quota, expiry, and healthy',
       () {

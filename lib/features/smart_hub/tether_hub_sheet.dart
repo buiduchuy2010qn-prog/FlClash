@@ -691,16 +691,18 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                   ),
                   ListItem(
                     leading: GlyphIcon(
-                      (_bankPrivacy?.isBankSafe == true ||
-                              _bankPrivacy?.hotspotSafeHidden == true)
+                      _bankPrivacy?.isBankReady == true
                           ? AppGlyphs.verified
-                          : AppGlyphs.lock,
+                          : (_bankPrivacy?.hotspotSafeHidden == true
+                                ? AppGlyphs.wifi
+                                : AppGlyphs.lock),
                       color: _bankPrivacy == null
                           ? null
-                          : ((_bankPrivacy!.isBankSafe ||
-                                    _bankPrivacy!.hotspotSafeHidden)
+                          : (_bankPrivacy!.isBankReady
                                 ? colors.success
-                                : colors.warning),
+                                : (_bankPrivacy!.hotspotSafeHidden
+                                      ? colors.primary
+                                      : null)),
                     ),
                     title: Text(l.bankPrivacyHotspotShortcutTitle),
                     subtitle: Text(
@@ -708,11 +710,18 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                           ? l.bankPrivacySubtitle
                           : (_bankPrivacy!.isBankSafe
                                 ? l.bankPrivacyHotspotShortcutDescSafe
-                                : (_bankPrivacy!.hotspotSafeHidden
-                                      ? l.bankPrivacyHeroHotspotSafeTitle
-                                      : l.bankPrivacyHotspotShortcutDescExposed(
-                                          _bankPrivacy!.exposedCount,
-                                        ))),
+                                : (_bankPrivacy!.debugOnlyHidden
+                                      ? l.bankPrivacyHeroDebugOnlyTitle
+                                      : (_bankPrivacy!.hotspotSafeHidden
+                                            ? l.bankPrivacyHeroHotspotSafeTitle
+                                            : l.bankPrivacyHotspotShortcutDescExposed(
+                                                _bankPrivacy!
+                                                            .debugExposedCount >
+                                                        0
+                                                    ? _bankPrivacy!
+                                                          .debugExposedCount
+                                                    : _bankPrivacy!.exposedCount,
+                                              )))),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
