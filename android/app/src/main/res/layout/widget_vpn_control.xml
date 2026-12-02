@@ -66,6 +66,21 @@
             android:layout_weight="1" />
 
         <TextView
+            android:id="@+id/widget_bank_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_btn_secondary"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:text="@string/widget_bank_off"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/widget_hotspot_btn"
             android:layout_width="wrap_content"
             android:layout_height="34dp"

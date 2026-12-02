@@ -124,6 +124,16 @@ object OemCompatHelper {
         return launchFirstAvailable(context, candidates)
     }
 
+    fun openAccessibilitySettings(context: Context): Boolean {
+        return launchFirstAvailable(
+            context,
+            listOf(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                Intent(Settings.ACTION_SETTINGS),
+            ),
+        )
+    }
+
     @SuppressLint("BatteryLife")
     fun openOemBackgroundSettings(context: Context): Boolean {
         val app = context.applicationContext

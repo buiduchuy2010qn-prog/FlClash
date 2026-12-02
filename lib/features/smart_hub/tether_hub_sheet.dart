@@ -40,9 +40,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       : const ShizukuTetherStatus.unsupported();
   DeveloperPrivacyStatus? _bankPrivacy;
   WindowsHotspotStatus _winHotspot = const WindowsHotspotStatus.unsupported();
-  late bool _loading = system.isAndroid && _cachedAndroidStatus == null;
+  bool _loading = system.isAndroid && _cachedAndroidStatus == null;
   bool _refreshing = false;
   String _lanGatewayIp = '';
+  int _pacPort = 0;
   bool _toggling = false;
   bool? _pendingActive;
   bool _winToggling = false;
@@ -159,14 +160,35 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       final next = results[0] as ShizukuTetherStatus;
       final devPrivacy = results[1] as DeveloperPrivacyStatus;
       final gatewayIp = results[2] as String;
+      final pacPort = await _queryPacPort();
+      if (!mounted) return;
       setState(() {
         _applyAndroidStatus(next);
         _bankPrivacy = devPrivacy;
         _lanGatewayIp = gatewayIp;
+        _pacPort = pacPort;
       });
     } finally {
       _refreshing = false;
     }
+  }
+
+  Future<int> _queryPacPort() async {
+    if (!ref.read(patchClashConfigProvider).allowLan ||
+        !ref.read(isStartProvider)) {
+      return 0;
+    }
+    try {
+      return await ref.read(coreHandlerProvider).getPacPort();
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> _refreshPacPort() async {
+    final pacPort = await _queryPacPort();
+    if (!mounted || pacPort == _pacPort) return;
+    setState(() => _pacPort = pacPort);
   }
 
   Future<void> _refreshWindowsHotspot() async {
@@ -1159,6 +1181,13 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                           .read(setupActionProvider.notifier)
                           .setRunning(true);
                     }
+                    if (!value) {
+                      if (mounted) setState(() => _pacPort = 0);
+                    } else {
+                      Future.delayed(const Duration(milliseconds: 450), () {
+                        if (mounted) unawaited(_refreshPacPort());
+                      });
+                    }
                     if (mounted && system.isAndroid) {
                       unawaited(_refreshStatus());
                     }
@@ -1181,6 +1210,53 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       );
                     }()),
                   ),
+                  if (_pacPort > 0) ...[
+                    ListItem(
+                      leading: GlyphIcon(
+                        AppGlyphs.link,
+                        color: colors.primary,
+                      ),
+                      title: Text(l.tetherBankProxyPacTitle),
+                      subtitle: Text(
+                        hideIp
+                            ? maskedSensitiveValue
+                            : 'http://$host:$_pacPort/proxy.pac',
+                      ),
+                      trailing: const GlyphIcon(AppGlyphs.copy),
+                      onTap: () => unawaited(() async {
+                        final pacUrl = 'http://$host:$_pacPort/proxy.pac';
+                        await Clipboard.setData(ClipboardData(text: pacUrl));
+                        if (!context.mounted) return;
+                        dialogs.showBanner(
+                          l.tetherBankProxyPacCopied(
+                            hideIp ? maskedSensitiveValue : pacUrl,
+                          ),
+                          level: BannerLevel.success,
+                        );
+                      }()),
+                    ),
+                    ListItem(
+                      leading: GlyphIcon(
+                        AppGlyphs.qrCode,
+                        color: colors.primary,
+                      ),
+                      title: Text(l.tetherBankProxyPacQrTitle),
+                      subtitle: Text(l.tetherBankProxyPacQrSubtitle),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () {
+                        final pacUrl = 'http://$host:$_pacPort/proxy.pac';
+                        unawaited(
+                          showNestedSheet<void>(
+                            context,
+                            builder: (_) => _PacQrSheet(
+                              pacUrl: pacUrl,
+                              hideIp: hideIp,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                   ListItem(
                     leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
                     title: Text(l.tetherBankProxyGuideTitle),
@@ -1269,6 +1345,76 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PacQrSheet extends StatelessWidget {
+  const _PacQrSheet({required this.pacUrl, required this.hideIp});
+
+  final String pacUrl;
+  final bool hideIp;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final visibleUrl = hideIp ? maskedSensitiveValue : pacUrl;
+
+    return Scaffold(
+      title: l.tetherBankProxyPacQrTitle,
+      body: ListView(
+        shrinkWrap: true,
+        padding: context.listInsets.page(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                child: Column(
+                  children: [
+                    Center(child: QrCodeView(data: pacUrl, size: 220)),
+                    const SizedBox(height: 12),
+                    Text(
+                      visibleUrl,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyle.subheadline.of(
+                        context,
+                        emphasized: true,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l.tetherBankProxyPacQrDesc,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.copy),
+                title: Text(l.tetherBankProxyPacTitle),
+                subtitle: Text(visibleUrl),
+                trailing: const GlyphIcon(AppGlyphs.copy),
+                onTap: () => unawaited(() async {
+                  await Clipboard.setData(ClipboardData(text: pacUrl));
+                  if (!context.mounted) return;
+                  dialogs.showBanner(
+                    l.tetherBankProxyPacCopied(visibleUrl),
+                    level: BannerLevel.success,
+                  );
+                }()),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

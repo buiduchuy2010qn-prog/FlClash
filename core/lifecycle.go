@@ -66,6 +66,7 @@ func handleStopListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
 	setRunning(false)
+	stopPacServer()
 	listener.StopListener()
 	resolver.ResetConnection()
 	bumpRouteEpoch()
@@ -95,6 +96,7 @@ func updateListeners(cfg *config.Config) {
 	if !features.Android {
 		listener.ReCreateTun(general.Tun, tunnel.Tunnel)
 	}
+	reconcilePacServer(general.AllowLan, general.MixedPort)
 }
 
 func handleShutdown() {
@@ -103,6 +105,7 @@ func handleShutdown() {
 
 	configMu.Lock()
 	setRunning(false)
+	stopPacServer()
 	listener.StopListener()
 	updater.StopGeoUpdater()
 	executor.Shutdown()

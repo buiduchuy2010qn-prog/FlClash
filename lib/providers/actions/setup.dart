@@ -639,6 +639,11 @@ class SetupAction extends _$SetupAction {
     final adBlockEnabled = await ref
         .read(adBlockShieldProvider.notifier)
         .ensureHydrated();
+    final customSniOverride = (await ref
+            .read(customSniOverrideProvider.notifier)
+            .ensureHydrated())
+        .trim()
+        .toLowerCase();
     final effectivePatchConfig = (optimize4g || speedBoost)
         ? ref.read(patchClashConfigProvider)
         : patchConfig;
@@ -685,6 +690,9 @@ class SetupAction extends _$SetupAction {
         : [...adBlockRules, ...setupState.addedRules];
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
+    }
+    if (customSniOverride.isNotEmpty) {
+      rawConfig = {...rawConfig, 'x-sni-override': customSniOverride};
     }
     final directory = await appPath.profilesPath;
     final hasCustomExit =

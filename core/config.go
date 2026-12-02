@@ -109,6 +109,7 @@ func loadConfig(path string) (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	buf = applySniOverrideToRawBytes(buf)
 	raw, err := unmarshalRawConfig(buf)
 	if err != nil {
 		return nil, err

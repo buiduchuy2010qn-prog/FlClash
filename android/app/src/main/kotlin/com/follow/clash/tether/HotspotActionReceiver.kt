@@ -16,7 +16,9 @@ import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
 import com.follow.clash.widget.VpnWidgetController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class HotspotActionReceiver : BroadcastReceiver() {
@@ -88,16 +90,36 @@ class HotspotActionReceiver : BroadcastReceiver() {
             Components.ACTION_RESTORE_BANK_STEALTH,
             Components.ACTION_AUTO_RESTORE_BANK_STEALTH -> {
                 val pendingResult = goAsync()
-                GlobalState.launch {
+                GlobalState.launch(Dispatchers.IO) {
                     try {
                         val res = DeveloperPrivacyManager.setBankStealthMode(appCtx, hide = false)
                         val msg = (res["message"] as? String)?.takeIf { it.isNotBlank() }
                             ?: (res["error"] as? String).orEmpty()
                         if (msg.isNotEmpty()) {
-                            Handler(Looper.getMainLooper()).post {
+                            withContext(Dispatchers.Main.immediate) {
                                 Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
                             }
                         }
+                        VpnWidgetController.refreshNow(appCtx)
+                    } finally {
+                        runCatching { pendingResult.finish() }
+                    }
+                }
+            }
+
+            Components.ACTION_TOGGLE_BANK_BG -> {
+                val pendingResult = goAsync()
+                GlobalState.launch(Dispatchers.IO) {
+                    try {
+                        val res = DeveloperPrivacyManager.toggleBankStealth(appCtx)
+                        val msg = (res["message"] as? String)?.takeIf { it.isNotBlank() }
+                            ?: (res["error"] as? String).orEmpty()
+                        if (msg.isNotEmpty()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        VpnWidgetController.refreshNow(appCtx)
                     } finally {
                         runCatching { pendingResult.finish() }
                     }

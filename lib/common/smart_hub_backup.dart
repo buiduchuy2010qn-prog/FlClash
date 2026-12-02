@@ -10,10 +10,15 @@ abstract final class SmartHubBackupCodec {
 
   static Future<Map<String, dynamic>> exportExtras({
     Future<String?> Function()? exportHotspotState,
+    Future<String?> Function()? exportBankPrivacyState,
   }) async {
     final hotspotJson = exportHotspotState == null
         ? null
         : await exportHotspotState();
+    final bankPrivacyJson = exportBankPrivacyState == null
+        ? null
+        : await exportBankPrivacyState();
+    final customSni = (await preferences.getCustomSniOverride())?.trim() ?? '';
     return <String, dynamic>{
       'v': schemaVersion,
       'adBlockShield': await preferences.getAdBlockShield(),
@@ -31,14 +36,18 @@ abstract final class SmartHubBackupCodec {
       'dailyTrafficEnabled': await preferences.getDailyTrafficEnabled(),
       'dailyTrafficHistory': await preferences.getDailyTrafficHistory(),
       'trustedSecurityProfiles': await preferences.getTrustedSecurityProfiles(),
+      if (customSni.isNotEmpty) 'customSniOverride': customSni,
       if (hotspotJson != null && hotspotJson.isNotEmpty)
         'hotspotStateJson': hotspotJson,
+      if (bankPrivacyJson != null && bankPrivacyJson.isNotEmpty)
+        'bankPrivacyStateJson': bankPrivacyJson,
     };
   }
 
   static Future<void> restoreExtras(
     Map<String, dynamic> raw, {
     Future<void> Function(String rawJson)? importHotspotState,
+    Future<void> Function(String rawJson)? importBankPrivacyState,
   }) async {
     if (raw['adBlockShield'] case final bool value) {
       await preferences.setAdBlockShield(value);
@@ -87,10 +96,21 @@ abstract final class SmartHubBackupCodec {
         when _isValidJson(rawTrusted)) {
       await preferences.setTrustedSecurityProfiles(rawTrusted);
     }
+    if (raw['customSniOverride'] case final String rawSni) {
+      await preferences.setCustomSniOverride(rawSni);
+    } else if (raw.containsKey('v')) {
+      await preferences.setCustomSniOverride(null);
+    }
     if (importHotspotState != null) {
       if (raw['hotspotStateJson'] case final String hotspotJson
           when _isValidJson(hotspotJson)) {
         await importHotspotState(hotspotJson);
+      }
+    }
+    if (importBankPrivacyState != null) {
+      if (raw['bankPrivacyStateJson'] case final String bankJson
+          when _isValidJson(bankJson)) {
+        await importBankPrivacyState(bankJson);
       }
     }
   }

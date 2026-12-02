@@ -9,6 +9,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.R
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
@@ -132,6 +133,39 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     R.id.widget_hotspot_btn,
                     context.localizedString(CommonR.string.widget_hotspot_off, "Hotspot"),
                 )
+            }
+
+            val bankStatus = DeveloperPrivacyManager.getStatusMap(context)
+            val hasBankPerm = bankStatus["hasWriteSecureSettings"] == true
+            if (hasBankPerm) {
+                val bankHidden = bankStatus["isBankSafe"] == true ||
+                    bankStatus["debugOnlyHidden"] == true ||
+                    bankStatus["hotspotSafeHidden"] == true
+                val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_BG)
+                    .setComponent(Components.hotspotActionReceiver)
+                val bankPi = PendingIntent.getBroadcast(
+                    context,
+                    104,
+                    bankIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                views.setViewVisibility(R.id.widget_bank_btn, View.VISIBLE)
+                views.setOnClickPendingIntent(R.id.widget_bank_btn, bankPi)
+                if (bankHidden) {
+                    views.setInt(R.id.widget_bank_btn, "setBackgroundResource", R.drawable.widget_btn_on)
+                    views.setTextViewText(
+                        R.id.widget_bank_btn,
+                        context.localizedString(CommonR.string.widget_bank_on, "Bank ✓"),
+                    )
+                } else {
+                    views.setInt(R.id.widget_bank_btn, "setBackgroundResource", R.drawable.widget_btn_secondary)
+                    views.setTextViewText(
+                        R.id.widget_bank_btn,
+                        context.localizedString(CommonR.string.widget_bank_off, "Bank"),
+                    )
+                }
+            } else {
+                views.setViewVisibility(R.id.widget_bank_btn, View.GONE)
             }
 
             when (runState) {

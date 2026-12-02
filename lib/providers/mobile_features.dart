@@ -803,3 +803,55 @@ final autoSwitchNodeByNetworkProvider =
     NotifierProvider<AutoSwitchNodeByNetworkNotifier, bool>(
       AutoSwitchNodeByNetworkNotifier.new,
     );
+
+class CustomSniOverrideNotifier extends Notifier<String> {
+  var _disposed = false;
+  Completer<String>? _hydratedCompleter;
+
+  Future<String> ensureHydrated() =>
+      _hydratedCompleter?.future ?? Future<String>.value(state);
+
+  @override
+  String build() {
+    _disposed = false;
+    final completer = Completer<String>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete('');
+      }
+    });
+    unawaited(_hydrate(completer));
+    return '';
+  }
+
+  Future<void> _hydrate(Completer<String> completer) async {
+    var result = '';
+    try {
+      final saved = (await preferences.getCustomSniOverride())?.trim() ?? '';
+      if (_disposed) return;
+      state = saved.toLowerCase();
+      result = state;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+  }
+
+  String get value => state;
+
+  set value(String next) {
+    final clean = next.trim().toLowerCase();
+    if (state == clean) return;
+    state = clean;
+    unawaited(preferences.setCustomSniOverride(clean.isEmpty ? null : clean));
+  }
+}
+
+final customSniOverrideProvider =
+    NotifierProvider<CustomSniOverrideNotifier, String>(
+      CustomSniOverrideNotifier.new,
+    );

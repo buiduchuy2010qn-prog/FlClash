@@ -36,6 +36,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
   final _customHostController = TextEditingController();
   bool _probing = false;
   bool _probingCustomHost = false;
+  bool _applyingSni = false;
   bool _matching = false;
   bool _loadingProfile = true;
   CarrierPlanProbeResult? _probe;
@@ -157,6 +158,42 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _probingCustomHost = false);
+    }
+  }
+
+  Future<void> _applySniOverride(String host) async {
+    if (_applyingSni) return;
+    final clean = host.trim().toLowerCase();
+    if (clean.isEmpty) return;
+    final l = context.appLocalizations;
+    setState(() => _applyingSni = true);
+    try {
+      ref.read(customSniOverrideProvider.notifier).value = clean;
+      await ref.read(setupActionProvider.notifier).applyProfile(force: true);
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.carrierCustomHostAppliedTip(clean),
+        level: BannerLevel.success,
+      );
+    } finally {
+      if (mounted) setState(() => _applyingSni = false);
+    }
+  }
+
+  Future<void> _clearSniOverride() async {
+    if (_applyingSni) return;
+    final l = context.appLocalizations;
+    setState(() => _applyingSni = true);
+    try {
+      ref.read(customSniOverrideProvider.notifier).value = '';
+      await ref.read(setupActionProvider.notifier).applyProfile(force: true);
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.carrierCustomHostRevertedTip,
+        level: BannerLevel.success,
+      );
+    } finally {
+      if (mounted) setState(() => _applyingSni = false);
     }
   }
 
@@ -537,6 +574,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     final autoSwitchNetwork = system.isAndroid
         ? ref.watch(autoSwitchNodeByNetworkProvider)
         : false;
+    final activeSniOverride = ref.watch(customSniOverrideProvider);
     final smoothEnabled = ref.watch(optimize4gPresetProvider);
     final probe = _probe;
 
@@ -788,7 +826,42 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                         ),
                         title: Text(l.carrierCustomHostCaptiveWarn),
                       ),
+                    if (hostRes.anyPortOpen &&
+                        activeSniOverride != hostRes.host.toLowerCase())
+                      ListItem(
+                        leading: _applyingSni
+                            ? const ActivityIndicator(size: 18)
+                            : GlyphIcon(
+                                AppGlyphs.bolt,
+                                color: colors.primary,
+                              ),
+                        title: Text(
+                          l.carrierCustomHostApplyTitle(hostRes.host),
+                        ),
+                        subtitle: Text(l.carrierCustomHostApplyDesc),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onTap: _applyingSni
+                            ? null
+                            : () => unawaited(_applySniOverride(hostRes.host)),
+                      ),
                   ],
+                  if (activeSniOverride.isNotEmpty)
+                    ListItem(
+                      leading: _applyingSni
+                          ? const ActivityIndicator(size: 18)
+                          : GlyphIcon(
+                              AppGlyphs.checkCircle,
+                              color: colors.success,
+                            ),
+                      title: Text(
+                        l.carrierCustomHostActiveTitle(activeSniOverride),
+                      ),
+                      subtitle: Text(l.carrierCustomHostActiveDesc),
+                      trailing: const GlyphIcon(AppGlyphs.undo),
+                      onTap: _applyingSni
+                          ? null
+                          : () => unawaited(_clearSniOverride()),
+                    ),
                 ],
               ),
               const SizedBox(height: infoSectionSpacing),

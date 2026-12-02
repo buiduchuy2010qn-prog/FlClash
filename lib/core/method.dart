@@ -51,6 +51,7 @@ enum CoreMethod {
   logStop('log.stop'),
   listenerStart('listener.start'),
   listenerStop('listener.stop'),
+  listenerPacPort('listener.pacPort'),
   routeWatch('route.watch'),
   routeCheck('route.check'),
   probeOutboundIp('probe.outboundIp'),

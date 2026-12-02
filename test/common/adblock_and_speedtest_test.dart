@@ -91,30 +91,41 @@ void main() {
       await preferences.setAutoVpnTrustedWifiOnly(true);
       await preferences.setAutoVpnOnUntrustedWifi(true);
       await preferences.setSpeedBoostPreset(true);
+      await preferences.setCustomSniOverride('m.tiktok.com');
 
       final exported = await SmartHubBackupCodec.exportExtras(
         exportHotspotState: () async =>
             '{"rules":{"aa:bb:cc:dd:ee:01":{"nickname":"Guest"}}}',
+        exportBankPrivacyState: () async =>
+            '{"v":1,"stealthMode":"debug_only","autoRestoreMinutes":10,"customSafeApps":["com.example.bank"]}',
       );
       expect(exported['adBlockShield'], isTrue);
       expect(exported['autoVpnTrustedWifiOnly'], isTrue);
       expect(exported['autoVpnOnUntrustedWifi'], isTrue);
       expect(exported['speedBoostPreset'], isTrue);
+      expect(exported['customSniOverride'], 'm.tiktok.com');
       expect(exported['hotspotStateJson'], contains('Guest'));
+      expect(exported['bankPrivacyStateJson'], contains('com.example.bank'));
 
       SharedPreferences.setMockInitialValues({});
       String? importedHotspot;
+      String? importedBankPrivacy;
       await SmartHubBackupCodec.restoreExtras(
         exported,
         importHotspotState: (raw) async {
           importedHotspot = raw;
+        },
+        importBankPrivacyState: (raw) async {
+          importedBankPrivacy = raw;
         },
       );
       expect(await preferences.getAdBlockShield(), isTrue);
       expect(await preferences.getAutoVpnTrustedWifiOnly(), isTrue);
       expect(await preferences.getAutoVpnOnUntrustedWifi(), isTrue);
       expect(await preferences.getSpeedBoostPreset(), isTrue);
+      expect(await preferences.getCustomSniOverride(), 'm.tiktok.com');
       expect(importedHotspot, contains('Guest'));
+      expect(importedBankPrivacy, contains('com.example.bank'));
     },
   );
 

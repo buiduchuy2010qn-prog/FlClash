@@ -8,12 +8,17 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.Components
 import com.follow.clash.common.R as CommonR
@@ -21,6 +26,16 @@ import com.follow.clash.common.localizedString
 import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.tether.ShizukuTetherManager
+import com.follow.clash.widget.VpnWidgetController
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal enum class BootRecoveryAction {
+    NONE,
+    RESTORE_NOW,
+    RESCHEDULE_ALARM,
+    REPOST_NOTIFICATION,
+}
 
 object DeveloperPrivacyManager {
     private const val PREFS_NAME = "flclash_dev_privacy"
@@ -32,6 +47,9 @@ object DeveloperPrivacyManager {
     private const val KEY_SAVED_WIFI = "saved_wifi"
     private const val KEY_AUTO_RESTORE_MINUTES = "auto_restore_minutes"
     private const val KEY_AUTO_RESTORE_DEADLINE_MS = "auto_restore_deadline_ms"
+    private const val KEY_CUSTOM_SAFE_APPS = "custom_safe_apps"
+    private const val MAX_CUSTOM_SAFE_APPS = 100
+    private const val MIN_BOOT_RESCHEDULE_MS = 15_000L
 
     private const val CHANNEL_ID_BANK_PRIVACY = "flclash_bank_privacy"
     private const val NOTIF_ID_BANK_STEALTH = 9341
@@ -67,6 +85,43 @@ object DeveloperPrivacyManager {
 
     internal fun normalizeAutoRestoreMinutes(minutes: Int): Int =
         if (minutes == 5 || minutes == 10 || minutes == 15) minutes else 0
+
+    internal fun decideBootRecoveryAction(
+        stealthActive: Boolean,
+        usbDebuggingEnabled: Boolean,
+        deadlineMs: Long,
+        nowMs: Long,
+    ): BootRecoveryAction {
+        if (usbDebuggingEnabled) return BootRecoveryAction.NONE
+        if (deadlineMs > 0L) {
+            return if (nowMs >= deadlineMs) {
+                BootRecoveryAction.RESTORE_NOW
+            } else {
+                BootRecoveryAction.RESCHEDULE_ALARM
+            }
+        }
+        if (stealthActive) return BootRecoveryAction.REPOST_NOTIFICATION
+        return BootRecoveryAction.NONE
+    }
+
+    internal fun parseEnabledAccessibilityPackages(
+        accessibilityEnabled: Int,
+        rawEnabledServices: String?,
+        selfPackage: String,
+    ): List<String> {
+        if (accessibilityEnabled != 1 || rawEnabledServices.isNullOrBlank()) {
+            return emptyList()
+        }
+        val seen = linkedSetOf<String>()
+        for (entry in rawEnabledServices.split(':')) {
+            val trimmed = entry.trim()
+            if (trimmed.isEmpty()) continue
+            val pkg = trimmed.substringBefore('/').trim()
+            if (pkg.isEmpty() || pkg == selfPackage) continue
+            seen.add(pkg)
+        }
+        return seen.toList()
+    }
 
     internal fun isHotspotSafeHidden(
         dev: Boolean,
@@ -195,6 +250,7 @@ object DeveloperPrivacyManager {
         )
         prefs(app).edit().putString(KEY_STEALTH_MODE, normalized).apply()
         BankModeTileService.requestSync(app)
+        VpnWidgetController.refreshNow(app)
         return mapOf(
             "ok" to true,
             "message" to "",
@@ -279,6 +335,9 @@ object DeveloperPrivacyManager {
             "oem" to OemCompatHelper.detectOem(),
             "autoRestoreMinutes" to autoRestoreMinutes,
             "autoRestoreDeadlineMs" to autoRestoreDeadlineMs,
+            "enabledAccessibilityServices" to readEnabledAccessibilityServices(app),
+            "customSafeApps" to getCustomSafeApps(app),
+            "canPinShortcuts" to ShortcutManagerCompat.isRequestPinShortcutSupported(app),
             "adbGrantCommand" to "adb shell pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS",
         )
     }
@@ -385,6 +444,7 @@ object DeveloperPrivacyManager {
         val app = context.applicationContext
         if (hasWriteSecureSettings(app)) {
             BankModeTileService.requestSync(app)
+            VpnWidgetController.refreshNow(app)
             return mapOf(
                 "ok" to true,
                 "message" to app.localizedString(
@@ -397,6 +457,7 @@ object DeveloperPrivacyManager {
         val granted = ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app)
         if (granted) {
             BankModeTileService.requestSync(app)
+            VpnWidgetController.refreshNow(app)
             return mapOf(
                 "ok" to true,
                 "message" to app.localizedString(
@@ -538,6 +599,7 @@ object DeveloperPrivacyManager {
             }
         }
         BankModeTileService.requestSync(app)
+        VpnWidgetController.refreshNow(app)
         val msg = when {
             hide && keepHotspot -> app.localizedString(
                 CommonR.string.bank_mode_toast_hidden_keep_hotspot,
@@ -638,6 +700,7 @@ object DeveloperPrivacyManager {
             AdbTetherLauncher.ensureDaemonWarmAsync(app)
         }
         BankModeTileService.requestSync(app)
+        VpnWidgetController.refreshNow(app)
         return mapOf(
             "ok" to true,
             "message" to "",
@@ -716,10 +779,268 @@ object DeveloperPrivacyManager {
         )
     }
 
+    fun handleDeviceBoot(context: Context) {
+        val app = context.applicationContext
+        val p = prefs(app)
+        val stealthActive = p.getBoolean(KEY_STEALTH_ACTIVE, false)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val nowMs = System.currentTimeMillis()
+        val deadlineMs = p.getLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
+        val action = decideBootRecoveryAction(
+            stealthActive = stealthActive,
+            usbDebuggingEnabled = usb,
+            deadlineMs = deadlineMs,
+            nowMs = nowMs,
+        )
+        val mode = resolveStealthMode(app)
+        when (action) {
+            BootRecoveryAction.NONE -> {
+                if (deadlineMs > 0L && usb) {
+                    p.edit().putLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L).apply()
+                }
+            }
+            BootRecoveryAction.RESTORE_NOW -> {
+                if (hasWriteSecureSettings(app)) {
+                    setBankStealthMode(app, hide = false, modeOverride = mode)
+                } else {
+                    p.edit().putLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L).apply()
+                    showStealthRestoreNotification(
+                        context = app,
+                        mode = mode,
+                        deadlineMs = 0L,
+                    )
+                }
+            }
+            BootRecoveryAction.RESCHEDULE_ALARM -> {
+                val targetMs = (deadlineMs).coerceAtLeast(nowMs + MIN_BOOT_RESCHEDULE_MS)
+                scheduleAutoRestoreAtMs(app, targetMs)
+                showStealthRestoreNotification(
+                    context = app,
+                    mode = mode,
+                    deadlineMs = targetMs,
+                )
+            }
+            BootRecoveryAction.REPOST_NOTIFICATION -> {
+                showStealthRestoreNotification(
+                    context = app,
+                    mode = mode,
+                    deadlineMs = 0L,
+                )
+            }
+        }
+        BankModeTileService.requestSync(app)
+        VpnWidgetController.refreshNow(app)
+    }
+
+    fun readEnabledAccessibilityServices(context: Context): List<Map<String, String>> {
+        val app = context.applicationContext
+        val enabled = runCatching {
+            Settings.Secure.getInt(app.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0)
+        }.getOrDefault(0)
+        val raw = runCatching {
+            Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull()
+        val packages = parseEnabledAccessibilityPackages(enabled, raw, app.packageName)
+        if (packages.isEmpty()) return emptyList()
+        val pm = app.packageManager
+        return packages.map { pkg ->
+            val label = runCatching {
+                val info = pm.getApplicationInfo(pkg, 0)
+                pm.getApplicationLabel(info).toString().trim()
+            }.getOrNull()?.takeIf { it.isNotEmpty() } ?: pkg
+            mapOf("package" to pkg, "label" to label)
+        }
+    }
+
+    fun getCustomSafeApps(context: Context): List<String> {
+        val raw = prefs(context.applicationContext).getString(KEY_CUSTOM_SAFE_APPS, null)
+            ?.trim()
+            .orEmpty()
+        if (raw.isEmpty()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val out = linkedSetOf<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i).trim()
+                if (isValidPackageName(item)) {
+                    out.add(item)
+                }
+                if (out.size >= MAX_CUSTOM_SAFE_APPS) break
+            }
+            out.toList()
+        }.getOrDefault(emptyList())
+    }
+
+    fun setCustomSafeApp(context: Context, packageName: String, added: Boolean): Map<String, Any?> {
+        val app = context.applicationContext
+        val cleanPkg = packageName.trim()
+        if (!isValidPackageName(cleanPkg)) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_app_not_found,
+                    "Invalid package name.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val current = getCustomSafeApps(app).toMutableSet()
+        if (added) {
+            if (current.size < MAX_CUSTOM_SAFE_APPS) {
+                current.add(cleanPkg)
+            }
+        } else {
+            current.remove(cleanPkg)
+        }
+        saveCustomSafeApps(app, current)
+        return mapOf(
+            "ok" to true,
+            "message" to "",
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun pinSafeBankShortcut(context: Context, packageName: String, label: String): Map<String, Any?> {
+        val app = context.applicationContext
+        val cleanPkg = packageName.trim()
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(app)) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_pin_unsupported,
+                    "Your launcher does not support pinned shortcuts.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val launchIntent = if (cleanPkg.isEmpty()) {
+            null
+        } else {
+            runCatching { app.packageManager.getLaunchIntentForPackage(cleanPkg) }.getOrNull()
+        }
+        if (launchIntent == null) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_app_not_found,
+                    "Could not find selected app on this device.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val resolvedLabel = label.trim().ifEmpty {
+            runCatching {
+                val info = app.packageManager.getApplicationInfo(cleanPkg, 0)
+                app.packageManager.getApplicationLabel(info).toString().trim()
+            }.getOrNull().orEmpty().ifEmpty { cleanPkg }
+        }
+        val icon = runCatching {
+            val drawable = app.packageManager.getApplicationIcon(cleanPkg)
+            val bmp = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            IconCompat.createWithBitmap(bmp)
+        }.getOrElse {
+            IconCompat.createWithResource(app, R.mipmap.ic_launcher)
+        }
+        val shortcutIntent = Intent(Components.ACTION_LAUNCH_BANK_SAFE).apply {
+            component = Components.quickActionActivity
+            putExtra(Components.EXTRA_BANK_PACKAGE, cleanPkg)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        val shortcut = ShortcutInfoCompat.Builder(app, "bank_safe_$cleanPkg")
+            .setShortLabel(resolvedLabel)
+            .setLongLabel("$resolvedLabel · Bank")
+            .setIcon(icon)
+            .setIntent(shortcutIntent)
+            .build()
+        val requested = runCatching {
+            ShortcutManagerCompat.requestPinShortcut(app, shortcut, null)
+        }.getOrDefault(false)
+        if (!requested) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_pin_unsupported,
+                    "Your launcher does not support pinned shortcuts.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        return mapOf(
+            "ok" to true,
+            "message" to app.localizedString(
+                CommonR.string.bank_mode_pin_sent,
+                "Shortcut sent for %1\$s. Confirm Add on your home screen if prompted.",
+                resolvedLabel,
+            ),
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun exportPreferencesJson(context: Context): String {
+        val app = context.applicationContext
+        val p = prefs(app)
+        val obj = JSONObject().apply {
+            put("v", 1)
+            put("stealthMode", resolveStealthMode(app))
+            put("autoRestoreMinutes", normalizeAutoRestoreMinutes(p.getInt(KEY_AUTO_RESTORE_MINUTES, 0)))
+            put("customSafeApps", JSONArray(getCustomSafeApps(app)))
+        }
+        return obj.toString()
+    }
+
+    fun importPreferencesJson(context: Context, rawJson: String): Boolean {
+        val app = context.applicationContext
+        val trimmed = rawJson.trim()
+        if (trimmed.isEmpty()) return false
+        return runCatching {
+            val obj = JSONObject(trimmed)
+            val editor = prefs(app).edit()
+            normalizeStealthMode(obj.optString("stealthMode", ""))?.let { mode ->
+                editor.putString(KEY_STEALTH_MODE, mode)
+            }
+            if (obj.has("autoRestoreMinutes")) {
+                val mins = normalizeAutoRestoreMinutes(obj.optInt("autoRestoreMinutes", 0))
+                editor.putInt(KEY_AUTO_RESTORE_MINUTES, mins)
+            }
+            obj.optJSONArray("customSafeApps")?.let { arr ->
+                val list = linkedSetOf<String>()
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i).trim()
+                    if (isValidPackageName(pkg)) {
+                        list.add(pkg)
+                    }
+                    if (list.size >= MAX_CUSTOM_SAFE_APPS) break
+                }
+                editor.putString(KEY_CUSTOM_SAFE_APPS, JSONArray(list.toList()).toString())
+            }
+            editor.apply()
+            BankModeTileService.requestSync(app)
+            VpnWidgetController.refreshNow(app)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun saveCustomSafeApps(context: Context, packages: Collection<String>) {
+        val clean = packages.map { it.trim() }.filter(::isValidPackageName).distinct().take(MAX_CUSTOM_SAFE_APPS)
+        prefs(context.applicationContext).edit()
+            .putString(KEY_CUSTOM_SAFE_APPS, JSONArray(clean).toString())
+            .apply()
+    }
+
+    private fun isValidPackageName(pkg: String): Boolean =
+        pkg.isNotEmpty() && pkg.length <= 160 && !pkg.any { it.isWhitespace() || it == '/' || it == ':' }
+
     private fun scheduleAutoRestore(context: Context, minutes: Int): Long {
+        val triggerAtMs = System.currentTimeMillis() + minutes * 60_000L
+        return scheduleAutoRestoreAtMs(context, triggerAtMs)
+    }
+
+    private fun scheduleAutoRestoreAtMs(context: Context, triggerAtMs: Long): Long {
         val app = context.applicationContext
         val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return 0L
-        val triggerAtMs = System.currentTimeMillis() + minutes * 60_000L
         val intent = Intent(Components.ACTION_AUTO_RESTORE_BANK_STEALTH)
             .setComponent(Components.hotspotActionReceiver)
         val pi = PendingIntent.getBroadcast(

@@ -318,4 +318,72 @@ class DeveloperPrivacyManagerTest {
         assertEquals(0, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(-1))
         assertEquals(0, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(7))
     }
+
+    @Test
+    fun decideBootRecoveryActionHandlesExpiredActiveManualAndAlreadyRestored() {
+        assertEquals(
+            BootRecoveryAction.NONE,
+            DeveloperPrivacyManager.decideBootRecoveryAction(
+                stealthActive = true,
+                usbDebuggingEnabled = true,
+                deadlineMs = 1_000L,
+                nowMs = 2_000L,
+            ),
+        )
+        assertEquals(
+            BootRecoveryAction.RESTORE_NOW,
+            DeveloperPrivacyManager.decideBootRecoveryAction(
+                stealthActive = true,
+                usbDebuggingEnabled = false,
+                deadlineMs = 1_000L,
+                nowMs = 1_000L,
+            ),
+        )
+        assertEquals(
+            BootRecoveryAction.RESCHEDULE_ALARM,
+            DeveloperPrivacyManager.decideBootRecoveryAction(
+                stealthActive = true,
+                usbDebuggingEnabled = false,
+                deadlineMs = 60_000L,
+                nowMs = 10_000L,
+            ),
+        )
+        assertEquals(
+            BootRecoveryAction.REPOST_NOTIFICATION,
+            DeveloperPrivacyManager.decideBootRecoveryAction(
+                stealthActive = true,
+                usbDebuggingEnabled = false,
+                deadlineMs = 0L,
+                nowMs = 10_000L,
+            ),
+        )
+        assertEquals(
+            BootRecoveryAction.NONE,
+            DeveloperPrivacyManager.decideBootRecoveryAction(
+                stealthActive = false,
+                usbDebuggingEnabled = false,
+                deadlineMs = 0L,
+                nowMs = 10_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun parseEnabledAccessibilityPackagesDeduplicatesAndExcludesSelf() {
+        assertTrue(
+            DeveloperPrivacyManager.parseEnabledAccessibilityPackages(
+                accessibilityEnabled = 0,
+                rawEnabledServices = "com.example.a/.Svc",
+                selfPackage = "com.follow.clash",
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf("com.example.a", "com.example.b"),
+            DeveloperPrivacyManager.parseEnabledAccessibilityPackages(
+                accessibilityEnabled = 1,
+                rawEnabledServices = "com.follow.clash/.MySvc:com.example.a/.Svc1:com.example.a/.Svc2:com.example.b/com.example.b.Svc",
+                selfPackage = "com.follow.clash",
+            ),
+        )
+    }
 }

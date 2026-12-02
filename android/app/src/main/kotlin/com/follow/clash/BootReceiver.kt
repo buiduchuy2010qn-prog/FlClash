@@ -14,18 +14,21 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         if (action !in SUPPORTED_ACTIONS) return
         com.follow.clash.tether.ShizukuTetherManager.clearSessionRestore(ctx)
-        if (!AutoVpnController.shouldStartOnBoot(ctx)) return
-        if (VpnService.prepare(ctx) != null) return
-
         val pendingResult = goAsync()
         GlobalState.launch {
             try {
-                delay(3_000L)
+                runCatching { DeveloperPrivacyManager.handleDeviceBoot(ctx) }
+                    .onFailure { GlobalState.log("BootReceiver bank recovery failed: $it") }
                 if (AutoVpnController.shouldStartOnBoot(ctx) &&
-                    VpnService.prepare(ctx) == null &&
-                    !ServiceState.isRunRequested
+                    VpnService.prepare(ctx) == null
                 ) {
-                    ServiceState.handleStartAction()
+                    delay(3_000L)
+                    if (AutoVpnController.shouldStartOnBoot(ctx) &&
+                        VpnService.prepare(ctx) == null &&
+                        !ServiceState.isRunRequested
+                    ) {
+                        ServiceState.handleStartAction()
+                    }
                 }
             } catch (error: Exception) {
                 GlobalState.log("BootReceiver failed: $error")

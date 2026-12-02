@@ -82,6 +82,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
         ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
         ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
         ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+        ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
       ).wait;
       if (!mounted) return;
       ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();

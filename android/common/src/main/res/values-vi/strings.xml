@@ -118,4 +118,8 @@
     <string name="bank_mode_notif_body_timer">Tự bật lại sau ~%1$d phút. Bấm nút dưới để bật lại ngay.</string>
     <string name="bank_mode_notif_action_restore">Xong Bank · Bật lại Gỡ lỗi</string>
     <string name="bank_mode_err_app_not_found">Không mở được ứng dụng ngân hàng đã chọn.</string>
+    <string name="widget_bank_on">Bank ✓</string>
+    <string name="widget_bank_off">Bank</string>
+    <string name="bank_mode_pin_unsupported">Trình khởi chạy (Launcher) của máy không hỗ trợ ghim lối tắt.</string>
+    <string name="bank_mode_pin_sent">Đã gửi yêu cầu ghim lối tắt %1$s ra màn hình chính. Bấm Thêm nếu máy hỏi.</string>
 </resources>

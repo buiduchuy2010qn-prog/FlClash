@@ -119,4 +119,8 @@
     <string name="bank_mode_notif_body_timer">Auto-restores in ~%1$d min. Tap below to restore now.</string>
     <string name="bank_mode_notif_action_restore">Done · Restore Debugging</string>
     <string name="bank_mode_err_app_not_found">Could not launch selected banking app.</string>
+    <string name="widget_bank_on">Bank ✓</string>
+    <string name="widget_bank_off">Bank</string>
+    <string name="bank_mode_pin_unsupported">Your home launcher does not support pinned shortcuts.</string>
+    <string name="bank_mode_pin_sent">Shortcut sent for %1$s. Confirm Add on your home screen if prompted.</string>
 </resources>

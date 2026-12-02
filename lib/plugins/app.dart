@@ -1081,6 +1081,104 @@ class App extends AppIconSource {
     }
   }
 
+  Future<DeveloperPrivacyActionResult> pinSafeBankShortcut({
+    required String packageName,
+    String label = '',
+  }) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'pinSafeBankShortcut',
+        {'packageName': packageName, 'label': label},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<DeveloperPrivacyActionResult> setBankCustomSafeApp({
+    required String packageName,
+    required bool added,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setBankCustomSafeApp',
+        {'packageName': packageName, 'added': added},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<bool> openAccessibilitySettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'openAccessibilitySettings',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String?> exportBankPrivacyState() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await methodChannel.invokeMethod<String>(
+        'exportBankPrivacyState',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> importBankPrivacyState(String rawJson) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'importBankPrivacyState',
+            {'rawJson': rawJson},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<CustomCarrierHostProbeResult> probeCustomCarrierHost(
     String host,
   ) async {
@@ -1897,6 +1995,9 @@ class DeveloperPrivacyStatus {
     this.adbPaired = false,
     this.autoRestoreMinutes = 0,
     this.autoRestoreDeadlineMs = 0,
+    this.enabledAccessibilityServices = const [],
+    this.customSafeApps = const [],
+    this.canPinShortcuts = false,
   });
 
   const DeveloperPrivacyStatus.unsupported()
@@ -1923,7 +2024,10 @@ class DeveloperPrivacyStatus {
       hasWifi = false,
       adbPaired = false,
       autoRestoreMinutes = 0,
-      autoRestoreDeadlineMs = 0;
+      autoRestoreDeadlineMs = 0,
+      enabledAccessibilityServices = const [],
+      customSafeApps = const [],
+      canPinShortcuts = false;
 
   factory DeveloperPrivacyStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const DeveloperPrivacyStatus.unsupported();
@@ -1934,6 +2038,25 @@ class DeveloperPrivacyStatus {
     final exposed =
         (raw['exposedCount'] as num?)?.toInt() ??
         ((dev ? 1 : 0) + (usb ? 1 : 0) + (wifi ? 1 : 0) + (waitDbg ? 1 : 0));
+    final rawA11y = raw['enabledAccessibilityServices'];
+    final a11y = <({String packageName, String label})>[];
+    if (rawA11y is List) {
+      for (final item in rawA11y) {
+        if (item is Map) {
+          final pkg = item['package']?.toString().trim() ?? '';
+          final lbl = item['label']?.toString().trim() ?? '';
+          if (pkg.isNotEmpty) {
+            a11y.add((packageName: pkg, label: lbl.isEmpty ? pkg : lbl));
+          }
+        }
+      }
+    }
+    final rawCustom = raw['customSafeApps'];
+    final customApps = <String>[
+      if (rawCustom is List)
+        for (final item in rawCustom)
+          if (item.toString().trim().isNotEmpty) item.toString().trim(),
+    ];
     return DeveloperPrivacyStatus(
       sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
       developerOptionsEnabled: dev,
@@ -1962,6 +2085,9 @@ class DeveloperPrivacyStatus {
       autoRestoreMinutes: (raw['autoRestoreMinutes'] as num?)?.toInt() ?? 0,
       autoRestoreDeadlineMs:
           (raw['autoRestoreDeadlineMs'] as num?)?.toInt() ?? 0,
+      enabledAccessibilityServices: a11y,
+      customSafeApps: customApps,
+      canPinShortcuts: raw['canPinShortcuts'] == true,
     );
   }
 
@@ -1988,6 +2114,9 @@ class DeveloperPrivacyStatus {
   final bool adbPaired;
   final int autoRestoreMinutes;
   final int autoRestoreDeadlineMs;
+  final List<({String packageName, String label})> enabledAccessibilityServices;
+  final List<String> customSafeApps;
+  final bool canPinShortcuts;
 
   bool get isDebugOnlyMode => stealthMode == 'debug_only';
 

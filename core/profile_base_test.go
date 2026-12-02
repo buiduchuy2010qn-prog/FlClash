@@ -661,3 +661,118 @@ func TestOptimizeProxyNodesDefaultsNonRealityTlsToChrome120(t *testing.T) {
 		t.Errorf("explicit-fp client-fingerprint = %#v, want firefox", got["explicit-fp"])
 	}
 }
+
+func TestApplyZeroRatedSniOverrideUpdatesTlsAndWsAndSkipsReality(t *testing.T) {
+	for _, invalid := range []string{"", "1.1.1.1", "localhost", "https://m.tiktok.com", "bad host.vn", "-bad.com", "bad-.com"} {
+		if got := sanitizeSniOverrideHost(invalid); got != "" {
+			t.Errorf("sanitizeSniOverrideHost(%q) = %q, want empty", invalid, got)
+		}
+	}
+	if got := sanitizeSniOverrideHost(" M.TikTok.COM. "); got != "m.tiktok.com" {
+		t.Errorf("sanitizeSniOverrideHost normalization = %q, want m.tiktok.com", got)
+	}
+
+	const profileYAML = `mixed-port: 7890
+proxies:
+  - name: vless-ws
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 2a70e3a9-b4ce-4f20-908d-e99950a0a611
+    tls: true
+    servername: old.example.com
+    network: ws
+    ws-opts:
+      path: /ws
+      headers:
+        Host: old.example.com
+  - name: reality-node
+    type: vless
+    server: 1.2.3.4
+    port: 443
+    uuid: 2a70e3a9-b4ce-4f20-908d-e99950a0a611
+    tls: true
+    servername: yahoo.com
+    reality-opts: {public-key: SbVKOEMjK0sIlbwg4akyBg5mL5KZwwB-ed4eEE7YnRc, short-id: 0123}
+  - name: trojan-node
+    type: trojan
+    server: 1.2.3.4
+    port: 443
+    password: secret
+    sni: old-trojan.example.com
+  - name: hy2-node
+    type: hysteria2
+    server: 1.2.3.4
+    port: 443
+    password: secret
+    sni: old-hy2.example.com
+  - name: ss-node
+    type: ss
+    server: 1.2.3.4
+    port: 8388
+    cipher: aes-128-gcm
+    password: secret
+proxy-groups:
+  - {name: g, type: select, proxies: [vless-ws, reality-node, trojan-node, hy2-node, ss-node]}
+rules:
+  - MATCH,g
+`
+	path := writeBaseProfile(t, profileYAML)
+	base, err := handleGetProfileBase(PathParams{Path: path})
+	if err != nil {
+		t.Fatalf("handleGetProfileBase = %v", err)
+	}
+	overlay := overlayOf(t, base, []string{"MATCH,g"}, map[string]any{
+		"x-sni-override": "M.TikTok.com",
+	})
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if _, err := loadConfigWithBase(&SetupBase{Path: path, Overlay: overlay}, configPath); err != nil {
+		t.Fatalf("loadConfigWithBase = %v", err)
+	}
+
+	rawBytes, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatalf("ReadFile(config.yaml) = %v", err)
+	}
+	if bytes.Contains(rawBytes, []byte("x-sni-override")) {
+		t.Errorf("expected x-sni-override key to be stripped from output config.yaml")
+	}
+
+	raw, err := readRawConfig(configPath)
+	if err != nil {
+		t.Fatalf("readRawConfig = %v", err)
+	}
+	byName := map[string]map[string]any{}
+	for _, p := range raw.Proxy {
+		byName[fmt.Sprint(p["name"])] = p
+	}
+	if byName["vless-ws"]["servername"] != "m.tiktok.com" {
+		t.Errorf("vless-ws servername = %#v, want m.tiktok.com", byName["vless-ws"]["servername"])
+	}
+	wsHeaders := byName["vless-ws"]["ws-opts"].(map[string]any)["headers"].(map[string]any)
+	if wsHeaders["Host"] != "m.tiktok.com" {
+		t.Errorf("vless-ws ws-opts.headers.Host = %#v, want m.tiktok.com", wsHeaders["Host"])
+	}
+	if byName["reality-node"]["servername"] != "yahoo.com" {
+		t.Errorf("reality-node servername = %#v, want yahoo.com untouched", byName["reality-node"]["servername"])
+	}
+	if byName["trojan-node"]["sni"] != "m.tiktok.com" {
+		t.Errorf("trojan-node sni = %#v, want m.tiktok.com", byName["trojan-node"]["sni"])
+	}
+	if byName["hy2-node"]["sni"] != "m.tiktok.com" {
+		t.Errorf("hy2-node sni = %#v, want m.tiktok.com", byName["hy2-node"]["sni"])
+	}
+	if _, exists := byName["ss-node"]["sni"]; exists {
+		t.Errorf("ss-node unexpectedly got sni field: %#v", byName["ss-node"])
+	}
+
+	customYAML := "x-sni-override: dl.kgvn.garenanow.com\n" + profileYAML
+	customPath := writeBaseProfile(t, customYAML)
+	customCfg, err := loadConfig(customPath)
+	if err != nil {
+		t.Fatalf("loadConfig(custom with x-sni-override) = %v", err)
+	}
+	if customCfg.Proxies["trojan-node"] == nil {
+		t.Fatalf("trojan-node missing from parsed customCfg")
+	}
+}

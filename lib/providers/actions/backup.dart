@@ -76,6 +76,9 @@ class BackupAction extends _$BackupAction {
       exportHotspotState: system.isAndroid
           ? () => app?.exportHotspotState() ?? Future.value(null)
           : null,
+      exportBankPrivacyState: system.isAndroid
+          ? () => app?.exportBankPrivacyState() ?? Future.value(null)
+          : null,
     );
     final archivePath = join(workDir, 'backup.zip');
     await backupTask((
@@ -157,6 +160,11 @@ class BackupAction extends _$BackupAction {
                 await app?.importHotspotState(rawJson);
               }
             : null,
+        importBankPrivacyState: system.isAndroid
+            ? (rawJson) async {
+                await app?.importBankPrivacyState(rawJson);
+              }
+            : null,
       );
       if (ref.mounted) {
         ref.invalidate(adBlockShieldProvider);
@@ -170,6 +178,7 @@ class BackupAction extends _$BackupAction {
         ref.invalidate(autoShareOnVpnProvider);
         ref.invalidate(tetherIncludeUsbProvider);
         ref.invalidate(autoSwitchNodeByNetworkProvider);
+        ref.invalidate(customSniOverrideProvider);
         ref.invalidate(expiryAlertsEnabledProvider);
         ref.invalidate(dailyTrafficEnabledProvider);
         ref.invalidate(dailyTrafficProvider);

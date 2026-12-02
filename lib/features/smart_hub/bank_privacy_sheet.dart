@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -371,6 +372,46 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
+  Future<void> _pinBankShortcut(Package pkg) async {
+    if (!system.isAndroid || app == null || _busy) return;
+    unawaited(HapticFeedback.selectionClick());
+    final res = await app!.pinSafeBankShortcut(
+      packageName: pkg.packageName,
+      label: pkg.label,
+    );
+    if (!mounted) return;
+    if (res.status != null) {
+      setState(() => _status = res.status!);
+    }
+    final banner = res.ok ? res.message : res.error;
+    if (banner.isNotEmpty) {
+      dialogs.showBanner(
+        banner,
+        level: res.ok ? BannerLevel.success : BannerLevel.warning,
+      );
+    }
+  }
+
+  Future<void> _openCustomSafeAppsPicker() async {
+    if (!system.isAndroid || app == null) return;
+    if (ref.read(packagesProvider).isEmpty) {
+      await ref.read(systemActionProvider.notifier).getPackages();
+      if (!mounted) return;
+    }
+    await showNestedSheet<void>(
+      context,
+      builder: (_) => _CustomSafeAppsPickerSheet(
+        packages: ref.read(packagesProvider),
+        initialSelected: _status.customSafeApps.toSet(),
+        onStatusUpdated: (next) {
+          if (mounted) {
+            setState(() => _status = next);
+          }
+        },
+      ),
+    );
+  }
+
   Widget _buildFlagRow(
     BuildContext context,
     AppLocalizations l, {
@@ -422,18 +463,30 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       vpnSettingProvider.select((s) => s.accessControlProps),
     );
     final packages = ref.watch(packagesProvider);
+    final installedKnownBankCount = {
+      for (final pkg in packages)
+        if (isEssentialBypassPackage(pkg.packageName)) pkg.packageName,
+    }.length;
     final bypassedCount = countBypassedEssentialApps(
       accessProps,
       packages.map((item) => item.packageName),
     );
     final isBypassed = bypassedCount > 0;
+    final customSafeSet = _status.customSafeApps.toSet();
     final seenBankPackages = <String>{};
     final installedBankApps = [
       for (final pkg in packages)
-        if (isEssentialBypassPackage(pkg.packageName) &&
+        if ((isEssentialBypassPackage(pkg.packageName) ||
+                customSafeSet.contains(pkg.packageName)) &&
             seenBankPackages.add(pkg.packageName))
           pkg,
     ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+    final a11yServices = _status.enabledAccessibilityServices;
+    final debugAuditOk = _status.debugExposedCount == 0;
+    final bypassAuditOk =
+        installedKnownBankCount == 0 ||
+        bypassedCount >= installedKnownBankCount;
+    final a11yAuditOk = a11yServices.isEmpty;
     final visibleBankApps = _showAllBankApps
         ? installedBankApps
         : installedBankApps.take(6).toList();
@@ -604,6 +657,81 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
             ),
             const SizedBox(height: infoSectionSpacing),
             generateSection(
+              title: l.bankPrivacyAuditSection,
+              items: [
+                ListItem(
+                  leading: GlyphIcon(
+                    debugAuditOk ? AppGlyphs.checkCircle : AppGlyphs.lock,
+                    color: debugAuditOk ? colors.success : colors.primary,
+                  ),
+                  title: Text(l.bankPrivacyAuditFlagsTitle),
+                  subtitle: Text(
+                    debugAuditOk
+                        ? l.bankPrivacyAuditFlagsOk
+                        : l.bankPrivacyAuditFlagsWarn(
+                            _status.debugExposedCount,
+                          ),
+                  ),
+                  trailing: debugAuditOk
+                      ? null
+                      : const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: debugAuditOk || _busy
+                      ? null
+                      : () => unawaited(_toggleStealth(true)),
+                ),
+                ListItem(
+                  leading: GlyphIcon(
+                    bypassAuditOk ? AppGlyphs.checkCircle : AppGlyphs.appsList,
+                    color: packages.isEmpty
+                        ? colors.onSurfaceVariant
+                        : (bypassAuditOk ? colors.success : colors.primary),
+                  ),
+                  title: Text(l.bankPrivacyAuditBypassTitle),
+                  subtitle: Text(
+                    packages.isEmpty
+                        ? l.bankPrivacyBypassBankDesc
+                        : (installedKnownBankCount == 0
+                              ? l.bankPrivacyAuditBypassNone
+                              : (bypassAuditOk
+                                    ? l.bankPrivacyAuditBypassOk(bypassedCount)
+                                    : l.bankPrivacyAuditBypassWarn(
+                                        bypassedCount,
+                                        installedKnownBankCount,
+                                      ))),
+                  ),
+                  trailing:
+                      (packages.isEmpty || bypassAuditOk || _bypassingBanks)
+                      ? null
+                      : const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: (packages.isEmpty || bypassAuditOk || _bypassingBanks)
+                      ? null
+                      : () => unawaited(_toggleBankingBypass(true)),
+                ),
+                ListItem(
+                  leading: GlyphIcon(
+                    a11yAuditOk ? AppGlyphs.checkCircle : AppGlyphs.settings,
+                    color: a11yAuditOk ? colors.success : colors.primary,
+                  ),
+                  title: Text(l.bankPrivacyAuditA11yTitle),
+                  subtitle: Text(
+                    a11yAuditOk
+                        ? l.bankPrivacyAuditA11yOk
+                        : l.bankPrivacyAuditA11yWarn(
+                            a11yServices.length,
+                            a11yServices.take(3).map((e) => e.label).join(', '),
+                          ),
+                  ),
+                  trailing: a11yAuditOk
+                      ? null
+                      : const GlyphIcon(AppGlyphs.openExternal),
+                  onTap: a11yAuditOk
+                      ? null
+                      : () => unawaited(app?.openAccessibilitySettings()),
+                ),
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            generateSection(
               title: l.bankPrivacyQuickLaunchSection,
               items: [
                 if (installedBankApps.isEmpty)
@@ -632,7 +760,27 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      trailing: _status.canPinShortcuts
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                MinIconButtonTheme(
+                                  child: IconButton(
+                                    tooltip: l.bankPrivacyPinShortcutTooltip,
+                                    onPressed: (_busy || _launchingApp)
+                                        ? null
+                                        : () =>
+                                              unawaited(_pinBankShortcut(pkg)),
+                                    icon: const GlyphIcon(
+                                      AppGlyphs.pin,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                                const GlyphIcon(AppGlyphs.openExternal),
+                              ],
+                            )
+                          : const GlyphIcon(AppGlyphs.openExternal),
                       onTap: (_busy || _launchingApp)
                           ? null
                           : () => unawaited(_launchBankApp(pkg)),
@@ -651,6 +799,13 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                           setState(() => _showAllBankApps = !_showAllBankApps),
                     ),
                 ],
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.add),
+                  title: Text(l.bankPrivacyManageCustomAppsTitle),
+                  subtitle: Text(l.bankPrivacyManageCustomAppsDesc),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: () => unawaited(_openCustomSafeAppsPicker()),
+                ),
               ],
             ),
             const SizedBox(height: infoSectionSpacing),
@@ -822,6 +977,151 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CustomSafeAppsPickerSheet extends StatefulWidget {
+  const _CustomSafeAppsPickerSheet({
+    required this.packages,
+    required this.initialSelected,
+    required this.onStatusUpdated,
+  });
+
+  final List<Package> packages;
+  final Set<String> initialSelected;
+  final ValueChanged<DeveloperPrivacyStatus> onStatusUpdated;
+
+  @override
+  State<_CustomSafeAppsPickerSheet> createState() =>
+      _CustomSafeAppsPickerSheetState();
+}
+
+class _CustomSafeAppsPickerSheetState
+    extends State<_CustomSafeAppsPickerSheet> {
+  final _searchController = TextEditingController();
+  late Set<String> _selected = Set<String>.from(widget.initialSelected);
+  String? _updatingPkg;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePackage(Package pkg, bool added) async {
+    if (app == null || _updatingPkg != null) return;
+    setState(() => _updatingPkg = pkg.packageName);
+    try {
+      final res = await app!.setBankCustomSafeApp(
+        packageName: pkg.packageName,
+        added: added,
+      );
+      if (!mounted) return;
+      final nextStatus = res.status;
+      if (nextStatus != null) {
+        _selected = nextStatus.customSafeApps.toSet();
+        widget.onStatusUpdated(nextStatus);
+      } else if (res.ok) {
+        if (added) {
+          _selected.add(pkg.packageName);
+        } else {
+          _selected.remove(pkg.packageName);
+        }
+      }
+      setState(() {});
+    } finally {
+      if (mounted) {
+        setState(() => _updatingPkg = null);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered =
+        [
+          for (final pkg in widget.packages)
+            if (!pkg.system &&
+                !isEssentialBypassPackage(pkg.packageName) &&
+                (query.isEmpty ||
+                    pkg.label.toLowerCase().contains(query) ||
+                    pkg.packageName.toLowerCase().contains(query)))
+              pkg,
+        ]..sort((a, b) {
+          final aSel = _selected.contains(a.packageName);
+          final bSel = _selected.contains(b.packageName);
+          if (aSel != bSel) return aSel ? -1 : 1;
+          return a.label.toLowerCase().compareTo(b.label.toLowerCase());
+        });
+
+    return Scaffold(
+      title: l.bankPrivacyManageCustomAppsTitle,
+      body: ListView(
+        shrinkWrap: true,
+        padding: context.listInsets.page(
+          top: context.contentTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            atTop: true,
+            items: [
+              FormRow(
+                title: l.search,
+                trailing: FormRowTextField(
+                  controller: _searchController,
+                  hintText: l.bankPrivacyManageCustomAppsSearchHint,
+                  autocorrect: false,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: infoSectionSpacing),
+          generateSection(
+            items: [
+              if (filtered.isEmpty)
+                ListItem(
+                  leading: GlyphIcon(
+                    AppGlyphs.info,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  title: Text(l.bankPrivacyManageCustomAppsEmpty),
+                )
+              else
+                for (final pkg in filtered)
+                  ListItem.toggle(
+                    leading: _updatingPkg == pkg.packageName
+                        ? const ActivityIndicator(size: 18)
+                        : GlyphIcon(
+                            AppGlyphs.appsList,
+                            color: _selected.contains(pkg.packageName)
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                          ),
+                    title: Text(
+                      pkg.label.isNotEmpty ? pkg.label : pkg.packageName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      pkg.packageName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    value: _selected.contains(pkg.packageName),
+                    onChanged: _updatingPkg != null
+                        ? null
+                        : (next) => unawaited(_togglePackage(pkg, next)),
+                  ),
+            ],
+          ),
+        ],
       ),
     );
   }

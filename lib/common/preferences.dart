@@ -93,6 +93,7 @@ class Preferences {
   static const _adBlockShieldKey = 'ad_block_shield_v1';
   static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
   static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
+  static const _customSniOverrideKey = 'custom_sni_override_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
   String? _cachedDeviceHwid;
 
@@ -291,6 +292,13 @@ class Preferences {
 
   Future<void> setAutoSwitchNodeByNetwork(bool value) =>
       _setBool(_autoSwitchNodeByNetworkKey, value);
+
+  Future<String?> getCustomSniOverride() => _getString(_customSniOverrideKey);
+
+  Future<void> setCustomSniOverride(String? value) {
+    final trimmed = value?.trim().toLowerCase() ?? '';
+    return _setString(_customSniOverrideKey, trimmed.isEmpty ? null : trimmed);
+  }
 
   Future<bool> getBetltone0dSyncV0936() =>
       _getBool(_betltone0dSyncV0936Key, false);

@@ -798,6 +798,117 @@ func scalarInt(mapping *yaml.Node, key string) (int, bool) {
 	return val, true
 }
 
+func sanitizeSniOverrideHost(raw string) string {
+	trimmed := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
+	if trimmed == "" || len(trimmed) > 253 {
+		return ""
+	}
+	if _, err := netip.ParseAddr(trimmed); err == nil {
+		return ""
+	}
+	labels := strings.Split(trimmed, ".")
+	if len(labels) < 2 {
+		return ""
+	}
+	for _, label := range labels {
+		if len(label) == 0 || len(label) > 63 {
+			return ""
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			isLowerAlphaNum := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+			if isLowerAlphaNum {
+				continue
+			}
+			if c == '-' && i > 0 && i < len(label)-1 {
+				continue
+			}
+			return ""
+		}
+	}
+	return trimmed
+}
+
+func setHostHeaderSequence(mapping *yaml.Node, key string, host string) {
+	setMappingValue(mapping, key, &yaml.Node{
+		Kind:    yaml.SequenceNode,
+		Tag:     "!!seq",
+		Content: []*yaml.Node{strNode(host)},
+	})
+}
+
+func applyZeroRatedSniOverride(root *yaml.Node, host string) {
+	safeHost := sanitizeSniOverrideHost(host)
+	if safeHost == "" || root == nil || root.Kind != yaml.MappingNode {
+		return
+	}
+	proxiesNode := resolveAlias(mappingValue(root, "proxies"))
+	if proxiesNode == nil || proxiesNode.Kind != yaml.SequenceNode {
+		return
+	}
+	for _, node := range proxiesNode.Content {
+		item := resolveAlias(node)
+		if item == nil || item.Kind != yaml.MappingNode {
+			continue
+		}
+		if mappingValue(item, "reality-opts") != nil {
+			continue
+		}
+		proxyType := strings.ToLower(scalarString(item, "type"))
+		switch proxyType {
+		case "vless", "vmess":
+			if isExplicitBool(mappingValue(item, "tls"), true) || mappingValue(item, "servername") != nil {
+				setMappingValue(item, "servername", strNode(safeHost))
+			}
+			if wsOpts := resolveAlias(mappingValue(item, "ws-opts")); wsOpts != nil && wsOpts.Kind == yaml.MappingNode {
+				if headers := ensureChildMapping(wsOpts, "headers"); headers != nil {
+					setMappingValue(headers, "Host", strNode(safeHost))
+				}
+			}
+			if httpOpts := resolveAlias(mappingValue(item, "http-opts")); httpOpts != nil && httpOpts.Kind == yaml.MappingNode {
+				if headers := ensureChildMapping(httpOpts, "headers"); headers != nil {
+					setHostHeaderSequence(headers, "Host", safeHost)
+				}
+			}
+			if h2Opts := resolveAlias(mappingValue(item, "h2-opts")); h2Opts != nil && h2Opts.Kind == yaml.MappingNode {
+				setHostHeaderSequence(h2Opts, "host", safeHost)
+			}
+		case "trojan", "hysteria2", "tuic", "anytls":
+			setMappingValue(item, "sni", strNode(safeHost))
+			if wsOpts := resolveAlias(mappingValue(item, "ws-opts")); wsOpts != nil && wsOpts.Kind == yaml.MappingNode {
+				if headers := ensureChildMapping(wsOpts, "headers"); headers != nil {
+					setMappingValue(headers, "Host", strNode(safeHost))
+				}
+			}
+		}
+	}
+}
+
+func applySniOverrideToRawBytes(buf []byte) []byte {
+	if !bytes.Contains(buf, []byte("x-sni-override")) {
+		return buf
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(buf, &doc); err != nil {
+		return buf
+	}
+	root, err := documentMapping(&doc)
+	if err != nil {
+		return buf
+	}
+	sniOverride := sanitizeSniOverrideHost(scalarString(root, "x-sni-override"))
+	deleteMappingKey(root, "x-sni-override")
+	if sniOverride != "" {
+		applyZeroRatedSniOverride(root, sniOverride)
+	}
+	inlineAliases(&doc)
+	var out bytes.Buffer
+	if err := encodeConfigMapping(&out, root); err != nil {
+		return buf
+	}
+	return out.Bytes()
+}
+
 func optimizeProxyProviders(root *yaml.Node) {
 	providersNode := resolveAlias(mappingValue(root, "proxy-providers"))
 	if providersNode == nil || providersNode.Kind != yaml.MappingNode {
@@ -1001,10 +1112,15 @@ func mergeProfileDocuments(base *SetupBase) (*yaml.Node, *yaml.Node, error) {
 	}
 	allowQuic := isExplicitBool(mappingValue(root, "allow-quic"), true)
 	deleteMappingKey(root, "allow-quic")
+	sniOverride := sanitizeSniOverrideHost(scalarString(root, "x-sni-override"))
+	deleteMappingKey(root, "x-sni-override")
 	for _, key := range profileBaseSections {
 		if value := mappingValue(profile, key); value != nil {
 			setMappingValue(root, key, value)
 		}
+	}
+	if sniOverride != "" {
+		applyZeroRatedSniOverride(root, sniOverride)
 	}
 	rules, err := appendRules(mappingValue(root, "rules"), mappingValue(profile, "rules"))
 	if err != nil {

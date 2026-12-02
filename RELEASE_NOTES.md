@@ -1,5 +1,6 @@
-- Tối ưu đẩy thông báo nhanh và ổn định trên Android (Google FCM, Samsung Push, Messenger, Zalo) cùng Apple APNs khi phát Wi-Fi 0đ cho iPhone/iPad
-- Bổ sung giải mã TLS SNI và miễn kiểm tra nghẽn giả cho các cổng đẩy thông báo 5222, 5223, 2197, 5228-5230
-- Tự làm mới kết nối đẩy bị treo sau khi máy ngủ sâu Doze hoặc tắt màn hình lâu mà không ngắt cuộc gọi hay tải file đang chạy
-- Tinh chỉnh TCP keep-alive 20 giây cho mạng di động 4G và bật HTTP/2 ping tự động cho node gRPC tránh đứt ngầm
-- Gỡ chặn OneSignal khỏi chế độ Chặn quảng cáo 1 chạm để không làm mất thông báo ứng dụng
+- Tự khôi phục hẹn giờ bật lại Gỡ lỗi và thông báo Bank sau khi khởi động lại máy
+- Hỗ trợ ghim lối tắt từng app Ngân hàng an toàn ra màn hình chính (1 chạm ẩn 2 cờ Gỡ lỗi rồi mở thẳng app), kèm nút gạt Bank trên Home Widget và cho phép tự ghim thêm app ngoài danh sách mặc định
+- Bổ sung bảng kiểm tra trước khi vào Bank (cờ Gỡ lỗi, bỏ qua VPN app ngân hàng và Dịch vụ Trợ năng đang bật)
+- Tự mở máy chủ proxy.pac cục bộ kèm mã QR khi bật Phát Wi-Fi An toàn Bank (Proxy LAN) để máy khách tự đi thẳng cho mạng nội bộ và app ngân hàng Việt Nam
+- Áp dụng 1 chạm Host / SNI 0đ vừa test thông vào Profile đang dùng (tự bỏ qua node Reality, kèm nút hoàn tác)
+- Đưa cài đặt Ẩn Gỡ lỗi Bank và ghi đè SNI 0đ vào Sao lưu và Khôi phục đồng bộ

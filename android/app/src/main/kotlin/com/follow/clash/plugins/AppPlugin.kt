@@ -744,6 +744,47 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
+            "pinSafeBankShortcut" -> reply(result) {
+                val packageName = call.argument<String>("packageName").orEmpty()
+                val label = call.argument<String>("label").orEmpty()
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.pinSafeBankShortcut(
+                        GlobalState.application,
+                        packageName,
+                        label,
+                    )
+                }
+            }
+
+            "setBankCustomSafeApp" -> reply(result) {
+                val packageName = call.argument<String>("packageName").orEmpty()
+                val added = call.argument<Boolean>("added") ?: false
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.setCustomSafeApp(
+                        GlobalState.application,
+                        packageName,
+                        added,
+                    )
+                }
+            }
+
+            "openAccessibilitySettings" -> {
+                result.success(OemCompatHelper.openAccessibilitySettings(GlobalState.application))
+            }
+
+            "exportBankPrivacyState" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.exportPreferencesJson(GlobalState.application)
+                }
+            }
+
+            "importBankPrivacyState" -> reply(result) {
+                val rawJson = call.argument<String>("rawJson").orEmpty()
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.importPreferencesJson(GlobalState.application, rawJson)
+                }
+            }
+
             "probeCarrierPlans" -> reply(result) {
                 CarrierPlanProbe.probe(GlobalState.application)
             }
