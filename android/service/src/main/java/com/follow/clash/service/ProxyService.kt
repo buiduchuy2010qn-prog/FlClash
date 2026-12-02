@@ -10,10 +10,18 @@ class ProxyService : Service(), ManagedService {
     private val modules = ServiceModules(this)
     private val binder = LocalBinder()
 
+    override fun onCreate() {
+        super.onCreate()
+        currentInstance = this
+    }
+
     override fun onDestroy() {
         try {
             cleanup()
         } finally {
+            if (currentInstance === this) {
+                currentInstance = null
+            }
             super.onDestroy()
         }
     }
@@ -36,10 +44,14 @@ class ProxyService : Service(), ManagedService {
     override fun onBind(intent: Intent): IBinder = binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ManagedService.ACTION_INTERNAL_START) {
+        val isInternal = intent?.action == ManagedService.ACTION_INTERNAL_START
+        if (!modules.isStarted) {
             ensureForegroundPlaceholder()
+            if (!isInternal) {
+                stopSelf(startId)
+            }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun start() {
@@ -59,5 +71,20 @@ class ProxyService : Service(), ManagedService {
         }
     }
 
-    private fun cleanup() = modules.stop()
+    private fun cleanup() {
+        try {
+            modules.stop()
+        } finally {
+            clearForegroundPlaceholder()
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var currentInstance: ProxyService? = null
+
+        fun stopActive() {
+            currentInstance?.stop()
+        }
+    }
 }

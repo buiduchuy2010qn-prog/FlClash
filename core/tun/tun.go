@@ -83,13 +83,12 @@ func StartNamed(fd int, device, stack, address, dns, rawOptions string) *sing_tu
 		dnsHijack = append(dnsHijack, hijack)
 	}
 
-	dupFd, err := syscall.Dup(fd)
+	dupFd, err := dupFdCloexec(fd)
+	_ = syscall.Close(fd)
 	if err != nil {
 		log.Errorln("TUN: %v", err)
-		_ = syscall.Close(fd)
 		return nil
 	}
-	defer func() { _ = syscall.Close(fd) }()
 
 	options := LC.Tun{
 		Enable:               true,

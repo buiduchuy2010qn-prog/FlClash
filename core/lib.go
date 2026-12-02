@@ -22,12 +22,6 @@ import (
 	"github.com/metacubex/mihomo/log"
 )
 
-type TunCallbacks interface {
-	Protect(fd int) bool
-	ResolveUid(protocol int, source, target string) int
-	ResolvePackage(uid int) string
-}
-
 var (
 	eventListenerLock sync.RWMutex
 	eventListener     func([]byte)
@@ -35,78 +29,46 @@ var (
 )
 
 type TunHandler struct {
-	listener  *sing_tun.Listener
-	callbacks TunCallbacks
-
-	mu sync.RWMutex
+	state *tunState
 }
 
-func (th *TunHandler) start(fd int, stack, address, dns, options string) bool {
+func (th *TunHandler) start(callbacks TunCallbacks, fd int, stack, address, dns, options string) bool {
 	configMu.Lock()
 	defer configMu.Unlock()
 
-	th.mu.Lock()
 	th.initHook()
-	th.mu.Unlock()
-	socketProtection.activate(th.callbacks.Protect)
+	socketProtection.activate(callbacks.Protect)
 
-	// t.Start runs outside th.mu on purpose: a socket opened anywhere inside
+	// t.Start runs outside th.state.mu on purpose: a socket opened anywhere inside
 	// Start reaches the hooks on this very goroutine, and the owner lookup's
 	// RLock would deadlock against a write lock held here.
 	tunListener := t.Start(fd, stack, address, dns, options)
 
-	th.mu.Lock()
-	defer th.mu.Unlock()
-	if tunListener != nil {
-		log.Infoln("TUN address: %v", tunListener.Address())
-		th.listener = tunListener
-		scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
-		return true
+	if tunListener == nil {
+		th.close()
+		return false
 	}
-	th.clear()
-	return false
+
+	log.Infoln("TUN address: %v", tunListener.Address())
+	th.state.setListener(tunListener)
+	scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
+	return true
 }
 
 func (th *TunHandler) close() {
-	th.mu.Lock()
-	defer th.mu.Unlock()
-	th.clear()
-}
-
-func (th *TunHandler) clear() {
-	th.removeHook()
-	socketProtection.deactivate()
-	if th.listener != nil {
-		_ = th.listener.Close()
-	}
-	th.callbacks = nil
-	th.listener = nil
+	th.state.clear(func() {
+		th.removeHook()
+		socketProtection.deactivate()
+	})
 }
 
 func (th *TunHandler) handleResolveProcess(source, target net.Addr) (int, string) {
-	th.mu.RLock()
-	defer th.mu.RUnlock()
-
-	if th.listener == nil || th.callbacks == nil {
-		return -1, ""
-	}
-	var protocol int
-	switch source.Network() {
-	case "udp", "udp4", "udp6":
-		protocol = syscall.IPPROTO_UDP
-	case "tcp", "tcp4", "tcp6":
-		protocol = syscall.IPPROTO_TCP
-	}
-	var uid int
-	if sdkVersion.Load() < 29 {
-		uid = platform.QuerySocketUidFromProcFs(source, target)
-	} else {
-		uid = th.callbacks.ResolveUid(protocol, source.String(), target.String())
-	}
-	if uid < 0 {
-		return -1, ""
-	}
-	return uid, th.callbacks.ResolvePackage(uid)
+	return th.state.resolveProcess(
+		sdkVersion.Load() < 29,
+		platform.QuerySocketUidFromProcFs,
+		source,
+		target,
+	)
 }
 
 var (
@@ -230,14 +192,19 @@ func handleStartTun(callbacks TunCallbacks, fd int, stack, address, dns, options
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	stopTunLocked()
-	if fd == 0 {
+	if fd <= 0 {
 		logError("startTun was handed no tun descriptor")
 		return false
 	}
-	tunHandler = &TunHandler{
-		callbacks: callbacks,
+	if callbacks == nil {
+		logError("startTun was handed no callbacks")
+		_ = syscall.Close(fd)
+		return false
 	}
-	if tunHandler.start(fd, stack, address, dns, options) {
+	tunHandler = &TunHandler{
+		state: newTunState(callbacks),
+	}
+	if tunHandler.start(callbacks, fd, stack, address, dns, options) {
 		return true
 	}
 	// start() already cleared the handler, so nothing protects sockets from

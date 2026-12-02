@@ -32,10 +32,18 @@ class VpnService : SystemVpnService(), ManagedService {
     private val tunLock = Any()
     private var tunRunning = false
 
+    override fun onCreate() {
+        super.onCreate()
+        currentInstance = this
+    }
+
     override fun onDestroy() {
         try {
             cleanup()
         } finally {
+            if (currentInstance === this) {
+                currentInstance = null
+            }
             if (activeInstance === this) {
                 activeInstance = null
             }
@@ -116,17 +124,22 @@ class VpnService : SystemVpnService(), ManagedService {
         }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ManagedService.ACTION_INTERNAL_START) {
+        val isActive = modules.isStarted || synchronized(tunLock) { tunRunning }
+        val plan = resolveVpnStartCommand(
+            hasIntent = intent != null,
+            action = intent?.action,
+            isActive = isActive,
+        )
+        if (plan.promotePlaceholder) {
             ensureForegroundPlaceholder()
-            return START_STICKY
         }
-        // Android starts always-on VPN through this callback instead of FlClash's bound-service
-        // path. Promote immediately so Android 12+ never raises ForegroundServiceDidNotStartInTimeException.
-        if (synchronized(tunLock) { !tunRunning }) {
-            ensureForegroundPlaceholder()
+        if (plan.notifyStartRequested) {
+            notifyVpnStartRequested()
         }
-        notifyVpnStartRequested()
-        return START_STICKY
+        if (plan.stopSelf) {
+            stopSelf(startId)
+        }
+        return plan.startMode
     }
 
     override fun onRevoke() {
@@ -185,7 +198,7 @@ class VpnService : SystemVpnService(), ManagedService {
                 ) { "Core rejected the tun file descriptor" }
                 NetworkObserver.setUnderlyingNetworkListener { network ->
                     runCatching {
-                        setUnderlyingNetworks(network?.let { arrayOf(it) } ?: emptyArray())
+                        setUnderlyingNetworks(network?.let { arrayOf(it) })
                     }
                 }
             } catch (error: Exception) {
@@ -294,9 +307,13 @@ class VpnService : SystemVpnService(), ManagedService {
 
     private fun cleanup() {
         try {
-            modules.stop()
-        } finally {
             stopTun()
+        } finally {
+            try {
+                modules.stop()
+            } finally {
+                clearForegroundPlaceholder()
+            }
         }
     }
 
@@ -318,7 +335,19 @@ class VpnService : SystemVpnService(), ManagedService {
 
     companion object {
         @Volatile
+        private var currentInstance: VpnService? = null
+
+        @Volatile
         private var activeInstance: VpnService? = null
+
+        fun stopActive() {
+            val current = currentInstance
+            val active = activeInstance
+            current?.stop()
+            if (active != null && active !== current) {
+                active.stop()
+            }
+        }
 
         fun protectSocket(socket: Socket): Boolean {
             val svc = activeInstance ?: return false

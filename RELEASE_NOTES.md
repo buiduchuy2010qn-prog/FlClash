@@ -1,4 +1,4 @@
-- Mạng 4G/5G và 0đ SNI ổn định hơn: mặc định MTU 1400 an toàn cho gói di động, bổ sung DNS/DoH IPv6 dự phòng kèm bộ nhớ đệm, khôi phục kết nối ngay khi đổi sóng 4G/5G hoặc thức dậy khỏi Doze, cập nhật đúng SNI cho nút XHTTP và giữ thông báo OneSignal thông suốt
-- Mượt mà, tiết kiệm pin và RAM hơn: tối ưu vẽ lại biểu đồ, chuyển danh sách ứng dụng sang cuộn lười, khóa bộ đếm nền khi thu gọn app, đổi hàng đợi kết nối sang O(1) và giảm truy vấn hệ thống thừa ở dịch vụ Hotspot
-- Tương thích Android 11-17, OEM và app Ngân hàng tốt hơn: lên foreground đồng bộ chống ANR khi khởi động dịch vụ, sửa đụng độ thông báo và mã xin quyền, chuyển thao tác ADB/BankGuard sang luồng nền tránh lag và rút gọn APK ARM64
-- Giao diện và Font chữ tiếng Việt chuẩn hơn: ưu tiên đọc font_fallback.xml trên Android mới, thêm fallback chữ Việt và emoji cho font monospace, thu gọn nhãn Tổng quan và chống tràn chữ trên màn hình nhỏ
+- Sửa triệt để lỗi tắt VPN nhưng biểu tượng chìa khóa VPN vẫn kẹt trên thanh trạng thái và làm mất kết nối mạng toàn máy: ngăn tiến trình con kế thừa bộ mô tả TUN (`FD_CLOEXEC`), đóng TUN trước khi gỡ thông báo và bổ sung cơ chế dọn dẹp dự phòng khi mất kết nối tới dịch vụ nền
+- Sửa lỗi VPN tự bật lại vĩnh viễn sau khi tắt hoặc khởi động lại dịch vụ nền (`START_NOT_STICKY` và bỏ kích hoạt nhầm với intent rỗng)
+- Khôi phục `setUnderlyingNetworks(null)` khi tạm mất mạng trong lúc chuyển sóng Wi-Fi/4G để tránh kẹt mất internet qua đường hầm VPN
+- Tránh khóa lẫn nhau khi đóng bộ xử lý TUN trong lúc hệ thống đang tra cứu UID ứng dụng

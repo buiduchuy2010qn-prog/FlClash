@@ -120,10 +120,15 @@ object ServiceController {
         val result = currentBinding.useService { service -> service.start() }
         if (result.isFailure) {
             GlobalState.log("Unable to start background service: ${result.exceptionOrNull()}")
-            currentBinding.stopIfConnected()
+            val stoppedViaBinding = currentBinding.stopIfConnected()
                 .onFailure { error ->
                     GlobalState.log("Unable to clean up failed background service start: $error")
                 }
+                .getOrDefault(false)
+            if (!stoppedViaBinding) {
+                VpnService.stopActive()
+                ProxyService.stopActive()
+            }
             release()
             stopServices()
             return@withLock false
@@ -165,10 +170,15 @@ object ServiceController {
     }
 
     private suspend fun tearDownServices() {
-        binding?.useService { service -> service.stop() }
+        val stoppedViaBinding = binding?.useService { service -> service.stop() }
             ?.onFailure { error ->
                 GlobalState.log("Unable to stop background service: $error")
             }
+            ?.isSuccess == true
+        if (!stoppedViaBinding) {
+            VpnService.stopActive()
+            ProxyService.stopActive()
+        }
         clearBinding()
         stopServices()
     }
@@ -196,7 +206,10 @@ object ServiceController {
                     return@withLock false
                 }
                 GlobalState.log("Background service disconnected: $message")
+                VpnService.stopActive()
+                ProxyService.stopActive()
                 release()
+                stopServices()
                 true
             }
             if (wasCurrent) {
@@ -244,11 +257,12 @@ private class ManagedServiceBinding(
         }
     }
 
-    suspend fun stopIfConnected(): Result<Unit> = runCatching {
-        val service = serviceState.value?.getOrNull() ?: return@runCatching
+    suspend fun stopIfConnected(): Result<Boolean> = runCatching {
+        val service = serviceState.value?.getOrNull() ?: return@runCatching false
         withContext(Dispatchers.Default) {
             service.stop()
         }
+        true
     }
 
     fun unbind() {

@@ -46,6 +46,53 @@ internal fun Service.ensureForegroundPlaceholder() {
     }
 }
 
+@Suppress("DEPRECATION")
+internal fun Service.clearForegroundPlaceholder() {
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(Service.STOP_FOREGROUND_REMOVE)
+        } else {
+            stopForeground(true)
+        }
+    }
+}
+
+internal data class VpnStartCommandPlan(
+    val promotePlaceholder: Boolean,
+    val notifyStartRequested: Boolean,
+    val stopSelf: Boolean,
+    val startMode: Int,
+)
+
+internal fun resolveVpnStartCommand(
+    hasIntent: Boolean,
+    action: String?,
+    isActive: Boolean,
+): VpnStartCommandPlan {
+    if (!hasIntent) {
+        return VpnStartCommandPlan(
+            promotePlaceholder = !isActive,
+            notifyStartRequested = false,
+            stopSelf = !isActive,
+            startMode = Service.START_NOT_STICKY,
+        )
+    }
+    if (action == ManagedService.ACTION_INTERNAL_START) {
+        return VpnStartCommandPlan(
+            promotePlaceholder = !isActive,
+            notifyStartRequested = false,
+            stopSelf = false,
+            startMode = Service.START_NOT_STICKY,
+        )
+    }
+    return VpnStartCommandPlan(
+        promotePlaceholder = !isActive,
+        notifyStartRequested = true,
+        stopSelf = false,
+        startMode = Service.START_NOT_STICKY,
+    )
+}
+
 internal fun Service.notifyVpnStartRequested() {
     GlobalState.log("VPN start requested")
     BroadcastAction.VPN_START_REQUESTED.sendBroadcast()
