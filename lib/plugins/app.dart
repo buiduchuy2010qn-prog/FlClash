@@ -914,7 +914,7 @@ class App extends AppIconSource {
     try {
       final raw = await methodChannel.invokeMapMethod<String, dynamic>(
         'setBankStealthMode',
-        {'hide': hide, if (mode != null) 'mode': mode},
+        {'hide': hide, 'mode': ?mode},
       );
       final statusRaw = raw?['status'];
       return DeveloperPrivacyActionResult(
