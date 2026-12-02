@@ -1208,11 +1208,10 @@ class App extends AppIconSource {
   }
 
   /// Enables or disables the continuous Bank Guard notification service.
-  Future<DeveloperPrivacyActionResult> setBankPersistentGuard(
-    bool enabled,
-  ) => _invokeDeveloperPrivacyAction('setBankPersistentGuard', {
-    'enabled': enabled,
-  });
+  Future<DeveloperPrivacyActionResult> setBankPersistentGuard(bool enabled) =>
+      _invokeDeveloperPrivacyAction('setBankPersistentGuard', {
+        'enabled': enabled,
+      });
 
   /// Requests Usage Access (`PACKAGE_USAGE_STATS`) via ADB/Shizuku or opens settings.
   Future<DeveloperPrivacyActionResult> grantBankUsageAccess() =>
