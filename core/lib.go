@@ -447,3 +447,10 @@ func ResetNetwork() {
 	defer recoverExport("resetNetwork")
 	safeGo("resetNetwork", handleResetNetwork)
 }
+
+func WakeFromSleep() {
+	defer recoverExport("wakeFromSleep")
+	safeGo("wakeFromSleep", func() {
+		handleWakeFromSleep()
+	})
+}

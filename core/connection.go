@@ -103,6 +103,56 @@ func handleResetNetwork() {
 	schedulePostResetHealthCheck()
 }
 
+const (
+	wakeFromSleepMinPushAge = 60 * time.Second
+	wakeFromSleepCooldown   = 90 * time.Second
+)
+
+var (
+	wakeFromSleepMu sync.Mutex
+	lastWakeResetAt time.Time
+)
+
+func refreshAgedPushConnections(now time.Time, minAge time.Duration) int {
+	closed := 0
+	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
+		info := c.Info()
+		if info == nil || info.Metadata == nil || info.Metadata.NetWork != constant.TCP {
+			return true
+		}
+		if !isPushNotificationMetadata(info.Metadata) {
+			return true
+		}
+		if minAge > 0 && now.Sub(info.Start) < minAge {
+			return true
+		}
+		_ = c.Close()
+		closed++
+		return true
+	})
+	return closed
+}
+
+func handleWakeFromSleep() int {
+	if !isRunning.Load() {
+		return 0
+	}
+	now := time.Now()
+	wakeFromSleepMu.Lock()
+	if !lastWakeResetAt.IsZero() && now.Sub(lastWakeResetAt) < wakeFromSleepCooldown {
+		wakeFromSleepMu.Unlock()
+		return 0
+	}
+	lastWakeResetAt = now
+	wakeFromSleepMu.Unlock()
+
+	closed := refreshAgedPushConnections(now, wakeFromSleepMinPushAge)
+	resolver.ResetConnection()
+	schedulePrewarmProxyServerHosts(0)
+	scheduleStartupDeadNodeCheck(500 * time.Millisecond)
+	return closed
+}
+
 type networkResetter interface{ ResetNetwork() }
 
 // AllProxies keeps one proxy per name; providers may each hold one by that name.

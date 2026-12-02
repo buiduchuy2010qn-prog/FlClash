@@ -119,6 +119,10 @@ func ResetNetwork() {
 	core.ResetNetwork()
 }
 
+func WakeFromSleep() {
+	core.WakeFromSleep()
+}
+
 func GetTraffic(onlyStatisticsProxy bool) string {
 	return core.GetTraffic(onlyStatisticsProxy)
 }

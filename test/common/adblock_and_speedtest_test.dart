@@ -32,6 +32,7 @@ void main() {
       expect(isBlockedByAdBlock('techcombank.com.vn'), isFalse);
       expect(isBlockedByAdBlock('momo.vn'), isFalse);
       expect(isBlockedByAdBlock('tiktok.com'), isFalse);
+      expect(isBlockedByAdBlock('onesignal.com'), isFalse);
     },
   );
 

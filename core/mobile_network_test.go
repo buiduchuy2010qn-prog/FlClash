@@ -89,10 +89,13 @@ dns:
 	}
 	if !parsed.Sniffer.Enable ||
 		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "853") ||
+		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "2197") ||
+		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "5222") ||
+		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "5223") ||
 		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "5228") ||
 		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "5229") ||
 		!slices.Contains(parsed.Sniffer.Sniff["TLS"].Ports, "5230") {
-		t.Errorf("sniffer missing TLS DoT/FCM ports: %#v", parsed.Sniffer)
+		t.Errorf("sniffer missing TLS DoT/APNs/XMPP/FCM ports: %#v", parsed.Sniffer)
 	}
 	if parsed.DNS.PreferH3 {
 		t.Errorf("dns prefer-h3 = true, want false")
@@ -119,8 +122,20 @@ dns:
 		!slices.Contains(parsed.DNS.FakeIPFilter, "connectivitycheck.gstatic.com") ||
 		!slices.Contains(parsed.DNS.FakeIPFilter, "connectivitycheck.android.com") ||
 		!slices.Contains(parsed.DNS.FakeIPFilter, "mtalk.google.com") ||
-		!slices.Contains(parsed.DNS.FakeIPFilter, "alt1-mtalk.google.com") {
-		t.Errorf("fake-ip-filter missing DoT/connectivity/FCM domains: %v", parsed.DNS.FakeIPFilter)
+		!slices.Contains(parsed.DNS.FakeIPFilter, "alt1-mtalk.google.com") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "fcm.googleapis.com") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "+.push.samsungosp.com") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "push.apple.com") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "+.push.apple.com") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "courier-push-apple.com.akadns.net") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "+.push-apple.com.akadns.net") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "edge-mqtt.facebook.com") ||
+		!slices.Contains(parsed.DNS.FakeIPFilter, "+.push.zaloapp.com") {
+		t.Errorf("fake-ip-filter missing DoT/connectivity/FCM/APNs/push domains: %v", parsed.DNS.FakeIPFilter)
+	}
+	if slices.Contains(parsed.DNS.FakeIPFilter, "akadns.net") ||
+		slices.Contains(parsed.DNS.FakeIPFilter, "+.akadns.net") {
+		t.Errorf("fake-ip-filter must not bypass broad akadns.net wildcard: %v", parsed.DNS.FakeIPFilter)
 	}
 }
 
@@ -869,5 +884,93 @@ dns:
 	}
 	if _, err := config.ParseRawConfig(raw); err != nil {
 		t.Fatalf("ParseRawConfig failed for 0d Android DNS profile: %v", err)
+	}
+}
+
+func TestOptimizeProxyNodesAddsGrpcPingInterval(t *testing.T) {
+	previousAndroid := isAndroidRuntime
+	isAndroidRuntime = true
+	previousHome := constant.Path.HomeDir()
+	constant.SetHomeDir(t.TempDir())
+	t.Cleanup(func() {
+		isAndroidRuntime = previousAndroid
+		constant.SetHomeDir(previousHome)
+		setDeferredGeoResources(nil)
+	})
+
+	const input = `mode: global
+proxies:
+  - name: vless-grpc-default
+    type: vless
+    server: grpc1.example.net
+    port: 443
+    uuid: 11111111-1111-1111-1111-111111111111
+    tls: true
+    network: grpc
+  - name: vless-grpc-explicit
+    type: vless
+    server: grpc2.example.net
+    port: 443
+    uuid: 11111111-1111-1111-1111-111111111111
+    tls: true
+    network: grpc
+    grpc-opts:
+      grpc-service-name: GunService
+      ping-interval: 60
+  - name: trojan-grpc-default
+    type: trojan
+    server: grpc3.example.net
+    port: 443
+    password: secret
+    network: grpc
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver:
+    - tcp://1.1.1.1:53
+rules:
+  - MATCH,DIRECT
+`
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(input), &doc); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	optimizeConfigDocument(&doc, nil)
+
+	out, err := yaml.Marshal(&doc)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var parsed struct {
+		Proxies []struct {
+			Name     string         `yaml:"name"`
+			Network  string         `yaml:"network"`
+			GrpcOpts map[string]int `yaml:"grpc-opts"`
+		} `yaml:"proxies"`
+	}
+	if err := yaml.Unmarshal(out, &parsed); err != nil {
+		t.Fatalf("decode: %v\n%s", err, string(out))
+	}
+	if len(parsed.Proxies) != 3 {
+		t.Fatalf("proxies len = %d, want 3", len(parsed.Proxies))
+	}
+	if got := parsed.Proxies[0].GrpcOpts["ping-interval"]; got != defaultGrpcPingIntervalSec {
+		t.Errorf("vless-grpc-default ping-interval = %d, want %d", got, defaultGrpcPingIntervalSec)
+	}
+	if got := parsed.Proxies[1].GrpcOpts["ping-interval"]; got != 60 {
+		t.Errorf("vless-grpc-explicit ping-interval = %d, want 60", got)
+	}
+	if got := parsed.Proxies[2].GrpcOpts["ping-interval"]; got != defaultGrpcPingIntervalSec {
+		t.Errorf("trojan-grpc-default ping-interval = %d, want %d", got, defaultGrpcPingIntervalSec)
+	}
+
+	raw := config.DefaultRawConfig()
+	if err := yaml.Unmarshal(out, raw); err != nil {
+		t.Fatalf("decode raw config: %v", err)
+	}
+	raw.Profile.StoreFakeIP = false
+	prepareRawConfigForParse(raw)
+	if _, err := config.ParseRawConfig(raw); err != nil {
+		t.Fatalf("config.ParseRawConfig failed with gRPC ping-interval defaults: %v", err)
 	}
 }

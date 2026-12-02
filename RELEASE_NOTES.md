@@ -1,5 +1,5 @@
-- Thêm mục Mở nhanh App Ngân hàng 1 chạm trong màn Ẩn Gỡ lỗi, kèm thông báo Xong Bank · Bật lại Gỡ lỗi và hẹn giờ tự bật lại (5 / 10 / 15 phút)
-- Thêm chế độ Phát Wi-Fi An toàn Bank qua Proxy HTTP (Allow LAN) tự bắt đúng IP điểm phát của máy và mở nhanh Điểm phát hệ thống mà không cần bật Gỡ lỗi USB
-- Thêm công cụ Thử nhanh Host / SNI 0đ tùy chỉnh chạy thẳng qua sóng 4G gốc (kiểm tra DNS, TLS 443, HTTP 80 và cảnh báo chuyển hướng nạp tiền)
-- Thêm thẻ Dashboard SIM 4G & Ẩn Gỡ lỗi Bank ngay màn hình chính kèm nút gạt 1 chạm (có thể bật/tắt trong Chỉnh sửa bảng điều khiển)
-- Nâng cấp Smart Failover ưu tiên đổi sang node cùng gói nền SIM 0đ đang thông trước khi nhảy sang node thường, và đồng bộ prism_ui mới nhất từ mã nguồn gốc
+- Tối ưu đẩy thông báo nhanh và ổn định trên Android (Google FCM, Samsung Push, Messenger, Zalo) cùng Apple APNs khi phát Wi-Fi 0đ cho iPhone/iPad
+- Bổ sung giải mã TLS SNI và miễn kiểm tra nghẽn giả cho các cổng đẩy thông báo 5222, 5223, 2197, 5228-5230
+- Tự làm mới kết nối đẩy bị treo sau khi máy ngủ sâu Doze hoặc tắt màn hình lâu mà không ngắt cuộc gọi hay tải file đang chạy
+- Tinh chỉnh TCP keep-alive 20 giây cho mạng di động 4G và bật HTTP/2 ping tự động cho node gRPC tránh đứt ngầm
+- Gỡ chặn OneSignal khỏi chế độ Chặn quảng cáo 1 chạm để không làm mất thông báo ứng dụng

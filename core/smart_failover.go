@@ -198,7 +198,60 @@ func isSmartFailoverBuiltinName(name string) bool {
 }
 
 func isPushNotificationPort(port uint16) bool {
-	return port == 5228 || port == 5229 || port == 5230
+	switch port {
+	case 2197, 5222, 5223, 5228, 5229, 5230:
+		return true
+	default:
+		return false
+	}
+}
+
+func isPushNotificationHost(host string) bool {
+	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if h == "" {
+		return false
+	}
+	switch h {
+	case "mtalk.google.com",
+		"mtalk4.google.com",
+		"mtalk-staging.google.com",
+		"mtalk-dev.google.com",
+		"fcm.googleapis.com",
+		"push.apple.com",
+		"courier-push-apple.com.akadns.net",
+		"push.samsungosp.com",
+		"spp.samsung.com",
+		"edge-mqtt.facebook.com",
+		"mqtt.c10r.facebook.com",
+		"push.zaloapp.com":
+		return true
+	}
+	for _, suffix := range []string{
+		".mtalk.google.com",
+		"-mtalk.google.com",
+		".push.apple.com",
+		".push-apple.com.akadns.net",
+		".push.samsungosp.com",
+		".spp.samsung.com",
+		".mqtt-mini.facebook.com",
+		".mqtt.facebook.com",
+		".push.zaloapp.com",
+	} {
+		if strings.HasSuffix(h, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPushNotificationMetadata(meta *constant.Metadata) bool {
+	if meta == nil {
+		return false
+	}
+	if isPushNotificationPort(meta.DstPort) {
+		return true
+	}
+	return isPushNotificationHost(meta.Host) || isPushNotificationHost(meta.SniffHost)
 }
 
 type leafStreamStats struct {
@@ -214,7 +267,7 @@ func detectStalledProxyInStats(activeLeaf string, now time.Time) (string, bool) 
 		if info == nil || len(info.Chain) == 0 || info.Metadata == nil {
 			return true
 		}
-		if isPushNotificationPort(info.Metadata.DstPort) {
+		if isPushNotificationMetadata(info.Metadata) {
 			return true
 		}
 		leaf := info.Chain[0]

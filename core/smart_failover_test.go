@@ -81,6 +81,22 @@ func TestDetectStalledActiveProxyIgnoresPushPorts(t *testing.T) {
 	}
 }
 
+func TestDetectStalledActiveProxyIgnoresApnsAndMqttPushStreams(t *testing.T) {
+	now := time.Now()
+	for _, port := range []uint16{2197, 5222, 5223, 5230} {
+		addSyntheticStreamTracker(t, "node-apns", port, now.Add(-30*time.Second), 2048, 0)
+	}
+
+	mqtt := addSyntheticStreamTracker(t, "node-apns", 443, now.Add(-30*time.Second), 2048, 0)
+	mqtt.Info().Metadata.Host = "edge-mqtt.facebook.com"
+	apns443 := addSyntheticStreamTracker(t, "node-apns", 443, now.Add(-30*time.Second), 2048, 0)
+	apns443.Info().Metadata.SniffHost = "push.apple.com"
+
+	if leaf, stalled := detectStalledActiveProxy(now); stalled {
+		t.Fatalf("detectStalledActiveProxy flagged APNs/XMPP/MQTT push streams (%q, true)", leaf)
+	}
+}
+
 func TestQuarantineScoringPrefersCleanOverQuarantinedAndFallsBackToSoleSurvivor(t *testing.T) {
 	now := time.Now()
 	t.Cleanup(func() {

@@ -130,11 +130,12 @@ func isExplicitBool(node *yaml.Node, want bool) bool {
 }
 
 const (
-	maxTemplateBrutalCapBps = 300 * 1000 * 1000 / 8
-	quicInitStreamRecvWin   = 8 * 1024 * 1024
-	quicMaxStreamRecvWin    = 16 * 1024 * 1024
-	quicInitConnRecvWin     = 24 * 1024 * 1024
-	quicMaxConnRecvWin      = 48 * 1024 * 1024
+	maxTemplateBrutalCapBps    = 300 * 1000 * 1000 / 8
+	defaultGrpcPingIntervalSec = 25
+	quicInitStreamRecvWin      = 8 * 1024 * 1024
+	quicMaxStreamRecvWin       = 16 * 1024 * 1024
+	quicInitConnRecvWin        = 24 * 1024 * 1024
+	quicMaxConnRecvWin         = 48 * 1024 * 1024
 )
 
 func ensureIntDefaults(item *yaml.Node, defaults []struct {
@@ -197,6 +198,13 @@ func optimizeProxyNodes(root *yaml.Node) {
 						defaultFP = "chrome"
 					}
 					setMappingValue(item, "client-fingerprint", strNode(defaultFP))
+				}
+			}
+			if proxyType != "ss" && strings.EqualFold(scalarString(item, "network"), "grpc") {
+				if grpcOpts := ensureChildMapping(item, "grpc-opts"); grpcOpts != nil {
+					if ping, ok := scalarInt(grpcOpts, "ping-interval"); !ok || ping <= 0 {
+						setMappingValue(grpcOpts, "ping-interval", intNode(defaultGrpcPingIntervalSec))
+					}
 				}
 			}
 		case "hysteria2":
@@ -395,6 +403,24 @@ var androidFakeIPBypass = []string{
 	"alt6-mtalk.google.com",
 	"alt7-mtalk.google.com",
 	"alt8-mtalk.google.com",
+	"fcm.googleapis.com",
+	"fcmregistrations.googleapis.com",
+	"firebaseinstallations.googleapis.com",
+	"gcm-http.googleapis.com",
+	"+.push.samsungosp.com",
+	"+.spp.samsung.com",
+	"push.apple.com",
+	"+.push.apple.com",
+	"courier-push-apple.com.akadns.net",
+	"+.push-apple.com.akadns.net",
+	"+.ess.apple.com",
+	"time.apple.com",
+	"+.time.apple.com",
+	"edge-mqtt.facebook.com",
+	"+.mqtt-mini.facebook.com",
+	"+.mqtt.facebook.com",
+	"mqtt.c10r.facebook.com",
+	"+.push.zaloapp.com",
 	"*.ntp.org",
 	"time.*.com",
 	"time.android.com",
@@ -692,9 +718,9 @@ func ensureAndroidSniffer(root *yaml.Node) {
 	}
 	if tlsNode := ensureChildMapping(sniffMap, mappingKeyIgnoreCase(sniffMap, "TLS")); tlsNode != nil {
 		if existing := resolveAlias(mappingValue(tlsNode, "ports")); existing == nil || isNull(existing) {
-			ensureSequenceStrings(tlsNode, "ports", "443", "853", "5228", "5229", "5230", "8443")
+			ensureSequenceStrings(tlsNode, "ports", "443", "853", "2197", "5222", "5223", "5228", "5229", "5230", "8443")
 		} else {
-			ensureSequenceStrings(tlsNode, "ports", "853", "5228", "5229", "5230")
+			ensureSequenceStrings(tlsNode, "ports", "853", "2197", "5222", "5223", "5228", "5229", "5230")
 		}
 	}
 	if quicNode := ensureChildMapping(sniffMap, mappingKeyIgnoreCase(sniffMap, "QUIC")); quicNode != nil {

@@ -4,6 +4,7 @@ import (
 	"io"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outbound"
@@ -101,5 +102,128 @@ func TestResetNetworkResetsEveryProvidersNodeOfOneName(t *testing.T) {
 
 	if first.resets != 1 || second.resets != 1 {
 		t.Fatalf("ResetNetwork ran %d and %d times, want 1 each", first.resets, second.resets)
+	}
+}
+
+func addConnectionTrackerForWakeTest(
+	t *testing.T,
+	meta *constant.Metadata,
+	start time.Time,
+) statistic.Tracker {
+	t.Helper()
+	local, remote := net.Pipe()
+	t.Cleanup(func() {
+		_ = local.Close()
+		_ = remote.Close()
+	})
+	direct := outbound.NewDirectWithOption(outbound.DirectOption{Name: "DirectPush"})
+	tracker := statistic.NewTCPTracker(
+		outbound.NewConn(local, direct),
+		statistic.DefaultManager,
+		meta,
+		nil,
+		0,
+		0,
+		false,
+	)
+	tracker.Info().Start = start
+	t.Cleanup(func() {
+		_ = tracker.Close()
+	})
+	return tracker
+}
+
+func TestRefreshAgedPushConnectionsClosesOnlyStalePushSockets(t *testing.T) {
+	now := time.Now()
+	staleStart := now.Add(-2 * time.Minute)
+	freshStart := now.Add(-15 * time.Second)
+	mediaStart := now.Add(-5 * time.Minute)
+
+	staleFCM := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork: constant.TCP,
+		DstPort: 5228,
+		Host:    "mtalk.google.com",
+	}, staleStart)
+	staleAPNs := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork: constant.TCP,
+		DstPort: 5223,
+		Host:    "push.apple.com",
+	}, staleStart)
+	staleMQTT := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork:   constant.TCP,
+		DstPort:   443,
+		SniffHost: "edge-mqtt.facebook.com",
+	}, staleStart)
+	freshFCM := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork: constant.TCP,
+		DstPort: 5228,
+		Host:    "mtalk.google.com",
+	}, freshStart)
+	staleYouTube := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork: constant.TCP,
+		DstPort: 443,
+		Host:    "www.youtube.com",
+	}, mediaStart)
+
+	closed := refreshAgedPushConnections(now, wakeFromSleepMinPushAge)
+	if closed != 3 {
+		t.Fatalf("refreshAgedPushConnections closed %d sockets, want 3", closed)
+	}
+	if statistic.DefaultManager.Get(staleFCM.ID()) != nil ||
+		statistic.DefaultManager.Get(staleAPNs.ID()) != nil ||
+		statistic.DefaultManager.Get(staleMQTT.ID()) != nil {
+		t.Fatal("expected all aged push sockets (FCM, APNs, MQTT) to be closed")
+	}
+	if statistic.DefaultManager.Get(freshFCM.ID()) == nil {
+		t.Fatal("expected fresh push socket (<60s) to remain open")
+	}
+	if statistic.DefaultManager.Get(staleYouTube.ID()) == nil {
+		t.Fatal("expected aged non-push socket (youtube.com:443) to remain open")
+	}
+}
+
+func TestHandleWakeFromSleepRespectsRunningStateAndCooldown(t *testing.T) {
+	prevRunning := isRunning.Load()
+	t.Cleanup(func() {
+		isRunning.Store(prevRunning)
+		smartFailoverMu.Lock()
+		if startupCheckTimer != nil {
+			startupCheckTimer.Stop()
+			startupCheckTimer = nil
+		}
+		smartFailoverMu.Unlock()
+		wakeFromSleepMu.Lock()
+		lastWakeResetAt = time.Time{}
+		wakeFromSleepMu.Unlock()
+	})
+
+	wakeFromSleepMu.Lock()
+	lastWakeResetAt = time.Time{}
+	wakeFromSleepMu.Unlock()
+
+	staleTime := time.Now().Add(-2 * time.Minute)
+	stoppedPush := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork: constant.TCP,
+		DstPort: 5228,
+		Host:    "mtalk.google.com",
+	}, staleTime)
+
+	isRunning.Store(false)
+	if closed := handleWakeFromSleep(); closed != 0 || statistic.DefaultManager.Get(stoppedPush.ID()) == nil {
+		t.Fatalf("handleWakeFromSleep acted while stopped: closed=%d", closed)
+	}
+
+	isRunning.Store(true)
+	if closed := handleWakeFromSleep(); closed != 1 || statistic.DefaultManager.Get(stoppedPush.ID()) != nil {
+		t.Fatalf("first handleWakeFromSleep closed=%d, want 1", closed)
+	}
+
+	secondPush := addConnectionTrackerForWakeTest(t, &constant.Metadata{
+		NetWork: constant.TCP,
+		DstPort: 5223,
+		Host:    "push.apple.com",
+	}, staleTime)
+	if closed := handleWakeFromSleep(); closed != 0 || statistic.DefaultManager.Get(secondPush.ID()) == nil {
+		t.Fatalf("handleWakeFromSleep ignored cooldown: closed=%d", closed)
 	}
 }

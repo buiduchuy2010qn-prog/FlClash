@@ -8,11 +8,11 @@ import (
 )
 
 const (
-	androidTCPKeepAliveIdleSec     = 25
-	androidTCPKeepAliveIntervalSec = 10
+	androidTCPKeepAliveIdleSec     = 20
+	androidTCPKeepAliveIntervalSec = 5
 	androidTCPKeepAliveCount       = 3
 	androidTCPUserTimeoutOption    = 0x12 // Linux TCP_USER_TIMEOUT
-	androidTCPUserTimeoutMs        = 15_000
+	androidTCPUserTimeoutMs        = 12_000
 )
 
 func applyAndroidTCPKeepAlive(network string, conn syscall.RawConn) {

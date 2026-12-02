@@ -66,7 +66,6 @@ const adBlockDomainSuffixes = <String>[
   'quantserve.com',
   'moengage.com',
   'clevertap-prod.com',
-  'onesignal.com',
   'admicro.vn',
   'adtima.vn',
   'eclick.vn',
