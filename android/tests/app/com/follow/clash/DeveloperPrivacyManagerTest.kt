@@ -360,6 +360,16 @@ class DeveloperPrivacyManagerTest {
         assertEquals(
             BootRecoveryAction.NONE,
             DeveloperPrivacyManager.decideBootRecoveryAction(
+                stealthActive = true,
+                usbDebuggingEnabled = false,
+                deadlineMs = 1_000L,
+                nowMs = 2_000L,
+                wifiDebuggingEnabled = true,
+            ),
+        )
+        assertEquals(
+            BootRecoveryAction.NONE,
+            DeveloperPrivacyManager.decideBootRecoveryAction(
                 stealthActive = false,
                 usbDebuggingEnabled = false,
                 deadlineMs = 0L,

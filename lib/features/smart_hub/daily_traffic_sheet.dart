@@ -29,6 +29,20 @@ class DailyTrafficSheet extends ConsumerStatefulWidget {
 class _DailyTrafficSheetState extends ConsumerState<DailyTrafficSheet> {
   int _dayCount = 7;
 
+  Future<void> _confirmClear() async {
+    final l = context.appLocalizations;
+    final confirmed = await dialogs.showMessage(
+      title: l.clearDailyTraffic,
+      message: TextSpan(text: l.clearDailyTrafficConfirm),
+      confirmText: l.clearDailyTraffic,
+      destructive: true,
+    );
+    if (confirmed == true && mounted) {
+      ref.read(dailyTrafficProvider.notifier).clearHistory();
+      dialogs.showBanner(l.dailyTrafficClearedTip);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
@@ -58,12 +72,7 @@ class _DailyTrafficSheetState extends ConsumerState<DailyTrafficSheet> {
         IconButtonData(
           glyph: AppGlyphs.delete,
           tooltip: l.dailyTrafficClearHistory,
-          onPressed: days.isEmpty
-              ? null
-              : () {
-                  ref.read(dailyTrafficProvider.notifier).clearHistory();
-                  dialogs.showBanner(l.dailyTrafficClearedTip);
-                },
+          onPressed: days.isEmpty ? null : () => unawaited(_confirmClear()),
         ),
       ],
       body: ListView(
@@ -111,7 +120,7 @@ class _DailyTrafficSheetState extends ConsumerState<DailyTrafficSheet> {
           generateSection(
             title: l.dailyTrafficChartTitle,
             items: [
-              Padding(
+              GroupedSectionItem(
                 padding: const EdgeInsets.all(16),
                 child: days.every((d) => d.total == 0)
                     ? Text(

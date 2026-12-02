@@ -481,7 +481,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
         ? l.carrierDoctorPortsHttpOnly(httpCount)
         : l.carrierDoctorPortsBlocked;
     final smoothSubtitle = smoothEnabled
-        ? l.carrierDoctorSmoothOn(probe.mtu > 0 ? probe.mtu : 1500)
+        ? l.carrierDoctorSmoothOn(probe.mtu > 0 ? probe.mtu : 1400)
         : l.carrierDoctorSmoothOff;
     final apnSubtitle = probe.hasApnProxyIssue
         ? l.carrierDoctorApnProxyWarn(probe.apnHttpProxy)
@@ -625,16 +625,9 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
               generateSection(
                 atTop: true,
                 items: [
-                  DetailRow(
+                  DetailRow.stacked(
                     title: l.carrierProbeSupportedSimsLabel,
-                    value: Text(
-                      l.carrierProbeSupportedSimsValue,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.footnote
-                          .of(context)
-                          .copyWith(color: colors.onSurfaceVariant),
-                    ),
+                    value: l.carrierProbeSupportedSimsValue,
                   ),
                   if (probe != null)
                     DetailRow(
@@ -745,7 +738,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                       autocorrect: false,
                     ),
                   ),
-                  Padding(
+                  GroupedSectionItem(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: SizedBox(
                       width: double.infinity,
@@ -761,10 +754,14 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                             else
                               const GlyphIcon(AppGlyphs.radar, fill: 1),
                             const SizedBox(width: 8),
-                            Text(
-                              _probingCustomHost
-                                  ? l.carrierCustomHostRunning
-                                  : l.carrierCustomHostRun,
+                            Flexible(
+                              child: Text(
+                                _probingCustomHost
+                                    ? l.carrierCustomHostRunning
+                                    : l.carrierCustomHostRun,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ],
                         ),

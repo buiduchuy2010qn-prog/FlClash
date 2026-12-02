@@ -1,3 +1,4 @@
-- Bổ sung chế độ ghim thông báo bảo vệ Bank liên tục trên thanh trạng thái, luôn báo rõ khi Gỡ lỗi USB đang bật và cho phép chạm 1 phát để tắt hoặc bật lại mọi lúc
-- Tự phát hiện khi bạn mở app Ngân hàng, Ví điện tử hoặc VNeID trong lúc vẫn bật Gỡ lỗi USB (không dùng Trợ năng) để bật ngay thông báo nổi cho bấm tắt Gỡ lỗi hoặc Tắt và mở lại Bank
-- Tự động cấp thêm quyền phát hiện app Ngân hàng cùng lúc với quyền ghi cài đặt qua ADB, Shizuku hoặc Root
+- Mạng 4G/5G và 0đ SNI ổn định hơn: mặc định MTU 1400 an toàn cho gói di động, bổ sung DNS/DoH IPv6 dự phòng kèm bộ nhớ đệm, khôi phục kết nối ngay khi đổi sóng 4G/5G hoặc thức dậy khỏi Doze, cập nhật đúng SNI cho nút XHTTP và giữ thông báo OneSignal thông suốt
+- Mượt mà, tiết kiệm pin và RAM hơn: tối ưu vẽ lại biểu đồ, chuyển danh sách ứng dụng sang cuộn lười, khóa bộ đếm nền khi thu gọn app, đổi hàng đợi kết nối sang O(1) và giảm truy vấn hệ thống thừa ở dịch vụ Hotspot
+- Tương thích Android 11-17, OEM và app Ngân hàng tốt hơn: lên foreground đồng bộ chống ANR khi khởi động dịch vụ, sửa đụng độ thông báo và mã xin quyền, chuyển thao tác ADB/BankGuard sang luồng nền tránh lag và rút gọn APK ARM64
+- Giao diện và Font chữ tiếng Việt chuẩn hơn: ưu tiên đọc font_fallback.xml trên Android mới, thêm fallback chữ Việt và emoji cho font monospace, thu gọn nhãn Tổng quan và chống tràn chữ trên màn hình nhỏ

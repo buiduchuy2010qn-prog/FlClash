@@ -22,11 +22,13 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
+private val sharedGson = Gson()
+
 val Application.sharedState: SharedState
     get() = try {
         val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
         val json = preferences.getString("flutter.sharedState", null)
-        Gson().fromJson(json, SharedState::class.java) ?: SharedState()
+        sharedGson.fromJson(json, SharedState::class.java) ?: SharedState()
     } catch (_: Exception) {
         SharedState()
     }

@@ -35,7 +35,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   bool _busy = false;
   String? _busyFlag;
   bool _bypassingBanks = false;
-  bool _launchingApp = false;
+  String? _launchingPackage;
   bool _showAllBankApps = false;
 
   @override
@@ -379,9 +379,11 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   }
 
   Future<void> _launchBankApp(Package pkg) async {
-    if (!system.isAndroid || app == null || _busy || _launchingApp) return;
+    if (!system.isAndroid || app == null || _busy || _launchingPackage != null) {
+      return;
+    }
     unawaited(HapticFeedback.selectionClick());
-    setState(() => _launchingApp = true);
+    setState(() => _launchingPackage = pkg.packageName);
     try {
       var res = await app!.launchBankAppWithStealth(
         packageName: pkg.packageName,
@@ -423,7 +425,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       }
     } finally {
       if (mounted) {
-        setState(() => _launchingApp = false);
+        setState(() => _launchingPackage = null);
       }
     }
   }
@@ -718,24 +720,6 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                       ? null
                       : () => unawaited(_grantUsageAccess()),
                 ),
-                if (_status.persistentGuardEnabled &&
-                    !_status.hasWriteSecureSettings)
-                  ListItem(
-                    leading: GlyphIcon(AppGlyphs.key, color: colors.primary),
-                    title: Text(l.bankPrivacyGrantAutoTitle),
-                    subtitle: Text(l.bankPrivacyGuardNeedSecureDesc),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: _busy
-                        ? null
-                        : () => unawaited(() async {
-                            if (_status.canAutoGrant) {
-                              await _grantPermission();
-                            } else {
-                              await showTetherHubSheet(context);
-                              if (mounted) await _refresh();
-                            }
-                          }()),
-                  ),
               ],
             ),
             const SizedBox(height: infoSectionSpacing),
@@ -868,7 +852,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                 else ...[
                   for (final pkg in visibleBankApps)
                     ListItem(
-                      leading: _launchingApp
+                      leading: _launchingPackage == pkg.packageName
                           ? const ActivityIndicator(size: 18)
                           : GlyphIcon(
                               AppGlyphs.verified,
@@ -893,7 +877,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                                 MinIconButtonTheme(
                                   child: IconButton(
                                     tooltip: l.bankPrivacyPinShortcutTooltip,
-                                    onPressed: (_busy || _launchingApp)
+                                    onPressed: (_busy || _launchingPackage != null)
                                         ? null
                                         : () =>
                                               unawaited(_pinBankShortcut(pkg)),
@@ -907,7 +891,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                               ],
                             )
                           : const GlyphIcon(AppGlyphs.openExternal),
-                      onTap: (_busy || _launchingApp)
+                      onTap: (_busy || _launchingPackage != null)
                           ? null
                           : () => unawaited(_launchBankApp(pkg)),
                     ),
@@ -1187,67 +1171,82 @@ class _CustomSafeAppsPickerSheetState
 
     return Scaffold(
       title: l.bankPrivacyManageCustomAppsTitle,
-      body: ListView(
-        shrinkWrap: true,
-        padding: context.listInsets.page(
-          top: context.contentTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            atTop: true,
-            items: [
-              FormRow(
-                title: l.search,
-                trailing: FormRowTextField(
-                  controller: _searchController,
-                  hintText: l.bankPrivacyManageCustomAppsSearchHint,
-                  autocorrect: false,
-                  onChanged: (_) => setState(() {}),
-                ),
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.contentTopPadding,
+                bottom: 20 + context.bottomInset,
               ),
-            ],
-          ),
-          const SizedBox(height: infoSectionSpacing),
-          generateSection(
-            items: [
-              if (filtered.isEmpty)
-                ListItem(
-                  leading: GlyphIcon(
-                    AppGlyphs.info,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  title: Text(l.bankPrivacyManageCustomAppsEmpty),
-                )
-              else
-                for (final pkg in filtered)
-                  ListItem.toggle(
-                    leading: _updatingPkg == pkg.packageName
-                        ? const ActivityIndicator(size: 18)
-                        : GlyphIcon(
-                            AppGlyphs.appsList,
-                            color: _selected.contains(pkg.packageName)
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: generateSection(
+                      atTop: true,
+                      items: [
+                        FormRow(
+                          title: l.search,
+                          trailing: FormRowTextField(
+                            controller: _searchController,
+                            hintText: l.bankPrivacyManageCustomAppsSearchHint,
+                            autocorrect: false,
+                            onChanged: (_) => setState(() {}),
                           ),
-                    title: Text(
-                      pkg.label.isNotEmpty ? pkg.label : pkg.packageName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
-                    subtitle: Text(
-                      pkg.packageName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    value: _selected.contains(pkg.packageName),
-                    onChanged: _updatingPkg != null
-                        ? null
-                        : (next) => unawaited(_togglePackage(pkg, next)),
                   ),
-            ],
-          ),
-        ],
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: infoSectionSpacing),
+                  ),
+                  if (filtered.isEmpty)
+                    SliverToBoxAdapter(
+                      child: generateSection(
+                        items: [
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.info,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            title: Text(l.bankPrivacyManageCustomAppsEmpty),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    generateSliverSection<Package>(
+                      items: filtered,
+                      itemBuilder: (pkg) => ListItem.toggle(
+                        leading: _updatingPkg == pkg.packageName
+                            ? const ActivityIndicator(size: 18)
+                            : GlyphIcon(
+                                AppGlyphs.appsList,
+                                color: _selected.contains(pkg.packageName)
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                              ),
+                        title: Text(
+                          pkg.label.isNotEmpty ? pkg.label : pkg.packageName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          pkg.packageName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        value: _selected.contains(pkg.packageName),
+                        onChanged: _updatingPkg != null
+                            ? null
+                            : (next) => unawaited(_togglePackage(pkg, next)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

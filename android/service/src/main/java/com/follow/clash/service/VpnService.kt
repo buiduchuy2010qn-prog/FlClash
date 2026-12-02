@@ -117,12 +117,16 @@ class VpnService : SystemVpnService(), ManagedService {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ManagedService.ACTION_INTERNAL_START) {
+            ensureForegroundPlaceholder()
             return START_STICKY
         }
         // Android starts always-on VPN through this callback instead of FlClash's bound-service
-        // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
+        // path. Promote immediately so Android 12+ never raises ForegroundServiceDidNotStartInTimeException.
+        if (synchronized(tunLock) { !tunRunning }) {
+            ensureForegroundPlaceholder()
+        }
         notifyVpnStartRequested()
-        return super.onStartCommand(intent, flags, startId)
+        return START_STICKY
     }
 
     override fun onRevoke() {
@@ -131,13 +135,6 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (synchronized(tunLock) { tunRunning }) {
-            runCatching {
-                val keepAlive = Intent(applicationContext, VpnService::class.java)
-                    .setAction(ManagedService.ACTION_INTERNAL_START)
-                ContextCompat.startForegroundService(applicationContext, keepAlive)
-            }
-        }
         super.onTaskRemoved(rootIntent)
     }
 
@@ -149,9 +146,6 @@ class VpnService : SystemVpnService(), ManagedService {
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
             setBlocking(false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                setMetered(false)
-            }
             if (options.allowBypass && options.ipv6 && !NetworkObserver.isActiveNetworkUnvalidatedCellular()) {
                 allowBypass()
             }
@@ -191,7 +185,7 @@ class VpnService : SystemVpnService(), ManagedService {
                 ) { "Core rejected the tun file descriptor" }
                 NetworkObserver.setUnderlyingNetworkListener { network ->
                     runCatching {
-                        setUnderlyingNetworks(network?.let { arrayOf(it) })
+                        setUnderlyingNetworks(network?.let { arrayOf(it) } ?: emptyArray())
                     }
                 }
             } catch (error: Exception) {

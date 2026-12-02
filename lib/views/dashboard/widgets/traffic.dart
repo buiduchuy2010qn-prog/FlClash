@@ -133,9 +133,7 @@ class SpeedCard extends ConsumerWidget {
             right: -_chartBleed,
             bottom: -_chartBleed,
             height: compact ? 62 : 88,
-            child: RepaintBoundary(
-              child: _SpeedChart(direction: direction, traffics: traffics),
-            ),
+            child: _SpeedChart(direction: direction, traffics: traffics),
           ),
           Padding(
             padding: padding,
@@ -280,9 +278,7 @@ class _SpeedTile extends StatelessWidget {
                 right: -_bleed,
                 top: chartTop,
                 bottom: -_bleed,
-                child: RepaintBoundary(
-                  child: _SpeedChart(direction: direction, traffics: traffics),
-                ),
+                child: _SpeedChart(direction: direction, traffics: traffics),
               ),
               Padding(
                 padding: _padding,

@@ -21,6 +21,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.annotation.Keep
 import java.io.File
@@ -104,6 +105,15 @@ class TetherUserService() : ITetherService.Stub() {
     private val knownClientMetaByMac = ConcurrentHashMap<String, Pair<String, String>>()
     @Volatile
     private var blockedClientMacs: Set<String> = emptySet()
+    private val iwStatsLock = Any()
+    @Volatile
+    private var iwStatsCacheAtMs: Long = 0L
+    @Volatile
+    private var iwStatsCache: Map<String, Pair<Long, Long>> = emptyMap()
+    @Volatile
+    private var dumpsysClientsCacheAtMs: Long = 0L
+    @Volatile
+    private var dumpsysClientsCache: List<Triple<String, String, String>> = emptyList()
     private var lastErrorMessage: String = ""
 
     constructor(context: Context) : this() {
@@ -404,12 +414,31 @@ class TetherUserService() : ITetherService.Stub() {
             ip6NeighOutput = ip6Neigh,
             includeWlan0 = includeWlan0,
         )
-        val tetheringDump = readCommandOutput(
-            listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep -i 'client:' | head -n 40"),
-        )
-        val dumpClients = parseDumpsysTetheringClients(tetheringDump)
+        val tetheringDumpClients = if (cbList.isNotEmpty() || apList.isNotEmpty() || semList.isNotEmpty()) {
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val cachedAt = dumpsysClientsCacheAtMs
+            if (cachedAt > 0L && nowElapsed - cachedAt < DUMPSYS_CLIENTS_CACHE_MS) {
+                dumpsysClientsCache
+            } else {
+                val rawDump = readCommandOutput(
+                    listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep -i 'client:' | head -n 40"),
+                )
+                parseDumpsysTetheringClients(rawDump).also {
+                    dumpsysClientsCache = it
+                    dumpsysClientsCacheAtMs = nowElapsed
+                }
+            }
+        } else {
+            val rawDump = readCommandOutput(
+                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep -i 'client:' | head -n 40"),
+            )
+            parseDumpsysTetheringClients(rawDump).also {
+                dumpsysClientsCache = it
+                dumpsysClientsCacheAtMs = SystemClock.elapsedRealtime()
+            }
+        }
         val merged = mergeConnectedClients(
-            cbList + neighborList + dumpClients,
+            cbList + neighborList + tetheringDumpClients,
             apList + semList + iwList + ipv6NeighborList,
         )
         val enriched = enrichClientsWithMetaCache(merged, knownClientMetaByMac)
@@ -443,16 +472,32 @@ class TetherUserService() : ITetherService.Stub() {
         }.getOrDefault(emptyList())
     }
 
-    private fun readIwStationClients(): List<Triple<String, String, String>> {
-        val out = mutableListOf<Triple<String, String, String>>()
-        for (apIface in resolveDownstreamWifiApIfaces()) {
-            val dump = readCommandOutput(listOf("sh", "-c", "iw dev '$apIface' station dump 2>/dev/null"))
-            for (mac in parseIwStationDump(dump).keys) {
-                out.add(Triple("", mac, ""))
+    private fun readIwStationStatsCached(): Map<String, Pair<Long, Long>> {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        synchronized(iwStatsLock) {
+            if (iwStatsCacheAtMs > 0L && nowElapsed - iwStatsCacheAtMs < IW_STATS_CACHE_MS) {
+                return iwStatsCache
             }
+            val mergedPerMac = linkedMapOf<String, Pair<Long, Long>>()
+            for (apIface in resolveDownstreamWifiApIfaces()) {
+                val dump = readCommandOutput(listOf("sh", "-c", "iw dev '$apIface' station dump 2>/dev/null"))
+                for ((mac, stats) in parseIwStationDump(dump)) {
+                    val prev = mergedPerMac[mac]
+                    mergedPerMac[mac] = if (prev == null) {
+                        stats
+                    } else {
+                        (prev.first + stats.first) to (prev.second + stats.second)
+                    }
+                }
+            }
+            iwStatsCache = mergedPerMac
+            iwStatsCacheAtMs = nowElapsed
+            return mergedPerMac
         }
-        return out
     }
+
+    private fun readIwStationClients(): List<Triple<String, String, String>> =
+        readIwStationStatsCached().keys.map { mac -> Triple("", mac, "") }
 
     private fun isWlan0HostingSoftAp(context: Context?): Boolean {
         val apActive = context != null && isWifiManagerApActive(context)
@@ -479,18 +524,7 @@ class TetherUserService() : ITetherService.Stub() {
         } else {
             0L to 0L
         }
-        val mergedPerMac = linkedMapOf<String, Pair<Long, Long>>()
-        for (apIface in resolveDownstreamWifiApIfaces()) {
-            val dump = readCommandOutput(listOf("sh", "-c", "iw dev '$apIface' station dump 2>/dev/null"))
-            for ((mac, stats) in parseIwStationDump(dump)) {
-                val prev = mergedPerMac[mac]
-                mergedPerMac[mac] = if (prev == null) {
-                    stats
-                } else {
-                    (prev.first + stats.first) to (prev.second + stats.second)
-                }
-            }
-        }
+        val mergedPerMac = readIwStationStatsCached()
         val sb = StringBuilder()
         sb.append("{\"tunUpBytes\":").append(tunUp)
         sb.append(",\"tunDownBytes\":").append(tunDown)
@@ -787,6 +821,7 @@ class TetherUserService() : ITetherService.Stub() {
             commands.add("cmd appops set $pkg WAKE_LOCK allow >/dev/null 2>&1")
             commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
             commands.add("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1")
+            commands.add("cmd appops set $pkg GET_USAGE_STATS allow >/dev/null 2>&1")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 commands.add("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1")
             }
@@ -2004,6 +2039,8 @@ class TetherUserService() : ITetherService.Stub() {
         const val TETHERING_ETHERNET = 5
         private const val IPTABLES_BLOCK_CHAIN = "FLCLASH_CLIENT_BLOCK"
         private const val PARENT_DEATH_GRACE_MS = 30_000L
+        private const val IW_STATS_CACHE_MS = 1_500L
+        private const val DUMPSYS_CLIENTS_CACHE_MS = 10_000L
         private const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
         private val SAFE_PACKAGE_REGEX = Regex("^[a-zA-Z0-9._]+$")
 

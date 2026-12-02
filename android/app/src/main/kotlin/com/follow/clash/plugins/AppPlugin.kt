@@ -155,6 +155,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             if (intent == null) {
                 return
             }
+            val expectedSession = activeInstallSessionId
+            val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+            if (expectedSession < 0 || sessionId != expectedSession) {
+                GlobalState.log("Ignoring unexpected install status broadcast for session=$sessionId (expected=$expectedSession)")
+                return
+            }
             val status = intent.getIntExtra(
                 PackageInstaller.EXTRA_STATUS,
                 PackageInstaller.STATUS_FAILURE,
@@ -163,6 +169,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 confirmInstall(intent)
                 return
             }
+            activeInstallSessionId = -1
             if (status != PackageInstaller.STATUS_SUCCESS) {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 GlobalState.log("Package install ended with $status: $message")
@@ -180,6 +187,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     private var skipNotificationPermissionRequest = false
+
+    @Volatile
+    private var activeInstallSessionId: Int = -1
 
     @Suppress("DEPRECATION")
     private val isTelevision by lazy {
@@ -259,8 +269,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                         null,
                     )
                 } else {
-                    initShortcuts(labels)
-                    result.success(true)
+                    reply(result) {
+                        initShortcuts(labels)
+                        true
+                    }
                 }
             }
 
@@ -388,7 +400,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
-            "syncAutoVpnSettings" -> {
+            "syncAutoVpnSettings" -> reply(result) {
                 @Suppress("UNCHECKED_CAST")
                 val trustedList = call.argument<List<Any?>>("trustedSsids")
                     ?.mapNotNull { it?.toString() }
@@ -401,7 +413,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     onUntrustedWifi = call.argument<Boolean>("onUntrustedWifi"),
                     trustedSsids = trustedList,
                 )
-                result.success(true)
+                true
             }
 
             "notifyManualVpnAction" -> {
@@ -438,7 +450,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 )
             }
 
-            "updateHomeWidget" -> {
+            "updateHomeWidget" -> reply(result) {
                 VpnWidgetController.updateSnapshot(
                     GlobalState.application,
                     VpnWidgetSnapshot(
@@ -454,7 +466,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                         expiryAlertsEnabled = call.argument<Boolean>("expiryAlertsEnabled") != false,
                     ),
                 )
-                result.success(true)
+                true
             }
 
             "pinHomeWidget" -> {
@@ -687,8 +699,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(OemCompatHelper.openOemBackgroundSettings(GlobalState.application))
             }
 
-            "getOemCompatStatus" -> {
-                result.success(OemCompatHelper.getDeviceCompatStatus(GlobalState.application))
+            "getOemCompatStatus" -> reply(result) {
+                OemCompatHelper.getDeviceCompatStatus(GlobalState.application)
             }
 
             "getDeveloperPrivacyStatus" -> reply(result) {
@@ -736,13 +748,11 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             "launchBankAppWithStealth" -> reply(result) {
                 val packageName = call.argument<String>("packageName").orEmpty()
                 val label = call.argument<String>("label").orEmpty()
-                withContext(Dispatchers.Main.immediate) {
-                    DeveloperPrivacyManager.launchBankAppWithStealth(
-                        GlobalState.application,
-                        packageName,
-                        label,
-                    )
-                }
+                DeveloperPrivacyManager.launchBankAppWithStealth(
+                    GlobalState.application,
+                    packageName,
+                    label,
+                )
             }
 
             "pinSafeBankShortcut" -> reply(result) {
@@ -1075,6 +1085,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             PackageInstaller.SessionParams.MODE_FULL_INSTALL,
         ).apply { setAppPackageName(application.packageName) }
         val sessionId = installer.createSession(params)
+        activeInstallSessionId = sessionId
         try {
             installer.openSession(sessionId).use { session ->
                 apk.inputStream().use { input ->
@@ -1086,6 +1097,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 session.commit(installStatusIntent(sessionId).intentSender)
             }
         } catch (error: Exception) {
+            activeInstallSessionId = -1
             runCatching { installer.abandonSession(sessionId) }
             throw error
         }
@@ -1114,7 +1126,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             Intent.EXTRA_INTENT,
             Intent::class.java,
         )
-        if (confirmation == null) {
+        val pm = GlobalState.application.packageManager
+        val resolvedPkg = confirmation?.let {
+            pm.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }
+        val validTarget = confirmation != null &&
+            resolvedPkg != null &&
+            resolvedPkg != GlobalState.application.packageName
+        if (!validTarget) {
+            activeInstallSessionId = -1
             installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
             return@onMainThread
         }
@@ -1138,10 +1158,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private fun reply(result: Result, block: suspend () -> Any?) {
         scope.launch(Dispatchers.IO) {
             try {
-                result.success(block())
+                val value = block()
+                withContext(Dispatchers.Main.immediate) {
+                    result.success(value)
+                }
             } catch (error: Exception) {
                 GlobalState.log("Platform call failed: $error")
-                result.error("PLATFORM_ERROR", error.toString(), null)
+                withContext(Dispatchers.Main.immediate) {
+                    result.error("PLATFORM_ERROR", error.toString(), null)
+                }
             }
         }
     }
@@ -1407,7 +1432,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         flutterPluginBinding.applicationContext.registerReceiverCompat(
             installStatusReceiver,
             IntentFilter(INSTALL_STATUS_ACTION),
-            exported = true,
+            exported = false,
         )
         flutterPluginBinding.applicationContext.registerReceiverCompat(
             switchFastestReceiver,
@@ -1440,6 +1465,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         invokeRequestLocalNetworkCallback(false)
         invokeRequestInstalledAppsCallback(false)
         pendingInstallApk = null
+        activeInstallSessionId = -1
         installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
     }
 

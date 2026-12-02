@@ -74,10 +74,17 @@ object OemCompatHelper {
         return "standard"
     }
 
-    fun detectOem(): String {
+    private val systemPropertiesGetMethod by lazy {
+        runCatching {
+            Class.forName("android.os.SystemProperties")
+                .getMethod("get", String::class.java, String::class.java)
+        }.getOrNull()
+    }
+
+    private val cachedOem: String by lazy {
         val transsionVer = readSystemProperty("ro.os_product.version")
             .ifBlank { readSystemProperty("ro.tranos.version") }
-        return classifyOem(
+        classifyOem(
             manufacturer = Build.MANUFACTURER,
             brand = Build.BRAND,
             miuiVer = readSystemProperty("ro.miui.ui.version.name"),
@@ -88,6 +95,8 @@ object OemCompatHelper {
             transsionVer = transsionVer,
         )
     }
+
+    fun detectOem(): String = cachedOem
 
     fun isBatteryUnrestricted(context: Context): Boolean {
         val app = context.applicationContext
@@ -307,9 +316,7 @@ object OemCompatHelper {
     @SuppressLint("PrivateApi")
     private fun readSystemProperty(key: String): String {
         return runCatching {
-            val sp = Class.forName("android.os.SystemProperties")
-            sp.getMethod("get", String::class.java, String::class.java)
-                .invoke(null, key, "") as? String ?: ""
+            systemPropertiesGetMethod?.invoke(null, key, "") as? String ?: ""
         }.getOrDefault("")
     }
 }

@@ -358,41 +358,69 @@ class _DelayTextState extends ConsumerState<_DelayText> {
           child: FadeBox(
             alignment: widget.alignment,
             child: phase != null || delay == null
-                ? SizedBox(
-                    height: slot,
-                    width: slot,
-                    child: _withFocusRing(context, switch (phase) {
-                      DelayTestPhase.running => ActivityIndicator(size: slot),
-                      DelayTestPhase.queued => GlyphIcon(
-                        AppGlyphs.clock,
-                        size: slot,
-                        color: context.colorScheme.onSurfaceVariant.opacity38,
+                ? GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: phase == null ? _handleTestCurrentDelay : null,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: 40,
+                        minHeight: slot,
                       ),
-                      null => HoverTooltip(
-                        message: context.appLocalizations.delayTest,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _handleTestCurrentDelay,
-                          child: GlyphIcon(AppGlyphs.bolt, size: slot),
+                      child: Align(
+                        alignment: widget.alignment,
+                        widthFactor: 1,
+                        child: _withFocusRing(
+                          context,
+                          switch (phase) {
+                            DelayTestPhase.running => ActivityIndicator(
+                              size: slot,
+                            ),
+                            DelayTestPhase.queued => GlyphIcon(
+                              AppGlyphs.clock,
+                              size: slot,
+                              color: context
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .opacity38,
+                            ),
+                            null => HoverTooltip(
+                              message: context.appLocalizations.delayTest,
+                              child: GlyphIcon(AppGlyphs.bolt, size: slot),
+                            ),
+                          },
                         ),
                       ),
-                    }),
+                    ),
                   )
                 : GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: _handleTestCurrentDelay,
-                    child: _withFocusRing(
-                      context,
-                      Text(
-                        delay > 0
-                            ? '$delay ms'
-                            : delayFailureText(delay, context.appLocalizations),
-                        maxLines: 1,
-                        style: AppTextStyle.caption2
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              overflow: TextOverflow.ellipsis,
-                              color: context.colorScheme.delayColor(delay),
-                            ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: 40,
+                        minHeight: slot,
+                      ),
+                      child: Align(
+                        alignment: widget.alignment,
+                        widthFactor: 1,
+                        child: _withFocusRing(
+                          context,
+                          Text(
+                            delay > 0
+                                ? '$delay ms'
+                                : delayFailureText(
+                                    delay,
+                                    context.appLocalizations,
+                                  ),
+                            maxLines: 1,
+                            style: AppTextStyle.caption2
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  overflow: TextOverflow.ellipsis,
+                                  color: context.colorScheme.delayColor(delay),
+                                ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

@@ -51,7 +51,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   bool _showManualPair = false;
   String? _pairFeedback;
   DateTime _statusSyncedAt = DateTime.now();
-  int _liveExtraSeconds = 0;
+  final ValueNotifier<int> _liveExtraSecondsNotifier = ValueNotifier<int>(0);
   final Map<String, int> _liveClientFloorSec = {};
   Timer? _clientPollTimer;
   Timer? _liveClockTimer;
@@ -62,24 +62,38 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     if (system.isAndroid) {
       unawaited(_refreshStatus());
       _clientPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-        if (mounted && !_toggling && !_refreshing) {
+        if (mounted &&
+            !_toggling &&
+            !_refreshing &&
+            ref.read(appVisibleProvider) &&
+            (ModalRoute.of(context)?.isCurrent ?? true)) {
           unawaited(_refreshStatus());
         }
       });
       _liveClockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || !_status.active || _toggling) return;
+        if (!mounted ||
+            !_status.active ||
+            _toggling ||
+            !ref.read(appVisibleProvider) ||
+            ModalRoute.of(context)?.isCurrent == false) {
+          return;
+        }
         final elapsed = DateTime.now()
             .difference(_statusSyncedAt)
             .inSeconds
             .clamp(0, 60);
-        if (elapsed != _liveExtraSeconds) {
-          setState(() => _liveExtraSeconds = elapsed);
+        if (elapsed != _liveExtraSecondsNotifier.value) {
+          _liveExtraSecondsNotifier.value = elapsed;
         }
       });
     } else if (system.isWindows) {
       unawaited(_refreshWindowsHotspot());
       _clientPollTimer = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (mounted && _winHotspot.active && !_winToggling) {
+        if (mounted &&
+            _winHotspot.active &&
+            !_winToggling &&
+            ref.read(appVisibleProvider) &&
+            (ModalRoute.of(context)?.isCurrent ?? true)) {
           unawaited(_refreshWindowsHotspot());
         }
       });
@@ -92,6 +106,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   void dispose() {
     _clientPollTimer?.cancel();
     _liveClockTimer?.cancel();
+    _liveExtraSecondsNotifier.dispose();
     _adbHostController.dispose();
     _adbPortController.dispose();
     _adbCodeController.dispose();
@@ -102,10 +117,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     return client.mac.isNotEmpty ? client.mac.toLowerCase() : client.ip;
   }
 
-  int _liveClientExtraSeconds(TetherConnectedClient client) {
+  int _liveClientExtraSeconds(
+    TetherConnectedClient client, [
+    int? extraSeconds,
+  ]) {
+    final delta = extraSeconds ?? _liveExtraSecondsNotifier.value;
     final key = _clientLiveKey(client);
-    final raw = client.onlineSeconds + _liveExtraSeconds;
-    if (key.isEmpty) return _liveExtraSeconds;
+    final raw = client.onlineSeconds + delta;
+    if (key.isEmpty) return delta;
     final prev = _liveClientFloorSec[key] ?? 0;
     final eff = raw >= prev ? raw : prev;
     _liveClientFloorSec[key] = eff;
@@ -127,7 +146,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     _status = next;
     _loading = false;
     _statusSyncedAt = DateTime.now();
-    _liveExtraSeconds = 0;
+    _liveExtraSecondsNotifier.value = 0;
     if (!next.active) {
       _liveClientFloorSec.clear();
     } else {
@@ -472,21 +491,11 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
             _status.serverNowMs >= _status.sessionStartedAtMs)
         ? (_status.serverNowMs - _status.sessionStartedAtMs) ~/ 1000
         : 0;
-    final liveSessionSeconds = _status.active
-        ? baseSessionSeconds + _liveExtraSeconds
-        : 0;
     final backendLabel = switch (_status.privilegeMode) {
       'root' => l.tetherBackendRoot,
       'shizuku' => l.tetherBackendShizuku,
       _ => l.tetherBackendAdb,
     };
-    final activeHotspotSubtitle = _toggling && _pendingActive != null
-        ? (_pendingActive! ? l.tetherHotspotStarting : l.tetherHotspotStopping)
-        : _status.active
-        ? (_status.sessionStartedAtMs > 0
-              ? '${l.shizukuStateActive} · ${formatHotspotSessionClock(liveSessionSeconds)} · $backendLabel'
-              : '${l.shizukuStateActive} · $backendLabel')
-        : l.tetherHotspotToggleDesc;
 
     return Scaffold(
       title: l.tetherHubTitle,
@@ -624,35 +633,39 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                                 : null,
                           ),
                     title: Text(l.tetherHotspotToggle),
-                    subtitle: Text(activeHotspotSubtitle),
+                    subtitle: (_toggling && _pendingActive != null)
+                        ? Text(
+                            _pendingActive!
+                                ? l.tetherHotspotStarting
+                                : l.tetherHotspotStopping,
+                          )
+                        : !_status.active
+                        ? Text(l.tetherHotspotToggleDesc)
+                        : _status.sessionStartedAtMs <= 0
+                        ? Text('${l.shizukuStateActive} · $backendLabel')
+                        : ValueListenableBuilder<int>(
+                            valueListenable: _liveExtraSecondsNotifier,
+                            builder: (_, extraSeconds, _) => Text(
+                              '${l.shizukuStateActive} · ${formatHotspotSessionClock(baseSessionSeconds + extraSeconds)} · $backendLabel',
+                            ),
+                          ),
                     value: effectiveHotspotActive,
                     onChanged: _toggling
                         ? null
                         : (value) => unawaited(_toggleHotspot(value)),
                   ),
                   if (_status.active && !_toggling)
-                    DetailRow(
+                    DetailRow.stacked(
                       title: l.tetherUpstreamRouteLabel,
-                      value: Text(
-                        switch (_status.upstreamStatus) {
-                          'vpn_locked' => l.tetherUpstreamVpnLocked(
-                            _status.upstreamIface.isNotEmpty
-                                ? _status.upstreamIface
-                                : 'VPN',
-                          ),
-                          'healing' || 'leaked' => l.tetherUpstreamHealing,
-                          _ => l.tetherUpstreamVerifying,
-                        },
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              color: switch (_status.upstreamStatus) {
-                                'vpn_locked' => colors.success,
-                                'healing' || 'leaked' => colors.warning,
-                                _ => colors.primary,
-                              },
-                            ),
-                      ),
+                      value: switch (_status.upstreamStatus) {
+                        'vpn_locked' => l.tetherUpstreamVpnLocked(
+                          _status.upstreamIface.isNotEmpty
+                              ? _status.upstreamIface
+                              : 'VPN',
+                        ),
+                        'healing' || 'leaked' => l.tetherUpstreamHealing,
+                        _ => l.tetherUpstreamVerifying,
+                      },
                     ),
                   if (!_toggling &&
                       !_status.active &&
@@ -790,11 +803,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
-                            '${buildHotspotClientSummaryLine(client, l, live: true, extraSeconds: _liveClientExtraSeconds(client))}'
-                            '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          subtitle: ValueListenableBuilder<int>(
+                            valueListenable: _liveExtraSecondsNotifier,
+                            builder: (_, extraSeconds, _) => Text(
+                              '${buildHotspotClientSummaryLine(client, l, live: true, extraSeconds: _liveClientExtraSeconds(client, extraSeconds))}'
+                              '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           trailing: const GlyphIcon(AppGlyphs.chevronForward),
                           onTap: () => unawaited(
@@ -893,20 +909,28 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
-                            _isClientOnlineNow(device)
-                                ? buildHotspotClientSummaryLine(
-                                    device,
-                                    l,
-                                    live: true,
-                                    extraSeconds: _liveClientExtraSeconds(
+                          subtitle: _isClientOnlineNow(device)
+                              ? ValueListenableBuilder<int>(
+                                  valueListenable: _liveExtraSecondsNotifier,
+                                  builder: (_, extraSeconds, _) => Text(
+                                    buildHotspotClientSummaryLine(
                                       device,
+                                      l,
+                                      live: true,
+                                      extraSeconds: _liveClientExtraSeconds(
+                                        device,
+                                        extraSeconds,
+                                      ),
                                     ),
-                                  )
-                                : buildHotspotClientSummaryLine(device, l),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )
+                              : Text(
+                                  buildHotspotClientSummaryLine(device, l),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                           trailing: const GlyphIcon(AppGlyphs.chevronForward),
                           onTap: () => unawaited(
                             showHotspotClientLimitSheet(
@@ -1062,14 +1086,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         ),
                       ),
                       if (_pairFeedback != null)
-                        Padding(
+                        GroupedSectionItem(
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                           child: Text(
                             _pairFeedback!,
                             style: AppTextStyle.caption1.of(context),
                           ),
                         ),
-                      Padding(
+                      GroupedSectionItem(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                         child: SizedBox(
                           width: double.infinity,
@@ -1088,7 +1112,13 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                                     fill: 1,
                                   ),
                                 const SizedBox(width: 8),
-                                Text(l.adbPairSubmit),
+                                Flexible(
+                                  child: Text(
+                                    l.adbPairSubmit,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1368,7 +1398,7 @@ class _PacQrSheet extends StatelessWidget {
         children: [
           generateSection(
             items: [
-              Padding(
+              GroupedSectionItem(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
                 child: Column(
                   children: [

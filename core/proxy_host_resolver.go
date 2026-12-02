@@ -113,6 +113,38 @@ func usableProxyIPv4s(host string, ips []netip.Addr) []netip.Addr {
 	return out
 }
 
+func isUsablePublicIPv6(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if ip.Is4() || !ip.Is6() || !ip.IsGlobalUnicast() {
+		return false
+	}
+	if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+		return false
+	}
+	return true
+}
+
+func usableProxyIPv6s(host string, ips []netip.Addr) []netip.Addr {
+	publicDomain := isPublicDomainHost(host)
+	seen := make(map[netip.Addr]struct{}, len(ips))
+	out := make([]netip.Addr, 0, len(ips))
+	for _, raw := range ips {
+		ip := raw.Unmap()
+		if ip.Is4() || !ip.Is6() {
+			continue
+		}
+		if publicDomain && !isUsablePublicIPv6(ip) {
+			continue
+		}
+		if _, exists := seen[ip]; exists {
+			continue
+		}
+		seen[ip] = struct{}{}
+		out = append(out, ip)
+	}
+	return out
+}
+
 func filterPublicLookupIPs(host string, ips []netip.Addr) []netip.Addr {
 	if !isPublicDomainHost(host) {
 		out := make([]netip.Addr, len(ips))
@@ -122,19 +154,7 @@ func filterPublicLookupIPs(host string, ips []netip.Addr) []netip.Addr {
 		return out
 	}
 	v4 := usableProxyIPv4s(host, ips)
-	var v6 []netip.Addr
-	seen := make(map[netip.Addr]struct{}, len(ips))
-	for _, raw := range ips {
-		ip := raw.Unmap()
-		if ip.Is4() || !ip.Is6() || !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
-			continue
-		}
-		if _, exists := seen[ip]; exists {
-			continue
-		}
-		seen[ip] = struct{}{}
-		v6 = append(v6, ip)
-	}
+	v6 := usableProxyIPv6s(host, ips)
 	return append(v4, v6...)
 }
 
@@ -143,9 +163,11 @@ type resilientProxyHostResolver struct {
 	cachePath   string
 	mu          sync.RWMutex
 	cache       map[string][]netip.Addr
+	cacheV6     map[string][]netip.Addr
 	lastRefresh map[string]time.Time
 	persistWait *time.Timer
 	dohQuery    func(ctx context.Context, host string) ([]netip.Addr, error)
+	dohQueryV6  func(ctx context.Context, host string) ([]netip.Addr, error)
 }
 
 func newResilientProxyHostResolver(base resolver.Resolver, cachePath string) *resilientProxyHostResolver {
@@ -153,8 +175,10 @@ func newResilientProxyHostResolver(base resolver.Resolver, cachePath string) *re
 		base:        unwrapProxyHostResolver(base),
 		cachePath:   cachePath,
 		cache:       map[string][]netip.Addr{},
+		cacheV6:     map[string][]netip.Addr{},
 		lastRefresh: map[string]time.Time{},
 		dohQuery:    defaultDoHQueryIPv4,
+		dohQueryV6:  defaultDoHQueryIPv6,
 	}
 	r.loadCacheFromDisk()
 	return r
@@ -212,10 +236,57 @@ func (r *resilientProxyHostResolver) ResolveECH(ctx context.Context, host string
 }
 
 func (r *resilientProxyHostResolver) LookupIPv6(ctx context.Context, host string) ([]netip.Addr, error) {
-	if upstream := r.upstream(); upstream != nil {
-		return upstream.LookupIPv6(ctx, host)
+	if ip, err := netip.ParseAddr(strings.TrimSpace(host)); err == nil {
+		ip = ip.Unmap()
+		if !ip.Is4() && ip.Is6() {
+			return []netip.Addr{ip}, nil
+		}
+		return []netip.Addr{}, resolver.ErrIPVersion
 	}
-	return nil, resolver.ErrIPNotFound
+
+	key := normalizeHostKey(host)
+	upstream := r.upstream()
+	var upstreamErr error
+	if upstream != nil {
+		lookupCtx, cancel := context.WithTimeout(ctx, proxyHostLookupTimeout)
+		ips, err := upstream.LookupIPv6(lookupCtx, host)
+		cancel()
+		if err == nil {
+			if usable := usableProxyIPv6s(host, ips); len(usable) > 0 {
+				r.storeCachedV6(key, usable)
+				return usable, nil
+			}
+			upstreamErr = fmt.Errorf("%w: filtered non-public IPv6 for %s", resolver.ErrIPNotFound, host)
+		} else {
+			upstreamErr = err
+		}
+	}
+
+	if cached := r.getCachedV6(key); len(cached) > 0 {
+		if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
+			r.triggerAsyncRefresh(key)
+		}
+		return cached, nil
+	}
+
+	if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) && r.dohQueryV6 != nil {
+		dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+		ips, err := r.dohQueryV6(dohCtx, key)
+		cancel()
+		if err == nil {
+			if usable := usableProxyIPv6s(key, ips); len(usable) > 0 {
+				r.storeCachedV6(key, usable)
+				return usable, nil
+			}
+		} else if upstreamErr == nil {
+			upstreamErr = err
+		}
+	}
+
+	if upstreamErr != nil {
+		return nil, upstreamErr
+	}
+	return nil, fmt.Errorf("%w: %s", resolver.ErrIPNotFound, host)
 }
 
 func (r *resilientProxyHostResolver) LookupIPv4(ctx context.Context, host string) ([]netip.Addr, error) {
@@ -288,21 +359,38 @@ func (r *resilientProxyHostResolver) LookupIP(ctx context.Context, host string) 
 			if v4 := usableProxyIPv4s(host, ips); len(v4) > 0 {
 				r.storeCached(key, v4)
 			}
+			if v6 := usableProxyIPv6s(host, ips); len(v6) > 0 {
+				r.storeCachedV6(key, v6)
+			}
 			if filtered := filterPublicLookupIPs(host, ips); len(filtered) > 0 {
 				return filtered, nil
 			}
 		}
 	}
-	return r.LookupIPv4(ctx, host)
+	if v4, err := r.LookupIPv4(ctx, host); err == nil && len(v4) > 0 {
+		return v4, nil
+	}
+	return r.LookupIPv6(ctx, host)
 }
 
 func (r *resilientProxyHostResolver) getCached(key string) []netip.Addr {
+	return getCachedAddrs(r, key, false)
+}
+
+func (r *resilientProxyHostResolver) getCachedV6(key string) []netip.Addr {
+	return getCachedAddrs(r, key, true)
+}
+
+func getCachedAddrs(r *resilientProxyHostResolver, key string, ipv6 bool) []netip.Addr {
 	if key == "" {
 		return nil
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	stored := r.cache[key]
+	if ipv6 {
+		stored = r.cacheV6[key]
+	}
 	if len(stored) == 0 {
 		return nil
 	}
@@ -312,6 +400,14 @@ func (r *resilientProxyHostResolver) getCached(key string) []netip.Addr {
 }
 
 func (r *resilientProxyHostResolver) storeCached(key string, ips []netip.Addr) {
+	storeCachedAddrs(r, key, ips, false)
+}
+
+func (r *resilientProxyHostResolver) storeCachedV6(key string, ips []netip.Addr) {
+	storeCachedAddrs(r, key, ips, true)
+}
+
+func storeCachedAddrs(r *resilientProxyHostResolver, key string, ips []netip.Addr, ipv6 bool) {
 	if !isPublicDomainHost(key) || len(ips) == 0 {
 		return
 	}
@@ -319,7 +415,11 @@ func (r *resilientProxyHostResolver) storeCached(key string, ips []netip.Addr) {
 	copy(copied, ips)
 
 	r.mu.Lock()
-	r.cache[key] = copied
+	if ipv6 {
+		r.cacheV6[key] = copied
+	} else {
+		r.cache[key] = copied
+	}
 	if r.cachePath != "" {
 		if r.persistWait != nil {
 			r.persistWait.Stop()
@@ -383,6 +483,9 @@ func (r *resilientProxyHostResolver) loadCacheFromDisk() {
 		if usable := usableProxyIPv4s(key, parsed); len(usable) > 0 {
 			r.cache[key] = usable
 		}
+		if usableV6 := usableProxyIPv6s(key, parsed); len(usableV6) > 0 {
+			r.cacheV6[key] = usableV6
+		}
 	}
 }
 
@@ -391,9 +494,18 @@ func (r *resilientProxyHostResolver) flushCacheToDisk() {
 		return
 	}
 	r.mu.RLock()
-	snapshot := make(map[string][]string, len(r.cache))
+	snapshot := make(map[string][]string, len(r.cache)+len(r.cacheV6))
 	for host, addrs := range r.cache {
 		list := make([]string, 0, len(addrs))
+		for _, addr := range addrs {
+			list = append(list, addr.String())
+		}
+		if len(list) > 0 {
+			snapshot[host] = list
+		}
+	}
+	for host, addrs := range r.cacheV6 {
+		list := snapshot[host]
 		for _, addr := range addrs {
 			list = append(list, addr.String())
 		}
@@ -426,6 +538,10 @@ type dohJSONResponse struct {
 }
 
 func queryDoHOverDialer(ctx context.Context, host string, dialFn func(context.Context, string, string) (net.Conn, error)) ([]netip.Addr, error) {
+	return queryDoHRecordOverDialer(ctx, "https://1.1.1.1/dns-query", "A", 1, host, dialFn)
+}
+
+func queryDoHRecordOverDialer(ctx context.Context, endpoint, qtype string, rrType int, host string, dialFn func(context.Context, string, string) (net.Conn, error)) ([]netip.Addr, error) {
 	tlsConfig, err := ca.GetTLSConfig(ca.Option{})
 	if err != nil {
 		return nil, err
@@ -439,7 +555,7 @@ func queryDoHOverDialer(ctx context.Context, host string, dialFn func(context.Co
 	}
 	defer transport.CloseIdleConnections()
 
-	target := "https://1.1.1.1/dns-query?name=" + url.QueryEscape(host) + "&type=A"
+	target := endpoint + "?name=" + url.QueryEscape(host) + "&type=" + qtype
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
@@ -467,12 +583,15 @@ func queryDoHOverDialer(ctx context.Context, host string, dialFn func(context.Co
 	}
 	addrs := make([]netip.Addr, 0, len(payload.Answer))
 	for _, ans := range payload.Answer {
-		if ans.Type != 1 {
+		if ans.Type != rrType {
 			continue
 		}
 		if ip, parseErr := netip.ParseAddr(strings.TrimSpace(ans.Data)); parseErr == nil {
 			addrs = append(addrs, ip)
 		}
+	}
+	if rrType == 28 {
+		return usableProxyIPv6s(host, addrs), nil
 	}
 	return usableProxyIPv4s(host, addrs), nil
 }
@@ -481,6 +600,14 @@ func defaultDoHQueryIPv4(ctx context.Context, host string) ([]netip.Addr, error)
 	directCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
 	defer cancel()
 	return queryDoHOverDialer(directCtx, host, func(dctx context.Context, network, address string) (net.Conn, error) {
+		return dialer.DialContext(dctx, network, address)
+	})
+}
+
+func defaultDoHQueryIPv6(ctx context.Context, host string) ([]netip.Addr, error) {
+	directCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+	defer cancel()
+	return queryDoHRecordOverDialer(directCtx, "https://[2606:4700:4700::1111]/dns-query", "AAAA", 28, host, func(dctx context.Context, network, address string) (net.Conn, error) {
 		return dialer.DialContext(dctx, network, address)
 	})
 }

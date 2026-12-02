@@ -651,7 +651,7 @@ class _WallpaperSection extends ConsumerWidget {
                 ref.read(wallpaperProvider.notifier).clearWallpaper(),
               ),
             ),
-          Padding(
+          GroupedSectionItem(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -712,12 +712,17 @@ class _WallpaperSection extends ConsumerWidget {
                   const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    spacing: 12,
                     children: [
-                      Text(
-                        l.wallpaperScrimTitle,
-                        style: AppTextStyle.subheadline.of(
-                          context,
-                          emphasized: true,
+                      Flexible(
+                        child: Text(
+                          l.wallpaperScrimTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.subheadline.of(
+                            context,
+                            emphasized: true,
+                          ),
                         ),
                       ),
                       Text(
@@ -943,7 +948,9 @@ class _FontFamilyItem extends ConsumerWidget {
         spacing: 12,
         children: [
           Text(
-            'Aa',
+            Localizations.localeOf(context).languageCode == 'vi'
+                ? 'Aa Ăă Đđ'
+                : 'Aa',
             style: AppTextStyle.headline
                 .of(context)
                 .copyWith(fontFamily: fontFamily),

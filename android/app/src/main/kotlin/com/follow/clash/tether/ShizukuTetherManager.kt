@@ -72,11 +72,12 @@ object ShizukuTetherManager {
     private const val WATCHDOG_AP_STARTUP_POLLS = 10
     private const val WATCHDOG_HEAL_MAX_ATTEMPTS = 6
     private const val WATCHDOG_VPN_GRACE_POLLS = 4
-    private const val WATCHDOG_ALERT_ID = 9331
-    private const val HOTSPOT_QUOTA_ALERT_ID = 9332
-    private const val HOTSPOT_QUOTA_WARN_ALERT_ID = 9333
-    private const val HOTSPOT_AUTO_STOP_ALERT_ID = 9334
-    private const val HOTSPOT_NEW_CLIENT_ALERT_BASE_ID = 9340
+    private const val WATCHDOG_ALERT_ID = 9321
+    private const val HOTSPOT_QUOTA_ALERT_ID = 9322
+    private const val HOTSPOT_QUOTA_WARN_ALERT_ID = 9323
+    private const val HOTSPOT_AUTO_STOP_ALERT_ID = 9324
+    private const val HOTSPOT_NEW_CLIENT_ALERT_BASE_ID = 9400
+    private const val STATUS_IPC_CACHE_MS = 1_500L
 
     private val lock = Any()
     private val bindLock = Any()
@@ -109,6 +110,17 @@ object ShizukuTetherManager {
     private var watchdogJob: Job? = null
     private var appWakeLock: PowerManager.WakeLock? = null
     private var appWifiLock: WifiManager.WifiLock? = null
+
+    @Volatile
+    private var lastClientPollElapsedMs = 0L
+    @Volatile
+    private var lastPolledClients: List<ConnectedClientInfo> = emptyList()
+    @Volatile
+    private var lastPolledHotspotUp = false
+    @Volatile
+    private var lastUpstreamJson: String? = null
+    @Volatile
+    private var lastUpstreamElapsedMs = 0L
 
     fun isAutoShareOnVpn(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_SHARE_ON_VPN, false)
@@ -404,13 +416,28 @@ object ShizukuTetherManager {
         ) {
             lastError = ""
         }
-        val hotspotUp = runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
-        val rawClients = if (isRunning && activeHelper != null) {
-            parseConnectedClientsJson(runCatching { activeHelper.connectedClientsJson }.getOrNull())
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val recentClientCache = isRunning &&
+            activeHelper != null &&
+            lastClientPollElapsedMs > 0L &&
+            nowElapsed - lastClientPollElapsedMs < STATUS_IPC_CACHE_MS
+        val hotspotUp = if (recentClientCache) {
+            lastPolledHotspotUp
+        } else {
+            runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
+        }
+        val rawClients = if (recentClientCache) {
+            lastPolledClients
+        } else if (isRunning && activeHelper != null) {
+            parseConnectedClientsJson(runCatching { activeHelper.connectedClientsJson }.getOrNull()).also {
+                lastPolledClients = it
+                lastPolledHotspotUp = hotspotUp
+                lastClientPollElapsedMs = nowElapsed
+            }
         } else {
             emptyList()
         }
-        if (isRunning && activeHelper != null && hotspotUp) {
+        if (isRunning && activeHelper != null && hotspotUp && !recentClientCache) {
             val trafficJson = runCatching { activeHelper.clientTrafficStatsJson }.getOrNull()
             val enforcement = HotspotClientStore.recordPoll(context, rawClients, trafficJson)
             applyEnforcementResult(context, activeHelper, enforcement)
@@ -422,7 +449,14 @@ object ShizukuTetherManager {
             activeHelper?.isClientBlockingSupported
         }.getOrNull() ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || rootAvail)
         val upstreamJson = if (isRunning && activeHelper != null) {
-            runCatching { activeHelper.upstreamStatusJson }.getOrNull()
+            if (lastUpstreamElapsedMs > 0L && nowElapsed - lastUpstreamElapsedMs < STATUS_IPC_CACHE_MS) {
+                lastUpstreamJson
+            } else {
+                runCatching { activeHelper.upstreamStatusJson }.getOrNull()?.also {
+                    lastUpstreamJson = it
+                    lastUpstreamElapsedMs = nowElapsed
+                }
+            }
         } else {
             null
         }
@@ -1401,6 +1435,9 @@ object ShizukuTetherManager {
                             val clients = parseConnectedClientsJson(
                                 runCatching { svc.connectedClientsJson }.getOrNull(),
                             )
+                            lastPolledClients = clients
+                            lastPolledHotspotUp = true
+                            lastClientPollElapsedMs = SystemClock.elapsedRealtime()
                             val trafficJson = runCatching { svc.clientTrafficStatsJson }.getOrNull()
                             val enforcement = HotspotClientStore.recordPoll(appContext, clients, trafficJson)
                             applyEnforcementResult(appContext, svc, enforcement)
@@ -1413,7 +1450,11 @@ object ShizukuTetherManager {
                                 0L
                             }
                             val autoCfg = HotspotClientStore.getAutomationConfig(appContext)
-                            val (batPct, charging) = readBatteryPercentAndCharging(appContext)
+                            val (batPct, charging) = if (autoCfg.batteryGuardPercent > 0) {
+                                readBatteryPercentAndCharging(appContext)
+                            } else {
+                                -1 to false
+                            }
                             val autoStopReason = decideAutomationStopReason(
                                 nowMs = nowWallMs,
                                 sleepTimerEndMs = autoCfg.sleepTimerEndMs,
@@ -1745,9 +1786,12 @@ object ShizukuTetherManager {
     fun grantSecureSettingsViaPrivilegedBackend(context: Context): Boolean {
         val app = context.applicationContext
         val pkg = app.packageName
-        if (ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        val hasAllPerms = {
+            ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                PackageManager.PERMISSION_GRANTED &&
+                DeveloperPrivacyManager.hasUsageStatsPermission(app)
+        }
+        if (hasAllPerms()) {
             return true
         }
         val safePkg = Regex("^[a-zA-Z0-9._]+$")
@@ -1755,9 +1799,7 @@ object ShizukuTetherManager {
 
         currentLiveHelper()?.let { live ->
             runCatching { live.grantWriteSecureSettings(pkg) }
-            if (ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
+            if (hasAllPerms()) {
                 return true
             }
         }
@@ -1767,7 +1809,7 @@ object ShizukuTetherManager {
                 val proc = ProcessBuilder(
                     "su",
                     "-c",
-                    "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS",
+                    "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS && (cmd appops set $pkg GET_USAGE_STATS allow 2>/dev/null || true)",
                 ).redirectErrorStream(true).start()
                 if (!proc.waitFor(4000L, TimeUnit.MILLISECONDS)) {
                     proc.destroyForcibly()

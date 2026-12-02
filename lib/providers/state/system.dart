@@ -267,7 +267,11 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   );
   final clashConfig = ref.watch(
     patchClashConfigProvider.select(
-      (state) => (tun: state.tun, mixedPort: state.mixedPort),
+      (state) => (
+        tun: state.tun,
+        tunOverrideKeys: state.tunOverrideKeys,
+        mixedPort: state.mixedPort,
+      ),
     ),
   );
   final vpnSetting = ref.watch(vpnSettingProvider);
@@ -275,6 +279,12 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final modules = ref.watch(mitmModuleNetworkProvider.future);
   final tun = clashConfig.tun;
+  final effectiveMtu =
+      (system.isAndroid &&
+          tun.mtu == defaultTunMtu &&
+          !clashConfig.tunOverrideKeys.contains(TunOverrideKey.mtu))
+      ? 1400
+      : tun.mtu;
   return VpnOptions(
     enable: vpnSetting.enable && !safeMode,
     stack: tun.stack.name,
@@ -291,7 +301,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
         (await modules).bypassDomain?.applyTo(networkSetting.bypassDomain) ??
         networkSetting.bypassDomain,
     routeAddress: await routeAddress,
-    mtu: tun.mtu,
+    mtu: effectiveMtu,
     congestionController: tun.congestionController,
   );
 }

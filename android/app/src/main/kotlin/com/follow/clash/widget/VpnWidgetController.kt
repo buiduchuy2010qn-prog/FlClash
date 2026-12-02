@@ -3,6 +3,7 @@ package com.follow.clash.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
 import com.follow.clash.common.GlobalState
@@ -17,6 +18,9 @@ object VpnWidgetController {
 
     @Volatile
     private var started = false
+
+    @Volatile
+    private var lastSpeedRefreshElapsedMs = 0L
 
     fun start(context: Context) {
         val ctx = context.applicationContext
@@ -36,7 +40,11 @@ object VpnWidgetController {
         }
         GlobalState.launch {
             LiveTelemetry.speedText.collectLatest {
-                refreshNow(ctx)
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastSpeedRefreshElapsedMs >= SPEED_REFRESH_MIN_INTERVAL_MS) {
+                    lastSpeedRefreshElapsedMs = now
+                    refreshNow(ctx)
+                }
             }
         }
         GlobalState.launch {
@@ -106,4 +114,5 @@ object VpnWidgetController {
     }
 
     private const val NOTIFICATION_ID_EXPIRY = 2101
+    private const val SPEED_REFRESH_MIN_INTERVAL_MS = 6_000L
 }

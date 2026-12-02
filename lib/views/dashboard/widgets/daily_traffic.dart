@@ -128,13 +128,17 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
           Row(
             spacing: 12,
             children: [
-              _TrafficDirectionStat(
-                glyph: AppGlyphs.arrowUp,
-                label: dashboardTraffic(windowSum.up),
+              Flexible(
+                child: _TrafficDirectionStat(
+                  glyph: AppGlyphs.arrowUp,
+                  label: dashboardTraffic(windowSum.up),
+                ),
               ),
-              _TrafficDirectionStat(
-                glyph: AppGlyphs.arrowDown,
-                label: dashboardTraffic(windowSum.down),
+              Flexible(
+                child: _TrafficDirectionStat(
+                  glyph: AppGlyphs.arrowDown,
+                  label: dashboardTraffic(windowSum.down),
+                ),
               ),
             ],
           ),
@@ -251,9 +255,19 @@ class _DailyTrafficBarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DailyTrafficBarPainter oldDelegate) {
-    return oldDelegate.days != days ||
-        oldDelegate.highlightLast != highlightLast ||
+    if (oldDelegate.highlightLast != highlightLast ||
         oldDelegate.activeColor != activeColor ||
-        oldDelegate.mutedColor != mutedColor;
+        oldDelegate.mutedColor != mutedColor ||
+        oldDelegate.days.length != days.length) {
+      return true;
+    }
+    for (var i = 0; i < days.length; i++) {
+      final a = oldDelegate.days[i];
+      final b = days[i];
+      if (a.dayKey != b.dayKey || a.total != b.total) {
+        return true;
+      }
+    }
+    return false;
   }
 }

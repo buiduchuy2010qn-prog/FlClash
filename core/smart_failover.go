@@ -223,7 +223,8 @@ func isPushNotificationHost(host string) bool {
 		"spp.samsung.com",
 		"edge-mqtt.facebook.com",
 		"mqtt.c10r.facebook.com",
-		"push.zaloapp.com":
+		"push.zaloapp.com",
+		"onesignal.com":
 		return true
 	}
 	for _, suffix := range []string{
@@ -236,6 +237,7 @@ func isPushNotificationHost(host string) bool {
 		".mqtt-mini.facebook.com",
 		".mqtt.facebook.com",
 		".push.zaloapp.com",
+		".onesignal.com",
 	} {
 		if strings.HasSuffix(h, suffix) {
 			return true

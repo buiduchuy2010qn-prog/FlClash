@@ -107,7 +107,11 @@ object AutoVpnController {
     private val wifiSsids = mutableMapOf<Network, String>()
     private val cellularNetworks = mutableSetOf<Network>()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val evaluateRunnable = Runnable { evaluateTransition() }
+    private val evaluateRunnable = Runnable {
+        GlobalState.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { evaluateTransition() }
+        }
+    }
 
     @Volatile
     private var appContext: Context? = null
@@ -128,11 +132,15 @@ object AutoVpnController {
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
         val wifiRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
             .build()
         val cellularRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
             .build()
 
         runCatching {
@@ -376,7 +384,8 @@ object AutoVpnController {
             AutoVpnAction.START -> {
                 if (VpnService.prepare(ctx) == null) {
                     GlobalState.launch {
-                        ServiceState.handleStartAction()
+                        runCatching { ServiceState.handleStartAction() }
+                            .onFailure { GlobalState.log("AutoVpn start failed: $it") }
                     }
                 }
             }

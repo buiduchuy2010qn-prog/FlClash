@@ -102,6 +102,7 @@ func StartNamed(fd int, device, stack, address, dns, rawOptions string) *sing_tu
 		Inet6Address:         prefix6,
 		MTU:                  settings.MTU,
 		CongestionController: settings.CongestionController,
+		UDPTimeout:           60,
 		FileDescriptor:       dupFd,
 	}
 

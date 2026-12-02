@@ -147,6 +147,7 @@ func handleWakeFromSleep() int {
 	wakeFromSleepMu.Unlock()
 
 	closed := refreshAgedPushConnections(now, wakeFromSleepMinPushAge)
+	resetOutbounds()
 	resolver.ResetConnection()
 	schedulePrewarmProxyServerHosts(0)
 	scheduleStartupDeadNodeCheck(500 * time.Millisecond)

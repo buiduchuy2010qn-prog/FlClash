@@ -133,8 +133,12 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       setState(() => _errorText = l.portalInvalidUrl);
       return;
     }
-    if (!email.contains('@') || password.isEmpty) {
+    if (!email.contains('@')) {
       setState(() => _errorText = l.portalInvalidEmail);
+      return;
+    }
+    if (password.isEmpty) {
+      setState(() => _errorText = l.emptyTip(l.portalPasswordLabel));
       return;
     }
     setState(() {
@@ -270,7 +274,7 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
                 if (meta?.planName != null)
                   DetailRow(title: l.planName, value: Text(meta!.planName!)),
                 if (totalBytes > 0) ...[
-                  Padding(
+                  GroupedSectionItem(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,10 +282,15 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              l.portalQuotaUsed,
-                              style: AppTextStyle.footnote.of(context),
+                            Flexible(
+                              child: Text(
+                                l.portalQuotaUsed,
+                                style: AppTextStyle.footnote.of(context),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               '${usedBytes.traffic.show} / ${totalBytes.traffic.show}',
                               style: AppTextStyle.footnote.of(
@@ -481,7 +490,13 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
                     else
                       const GlyphIcon(AppGlyphs.account, fill: 1),
                     const SizedBox(width: 8),
-                    Text(_submitting ? l.portalSigningIn : l.portalSignInSync),
+                    Flexible(
+                      child: Text(
+                        _submitting ? l.portalSigningIn : l.portalSignInSync,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
               ),

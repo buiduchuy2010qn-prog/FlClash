@@ -80,10 +80,10 @@ class DefaultNetworkWatcher(
     }
 
     private fun emitIfChanged() {
-        val snapshot = current
-        val nextState = state(snapshot?.second)
+        val snapshot = current ?: return
+        val nextState = state(snapshot.second)
         val key = NetworkReportKey(
-            network = snapshot?.first,
+            network = snapshot.first,
             wifi = nextState["wifi"] == true,
             vpn = nextState["vpn"] == true,
         )
@@ -92,12 +92,26 @@ class DefaultNetworkWatcher(
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun hasPhysicalWifiActive(): Boolean = runCatching {
+        connectivity.allNetworks.any { net ->
+            val caps = connectivity.getNetworkCapabilities(net) ?: return@any false
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE)) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+    }.getOrDefault(false)
+
     private fun state(capabilities: NetworkCapabilities? = current?.second): Map<String, Boolean> {
         fun has(transport: Int) = capabilities?.hasTransport(transport) == true
+        val isVpn = has(NetworkCapabilities.TRANSPORT_VPN)
+        val hasDirectWifi = has(NetworkCapabilities.TRANSPORT_WIFI) ||
+            has(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
+        val wifi = hasDirectWifi || (isVpn && hasPhysicalWifiActive())
         return mapOf(
-            "wifi" to (has(NetworkCapabilities.TRANSPORT_WIFI) ||
-                has(NetworkCapabilities.TRANSPORT_WIFI_AWARE)),
-            "vpn" to has(NetworkCapabilities.TRANSPORT_VPN),
+            "wifi" to wifi,
+            "vpn" to isVpn,
         )
     }
 }

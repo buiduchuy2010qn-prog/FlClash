@@ -10,6 +10,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import androidx.core.content.getSystemService
 import com.follow.clash.common.GlobalState
 import com.follow.clash.core.Core
@@ -25,6 +26,7 @@ private data class NetworkInfo(
     @Volatile var notSuspended: Boolean = true,
     @Volatile var blocked: Boolean = false,
     @Volatile var dnsList: List<InetAddress> = emptyList(),
+    @Volatile var linkSignature: String = "",
 ) {
     fun priorityPenalty(isCellular: Boolean): Int {
         var penalty = 0
@@ -56,6 +58,8 @@ object NetworkObserver {
     private var currentDnsList = listOf<String>()
     @Volatile
     private var currentNetwork: Network? = null
+    private var hasEverHadNetwork = false
+    private var currentLinkSignature = ""
     private var started = false
 
     @Volatile
@@ -136,8 +140,16 @@ object NetworkObserver {
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            networkInfos[network]?.dnsList = linkProperties.dnsServers
-            scheduleUpdateDns()
+            val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
+            val prevSig = info.linkSignature
+            val nextSig = buildLinkSignature(linkProperties)
+            info.dnsList = linkProperties.dnsServers
+            info.linkSignature = nextSig
+            scheduleUpdateDns(
+                urgent = network == currentNetwork &&
+                    prevSig.isNotEmpty() &&
+                    nextSig != prevSig,
+            )
         }
     }
 
@@ -208,16 +220,71 @@ object NetworkObserver {
         if (network == null) {
             if (currentNetwork != null) {
                 currentNetwork = null
+                currentLinkSignature = ""
                 underlyingListener?.invoke(null)
             }
             return
         }
         val previous = currentNetwork
-        if (previous != network) {
-            currentNetwork = network
+        val nextSig = preferred.value.linkSignature
+        val networkChanged = previous != network
+        val linkChanged = !networkChanged &&
+            nextSig.isNotEmpty() &&
+            currentLinkSignature.isNotEmpty() &&
+            nextSig != currentLinkSignature
+        val needsReset = (hasEverHadNetwork && networkChanged) || linkChanged
+        currentNetwork = network
+        if (nextSig.isNotEmpty()) {
+            currentLinkSignature = nextSig
+        } else if (networkChanged) {
+            currentLinkSignature = ""
+        }
+        hasEverHadNetwork = true
+        if (networkChanged) {
             underlyingListener?.invoke(network)
-            if (previous != null) {
+        }
+        if (needsReset) {
+            runWithTimedWakeLock(
+                context = GlobalState.application,
+                tag = "FlClash:NetworkHandoff",
+                timeoutMs = HANDOFF_WAKELOCK_MS,
+            ) {
                 Core.resetNetwork()
+            }
+        }
+    }
+
+    private fun buildLinkSignature(linkProperties: LinkProperties): String {
+        val addrs = linkProperties.linkAddresses
+            .mapNotNull { la ->
+                val host = la.address?.hostAddress?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                "$host/${la.prefixLength}"
+            }
+            .sorted()
+            .joinToString(",")
+        val iface = linkProperties.interfaceName.orEmpty()
+        val mtu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) linkProperties.mtu else 0
+        return "$iface#$mtu#$addrs"
+    }
+
+    private fun runWithTimedWakeLock(
+        context: android.content.Context,
+        tag: String,
+        timeoutMs: Long,
+        block: () -> Unit,
+    ) {
+        val pm = context.getSystemService<PowerManager>()
+        val wl = runCatching {
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)?.apply {
+                setReferenceCounted(false)
+                acquire(timeoutMs)
+            }
+        }.getOrNull()
+        try {
+            block()
+        } finally {
+            if (wl?.isHeld == true) {
+                runCatching { wl.release() }
             }
         }
     }
@@ -226,6 +293,7 @@ object NetworkObserver {
 private const val DNS_PORT = 53
 private const val FAST_SWITCH_DELAY_MILLIS = 25L
 private const val DNS_UPDATE_DELAY_MILLIS = 120L
+private const val HANDOFF_WAKELOCK_MS = 5_000L
 
 private fun InetAddress.asSocketAddressText(port: Int): String = when (this) {
     is Inet6Address -> "[$hostAddress]:$port"

@@ -57,6 +57,11 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
     }
     unawaited(_pollNow());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted ||
+          !ref.read(appVisibleProvider) ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
       unawaited(_pollNow());
     });
   }
@@ -83,6 +88,9 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
       ref
           .read(appTrafficLedgerProvider.notifier)
           .ingestConnections(ref.read(requestsProvider).list);
+      if (mounted) {
+        setState(() {});
+      }
     } finally {
       _polling = false;
     }
@@ -101,7 +109,7 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     ref.watch(appTrafficLedgerProvider);
-    final log = ref.watch(requestsProvider);
+    final log = ref.read(requestsProvider);
     final packages = ref.watch(packagesProvider);
     final androidLabels = {
       for (final pkg in packages)
@@ -146,95 +154,110 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
           onPressed: _handleReset,
         ),
       ],
-      body: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.contentTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            items: [
-              DetailRow(
-                title: l.appTrafficActiveApps(activeApps),
-                value: Text(
-                  '↓ ${liveDown.traffic.show}/s · ↑ ${liveUp.traffic.show}/s',
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .copyWith(
-                        color: (liveDown + liveUp) > 0
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                      ),
-                ),
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+                top: context.contentTopPadding,
+                bottom: 20 + context.bottomInset,
               ),
-              DetailRow(
-                title: l.total,
-                value: Text(
-                  '↓ ${sumDown.traffic.show} · ↑ ${sumUp.traffic.show}',
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                child: ConnectedButtonGroup(
-                  children: [
-                    for (final (index, isSpeedSort, label) in [
-                      (0, true, l.appTrafficSortSpeed),
-                      (1, false, l.appTrafficSortTotal),
-                    ])
-                      Expanded(
-                        child: ConnectedButton(
-                          selected: _sortBySpeed == isSpeedSort,
-                          first: index == 0,
-                          last: index == 1,
-                          outer: 12,
-                          inner: 6,
-                          background: colors.surfaceContainerHighest,
-                          semanticLabel: label,
-                          onTap: () =>
-                              setState(() => _sortBySpeed = isSpeedSort),
-                          builder: (foreground) => SizedBox(
-                            height: 32,
-                            child: Center(
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyle.footnote
-                                    .of(context, emphasized: true)
-                                    .copyWith(color: foreground),
-                              ),
-                            ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: generateSection(
+                      items: [
+                        DetailRow(
+                          title: l.appTrafficActiveApps(activeApps),
+                          value: Text(
+                            '↓ ${liveDown.traffic.show}/s · ↑ ${liveUp.traffic.show}/s',
+                            style: AppTextStyle.subheadline
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  color: (liveDown + liveUp) > 0
+                                      ? colors.primary
+                                      : colors.onSurfaceVariant,
+                                ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          generateSection(
-            title: l.appTrafficListTitle,
-            items: entries.isEmpty
-                ? [
-                    ListItem(
-                      leading: GlyphIcon(
-                        AppGlyphs.info,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      title: Text(l.appTrafficEmptyTitle),
-                      subtitle: Text(l.appTrafficEmptyDesc),
+                        DetailRow(
+                          title: l.total,
+                          value: Text(
+                            '↓ ${sumDown.traffic.show} · ↑ ${sumUp.traffic.show}',
+                          ),
+                        ),
+                        GroupedSectionItem(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: ConnectedButtonGroup(
+                            children: [
+                              for (final (index, isSpeedSort, label) in [
+                                (0, true, l.appTrafficSortSpeed),
+                                (1, false, l.appTrafficSortTotal),
+                              ])
+                                Expanded(
+                                  child: ConnectedButton(
+                                    selected: _sortBySpeed == isSpeedSort,
+                                    first: index == 0,
+                                    last: index == 1,
+                                    outer: 12,
+                                    inner: 6,
+                                    background: colors.surfaceContainerHighest,
+                                    semanticLabel: label,
+                                    onTap: () => setState(
+                                      () => _sortBySpeed = isSpeedSort,
+                                    ),
+                                    builder: (foreground) => SizedBox(
+                                      height: 32,
+                                      child: Center(
+                                        child: Text(
+                                          label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTextStyle.footnote
+                                              .of(context, emphasized: true)
+                                              .copyWith(color: foreground),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ]
-                : [
-                    for (final entry in entries)
-                      _AppTrafficRow(entry: entry, maxBytes: maxBytes),
-                  ],
-          ),
-        ],
+                  ),
+                  if (entries.isEmpty)
+                    SliverToBoxAdapter(
+                      child: generateSection(
+                        title: l.appTrafficListTitle,
+                        items: [
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.info,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            title: Text(l.appTrafficEmptyTitle),
+                            subtitle: Text(l.appTrafficEmptyDesc),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    generateSliverSection<AppTrafficEntry>(
+                      title: l.appTrafficListTitle,
+                      items: entries,
+                      itemBuilder: (entry) =>
+                          _AppTrafficRow(entry: entry, maxBytes: maxBytes),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

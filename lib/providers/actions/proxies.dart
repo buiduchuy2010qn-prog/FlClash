@@ -94,8 +94,8 @@ class ProxiesAction extends _$ProxiesAction {
         cancelDelayTests();
       }
     });
-    ref.listen(runTimeProvider, (prev, next) {
-      if (next == null) {
+    ref.listen<bool>(isStartProvider, (prev, next) {
+      if (!next) {
         _autoPingTimer?.cancel();
         _watchdogTimer?.cancel();
         _watchdogTimer = null;
@@ -103,7 +103,7 @@ class ProxiesAction extends _$ProxiesAction {
         _lastAutoCheckAt = null;
         return;
       }
-      if (prev == null) {
+      if (prev != true) {
         _scheduleAutoPing();
         _startWatchdog();
       }
@@ -160,11 +160,13 @@ class ProxiesAction extends _$ProxiesAction {
 
   void _startWatchdog() {
     _watchdogTimer?.cancel();
-    final interval = ref.read(appVisibleProvider)
-        ? _foregroundWatchdogInterval
-        : _backgroundWatchdogInterval;
-    _watchdogTimer = Timer.periodic(interval, (_) {
-      if (ref.read(runTimeProvider) == null ||
+    _watchdogTimer = null;
+    if (!ref.read(appVisibleProvider)) {
+      return;
+    }
+    _watchdogTimer = Timer.periodic(_foregroundWatchdogInterval, (_) {
+      if (!ref.read(appVisibleProvider) ||
+          ref.read(runTimeProvider) == null ||
           ref.read(coreStatusProvider) != CoreStatus.connected ||
           !ref.read(autoFailoverProvider) ||
           ref.read(delayTestingGroupsProvider).isNotEmpty) {
@@ -415,6 +417,7 @@ class ProxiesAction extends _$ProxiesAction {
         activePlanIds: activeIds,
         availableGroupProxyNames: available,
         activeCarrier: probe?.effectiveCarrierFamily ?? '',
+        http80Open: probe?.http80Open == true,
       );
       final orderedNames = [
         for (final n in candidateSets.primary.take(10)) n.proxyName,

@@ -211,12 +211,14 @@ class _GroupTabsState extends State<GroupTabs> {
                         _handleMetrics(notification.metrics),
                     child: ValueListenableBuilder(
                       valueListenable: _fade,
-                      builder: (_, fade, child) => ShaderMask(
-                        blendMode: BlendMode.dstIn,
-                        shaderCallback: (bounds) =>
-                            _buildEdgeFade(bounds, fade),
-                        child: child,
-                      ),
+                      builder: (_, fade, child) => fade <= 0
+                          ? child!
+                          : ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (bounds) =>
+                                  _buildEdgeFade(bounds, fade),
+                              child: child,
+                            ),
                       child: _buildTabs(extents, hasMore),
                     ),
                   ),

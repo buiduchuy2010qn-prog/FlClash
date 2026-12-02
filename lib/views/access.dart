@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -537,7 +538,12 @@ class _PackageListState extends ConsumerState<_PackageList>
         ),
         scrollCacheExtent: arrivalCacheExtent,
         itemCount: packages.length,
-        itemExtent: 72,
+        itemExtent: math.max(
+          72.0,
+          globalState.measure.textHeight(AppTextStyle.body) +
+              globalState.measure.textHeight(AppTextStyle.footnote) +
+              28,
+        ),
         itemBuilder: (_, index) {
           final package = packages[index];
           final value = selected.contains(package.packageName);

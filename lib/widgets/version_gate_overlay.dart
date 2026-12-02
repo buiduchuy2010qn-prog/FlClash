@@ -37,12 +37,13 @@ class VersionGateOverlay extends ConsumerWidget {
     return Stack(
       children: [
         child,
+        const ModalBarrier(dismissible: false),
         Positioned.fill(
           child: ColoredBox(
             color: colorScheme.surface,
             child: SafeArea(
               child: Center(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
@@ -100,7 +101,13 @@ class VersionGateOverlay extends ConsumerWidget {
                                   AppGlyphs.cloudDownload,
                                   fill: 1,
                                 ),
-                                Text(l.versionGateDownload),
+                                Flexible(
+                                  child: Text(
+                                    l.versionGateDownload,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -112,7 +119,22 @@ class VersionGateOverlay extends ConsumerWidget {
                                         .read(versionGateProvider.notifier)
                                         .checkNow(),
                                   ),
-                            child: Text(l.versionGateRetry),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              spacing: 8,
+                              children: [
+                                if (gate.checking)
+                                  const ActivityIndicator(size: 16),
+                                Flexible(
+                                  child: Text(
+                                    l.versionGateRetry,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

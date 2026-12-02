@@ -23,12 +23,16 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.Components
+import com.follow.clash.common.GlobalState
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.tether.ShizukuTetherManager
 import com.follow.clash.widget.VpnWidgetController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -73,6 +77,28 @@ object DeveloperPrivacyManager {
     const val FLAG_USB_DEBUGGING = "usb_debugging"
     const val FLAG_WIRELESS_DEBUGGING = "wireless_debugging"
 
+    @Volatile
+    private var cachedCustomSafeApps: List<String>? = null
+
+    /** Fast widget-only bank status (permission + Settings.Global reads; no TCP/PM/Shizuku). */
+    internal fun readWidgetBankState(context: Context): Pair<Boolean, Boolean> {
+        val app = context.applicationContext
+        val hasPerm = hasWriteSecureSettings(app)
+        if (!hasPerm) return false to false
+        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        val waitDbg = readGlobalBool(app, SETTING_WAIT_DEBUGGER)
+        val hidden = isBankSafe(dev = dev, usb = usb, wifi = wifi, waitForDebugger = waitDbg) ||
+            isDebugOnlyHidden(usb = usb, wifi = wifi, waitForDebugger = waitDbg) ||
+            isHotspotSafeHidden(dev = dev)
+        return true to hidden
+    }
+
     internal fun normalizeStealthMode(raw: String?): String? = when (raw?.trim()) {
         STEALTH_MODE_DEBUG_ONLY -> STEALTH_MODE_DEBUG_ONLY
         STEALTH_MODE_KEEP_HOTSPOT -> STEALTH_MODE_KEEP_HOTSPOT
@@ -94,8 +120,9 @@ object DeveloperPrivacyManager {
         usbDebuggingEnabled: Boolean,
         deadlineMs: Long,
         nowMs: Long,
+        wifiDebuggingEnabled: Boolean = false,
     ): BootRecoveryAction {
-        if (usbDebuggingEnabled) return BootRecoveryAction.NONE
+        if (usbDebuggingEnabled || wifiDebuggingEnabled) return BootRecoveryAction.NONE
         if (deadlineMs > 0L) {
             return if (nowMs >= deadlineMs) {
                 BootRecoveryAction.RESTORE_NOW
@@ -709,15 +736,12 @@ object DeveloperPrivacyManager {
             cancelStealthRestoreNotification(app)
         }
         if (!hide && AdbPairClient.isPaired(app) && !AdbTetherLauncher.isDaemonReachable(app)) {
-            Thread({
+            GlobalState.launch(Dispatchers.IO) {
                 runCatching {
-                    Thread.sleep(650L)
+                    delay(650L)
                     AdbTetherLauncher.resetWarmCooldown()
                     AdbTetherLauncher.ensureDaemonWarmAsync(app)
                 }
-            }, "flclash-adb-rewarm").apply {
-                isDaemon = true
-                start()
             }
         }
         BankModeTileService.requestSync(app)
@@ -914,6 +938,11 @@ object DeveloperPrivacyManager {
         val p = prefs(app)
         val stealthActive = p.getBoolean(KEY_STEALTH_ACTIVE, false)
         val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
         val nowMs = System.currentTimeMillis()
         val deadlineMs = p.getLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
         val action = decideBootRecoveryAction(
@@ -921,11 +950,12 @@ object DeveloperPrivacyManager {
             usbDebuggingEnabled = usb,
             deadlineMs = deadlineMs,
             nowMs = nowMs,
+            wifiDebuggingEnabled = wifi,
         )
         val mode = resolveStealthMode(app)
         when (action) {
             BootRecoveryAction.NONE -> {
-                if (deadlineMs > 0L && usb) {
+                if (deadlineMs > 0L && (usb || wifi)) {
                     p.edit().putLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L).apply()
                 }
             }
@@ -984,11 +1014,14 @@ object DeveloperPrivacyManager {
     }
 
     fun getCustomSafeApps(context: Context): List<String> {
+        cachedCustomSafeApps?.let { return it }
         val raw = prefs(context.applicationContext).getString(KEY_CUSTOM_SAFE_APPS, null)
             ?.trim()
             .orEmpty()
-        if (raw.isEmpty()) return emptyList()
-        return runCatching {
+        if (raw.isEmpty()) {
+            return emptyList<String>().also { cachedCustomSafeApps = it }
+        }
+        val parsed = runCatching {
             val arr = JSONArray(raw)
             val out = linkedSetOf<String>()
             for (i in 0 until arr.length()) {
@@ -1000,6 +1033,8 @@ object DeveloperPrivacyManager {
             }
             out.toList()
         }.getOrDefault(emptyList())
+        cachedCustomSafeApps = parsed
+        return parsed
     }
 
     fun setCustomSafeApp(context: Context, packageName: String, added: Boolean): Map<String, Any?> {
@@ -1152,7 +1187,9 @@ object DeveloperPrivacyManager {
                     }
                     if (list.size >= MAX_CUSTOM_SAFE_APPS) break
                 }
-                editor.putString(KEY_CUSTOM_SAFE_APPS, JSONArray(list.toList()).toString())
+                val cleanList = list.toList()
+                cachedCustomSafeApps = cleanList
+                editor.putString(KEY_CUSTOM_SAFE_APPS, JSONArray(cleanList).toString())
             }
             editor.apply()
             BankModeTileService.requestSync(app)
@@ -1164,6 +1201,7 @@ object DeveloperPrivacyManager {
 
     private fun saveCustomSafeApps(context: Context, packages: Collection<String>) {
         val clean = packages.map { it.trim() }.filter(::isValidPackageName).distinct().take(MAX_CUSTOM_SAFE_APPS)
+        cachedCustomSafeApps = clean
         prefs(context.applicationContext).edit()
             .putString(KEY_CUSTOM_SAFE_APPS, JSONArray(clean).toString())
             .apply()

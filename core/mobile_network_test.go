@@ -977,3 +977,36 @@ rules:
 		t.Fatalf("config.ParseRawConfig failed with gRPC ping-interval defaults: %v", err)
 	}
 }
+
+func TestResilientProxyHostResolverIPv6CacheAndFallback(t *testing.T) {
+	cachePath := filepath.Join(t.TempDir(), proxyHostCacheFilename)
+	v6Addr := netip.MustParseAddr("2606:4700:4700::64")
+	upstream := &stubResolver{err: resolver.ErrIPNotFound}
+	r := newResilientProxyHostResolver(upstream, cachePath)
+	r.dohQueryV6 = func(_ context.Context, _ string) ([]netip.Addr, error) {
+		return []netip.Addr{
+			netip.MustParseAddr("fd00::1"),
+			v6Addr,
+		}, nil
+	}
+
+	got, err := r.LookupIPv6(context.Background(), "v6node.example.net")
+	if err != nil || len(got) != 1 || got[0] != v6Addr {
+		t.Fatalf("LookupIPv6 DoH fallback = (%v, %v), want %v", got, err, v6Addr)
+	}
+	r.flushCacheToDisk()
+	r.mu.Lock()
+	if r.persistWait != nil {
+		r.persistWait.Stop()
+	}
+	r.mu.Unlock()
+
+	r2 := newResilientProxyHostResolver(&stubResolver{err: resolver.ErrIPNotFound}, cachePath)
+	r2.dohQueryV6 = func(_ context.Context, _ string) ([]netip.Addr, error) {
+		return nil, errors.New("offline")
+	}
+	cached, err := r2.LookupIPv6(context.Background(), "v6node.example.net")
+	if err != nil || len(cached) != 1 || cached[0] != v6Addr {
+		t.Fatalf("LookupIPv6 disk cache fallback = (%v, %v), want %v", cached, err, v6Addr)
+	}
+}

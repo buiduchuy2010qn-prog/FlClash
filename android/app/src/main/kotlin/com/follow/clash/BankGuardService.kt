@@ -26,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.follow.clash.common.Components
+import com.follow.clash.common.GlobalState
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import kotlinx.coroutines.CoroutineScope
@@ -121,8 +122,13 @@ internal fun shouldTriggerBankAlert(
 }
 
 class BankGuardService : Service() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val debouncedRefreshTask = Runnable {
+        serviceScope.launch {
+            runCatching { refreshStateAndWatcher() }
+        }
+    }
 
     private var watcherJob: Job? = null
     private var lastQueryMs: Long = 0L
@@ -133,11 +139,14 @@ class BankGuardService : Service() {
     private var screenInteractive: Boolean = true
 
     @Volatile
+    private var cachedDebuggingExposed: Boolean = false
+
+    @Volatile
     private var registeredObservers: Boolean = false
 
     private val settingsObserver = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            refreshStateAndWatcher()
+            scheduleRefreshState()
         }
     }
 
@@ -150,9 +159,18 @@ class BankGuardService : Service() {
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     screenInteractive = true
-                    refreshStateAndWatcher()
+                    scheduleRefreshState(delayMs = 0L)
                 }
             }
+        }
+    }
+
+    private fun scheduleRefreshState(delayMs: Long = SETTINGS_DEBOUNCE_MS) {
+        mainHandler.removeCallbacks(debouncedRefreshTask)
+        if (delayMs <= 0L) {
+            mainHandler.post(debouncedRefreshTask)
+        } else {
+            mainHandler.postDelayed(debouncedRefreshTask, delayMs)
         }
     }
 
@@ -168,20 +186,22 @@ class BankGuardService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannels(this)
+        if (!startForegroundCompat(buildOngoingNotification())) {
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP ||
             !DeveloperPrivacyManager.isPersistentGuardEnabled(applicationContext) ||
             !hasNotificationPermission(applicationContext)
         ) {
-            startForegroundCompat(buildOngoingNotification())
             stopAndCleanup()
             return START_NOT_STICKY
         }
-        startForegroundCompat(buildOngoingNotification())
-        refreshStateAndWatcher()
+        scheduleRefreshState(delayMs = 0L)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(debouncedRefreshTask)
         stopWatcherLoop()
         unregisterWatchers()
         serviceScope.cancel()
@@ -238,6 +258,7 @@ class BankGuardService : Service() {
             )
         }
         val exposed = isDebuggingExposedNow(appCtx)
+        cachedDebuggingExposed = exposed
         if (!exposed) {
             lastAlertPkg = null
             cancelBankAlert(appCtx)
@@ -270,14 +291,9 @@ class BankGuardService : Service() {
     private fun pollForegroundBankApp() {
         val appCtx = applicationContext
         if (!screenInteractive ||
+            !cachedDebuggingExposed ||
             !DeveloperPrivacyManager.hasUsageStatsPermission(appCtx)
         ) {
-            return
-        }
-        val exposed = isDebuggingExposedNow(appCtx)
-        if (!exposed) {
-            lastAlertPkg = null
-            cancelBankAlert(appCtx)
             return
         }
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
@@ -506,15 +522,22 @@ class BankGuardService : Service() {
             .build()
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH, notification)
+    private fun startForegroundCompat(notification: Notification): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH, notification)
+            }
+            true
+        }.getOrElse { error ->
+            GlobalState.log("BankGuardService startForeground failed: $error")
+            stopSelf()
+            false
         }
     }
 
@@ -543,7 +566,8 @@ class BankGuardService : Service() {
         private const val REQ_RESTORE_ACTION = 9352
         private const val REQ_ALERT_HIDE = 9353
         private const val REQ_ALERT_REOPEN = 9354
-        private const val POLL_INTERVAL_MS = 1_200L
+        private const val POLL_INTERVAL_MS = 1_800L
+        private const val SETTINGS_DEBOUNCE_MS = 180L
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         private const val ACTION_STOP = "com.follow.clash.bankguard.STOP"
 

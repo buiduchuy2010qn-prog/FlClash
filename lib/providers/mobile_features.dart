@@ -325,6 +325,7 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
       } catch (_) {}
     }
 
+    final restoreMtu = system.isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.rule,
@@ -332,10 +333,10 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
           for (final key in state.generalOverrideKeys)
             if (key != GeneralOverrideKey.ipv6) key,
         },
-        tun: state.tun.copyWith(stack: TunStack.mips, mtu: defaultTunMtu),
+        tun: state.tun.copyWith(stack: TunStack.mips, mtu: restoreMtu),
         tunOverride: state.tunOverride.copyWith(
           strictRoute: false,
-          mtu: defaultTunMtu,
+          mtu: restoreMtu,
         ),
         tunOverrideKeys: {
           for (final key in state.tunOverrideKeys)
@@ -554,6 +555,7 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
       } catch (_) {}
     }
 
+    final restoreMtu = system.isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         unifiedDelay: true,
@@ -569,12 +571,12 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
         },
         tun: state.tun.copyWith(
           stack: TunStack.mips,
-          mtu: defaultTunMtu,
+          mtu: restoreMtu,
           congestionController: defaultCongestionController,
         ),
         tunOverride: state.tunOverride.copyWith(
           strictRoute: false,
-          mtu: defaultTunMtu,
+          mtu: restoreMtu,
           congestionController: defaultCongestionController,
         ),
         tunOverrideKeys: {

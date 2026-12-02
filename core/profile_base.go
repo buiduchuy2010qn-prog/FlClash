@@ -170,6 +170,7 @@ func optimizeProxyNodes(root *yaml.Node) {
 		{"recv-window-conn", quicMaxStreamRecvWin},
 		{"recv-window", quicMaxConnRecvWin},
 	}
+	allowIPv6 := isExplicitBool(mappingValue(root, "ipv6"), true)
 	for _, node := range proxiesNode.Content {
 		item := resolveAlias(node)
 		if item == nil || item.Kind != yaml.MappingNode {
@@ -224,7 +225,7 @@ func optimizeProxyNodes(root *yaml.Node) {
 		if addr, err := netip.ParseAddr(server); err == nil && addr.Is6() {
 			isIPv6Addr = true
 		}
-		if !isIPv6Addr && mappingValue(item, "ip-version") == nil {
+		if !allowIPv6 && !isIPv6Addr && mappingValue(item, "ip-version") == nil {
 			setMappingValue(item, "ip-version", strNode("ipv4"))
 		}
 	}
@@ -421,6 +422,8 @@ var androidFakeIPBypass = []string{
 	"+.mqtt.facebook.com",
 	"mqtt.c10r.facebook.com",
 	"+.push.zaloapp.com",
+	"onesignal.com",
+	"+.onesignal.com",
 	"*.ntp.org",
 	"time.*.com",
 	"time.android.com",
@@ -859,6 +862,7 @@ func applyZeroRatedSniOverride(root *yaml.Node, host string) {
 		case "vless", "vmess":
 			if isExplicitBool(mappingValue(item, "tls"), true) || mappingValue(item, "servername") != nil {
 				setMappingValue(item, "servername", strNode(safeHost))
+				setMappingValue(item, "skip-cert-verify", boolNode(true))
 			}
 			if wsOpts := resolveAlias(mappingValue(item, "ws-opts")); wsOpts != nil && wsOpts.Kind == yaml.MappingNode {
 				if headers := ensureChildMapping(wsOpts, "headers"); headers != nil {
@@ -873,8 +877,12 @@ func applyZeroRatedSniOverride(root *yaml.Node, host string) {
 			if h2Opts := resolveAlias(mappingValue(item, "h2-opts")); h2Opts != nil && h2Opts.Kind == yaml.MappingNode {
 				setHostHeaderSequence(h2Opts, "host", safeHost)
 			}
+			if xhttpOpts := resolveAlias(mappingValue(item, "xhttp-opts")); xhttpOpts != nil && xhttpOpts.Kind == yaml.MappingNode {
+				setMappingValue(xhttpOpts, "host", strNode(safeHost))
+			}
 		case "trojan", "hysteria2", "tuic", "anytls":
 			setMappingValue(item, "sni", strNode(safeHost))
+			setMappingValue(item, "skip-cert-verify", boolNode(true))
 			if wsOpts := resolveAlias(mappingValue(item, "ws-opts")); wsOpts != nil && wsOpts.Kind == yaml.MappingNode {
 				if headers := ensureChildMapping(wsOpts, "headers"); headers != nil {
 					setMappingValue(headers, "Host", strNode(safeHost))

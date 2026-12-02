@@ -1,10 +1,15 @@
 package com.follow.clash.service
 
+import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
 import android.app.Service
 import android.content.ComponentCallbacks2
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import com.follow.clash.common.BroadcastAction
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ensureNotificationChannel
 import com.follow.clash.common.sendBroadcast
+import com.follow.clash.common.startForeground
 import com.follow.clash.core.Core
 
 interface ManagedService {
@@ -14,6 +19,30 @@ interface ManagedService {
 
     companion object {
         const val ACTION_INTERNAL_START = "com.follow.clash.service.INTERNAL_START"
+    }
+}
+
+/**
+ * Satisfies Android's foreground service contract immediately inside `onStartCommand`
+ * before asynchronous Core/TUN startup runs.
+ */
+internal fun Service.ensureForegroundPlaceholder() {
+    runCatching {
+        ensureNotificationChannel()
+        val notification = NotificationCompat.Builder(this, GlobalState.NOTIFICATION_CHANNEL)
+            .setSmallIcon(R.drawable.ic_service)
+            .setContentTitle("FlClash")
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    foregroundServiceBehavior = FOREGROUND_SERVICE_IMMEDIATE
+                }
+            }
+            .build()
+        startForeground(notification)
     }
 }
 

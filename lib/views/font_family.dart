@@ -57,6 +57,7 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final installed = _installed ?? const <_InstalledFont>[];
+    final isVi = Localizations.localeOf(context).languageCode == 'vi';
     return SelectionSheet<_FontChoice>(
       title: appLocalizations.fontFamily,
       loadingStatus: _installed == null
@@ -78,7 +79,23 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
         _DefaultFont() => title,
         _InstalledFont(:final family) => _FontLabel(
           family: family,
-          child: title,
+          child: isVi
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    title,
+                    Text(
+                      'Aa Ăă Đđ Ơơ Ưư — Tiếng Việt',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                )
+              : title,
         ),
       },
       selectedOf: (ref) => switch (ref.watch(

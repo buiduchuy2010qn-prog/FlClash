@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.core.content.pm.ShortcutManagerCompat
+import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.QuickAction
@@ -51,6 +52,10 @@ class QuickActionActivity : Activity() {
                 }
             }
             return false
+        }
+        if (intent.action == Components.ACTION_OPEN_WIRELESS_DEBUGGING) {
+            AdbPairClient.openWirelessDebuggingSettings(this)
+            return true
         }
         if (intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}") {
             GlobalState.launch {

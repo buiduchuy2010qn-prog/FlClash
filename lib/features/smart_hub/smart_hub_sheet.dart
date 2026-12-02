@@ -498,7 +498,6 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     final portalBinding = profile == null
         ? null
         : ref.watch(portalAccountsProvider.select((s) => s[profile.id]));
-    final forecast = ref.watch(currentQuotaForecastProvider);
     final isStart = ref.watch(isStartProvider);
     final suspended = isStart && ref.watch(suspendProvider);
     final dns = ref.watch(
@@ -510,26 +509,6 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     final activeTarget = ref.watch(activeProxyTargetProvider);
     final groups = ref.watch(groupsProvider);
     final selectedMap = ref.watch(selectedMapProvider);
-    final delayMap = ref.watch(delayDataSourceProvider);
-    final activeDelayMs = activeTarget == null
-        ? null
-        : computeProxyDelayState(
-            proxyName: activeTarget.proxyName,
-            testUrl: activeTarget.testUrl,
-            groups: groups,
-            selectedMap: selectedMap,
-            delayMap: delayMap,
-          ).delay;
-
-    final health = evaluateConnectionHealth(
-      isRunning: isStart,
-      suspended: suspended,
-      activeDelayMs: activeDelayMs,
-      dns: dns,
-      ipv6Enabled: ipv6Enabled,
-      isMobile: system.isAndroid,
-      footprint: _footprint,
-    );
 
     final hideIp = ref.watch(
       appSettingProvider.select((state) => state.hideIp),
@@ -547,7 +526,6 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     final adBlockEnabled = ref.watch(adBlockShieldProvider);
     final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
     final dailyTrafficEnabled = ref.watch(dailyTrafficEnabledProvider);
-    final dailyLedger = ref.watch(dailyTrafficProvider);
     final securityReport = profile == null
         ? null
         : ref.watch(profileSecurityProvider.select((s) => s[profile.id]));
@@ -557,21 +535,6 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
     );
     final singleDeviceGuarded =
         !autoFailover && closeConnections && !ipv6Enabled;
-
-    final healthColor = switch (health.grade) {
-      HealthGrade.excellent => colors.success,
-      HealthGrade.stable => colors.primary,
-      HealthGrade.attention => colors.warning,
-      HealthGrade.stopped => colors.onSurfaceVariant,
-    };
-    final healthLabel = switch (health.grade) {
-      HealthGrade.excellent =>
-        '${health.score}/100 · ${l.smartHealthExcellent}',
-      HealthGrade.stable => '${health.score}/100 · ${l.smartHealthStable}',
-      HealthGrade.attention =>
-        '${health.score}/100 · ${l.smartHealthAttention}',
-      HealthGrade.stopped => l.smartHealthStopped,
-    };
 
     final footprint = _footprint;
     final footprintText = !isStart
@@ -600,12 +563,6 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
         : deviceMeta.isAtLimit
         ? colors.warning
         : colors.success;
-
-    final todayTotal = dailyLedger.today().total;
-    final weekTotal = dailyLedger.sumDays(7).total;
-    final dailyTrafficSubtitle = dailyTrafficEnabled
-        ? '${l.dailyTrafficToday}: ${todayTotal.traffic.show} · ${l.dailyTraffic7Days}: ${weekTotal.traffic.show}'
-        : l.dailyTrafficDesc;
 
     return Scaffold(
       title: l.smartHubTitle,
@@ -777,7 +734,18 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.clock),
                 title: Text(l.dailyTraffic),
-                subtitle: Text(dailyTrafficSubtitle),
+                subtitle: dailyTrafficEnabled
+                    ? Consumer(
+                        builder: (context, ref, _) {
+                          final dailyLedger = ref.watch(dailyTrafficProvider);
+                          final todayTotal = dailyLedger.today().total;
+                          final weekTotal = dailyLedger.sumDays(7).total;
+                          return Text(
+                            '${l.dailyTrafficToday}: ${todayTotal.traffic.show} · ${l.dailyTraffic7Days}: ${weekTotal.traffic.show}',
+                          );
+                        },
+                      )
+                    : Text(l.dailyTrafficDesc),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: () => unawaited(showDailyTrafficSheet(context)),
               ),
@@ -796,11 +764,49 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
             items: [
               DetailRow(
                 title: l.smartHealthTitle,
-                value: Text(
-                  healthLabel,
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .copyWith(color: healthColor),
+                value: Consumer(
+                  builder: (context, ref, _) {
+                    final delayMap = ref.watch(delayDataSourceProvider);
+                    final activeDelayMs = activeTarget == null
+                        ? null
+                        : computeProxyDelayState(
+                            proxyName: activeTarget.proxyName,
+                            testUrl: activeTarget.testUrl,
+                            groups: groups,
+                            selectedMap: selectedMap,
+                            delayMap: delayMap,
+                          ).delay;
+                    final health = evaluateConnectionHealth(
+                      isRunning: isStart,
+                      suspended: suspended,
+                      activeDelayMs: activeDelayMs,
+                      dns: dns,
+                      ipv6Enabled: ipv6Enabled,
+                      isMobile: system.isAndroid,
+                      footprint: footprint,
+                    );
+                    final healthColor = switch (health.grade) {
+                      HealthGrade.excellent => colors.success,
+                      HealthGrade.stable => colors.primary,
+                      HealthGrade.attention => colors.warning,
+                      HealthGrade.stopped => colors.onSurfaceVariant,
+                    };
+                    final healthLabel = switch (health.grade) {
+                      HealthGrade.excellent =>
+                        '${health.score}/100 · ${l.smartHealthExcellent}',
+                      HealthGrade.stable =>
+                        '${health.score}/100 · ${l.smartHealthStable}',
+                      HealthGrade.attention =>
+                        '${health.score}/100 · ${l.smartHealthAttention}',
+                      HealthGrade.stopped => l.smartHealthStopped,
+                    };
+                    return Text(
+                      healthLabel,
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(color: healthColor),
+                    );
+                  },
                 ),
               ),
               DetailRow(
@@ -935,99 +941,105 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 ),
             ],
           ),
-          generateSection(
-            title: l.activeDevices,
-            items: [
-              if (deviceMeta?.planName case final planName?)
-                DetailRow(
-                  title: l.planName,
-                  value: Text(
-                    planName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          Consumer(
+            builder: (context, ref, _) {
+              final forecast = ref.watch(currentQuotaForecastProvider);
+              return generateSection(
+                title: l.activeDevices,
+                items: [
+                  if (deviceMeta?.planName case final planName?)
+                    DetailRow(
+                      title: l.planName,
+                      value: Text(
+                        planName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  DetailRow(
+                    title: profile?.realLabel ?? l.profile,
+                    value: Text(
+                      deviceValue,
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(color: deviceColor),
+                    ),
                   ),
-                ),
-              DetailRow(
-                title: profile?.realLabel ?? l.profile,
-                value: Text(
-                  deviceValue,
-                  style: AppTextStyle.subheadline
-                      .of(context, emphasized: true)
-                      .copyWith(color: deviceColor),
-                ),
-              ),
-              if (forecast != null)
-                DetailRow(
-                  title: l.quotaForecast,
-                  value: Text(
-                    _formatForecastText(context, forecast),
-                    style: AppTextStyle.subheadline
-                        .of(context)
-                        .copyWith(
-                          color: switch (forecast.status) {
-                            QuotaBurnStatus.exhausted ||
-                            QuotaBurnStatus.critical => colors.error,
-                            QuotaBurnStatus.tight => colors.warning,
-                            QuotaBurnStatus.comfortable => colors.success,
-                          },
-                        ),
+                  if (forecast != null)
+                    DetailRow(
+                      title: l.quotaForecast,
+                      value: Text(
+                        _formatForecastText(context, forecast),
+                        style: AppTextStyle.subheadline
+                            .of(context)
+                            .copyWith(
+                              color: switch (forecast.status) {
+                                QuotaBurnStatus.exhausted ||
+                                QuotaBurnStatus.critical => colors.error,
+                                QuotaBurnStatus.tight => colors.warning,
+                                QuotaBurnStatus.comfortable => colors.success,
+                              },
+                            ),
+                      ),
+                    ),
+                  if (forecast?.dailyBudgetBytes case final budget?)
+                    DetailRow(
+                      title: l.quotaDailyBudgetLabel,
+                      value: Text(l.quotaDailyBudget(budget.traffic.show)),
+                    ),
+                  ListItem.toggle(
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(l.expiryAlertsToggle),
+                    subtitle: Text(l.expiryAlertsToggleDesc),
+                    value: expiryAlertsEnabled,
+                    onChanged: (value) {
+                      ref.read(expiryAlertsEnabledProvider.notifier).value =
+                          value;
+                    },
                   ),
-                ),
-              if (forecast?.dailyBudgetBytes case final budget?)
-                DetailRow(
-                  title: l.quotaDailyBudgetLabel,
-                  value: Text(l.quotaDailyBudget(budget.traffic.show)),
-                ),
-              ListItem.toggle(
-                leading: const GlyphIcon(AppGlyphs.info),
-                title: Text(l.expiryAlertsToggle),
-                subtitle: Text(l.expiryAlertsToggleDesc),
-                value: expiryAlertsEnabled,
-                onChanged: (value) {
-                  ref.read(expiryAlertsEnabledProvider.notifier).value = value;
-                },
-              ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.account),
-                title: Text(l.portalAccountTitle),
-                subtitle: Text(
-                  switch (portalBinding) {
-                    null => l.portalAccountSubtitle,
-                    final b when b.authExpired => l.portalSessionExpired,
-                    final b => l.portalConnectedAs(b.email),
-                  },
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(
-                  showPortalAccountSheet(context, profile: profile),
-                ),
-              ),
-              if (profile != null)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.link),
-                  title: Text(l.portalAccountSync),
-                  subtitle: Text(l.portalConnectSubtitle),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () =>
-                      unawaited(showPortalConnectSheet(context, profile)),
-                ),
-              if (profile != null && profile.type == ProfileType.url)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.sync),
-                  title: Text(l.update),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () => unawaited(syncProfile(ref, profile)),
-                ),
-              if (deviceMeta?.portalUrl case final portalUrl?)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.openExternal),
-                  title: Text(l.openPlanPortal),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () => unawaited(dialogs.openUrl(portalUrl)),
-                ),
-            ],
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.account),
+                    title: Text(l.portalAccountTitle),
+                    subtitle: Text(
+                      switch (portalBinding) {
+                        null => l.portalAccountSubtitle,
+                        final b when b.authExpired => l.portalSessionExpired,
+                        final b => l.portalConnectedAs(b.email),
+                      },
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: () => unawaited(
+                      showPortalAccountSheet(context, profile: profile),
+                    ),
+                  ),
+                  if (profile != null)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.link),
+                      title: Text(l.portalAccountSync),
+                      subtitle: Text(l.portalConnectSubtitle),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () =>
+                          unawaited(showPortalConnectSheet(context, profile)),
+                    ),
+                  if (profile != null && profile.type == ProfileType.url)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.sync),
+                      title: Text(l.update),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(syncProfile(ref, profile)),
+                    ),
+                  if (deviceMeta?.portalUrl case final portalUrl?)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.openExternal),
+                      title: Text(l.openPlanPortal),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(dialogs.openUrl(portalUrl)),
+                    ),
+                ],
+              );
+            },
           ),
           if (footprint != null && footprint.topConsumers.isNotEmpty)
             generateSection(

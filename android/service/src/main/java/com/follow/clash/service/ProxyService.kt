@@ -35,7 +35,12 @@ class ProxyService : Service(), ManagedService {
 
     override fun onBind(intent: Intent): IBinder = binder
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ManagedService.ACTION_INTERNAL_START) {
+            ensureForegroundPlaceholder()
+        }
+        return START_STICKY
+    }
 
     override fun start() {
         try {

@@ -11,6 +11,8 @@ enum FontFamily {
 }
 
 extension FontFamilyTextStyle on TextStyle {
-  TextStyle get toJetBrainsMono =>
-      copyWith(fontFamily: FontFamily.jetBrainsMono.value);
+  TextStyle get toJetBrainsMono => copyWith(
+    fontFamily: FontFamily.jetBrainsMono.value,
+    fontFamilyFallback: const ['Roboto', 'Noto Sans', 'Twemoji'],
+  );
 }

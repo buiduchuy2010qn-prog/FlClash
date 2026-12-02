@@ -22,7 +22,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import com.follow.clash.common.Components
 import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
 import com.follow.clash.tether.AdbTetherLauncher
 import kotlinx.coroutines.CoroutineScope
@@ -80,15 +82,20 @@ class AdbPairingService : Service() {
             }
             else -> {
                 ensureChannel(this)
+                detectedPort = -1
+                startForegroundCompat(buildSearchingNotification())
                 val cachedPort = AdbPairClient.latestDiscoveredPairingPort
-                    .takeIf { it in 1..65535 && AdbPorts.isPortListening(it) }
-                if (cachedPort != null) {
-                    detectedPort = cachedPort
-                    detectedHost = AdbPairClient.latestDiscoveredPairingHost
-                    startForegroundCompat(buildFoundNotification(cachedPort, detectedHost, null, alert = false))
-                } else {
-                    detectedPort = -1
-                    startForegroundCompat(buildSearchingNotification())
+                if (cachedPort in 1..65535) {
+                    serviceScope.launch {
+                        if (!destroyed && detectedPort !in 1..65535 && AdbPorts.isPortListening(cachedPort)) {
+                            detectedPort = cachedPort
+                            detectedHost = AdbPairClient.latestDiscoveredPairingHost
+                            NotificationManagerCompat.from(this@AdbPairingService).notify(
+                                NOTIFICATION_ID,
+                                buildFoundNotification(cachedPort, detectedHost, null, alert = false),
+                            )
+                        }
+                    }
                 }
                 startDiscovery()
                 scheduleAutoTimeout()
@@ -107,14 +114,16 @@ class AdbPairingService : Service() {
     }
 
     private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
         }
     }
 
@@ -407,12 +416,12 @@ class AdbPairingService : Service() {
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_open_settings, "Open Wireless Debugging"),
-                buildServicePendingIntent(ACTION_OPEN_SETTINGS, REQ_OPEN_SETTINGS),
+                buildOpenSettingsPendingIntent(),
             )
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_stop, "Stop"),
-                buildServicePendingIntent(ACTION_STOP, REQ_STOP),
+                buildStopPendingIntent(),
             )
             .build()
     }
@@ -474,7 +483,7 @@ class AdbPairingService : Service() {
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_stop, "Stop"),
-                buildServicePendingIntent(ACTION_STOP, REQ_STOP),
+                buildStopPendingIntent(),
             )
             .build()
     }
@@ -498,12 +507,12 @@ class AdbPairingService : Service() {
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_open_settings, "Open Wireless Debugging"),
-                buildServicePendingIntent(ACTION_OPEN_SETTINGS, REQ_OPEN_SETTINGS),
+                buildOpenSettingsPendingIntent(),
             )
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_stop, "Stop"),
-                buildServicePendingIntent(ACTION_STOP, REQ_STOP),
+                buildStopPendingIntent(),
             )
             .build()
     }
@@ -525,11 +534,26 @@ class AdbPairingService : Service() {
             .build()
     }
 
-    private fun buildServicePendingIntent(action: String, requestCode: Int): PendingIntent {
-        val intent = Intent(this, AdbPairingService::class.java).apply { this.action = action }
-        return PendingIntent.getService(
+    private fun buildOpenSettingsPendingIntent(): PendingIntent {
+        val intent = Components.quickActionActivity.intent.apply {
+            action = Components.ACTION_OPEN_WIRELESS_DEBUGGING
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        return PendingIntent.getActivity(
             this,
-            requestCode,
+            REQ_OPEN_SETTINGS,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private fun buildStopPendingIntent(): PendingIntent {
+        val intent = Intent(this, AdbPairInputReceiver::class.java).apply {
+            action = AdbPairInputReceiver.ACTION_STOP
+        }
+        return PendingIntent.getBroadcast(
+            this,
+            REQ_STOP,
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -589,10 +613,8 @@ class AdbPairingService : Service() {
 
         fun stop(context: Context) {
             val app = context.applicationContext
-            val intent = Intent(app, AdbPairingService::class.java).apply {
-                action = ACTION_STOP
-            }
-            runCatching { app.startService(intent) }
+            runCatching { NotificationManagerCompat.from(app).cancel(NOTIFICATION_ID) }
+            runCatching { app.stopService(Intent(app, AdbPairingService::class.java)) }
         }
 
         fun ensureChannel(context: Context) {

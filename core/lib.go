@@ -253,11 +253,13 @@ var (
 )
 
 func handleUpdateDns(value string) {
-	// mihomo turns the [""] that Split returns for no servers into a "udp://:"
-	// nameserver, which keeps the system resolver off its default fallback.
+	// Keep system DNS populated with non-China public resolvers if the active
+	// link reports no DNS servers during a cellular handoff.
 	var addr []string
 	if value != "" {
 		addr = strings.Split(value, ",")
+	} else {
+		addr = []string{"1.1.1.1:53", "8.8.8.8:53"}
 	}
 	seq := dnsUpdateSeq.Add(1)
 	safeGo("updateDns", func() {

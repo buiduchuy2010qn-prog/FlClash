@@ -746,21 +746,21 @@ rules:
 	for _, p := range raw.Proxy {
 		byName[fmt.Sprint(p["name"])] = p
 	}
-	if byName["vless-ws"]["servername"] != "m.tiktok.com" {
-		t.Errorf("vless-ws servername = %#v, want m.tiktok.com", byName["vless-ws"]["servername"])
+	if byName["vless-ws"]["servername"] != "m.tiktok.com" || byName["vless-ws"]["skip-cert-verify"] != true {
+		t.Errorf("vless-ws = %#v, want servername=m.tiktok.com and skip-cert-verify=true", byName["vless-ws"])
 	}
 	wsHeaders := byName["vless-ws"]["ws-opts"].(map[string]any)["headers"].(map[string]any)
 	if wsHeaders["Host"] != "m.tiktok.com" {
 		t.Errorf("vless-ws ws-opts.headers.Host = %#v, want m.tiktok.com", wsHeaders["Host"])
 	}
-	if byName["reality-node"]["servername"] != "yahoo.com" {
-		t.Errorf("reality-node servername = %#v, want yahoo.com untouched", byName["reality-node"]["servername"])
+	if byName["reality-node"]["servername"] != "yahoo.com" || byName["reality-node"]["skip-cert-verify"] == true {
+		t.Errorf("reality-node = %#v, want yahoo.com and no forced skip-cert-verify", byName["reality-node"])
 	}
-	if byName["trojan-node"]["sni"] != "m.tiktok.com" {
-		t.Errorf("trojan-node sni = %#v, want m.tiktok.com", byName["trojan-node"]["sni"])
+	if byName["trojan-node"]["sni"] != "m.tiktok.com" || byName["trojan-node"]["skip-cert-verify"] != true {
+		t.Errorf("trojan-node = %#v, want sni=m.tiktok.com and skip-cert-verify=true", byName["trojan-node"])
 	}
-	if byName["hy2-node"]["sni"] != "m.tiktok.com" {
-		t.Errorf("hy2-node sni = %#v, want m.tiktok.com", byName["hy2-node"]["sni"])
+	if byName["hy2-node"]["sni"] != "m.tiktok.com" || byName["hy2-node"]["skip-cert-verify"] != true {
+		t.Errorf("hy2-node = %#v, want sni=m.tiktok.com and skip-cert-verify=true", byName["hy2-node"])
 	}
 	if _, exists := byName["ss-node"]["sni"]; exists {
 		t.Errorf("ss-node unexpectedly got sni field: %#v", byName["ss-node"])

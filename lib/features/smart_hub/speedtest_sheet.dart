@@ -220,7 +220,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
                   ),
                   subtitle: group != null ? Text(group.name) : null,
                 ),
-                Padding(
+                GroupedSectionItem(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: SizedBox(
                     width: double.infinity,

@@ -188,7 +188,7 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
               if (qrData.isNotEmpty) ...[
                 generateSection(
                   items: [
-                    Padding(
+                    GroupedSectionItem(
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
                       child: Column(
                         children: [
@@ -246,7 +246,7 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
                     onChanged: (value) => setState(() => _hidden = value),
                   ),
                   if (_error != null && _error!.isNotEmpty)
-                    Padding(
+                    GroupedSectionItem(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                       child: Text(
                         _error!,
@@ -255,13 +255,17 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
                             .copyWith(color: colors.error),
                       ),
                     ),
-                  Padding(
+                  GroupedSectionItem(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: SizedBox(
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: _saving ? null : () => unawaited(_save()),
-                        child: Text(l.hotspotSaveWifiConfig),
+                        child: Text(
+                          l.hotspotSaveWifiConfig,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
@@ -298,6 +302,7 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
 
   late HotspotAutomationConfig _config;
   bool _saving = false;
+  HotspotAutomationConfig? _pendingConfig;
 
   @override
   void initState() {
@@ -309,18 +314,35 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
     if (next != null) {
       setState(() => _config = next);
     }
-    if (_saving || app == null) return;
+    if (app == null) return;
+    if (_saving) {
+      _pendingConfig = next ?? _config;
+      return;
+    }
     setState(() => _saving = true);
     try {
-      final status = await app!.setHotspotAutomationConfig(_config);
-      if (!mounted) return;
-      widget.onStatusUpdated(status);
+      HotspotAutomationStatus? lastStatus;
+      var current = _config;
+      while (true) {
+        _pendingConfig = null;
+        lastStatus = await app!.setHotspotAutomationConfig(current);
+        if (!mounted) return;
+        final queued = _pendingConfig;
+        if (queued == null) break;
+        current = queued;
+      }
+      if (lastStatus != null) {
+        widget.onStatusUpdated(lastStatus);
+      }
       dialogs.showBanner(
         context.appLocalizations.hotspotAutoSavedTip,
         level: BannerLevel.success,
       );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        _pendingConfig = null;
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -354,7 +376,7 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
     required ValueChanged<int> onPick,
   }) {
     final colors = context.colorScheme;
-    return Padding(
+    return GroupedSectionItem(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: ConnectedButtonGroup(
         children: [
@@ -660,10 +682,10 @@ class _AdbDiagnosticSheetState extends State<AdbDiagnosticSheet> {
                       _diag.shizukuGranted
                           ? 'OK'
                           : (_diag.shizukuRunning
-                                ? 'Running'
+                                ? l.shizukuStateReady
                                 : (_diag.shizukuInstalled
-                                      ? 'Stopped'
-                                      : 'Not installed')),
+                                      ? l.shizukuStateNotRunning
+                                      : l.shizukuStateNotInstalled)),
                     ),
                   ),
                   boolRow(l.adbDiagRootRow, _diag.rootAvailable),

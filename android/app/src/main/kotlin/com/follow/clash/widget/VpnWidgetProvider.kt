@@ -14,34 +14,64 @@ import com.follow.clash.R
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
 import com.follow.clash.common.Components
+import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
 import com.follow.clash.common.quickIntent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class VpnWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        pinnedWidgetsKnown = true
+    }
+
+    override fun onDisabled(context: Context) {
+        pinnedWidgetsKnown = false
+        super.onDisabled(context)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        updateWidgets(context, appWidgetManager, appWidgetIds)
+        if (appWidgetIds.isEmpty()) return
+        pinnedWidgetsKnown = true
+        val appCtx = context.applicationContext
+        val pendingResult = goAsync()
+        GlobalState.launch(Dispatchers.IO) {
+            try {
+                updateWidgets(appCtx, appWidgetManager, appWidgetIds)
+            } finally {
+                runCatching { pendingResult.finish() }
+            }
+        }
     }
 
     companion object {
+        @Volatile
+        private var pinnedWidgetsKnown: Boolean? = null
+
         fun componentName(context: Context): ComponentName =
             ComponentName(context, VpnWidgetProvider::class.java)
 
         fun hasWidgets(context: Context): Boolean {
+            pinnedWidgetsKnown?.let { return it }
             val manager = AppWidgetManager.getInstance(context) ?: return false
-            return manager.getAppWidgetIds(componentName(context)).isNotEmpty()
+            return manager.getAppWidgetIds(componentName(context)).isNotEmpty().also {
+                pinnedWidgetsKnown = it
+            }
         }
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(componentName(context))
+            pinnedWidgetsKnown = ids.isNotEmpty()
             if (ids.isEmpty()) return
             updateWidgets(context, manager, ids)
         }
@@ -57,6 +87,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
             val hotspotActive = LiveTelemetry.hotspotActive.value
             val hotspotClients = LiveTelemetry.hotspotClientCount.value
             val nowMs = System.currentTimeMillis()
+            val (hasBankPerm, bankHidden) = DeveloperPrivacyManager.readWidgetBankState(context)
 
             for (appWidgetId in appWidgetIds) {
                 val views = buildRemoteViews(
@@ -67,6 +98,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     hotspotActive = hotspotActive,
                     hotspotClients = hotspotClients,
                     nowMs = nowMs,
+                    hasBankPerm = hasBankPerm,
+                    bankHidden = bankHidden,
                 )
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
@@ -80,6 +113,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             hotspotActive: Boolean,
             hotspotClients: Int,
             nowMs: Long,
+            hasBankPerm: Boolean,
+            bankHidden: Boolean,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_vpn_control)
 
@@ -135,12 +170,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 )
             }
 
-            val bankStatus = DeveloperPrivacyManager.getStatusMap(context)
-            val hasBankPerm = bankStatus["hasWriteSecureSettings"] == true
             if (hasBankPerm) {
-                val bankHidden = bankStatus["isBankSafe"] == true ||
-                    bankStatus["debugOnlyHidden"] == true ||
-                    bankStatus["hotspotSafeHidden"] == true
                 val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_BG)
                     .setComponent(Components.hotspotActionReceiver)
                 val bankPi = PendingIntent.getBroadcast(
