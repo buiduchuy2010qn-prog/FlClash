@@ -6388,4 +6388,128 @@ class AppLocalizationsVi extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return 'Đã bật lại: $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection => 'Mở nhanh App Ngân hàng 1 chạm';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty =>
+      'Chưa tìm thấy app Ngân hàng / Ví Việt Nam trên máy';
+
+  @override
+  String get bankPrivacyQuickLaunchHint =>
+      'Chạm để tự ẩn Gỡ lỗi rồi mở thẳng app này';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return 'Hiện thêm $count app Ngân hàng';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => 'Thu gọn danh sách Ngân hàng';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return 'Đã ẩn Gỡ lỗi · Đang mở $app';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => 'Hẹn giờ tự bật lại Gỡ lỗi';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => 'Tắt';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes phút';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc =>
+      'Tự khôi phục Gỡ lỗi sau khi dùng Bank xong để khỏi quên kẹt phát Wi-Fi';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return 'Sẽ tự bật lại sau ~$minutes phút (hoặc bấm Xong ngay trên thông báo)';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return 'Hẹn giờ tự bật lại: $value';
+  }
+
+  @override
+  String get tetherBankProxySection =>
+      'Phát Wi-Fi An toàn Bank (Proxy LAN · Không cần ADB)';
+
+  @override
+  String get tetherBankProxyToggleTitle =>
+      'Phát mạng VPN qua Proxy HTTP (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc =>
+      'Chia sẻ 0đ/VPN không cần giữ Gỡ lỗi USB — vừa phát mạng vừa mở Bank gắt bình thường';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot =>
+      'Mở cài đặt Điểm phát Wi-Fi hệ thống';
+
+  @override
+  String get tetherBankProxyHideDebugNow =>
+      'Ẩn 2 Gỡ lỗi ngay (vẫn giữ phát Proxy LAN)';
+
+  @override
+  String get tetherBankProxyGuideTitle => 'Hướng dẫn 2 bước cho máy nhận';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return 'Bật Điểm phát Wi-Fi hệ thống -> Máy kia vào cài đặt Wi-Fi chọn Proxy Thủ công: $address';
+  }
+
+  @override
+  String get carrierCustomHostSection => 'Thử nhanh Host / SNI 0đ qua 4G gốc';
+
+  @override
+  String get carrierCustomHostLabel => 'Tên miền / SNI';
+
+  @override
+  String get carrierCustomHostRun => 'Bắn thử qua SIM 4G gốc';
+
+  @override
+  String get carrierCustomHostRunning => 'Đang thử qua 4G gốc...';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Nhập tên miền hợp lệ (vd: m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'Chưa có sóng dữ liệu di động 4G/5G. Hãy bật Dữ liệu di động.';
+
+  @override
+  String get carrierCustomHostDnsRow => 'Phân giải DNS 4G';
+
+  @override
+  String get carrierCustomHostTlsRow => 'Bắt tay TLS cổng 443';
+
+  @override
+  String get carrierCustomHostHttpRow => 'Cổng HTTP 80';
+
+  @override
+  String get carrierCustomHostCaptiveWarn =>
+      'Phát hiện nhà mạng chuyển hướng trang nạp tiền ở cổng HTTP 80';
+
+  @override
+  String get dashboardCarrierBankTitle => 'SIM 4G & Ẩn Gỡ lỗi Bank';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Theo dõi gói nền SIM và gạt 1 chạm ẩn Gỡ lỗi mở app Ngân hàng';
+
+  @override
+  String get dashboardCarrierBankTapProbe =>
+      'Chạm để soi gói nền SIM & thử host SNI';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Bank)';
 }

@@ -5985,4 +5985,115 @@ class AppLocalizationsZh extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return '已开启：$flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection => '一键安全启动银行应用';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty => '暂未检测到已安装的银行与钱包应用';
+
+  @override
+  String get bankPrivacyQuickLaunchHint => '点击自动隐藏调试并直接打开应用';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return '展开其余 $count 个银行应用';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => '收起银行应用列表';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return '已隐藏调试 · 正在打开 $app';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => '自动恢复调试计时器';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => '关闭';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc => '倒计时结束后自动重新开启调试，避免忘记恢复影响热点分享';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return '约 $minutes 分钟后自动恢复（也可在通知栏点击一键恢复）';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return '自动恢复计时：$value';
+  }
+
+  @override
+  String get tetherBankProxySection => '银行友好热点分享 (局域网代理 · 免 ADB)';
+
+  @override
+  String get tetherBankProxyToggleTitle => '通过 HTTP 代理分享 VPN (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc => '无需保持 USB 调试开启即可共享网络 — 与严格银行风控兼容';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot => '打开系统个人热点设置';
+
+  @override
+  String get tetherBankProxyHideDebugNow => '立即隐藏 2 项调试 (保持代理分享)';
+
+  @override
+  String get tetherBankProxyGuideTitle => '两步连接设置';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return '开启系统热点 -> 在另一台设备的 Wi-Fi 代理中选择手动并填入：$address';
+  }
+
+  @override
+  String get carrierCustomHostSection => '自定义 4G 免流 SNI / 域名测速';
+
+  @override
+  String get carrierCustomHostLabel => '域名 / SNI';
+
+  @override
+  String get carrierCustomHostRun => '直连 4G 流量探测该域名';
+
+  @override
+  String get carrierCustomHostRunning => '正在通过 4G 直连探测...';
+
+  @override
+  String get carrierCustomHostInvalid => '请输入有效域名（如 m.tiktok.com）';
+
+  @override
+  String get carrierCustomHostNoCellular => '未检测到活跃的 4G/5G 蜂窝网络，请开启移动数据。';
+
+  @override
+  String get carrierCustomHostDnsRow => '4G DNS 解析';
+
+  @override
+  String get carrierCustomHostTlsRow => 'TLS 443 握手';
+
+  @override
+  String get carrierCustomHostHttpRow => 'HTTP 80 端口';
+
+  @override
+  String get carrierCustomHostCaptiveWarn => 'HTTP 80 检测到运营商充值/门户重定向';
+
+  @override
+  String get dashboardCarrierBankTitle => 'SIM 4G 与银行保护';
+
+  @override
+  String get dashboardCarrierBankDesc => '实时查看 SIM 免流状态并一键隐藏调试打开银行';
+
+  @override
+  String get dashboardCarrierBankTapProbe => '点击检测 SIM 套餐与测试 SNI 域名';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => '隐藏调试 (银行)';
 }

@@ -6183,4 +6183,117 @@ class AppLocalizationsKo extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return '켰습니다: $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection => '원터치 금융 앱 안전 실행';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty => '설치된 금융/결제 앱을 찾지 못했습니다';
+
+  @override
+  String get bankPrivacyQuickLaunchHint => '탭하면 디버깅을 숨기고 바로 실행합니다';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return '금융 앱 $count개 더 보기';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => '금융 앱 목록 접기';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return '디버깅 숨김 · $app 실행됨';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => '디버깅 자동 복원 타이머';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => '끄기';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc => '일정 시간 후 디버깅 설정을 자동으로 다시 켭니다';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return '약 $minutes분 후 자동 복원 (알림에서 바로 복원 가능)';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return '자동 복원 타이머: $value';
+  }
+
+  @override
+  String get tetherBankProxySection => '은행 호환 Wi-Fi 공유 (Proxy LAN · ADB 불필요)';
+
+  @override
+  String get tetherBankProxyToggleTitle => 'HTTP 프록시로 VPN 공유 (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc =>
+      'USB 디버깅을 끄고 공유하여 엄격한 금융 앱과 함께 사용할 수 있습니다';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot => '시스템 핫스팟 설정 열기';
+
+  @override
+  String get tetherBankProxyHideDebugNow => '지금 디버깅 2개 숨기기 (프록시 유지)';
+
+  @override
+  String get tetherBankProxyGuideTitle => '2단계 연결 안내';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return '시스템 핫스팟 켜기 -> 다른 기기 Wi-Fi 프록시 수동 입력: $address';
+  }
+
+  @override
+  String get carrierCustomHostSection => '사용자 지정 4G SNI / 호스트 테스트';
+
+  @override
+  String get carrierCustomHostLabel => '도메인 / SNI';
+
+  @override
+  String get carrierCustomHostRun => '4G 망으로 직접 테스트';
+
+  @override
+  String get carrierCustomHostRunning => '4G 망 테스트 중...';
+
+  @override
+  String get carrierCustomHostInvalid => '올바른 도메인을 입력하세요 (예: m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular => '활성화된 4G/5G 모바일 네트워크가 없습니다.';
+
+  @override
+  String get carrierCustomHostDnsRow => '4G DNS 확인';
+
+  @override
+  String get carrierCustomHostTlsRow => 'TLS 443 연결';
+
+  @override
+  String get carrierCustomHostHttpRow => 'HTTP 80 포트';
+
+  @override
+  String get carrierCustomHostCaptiveWarn =>
+      'HTTP 80에서 통신사 충전/안내 페이지 리다이렉트가 감지되었습니다';
+
+  @override
+  String get dashboardCarrierBankTitle => '4G 제로레이팅 & 뱅킹 보호';
+
+  @override
+  String get dashboardCarrierBankDesc => 'SIM 요금제 상태 확인 및 원터치 디버깅 숨김';
+
+  @override
+  String get dashboardCarrierBankTapProbe => '탭하여 SIM 요금제 및 SNI 호스트 확인';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => '디버깅 숨기기 (은행)';
 }

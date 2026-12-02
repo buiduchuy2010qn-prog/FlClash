@@ -6380,4 +6380,129 @@ class AppLocalizationsEn extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return 'Turned ON: $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection => '1-Tap Safe Banking Launcher';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty =>
+      'No installed Vietnamese banking apps detected yet';
+
+  @override
+  String get bankPrivacyQuickLaunchHint =>
+      'Tap to hide debugging and open app directly';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return 'Show $count more banking apps';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => 'Show fewer banking apps';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return 'Debugging hidden · Opened $app';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => 'Auto-Restore Debugging Timer';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => 'Off';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc =>
+      'Automatically re-enable debugging after a countdown so Hotspot never stays locked';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return 'Auto-restores debugging in about $minutes min (or tap Done in notification)';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return 'Auto-restore timer: $value';
+  }
+
+  @override
+  String get tetherBankProxySection =>
+      'Bank-Safe Wi-Fi Sharing (Proxy LAN · No ADB)';
+
+  @override
+  String get tetherBankProxyToggleTitle =>
+      'Share VPN via HTTP Proxy (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc =>
+      'Share 0d/VPN without keeping USB Debugging ON — works alongside strict banking apps';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot =>
+      'Open System Wi-Fi Hotspot Settings';
+
+  @override
+  String get tetherBankProxyHideDebugNow =>
+      'Hide 2 Debugging Flags now (keep Proxy LAN running)';
+
+  @override
+  String get tetherBankProxyGuideTitle => '2-Step Client Setup';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return 'Turn on System Hotspot -> On the other device, set Wi-Fi Proxy to Manual: $address';
+  }
+
+  @override
+  String get carrierCustomHostSection =>
+      'Custom 4G Zero-Rated SNI / Host Tester';
+
+  @override
+  String get carrierCustomHostLabel => 'Domain / SNI';
+
+  @override
+  String get carrierCustomHostRun => 'Probe Host Over Raw 4G SIM';
+
+  @override
+  String get carrierCustomHostRunning => 'Probing over raw 4G…';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Enter a valid domain (e.g. m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'No active 4G/5G SIM network found. Turn on Mobile Data.';
+
+  @override
+  String get carrierCustomHostDnsRow => '4G DNS Resolution';
+
+  @override
+  String get carrierCustomHostTlsRow => 'TLS 443 Handshake';
+
+  @override
+  String get carrierCustomHostHttpRow => 'HTTP Port 80';
+
+  @override
+  String get carrierCustomHostCaptiveWarn =>
+      'Carrier captive/recharge redirect detected on HTTP 80';
+
+  @override
+  String get dashboardCarrierBankTitle => '4G Zero-Rated & Bank Shield';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Live SIM zero-rated status and 1-tap debugging stealth for banking apps';
+
+  @override
+  String get dashboardCarrierBankTapProbe =>
+      'Tap to inspect SIM plans & test SNI hosts';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Hide Debugging (Bank)';
 }

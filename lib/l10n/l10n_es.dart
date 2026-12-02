@@ -6435,4 +6435,130 @@ class AppLocalizationsEs extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return 'Activado: $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection =>
+      'Lanzador bancario seguro (1 toque)';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty =>
+      'No se detectaron apps bancarias instaladas';
+
+  @override
+  String get bankPrivacyQuickLaunchHint =>
+      'Toca para ocultar depuración y abrir directamente';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return 'Mostrar $count apps bancarias más';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => 'Mostrar menos apps bancarias';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return 'Depuración oculta · Abriendo $app';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => 'Temporizador de auto-restauración';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => 'Desactivado';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc =>
+      'Vuelve a activar la depuración automáticamente tras usar el banco';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return 'Se restaurará en ~$minutes min (o pulsa Listo en la notificación)';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return 'Temporizador: $value';
+  }
+
+  @override
+  String get tetherBankProxySection =>
+      'Compartir Wi-Fi apto para bancos (Proxy LAN · Sin ADB)';
+
+  @override
+  String get tetherBankProxyToggleTitle =>
+      'Compartir VPN por Proxy HTTP (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc =>
+      'Comparte VPN/datos sin Depuración USB — compatible con apps bancarias estrictas';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot =>
+      'Abrir ajustes de Hotspot del sistema';
+
+  @override
+  String get tetherBankProxyHideDebugNow =>
+      'Ocultar 2 depuraciones ahora (manteniendo Proxy LAN)';
+
+  @override
+  String get tetherBankProxyGuideTitle => 'Configuración en 2 pasos';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return 'Activa el Hotspot del sistema -> En el otro dispositivo pon Proxy manual: $address';
+  }
+
+  @override
+  String get carrierCustomHostSection =>
+      'Probador personalizado de SNI / Host 4G';
+
+  @override
+  String get carrierCustomHostLabel => 'Dominio / SNI';
+
+  @override
+  String get carrierCustomHostRun => 'Probar host por SIM 4G directa';
+
+  @override
+  String get carrierCustomHostRunning => 'Probando por 4G directo...';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Introduce un dominio válido (ej. m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'No se detectó red móvil 4G/5G activa.';
+
+  @override
+  String get carrierCustomHostDnsRow => 'Resolución DNS 4G';
+
+  @override
+  String get carrierCustomHostTlsRow => 'Conexión TLS 443';
+
+  @override
+  String get carrierCustomHostHttpRow => 'Puerto HTTP 80';
+
+  @override
+  String get carrierCustomHostCaptiveWarn =>
+      'Se detectó redirección de recarga del operador en HTTP 80';
+
+  @override
+  String get dashboardCarrierBankTitle => 'SIM 4G y Escudo Bancario';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Estado de red SIM y ocultación de depuración en 1 toque';
+
+  @override
+  String get dashboardCarrierBankTapProbe =>
+      'Toca para inspeccionar planes SIM y probar SNI';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Ocultar Depuración (Banco)';
 }

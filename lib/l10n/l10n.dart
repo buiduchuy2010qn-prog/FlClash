@@ -11053,6 +11053,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turned ON: {flag}'**
   String bankPrivacyFlagToggledOnTip(String flag);
+
+  /// No description provided for @bankPrivacyQuickLaunchSection.
+  ///
+  /// In en, this message translates to:
+  /// **'1-Tap Safe Banking Launcher'**
+  String get bankPrivacyQuickLaunchSection;
+
+  /// No description provided for @bankPrivacyQuickLaunchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No installed Vietnamese banking apps detected yet'**
+  String get bankPrivacyQuickLaunchEmpty;
+
+  /// No description provided for @bankPrivacyQuickLaunchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to hide debugging and open app directly'**
+  String get bankPrivacyQuickLaunchHint;
+
+  /// No description provided for @bankPrivacyQuickLaunchMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more banking apps'**
+  String bankPrivacyQuickLaunchMore(int count);
+
+  /// No description provided for @bankPrivacyQuickLaunchLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer banking apps'**
+  String get bankPrivacyQuickLaunchLess;
+
+  /// No description provided for @bankPrivacyLaunchedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Debugging hidden · Opened {app}'**
+  String bankPrivacyLaunchedTip(String app);
+
+  /// No description provided for @bankPrivacyAutoRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Restore Debugging Timer'**
+  String get bankPrivacyAutoRestoreTitle;
+
+  /// No description provided for @bankPrivacyAutoRestoreOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get bankPrivacyAutoRestoreOff;
+
+  /// No description provided for @bankPrivacyAutoRestoreMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String bankPrivacyAutoRestoreMinutes(int minutes);
+
+  /// No description provided for @bankPrivacyAutoRestoreDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically re-enable debugging after a countdown so Hotspot never stays locked'**
+  String get bankPrivacyAutoRestoreDesc;
+
+  /// No description provided for @bankPrivacyAutoRestoreActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-restores debugging in about {minutes} min (or tap Done in notification)'**
+  String bankPrivacyAutoRestoreActiveDesc(int minutes);
+
+  /// No description provided for @bankPrivacyAutoRestoreSetTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-restore timer: {value}'**
+  String bankPrivacyAutoRestoreSetTip(String value);
+
+  /// No description provided for @tetherBankProxySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank-Safe Wi-Fi Sharing (Proxy LAN · No ADB)'**
+  String get tetherBankProxySection;
+
+  /// No description provided for @tetherBankProxyToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share VPN via HTTP Proxy (Allow LAN)'**
+  String get tetherBankProxyToggleTitle;
+
+  /// No description provided for @tetherBankProxyToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Share 0d/VPN without keeping USB Debugging ON — works alongside strict banking apps'**
+  String get tetherBankProxyToggleDesc;
+
+  /// No description provided for @tetherBankProxyOpenSystemHotspot.
+  ///
+  /// In en, this message translates to:
+  /// **'Open System Wi-Fi Hotspot Settings'**
+  String get tetherBankProxyOpenSystemHotspot;
+
+  /// No description provided for @tetherBankProxyHideDebugNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide 2 Debugging Flags now (keep Proxy LAN running)'**
+  String get tetherBankProxyHideDebugNow;
+
+  /// No description provided for @tetherBankProxyGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2-Step Client Setup'**
+  String get tetherBankProxyGuideTitle;
+
+  /// No description provided for @tetherBankProxyGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on System Hotspot -> On the other device, set Wi-Fi Proxy to Manual: {address}'**
+  String tetherBankProxyGuideDesc(String address);
+
+  /// No description provided for @carrierCustomHostSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom 4G Zero-Rated SNI / Host Tester'**
+  String get carrierCustomHostSection;
+
+  /// No description provided for @carrierCustomHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain / SNI'**
+  String get carrierCustomHostLabel;
+
+  /// No description provided for @carrierCustomHostRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe Host Over Raw 4G SIM'**
+  String get carrierCustomHostRun;
+
+  /// No description provided for @carrierCustomHostRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Probing over raw 4G…'**
+  String get carrierCustomHostRunning;
+
+  /// No description provided for @carrierCustomHostInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid domain (e.g. m.tiktok.com)'**
+  String get carrierCustomHostInvalid;
+
+  /// No description provided for @carrierCustomHostNoCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'No active 4G/5G SIM network found. Turn on Mobile Data.'**
+  String get carrierCustomHostNoCellular;
+
+  /// No description provided for @carrierCustomHostDnsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'4G DNS Resolution'**
+  String get carrierCustomHostDnsRow;
+
+  /// No description provided for @carrierCustomHostTlsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS 443 Handshake'**
+  String get carrierCustomHostTlsRow;
+
+  /// No description provided for @carrierCustomHostHttpRow.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP Port 80'**
+  String get carrierCustomHostHttpRow;
+
+  /// No description provided for @carrierCustomHostCaptiveWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier captive/recharge redirect detected on HTTP 80'**
+  String get carrierCustomHostCaptiveWarn;
+
+  /// No description provided for @dashboardCarrierBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4G Zero-Rated & Bank Shield'**
+  String get dashboardCarrierBankTitle;
+
+  /// No description provided for @dashboardCarrierBankDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Live SIM zero-rated status and 1-tap debugging stealth for banking apps'**
+  String get dashboardCarrierBankDesc;
+
+  /// No description provided for @dashboardCarrierBankTapProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to inspect SIM plans & test SNI hosts'**
+  String get dashboardCarrierBankTapProbe;
+
+  /// No description provided for @dashboardCarrierBankToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Debugging (Bank)'**
+  String get dashboardCarrierBankToggleTitle;
 }
 
 class _AppLocalizationsDelegate

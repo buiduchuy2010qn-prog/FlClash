@@ -6440,4 +6440,129 @@ class AppLocalizationsFr extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return 'Activé : $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection => 'Lanceur bancaire en 1 geste';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty =>
+      'Aucune application bancaire détectée';
+
+  @override
+  String get bankPrivacyQuickLaunchHint =>
+      'Touchez pour masquer le débogage et ouvrir';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return 'Afficher $count autres apps bancaires';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => 'Réduire la liste';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return 'Débogage masqué · Ouverture de $app';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => 'Minuterie de restauration auto';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => 'Désactivé';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc =>
+      'Réactive automatiquement le débogage après utilisation de la banque';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return 'Restauration auto dans ~$minutes min (ou touchez Terminé)';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return 'Minuterie : $value';
+  }
+
+  @override
+  String get tetherBankProxySection =>
+      'Partage Wi-Fi compatible banque (Proxy LAN · Sans ADB)';
+
+  @override
+  String get tetherBankProxyToggleTitle =>
+      'Partager VPN via Proxy HTTP (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc =>
+      'Partage sans débogage USB — fonctionne avec les banques strictes';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot =>
+      'Ouvrir le Point d\'accès système';
+
+  @override
+  String get tetherBankProxyHideDebugNow =>
+      'Masquer les 2 débogages maintenant (garder Proxy LAN)';
+
+  @override
+  String get tetherBankProxyGuideTitle => 'Configuration en 2 étapes';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return 'Activez le Hotspot système -> Sur l\'autre appareil, réglez le Proxy Wi-Fi sur : $address';
+  }
+
+  @override
+  String get carrierCustomHostSection =>
+      'Testeur d\'hôte / SNI 4G personnalisé';
+
+  @override
+  String get carrierCustomHostLabel => 'Domaine / SNI';
+
+  @override
+  String get carrierCustomHostRun => 'Tester sur la 4G directe';
+
+  @override
+  String get carrierCustomHostRunning => 'Test 4G en cours...';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Entrez un domaine valide (ex. m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'Aucun réseau cellulaire 4G/5G actif.';
+
+  @override
+  String get carrierCustomHostDnsRow => 'Résolution DNS 4G';
+
+  @override
+  String get carrierCustomHostTlsRow => 'Poignée de main TLS 443';
+
+  @override
+  String get carrierCustomHostHttpRow => 'Port HTTP 80';
+
+  @override
+  String get carrierCustomHostCaptiveWarn =>
+      'Portail captif opérateur détecté sur HTTP 80';
+
+  @override
+  String get dashboardCarrierBankTitle => 'SIM 4G & Bouclier Banque';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'État SIM et masquage du débogage en 1 geste';
+
+  @override
+  String get dashboardCarrierBankTapProbe =>
+      'Touchez pour tester les forfaits SIM et SNI';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Masquer Débogage (Banque)';
 }

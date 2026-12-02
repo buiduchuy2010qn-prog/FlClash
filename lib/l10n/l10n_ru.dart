@@ -6376,4 +6376,129 @@ class AppLocalizationsRu extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return 'Включено: $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection =>
+      'Быстрый запуск банков в 1 касание';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty =>
+      'Установленные банковские приложения не найдены';
+
+  @override
+  String get bankPrivacyQuickLaunchHint =>
+      'Нажмите, чтобы скрыть отладку и сразу открыть';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return 'Показать ещё $count банков';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => 'Свернуть список банков';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return 'Отладка скрыта · Открыто $app';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => 'Авто-возврат отладки по таймеру';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => 'Выкл';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc =>
+      'Автоматически возвращает отладку после работы с банком';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return 'Авто-возврат через ~$minutes мин (или нажмите Готово в уведомлении)';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return 'Таймер возврата: $value';
+  }
+
+  @override
+  String get tetherBankProxySection =>
+      'Раздача Wi-Fi для банков (Proxy LAN · Без ADB)';
+
+  @override
+  String get tetherBankProxyToggleTitle =>
+      'Раздача VPN через HTTP-прокси (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc =>
+      'Работает с выключенной отладкой по USB — не конфликтует со строгими банками';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot =>
+      'Открыть системную точку доступа';
+
+  @override
+  String get tetherBankProxyHideDebugNow =>
+      'Скрыть 2 отладки сейчас (оставить Proxy LAN)';
+
+  @override
+  String get tetherBankProxyGuideTitle => 'Подключение за 2 шага';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return 'Включите точку доступа системы -> На другом устройстве укажите прокси вручную: $address';
+  }
+
+  @override
+  String get carrierCustomHostSection => 'Проверка своего SNI / хоста через 4G';
+
+  @override
+  String get carrierCustomHostLabel => 'Домен / SNI';
+
+  @override
+  String get carrierCustomHostRun => 'Проверить напрямую через 4G';
+
+  @override
+  String get carrierCustomHostRunning => 'Проверка через 4G...';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Введите корректный домен (напр. m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'Нет активной сети 4G/5G. Включите мобильные данные.';
+
+  @override
+  String get carrierCustomHostDnsRow => 'DNS через 4G';
+
+  @override
+  String get carrierCustomHostTlsRow => 'Рукопожатие TLS 443';
+
+  @override
+  String get carrierCustomHostHttpRow => 'Порт HTTP 80';
+
+  @override
+  String get carrierCustomHostCaptiveWarn =>
+      'На порту HTTP 80 обнаружен редирект оператора';
+
+  @override
+  String get dashboardCarrierBankTitle => 'SIM 4G и защита банков';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Состояние SIM-тарифа и скрытие отладки в 1 касание';
+
+  @override
+  String get dashboardCarrierBankTapProbe =>
+      'Нажмите для проверки SIM и SNI-хостов';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Скрыть отладку (Банк)';
 }

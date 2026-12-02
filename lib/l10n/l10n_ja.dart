@@ -6096,4 +6096,115 @@ class AppLocalizationsJa extends AppLocalizations {
   String bankPrivacyFlagToggledOnTip(String flag) {
     return 'オンにしました: $flag';
   }
+
+  @override
+  String get bankPrivacyQuickLaunchSection => 'ワンタップ銀行アプリ起動';
+
+  @override
+  String get bankPrivacyQuickLaunchEmpty => '対応する銀行アプリが見つかりませんでした';
+
+  @override
+  String get bankPrivacyQuickLaunchHint => 'タップでデバッグを隠して直接起動します';
+
+  @override
+  String bankPrivacyQuickLaunchMore(int count) {
+    return 'ほか $count 件の銀行アプリを表示';
+  }
+
+  @override
+  String get bankPrivacyQuickLaunchLess => '銀行アプリを折りたたむ';
+
+  @override
+  String bankPrivacyLaunchedTip(String app) {
+    return 'デバッグ非表示済み · $app を起動';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreTitle => 'デバッグ自動復元タイマー';
+
+  @override
+  String get bankPrivacyAutoRestoreOff => 'オフ';
+
+  @override
+  String bankPrivacyAutoRestoreMinutes(int minutes) {
+    return '$minutes分';
+  }
+
+  @override
+  String get bankPrivacyAutoRestoreDesc => '一定時間後に自動でデバッグを復元します';
+
+  @override
+  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
+    return 'あと約$minutes分で自動復元（通知の「完了」でも復元可能）';
+  }
+
+  @override
+  String bankPrivacyAutoRestoreSetTip(String value) {
+    return '自動復元タイマー: $value';
+  }
+
+  @override
+  String get tetherBankProxySection => '銀行対応Wi-Fi共有 (Proxy LAN · ADB不要)';
+
+  @override
+  String get tetherBankProxyToggleTitle => 'HTTPプロキシでVPN共有 (Allow LAN)';
+
+  @override
+  String get tetherBankProxyToggleDesc => 'USBデバッグをオフにしたまま共有できるため銀行アプリと併用できます';
+
+  @override
+  String get tetherBankProxyOpenSystemHotspot => 'システムのテザリング設定を開く';
+
+  @override
+  String get tetherBankProxyHideDebugNow => '今すぐ2つのデバッグを隠す (Proxy維持)';
+
+  @override
+  String get tetherBankProxyGuideTitle => '2ステップ接続ガイド';
+
+  @override
+  String tetherBankProxyGuideDesc(String address) {
+    return 'システムテザリングをON -> 子機のWi-Fiプロキシを手動設定: $address';
+  }
+
+  @override
+  String get carrierCustomHostSection => 'カスタム 4G SNI / ホスト疎通テスト';
+
+  @override
+  String get carrierCustomHostLabel => 'ドメイン / SNI';
+
+  @override
+  String get carrierCustomHostRun => '4G回線から直接テスト';
+
+  @override
+  String get carrierCustomHostRunning => '4G回線でテスト中...';
+
+  @override
+  String get carrierCustomHostInvalid => '有効なドメインを入力してください (例: m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostNoCellular => '有効な4G/5Gモバイル回線が見つかりません。';
+
+  @override
+  String get carrierCustomHostDnsRow => '4G DNS名前解決';
+
+  @override
+  String get carrierCustomHostTlsRow => 'TLS 443 ハンドシェイク';
+
+  @override
+  String get carrierCustomHostHttpRow => 'HTTP 80 ポート';
+
+  @override
+  String get carrierCustomHostCaptiveWarn => 'HTTP 80でキャリアの課金/チャージ誘導を検出しました';
+
+  @override
+  String get dashboardCarrierBankTitle => '4Gゼロレーティング & 銀行保護';
+
+  @override
+  String get dashboardCarrierBankDesc => 'SIMプラン状態とワンタップ銀行用デバッグ隠し';
+
+  @override
+  String get dashboardCarrierBankTapProbe => 'タップしてSIMプラン確認・SNIテスト';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'デバッグを隠す (銀行)';
 }
