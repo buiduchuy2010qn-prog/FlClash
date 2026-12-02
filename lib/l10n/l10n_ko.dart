@@ -4268,15 +4268,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get optimize4gTitle => '4G 및 글로벌 프리셋';
 
   @override
-  String get optimize4gPreset => '4G 쾌적 모드 (Global · TUN · MTU 1500)';
+  String get optimize4gPreset => '4G 쾌적 모드 (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      '전체 VPN 라우팅, 순수 TUN (MTU 1500), 프록시 DNS 및 QUIC/TCP 전환 적용';
+      '전체 VPN 라우팅, 순수 TUN (MTU 1400), 프록시 DNS 및 QUIC/TCP 전환 적용';
 
   @override
   String get optimize4gPresetFooter =>
-      '프록시 경유 DNS와 순수 TUN MTU 1500을 사용하고 UDP 443/853을 즉시 TCP로 전환합니다.';
+      '프록시 경유 DNS와 순수 TUN MTU 1400을 사용하고 UDP 443/853을 즉시 TCP로 전환합니다.';
 
   @override
   String get optimize4gAppliedTip => '4G 쾌적 모드가 적용되었습니다';

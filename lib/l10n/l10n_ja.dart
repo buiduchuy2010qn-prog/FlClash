@@ -4189,15 +4189,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get optimize4gTitle => '4G・グローバル最適化';
 
   @override
-  String get optimize4gPreset => '4G スムーズモード (Global · TUN · MTU 1500)';
+  String get optimize4gPreset => '4G スムーズモード (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      '全通信を VPN・純粋 TUN (MTU 1500)・プロキシ DNS・QUIC/TCP フォールバックで最適化';
+      '全通信を VPN・純粋 TUN (MTU 1400)・プロキシ DNS・QUIC/TCP フォールバックで最適化';
 
   @override
   String get optimize4gPresetFooter =>
-      'プロキシ経由 DNS と純粋 TUN MTU 1500 を使い、UDP 443/853 を即座に TCP へ切替えます。';
+      'プロキシ経由 DNS と純粋 TUN MTU 1400 を使い、UDP 443/853 を即座に TCP へ切替えます。';
 
   @override
   String get optimize4gAppliedTip => '4G スムーズモードを適用しました';

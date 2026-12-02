@@ -4399,15 +4399,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get optimize4gTitle => 'Пресет 4G и Global';
 
   @override
-  String get optimize4gPreset => 'Плавный 4G режим (Global · TUN · MTU 1500)';
+  String get optimize4gPreset => 'Плавный 4G режим (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Весь трафик через VPN, чистый TUN (MTU 1500), DNS через прокси и переход QUIC на TCP';
+      'Весь трафик через VPN, чистый TUN (MTU 1400), DNS через прокси и переход QUIC на TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      'Маршрутизирует DNS через прокси, использует чистый TUN MTU 1500 и отключает UDP 443/853.';
+      'Маршрутизирует DNS через прокси, использует чистый TUN MTU 1400 и отключает UDP 443/853.';
 
   @override
   String get optimize4gAppliedTip => 'Плавный 4G режим применён';

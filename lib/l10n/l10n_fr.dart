@@ -4452,15 +4452,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get optimize4gTitle => 'Préréglage 4G & Global';
 
   @override
-  String get optimize4gPreset => 'Mode Fluide 4G (Global · TUN · MTU 1500)';
+  String get optimize4gPreset => 'Mode Fluide 4G (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Route tout le trafic via VPN en TUN pur (MTU 1500), DNS proxy et repli TCP';
+      'Route tout le trafic via VPN en TUN pur (MTU 1400), DNS proxy et repli TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      'Route le DNS via le proxy avec TUN MTU 1500 et bloque UDP 443/853 pour un repli TCP immédiat.';
+      'Route le DNS via le proxy avec TUN MTU 1400 et bloque UDP 443/853 pour un repli TCP immédiat.';
 
   @override
   String get optimize4gAppliedTip => 'Mode Fluide 4G appliqué';

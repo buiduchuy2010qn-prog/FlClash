@@ -4403,15 +4403,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get optimize4gPreset =>
-      '0d / 4G Smooth Mode (Global · TUN · MTU 1500)';
+      '0d / 4G Smooth Mode (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Route all traffic over VPN with pure TUN (MTU 1500), proxy DNS, and QUIC/DoT fallback';
+      'Route all traffic over VPN with pure TUN (MTU 1400), proxy DNS, and QUIC/DoT fallback';
 
   @override
   String get optimize4gPresetFooter =>
-      'Routes DNS through proxy with pure TUN MTU 1500 and drops UDP 443/853 for instant TCP fallback.';
+      'Routes DNS through proxy with pure TUN MTU 1400 and drops UDP 443/853 for instant TCP fallback.';
 
   @override
   String get optimize4gAppliedTip => '0d / 4G Smooth Mode applied';

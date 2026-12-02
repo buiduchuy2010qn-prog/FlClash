@@ -21,7 +21,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get direct => 'Trực tiếp';
 
   @override
-  String get dashboard => 'Bảng điều khiển';
+  String get dashboard => 'Tổng quan';
 
   @override
   String get proxies => 'Proxy';
@@ -4395,15 +4395,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get optimize4gPreset =>
-      'Chế độ 0đ / 4G Mượt (Global · TUN · MTU 1500)';
+      'Chế độ 0đ / 4G Mượt (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Định tuyến toàn bộ qua VPN, DNS qua VPN, thuần TUN MTU 1500 và tự rơi QUIC về TCP mượt';
+      'Định tuyến toàn bộ qua VPN, DNS qua VPN, thuần TUN MTU 1400 và tự rơi QUIC về TCP mượt';
 
   @override
   String get optimize4gPresetFooter =>
-      'Định tuyến DNS qua đường hầm VPN, dùng thuần TUN MTU 1500 và chặn UDP 443/853 giúp mạng 0đ mượt ổn định.';
+      'Định tuyến DNS qua đường hầm VPN, dùng thuần TUN MTU 1400 và chặn UDP 443/853 giúp mạng 0đ mượt ổn định.';
 
   @override
   String get optimize4gAppliedTip => 'Đã bật chế độ 0đ / 4G Mượt';

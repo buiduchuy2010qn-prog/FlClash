@@ -7727,19 +7727,19 @@ abstract class AppLocalizations {
   /// No description provided for @optimize4gPreset.
   ///
   /// In en, this message translates to:
-  /// **'0d / 4G Smooth Mode (Global · TUN · MTU 1500)'**
+  /// **'0d / 4G Smooth Mode (Global · TUN · MTU 1400)'**
   String get optimize4gPreset;
 
   /// No description provided for @optimize4gPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Route all traffic over VPN with pure TUN (MTU 1500), proxy DNS, and QUIC/DoT fallback'**
+  /// **'Route all traffic over VPN with pure TUN (MTU 1400), proxy DNS, and QUIC/DoT fallback'**
   String get optimize4gPresetDesc;
 
   /// No description provided for @optimize4gPresetFooter.
   ///
   /// In en, this message translates to:
-  /// **'Routes DNS through proxy with pure TUN MTU 1500 and drops UDP 443/853 for instant TCP fallback.'**
+  /// **'Routes DNS through proxy with pure TUN MTU 1400 and drops UDP 443/853 for instant TCP fallback.'**
   String get optimize4gPresetFooter;
 
   /// No description provided for @optimize4gAppliedTip.

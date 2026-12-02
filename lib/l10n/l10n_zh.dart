@@ -4140,15 +4140,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get optimize4gTitle => '4G 与全局优化预设';
 
   @override
-  String get optimize4gPreset => '免流 / 4G 流畅模式 (全局 · TUN · MTU 1500)';
+  String get optimize4gPreset => '免流 / 4G 流畅模式 (全局 · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      '全流量走 VPN、代理 DNS、纯 TUN MTU 1500 与 QUIC/DoT 回落 TCP';
+      '全流量走 VPN、代理 DNS、纯 TUN MTU 1400 与 QUIC/DoT 回落 TCP';
 
   @override
   String get optimize4gPresetFooter =>
-      '通过代理通道解析 DNS，使用纯 TUN MTU 1500 并拦截 UDP 443/853 以秒级回落 TCP。';
+      '通过代理通道解析 DNS，使用纯 TUN MTU 1400 并拦截 UDP 443/853 以秒级回落 TCP。';
 
   @override
   String get optimize4gAppliedTip => '已应用 4G 流畅模式';
