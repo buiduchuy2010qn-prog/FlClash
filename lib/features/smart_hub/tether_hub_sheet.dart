@@ -1212,10 +1212,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                   ),
                   if (_pacPort > 0) ...[
                     ListItem(
-                      leading: GlyphIcon(
-                        AppGlyphs.link,
-                        color: colors.primary,
-                      ),
+                      leading: GlyphIcon(AppGlyphs.link, color: colors.primary),
                       title: Text(l.tetherBankProxyPacTitle),
                       subtitle: Text(
                         hideIp
@@ -1248,10 +1245,8 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         unawaited(
                           showNestedSheet<void>(
                             context,
-                            builder: (_) => _PacQrSheet(
-                              pacUrl: pacUrl,
-                              hideIp: hideIp,
-                            ),
+                            builder: (_) =>
+                                _PacQrSheet(pacUrl: pacUrl, hideIp: hideIp),
                           ),
                         );
                       },

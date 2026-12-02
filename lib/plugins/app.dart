@@ -1158,9 +1158,7 @@ class App extends AppIconSource {
   Future<String?> exportBankPrivacyState() async {
     if (!Platform.isAndroid) return null;
     try {
-      return await methodChannel.invokeMethod<String>(
-        'exportBankPrivacyState',
-      );
+      return await methodChannel.invokeMethod<String>('exportBankPrivacyState');
     } catch (_) {
       return null;
     }
@@ -1169,10 +1167,9 @@ class App extends AppIconSource {
   Future<bool> importBankPrivacyState(String rawJson) async {
     if (!Platform.isAndroid) return false;
     try {
-      return await methodChannel.invokeMethod<bool>(
-            'importBankPrivacyState',
-            {'rawJson': rawJson},
-          ) ??
+      return await methodChannel.invokeMethod<bool>('importBankPrivacyState', {
+            'rawJson': rawJson,
+          }) ??
           false;
     } catch (_) {
       return false;

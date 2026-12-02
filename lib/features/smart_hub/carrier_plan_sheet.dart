@@ -831,10 +831,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                       ListItem(
                         leading: _applyingSni
                             ? const ActivityIndicator(size: 18)
-                            : GlyphIcon(
-                                AppGlyphs.bolt,
-                                color: colors.primary,
-                              ),
+                            : GlyphIcon(AppGlyphs.bolt, color: colors.primary),
                         title: Text(
                           l.carrierCustomHostApplyTitle(hostRes.host),
                         ),

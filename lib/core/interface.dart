@@ -387,8 +387,10 @@ abstract class CoreHandlerInterface {
 
   Future<void> stopListener() => _command(CoreMethod.listenerStop);
 
-  Future<int> getPacPort() =>
-      _query(CoreMethod.listenerPacPort, (data) => (data as num?)?.toInt() ?? 0);
+  Future<int> getPacPort() => _query(
+    CoreMethod.listenerPacPort,
+    (data) => (data as num?)?.toInt() ?? 0,
+  );
 
   Future<RouteSnapshot> watchRoute(bool watch) {
     return _query(
