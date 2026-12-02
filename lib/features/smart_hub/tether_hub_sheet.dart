@@ -1155,7 +1155,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         .read(patchClashConfigProvider.notifier)
                         .update((state) => state.copyWith(allowLan: value));
                     if (value && !ref.read(isStartProvider)) {
-                      await ref.read(setupActionProvider.notifier).setRunning(true);
+                      await ref
+                          .read(setupActionProvider.notifier)
+                          .setRunning(true);
                     }
                     if (mounted && system.isAndroid) {
                       unawaited(_refreshStatus());
@@ -1196,10 +1198,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                   ),
                   if (allowLan && _bankPrivacy?.usbDebuggingEnabled == true)
                     ListItem(
-                      leading: GlyphIcon(
-                        AppGlyphs.lock,
-                        color: colors.primary,
-                      ),
+                      leading: GlyphIcon(AppGlyphs.lock, color: colors.primary),
                       title: Text(l.tetherBankProxyHideDebugNow),
                       trailing: const GlyphIcon(AppGlyphs.chevronForward),
                       onTap: () => unawaited(() async {

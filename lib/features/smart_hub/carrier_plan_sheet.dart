@@ -134,7 +134,10 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     final l = context.appLocalizations;
     final raw = _customHostController.text.trim();
     if (raw.isEmpty) {
-      dialogs.showBanner(l.carrierCustomHostInvalid, level: BannerLevel.warning);
+      dialogs.showBanner(
+        l.carrierCustomHostInvalid,
+        level: BannerLevel.warning,
+      );
       return;
     }
     setState(() => _probingCustomHost = true);
@@ -730,7 +733,8 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                       ),
                     ),
                   ),
-                  if (_customHostResult case final hostRes? when hostRes.ok) ...[
+                  if (_customHostResult case final hostRes?
+                      when hostRes.ok) ...[
                     DetailRow(
                       title: l.carrierCustomHostDnsRow,
                       value: Text(

@@ -1112,9 +1112,8 @@ class App extends AppIconSource {
     if (!Platform.isAndroid) return '';
     try {
       return (await methodChannel.invokeMethod<String>(
-                'getHotspotLanGatewayIp',
-              ))
-              ?.trim() ??
+            'getHotspotLanGatewayIp',
+          ))?.trim() ??
           '';
     } catch (_) {
       return '';

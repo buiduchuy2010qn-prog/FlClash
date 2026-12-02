@@ -224,11 +224,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
                 child: Row(
                   spacing: 10,
                   children: [
-                    GlyphIcon(
-                      AppGlyphs.radar,
-                      size: 18,
-                      color: carrierAccent,
-                    ),
+                    GlyphIcon(AppGlyphs.radar, size: 18, color: carrierAccent),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,9 +284,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
                 subtitle: bankSub,
                 value: isHidden,
                 iconSize: iconSize,
-                padding: showIcon
-                    ? rowPadding
-                    : rowPadding.copyWith(left: 14),
+                padding: showIcon ? rowPadding : rowPadding.copyWith(left: 14),
                 radius: 20,
                 showIcon: showIcon,
                 onTap: () => unawaited(_openBankSheet()),

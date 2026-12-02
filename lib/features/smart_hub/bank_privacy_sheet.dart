@@ -428,15 +428,12 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     );
     final isBypassed = bypassedCount > 0;
     final seenBankPackages = <String>{};
-    final installedBankApps =
-        [
-          for (final pkg in packages)
-            if (isEssentialBypassPackage(pkg.packageName) &&
-                seenBankPackages.add(pkg.packageName))
-              pkg,
-        ]..sort(
-          (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-        );
+    final installedBankApps = [
+      for (final pkg in packages)
+        if (isEssentialBypassPackage(pkg.packageName) &&
+            seenBankPackages.add(pkg.packageName))
+          pkg,
+    ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
     final visibleBankApps = _showAllBankApps
         ? installedBankApps
         : installedBankApps.take(6).toList();
@@ -650,9 +647,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                                 installedBankApps.length - 6,
                               ),
                       ),
-                      onTap: () => setState(
-                        () => _showAllBankApps = !_showAllBankApps,
-                      ),
+                      onTap: () =>
+                          setState(() => _showAllBankApps = !_showAllBankApps),
                     ),
                 ],
               ],
