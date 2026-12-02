@@ -93,7 +93,10 @@ class ProxiesAction extends _$ProxiesAction {
         cancelDelayTests();
       }
     });
-    ref.listen<bool>(isStartProvider, (prev, next) {
+    ref.listen(runTimeProvider.select((state) => state != null), (
+      prev,
+      next,
+    ) {
       if (!next) {
         _autoPingTimer?.cancel();
         _watchdogTimer?.cancel();
