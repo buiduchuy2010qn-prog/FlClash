@@ -321,7 +321,7 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
     }
     setState(() => _saving = true);
     try {
-      HotspotAutomationStatus? lastStatus;
+      ShizukuTetherStatus lastStatus;
       var current = _config;
       while (true) {
         _pendingConfig = null;
@@ -331,9 +331,7 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
         if (queued == null) break;
         current = queued;
       }
-      if (lastStatus != null) {
-        widget.onStatusUpdated(lastStatus);
-      }
+      widget.onStatusUpdated(lastStatus);
       dialogs.showBanner(
         context.appLocalizations.hotspotAutoSavedTip,
         level: BannerLevel.success,

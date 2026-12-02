@@ -114,7 +114,7 @@ object ShizukuTetherManager {
     @Volatile
     private var lastClientPollElapsedMs = 0L
     @Volatile
-    private var lastPolledClients: List<ConnectedClientInfo> = emptyList()
+    private var lastPolledClients: List<Map<String, String>> = emptyList()
     @Volatile
     private var lastPolledHotspotUp = false
     @Volatile

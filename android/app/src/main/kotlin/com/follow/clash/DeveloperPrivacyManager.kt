@@ -93,9 +93,12 @@ object DeveloperPrivacyManager {
             false
         }
         val waitDbg = readGlobalBool(app, SETTING_WAIT_DEBUGGER)
-        val hidden = isBankSafe(dev = dev, usb = usb, wifi = wifi, waitForDebugger = waitDbg) ||
-            isDebugOnlyHidden(usb = usb, wifi = wifi, waitForDebugger = waitDbg) ||
-            isHotspotSafeHidden(dev = dev)
+        val isBankSafe = computeExposedCount(dev, usb, wifi, waitDbg) == 0
+        val hidden = when (resolveStealthMode(app)) {
+            STEALTH_MODE_KEEP_HOTSPOT -> isBankSafe || isHotspotSafeHidden(dev, usb, wifi, waitDbg)
+            STEALTH_MODE_DEBUG_ONLY -> isDebugOnlyHidden(usb, wifi, waitDbg)
+            else -> isBankSafe
+        }
         return true to hidden
     }
 

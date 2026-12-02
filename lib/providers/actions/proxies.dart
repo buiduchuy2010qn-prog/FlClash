@@ -32,7 +32,6 @@ class ProxiesAction extends _$ProxiesAction {
   static const _autoFastCandidateDelayMs = 350;
   static const _autoProbeBatchSize = 1;
   static const _foregroundWatchdogInterval = Duration(seconds: 60);
-  static const _backgroundWatchdogInterval = Duration(seconds: 180);
   static const _resumeCheckCooldown = Duration(seconds: 30);
   static const _failoverConfirmDelay = Duration(milliseconds: 500);
   static const _autoSwitchHysteresisMs = 100;

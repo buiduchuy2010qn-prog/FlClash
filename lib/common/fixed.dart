@@ -1,5 +1,3 @@
-import 'iterable.dart';
-
 class _RingBuffer<T> {
   final int maxLength;
   final List<T?> _slots;
