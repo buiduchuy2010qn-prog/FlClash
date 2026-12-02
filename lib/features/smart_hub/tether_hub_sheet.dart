@@ -42,6 +42,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   WindowsHotspotStatus _winHotspot = const WindowsHotspotStatus.unsupported();
   late bool _loading = system.isAndroid && _cachedAndroidStatus == null;
   bool _refreshing = false;
+  String _lanGatewayIp = '';
   bool _toggling = false;
   bool? _pendingActive;
   bool _winToggling = false;
@@ -152,13 +153,16 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       final results = await Future.wait<Object?>([
         app!.getShizukuTetherStatus(),
         app!.getDeveloperPrivacyStatus(),
+        app!.getHotspotLanGatewayIp(),
       ]);
       if (!mounted) return;
       final next = results[0] as ShizukuTetherStatus;
       final devPrivacy = results[1] as DeveloperPrivacyStatus;
+      final gatewayIp = results[2] as String;
       setState(() {
         _applyAndroidStatus(next);
         _bankPrivacy = devPrivacy;
+        _lanGatewayIp = gatewayIp;
       });
     } finally {
       _refreshing = false;
@@ -382,9 +386,11 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     );
     final localIp = ref.watch(localIpProvider);
     final rootShare = ref.watch(rootHotspotShareProvider);
-    final host = (localIp != null && localIp.isNotEmpty)
-        ? localIp
-        : (system.isWindows ? '192.168.137.1' : '192.168.43.1');
+    final host = system.isAndroid && _lanGatewayIp.isNotEmpty
+        ? _lanGatewayIp
+        : ((localIp != null && localIp.isNotEmpty)
+              ? localIp
+              : (system.isWindows ? '192.168.137.1' : '192.168.43.1'));
     final proxyAddress = '$host:$mixedPort';
     final displayedProxyAddress = hideIp
         ? '$maskedSensitiveValue:$mixedPort'
@@ -630,7 +636,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       !_status.active &&
                       _status.wifiHotspotActive)
                     ListItem(
-                      leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+                      leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
                       title: Text(l.tetherSystemHotspotOnWarnTitle),
                       subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
                       trailing: const GlyphIcon(AppGlyphs.chevronForward),
@@ -924,7 +930,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                   title: l.tetherLegacyAndroidTitle,
                   items: [
                     ListItem(
-                      leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+                      leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
                       title: Text(l.tetherLegacyAndroidTitle),
                       subtitle: Text(l.tetherLegacyAndroidDesc),
                     ),
@@ -993,7 +999,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       ListItem(
                         leading: GlyphIcon(
                           AppGlyphs.info,
-                          color: colors.warning,
+                          color: colors.primary,
                         ),
                         title: Text(l.adbUsbDebugOfflineWarnTitle),
                         subtitle: Text(l.adbUsbDebugOfflineWarnDesc),
@@ -1080,7 +1086,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       ListItem(
                         leading: GlyphIcon(
                           AppGlyphs.info,
-                          color: colors.warning,
+                          color: colors.primary,
                         ),
                         title: Text(switch (_status.oem) {
                           'xiaomi' => l.oemXiaomiGuideTitle,
@@ -1108,7 +1114,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       ListItem(
                         leading: GlyphIcon(
                           AppGlyphs.bolt,
-                          color: colors.warning,
+                          color: colors.primary,
                         ),
                         title: Text(l.batteryUnrestrictedTitle),
                         subtitle: Text(l.batteryUnrestrictedDesc),
@@ -1134,20 +1140,31 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
               const SizedBox(height: infoSectionSpacing),
             ],
             generateSection(
-              title: l.tetherFallbackSection,
+              title: l.tetherBankProxySection,
               items: [
                 ListItem.toggle(
-                  title: Text(l.hotspotLanProxy),
-                  subtitle: Text(l.hotspotLanProxyDesc),
+                  leading: GlyphIcon(
+                    AppGlyphs.wifi,
+                    color: allowLan ? colors.success : colors.primary,
+                  ),
+                  title: Text(l.tetherBankProxyToggleTitle),
+                  subtitle: Text(l.tetherBankProxyToggleDesc),
                   value: allowLan,
-                  onChanged: (value) {
+                  onChanged: (value) => unawaited(() async {
                     ref
                         .read(patchClashConfigProvider.notifier)
                         .update((state) => state.copyWith(allowLan: value));
-                  },
+                    if (value && !ref.read(isStartProvider)) {
+                      await ref.read(setupActionProvider.notifier).setRunning(true);
+                    }
+                    if (mounted && system.isAndroid) {
+                      unawaited(_refreshStatus());
+                    }
+                  }()),
                 ),
-                if (allowLan)
+                if (allowLan) ...[
                   ListItem(
+                    leading: const GlyphIcon(AppGlyphs.copy),
                     title: Text(l.hotspotProxyAddress),
                     subtitle: Text(displayedProxyAddress),
                     trailing: const GlyphIcon(AppGlyphs.copy),
@@ -1158,9 +1175,60 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                       if (!context.mounted) return;
                       dialogs.showBanner(
                         l.hotspotCopiedTip(displayedProxyAddress),
+                        level: BannerLevel.success,
                       );
                     }()),
                   ),
+                  ListItem(
+                    leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+                    title: Text(l.tetherBankProxyGuideTitle),
+                    subtitle: Text(
+                      l.tetherBankProxyGuideDesc(displayedProxyAddress),
+                    ),
+                  ),
+                ],
+                if (system.isAndroid) ...[
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.settings),
+                    title: Text(l.tetherBankProxyOpenSystemHotspot),
+                    trailing: const GlyphIcon(AppGlyphs.openExternal),
+                    onTap: () => unawaited(app?.openTetheringSettings()),
+                  ),
+                  if (allowLan && _bankPrivacy?.usbDebuggingEnabled == true)
+                    ListItem(
+                      leading: GlyphIcon(
+                        AppGlyphs.lock,
+                        color: colors.primary,
+                      ),
+                      title: Text(l.tetherBankProxyHideDebugNow),
+                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                      onTap: () => unawaited(() async {
+                        final res = await app?.setBankStealthMode(
+                          true,
+                          mode: 'debug_only',
+                        );
+                        if (!mounted) return;
+                        unawaited(_refreshStatus());
+                        if (res != null) {
+                          final msg = res.ok ? res.message : res.error;
+                          if (msg.isNotEmpty) {
+                            dialogs.showBanner(
+                              msg,
+                              level: res.ok
+                                  ? BannerLevel.success
+                                  : BannerLevel.warning,
+                            );
+                          }
+                        }
+                      }()),
+                    ),
+                ],
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            generateSection(
+              title: l.tetherFallbackSection,
+              items: [
                 if (system.isAndroid) ...[
                   if (_status.shizukuInstalled) ...[
                     DetailRow(

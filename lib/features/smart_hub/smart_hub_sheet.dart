@@ -686,7 +686,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
               ),
               if (system.isAndroid && !_batteryUnrestricted)
                 ListItem(
-                  leading: GlyphIcon(AppGlyphs.bolt, color: colors.warning),
+                  leading: GlyphIcon(AppGlyphs.bolt, color: colors.primary),
                   title: Text(l.batteryUnrestrictedTitle),
                   subtitle: Text(l.batteryUnrestrictedDesc),
                   trailing: const GlyphIcon(AppGlyphs.chevronForward),

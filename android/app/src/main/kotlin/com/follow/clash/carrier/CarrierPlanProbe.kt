@@ -85,6 +85,34 @@ object CarrierPlanProbe {
     )
 
     private val LOCAL_BRAND_REGEX = Regex("(?i)(^|[^a-z])(my)?local([^a-z]|$)")
+    private val VALID_HOST_REGEX = Regex(
+        "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$",
+    )
+
+    internal fun normalizeCustomHost(raw: String): String {
+        var host = raw.trim()
+        if (host.isEmpty()) return ""
+        val schemeIdx = host.indexOf("://")
+        if (schemeIdx >= 0) {
+            host = host.substring(schemeIdx + 3)
+        }
+        val slashIdx = host.indexOfAny(charArrayOf('/', '?', '#'))
+        if (slashIdx >= 0) {
+            host = host.substring(0, slashIdx)
+        }
+        val colonIdx = host.lastIndexOf(':')
+        if (colonIdx > 0) {
+            val portPart = host.substring(colonIdx + 1)
+            if (portPart.isEmpty() || portPart.all { it.isDigit() }) {
+                host = host.substring(0, colonIdx)
+            }
+        }
+        host = host.trim().trimEnd('.').lowercase(Locale.ROOT)
+        if (host.length > 253 || !host.contains('.') || !VALID_HOST_REGEX.matches(host)) {
+            return ""
+        }
+        return host
+    }
 
     internal data class CarrierIdentity(
         val brand: String,
@@ -567,6 +595,97 @@ object CarrierPlanProbe {
             }
         }
     }
+
+    suspend fun probeCustomHost(context: Context, rawHost: String): Map<String, Any?> =
+        withContext(Dispatchers.IO) {
+            val app = context.applicationContext
+            val host = normalizeCustomHost(rawHost)
+            if (host.isEmpty()) {
+                return@withContext mapOf(
+                    "ok" to false,
+                    "error" to "invalid_host",
+                    "host" to rawHost.trim(),
+                )
+            }
+            val identity = readCurrentCarrierIdentity(app)
+            val networkGeneration = readNetworkGeneration(app)
+            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@withContext mapOf(
+                    "ok" to false,
+                    "error" to "no_cellular",
+                    "host" to host,
+                    "carrier" to identity.brand,
+                    "networkGeneration" to networkGeneration,
+                )
+
+            val acquired = acquireCellularNetwork(cm)
+            val network = acquired.first
+            val callback = acquired.second
+            if (network == null) {
+                return@withContext mapOf(
+                    "ok" to false,
+                    "error" to "no_cellular",
+                    "host" to host,
+                    "carrier" to identity.brand,
+                    "networkGeneration" to networkGeneration,
+                )
+            }
+
+            try {
+                val captiveSlot = AtomicBoolean(false)
+                val resolvedTargets = resolveHostTargets(network, host, maxTargets = 2)
+                val resolvedIp = resolvedTargets.firstOrNull()?.hostAddress.orEmpty()
+                val outcome = coroutineScope {
+                    val tlsDeferred = async(Dispatchers.IO) {
+                        if (resolvedTargets.isEmpty()) {
+                            false to -1
+                        } else {
+                            probeTlsSniHost(
+                                network = network,
+                                host = host,
+                                path = "/",
+                                timeoutMs = PLAN_TLS_TIMEOUT_MS,
+                                preResolvedTargets = resolvedTargets,
+                            )
+                        }
+                    }
+                    val httpDeferred = async(Dispatchers.IO) {
+                        if (resolvedTargets.isEmpty()) {
+                            false to -1
+                        } else {
+                            probeHttp80Host(
+                                network = network,
+                                host = host,
+                                timeoutMs = HTTP80_TIMEOUT_MS,
+                                path = "/",
+                                captiveSlot = captiveSlot,
+                                preResolvedTargets = resolvedTargets,
+                            )
+                        }
+                    }
+                    tlsDeferred.await() to httpDeferred.await()
+                }
+                val (tlsRes, httpRes) = outcome
+                mapOf(
+                    "ok" to true,
+                    "host" to host,
+                    "carrier" to identity.brand,
+                    "hostCarrier" to identity.hostCarrier,
+                    "networkGeneration" to networkGeneration,
+                    "dnsResolved" to resolvedTargets.isNotEmpty(),
+                    "resolvedIp" to resolvedIp,
+                    "tls443Ok" to tlsRes.first,
+                    "tls443Ms" to tlsRes.second,
+                    "http80Ok" to httpRes.first,
+                    "http80Ms" to httpRes.second,
+                    "captiveDetected" to captiveSlot.get(),
+                )
+            } finally {
+                if (callback != null) {
+                    runCatching { cm.unregisterNetworkCallback(callback) }
+                }
+            }
+        }
 
     private fun emptyResult(
         identity: CarrierIdentity,

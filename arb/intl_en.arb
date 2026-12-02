@@ -2491,5 +2491,80 @@
         "type": "String"
       }
     }
-  }
+  },
+  "bankPrivacyQuickLaunchSection": "1-Tap Safe Banking Launcher",
+  "bankPrivacyQuickLaunchEmpty": "No installed Vietnamese banking apps detected yet",
+  "bankPrivacyQuickLaunchHint": "Tap to hide debugging and open app directly",
+  "bankPrivacyQuickLaunchMore": "Show {count} more banking apps",
+  "@bankPrivacyQuickLaunchMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyQuickLaunchLess": "Show fewer banking apps",
+  "bankPrivacyLaunchedTip": "Debugging hidden · Opened {app}",
+  "@bankPrivacyLaunchedTip": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPrivacyAutoRestoreTitle": "Auto-Restore Debugging Timer",
+  "bankPrivacyAutoRestoreOff": "Off",
+  "bankPrivacyAutoRestoreMinutes": "{minutes} min",
+  "@bankPrivacyAutoRestoreMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAutoRestoreDesc": "Automatically re-enable debugging after a countdown so Hotspot never stays locked",
+  "bankPrivacyAutoRestoreActiveDesc": "Auto-restores debugging in about {minutes} min (or tap Done in notification)",
+  "@bankPrivacyAutoRestoreActiveDesc": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAutoRestoreSetTip": "Auto-restore timer: {value}",
+  "@bankPrivacyAutoRestoreSetTip": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherBankProxySection": "Bank-Safe Wi-Fi Sharing (Proxy LAN · No ADB)",
+  "tetherBankProxyToggleTitle": "Share VPN via HTTP Proxy (Allow LAN)",
+  "tetherBankProxyToggleDesc": "Share 0d/VPN without keeping USB Debugging ON — works alongside strict banking apps",
+  "tetherBankProxyOpenSystemHotspot": "Open System Wi-Fi Hotspot Settings",
+  "tetherBankProxyHideDebugNow": "Hide 2 Debugging Flags now (keep Proxy LAN running)",
+  "tetherBankProxyGuideTitle": "2-Step Client Setup",
+  "tetherBankProxyGuideDesc": "Turn on System Hotspot -> On the other device, set Wi-Fi Proxy to Manual: {address}",
+  "@tetherBankProxyGuideDesc": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierCustomHostSection": "Custom 4G Zero-Rated SNI / Host Tester",
+  "carrierCustomHostLabel": "Domain / SNI",
+  "carrierCustomHostRun": "Probe Host Over Raw 4G SIM",
+  "carrierCustomHostRunning": "Probing over raw 4G…",
+  "carrierCustomHostInvalid": "Enter a valid domain (e.g. m.tiktok.com)",
+  "carrierCustomHostNoCellular": "No active 4G/5G SIM network found. Turn on Mobile Data.",
+  "carrierCustomHostDnsRow": "4G DNS Resolution",
+  "carrierCustomHostTlsRow": "TLS 443 Handshake",
+  "carrierCustomHostHttpRow": "HTTP Port 80",
+  "carrierCustomHostCaptiveWarn": "Carrier captive/recharge redirect detected on HTTP 80",
+  "dashboardCarrierBankTitle": "4G Zero-Rated & Bank Shield",
+  "dashboardCarrierBankDesc": "Live SIM zero-rated status and 1-tap debugging stealth for banking apps",
+  "dashboardCarrierBankTapProbe": "Tap to inspect SIM plans & test SNI hosts",
+  "dashboardCarrierBankToggleTitle": "Hide Debugging (Bank)"
 }

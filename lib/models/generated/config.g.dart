@@ -162,6 +162,7 @@ const _$DashboardWidgetEnumMap = {
   DashboardWidget.proxyGroups: 'proxyGroups',
   DashboardWidget.connectionStats: 'connectionStats',
   DashboardWidget.intranetIp: 'intranetIp',
+  DashboardWidget.carrierBank: 'carrierBank',
   DashboardWidget.memoryInfo: 'memoryInfo',
 };
 

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -408,6 +409,64 @@ func probeLeafDelayMs(ctx context.Context, proxyName, probeURL string, timeout t
 	return int(delayValue(delay, timedOut))
 }
 
+var carrierPlanTagRules = []struct {
+	tag      string
+	keywords []string
+}{
+	{"tiktok", []string{"tiktok", "bytedance", "byteoversea"}},
+	{"lienquan", []string{"lien quan", "lienquan", "liên quân", "kgvn", "garena", "garenanow"}},
+	{"youtube", []string{"youtube", "youtu.be", "googlevideo"}},
+	{"facebook", []string{"facebook", "fb.com", "fbcdn", "instagram"}},
+	{"zalo", []string{"zalo", "zadn"}},
+	{"tv360", []string{"tv360"}},
+	{"mytv", []string{"mytv"}},
+	{"vieon", []string{"vieon", "cliptv"}},
+	{"fptplay", []string{"fptplay", "fpt play"}},
+	{"spotify", []string{"spotify", "scdn.co"}},
+	{"netflix", []string{"netflix", "fast.com", "nflx"}},
+	{"zero_dong", []string{
+		"0đ", "0d", "nền", "nen ", "klvtlt", "kll", "khong luu luong",
+		"viettel", "vtl", "vina", "vnpt", "vnp", "mobi", "mbf",
+		"wintel", "reddi", "itel", "itelecom", "saymee", "mylocal",
+		"vnsky", "vietnamobile", "gmobile", "bug host",
+	}},
+}
+
+func classifyCarrierPlanTag(name string) string {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return ""
+	}
+	for _, rule := range carrierPlanTagRules {
+		for _, kw := range rule.keywords {
+			if strings.Contains(lower, kw) {
+				return rule.tag
+			}
+		}
+	}
+	return ""
+}
+
+func orderFailoverCandidatesByAffinity(candidates []string, currentPick string) [][]string {
+	currentTag := classifyCarrierPlanTag(currentPick)
+	if currentTag == "" {
+		return [][]string{candidates}
+	}
+	var samePlan, otherZeroRated, standard []string
+	for _, name := range candidates {
+		tag := classifyCarrierPlanTag(name)
+		switch {
+		case tag == currentTag:
+			samePlan = append(samePlan, name)
+		case tag != "":
+			otherZeroRated = append(otherZeroRated, name)
+		default:
+			standard = append(standard, name)
+		}
+	}
+	return [][]string{samePlan, otherZeroRated, standard}
+}
+
 func selectFailoverCandidateSequential(
 	ctx context.Context,
 	candidates []string,
@@ -417,18 +476,6 @@ func selectFailoverCandidateSequential(
 ) (string, int) {
 	if len(candidates) == 0 || probe == nil {
 		return "", 0
-	}
-	var cleanCandidates []string
-	var quarantinedCandidates []string
-	for _, name := range candidates {
-		if name == "" || name == currentPick {
-			continue
-		}
-		if isNodeQuarantined(name, now) {
-			quarantinedCandidates = append(quarantinedCandidates, name)
-		} else {
-			cleanCandidates = append(cleanCandidates, name)
-		}
 	}
 
 	probePass := func(pool []string) (string, int) {
@@ -453,10 +500,30 @@ func selectFailoverCandidateSequential(
 		return bestName, bestDelay
 	}
 
-	if name, delay := probePass(cleanCandidates); name != "" {
-		return name, delay
+	tiers := orderFailoverCandidatesByAffinity(candidates, currentPick)
+	quarantinedByTier := make([][]string, len(tiers))
+	for i, tier := range tiers {
+		var clean []string
+		for _, name := range tier {
+			if name == "" || name == currentPick {
+				continue
+			}
+			if isNodeQuarantined(name, now) {
+				quarantinedByTier[i] = append(quarantinedByTier[i], name)
+			} else {
+				clean = append(clean, name)
+			}
+		}
+		if name, delay := probePass(clean); name != "" {
+			return name, delay
+		}
 	}
-	return probePass(quarantinedCandidates)
+	for _, quarantined := range quarantinedByTier {
+		if name, delay := probePass(quarantined); name != "" {
+			return name, delay
+		}
+	}
+	return "", 0
 }
 
 func closeConnectionsForLeaf(leafName string) {

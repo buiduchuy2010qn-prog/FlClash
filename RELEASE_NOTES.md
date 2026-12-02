@@ -1,5 +1,5 @@
-- Thêm chế độ mặc định Ẩn 2 Gỡ lỗi (USB & Không dây) mà vẫn giữ nguyên Tùy chọn nhà phát triển
-- Xóa khung cảnh báo màu vàng và đồng bộ toàn bộ giao diện màn hình Ẩn Gỡ lỗi theo chủ đề sáng/tối của app
-- Sắp xếp lại công tắc Gỡ lỗi USB, Gỡ lỗi không dây rõ trạng thái bật/tắt kèm thông báo xác nhận ngay khi gạt
-- Tách rõ trạng thái giữ Gỡ lỗi USB phát Wi-Fi VPN và trạng thái ẩn sạch Gỡ lỗi cho ứng dụng ngân hàng
-- Bổ sung nhận diện tách VPN cho thêm 7 ứng dụng ngân hàng và ví Việt Nam (ZaloPay, Cake, MSB, PVcomBank, LPBank, ABBank, BankHub)
+- Thêm mục Mở nhanh App Ngân hàng 1 chạm trong màn Ẩn Gỡ lỗi, kèm thông báo Xong Bank · Bật lại Gỡ lỗi và hẹn giờ tự bật lại (5 / 10 / 15 phút)
+- Thêm chế độ Phát Wi-Fi An toàn Bank qua Proxy HTTP (Allow LAN) tự bắt đúng IP điểm phát của máy và mở nhanh Điểm phát hệ thống mà không cần bật Gỡ lỗi USB
+- Thêm công cụ Thử nhanh Host / SNI 0đ tùy chỉnh chạy thẳng qua sóng 4G gốc (kiểm tra DNS, TLS 443, HTTP 80 và cảnh báo chuyển hướng nạp tiền)
+- Thêm thẻ Dashboard SIM 4G & Ẩn Gỡ lỗi Bank ngay màn hình chính kèm nút gạt 1 chạm (có thể bật/tắt trong Chỉnh sửa bảng điều khiển)
+- Nâng cấp Smart Failover ưu tiên đổi sang node cùng gói nền SIM 0đ đang thông trước khi nhảy sang node thường, và đồng bộ prism_ui mới nhất từ mã nguồn gốc

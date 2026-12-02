@@ -112,4 +112,11 @@
     <string name="bank_mode_err_no_perm">One-time WRITE_SECURE_SETTINGS permission is required to toggle Developer Options automatically.</string>
     <string name="bank_mode_err_oem_blocked">Your ROM blocked automatic change of Developer settings. Tap "Open Developer Options" to toggle manually.</string>
     <string name="bank_mode_grant_ok">One-time permission granted! You can now toggle Hide Developer Mode anytime, even without VPN or ADB.</string>
+    <string name="bank_mode_notif_channel">Bank Privacy</string>
+    <string name="bank_mode_notif_title">Debugging hidden for banking</string>
+    <string name="bank_mode_notif_body">Tap below when done banking to restore USB Debugging.</string>
+    <string name="bank_mode_notif_body_app">Opened %1$s safely. Tap below when done to restore USB Debugging.</string>
+    <string name="bank_mode_notif_body_timer">Auto-restores in ~%1$d min. Tap below to restore now.</string>
+    <string name="bank_mode_notif_action_restore">Done · Restore Debugging</string>
+    <string name="bank_mode_err_app_not_found">Could not launch selected banking app.</string>
 </resources>

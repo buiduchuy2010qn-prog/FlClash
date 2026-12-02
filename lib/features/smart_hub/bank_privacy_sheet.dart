@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -33,6 +34,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   bool _busy = false;
   String? _busyFlag;
   bool _bypassingBanks = false;
+  bool _launchingApp = false;
+  bool _showAllBankApps = false;
 
   @override
   void initState() {
@@ -283,6 +286,91 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
+  Future<void> _cycleAutoRestore() async {
+    if (!system.isAndroid || app == null || _busy) return;
+    const options = [0, 5, 10, 15];
+    final currentIdx = options.indexOf(_status.autoRestoreMinutes);
+    final next = options[(currentIdx + 1) % options.length];
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _busy = true);
+    try {
+      final res = await app!.setBankAutoRestoreMinutes(next);
+      if (!mounted) return;
+      if (res.status != null) {
+        setState(() => _status = res.status!);
+      } else {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final l = context.appLocalizations;
+      final label = next > 0
+          ? l.bankPrivacyAutoRestoreMinutes(next)
+          : l.bankPrivacyAutoRestoreOff;
+      if (res.ok) {
+        dialogs.showBanner(
+          l.bankPrivacyAutoRestoreSetTip(label),
+          level: BannerLevel.success,
+        );
+      } else if (res.error.isNotEmpty) {
+        dialogs.showBanner(res.error, level: BannerLevel.warning);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _launchBankApp(Package pkg) async {
+    if (!system.isAndroid || app == null || _busy || _launchingApp) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _launchingApp = true);
+    try {
+      var res = await app!.launchBankAppWithStealth(
+        packageName: pkg.packageName,
+        label: pkg.label,
+      );
+      if (!mounted) return;
+      if (!res.ok &&
+          res.status != null &&
+          !res.status!.hasWriteSecureSettings &&
+          res.status!.canAutoGrant) {
+        final grantRes = await app!.grantDeveloperPrivacyPermission();
+        if (!mounted) return;
+        if (grantRes.ok) {
+          res = await app!.launchBankAppWithStealth(
+            packageName: pkg.packageName,
+            label: pkg.label,
+          );
+          if (!mounted) return;
+        } else {
+          res = grantRes;
+        }
+      }
+      if (res.status != null) {
+        setState(() => _status = res.status!);
+      } else {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final l = context.appLocalizations;
+      if (res.ok) {
+        dialogs.showBanner(
+          l.bankPrivacyLaunchedTip(
+            pkg.label.isNotEmpty ? pkg.label : pkg.packageName,
+          ),
+          level: BannerLevel.success,
+        );
+      } else if (res.error.isNotEmpty) {
+        dialogs.showBanner(res.error, level: BannerLevel.warning);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _launchingApp = false);
+      }
+    }
+  }
+
   Widget _buildFlagRow(
     BuildContext context,
     AppLocalizations l, {
@@ -339,6 +427,33 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       packages.map((item) => item.packageName),
     );
     final isBypassed = bypassedCount > 0;
+    final seenBankPackages = <String>{};
+    final installedBankApps =
+        [
+          for (final pkg in packages)
+            if (isEssentialBypassPackage(pkg.packageName) &&
+                seenBankPackages.add(pkg.packageName))
+              pkg,
+        ]..sort(
+          (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+        );
+    final visibleBankApps = _showAllBankApps
+        ? installedBankApps
+        : installedBankApps.take(6).toList();
+    final remainingAutoMin =
+        _status.autoRestoreDeadlineMs > DateTime.now().millisecondsSinceEpoch
+        ? ((_status.autoRestoreDeadlineMs -
+                      DateTime.now().millisecondsSinceEpoch +
+                      59999) ~/
+                  60000)
+              .clamp(1, 60)
+        : 0;
+    final autoRestoreSubtitle = remainingAutoMin > 0
+        ? l.bankPrivacyAutoRestoreActiveDesc(remainingAutoMin)
+        : l.bankPrivacyAutoRestoreDesc;
+    final autoRestoreValue = _status.autoRestoreMinutes > 0
+        ? l.bankPrivacyAutoRestoreMinutes(_status.autoRestoreMinutes)
+        : l.bankPrivacyAutoRestoreOff;
     final isHidden = _status.isHiddenForCurrentMode;
     final (statusTitle, statusColor) = switch ((
       _status.isBankSafe,
@@ -492,8 +607,83 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
             ),
             const SizedBox(height: infoSectionSpacing),
             generateSection(
+              title: l.bankPrivacyQuickLaunchSection,
+              items: [
+                if (installedBankApps.isEmpty)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(l.bankPrivacyQuickLaunchEmpty),
+                  )
+                else ...[
+                  for (final pkg in visibleBankApps)
+                    ListItem(
+                      leading: _launchingApp
+                          ? const ActivityIndicator(size: 18)
+                          : GlyphIcon(
+                              AppGlyphs.verified,
+                              color: _status.isBankReady
+                                  ? colors.success
+                                  : colors.primary,
+                            ),
+                      title: Text(
+                        pkg.label.isNotEmpty ? pkg.label : pkg.packageName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        l.bankPrivacyQuickLaunchHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      onTap: (_busy || _launchingApp)
+                          ? null
+                          : () => unawaited(_launchBankApp(pkg)),
+                    ),
+                  if (installedBankApps.length > 6)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.appsList),
+                      title: Text(
+                        _showAllBankApps
+                            ? l.bankPrivacyQuickLaunchLess
+                            : l.bankPrivacyQuickLaunchMore(
+                                installedBankApps.length - 6,
+                              ),
+                      ),
+                      onTap: () => setState(
+                        () => _showAllBankApps = !_showAllBankApps,
+                      ),
+                    ),
+                ],
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            generateSection(
               title: l.bankPrivacyControlSection,
               items: [
+                ListItem(
+                  leading: GlyphIcon(
+                    AppGlyphs.clock,
+                    color: _status.autoRestoreMinutes > 0
+                        ? colors.primary
+                        : null,
+                  ),
+                  title: Text(l.bankPrivacyAutoRestoreTitle),
+                  subtitle: Text(autoRestoreSubtitle),
+                  trailing: Text(
+                    autoRestoreValue,
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: _status.autoRestoreMinutes > 0)
+                        .copyWith(
+                          color: _status.autoRestoreMinutes > 0
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                  ),
+                  onTap: (_busy || _loading)
+                      ? null
+                      : () => unawaited(_cycleAutoRestore()),
+                ),
                 ListItem(
                   leading: GlyphIcon(
                     _status.isDebugOnlyMode

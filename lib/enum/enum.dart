@@ -477,6 +477,7 @@ enum DashboardWidget {
   proxyGroups,
   connectionStats,
   intranetIp,
+  carrierBank(platforms: [SupportPlatform.Android]),
   memoryInfo;
 
   final List<SupportPlatform> platforms;

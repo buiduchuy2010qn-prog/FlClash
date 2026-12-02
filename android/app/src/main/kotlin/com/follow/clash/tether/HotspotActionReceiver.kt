@@ -8,6 +8,7 @@ import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.HotspotTileService
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
@@ -78,6 +79,25 @@ class HotspotActionReceiver : BroadcastReceiver() {
                             Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
                         }
                         VpnWidgetController.refreshNow(appCtx)
+                    } finally {
+                        runCatching { pendingResult.finish() }
+                    }
+                }
+            }
+
+            Components.ACTION_RESTORE_BANK_STEALTH,
+            Components.ACTION_AUTO_RESTORE_BANK_STEALTH -> {
+                val pendingResult = goAsync()
+                GlobalState.launch {
+                    try {
+                        val res = DeveloperPrivacyManager.setBankStealthMode(appCtx, hide = false)
+                        val msg = (res["message"] as? String)?.takeIf { it.isNotBlank() }
+                            ?: (res["error"] as? String).orEmpty()
+                        if (msg.isNotEmpty()) {
+                            Handler(Looper.getMainLooper()).post {
+                                Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     } finally {
                         runCatching { pendingResult.finish() }
                     }

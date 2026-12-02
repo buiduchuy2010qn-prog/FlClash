@@ -308,3 +308,57 @@ func TestRecordLeafDialFailureTriggersOnThresholdAndRespectsCooldowns(t *testing
 		t.Fatal("rescueInFlight must suppress concurrent dial failure probes")
 	}
 }
+
+func TestClassifyCarrierPlanTag(t *testing.T) {
+	cases := []struct {
+		name string
+		want string
+	}{
+		{"VN TikTok 0đ #1", "tiktok"},
+		{"Liên Quân KLL VIP", "lienquan"},
+		{"VTL Nền TV360", "tv360"},
+		{"Vina 0d Chung", "zero_dong"},
+		{"SG Premium 1", ""},
+	}
+	for _, tc := range cases {
+		if got := classifyCarrierPlanTag(tc.name); got != tc.want {
+			t.Fatalf("classifyCarrierPlanTag(%q) = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestSelectFailoverCandidatePrefersSameCarrierPlanOverStandard(t *testing.T) {
+	now := time.Now()
+	candidates := []string{
+		"VN TikTok 0đ #1",
+		"SG Standard Fast",
+		"Viettel 0đ #1",
+		"VN TikTok 0đ #2",
+	}
+	probed := []string{}
+	best, delay := selectFailoverCandidateSequential(
+		t.Context(),
+		candidates,
+		"VN TikTok 0đ #1",
+		now,
+		func(_ context.Context, name string) int {
+			probed = append(probed, name)
+			switch name {
+			case "SG Standard Fast":
+				return 40
+			case "Viettel 0đ #1":
+				return 180
+			case "VN TikTok 0đ #2":
+				return 220
+			default:
+				return -1
+			}
+		},
+	)
+	if best != "VN TikTok 0đ #2" || delay != 220 {
+		t.Fatalf("selectFailoverCandidateSequential = (%q, %d), want (%q, 220)", best, delay, "VN TikTok 0đ #2")
+	}
+	if len(probed) != 1 || probed[0] != "VN TikTok 0đ #2" {
+		t.Fatalf("expected same-plan TikTok node to be probed first alone, probed=%v", probed)
+	}
+}

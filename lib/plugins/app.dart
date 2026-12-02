@@ -1019,6 +1019,107 @@ class App extends AppIconSource {
       return DeveloperPrivacyActionResult(ok: false, error: e.toString());
     }
   }
+
+  Future<DeveloperPrivacyActionResult> setBankAutoRestoreMinutes(
+    int minutes,
+  ) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'setBankAutoRestoreMinutes',
+        {'minutes': minutes},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<DeveloperPrivacyActionResult> launchBankAppWithStealth({
+    required String packageName,
+    String label = '',
+  }) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'launchBankAppWithStealth',
+        {'packageName': packageName, 'label': label},
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  Future<CustomCarrierHostProbeResult> probeCustomCarrierHost(
+    String host,
+  ) async {
+    if (!Platform.isAndroid) {
+      return const CustomCarrierHostProbeResult.unavailable();
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'probeCustomCarrierHost',
+        {'host': host},
+      );
+      return CustomCarrierHostProbeResult.fromMap(raw);
+    } catch (_) {
+      return const CustomCarrierHostProbeResult.unavailable();
+    }
+  }
+
+  Future<bool> openTetheringSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>('openTetheringSettings') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String> getHotspotLanGatewayIp() async {
+    if (!Platform.isAndroid) return '';
+    try {
+      return (await methodChannel.invokeMethod<String>(
+                'getHotspotLanGatewayIp',
+              ))
+              ?.trim() ??
+          '';
+    } catch (_) {
+      return '';
+    }
+  }
 }
 
 class TetherConnectedClient {
@@ -1708,6 +1809,70 @@ class ShizukuTetherActionResult {
   final ShizukuTetherStatus? status;
 }
 
+class CustomCarrierHostProbeResult {
+  const CustomCarrierHostProbeResult({
+    required this.ok,
+    required this.host,
+    this.carrier = '',
+    this.networkGeneration = '',
+    this.dnsResolved = false,
+    this.resolvedIp = '',
+    this.tls443Ok = false,
+    this.tls443Ms = -1,
+    this.http80Ok = false,
+    this.http80Ms = -1,
+    this.captiveDetected = false,
+    this.error = '',
+  });
+
+  const CustomCarrierHostProbeResult.unavailable()
+    : ok = false,
+      host = '',
+      carrier = '',
+      networkGeneration = '',
+      dnsResolved = false,
+      resolvedIp = '',
+      tls443Ok = false,
+      tls443Ms = -1,
+      http80Ok = false,
+      http80Ms = -1,
+      captiveDetected = false,
+      error = 'unavailable';
+
+  factory CustomCarrierHostProbeResult.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) return const CustomCarrierHostProbeResult.unavailable();
+    return CustomCarrierHostProbeResult(
+      ok: raw['ok'] == true,
+      host: raw['host']?.toString() ?? '',
+      carrier: raw['carrier']?.toString() ?? '',
+      networkGeneration: raw['networkGeneration']?.toString() ?? '',
+      dnsResolved: raw['dnsResolved'] == true,
+      resolvedIp: raw['resolvedIp']?.toString() ?? '',
+      tls443Ok: raw['tls443Ok'] == true,
+      tls443Ms: (raw['tls443Ms'] as num?)?.toInt() ?? -1,
+      http80Ok: raw['http80Ok'] == true,
+      http80Ms: (raw['http80Ms'] as num?)?.toInt() ?? -1,
+      captiveDetected: raw['captiveDetected'] == true,
+      error: raw['error']?.toString() ?? '',
+    );
+  }
+
+  final bool ok;
+  final String host;
+  final String carrier;
+  final String networkGeneration;
+  final bool dnsResolved;
+  final String resolvedIp;
+  final bool tls443Ok;
+  final int tls443Ms;
+  final bool http80Ok;
+  final int http80Ms;
+  final bool captiveDetected;
+  final String error;
+
+  bool get anyPortOpen => tls443Ok || http80Ok;
+}
+
 class DeveloperPrivacyStatus {
   const DeveloperPrivacyStatus({
     required this.sdkInt,
@@ -1731,6 +1896,8 @@ class DeveloperPrivacyStatus {
     this.hotspotSafeHidden = false,
     this.hasWifi = false,
     this.adbPaired = false,
+    this.autoRestoreMinutes = 0,
+    this.autoRestoreDeadlineMs = 0,
   });
 
   const DeveloperPrivacyStatus.unsupported()
@@ -1755,7 +1922,9 @@ class DeveloperPrivacyStatus {
       debugOnlyHidden = false,
       hotspotSafeHidden = false,
       hasWifi = false,
-      adbPaired = false;
+      adbPaired = false,
+      autoRestoreMinutes = 0,
+      autoRestoreDeadlineMs = 0;
 
   factory DeveloperPrivacyStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const DeveloperPrivacyStatus.unsupported();
@@ -1791,6 +1960,9 @@ class DeveloperPrivacyStatus {
       hotspotSafeHidden: raw['hotspotSafeHidden'] == true,
       hasWifi: raw['hasWifi'] == true,
       adbPaired: raw['adbPaired'] == true,
+      autoRestoreMinutes: (raw['autoRestoreMinutes'] as num?)?.toInt() ?? 0,
+      autoRestoreDeadlineMs:
+          (raw['autoRestoreDeadlineMs'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -1815,6 +1987,8 @@ class DeveloperPrivacyStatus {
   final bool hotspotSafeHidden;
   final bool hasWifi;
   final bool adbPaired;
+  final int autoRestoreMinutes;
+  final int autoRestoreDeadlineMs;
 
   bool get isDebugOnlyMode => stealthMode == 'debug_only';
 

@@ -308,4 +308,14 @@ class DeveloperPrivacyManagerTest {
         )
         assertEquals(null, DeveloperPrivacyManager.normalizeStealthMode("unknown"))
     }
+
+    @Test
+    fun normalizeAutoRestoreMinutesAcceptsSupportedDurationsOnly() {
+        assertEquals(0, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(0))
+        assertEquals(5, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(5))
+        assertEquals(10, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(10))
+        assertEquals(15, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(15))
+        assertEquals(0, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(-1))
+        assertEquals(0, DeveloperPrivacyManager.normalizeAutoRestoreMinutes(7))
+    }
 }

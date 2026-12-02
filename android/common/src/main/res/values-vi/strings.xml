@@ -111,4 +111,11 @@
     <string name="bank_mode_err_no_perm">Cần cấp quyền 1 lần (WRITE_SECURE_SETTINGS) để tự động bật/tắt Tùy chọn nhà phát triển.</string>
     <string name="bank_mode_err_oem_blocked">Hệ điều hành hãng chặn thay đổi tự động mục Nhà phát triển. Hãy bấm "Mở Tùy chọn nhà phát triển" để tắt thủ công.</string>
     <string name="bank_mode_grant_ok">Đã cấp quyền thành công! Giờ bạn có thể bật/tắt Ẩn Nhà phát triển mọi lúc, kể cả không bật VPN hay ADB.</string>
+    <string name="bank_mode_notif_channel">Ẩn Gỡ lỗi Bank</string>
+    <string name="bank_mode_notif_title">Đang ẩn Gỡ lỗi cho App Ngân hàng</string>
+    <string name="bank_mode_notif_body">Chuyển khoản xong bấm nút bên dưới để bật lại Gỡ lỗi USB.</string>
+    <string name="bank_mode_notif_body_app">Đã ẩn Gỡ lỗi và mở %1$s. Xong việc bấm nút dưới để bật lại.</string>
+    <string name="bank_mode_notif_body_timer">Tự bật lại sau ~%1$d phút. Bấm nút dưới để bật lại ngay.</string>
+    <string name="bank_mode_notif_action_restore">Xong Bank · Bật lại Gỡ lỗi</string>
+    <string name="bank_mode_err_app_not_found">Không mở được ứng dụng ngân hàng đã chọn.</string>
 </resources>

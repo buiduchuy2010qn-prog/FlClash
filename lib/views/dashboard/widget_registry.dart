@@ -17,6 +17,7 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.proxyGroups => const ProxyGroupsCard(),
     DashboardWidget.connectionStats => const ConnectionStatsCard(),
     DashboardWidget.intranetIp => const IntranetIpCard(),
+    DashboardWidget.carrierBank => const CarrierBankCard(),
     DashboardWidget.memoryInfo => const MemoryInfo(),
   };
 
@@ -32,6 +33,7 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.proxyGroups => AppGlyphs.nodeGroup,
     DashboardWidget.connectionStats => AppGlyphs.connections,
     DashboardWidget.intranetIp => AppGlyphs.devices,
+    DashboardWidget.carrierBank => AppGlyphs.verified,
     DashboardWidget.memoryInfo => AppGlyphs.memory,
   };
 
@@ -49,6 +51,7 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.proxyGroups => appLocalizations.proxyGroup,
       DashboardWidget.connectionStats => appLocalizations.connectionStats,
       DashboardWidget.intranetIp => appLocalizations.intranetIP,
+      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankTitle,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfo,
     };
   }
@@ -59,6 +62,7 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.currentOutbound => appLocalizations.currentOutboundDesc,
       DashboardWidget.dailyTraffic => appLocalizations.dailyTrafficDesc,
       DashboardWidget.connectionStats => appLocalizations.connectionStatsDesc,
+      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankDesc,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfoDesc,
       _ => null,
     };

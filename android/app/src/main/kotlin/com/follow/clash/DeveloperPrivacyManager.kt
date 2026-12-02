@@ -1,14 +1,21 @@
 package com.follow.clash
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.common.Components
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.tether.AdbTetherLauncher
@@ -23,6 +30,14 @@ object DeveloperPrivacyManager {
     private const val KEY_SAVED_DEV = "saved_dev"
     private const val KEY_SAVED_USB = "saved_usb"
     private const val KEY_SAVED_WIFI = "saved_wifi"
+    private const val KEY_AUTO_RESTORE_MINUTES = "auto_restore_minutes"
+    private const val KEY_AUTO_RESTORE_DEADLINE_MS = "auto_restore_deadline_ms"
+
+    private const val CHANNEL_ID_BANK_PRIVACY = "flclash_bank_privacy"
+    private const val NOTIF_ID_BANK_STEALTH = 9341
+    private const val ALARM_REQ_AUTO_RESTORE = 9342
+    private const val NOTIF_REQ_OPEN_APP = 9343
+    private const val NOTIF_REQ_RESTORE_ACTION = 9344
 
     const val STEALTH_MODE_DEBUG_ONLY = "debug_only"
     const val STEALTH_MODE_KEEP_HOTSPOT = "keep_hotspot"
@@ -49,6 +64,9 @@ object DeveloperPrivacyManager {
         wifi: Boolean,
         waitForDebugger: Boolean = false,
     ): Boolean = !usb && !wifi && !waitForDebugger
+
+    internal fun normalizeAutoRestoreMinutes(minutes: Int): Int =
+        if (minutes == 5 || minutes == 10 || minutes == 15) minutes else 0
 
     internal fun isHotspotSafeHidden(
         dev: Boolean,
@@ -223,6 +241,15 @@ object DeveloperPrivacyManager {
         if (p.getBoolean(KEY_STEALTH_ACTIVE, false) && !isBankSafe && !debugOnlyHidden && !hotspotSafeHidden) {
             p.edit().putBoolean(KEY_STEALTH_ACTIVE, false).apply()
         }
+        val autoRestoreMinutes = normalizeAutoRestoreMinutes(p.getInt(KEY_AUTO_RESTORE_MINUTES, 0))
+        var autoRestoreDeadlineMs = p.getLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
+        val nowMs = System.currentTimeMillis()
+        if (autoRestoreDeadlineMs > 0L &&
+            (!hiddenForCurrentMode || !p.getBoolean(KEY_STEALTH_ACTIVE, false) || autoRestoreDeadlineMs <= nowMs)
+        ) {
+            p.edit().putLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L).apply()
+            autoRestoreDeadlineMs = 0L
+        }
         val canAutoGrant = ShizukuTetherManager.isShizukuUsable() ||
             RootTetherLauncher.hasSuBinary() ||
             AdbPairClient.isPaired(app) ||
@@ -250,7 +277,107 @@ object DeveloperPrivacyManager {
             "hotspotActive" to ShizukuTetherManager.isActive(),
             "canAutoGrant" to canAutoGrant,
             "oem" to OemCompatHelper.detectOem(),
+            "autoRestoreMinutes" to autoRestoreMinutes,
+            "autoRestoreDeadlineMs" to autoRestoreDeadlineMs,
             "adbGrantCommand" to "adb shell pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS",
+        )
+    }
+
+    fun setAutoRestoreMinutes(context: Context, minutes: Int): Map<String, Any?> {
+        val app = context.applicationContext
+        val normalized = normalizeAutoRestoreMinutes(minutes)
+        prefs(app).edit().putInt(KEY_AUTO_RESTORE_MINUTES, normalized).apply()
+        if (isFullStealthHidden(app)) {
+            val deadlineMs = if (normalized > 0) {
+                scheduleAutoRestore(app, normalized)
+            } else {
+                cancelAutoRestore(app)
+                0L
+            }
+            showStealthRestoreNotification(
+                context = app,
+                mode = resolveStealthMode(app),
+                deadlineMs = deadlineMs,
+            )
+        }
+        return mapOf(
+            "ok" to true,
+            "message" to "",
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun launchBankAppWithStealth(
+        context: Context,
+        packageName: String,
+        bankLabel: String = "",
+    ): Map<String, Any?> {
+        val app = context.applicationContext
+        val pkg = packageName.trim()
+        val launchIntent = if (pkg.isEmpty()) {
+            null
+        } else {
+            runCatching { app.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull()
+        }
+        if (launchIntent == null) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_app_not_found,
+                    "Could not launch selected banking app.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        val targetMode = if (resolveStealthMode(app) == STEALTH_MODE_FULL) {
+            STEALTH_MODE_FULL
+        } else {
+            STEALTH_MODE_DEBUG_ONLY
+        }
+        val dev = readGlobalBool(app, SETTING_DEV_OPTIONS)
+        val usb = readGlobalBool(app, SETTING_ADB_USB)
+        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readGlobalBool(app, SETTING_ADB_WIFI)
+        } else {
+            false
+        }
+        val alreadyHidden = if (targetMode == STEALTH_MODE_FULL) {
+            !dev && !usb && !wifi
+        } else {
+            !usb && !wifi
+        }
+        if (!alreadyHidden) {
+            val res = setBankStealthMode(app, hide = true, modeOverride = targetMode)
+            if (res["ok"] != true) {
+                return res
+            }
+        }
+        val deadlineMs = prefs(app).getLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
+        showStealthRestoreNotification(
+            context = app,
+            mode = targetMode,
+            bankLabel = bankLabel.trim(),
+            deadlineMs = deadlineMs,
+        )
+        val launched = runCatching {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(launchIntent)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_mode_err_app_not_found,
+                    "Could not launch selected banking app.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        return mapOf(
+            "ok" to true,
+            "message" to "",
+            "status" to getStatusMap(app),
         )
     }
 
@@ -381,6 +508,23 @@ object DeveloperPrivacyManager {
         }
 
         p.edit().putBoolean(KEY_STEALTH_ACTIVE, hide).apply()
+        if (hide && !keepHotspot) {
+            val autoMin = normalizeAutoRestoreMinutes(p.getInt(KEY_AUTO_RESTORE_MINUTES, 0))
+            val deadlineMs = if (autoMin > 0) {
+                scheduleAutoRestore(app, autoMin)
+            } else {
+                cancelAutoRestore(app)
+                0L
+            }
+            showStealthRestoreNotification(
+                context = app,
+                mode = effectiveMode,
+                deadlineMs = deadlineMs,
+            )
+        } else {
+            cancelAutoRestore(app)
+            cancelStealthRestoreNotification(app)
+        }
         if (!hide && AdbPairClient.isPaired(app) && !AdbTetherLauncher.isDaemonReachable(app)) {
             Thread({
                 runCatching {
@@ -474,6 +618,18 @@ object DeveloperPrivacyManager {
             else -> !dev && !usb && !wifi
         }
         prefs(app).edit().putBoolean(KEY_STEALTH_ACTIVE, stealthNow).apply()
+        if (flag == FLAG_USB_DEBUGGING && enabled) {
+            cancelAutoRestore(app)
+            cancelStealthRestoreNotification(app)
+        } else if (flag == FLAG_USB_DEBUGGING && !enabled) {
+            val autoMin = normalizeAutoRestoreMinutes(prefs(app).getInt(KEY_AUTO_RESTORE_MINUTES, 0))
+            val deadlineMs = if (autoMin > 0) scheduleAutoRestore(app, autoMin) else 0L
+            showStealthRestoreNotification(
+                context = app,
+                mode = mode,
+                deadlineMs = deadlineMs,
+            )
+        }
         if (enabled && (flag == FLAG_USB_DEBUGGING || flag == FLAG_WIRELESS_DEBUGGING) &&
             AdbPairClient.isPaired(app) &&
             !AdbTetherLauncher.isDaemonReachable(app)
@@ -558,6 +714,139 @@ object DeveloperPrivacyManager {
             CommonR.string.bank_mode_err_oem_blocked,
             "Your ROM blocked automatic change of Developer settings.",
         )
+    }
+
+    private fun scheduleAutoRestore(context: Context, minutes: Int): Long {
+        val app = context.applicationContext
+        val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return 0L
+        val triggerAtMs = System.currentTimeMillis() + minutes * 60_000L
+        val intent = Intent(Components.ACTION_AUTO_RESTORE_BANK_STEALTH)
+            .setComponent(Components.hotspotActionReceiver)
+        val pi = PendingIntent.getBroadcast(
+            app,
+            ALARM_REQ_AUTO_RESTORE,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            }
+        }
+        prefs(app).edit().putLong(KEY_AUTO_RESTORE_DEADLINE_MS, triggerAtMs).apply()
+        return triggerAtMs
+    }
+
+    private fun cancelAutoRestore(context: Context) {
+        val app = context.applicationContext
+        prefs(app).edit().putLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L).apply()
+        val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(Components.ACTION_AUTO_RESTORE_BANK_STEALTH)
+            .setComponent(Components.hotspotActionReceiver)
+        val pi = PendingIntent.getBroadcast(
+            app,
+            ALARM_REQ_AUTO_RESTORE,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+        ) ?: return
+        runCatching { am.cancel(pi) }
+        runCatching { pi.cancel() }
+    }
+
+    private fun showStealthRestoreNotification(
+        context: Context,
+        mode: String,
+        bankLabel: String = "",
+        deadlineMs: Long = 0L,
+    ) {
+        if (mode == STEALTH_MODE_KEEP_HOTSPOT) return
+        val app = context.applicationContext
+        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channelName = app.localizedString(
+                CommonR.string.bank_mode_notif_channel,
+                "Bank Privacy",
+            )
+            val channel = NotificationChannel(
+                CHANNEL_ID_BANK_PRIVACY,
+                channelName,
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                setShowBadge(false)
+            }
+            runCatching { nm.createNotificationChannel(channel) }
+        }
+        val title = app.localizedString(
+            CommonR.string.bank_mode_notif_title,
+            "Debugging hidden for banking",
+        )
+        val remainingMin = if (deadlineMs > System.currentTimeMillis()) {
+            ((deadlineMs - System.currentTimeMillis() + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+        } else {
+            0
+        }
+        val baseBody = if (bankLabel.isNotEmpty()) {
+            app.localizedString(
+                CommonR.string.bank_mode_notif_body_app,
+                "Opened %1\$s safely. Tap below when done to restore USB Debugging.",
+                bankLabel,
+            )
+        } else {
+            app.localizedString(
+                CommonR.string.bank_mode_notif_body,
+                "Tap below when done banking to restore USB Debugging.",
+            )
+        }
+        val body = if (remainingMin > 0) {
+            val timerLine = app.localizedString(
+                CommonR.string.bank_mode_notif_body_timer,
+                "Auto-restores in ~%1\$d min. Tap below to restore now.",
+                remainingMin,
+            )
+            "$baseBody\n$timerLine"
+        } else {
+            baseBody
+        }
+        val openIntent = Intent().apply {
+            component = Components.mainActivity
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openPi = PendingIntent.getActivity(
+            app,
+            NOTIF_REQ_OPEN_APP,
+            openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val restoreIntent = Intent(Components.ACTION_RESTORE_BANK_STEALTH)
+            .setComponent(Components.hotspotActionReceiver)
+        val restorePi = PendingIntent.getBroadcast(
+            app,
+            NOTIF_REQ_RESTORE_ACTION,
+            restoreIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val actionLabel = app.localizedString(
+            CommonR.string.bank_mode_notif_action_restore,
+            "Done · Restore Debugging",
+        )
+        val builder = NotificationCompat.Builder(app, CHANNEL_ID_BANK_PRIVACY)
+            .setSmallIcon(CommonR.drawable.ic_alert_shield)
+            .setContentTitle(title)
+            .setContentText(baseBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openPi)
+            .addAction(0, actionLabel, restorePi)
+        runCatching { nm.notify(NOTIF_ID_BANK_STEALTH, builder.build()) }
+    }
+
+    private fun cancelStealthRestoreNotification(context: Context) {
+        val nm = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        runCatching { nm.cancel(NOTIF_ID_BANK_STEALTH) }
     }
 
     private fun hasWifiTransport(context: Context): Boolean {

@@ -395,4 +395,14 @@ class CarrierPlanProbeTest {
             ),
         )
     }
+
+    @Test
+    fun normalizeCustomHostStripsSchemePortPathAndRejectsInvalid() {
+        assertEquals("m.tiktok.com", CarrierPlanProbe.normalizeCustomHost("https://M.TikTok.COM:443/feed?x=1"))
+        assertEquals("dl.ops.kgvn.garenanow.com", CarrierPlanProbe.normalizeCustomHost("http://dl.ops.kgvn.garenanow.com/"))
+        assertEquals("tv360.vn", CarrierPlanProbe.normalizeCustomHost("  tv360.vn. "))
+        assertEquals("", CarrierPlanProbe.normalizeCustomHost(""))
+        assertEquals("", CarrierPlanProbe.normalizeCustomHost("localhost"))
+        assertEquals("", CarrierPlanProbe.normalizeCustomHost("bad host name.com"))
+    }
 }

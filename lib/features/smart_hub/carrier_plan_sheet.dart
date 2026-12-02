@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -32,10 +33,13 @@ class CarrierPlanSheet extends ConsumerStatefulWidget {
 }
 
 class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
+  final _customHostController = TextEditingController();
   bool _probing = false;
+  bool _probingCustomHost = false;
   bool _matching = false;
   bool _loadingProfile = true;
   CarrierPlanProbeResult? _probe;
+  CustomCarrierHostProbeResult? _customHostResult;
   ProfileCarrierPlanSummary _summary = const ProfileCarrierPlanSummary.empty();
 
   @override
@@ -45,6 +49,12 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     if (system.isAndroid) {
       unawaited(_runProbe());
     }
+  }
+
+  @override
+  void dispose() {
+    _customHostController.dispose();
+    super.dispose();
   }
 
   Future<String> _readProfileYaml(Profile profile) async {
@@ -116,6 +126,34 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _probing = false);
+    }
+  }
+
+  Future<void> _runCustomHostProbe() async {
+    if (_probingCustomHost || !system.isAndroid || app == null) return;
+    final l = context.appLocalizations;
+    final raw = _customHostController.text.trim();
+    if (raw.isEmpty) {
+      dialogs.showBanner(l.carrierCustomHostInvalid, level: BannerLevel.warning);
+      return;
+    }
+    setState(() => _probingCustomHost = true);
+    try {
+      final res = await app!.probeCustomCarrierHost(raw);
+      if (!mounted) return;
+      setState(() {
+        _customHostResult = res;
+        _probingCustomHost = false;
+      });
+      if (!res.ok) {
+        final msg = res.error == 'no_cellular'
+            ? l.carrierCustomHostNoCellular
+            : l.carrierCustomHostInvalid;
+        dialogs.showBanner(msg, level: BannerLevel.warning);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _probingCustomHost = false);
     }
   }
 
@@ -654,6 +692,101 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                   items: _buildDoctorItems(context, probe, smoothEnabled),
                 ),
               ],
+              const SizedBox(height: infoSectionSpacing),
+              generateSection(
+                title: l.carrierCustomHostSection,
+                items: [
+                  FormRow(
+                    title: l.carrierCustomHostLabel,
+                    trailing: FormRowTextField(
+                      controller: _customHostController,
+                      hintText: 'm.tiktok.com',
+                      autocorrect: false,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _probingCustomHost
+                            ? null
+                            : () => unawaited(_runCustomHostProbe()),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (_probingCustomHost)
+                              const ActivityIndicator(size: 16)
+                            else
+                              const GlyphIcon(AppGlyphs.radar, fill: 1),
+                            const SizedBox(width: 8),
+                            Text(
+                              _probingCustomHost
+                                  ? l.carrierCustomHostRunning
+                                  : l.carrierCustomHostRun,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_customHostResult case final hostRes? when hostRes.ok) ...[
+                    DetailRow(
+                      title: l.carrierCustomHostDnsRow,
+                      value: Text(
+                        hostRes.dnsResolved && hostRes.resolvedIp.isNotEmpty
+                            ? hostRes.resolvedIp
+                            : l.carrierProbeBlocked,
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: hostRes.dnsResolved)
+                            .copyWith(
+                              color: hostRes.dnsResolved
+                                  ? colors.success
+                                  : colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                    DetailRow(
+                      title: l.carrierCustomHostTlsRow,
+                      value: Text(
+                        hostRes.tls443Ok
+                            ? l.carrierProbeReachableMs(hostRes.tls443Ms)
+                            : l.carrierProbeBlocked,
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: hostRes.tls443Ok)
+                            .copyWith(
+                              color: hostRes.tls443Ok
+                                  ? colors.success
+                                  : colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                    DetailRow(
+                      title: l.carrierCustomHostHttpRow,
+                      value: Text(
+                        hostRes.http80Ok
+                            ? l.carrierProbeReachableMs(hostRes.http80Ms)
+                            : l.carrierProbeBlocked,
+                        style: AppTextStyle.subheadline
+                            .of(context, emphasized: hostRes.http80Ok)
+                            .copyWith(
+                              color: hostRes.http80Ok
+                                  ? colors.success
+                                  : colors.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                    if (hostRes.captiveDetected)
+                      ListItem(
+                        leading: GlyphIcon(
+                          AppGlyphs.info,
+                          color: colors.primary,
+                        ),
+                        title: Text(l.carrierCustomHostCaptiveWarn),
+                      ),
+                  ],
+                ],
+              ),
               const SizedBox(height: infoSectionSpacing),
             ],
             if (_loadingProfile)

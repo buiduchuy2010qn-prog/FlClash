@@ -158,6 +158,7 @@ final List<DashboardWidget> platformDefaultDashboardWidgets = system.isAndroid
         DashboardWidget.networkSpeed,
         DashboardWidget.dailyTraffic,
         DashboardWidget.outboundMode,
+        DashboardWidget.carrierBank,
         DashboardWidget.profiles,
         DashboardWidget.proxyGroups,
       ]
