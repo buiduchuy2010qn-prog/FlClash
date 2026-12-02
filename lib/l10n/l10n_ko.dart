@@ -6395,4 +6395,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get carrierCustomHostRevertedTip => '원래 SNI/Host 설정으로 되돌렸습니다.';
+
+  @override
+  String get bankPrivacyGuardSection => '상시 뱅킹 가드 및 알림';
+
+  @override
+  String get bankPrivacyGuardTitle => '상태 표시줄 상시 알림 고정';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'USB 디버깅 상태를 항상 표시(원탭 숨김/복구)하고 뱅킹 앱 실행 시 즉시 경고 알림을 띄웁니다';
+
+  @override
+  String get bankPrivacyGuardUsageTitle => '뱅킹 앱 실행 자동 감지';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      '활성 · 디버깅이 켜진 상태로 은행/결제 앱을 열면 즉시 원탭 알림을 표시합니다';
+
+  @override
+  String get bankPrivacyGuardUsageNeed =>
+      '탭하여 사용 정보 접근 권한 허용 (ADB 자동 부여 또는 설정 열기)';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle => '알림 권한 필요';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc => '탭하여 앱 설정에서 FlClash 알림을 허용하세요';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      '일회성 보안 설정 권한도 함께 부여하면 알림 터치 즉시 디버깅을 끌 수 있습니다';
 }

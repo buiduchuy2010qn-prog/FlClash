@@ -6195,4 +6195,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get carrierCustomHostRevertedTip => '已恢复配置原有的 SNI / Host。';
+
+  @override
+  String get bankPrivacyGuardSection => '常驻银行防护与实时提醒';
+
+  @override
+  String get bankPrivacyGuardTitle => '状态栏常驻守护通知';
+
+  @override
+  String get bankPrivacyGuardDesc => '始终显示 USB 调试状态（点击即可隐藏/恢复），并在打开银行应用时自动弹出提醒';
+
+  @override
+  String get bankPrivacyGuardUsageTitle => '检测银行应用启动';
+
+  @override
+  String get bankPrivacyGuardUsageReady => '已启用 · 调试开启状态下进入银行/钱包应用时立即弹出快捷关闭提醒';
+
+  @override
+  String get bankPrivacyGuardUsageNeed => '点击授予使用情况访问权限（支持 ADB 自动授权或打开设置）';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle => '需要通知权限';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc => '点击打开应用详情并允许 FlClash 发送通知';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc => '请同时授予下方一次性安全设置权限，以便点击通知直接关闭调试';
 }

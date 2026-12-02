@@ -11413,6 +11413,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reverted Profile back to original SNI/Host settings.'**
   String get carrierCustomHostRevertedTip;
+
+  /// No description provided for @bankPrivacyGuardSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous Bank Guard & Alerts'**
+  String get bankPrivacyGuardSection;
+
+  /// No description provided for @bankPrivacyGuardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistent Status Notification'**
+  String get bankPrivacyGuardTitle;
+
+  /// No description provided for @bankPrivacyGuardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Always show live USB Debugging state (tap to hide/restore) and alert automatically when opening banking apps'**
+  String get bankPrivacyGuardDesc;
+
+  /// No description provided for @bankPrivacyGuardUsageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect Banking App Launch'**
+  String get bankPrivacyGuardUsageTitle;
+
+  /// No description provided for @bankPrivacyGuardUsageReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Active · Pops a 1-tap alert whenever you open a banking/wallet app with Debugging ON'**
+  String get bankPrivacyGuardUsageReady;
+
+  /// No description provided for @bankPrivacyGuardUsageNeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)'**
+  String get bankPrivacyGuardUsageNeed;
+
+  /// No description provided for @bankPrivacyGuardNotifPermTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Permission Required'**
+  String get bankPrivacyGuardNotifPermTitle;
+
+  /// No description provided for @bankPrivacyGuardNotifPermDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open App Info and allow notifications for FlClash'**
+  String get bankPrivacyGuardNotifPermDesc;
+
+  /// No description provided for @bankPrivacyGuardNeedSecureDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately'**
+  String get bankPrivacyGuardNeedSecureDesc;
 }
 
 class _AppLocalizationsDelegate

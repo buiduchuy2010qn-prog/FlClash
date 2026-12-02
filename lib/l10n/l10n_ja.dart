@@ -6306,4 +6306,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get carrierCustomHostRevertedTip => '元の SNI/Host 設定に戻しました。';
+
+  @override
+  String get bankPrivacyGuardSection => '常時バンクガード＆警告通知';
+
+  @override
+  String get bankPrivacyGuardTitle => 'ステータスバーに通知を常時固定';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'USBデバッグ状態を常時表示（1タップで切替）し、銀行アプリ起動時に即警告通知を出します';
+
+  @override
+  String get bankPrivacyGuardUsageTitle => '銀行アプリ起動の自動検出';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      '有効 · デバッグONのまま銀行・決済アプリを開くと即ポップアップ通知を表示します';
+
+  @override
+  String get bankPrivacyGuardUsageNeed => 'タップで使用状況へのアクセスを許可（ADBで自動付与または設定を開く）';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle => '通知権限が必要です';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc =>
+      'タップしてアプリ設定を開き FlClash の通知を許可してください';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      '下の1回限りの権限も付与すると、通知タップだけで即座にデバッグをOFFにできます';
 }

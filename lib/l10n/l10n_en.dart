@@ -6610,4 +6610,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get carrierCustomHostRevertedTip =>
       'Reverted Profile back to original SNI/Host settings.';
+
+  @override
+  String get bankPrivacyGuardSection => 'Continuous Bank Guard & Alerts';
+
+  @override
+  String get bankPrivacyGuardTitle => 'Persistent Status Notification';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'Always show live USB Debugging state (tap to hide/restore) and alert automatically when opening banking apps';
+
+  @override
+  String get bankPrivacyGuardUsageTitle => 'Detect Banking App Launch';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      'Active · Pops a 1-tap alert whenever you open a banking/wallet app with Debugging ON';
+
+  @override
+  String get bankPrivacyGuardUsageNeed =>
+      'Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle =>
+      'Notification Permission Required';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc =>
+      'Tap to open App Info and allow notifications for FlClash';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      'Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately';
 }

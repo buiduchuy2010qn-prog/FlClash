@@ -6673,4 +6673,38 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get carrierCustomHostRevertedTip =>
       'Profil restauré avec le SNI/Host d\'origine.';
+
+  @override
+  String get bankPrivacyGuardSection => 'Garde bancaire continue';
+
+  @override
+  String get bankPrivacyGuardTitle => 'Notification d\'état permanente';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'Affiche en continu l\'état du débogage USB (1 geste pour masquer/rétablir) et alerte à l\'ouverture d\'une app bancaire';
+
+  @override
+  String get bankPrivacyGuardUsageTitle =>
+      'Détecter l\'ouverture d\'une app bancaire';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      'Actif · Affiche une alerte instantanée dès qu\'une banque s\'ouvre avec le débogage actif';
+
+  @override
+  String get bankPrivacyGuardUsageNeed =>
+      'Appuyer pour autoriser l\'accès aux données d\'utilisation (via ADB ou Paramètres)';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle =>
+      'Autorisation de notification requise';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc =>
+      'Appuyer pour ouvrir les paramètres et autoriser les notifications FlClash';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      'Accordez aussi l\'autorisation unique Secure Settings pour couper le débogage directement depuis l\'alerte';
 }

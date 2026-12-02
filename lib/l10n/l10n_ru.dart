@@ -6607,4 +6607,38 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get carrierCustomHostRevertedTip =>
       'Профиль возвращён к исходному SNI/Host.';
+
+  @override
+  String get bankPrivacyGuardSection => 'Постоянная защита банков';
+
+  @override
+  String get bankPrivacyGuardTitle => 'Постоянное уведомление в шторке';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'Всегда показывает статус отладки по USB (1 нажатие для скрытия/возврата) и предупреждает при запуске банка';
+
+  @override
+  String get bankPrivacyGuardUsageTitle =>
+      'Определять запуск банковских приложений';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      'Активно · Всплывает кнопка скрытия при открытии банка со включённой отладкой';
+
+  @override
+  String get bankPrivacyGuardUsageNeed =>
+      'Нажмите, чтобы выдать доступ к статистике использования (ADB или Настройки)';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle =>
+      'Нужно разрешение на уведомления';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc =>
+      'Нажмите, чтобы открыть настройки и разрешить уведомления FlClash';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      'Также выдайте разовое разрешение Secure Settings, чтобы отладка отключалась прямо из уведомления';
 }

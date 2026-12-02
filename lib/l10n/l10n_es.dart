@@ -6668,4 +6668,38 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get carrierCustomHostRevertedTip =>
       'Perfil restaurado al SNI/Host original.';
+
+  @override
+  String get bankPrivacyGuardSection => 'Protección bancaria continua';
+
+  @override
+  String get bankPrivacyGuardTitle => 'Notificación fija de estado';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'Muestra siempre el estado de depuración USB (toca para ocultar/restaurar) y avisa al abrir apps bancarias';
+
+  @override
+  String get bankPrivacyGuardUsageTitle =>
+      'Detectar apertura de apps bancarias';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      'Activo · Muestra una alerta rápida al abrir un banco con depuración activa';
+
+  @override
+  String get bankPrivacyGuardUsageNeed =>
+      'Toca para permitir Acceso de uso (auto-concede vía ADB o abre Ajustes)';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle =>
+      'Se requiere permiso de notificaciones';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc =>
+      'Toca para abrir Ajustes y permitir notificaciones de FlClash';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      'Concede también el permiso único de Ajustes seguros para alternar al instante desde la alerta';
 }

@@ -6619,4 +6619,38 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get carrierCustomHostRevertedTip =>
       'Đã hoàn tác về cấu hình SNI / Host gốc.';
+
+  @override
+  String get bankPrivacyGuardSection =>
+      'Thông báo ghim liên tục & Cảnh báo Bank';
+
+  @override
+  String get bankPrivacyGuardTitle =>
+      'Ghim thông báo liên tục trên thanh trạng thái';
+
+  @override
+  String get bankPrivacyGuardDesc =>
+      'Luôn hiện trạng thái Gỡ lỗi USB (chạm 1 phát để tắt/bật) và báo nổi khi vừa mở app Ngân hàng';
+
+  @override
+  String get bankPrivacyGuardUsageTitle => 'Tự cảnh báo khi mở app Ngân hàng';
+
+  @override
+  String get bankPrivacyGuardUsageReady =>
+      'Đang bật · Tự hiện thông báo nổi 1 chạm tắt Gỡ lỗi khi vào app Bank/Ví/VNeID';
+
+  @override
+  String get bankPrivacyGuardUsageNeed =>
+      'Chạm để cấp quyền Truy cập dữ liệu sử dụng (tự cấp qua ADB hoặc mở Cài đặt)';
+
+  @override
+  String get bankPrivacyGuardNotifPermTitle => 'Cần cấp quyền Thông báo';
+
+  @override
+  String get bankPrivacyGuardNotifPermDesc =>
+      'Chạm để mở Cài đặt ứng dụng và bật Thông báo cho FlClash';
+
+  @override
+  String get bankPrivacyGuardNeedSecureDesc =>
+      'Nên cấp thêm quyền 1 lần để bấm thông báo là tự tắt Gỡ lỗi ngay tức thì';
 }
