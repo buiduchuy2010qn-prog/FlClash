@@ -369,26 +369,21 @@ class _DelayTextState extends ConsumerState<_DelayText> {
                       child: Align(
                         alignment: widget.alignment,
                         widthFactor: 1,
-                        child: _withFocusRing(
-                          context,
-                          switch (phase) {
-                            DelayTestPhase.running => ActivityIndicator(
-                              size: slot,
-                            ),
-                            DelayTestPhase.queued => GlyphIcon(
-                              AppGlyphs.clock,
-                              size: slot,
-                              color: context
-                                  .colorScheme
-                                  .onSurfaceVariant
-                                  .opacity38,
-                            ),
-                            null => HoverTooltip(
-                              message: context.appLocalizations.delayTest,
-                              child: GlyphIcon(AppGlyphs.bolt, size: slot),
-                            ),
-                          },
-                        ),
+                        child: _withFocusRing(context, switch (phase) {
+                          DelayTestPhase.running => ActivityIndicator(
+                            size: slot,
+                          ),
+                          DelayTestPhase.queued => GlyphIcon(
+                            AppGlyphs.clock,
+                            size: slot,
+                            color:
+                                context.colorScheme.onSurfaceVariant.opacity38,
+                          ),
+                          null => HoverTooltip(
+                            message: context.appLocalizations.delayTest,
+                            child: GlyphIcon(AppGlyphs.bolt, size: slot),
+                          ),
+                        }),
                       ),
                     ),
                   )

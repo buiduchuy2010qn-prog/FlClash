@@ -379,7 +379,10 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   }
 
   Future<void> _launchBankApp(Package pkg) async {
-    if (!system.isAndroid || app == null || _busy || _launchingPackage != null) {
+    if (!system.isAndroid ||
+        app == null ||
+        _busy ||
+        _launchingPackage != null) {
       return;
     }
     unawaited(HapticFeedback.selectionClick());
@@ -877,7 +880,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                                 MinIconButtonTheme(
                                   child: IconButton(
                                     tooltip: l.bankPrivacyPinShortcutTooltip,
-                                    onPressed: (_busy || _launchingPackage != null)
+                                    onPressed:
+                                        (_busy || _launchingPackage != null)
                                         ? null
                                         : () =>
                                               unawaited(_pinBankShortcut(pkg)),

@@ -325,7 +325,9 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
       } catch (_) {}
     }
 
-    final restoreMtu = system.isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
+    final restoreMtu = system.isAndroid
+        ? _androidZeroDongTunMtu
+        : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.rule,
@@ -555,7 +557,9 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
       } catch (_) {}
     }
 
-    final restoreMtu = system.isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
+    final restoreMtu = system.isAndroid
+        ? _androidZeroDongTunMtu
+        : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         unifiedDelay: true,

@@ -91,7 +91,9 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.caption1
                           .of(context)
-                          .copyWith(color: context.colorScheme.onSurfaceVariant),
+                          .copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
                     ),
                   ],
                 )

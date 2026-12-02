@@ -7,11 +7,7 @@ class GroupedSectionItem extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
 
-  const GroupedSectionItem({
-    super.key,
-    required this.child,
-    this.padding,
-  });
+  const GroupedSectionItem({super.key, required this.child, this.padding});
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +25,10 @@ class GroupedSectionItem extends StatelessWidget {
           ? const BoxDecoration()
           : BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: Divider.colorOf(context), width: 0.75),
+                bottom: BorderSide(
+                  color: Divider.colorOf(context),
+                  width: 0.75,
+                ),
               ),
             ),
       child: Card(
