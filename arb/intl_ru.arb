@@ -1882,5 +1882,14 @@
     "carrierCustomHostApplyTitle":  "Применить «{host}» к профилю",
     "carrierCustomHostApplyDesc":  "Безопасно меняет TLS SNI / WS Host (узлы Reality не трогает)",
     "carrierCustomHostAppliedTip":  "SNI {host} применён к профилю (Reality сохранён).",
-    "carrierCustomHostRevertedTip":  "Профиль возвращён к исходному SNI/Host."
+    "carrierCustomHostRevertedTip":  "Профиль возвращён к исходному SNI/Host.",
+    "bankPrivacyGuardSection":  "Постоянная защита банков",
+    "bankPrivacyGuardTitle":  "Постоянное уведомление в шторке",
+    "bankPrivacyGuardDesc":  "Всегда показывает статус отладки по USB (1 нажатие для скрытия/возврата) и предупреждает при запуске банка",
+    "bankPrivacyGuardUsageTitle":  "Определять запуск банковских приложений",
+    "bankPrivacyGuardUsageReady":  "Активно · Всплывает кнопка скрытия при открытии банка со включённой отладкой",
+    "bankPrivacyGuardUsageNeed":  "Нажмите, чтобы выдать доступ к статистике использования (ADB или Настройки)",
+    "bankPrivacyGuardNotifPermTitle":  "Нужно разрешение на уведомления",
+    "bankPrivacyGuardNotifPermDesc":  "Нажмите, чтобы открыть настройки и разрешить уведомления FlClash",
+    "bankPrivacyGuardNeedSecureDesc":  "Также выдайте разовое разрешение Secure Settings, чтобы отладка отключалась прямо из уведомления"
 }

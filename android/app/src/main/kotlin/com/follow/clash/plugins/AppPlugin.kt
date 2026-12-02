@@ -38,6 +38,7 @@ import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.follow.clash.AutoVpnController
+import com.follow.clash.BankGuardService
 import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
 import com.follow.clash.R
@@ -783,6 +784,35 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 withContext(Dispatchers.IO) {
                     DeveloperPrivacyManager.importPreferencesJson(GlobalState.application, rawJson)
                 }
+            }
+
+            "setBankPersistentGuard" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                reply(result) {
+                    if (enabled &&
+                        !BankGuardService.hasNotificationPermission(GlobalState.application) &&
+                        !skipNotificationPermissionRequest
+                    ) {
+                        suspendCancellableCoroutine<Boolean> { cont ->
+                            requestNotificationPermission { ok ->
+                                if (cont.isActive) cont.resume(ok)
+                            }
+                        }
+                    }
+                    withContext(Dispatchers.IO) {
+                        DeveloperPrivacyManager.setPersistentGuardEnabled(GlobalState.application, enabled)
+                    }
+                }
+            }
+
+            "grantBankUsageAccess" -> reply(result) {
+                withContext(Dispatchers.IO) {
+                    DeveloperPrivacyManager.grantUsageStatsPermission(GlobalState.application)
+                }
+            }
+
+            "openUsageAccessSettings" -> {
+                result.success(OemCompatHelper.openUsageAccessSettings(GlobalState.application))
             }
 
             "probeCarrierPlans" -> reply(result) {

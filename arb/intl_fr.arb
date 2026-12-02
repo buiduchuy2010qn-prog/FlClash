@@ -1882,5 +1882,14 @@
     "carrierCustomHostApplyTitle":  "Appliquer « {host} » au profil actif",
     "carrierCustomHostApplyDesc":  "Remplace TLS SNI / WS Host sans toucher aux nœuds Reality",
     "carrierCustomHostAppliedTip":  "SNI {host} appliqué au profil (nœuds Reality conservés).",
-    "carrierCustomHostRevertedTip":  "Profil restauré avec le SNI/Host d\u0027origine."
+    "carrierCustomHostRevertedTip":  "Profil restauré avec le SNI/Host d\u0027origine.",
+    "bankPrivacyGuardSection":  "Garde bancaire continue",
+    "bankPrivacyGuardTitle":  "Notification d\u0027état permanente",
+    "bankPrivacyGuardDesc":  "Affiche en continu l\u0027état du débogage USB (1 geste pour masquer/rétablir) et alerte à l\u0027ouverture d\u0027une app bancaire",
+    "bankPrivacyGuardUsageTitle":  "Détecter l\u0027ouverture d\u0027une app bancaire",
+    "bankPrivacyGuardUsageReady":  "Actif · Affiche une alerte instantanée dès qu\u0027une banque s\u0027ouvre avec le débogage actif",
+    "bankPrivacyGuardUsageNeed":  "Appuyer pour autoriser l\u0027accès aux données d\u0027utilisation (via ADB ou Paramètres)",
+    "bankPrivacyGuardNotifPermTitle":  "Autorisation de notification requise",
+    "bankPrivacyGuardNotifPermDesc":  "Appuyer pour ouvrir les paramètres et autoriser les notifications FlClash",
+    "bankPrivacyGuardNeedSecureDesc":  "Accordez aussi l\u0027autorisation unique Secure Settings pour couper le débogage directement depuis l\u0027alerte"
 }

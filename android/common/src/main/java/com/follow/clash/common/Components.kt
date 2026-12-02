@@ -8,6 +8,8 @@ object Components {
     const val ACTION_BLOCK_HOTSPOT_CLIENT = "com.follow.clash.action.BLOCK_HOTSPOT_CLIENT"
     const val ACTION_RESTORE_BANK_STEALTH = "com.follow.clash.action.RESTORE_BANK_STEALTH"
     const val ACTION_AUTO_RESTORE_BANK_STEALTH = "com.follow.clash.action.AUTO_RESTORE_BANK_STEALTH"
+    const val ACTION_HIDE_BANK_STEALTH = "com.follow.clash.action.HIDE_BANK_STEALTH"
+    const val ACTION_HIDE_BANK_AND_REOPEN = "com.follow.clash.action.HIDE_BANK_AND_REOPEN"
     const val ACTION_LAUNCH_BANK_SAFE = "com.follow.clash.action.LAUNCH_BANK_SAFE"
     const val ACTION_TOGGLE_BANK_BG = "com.follow.clash.action.TOGGLE_BANK_BG"
     const val EXTRA_CLIENT_MAC = "mac"

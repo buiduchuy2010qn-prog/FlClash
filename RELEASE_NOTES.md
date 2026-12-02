@@ -1,6 +1,3 @@
-- Tự khôi phục hẹn giờ bật lại Gỡ lỗi và thông báo Bank sau khi khởi động lại máy
-- Hỗ trợ ghim lối tắt từng app Ngân hàng an toàn ra màn hình chính (1 chạm ẩn 2 cờ Gỡ lỗi rồi mở thẳng app), kèm nút gạt Bank trên Home Widget và cho phép tự ghim thêm app ngoài danh sách mặc định
-- Bổ sung bảng kiểm tra trước khi vào Bank (cờ Gỡ lỗi, bỏ qua VPN app ngân hàng và Dịch vụ Trợ năng đang bật)
-- Tự mở máy chủ proxy.pac cục bộ kèm mã QR khi bật Phát Wi-Fi An toàn Bank (Proxy LAN) để máy khách tự đi thẳng cho mạng nội bộ và app ngân hàng Việt Nam
-- Áp dụng 1 chạm Host / SNI 0đ vừa test thông vào Profile đang dùng (tự bỏ qua node Reality, kèm nút hoàn tác)
-- Đưa cài đặt Ẩn Gỡ lỗi Bank và ghi đè SNI 0đ vào Sao lưu và Khôi phục đồng bộ
+- Bổ sung chế độ ghim thông báo bảo vệ Bank liên tục trên thanh trạng thái, luôn báo rõ khi Gỡ lỗi USB đang bật và cho phép chạm 1 phát để tắt hoặc bật lại mọi lúc
+- Tự phát hiện khi bạn mở app Ngân hàng, Ví điện tử hoặc VNeID trong lúc vẫn bật Gỡ lỗi USB (không dùng Trợ năng) để bật ngay thông báo nổi cho bấm tắt Gỡ lỗi hoặc Tắt và mở lại Bank
+- Tự động cấp thêm quyền phát hiện app Ngân hàng cùng lúc với quyền ghi cài đặt qua ADB, Shizuku hoặc Root

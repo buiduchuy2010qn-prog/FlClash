@@ -1176,6 +1176,61 @@ class App extends AppIconSource {
     }
   }
 
+  Future<DeveloperPrivacyActionResult> _invokeDeveloperPrivacyAction(
+    String method, [
+    Map<String, dynamic>? arguments,
+  ]) async {
+    if (!Platform.isAndroid) {
+      return const DeveloperPrivacyActionResult(
+        ok: false,
+        error: 'Android only',
+      );
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        method,
+        arguments,
+      );
+      final statusRaw = raw?['status'];
+      return DeveloperPrivacyActionResult(
+        ok: raw?['ok'] == true,
+        message: raw?['message']?.toString() ?? '',
+        error: raw?['error']?.toString() ?? '',
+        status: statusRaw is Map
+            ? DeveloperPrivacyStatus.fromMap(
+                Map<String, dynamic>.from(statusRaw),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DeveloperPrivacyActionResult(ok: false, error: e.toString());
+    }
+  }
+
+  /// Enables or disables the continuous Bank Guard notification service.
+  Future<DeveloperPrivacyActionResult> setBankPersistentGuard(
+    bool enabled,
+  ) => _invokeDeveloperPrivacyAction('setBankPersistentGuard', {
+    'enabled': enabled,
+  });
+
+  /// Requests Usage Access (`PACKAGE_USAGE_STATS`) via ADB/Shizuku or opens settings.
+  Future<DeveloperPrivacyActionResult> grantBankUsageAccess() =>
+      _invokeDeveloperPrivacyAction('grantBankUsageAccess');
+
+  /// Opens Android Usage Access settings for this app.
+  Future<bool> openUsageAccessSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await methodChannel.invokeMethod<bool>(
+            'openUsageAccessSettings',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<CustomCarrierHostProbeResult> probeCustomCarrierHost(
     String host,
   ) async {
@@ -1995,6 +2050,9 @@ class DeveloperPrivacyStatus {
     this.enabledAccessibilityServices = const [],
     this.customSafeApps = const [],
     this.canPinShortcuts = false,
+    this.persistentGuardEnabled = false,
+    this.hasUsageStatsPermission = false,
+    this.hasNotificationPermission = true,
   });
 
   const DeveloperPrivacyStatus.unsupported()
@@ -2024,7 +2082,10 @@ class DeveloperPrivacyStatus {
       autoRestoreDeadlineMs = 0,
       enabledAccessibilityServices = const [],
       customSafeApps = const [],
-      canPinShortcuts = false;
+      canPinShortcuts = false,
+      persistentGuardEnabled = false,
+      hasUsageStatsPermission = false,
+      hasNotificationPermission = true;
 
   factory DeveloperPrivacyStatus.fromMap(Map<String, dynamic>? raw) {
     if (raw == null) return const DeveloperPrivacyStatus.unsupported();
@@ -2085,6 +2146,9 @@ class DeveloperPrivacyStatus {
       enabledAccessibilityServices: a11y,
       customSafeApps: customApps,
       canPinShortcuts: raw['canPinShortcuts'] == true,
+      persistentGuardEnabled: raw['persistentGuardEnabled'] == true,
+      hasUsageStatsPermission: raw['hasUsageStatsPermission'] == true,
+      hasNotificationPermission: raw['hasNotificationPermission'] != false,
     );
   }
 
@@ -2114,6 +2178,9 @@ class DeveloperPrivacyStatus {
   final List<({String packageName, String label})> enabledAccessibilityServices;
   final List<String> customSafeApps;
   final bool canPinShortcuts;
+  final bool persistentGuardEnabled;
+  final bool hasUsageStatsPermission;
+  final bool hasNotificationPermission;
 
   bool get isDebugOnlyMode => stealthMode == 'debug_only';
 

@@ -2833,5 +2833,14 @@
                                                                        }
                                                           }
                                      },
-    "carrierCustomHostRevertedTip":  "Reverted Profile back to original SNI/Host settings."
+    "carrierCustomHostRevertedTip":  "Reverted Profile back to original SNI/Host settings.",
+    "bankPrivacyGuardSection":  "Continuous Bank Guard \u0026 Alerts",
+    "bankPrivacyGuardTitle":  "Persistent Status Notification",
+    "bankPrivacyGuardDesc":  "Always show live USB Debugging state (tap to hide/restore) and alert automatically when opening banking apps",
+    "bankPrivacyGuardUsageTitle":  "Detect Banking App Launch",
+    "bankPrivacyGuardUsageReady":  "Active · Pops a 1-tap alert whenever you open a banking/wallet app with Debugging ON",
+    "bankPrivacyGuardUsageNeed":  "Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)",
+    "bankPrivacyGuardNotifPermTitle":  "Notification Permission Required",
+    "bankPrivacyGuardNotifPermDesc":  "Tap to open App Info and allow notifications for FlClash",
+    "bankPrivacyGuardNeedSecureDesc":  "Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately"
 }

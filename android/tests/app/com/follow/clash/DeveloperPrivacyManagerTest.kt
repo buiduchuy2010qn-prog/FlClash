@@ -386,4 +386,68 @@ class DeveloperPrivacyManagerTest {
             ),
         )
     }
+
+    @Test
+    fun isWatchedBankPackageDetectsBuiltinPrefixAndCustomAppsOnly() {
+        assertTrue(isWatchedBankPackage("com.VCB"))
+        assertTrue(isWatchedBankPackage("com.mbmobile"))
+        assertTrue(isWatchedBankPackage("vn.gov.tax.app"))
+        assertTrue(isWatchedBankPackage("com.custom.neobank", listOf("com.custom.neobank")))
+        assertFalse(isWatchedBankPackage("com.android.chrome", listOf("com.custom.neobank")))
+        assertFalse(isWatchedBankPackage(""))
+    }
+
+    @Test
+    fun shouldTriggerBankAlertRespectsExposureWatchAndCooldown() {
+        assertTrue(
+            shouldTriggerBankAlert(
+                foregroundPkg = "com.mbmobile",
+                isWatched = true,
+                debuggingExposed = true,
+                lastAlertPkg = null,
+                lastAlertAtMs = 0L,
+                nowMs = 1_000L,
+            ),
+        )
+        assertFalse(
+            shouldTriggerBankAlert(
+                foregroundPkg = "com.mbmobile",
+                isWatched = true,
+                debuggingExposed = false,
+                lastAlertPkg = null,
+                lastAlertAtMs = 0L,
+                nowMs = 1_000L,
+            ),
+        )
+        assertFalse(
+            shouldTriggerBankAlert(
+                foregroundPkg = "com.mbmobile",
+                isWatched = true,
+                debuggingExposed = true,
+                lastAlertPkg = "com.mbmobile",
+                lastAlertAtMs = 1_000L,
+                nowMs = 10_000L,
+            ),
+        )
+        assertTrue(
+            shouldTriggerBankAlert(
+                foregroundPkg = "com.mbmobile",
+                isWatched = true,
+                debuggingExposed = true,
+                lastAlertPkg = "com.mbmobile",
+                lastAlertAtMs = 1_000L,
+                nowMs = 25_000L,
+            ),
+        )
+        assertTrue(
+            shouldTriggerBankAlert(
+                foregroundPkg = "com.VCB",
+                isWatched = true,
+                debuggingExposed = true,
+                lastAlertPkg = "com.mbmobile",
+                lastAlertAtMs = 1_000L,
+                nowMs = 2_000L,
+            ),
+        )
+    }
 }

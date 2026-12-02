@@ -322,6 +322,62 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
+  Future<void> _togglePersistentGuard(bool enabled) async {
+    if (!system.isAndroid || app == null || _busy) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _busy = true);
+    try {
+      final res = await app!.setBankPersistentGuard(enabled);
+      if (!mounted) return;
+      if (res.status != null) {
+        setState(() => _status = res.status!);
+      } else {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final banner = res.ok
+          ? res.message
+          : (res.error.isNotEmpty ? res.error : res.message);
+      if (banner.isNotEmpty) {
+        dialogs.showBanner(
+          banner,
+          level: res.ok ? BannerLevel.success : BannerLevel.warning,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _grantUsageAccess() async {
+    if (!system.isAndroid || app == null || _busy) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _busy = true);
+    try {
+      final res = await app!.grantBankUsageAccess();
+      if (!mounted) return;
+      if (res.status != null) {
+        setState(() => _status = res.status!);
+      } else {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final banner = res.ok ? res.message : res.error;
+      if (banner.isNotEmpty) {
+        dialogs.showBanner(
+          banner,
+          level: res.ok ? BannerLevel.success : BannerLevel.info,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
   Future<void> _launchBankApp(Package pkg) async {
     if (!system.isAndroid || app == null || _busy || _launchingApp) return;
     unawaited(HapticFeedback.selectionClick());
@@ -610,6 +666,76 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                       ? null
                       : (value) => unawaited(_toggleStealth(value)),
                 ),
+              ],
+            ),
+            const SizedBox(height: infoSectionSpacing),
+            generateSection(
+              title: l.bankPrivacyGuardSection,
+              items: [
+                ListItem.toggle(
+                  leading: GlyphIcon(
+                    _status.persistentGuardEnabled
+                        ? AppGlyphs.verified
+                        : AppGlyphs.info,
+                    color: _status.persistentGuardEnabled
+                        ? colors.success
+                        : colors.primary,
+                  ),
+                  title: Text(l.bankPrivacyGuardTitle),
+                  subtitle: Text(l.bankPrivacyGuardDesc),
+                  value: _status.persistentGuardEnabled,
+                  onChanged: (_busy || _loading)
+                      ? null
+                      : (value) => unawaited(_togglePersistentGuard(value)),
+                ),
+                if (!_status.hasNotificationPermission)
+                  ListItem(
+                    leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+                    title: Text(l.bankPrivacyGuardNotifPermTitle),
+                    subtitle: Text(l.bankPrivacyGuardNotifPermDesc),
+                    trailing: const GlyphIcon(AppGlyphs.openExternal),
+                    onTap: () => unawaited(app?.openAppSettings()),
+                  ),
+                ListItem(
+                  leading: GlyphIcon(
+                    _status.hasUsageStatsPermission
+                        ? AppGlyphs.checkCircle
+                        : AppGlyphs.key,
+                    color: _status.hasUsageStatsPermission
+                        ? colors.success
+                        : colors.primary,
+                  ),
+                  title: Text(l.bankPrivacyGuardUsageTitle),
+                  subtitle: Text(
+                    _status.hasUsageStatsPermission
+                        ? l.bankPrivacyGuardUsageReady
+                        : l.bankPrivacyGuardUsageNeed,
+                  ),
+                  trailing: _status.hasUsageStatsPermission
+                      ? null
+                      : const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: (_status.hasUsageStatsPermission || _busy || _loading)
+                      ? null
+                      : () => unawaited(_grantUsageAccess()),
+                ),
+                if (_status.persistentGuardEnabled &&
+                    !_status.hasWriteSecureSettings)
+                  ListItem(
+                    leading: GlyphIcon(AppGlyphs.key, color: colors.primary),
+                    title: Text(l.bankPrivacyGrantAutoTitle),
+                    subtitle: Text(l.bankPrivacyGuardNeedSecureDesc),
+                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                    onTap: _busy
+                        ? null
+                        : () => unawaited(() async {
+                            if (_status.canAutoGrant) {
+                              await _grantPermission();
+                            } else {
+                              await showTetherHubSheet(context);
+                              if (mounted) await _refresh();
+                            }
+                          }()),
+                  ),
               ],
             ),
             const SizedBox(height: infoSectionSpacing),

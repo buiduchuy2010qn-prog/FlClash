@@ -134,6 +134,19 @@ object OemCompatHelper {
         )
     }
 
+    fun openUsageAccessSettings(context: Context): Boolean {
+        val app = context.applicationContext
+        val pkgUri = Uri.fromParts("package", app.packageName, null)
+        return launchFirstAvailable(
+            app,
+            listOf(
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, pkgUri),
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
+                Intent(Settings.ACTION_SETTINGS),
+            ),
+        )
+    }
+
     @SuppressLint("BatteryLife")
     fun openOemBackgroundSettings(context: Context): Boolean {
         val app = context.applicationContext

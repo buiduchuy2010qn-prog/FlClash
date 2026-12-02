@@ -122,4 +122,20 @@
     <string name="widget_bank_off">Bank</string>
     <string name="bank_mode_pin_unsupported">Trình khởi chạy (Launcher) của máy không hỗ trợ ghim lối tắt.</string>
     <string name="bank_mode_pin_sent">Đã gửi yêu cầu ghim lối tắt %1$s ra màn hình chính. Bấm Thêm nếu máy hỏi.</string>
+    <string name="bank_guard_channel_status">Bảo vệ Bank (Ghim liên tục)</string>
+    <string name="bank_guard_channel_alert">Cảnh báo Gỡ lỗi khi mở Ngân hàng</string>
+    <string name="bank_guard_notif_exposed_title">Đang bật Gỡ lỗi USB · Nhấn để tắt cho Bank</string>
+    <string name="bank_guard_notif_exposed_body">Chạm vào thông báo này để tắt nhanh Gỡ lỗi USB &amp; Không dây trước khi vào app ngân hàng.</string>
+    <string name="bank_guard_notif_safe_title">Đã ẩn Gỡ lỗi · An toàn dùng Bank</string>
+    <string name="bank_guard_action_hide">Tắt Gỡ lỗi · Bank</string>
+    <string name="bank_guard_action_open_app">Mở FlClash</string>
+    <string name="bank_guard_alert_title">Đang bật Gỡ lỗi — %1$s có thể chặn</string>
+    <string name="bank_guard_alert_body">Chạm vào thông báo này để tắt ngay Gỡ lỗi USB dùng %1$s.</string>
+    <string name="bank_guard_alert_action_hide">Tắt Gỡ lỗi ngay</string>
+    <string name="bank_guard_alert_action_reopen">Tắt &amp; Mở lại Bank</string>
+    <string name="bank_guard_err_no_notif_perm">Cần bật quyền Thông báo cho FlClash để ghim thông báo liên tục.</string>
+    <string name="bank_guard_toast_enabled">Đã bật thông báo ghim bảo vệ Bank liên tục.</string>
+    <string name="bank_guard_toast_disabled">Đã tắt thông báo ghim bảo vệ Bank.</string>
+    <string name="bank_guard_usage_granted_ok">Đã bật quyền phát hiện mở app Ngân hàng thành công.</string>
+    <string name="bank_guard_usage_open_settings">Đã mở Cài đặt Truy cập sử dụng — hãy bật cho FlClash để tự cảnh báo khi mở app Ngân hàng.</string>
 </resources>

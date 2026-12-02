@@ -2,6 +2,7 @@ package com.follow.clash
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.AppOpsManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,6 +14,7 @@ import android.graphics.Canvas
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -48,11 +50,12 @@ object DeveloperPrivacyManager {
     private const val KEY_AUTO_RESTORE_MINUTES = "auto_restore_minutes"
     private const val KEY_AUTO_RESTORE_DEADLINE_MS = "auto_restore_deadline_ms"
     private const val KEY_CUSTOM_SAFE_APPS = "custom_safe_apps"
+    private const val KEY_PERSISTENT_GUARD_ENABLED = "persistent_guard_enabled"
     private const val MAX_CUSTOM_SAFE_APPS = 100
     private const val MIN_BOOT_RESCHEDULE_MS = 15_000L
 
     private const val CHANNEL_ID_BANK_PRIVACY = "flclash_bank_privacy"
-    private const val NOTIF_ID_BANK_STEALTH = 9341
+    internal const val NOTIF_ID_BANK_STEALTH = 9341
     private const val ALARM_REQ_AUTO_RESTORE = 9342
     private const val NOTIF_REQ_OPEN_APP = 9343
     private const val NOTIF_REQ_RESTORE_ACTION = 9344
@@ -251,6 +254,7 @@ object DeveloperPrivacyManager {
         prefs(app).edit().putString(KEY_STEALTH_MODE, normalized).apply()
         BankModeTileService.requestSync(app)
         VpnWidgetController.refreshNow(app)
+        BankGuardService.sync(app)
         return mapOf(
             "ok" to true,
             "message" to "",
@@ -338,7 +342,121 @@ object DeveloperPrivacyManager {
             "enabledAccessibilityServices" to readEnabledAccessibilityServices(app),
             "customSafeApps" to getCustomSafeApps(app),
             "canPinShortcuts" to ShortcutManagerCompat.isRequestPinShortcutSupported(app),
+            "persistentGuardEnabled" to isPersistentGuardEnabled(app),
+            "hasUsageStatsPermission" to hasUsageStatsPermission(app),
+            "hasNotificationPermission" to BankGuardService.hasNotificationPermission(app),
             "adbGrantCommand" to "adb shell pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS",
+        )
+    }
+
+    internal fun readAutoRestoreDeadlineMs(context: Context): Long =
+        prefs(context.applicationContext).getLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
+
+    fun isPersistentGuardEnabled(context: Context): Boolean =
+        prefs(context.applicationContext).getBoolean(KEY_PERSISTENT_GUARD_ENABLED, false)
+
+    fun hasUsageStatsPermission(context: Context): Boolean {
+        val app = context.applicationContext
+        val appOps = app.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        val uid = Process.myUid()
+        val mode = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, app.packageName)
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, app.packageName)
+            }
+        }.getOrDefault(AppOpsManager.MODE_DEFAULT)
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    fun setPersistentGuardEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+        val app = context.applicationContext
+        if (enabled && !BankGuardService.hasNotificationPermission(app)) {
+            prefs(app).edit().putBoolean(KEY_PERSISTENT_GUARD_ENABLED, false).apply()
+            BankGuardService.sync(app)
+            return mapOf(
+                "ok" to false,
+                "error" to app.localizedString(
+                    CommonR.string.bank_guard_err_no_notif_perm,
+                    "Allow notifications for FlClash to keep the Bank Guard alert pinned.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        prefs(app).edit().putBoolean(KEY_PERSISTENT_GUARD_ENABLED, enabled).apply()
+        if (enabled && !hasUsageStatsPermission(app) && ShizukuTetherManager.currentLiveHelper() != null) {
+            runCatching { ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app) }
+        }
+        BankGuardService.sync(app)
+        if (!enabled) {
+            val mode = resolveStealthMode(app)
+            val deadlineMs = readAutoRestoreDeadlineMs(app)
+            val usb = readGlobalBool(app, SETTING_ADB_USB)
+            val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                readGlobalBool(app, SETTING_ADB_WIFI)
+            } else {
+                false
+            }
+            if (!usb && !wifi && mode != STEALTH_MODE_KEEP_HOTSPOT) {
+                showStealthRestoreNotification(
+                    context = app,
+                    mode = mode,
+                    deadlineMs = deadlineMs,
+                )
+            }
+        }
+        val msg = if (enabled) {
+            app.localizedString(
+                CommonR.string.bank_guard_toast_enabled,
+                "Continuous Bank Guard notification enabled.",
+            )
+        } else {
+            app.localizedString(
+                CommonR.string.bank_guard_toast_disabled,
+                "Continuous Bank Guard notification turned off.",
+            )
+        }
+        return mapOf(
+            "ok" to true,
+            "message" to msg,
+            "status" to getStatusMap(app),
+        )
+    }
+
+    fun grantUsageStatsPermission(context: Context): Map<String, Any?> {
+        val app = context.applicationContext
+        if (hasUsageStatsPermission(app)) {
+            BankGuardService.sync(app)
+            return mapOf(
+                "ok" to true,
+                "message" to app.localizedString(
+                    CommonR.string.bank_guard_usage_granted_ok,
+                    "Usage Access is ready — FlClash will alert automatically when you open a banking app.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        runCatching { ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app) }
+        if (hasUsageStatsPermission(app)) {
+            BankGuardService.sync(app)
+            return mapOf(
+                "ok" to true,
+                "message" to app.localizedString(
+                    CommonR.string.bank_guard_usage_granted_ok,
+                    "Usage Access is ready — FlClash will alert automatically when you open a banking app.",
+                ),
+                "status" to getStatusMap(app),
+            )
+        }
+        OemCompatHelper.openUsageAccessSettings(app)
+        return mapOf(
+            "ok" to false,
+            "error" to app.localizedString(
+                CommonR.string.bank_guard_usage_open_settings,
+                "Opened Usage Access settings — enable FlClash so it detects when you open banking apps.",
+            ),
+            "status" to getStatusMap(app),
         )
     }
 
@@ -406,11 +524,15 @@ object DeveloperPrivacyManager {
             !usb && !wifi
         }
         if (!alreadyHidden) {
+            if (!hasWriteSecureSettings(app)) {
+                runCatching { ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app) }
+            }
             val res = setBankStealthMode(app, hide = true, modeOverride = targetMode)
             if (res["ok"] != true) {
                 return res
             }
         }
+        BankGuardService.cancelBankAlert(app)
         val deadlineMs = prefs(app).getLong(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
         showStealthRestoreNotification(
             context = app,
@@ -600,6 +722,10 @@ object DeveloperPrivacyManager {
         }
         BankModeTileService.requestSync(app)
         VpnWidgetController.refreshNow(app)
+        if (hide && !keepHotspot) {
+            BankGuardService.cancelBankAlert(app)
+        }
+        BankGuardService.sync(app)
         val msg = when {
             hide && keepHotspot -> app.localizedString(
                 CommonR.string.bank_mode_toast_hidden_keep_hotspot,
@@ -701,6 +827,10 @@ object DeveloperPrivacyManager {
         }
         BankModeTileService.requestSync(app)
         VpnWidgetController.refreshNow(app)
+        if (isDebugOnlyHidden(usb, wifi, readGlobalBool(app, SETTING_WAIT_DEBUGGER))) {
+            BankGuardService.cancelBankAlert(app)
+        }
+        BankGuardService.sync(app)
         return mapOf(
             "ok" to true,
             "message" to "",
@@ -830,6 +960,7 @@ object DeveloperPrivacyManager {
         }
         BankModeTileService.requestSync(app)
         VpnWidgetController.refreshNow(app)
+        BankGuardService.sync(app)
     }
 
     fun readEnabledAccessibilityServices(context: Context): List<Map<String, String>> {
@@ -986,6 +1117,7 @@ object DeveloperPrivacyManager {
             put("v", 1)
             put("stealthMode", resolveStealthMode(app))
             put("autoRestoreMinutes", normalizeAutoRestoreMinutes(p.getInt(KEY_AUTO_RESTORE_MINUTES, 0)))
+            put("persistentGuardEnabled", isPersistentGuardEnabled(app))
             put("customSafeApps", JSONArray(getCustomSafeApps(app)))
         }
         return obj.toString()
@@ -1005,6 +1137,12 @@ object DeveloperPrivacyManager {
                 val mins = normalizeAutoRestoreMinutes(obj.optInt("autoRestoreMinutes", 0))
                 editor.putInt(KEY_AUTO_RESTORE_MINUTES, mins)
             }
+            if (obj.has("persistentGuardEnabled")) {
+                editor.putBoolean(
+                    KEY_PERSISTENT_GUARD_ENABLED,
+                    obj.optBoolean("persistentGuardEnabled", false),
+                )
+            }
             obj.optJSONArray("customSafeApps")?.let { arr ->
                 val list = linkedSetOf<String>()
                 for (i in 0 until arr.length()) {
@@ -1019,6 +1157,7 @@ object DeveloperPrivacyManager {
             editor.apply()
             BankModeTileService.requestSync(app)
             VpnWidgetController.refreshNow(app)
+            BankGuardService.sync(app)
             true
         }.getOrDefault(false)
     }
@@ -1084,6 +1223,10 @@ object DeveloperPrivacyManager {
     ) {
         if (mode == STEALTH_MODE_KEEP_HOTSPOT) return
         val app = context.applicationContext
+        if (isPersistentGuardEnabled(app) && BankGuardService.hasNotificationPermission(app)) {
+            BankGuardService.sync(app)
+            return
+        }
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channelName = app.localizedString(
@@ -1165,7 +1308,12 @@ object DeveloperPrivacyManager {
     }
 
     private fun cancelStealthRestoreNotification(context: Context) {
-        val nm = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val app = context.applicationContext
+        if (isPersistentGuardEnabled(app) && BankGuardService.hasNotificationPermission(app)) {
+            BankGuardService.sync(app)
+            return
+        }
+        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
         runCatching { nm.cancel(NOTIF_ID_BANK_STEALTH) }
     }

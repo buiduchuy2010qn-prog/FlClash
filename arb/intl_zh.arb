@@ -1882,5 +1882,14 @@
     "carrierCustomHostApplyTitle":  "将 \"{host}\" 应用到当前配置",
     "carrierCustomHostApplyDesc":  "无损覆盖 TLS SNI / WS Host（保留 Reality 节点不变）",
     "carrierCustomHostAppliedTip":  "已将 SNI {host} 应用到当前配置（已保留 Reality 节点）。",
-    "carrierCustomHostRevertedTip":  "已恢复配置原有的 SNI / Host。"
+    "carrierCustomHostRevertedTip":  "已恢复配置原有的 SNI / Host。",
+    "bankPrivacyGuardSection":  "常驻银行防护与实时提醒",
+    "bankPrivacyGuardTitle":  "状态栏常驻守护通知",
+    "bankPrivacyGuardDesc":  "始终显示 USB 调试状态（点击即可隐藏/恢复），并在打开银行应用时自动弹出提醒",
+    "bankPrivacyGuardUsageTitle":  "检测银行应用启动",
+    "bankPrivacyGuardUsageReady":  "已启用 · 调试开启状态下进入银行/钱包应用时立即弹出快捷关闭提醒",
+    "bankPrivacyGuardUsageNeed":  "点击授予使用情况访问权限（支持 ADB 自动授权或打开设置）",
+    "bankPrivacyGuardNotifPermTitle":  "需要通知权限",
+    "bankPrivacyGuardNotifPermDesc":  "点击打开应用详情并允许 FlClash 发送通知",
+    "bankPrivacyGuardNeedSecureDesc":  "请同时授予下方一次性安全设置权限，以便点击通知直接关闭调试"
 }

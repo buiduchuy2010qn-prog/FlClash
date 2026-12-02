@@ -16,6 +16,7 @@ class FlClashApplication : Application() {
         super.onCreate()
         AutoVpnController.start(this)
         VpnWidgetController.start(this)
+        BankGuardService.sync(this)
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
     }
 }

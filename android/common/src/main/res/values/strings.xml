@@ -123,4 +123,20 @@
     <string name="widget_bank_off">Bank</string>
     <string name="bank_mode_pin_unsupported">Your home launcher does not support pinned shortcuts.</string>
     <string name="bank_mode_pin_sent">Shortcut sent for %1$s. Confirm Add on your home screen if prompted.</string>
+    <string name="bank_guard_channel_status">Bank Guard (Ongoing)</string>
+    <string name="bank_guard_channel_alert">Banking App Debugging Alert</string>
+    <string name="bank_guard_notif_exposed_title">USB Debugging ON · Bank Warning</string>
+    <string name="bank_guard_notif_exposed_body">Tap here to turn off USB Debugging before opening banking apps.</string>
+    <string name="bank_guard_notif_safe_title">Debugging hidden · Safe for banking</string>
+    <string name="bank_guard_action_hide">Hide Debugging · Bank</string>
+    <string name="bank_guard_action_open_app">Open FlClash</string>
+    <string name="bank_guard_alert_title">Debugging ON — %1$s may block you</string>
+    <string name="bank_guard_alert_body">Tap this alert to hide USB Debugging right away for %1$s.</string>
+    <string name="bank_guard_alert_action_hide">Hide Debugging Now</string>
+    <string name="bank_guard_alert_action_reopen">Hide &amp; Open Bank</string>
+    <string name="bank_guard_err_no_notif_perm">Allow notifications for FlClash to keep the Bank Guard alert pinned.</string>
+    <string name="bank_guard_toast_enabled">Continuous Bank Guard notification enabled.</string>
+    <string name="bank_guard_toast_disabled">Continuous Bank Guard notification turned off.</string>
+    <string name="bank_guard_usage_granted_ok">Usage Access is ready — FlClash will alert automatically when you open a banking app.</string>
+    <string name="bank_guard_usage_open_settings">Opened Usage Access settings — enable FlClash so it detects when you open banking apps.</string>
 </resources>

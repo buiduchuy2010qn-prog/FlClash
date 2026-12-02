@@ -1882,5 +1882,14 @@
     "carrierCustomHostApplyTitle":  "Aplicar \"{host}\" al perfil activo",
     "carrierCustomHostApplyDesc":  "Sobrescribe TLS SNI / WS Host de forma segura (sin tocar Reality)",
     "carrierCustomHostAppliedTip":  "SNI {host} aplicado al perfil (nodos Reality intactos).",
-    "carrierCustomHostRevertedTip":  "Perfil restaurado al SNI/Host original."
+    "carrierCustomHostRevertedTip":  "Perfil restaurado al SNI/Host original.",
+    "bankPrivacyGuardSection":  "Protección bancaria continua",
+    "bankPrivacyGuardTitle":  "Notificación fija de estado",
+    "bankPrivacyGuardDesc":  "Muestra siempre el estado de depuración USB (toca para ocultar/restaurar) y avisa al abrir apps bancarias",
+    "bankPrivacyGuardUsageTitle":  "Detectar apertura de apps bancarias",
+    "bankPrivacyGuardUsageReady":  "Activo · Muestra una alerta rápida al abrir un banco con depuración activa",
+    "bankPrivacyGuardUsageNeed":  "Toca para permitir Acceso de uso (auto-concede vía ADB o abre Ajustes)",
+    "bankPrivacyGuardNotifPermTitle":  "Se requiere permiso de notificaciones",
+    "bankPrivacyGuardNotifPermDesc":  "Toca para abrir Ajustes y permitir notificaciones de FlClash",
+    "bankPrivacyGuardNeedSecureDesc":  "Concede también el permiso único de Ajustes seguros para alternar al instante desde la alerta"
 }

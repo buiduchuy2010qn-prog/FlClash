@@ -282,7 +282,7 @@ class TetherUserService() : ITetherService.Stub() {
             val proc = ProcessBuilder(
                 "sh",
                 "-c",
-                "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1",
+                "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1 && (appops set $pkg GET_USAGE_STATS allow 2>/dev/null || true)",
             ).redirectErrorStream(true).start()
             val finished = proc.waitFor(4000L, TimeUnit.MILLISECONDS)
             if (!finished) {

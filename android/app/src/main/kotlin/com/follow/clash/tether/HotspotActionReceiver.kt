@@ -8,6 +8,7 @@ import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.follow.clash.BankGuardService
 import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.HotspotTileService
 import com.follow.clash.common.Components
@@ -119,6 +120,75 @@ class HotspotActionReceiver : BroadcastReceiver() {
                                 Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
                             }
                         }
+                        VpnWidgetController.refreshNow(appCtx)
+                    } finally {
+                        runCatching { pendingResult.finish() }
+                    }
+                }
+            }
+
+            Components.ACTION_HIDE_BANK_STEALTH -> {
+                val pendingResult = goAsync()
+                GlobalState.launch(Dispatchers.IO) {
+                    try {
+                        if (!DeveloperPrivacyManager.hasWriteSecureSettings(appCtx)) {
+                            DeveloperPrivacyManager.grantPermission(appCtx)
+                        }
+                        val targetMode =
+                            if (DeveloperPrivacyManager.resolveStealthMode(appCtx) ==
+                                DeveloperPrivacyManager.STEALTH_MODE_FULL
+                            ) {
+                                DeveloperPrivacyManager.STEALTH_MODE_FULL
+                            } else {
+                                DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY
+                            }
+                        val res = DeveloperPrivacyManager.setBankStealthMode(
+                            appCtx,
+                            hide = true,
+                            modeOverride = targetMode,
+                        )
+                        val msg = (res["message"] as? String)?.takeIf { it.isNotBlank() }
+                            ?: (res["error"] as? String).orEmpty()
+                        if (msg.isNotEmpty()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        BankGuardService.cancelBankAlert(appCtx)
+                        BankGuardService.sync(appCtx)
+                        VpnWidgetController.refreshNow(appCtx)
+                    } finally {
+                        runCatching { pendingResult.finish() }
+                    }
+                }
+            }
+
+            Components.ACTION_HIDE_BANK_AND_REOPEN -> {
+                val pkg = intent.getStringExtra(Components.EXTRA_BANK_PACKAGE)?.trim().orEmpty()
+                val pendingResult = goAsync()
+                GlobalState.launch(Dispatchers.IO) {
+                    try {
+                        if (!DeveloperPrivacyManager.hasWriteSecureSettings(appCtx)) {
+                            DeveloperPrivacyManager.grantPermission(appCtx)
+                        }
+                        val res = if (pkg.isNotEmpty()) {
+                            DeveloperPrivacyManager.launchBankAppWithStealth(appCtx, pkg)
+                        } else {
+                            DeveloperPrivacyManager.setBankStealthMode(
+                                appCtx,
+                                hide = true,
+                                modeOverride = DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY,
+                            )
+                        }
+                        val msg = (res["message"] as? String)?.takeIf { it.isNotBlank() }
+                            ?: (res["error"] as? String).orEmpty()
+                        if (msg.isNotEmpty()) {
+                            withContext(Dispatchers.Main.immediate) {
+                                Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        BankGuardService.cancelBankAlert(appCtx)
+                        BankGuardService.sync(appCtx)
                         VpnWidgetController.refreshNow(appCtx)
                     } finally {
                         runCatching { pendingResult.finish() }

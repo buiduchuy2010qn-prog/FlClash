@@ -1882,5 +1882,14 @@
     "carrierCustomHostApplyTitle":  "「{host}」を現在のプロファイルに適用",
     "carrierCustomHostApplyDesc":  "TLS SNI / WS Host を安全に上書き (Reality は除外)",
     "carrierCustomHostAppliedTip":  "SNI {host} をプロファイルに適用しました (Reality は維持)。",
-    "carrierCustomHostRevertedTip":  "元の SNI/Host 設定に戻しました。"
+    "carrierCustomHostRevertedTip":  "元の SNI/Host 設定に戻しました。",
+    "bankPrivacyGuardSection":  "常時バンクガード＆警告通知",
+    "bankPrivacyGuardTitle":  "ステータスバーに通知を常時固定",
+    "bankPrivacyGuardDesc":  "USBデバッグ状態を常時表示（1タップで切替）し、銀行アプリ起動時に即警告通知を出します",
+    "bankPrivacyGuardUsageTitle":  "銀行アプリ起動の自動検出",
+    "bankPrivacyGuardUsageReady":  "有効 · デバッグONのまま銀行・決済アプリを開くと即ポップアップ通知を表示します",
+    "bankPrivacyGuardUsageNeed":  "タップで使用状況へのアクセスを許可（ADBで自動付与または設定を開く）",
+    "bankPrivacyGuardNotifPermTitle":  "通知権限が必要です",
+    "bankPrivacyGuardNotifPermDesc":  "タップしてアプリ設定を開き FlClash の通知を許可してください",
+    "bankPrivacyGuardNeedSecureDesc":  "下の1回限りの権限も付与すると、通知タップだけで即座にデバッグをOFFにできます"
 }
