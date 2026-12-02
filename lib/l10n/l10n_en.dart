@@ -6505,4 +6505,109 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Hide Debugging (Bank)';
+
+  @override
+  String get bankPrivacyAuditSection => 'Pre-Flight Bank Audit';
+
+  @override
+  String get bankPrivacyAuditFlagsTitle => 'USB & Wireless Debugging';
+
+  @override
+  String get bankPrivacyAuditFlagsOk => 'Hidden · safe for banking';
+
+  @override
+  String bankPrivacyAuditFlagsWarn(int count) {
+    return '$count debugging flag(s) exposed · Tap to hide';
+  }
+
+  @override
+  String get bankPrivacyAuditBypassTitle => 'Banking VPN Bypass';
+
+  @override
+  String get bankPrivacyAuditBypassNone =>
+      'No supported banking apps detected yet';
+
+  @override
+  String bankPrivacyAuditBypassOk(int bypassed) {
+    return '$bypassed banking app(s) go DIRECT';
+  }
+
+  @override
+  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
+    return '$bypassed/$total banking apps bypassed · Tap to add';
+  }
+
+  @override
+  String get bankPrivacyAuditA11yTitle => 'Accessibility Services';
+
+  @override
+  String get bankPrivacyAuditA11yOk => '0 third-party services enabled · Safe';
+
+  @override
+  String bankPrivacyAuditA11yWarn(int count, String names) {
+    return '$count enabled ($names) · Strict banks may warn';
+  }
+
+  @override
+  String get bankPrivacyPinShortcutTooltip =>
+      'Pin safe shortcut to Home Screen';
+
+  @override
+  String get bankPrivacyManageCustomAppsTitle => 'Pin custom safe apps';
+
+  @override
+  String get bankPrivacyManageCustomAppsDesc =>
+      'Include extra apps in 1-tap safe banking launcher';
+
+  @override
+  String get bankPrivacyManageCustomAppsSearchHint => 'App or package name';
+
+  @override
+  String get bankPrivacyManageCustomAppsEmpty => 'No matching apps found.';
+
+  @override
+  String get tetherBankProxyPacTitle => 'Auto Proxy Config (PAC URL)';
+
+  @override
+  String tetherBankProxyPacCopied(String url) {
+    return 'Copied PAC URL: $url';
+  }
+
+  @override
+  String get tetherBankProxyPacQrTitle => 'Show PAC QR Code & Setup Guide';
+
+  @override
+  String get tetherBankProxyPacQrSubtitle =>
+      'Auto-direct LAN & Vietnamese banking apps on client devices';
+
+  @override
+  String get tetherBankProxyPacQrDesc =>
+      'On iPhone/iPad Wi-Fi → HTTP Proxy → Auto, or macOS/Windows Auto Proxy Configuration, paste this PAC URL. Banking & LAN traffic goes DIRECT automatically.';
+
+  @override
+  String carrierCustomHostActiveTitle(String host) {
+    return 'Active SNI override: $host';
+  }
+
+  @override
+  String get carrierCustomHostActiveDesc =>
+      'Tap to revert all nodes to their original profile SNI/Host';
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return 'Apply \"$host\" to active Profile';
+  }
+
+  @override
+  String get carrierCustomHostApplyDesc =>
+      'Overrides TLS SNI / WS Host non-destructively (skips Reality nodes)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return 'Applied $host as 0d SNI override (Reality nodes preserved).';
+  }
+
+  @override
+  String get carrierCustomHostRevertedTip =>
+      'Reverted Profile back to original SNI/Host settings.';
 }

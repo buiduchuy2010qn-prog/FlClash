@@ -11251,6 +11251,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide Debugging (Bank)'**
   String get dashboardCarrierBankToggleTitle;
+
+  /// No description provided for @bankPrivacyAuditSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-Flight Bank Audit'**
+  String get bankPrivacyAuditSection;
+
+  /// No description provided for @bankPrivacyAuditFlagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'USB & Wireless Debugging'**
+  String get bankPrivacyAuditFlagsTitle;
+
+  /// No description provided for @bankPrivacyAuditFlagsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden · safe for banking'**
+  String get bankPrivacyAuditFlagsOk;
+
+  /// No description provided for @bankPrivacyAuditFlagsWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} debugging flag(s) exposed · Tap to hide'**
+  String bankPrivacyAuditFlagsWarn(int count);
+
+  /// No description provided for @bankPrivacyAuditBypassTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Banking VPN Bypass'**
+  String get bankPrivacyAuditBypassTitle;
+
+  /// No description provided for @bankPrivacyAuditBypassNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported banking apps detected yet'**
+  String get bankPrivacyAuditBypassNone;
+
+  /// No description provided for @bankPrivacyAuditBypassOk.
+  ///
+  /// In en, this message translates to:
+  /// **'{bypassed} banking app(s) go DIRECT'**
+  String bankPrivacyAuditBypassOk(int bypassed);
+
+  /// No description provided for @bankPrivacyAuditBypassWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'{bypassed}/{total} banking apps bypassed · Tap to add'**
+  String bankPrivacyAuditBypassWarn(int bypassed, int total);
+
+  /// No description provided for @bankPrivacyAuditA11yTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility Services'**
+  String get bankPrivacyAuditA11yTitle;
+
+  /// No description provided for @bankPrivacyAuditA11yOk.
+  ///
+  /// In en, this message translates to:
+  /// **'0 third-party services enabled · Safe'**
+  String get bankPrivacyAuditA11yOk;
+
+  /// No description provided for @bankPrivacyAuditA11yWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} enabled ({names}) · Strict banks may warn'**
+  String bankPrivacyAuditA11yWarn(int count, String names);
+
+  /// No description provided for @bankPrivacyPinShortcutTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin safe shortcut to Home Screen'**
+  String get bankPrivacyPinShortcutTooltip;
+
+  /// No description provided for @bankPrivacyManageCustomAppsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin custom safe apps'**
+  String get bankPrivacyManageCustomAppsTitle;
+
+  /// No description provided for @bankPrivacyManageCustomAppsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Include extra apps in 1-tap safe banking launcher'**
+  String get bankPrivacyManageCustomAppsDesc;
+
+  /// No description provided for @bankPrivacyManageCustomAppsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'App or package name'**
+  String get bankPrivacyManageCustomAppsSearchHint;
+
+  /// No description provided for @bankPrivacyManageCustomAppsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching apps found.'**
+  String get bankPrivacyManageCustomAppsEmpty;
+
+  /// No description provided for @tetherBankProxyPacTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Proxy Config (PAC URL)'**
+  String get tetherBankProxyPacTitle;
+
+  /// No description provided for @tetherBankProxyPacCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied PAC URL: {url}'**
+  String tetherBankProxyPacCopied(String url);
+
+  /// No description provided for @tetherBankProxyPacQrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show PAC QR Code & Setup Guide'**
+  String get tetherBankProxyPacQrTitle;
+
+  /// No description provided for @tetherBankProxyPacQrSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-direct LAN & Vietnamese banking apps on client devices'**
+  String get tetherBankProxyPacQrSubtitle;
+
+  /// No description provided for @tetherBankProxyPacQrDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'On iPhone/iPad Wi-Fi → HTTP Proxy → Auto, or macOS/Windows Auto Proxy Configuration, paste this PAC URL. Banking & LAN traffic goes DIRECT automatically.'**
+  String get tetherBankProxyPacQrDesc;
+
+  /// No description provided for @carrierCustomHostActiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active SNI override: {host}'**
+  String carrierCustomHostActiveTitle(String host);
+
+  /// No description provided for @carrierCustomHostActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to revert all nodes to their original profile SNI/Host'**
+  String get carrierCustomHostActiveDesc;
+
+  /// No description provided for @carrierCustomHostApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply \"{host}\" to active Profile'**
+  String carrierCustomHostApplyTitle(String host);
+
+  /// No description provided for @carrierCustomHostApplyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Overrides TLS SNI / WS Host non-destructively (skips Reality nodes)'**
+  String get carrierCustomHostApplyDesc;
+
+  /// No description provided for @carrierCustomHostAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {host} as 0d SNI override (Reality nodes preserved).'**
+  String carrierCustomHostAppliedTip(String host);
+
+  /// No description provided for @carrierCustomHostRevertedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverted Profile back to original SNI/Host settings.'**
+  String get carrierCustomHostRevertedTip;
 }
 
 class _AppLocalizationsDelegate

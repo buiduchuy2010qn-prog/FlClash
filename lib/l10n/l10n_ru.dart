@@ -6501,4 +6501,110 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Скрыть отладку (Банк)';
+
+  @override
+  String get bankPrivacyAuditSection => 'Проверка безопасности перед банком';
+
+  @override
+  String get bankPrivacyAuditFlagsTitle => 'Отладка по USB и Wi-Fi';
+
+  @override
+  String get bankPrivacyAuditFlagsOk => 'Скрыто · безопасно для банков';
+
+  @override
+  String bankPrivacyAuditFlagsWarn(int count) {
+    return 'Активно флагов: $count · Нажмите, чтобы скрыть';
+  }
+
+  @override
+  String get bankPrivacyAuditBypassTitle => 'Обход VPN для банков';
+
+  @override
+  String get bankPrivacyAuditBypassNone =>
+      'Поддерживаемые банковские приложения не найдены';
+
+  @override
+  String bankPrivacyAuditBypassOk(int bypassed) {
+    return 'Банковских приложений напрямую: $bypassed';
+  }
+
+  @override
+  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
+    return 'В исключениях $bypassed/$total · Нажмите, чтобы добавить';
+  }
+
+  @override
+  String get bankPrivacyAuditA11yTitle => 'Службы спец. возможностей';
+
+  @override
+  String get bankPrivacyAuditA11yOk => '0 сторонних служб · Безопасно';
+
+  @override
+  String bankPrivacyAuditA11yWarn(int count, String names) {
+    return 'Включено $count ($names) · Строгие банки могут блокировать';
+  }
+
+  @override
+  String get bankPrivacyPinShortcutTooltip =>
+      'Закрепить безопасный ярлык на рабочем столе';
+
+  @override
+  String get bankPrivacyManageCustomAppsTitle => 'Свои безопасные приложения';
+
+  @override
+  String get bankPrivacyManageCustomAppsDesc =>
+      'Добавить любые приложения в быстрый безопасный запуск';
+
+  @override
+  String get bankPrivacyManageCustomAppsSearchHint => 'Название или пакет';
+
+  @override
+  String get bankPrivacyManageCustomAppsEmpty =>
+      'Подходящих приложений не найдено.';
+
+  @override
+  String get tetherBankProxyPacTitle => 'Автонастройка прокси (PAC URL)';
+
+  @override
+  String tetherBankProxyPacCopied(String url) {
+    return 'PAC URL скопирован: $url';
+  }
+
+  @override
+  String get tetherBankProxyPacQrTitle => 'QR-код настройки PAC и инструкция';
+
+  @override
+  String get tetherBankProxyPacQrSubtitle =>
+      'Авто-DIRECT для LAN и банковских приложений на клиентах';
+
+  @override
+  String get tetherBankProxyPacQrDesc =>
+      'На iPhone/iPad (Wi-Fi → Прокси → Авто) или ПК вставьте этот URL. Локальная сеть и банки пойдут напрямую автоматически.';
+
+  @override
+  String carrierCustomHostActiveTitle(String host) {
+    return 'Активное переопределение SNI: $host';
+  }
+
+  @override
+  String get carrierCustomHostActiveDesc =>
+      'Нажмите, чтобы вернуть исходный SNI/Host профиля';
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return 'Применить «$host» к профилю';
+  }
+
+  @override
+  String get carrierCustomHostApplyDesc =>
+      'Безопасно меняет TLS SNI / WS Host (узлы Reality не трогает)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return 'SNI $host применён к профилю (Reality сохранён).';
+  }
+
+  @override
+  String get carrierCustomHostRevertedTip =>
+      'Профиль возвращён к исходному SNI/Host.';
 }

@@ -6512,4 +6512,111 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Bank)';
+
+  @override
+  String get bankPrivacyAuditSection => 'Kiểm tra an toàn trước khi mở Bank';
+
+  @override
+  String get bankPrivacyAuditFlagsTitle => 'Gỡ lỗi USB & Không dây';
+
+  @override
+  String get bankPrivacyAuditFlagsOk => 'Đã ẩn · an toàn cho app ngân hàng';
+
+  @override
+  String bankPrivacyAuditFlagsWarn(int count) {
+    return 'Đang bật $count mục · Chạm để ẩn';
+  }
+
+  @override
+  String get bankPrivacyAuditBypassTitle => 'Bỏ qua VPN cho app ngân hàng';
+
+  @override
+  String get bankPrivacyAuditBypassNone => 'Chưa phát hiện app ngân hàng nào';
+
+  @override
+  String bankPrivacyAuditBypassOk(int bypassed) {
+    return 'Đã cho $bypassed app ngân hàng đi thẳng';
+  }
+
+  @override
+  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
+    return 'Mới bỏ qua $bypassed/$total app · Chạm để thêm';
+  }
+
+  @override
+  String get bankPrivacyAuditA11yTitle => 'Dịch vụ Trợ năng (Accessibility)';
+
+  @override
+  String get bankPrivacyAuditA11yOk => '0 dịch vụ đang bật · An toàn';
+
+  @override
+  String bankPrivacyAuditA11yWarn(int count, String names) {
+    return '$count đang bật ($names) · Bank gắt có thể cảnh báo';
+  }
+
+  @override
+  String get bankPrivacyPinShortcutTooltip =>
+      'Ghim lối tắt an toàn ra màn hình chính';
+
+  @override
+  String get bankPrivacyManageCustomAppsTitle =>
+      'Thêm / quản lý app mở an toàn';
+
+  @override
+  String get bankPrivacyManageCustomAppsDesc =>
+      'Thêm app ngoài danh sách mặc định để mở kèm ẩn gỡ lỗi';
+
+  @override
+  String get bankPrivacyManageCustomAppsSearchHint =>
+      'Tên app hoặc gói cài đặt';
+
+  @override
+  String get bankPrivacyManageCustomAppsEmpty =>
+      'Không tìm thấy ứng dụng phù hợp.';
+
+  @override
+  String get tetherBankProxyPacTitle => 'URL cấu hình tự động (proxy.pac)';
+
+  @override
+  String tetherBankProxyPacCopied(String url) {
+    return 'Đã sao chép PAC URL: $url';
+  }
+
+  @override
+  String get tetherBankProxyPacQrTitle => 'Mã QR cấu hình tự động PAC';
+
+  @override
+  String get tetherBankProxyPacQrSubtitle =>
+      'Máy khách tự đi thẳng cho app Ngân hàng VN & mạng nội bộ';
+
+  @override
+  String get tetherBankProxyPacQrDesc =>
+      'Trên iPhone/iPad (Wi-Fi → Định cấu hình proxy → Tự động) hoặc laptop, dán URL này. Mạng nội bộ và app ngân hàng VN sẽ tự đi thẳng.';
+
+  @override
+  String carrierCustomHostActiveTitle(String host) {
+    return 'Đang ghi đè SNI 0đ: $host';
+  }
+
+  @override
+  String get carrierCustomHostActiveDesc =>
+      'Chạm để hoàn tác về SNI / Host gốc của gói cước';
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return 'Áp dụng SNI \"$host\" vào Profile';
+  }
+
+  @override
+  String get carrierCustomHostApplyDesc =>
+      'Ghi đè SNI & WS Host an toàn, giữ nguyên node Reality';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return 'Đã áp dụng SNI 0đ $host vào Profile (giữ nguyên node Reality).';
+  }
+
+  @override
+  String get carrierCustomHostRevertedTip =>
+      'Đã hoàn tác về cấu hình SNI / Host gốc.';
 }

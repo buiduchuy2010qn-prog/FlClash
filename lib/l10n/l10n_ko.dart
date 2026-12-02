@@ -6296,4 +6296,103 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => '디버깅 숨기기 (은행)';
+
+  @override
+  String get bankPrivacyAuditSection => '뱅킹 실행 전 안전 점검';
+
+  @override
+  String get bankPrivacyAuditFlagsTitle => 'USB 및 무선 디버깅';
+
+  @override
+  String get bankPrivacyAuditFlagsOk => '숨김됨 · 뱅킹 앱 안전';
+
+  @override
+  String bankPrivacyAuditFlagsWarn(int count) {
+    return '디버깅 $count개 켜짐 · 탭하여 숨기기';
+  }
+
+  @override
+  String get bankPrivacyAuditBypassTitle => '뱅킹 VPN 우회';
+
+  @override
+  String get bankPrivacyAuditBypassNone => '감지된 뱅킹 앱이 없습니다';
+
+  @override
+  String bankPrivacyAuditBypassOk(int bypassed) {
+    return '뱅킹 앱 $bypassed개 직접 연결 중';
+  }
+
+  @override
+  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
+    return '$bypassed/$total개 우회됨 · 탭하여 추가';
+  }
+
+  @override
+  String get bankPrivacyAuditA11yTitle => '접근성 서비스';
+
+  @override
+  String get bankPrivacyAuditA11yOk => '외부 서비스 0개 · 안전';
+
+  @override
+  String bankPrivacyAuditA11yWarn(int count, String names) {
+    return '$count개 켜짐 ($names) · 일부 은행 앱 차단 가능';
+  }
+
+  @override
+  String get bankPrivacyPinShortcutTooltip => '홈 화면에 안전 바로가기 고정';
+
+  @override
+  String get bankPrivacyManageCustomAppsTitle => '사용자 지정 안전 앱 고정';
+
+  @override
+  String get bankPrivacyManageCustomAppsDesc => '원탭 안전 런처에 다른 앱 추가';
+
+  @override
+  String get bankPrivacyManageCustomAppsSearchHint => '앱 이름 또는 패키지명';
+
+  @override
+  String get bankPrivacyManageCustomAppsEmpty => '일치하는 앱이 없습니다.';
+
+  @override
+  String get tetherBankProxyPacTitle => '자동 프록시 설정 (PAC URL)';
+
+  @override
+  String tetherBankProxyPacCopied(String url) {
+    return 'PAC URL 복사됨: $url';
+  }
+
+  @override
+  String get tetherBankProxyPacQrTitle => 'PAC QR 코드 및 설정 안내';
+
+  @override
+  String get tetherBankProxyPacQrSubtitle => '클라이언트의 LAN 및 은행 앱 자동 직접 연결';
+
+  @override
+  String get tetherBankProxyPacQrDesc =>
+      'iPhone/iPad(Wi-Fi → 프록시 구성 → 자동) 또는 PC에서 이 PAC URL을 입력하면 LAN과 은행 앱이 자동 우회됩니다.';
+
+  @override
+  String carrierCustomHostActiveTitle(String host) {
+    return '적용 중인 SNI: $host';
+  }
+
+  @override
+  String get carrierCustomHostActiveDesc => '탭하여 원래 프로필 SNI/Host로 되돌리기';
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return '활성 프로필에 \"$host\" 적용';
+  }
+
+  @override
+  String get carrierCustomHostApplyDesc =>
+      'TLS SNI / WS Host 안전 덮어쓰기 (Reality 노드 유지)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return '$host SNI가 프로필에 적용되었습니다 (Reality 유지).';
+  }
+
+  @override
+  String get carrierCustomHostRevertedTip => '원래 SNI/Host 설정으로 되돌렸습니다.';
 }

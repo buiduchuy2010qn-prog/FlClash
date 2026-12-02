@@ -6207,4 +6207,103 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'デバッグを隠す (銀行)';
+
+  @override
+  String get bankPrivacyAuditSection => '銀行アプリ起動前チェック';
+
+  @override
+  String get bankPrivacyAuditFlagsTitle => 'USB・ワイヤレスデバッグ';
+
+  @override
+  String get bankPrivacyAuditFlagsOk => '非表示 · 銀行アプリ利用可';
+
+  @override
+  String bankPrivacyAuditFlagsWarn(int count) {
+    return '$count 件のデバッグが有効 · タップで非表示';
+  }
+
+  @override
+  String get bankPrivacyAuditBypassTitle => '銀行アプリ VPN バイパス';
+
+  @override
+  String get bankPrivacyAuditBypassNone => '対応銀行アプリは見つかりませんでした';
+
+  @override
+  String bankPrivacyAuditBypassOk(int bypassed) {
+    return '$bypassed 件の銀行アプリが直接接続';
+  }
+
+  @override
+  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
+    return '$bypassed/$total 件バイパス済み · タップで追加';
+  }
+
+  @override
+  String get bankPrivacyAuditA11yTitle => 'ユーザー補助サービス';
+
+  @override
+  String get bankPrivacyAuditA11yOk => '外部サービス 0 件 · 安全';
+
+  @override
+  String bankPrivacyAuditA11yWarn(int count, String names) {
+    return '$count 件有効 ($names) · 一部銀行で警告対象';
+  }
+
+  @override
+  String get bankPrivacyPinShortcutTooltip => 'ホーム画面に安全ショートカットを追加';
+
+  @override
+  String get bankPrivacyManageCustomAppsTitle => 'カスタム安全アプリ管理';
+
+  @override
+  String get bankPrivacyManageCustomAppsDesc => 'ワンタップ安全ランチャーに他アプリを追加';
+
+  @override
+  String get bankPrivacyManageCustomAppsSearchHint => 'アプリ名またはパッケージ名';
+
+  @override
+  String get bankPrivacyManageCustomAppsEmpty => '一致するアプリがありません。';
+
+  @override
+  String get tetherBankProxyPacTitle => '自動プロキシ設定 (PAC URL)';
+
+  @override
+  String tetherBankProxyPacCopied(String url) {
+    return 'PAC URL をコピーしました: $url';
+  }
+
+  @override
+  String get tetherBankProxyPacQrTitle => 'PAC QR コードと設定ガイド';
+
+  @override
+  String get tetherBankProxyPacQrSubtitle => 'クライアント側の LAN・銀行通信を自動で直接接続';
+
+  @override
+  String get tetherBankProxyPacQrDesc =>
+      'iPhone/iPad (Wi-Fi → プロキシ構成 → 自動) や PC でこの URL を貼り付けると、LAN と銀行アプリは自動で DIRECT になります。';
+
+  @override
+  String carrierCustomHostActiveTitle(String host) {
+    return '有効な SNI 上書き: $host';
+  }
+
+  @override
+  String get carrierCustomHostActiveDesc => 'タップで元のプロファイル SNI/Host に戻す';
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return '「$host」を現在のプロファイルに適用';
+  }
+
+  @override
+  String get carrierCustomHostApplyDesc =>
+      'TLS SNI / WS Host を安全に上書き (Reality は除外)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return 'SNI $host をプロファイルに適用しました (Reality は維持)。';
+  }
+
+  @override
+  String get carrierCustomHostRevertedTip => '元の SNI/Host 設定に戻しました。';
 }

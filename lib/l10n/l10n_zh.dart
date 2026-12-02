@@ -6096,4 +6096,103 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => '隐藏调试 (银行)';
+
+  @override
+  String get bankPrivacyAuditSection => '银行应用启动前安全自检';
+
+  @override
+  String get bankPrivacyAuditFlagsTitle => 'USB 与无线调试';
+
+  @override
+  String get bankPrivacyAuditFlagsOk => '已隐藏 · 可安全打开银行应用';
+
+  @override
+  String bankPrivacyAuditFlagsWarn(int count) {
+    return '已开启 $count 项调试 · 点击隐藏';
+  }
+
+  @override
+  String get bankPrivacyAuditBypassTitle => '银行应用 VPN 绕过';
+
+  @override
+  String get bankPrivacyAuditBypassNone => '暂未检测到支持的银行应用';
+
+  @override
+  String bankPrivacyAuditBypassOk(int bypassed) {
+    return '$bypassed 个银行应用已设为直连';
+  }
+
+  @override
+  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
+    return '已绕过 $bypassed/$total 个 · 点击补全';
+  }
+
+  @override
+  String get bankPrivacyAuditA11yTitle => '无障碍服务';
+
+  @override
+  String get bankPrivacyAuditA11yOk => '0 个第三方服务已启用 · 安全';
+
+  @override
+  String bankPrivacyAuditA11yWarn(int count, String names) {
+    return '已启用 $count 个 ($names) · 严格银行可能提示风险';
+  }
+
+  @override
+  String get bankPrivacyPinShortcutTooltip => '固定安全快捷方式到桌面';
+
+  @override
+  String get bankPrivacyManageCustomAppsTitle => '管理自定义安全应用';
+
+  @override
+  String get bankPrivacyManageCustomAppsDesc => '将其他应用加入一键隐藏调试启动列表';
+
+  @override
+  String get bankPrivacyManageCustomAppsSearchHint => '应用名称或包名';
+
+  @override
+  String get bankPrivacyManageCustomAppsEmpty => '未找到匹配的应用。';
+
+  @override
+  String get tetherBankProxyPacTitle => '自动代理配置 (PAC 地址)';
+
+  @override
+  String tetherBankProxyPacCopied(String url) {
+    return '已复制 PAC 地址: $url';
+  }
+
+  @override
+  String get tetherBankProxyPacQrTitle => 'PAC 配置二维码与说明';
+
+  @override
+  String get tetherBankProxyPacQrSubtitle => '客户端自动直连局域网与银行应用';
+
+  @override
+  String get tetherBankProxyPacQrDesc =>
+      '在 iPhone/iPad (Wi-Fi → 配置代理 → 自动) 或电脑中填入此 PAC 地址，局域网与银行流量将自动直连。';
+
+  @override
+  String carrierCustomHostActiveTitle(String host) {
+    return '当前 SNI 覆盖: $host';
+  }
+
+  @override
+  String get carrierCustomHostActiveDesc => '点击恢复配置原有的 SNI / Host';
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return '将 \"$host\" 应用到当前配置';
+  }
+
+  @override
+  String get carrierCustomHostApplyDesc =>
+      '无损覆盖 TLS SNI / WS Host（保留 Reality 节点不变）';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return '已将 SNI $host 应用到当前配置（已保留 Reality 节点）。';
+  }
+
+  @override
+  String get carrierCustomHostRevertedTip => '已恢复配置原有的 SNI / Host。';
 }
