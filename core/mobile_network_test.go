@@ -945,7 +945,7 @@ rules:
 		Proxies []struct {
 			Name     string         `yaml:"name"`
 			Network  string         `yaml:"network"`
-			GrpcOpts map[string]int `yaml:"grpc-opts"`
+			GrpcOpts map[string]any `yaml:"grpc-opts"`
 		} `yaml:"proxies"`
 	}
 	if err := yaml.Unmarshal(out, &parsed); err != nil {
@@ -955,13 +955,16 @@ rules:
 		t.Fatalf("proxies len = %d, want 3", len(parsed.Proxies))
 	}
 	if got := parsed.Proxies[0].GrpcOpts["ping-interval"]; got != defaultGrpcPingIntervalSec {
-		t.Errorf("vless-grpc-default ping-interval = %d, want %d", got, defaultGrpcPingIntervalSec)
+		t.Errorf("vless-grpc-default ping-interval = %v, want %d", got, defaultGrpcPingIntervalSec)
 	}
 	if got := parsed.Proxies[1].GrpcOpts["ping-interval"]; got != 60 {
-		t.Errorf("vless-grpc-explicit ping-interval = %d, want 60", got)
+		t.Errorf("vless-grpc-explicit ping-interval = %v, want 60", got)
+	}
+	if svc := parsed.Proxies[1].GrpcOpts["grpc-service-name"]; svc != "GunService" {
+		t.Errorf("vless-grpc-explicit grpc-service-name = %v, want GunService", svc)
 	}
 	if got := parsed.Proxies[2].GrpcOpts["ping-interval"]; got != defaultGrpcPingIntervalSec {
-		t.Errorf("trojan-grpc-default ping-interval = %d, want %d", got, defaultGrpcPingIntervalSec)
+		t.Errorf("trojan-grpc-default ping-interval = %v, want %d", got, defaultGrpcPingIntervalSec)
 	}
 
 	raw := config.DefaultRawConfig()
