@@ -79,6 +79,10 @@ func SetAutoFailover(enabled bool) {
 	core.SetAutoFailover(enabled)
 }
 
+func SetMemoryMode(mode string) {
+	core.SetMemoryMode(mode)
+}
+
 func StopTun() {
 	core.StopTun()
 }

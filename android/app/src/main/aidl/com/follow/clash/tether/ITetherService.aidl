@@ -24,4 +24,5 @@ interface ITetherService {
     String getUpstreamStatusJson();
     boolean grantWriteSecureSettings(String packageName);
     boolean applyDeveloperSettings(int devEnabled, int adbEnabled, int adbWifiEnabled);
+    String resetCellularNetwork(boolean airplaneMode, int holdMs);
 }

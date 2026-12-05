@@ -834,6 +834,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 CarrierPlanProbe.probeCustomHost(GlobalState.application, host)
             }
 
+            "resetCellularIp" -> reply(result) {
+                val airplaneMode = call.argument<Boolean>("airplaneMode") ?: false
+                val holdMs = call.argument<Int>("holdMs") ?: 1800
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.resetCellularIp(
+                        GlobalState.application,
+                        airplaneMode = airplaneMode,
+                        holdMs = holdMs,
+                    )
+                }
+            }
+
             "openTetheringSettings" -> {
                 result.success(openTetheringSettings())
             }

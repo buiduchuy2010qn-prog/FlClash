@@ -11467,6 +11467,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately'**
   String get bankPrivacyGuardNeedSecureDesc;
+
+  /// No description provided for @coreMemoryMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Core memory budget'**
+  String get coreMemoryMode;
+
+  /// No description provided for @coreMemoryModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft Go runtime limit to help prevent Android background kills'**
+  String get coreMemoryModeDesc;
+
+  /// No description provided for @coreMemoryModeLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low RAM (96 MB)'**
+  String get coreMemoryModeLow;
+
+  /// No description provided for @coreMemoryModeBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced (160 MB)'**
+  String get coreMemoryModeBalanced;
+
+  /// No description provided for @coreMemoryModeMaximum.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum (Unlimited)'**
+  String get coreMemoryModeMaximum;
+
+  /// No description provided for @delayTestConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping scan concurrency'**
+  String get delayTestConcurrency;
+
+  /// No description provided for @delayTestConcurrencySlots.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} nodes at once'**
+  String delayTestConcurrencySlots(int count);
+
+  /// No description provided for @mtuPreset4gVn.
+  ///
+  /// In en, this message translates to:
+  /// **'1400 · 4G/5G VN (Recommended)'**
+  String get mtuPreset4gVn;
+
+  /// No description provided for @mtuPresetStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'1500 · Standard Ethernet/Wi-Fi'**
+  String get mtuPresetStandard;
+
+  /// No description provided for @mtuPresetJumbo.
+  ///
+  /// In en, this message translates to:
+  /// **'9000 · Jumbo Frame'**
+  String get mtuPresetJumbo;
+
+  /// No description provided for @mtuPresetCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom...'**
+  String get mtuPresetCustom;
+
+  /// No description provided for @resetCellularIpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset 4G/5G cellular IP'**
+  String get resetCellularIpTitle;
+
+  /// No description provided for @resetCellularIpDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycles mobile data for ~2s via Shizuku / Root to obtain a fresh carrier IP and reset sockets'**
+  String get resetCellularIpDesc;
+
+  /// No description provided for @resetCellularIpRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Resetting 4G/5G IP...'**
+  String get resetCellularIpRunning;
+
+  /// No description provided for @resetCellularIpDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cellular data cycled — sockets refreshed for your new IP.'**
+  String get resetCellularIpDone;
+
+  /// No description provided for @resetCellularIpNeedPrivilege.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Shizuku or pair Wireless Debugging in Hotspot Hub first to cycle mobile data.'**
+  String get resetCellularIpNeedPrivilege;
+
+  /// No description provided for @resetCellularIpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to toggle mobile data automatically on this device.'**
+  String get resetCellularIpFailed;
 }
 
 class _AppLocalizationsDelegate

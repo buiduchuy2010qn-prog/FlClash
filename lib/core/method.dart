@@ -8,6 +8,7 @@ enum CoreMethod {
   coreInitialized('core.initialized'),
   coreGc('core.gc'),
   coreMemory('core.memory'),
+  coreSetMemoryMode('core.setMemoryMode'),
   coreCrash('core.crash'),
   configSetup('config.setup'),
   configUpdate('config.update'),

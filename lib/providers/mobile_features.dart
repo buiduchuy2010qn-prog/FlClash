@@ -5,7 +5,10 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 abstract class _PersistedBoolNotifier extends Notifier<bool> {
@@ -860,4 +863,117 @@ class CustomSniOverrideNotifier extends Notifier<String> {
 final customSniOverrideProvider =
     NotifierProvider<CustomSniOverrideNotifier, String>(
       CustomSniOverrideNotifier.new,
+    );
+
+enum CoreMemoryMode {
+  low('low'),
+  balanced('balanced'),
+  maximum('maximum');
+
+  const CoreMemoryMode(this.wireName);
+
+  final String wireName;
+
+  static CoreMemoryMode fromWireName(String raw) => switch (raw
+      .trim()
+      .toLowerCase()) {
+    'low' => CoreMemoryMode.low,
+    'maximum' => CoreMemoryMode.maximum,
+    'balanced' => CoreMemoryMode.balanced,
+    _ => system.isAndroid ? CoreMemoryMode.balanced : CoreMemoryMode.maximum,
+  };
+}
+
+class CoreMemoryModeNotifier extends Notifier<CoreMemoryMode> {
+  var _disposed = false;
+  var _overridden = false;
+
+  @override
+  CoreMemoryMode build() {
+    _disposed = false;
+    _overridden = false;
+    ref.onDispose(() => _disposed = true);
+    ref.listen(coreStatusProvider, (prev, next) {
+      if (next == CoreStatus.connected && prev != CoreStatus.connected) {
+        _syncPlatformMemoryMode(state);
+      }
+    });
+    unawaited(_hydrate());
+    return system.isAndroid ? CoreMemoryMode.balanced : CoreMemoryMode.maximum;
+  }
+
+  void _syncPlatformMemoryMode(CoreMemoryMode mode) {
+    if (system.isAndroid) {
+      unawaited(service?.setMemoryMode(mode.wireName));
+    }
+    if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+      try {
+        unawaited(
+          ref
+              .read(coreHandlerProvider)
+              .setMemoryMode(mode.wireName)
+              .catchError((_) {}),
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _hydrate() async {
+    final savedRaw = await preferences.getCoreMemoryMode();
+    if (_disposed || _overridden) return;
+    final saved = CoreMemoryMode.fromWireName(savedRaw);
+    if (state != saved) {
+      state = saved;
+    }
+    _syncPlatformMemoryMode(saved);
+  }
+
+  void setMode(CoreMemoryMode next) {
+    _overridden = true;
+    if (state != next) {
+      state = next;
+    }
+    unawaited(preferences.setCoreMemoryMode(next.wireName));
+    _syncPlatformMemoryMode(next);
+  }
+}
+
+final coreMemoryModeProvider =
+    NotifierProvider<CoreMemoryModeNotifier, CoreMemoryMode>(
+      CoreMemoryModeNotifier.new,
+    );
+
+class MobileDelayTestConcurrencyNotifier extends Notifier<int> {
+  var _disposed = false;
+  var _overridden = false;
+
+  @override
+  int build() {
+    _disposed = false;
+    _overridden = false;
+    ref.onDispose(() => _disposed = true);
+    unawaited(_hydrate());
+    return maxConcurrentMobileDelayTests;
+  }
+
+  Future<void> _hydrate() async {
+    final saved = await preferences.getMobileDelayTestConcurrency();
+    if (_disposed || _overridden) return;
+    state = saved;
+  }
+
+  void setConcurrency(int next) {
+    final valid = mobileDelayTestConcurrencyOptions.contains(next)
+        ? next
+        : maxConcurrentMobileDelayTests;
+    _overridden = true;
+    if (state == valid) return;
+    state = valid;
+    unawaited(preferences.setMobileDelayTestConcurrency(valid));
+  }
+}
+
+final mobileDelayTestConcurrencyProvider =
+    NotifierProvider<MobileDelayTestConcurrencyNotifier, int>(
+      MobileDelayTestConcurrencyNotifier.new,
     );

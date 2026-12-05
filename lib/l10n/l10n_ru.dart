@@ -6641,4 +6641,62 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get bankPrivacyGuardNeedSecureDesc =>
       'Также выдайте разовое разрешение Secure Settings, чтобы отладка отключалась прямо из уведомления';
+
+  @override
+  String get coreMemoryMode => 'Лимит памяти ядра';
+
+  @override
+  String get coreMemoryModeDesc =>
+      'Мягкий лимит памяти Go для защиты VPN от выгрузки системой Android';
+
+  @override
+  String get coreMemoryModeLow => 'Экономия (96 МБ)';
+
+  @override
+  String get coreMemoryModeBalanced => 'Сбалансированный (160 МБ)';
+
+  @override
+  String get coreMemoryModeMaximum => 'Максимум (без лимита)';
+
+  @override
+  String get delayTestConcurrency => 'Потоки проверки пинга';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '$count узлов сразу';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · Для 4G/5G (рекомендуется)';
+
+  @override
+  String get mtuPresetStandard => '1500 · Стандартный';
+
+  @override
+  String get mtuPresetJumbo => '9000 · Jumbo Frame';
+
+  @override
+  String get mtuPresetCustom => 'Своё значение...';
+
+  @override
+  String get resetCellularIpTitle => 'Сброс 4G/5G IP';
+
+  @override
+  String get resetCellularIpDesc =>
+      'Перезапуск мобильных данных на ~2с через Shizuku / Root для смены IP';
+
+  @override
+  String get resetCellularIpRunning => 'Сброс 4G/5G IP...';
+
+  @override
+  String get resetCellularIpDone =>
+      'Мобильные данные перезапущены, соединения обновлены.';
+
+  @override
+  String get resetCellularIpNeedPrivilege =>
+      'Сначала включите Shizuku или беспроводную отладку в меню раздачи.';
+
+  @override
+  String get resetCellularIpFailed =>
+      'Не удалось автоматически переключить мобильные данные.';
 }

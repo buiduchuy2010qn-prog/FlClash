@@ -60,4 +60,38 @@ void main() {
     expect(await pool.run(() async => 'next'), 'next');
     expect(pool.activeCount, 0);
   });
+
+  test('supports increasing and decreasing concurrency dynamically', () async {
+    final pool = TaskPool(2);
+    final gates = List.generate(4, (_) => Completer<void>());
+    var started = 0;
+
+    final futures = [
+      for (final gate in gates)
+        pool.run(() async {
+          started++;
+          await gate.future;
+        }),
+    ];
+
+    await Future<void>.delayed(Duration.zero);
+    expect(started, 2);
+    expect(pool.pendingCount, 2);
+    expect(pool.idleSlots, 0);
+
+    pool.concurrency = 4;
+    await Future<void>.delayed(Duration.zero);
+    expect(started, 4);
+    expect(pool.pendingCount, 0);
+
+    pool.concurrency = 1;
+    expect(pool.idleSlots, 0);
+
+    for (final gate in gates) {
+      gate.complete();
+    }
+    await Future.wait(futures);
+    expect(pool.activeCount, 0);
+    expect(pool.idleSlots, 1);
+  });
 }

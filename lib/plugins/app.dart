@@ -1268,6 +1268,24 @@ class App extends AppIconSource {
       return '';
     }
   }
+
+  Future<CellularIpResetResult> resetCellularIp({
+    bool airplaneMode = false,
+    int holdMs = 1800,
+  }) async {
+    if (!Platform.isAndroid) {
+      return const CellularIpResetResult(ok: false, error: 'Android only');
+    }
+    try {
+      final raw = await methodChannel.invokeMapMethod<String, dynamic>(
+        'resetCellularIp',
+        {'airplaneMode': airplaneMode, 'holdMs': holdMs},
+      );
+      return CellularIpResetResult.fromMap(raw);
+    } catch (e) {
+      return CellularIpResetResult(ok: false, error: e.toString());
+    }
+  }
 }
 
 class TetherConnectedClient {
@@ -2213,6 +2231,35 @@ class DeveloperPrivacyActionResult {
   final String error;
   final String message;
   final DeveloperPrivacyStatus? status;
+}
+
+class CellularIpResetResult {
+  const CellularIpResetResult({
+    required this.ok,
+    this.mode = 'none',
+    this.downgraded = false,
+    this.needPrivilege = false,
+    this.error = '',
+  });
+
+  factory CellularIpResetResult.fromMap(Map<String, dynamic>? raw) {
+    if (raw == null) {
+      return const CellularIpResetResult(ok: false);
+    }
+    return CellularIpResetResult(
+      ok: raw['ok'] == true,
+      mode: raw['mode']?.toString().trim() ?? 'none',
+      downgraded: raw['downgraded'] == true,
+      needPrivilege: raw['needPrivilege'] == true,
+      error: raw['error']?.toString().trim() ?? '',
+    );
+  }
+
+  final bool ok;
+  final String mode;
+  final bool downgraded;
+  final bool needPrivilege;
+  final String error;
 }
 
 class AdbPairNotificationResult {

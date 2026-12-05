@@ -5,6 +5,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/mitm.dart';
@@ -333,16 +334,12 @@ class _NumberItem extends ConsumerWidget {
     required this.select,
     required this.update,
     this.isSeconds = false,
-    this.min = 0,
-    this.max = _maxUint32,
   });
 
   final ConfigLabel title;
   final int Function(PatchClashConfig state) select;
   final _TunUpdate<int> update;
   final bool isSeconds;
-  final int min;
-  final int max;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -365,8 +362,8 @@ class _NumberItem extends ConsumerWidget {
         if (number == null) {
           return appLocalizations.numberTip(label);
         }
-        return number < min || number > max
-            ? appLocalizations.numberRangeTip(label, '$min', '$max')
+        return number < 0 || number > _maxUint32
+            ? appLocalizations.numberRangeTip(label, '0', '$_maxUint32')
             : null;
       },
       onChanged: (value) {
@@ -381,17 +378,90 @@ class _NumberItem extends ConsumerWidget {
   }
 }
 
+class _TunMtuPresetItem extends ConsumerWidget {
+  const _TunMtuPresetItem();
+
+  String _subtitleFor(AppLocalizations l, int mtu) => switch (mtu) {
+    1400 => l.mtuPreset4gVn,
+    1500 => l.mtuPresetStandard,
+    9000 => l.mtuPresetJumbo,
+    _ => '$mtu',
+  };
+
+  String _optionLabel(AppLocalizations l, int? option) => switch (option) {
+    1400 => l.mtuPreset4gVn,
+    1500 => l.mtuPresetStandard,
+    9000 => l.mtuPresetJumbo,
+    null => l.mtuPresetCustom,
+    final v => '$v',
+  };
+
+  Future<void> _pickCustomMtu(
+    BuildContext context,
+    WidgetRef ref,
+    int current,
+  ) async {
+    final l = context.appLocalizations;
+    final value = await showFloatingDialog<String>(
+      context: Navigator.of(context, rootNavigator: true).context,
+      child: InputDialog(
+        title: 'MTU',
+        value: '$current',
+        resetValue: '$defaultTunMtu',
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(TextInputLimits.number),
+        ],
+        validator: (raw) {
+          final number = int.tryParse(raw?.trim() ?? '');
+          if (number == null) {
+            return l.numberTip('MTU');
+          }
+          return number < minTunMtu || number > maxTunMtu
+              ? l.numberRangeTip('MTU', '$minTunMtu', '$maxTunMtu')
+              : null;
+        },
+      ),
+    );
+    if (value == null) return;
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null) return;
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith.tun(mtu: parsed));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final mtu = ref.watch(
+      patchClashConfigProvider.select((state) => state.tun.mtu),
+    );
+    final selected = tunMtuPresetOptions.contains(mtu) ? mtu : null;
+    return ListItem<int?>.options(
+      title: const Text('MTU'),
+      subtitle: Text(_subtitleFor(l, mtu)),
+      options: const [...tunMtuPresetOptions, null],
+      value: selected,
+      textBuilder: (option) => _optionLabel(l, option),
+      onChanged: (option) {
+        if (option == null) {
+          unawaited(_pickCustomMtu(context, ref, mtu));
+          return;
+        }
+        ref
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith.tun(mtu: option));
+      },
+    );
+  }
+}
+
 // Android's VPN service starts from these rows; the desktop TUN takes the
 // same keys as overrides, so a profile's own values apply unless picked.
 List<Widget> tunItems({required bool isMipsStack}) {
   return [
-    _NumberItem(
-      title: (l) => 'MTU',
-      min: minTunMtu,
-      max: maxTunMtu,
-      select: (state) => state.tun.mtu,
-      update: (state, value) => state.copyWith.tun(mtu: value),
-    ),
+    const _TunMtuPresetItem(),
     if (isMipsStack)
       ConfigOptionsItem<String>(
         title: (l) => l.congestionController,

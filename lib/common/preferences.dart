@@ -94,6 +94,9 @@ class Preferences {
   static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
   static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
   static const _customSniOverrideKey = 'custom_sni_override_v1';
+  static const _coreMemoryModeKey = 'core_memory_mode_v1';
+  static const _mobileDelayTestConcurrencyKey =
+      'mobile_delay_test_concurrency_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
   String? _cachedDeviceHwid;
 
@@ -243,6 +246,16 @@ class Preferences {
     await sharedPreferencesIns?.setDouble(key, value);
   }
 
+  Future<int> _getInt(String key, int fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getInt(key) ?? fallback;
+  }
+
+  Future<void> _setInt(String key, int value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setInt(key, value);
+  }
+
   Future<bool> getPortalRememberLogin() =>
       _getBool(_portalRememberLoginKey, false);
 
@@ -299,6 +312,30 @@ class Preferences {
     final trimmed = value?.trim().toLowerCase() ?? '';
     return _setString(_customSniOverrideKey, trimmed.isEmpty ? null : trimmed);
   }
+
+  Future<String> getCoreMemoryMode() async {
+    final saved = (await _getString(_coreMemoryModeKey))?.trim().toLowerCase();
+    return switch (saved) {
+      'low' || 'balanced' || 'maximum' => saved!,
+      _ => system.isAndroid ? 'balanced' : 'maximum',
+    };
+  }
+
+  Future<void> setCoreMemoryMode(String value) =>
+      _setString(_coreMemoryModeKey, value);
+
+  Future<int> getMobileDelayTestConcurrency() async {
+    final saved = await _getInt(
+      _mobileDelayTestConcurrencyKey,
+      maxConcurrentMobileDelayTests,
+    );
+    return mobileDelayTestConcurrencyOptions.contains(saved)
+        ? saved
+        : maxConcurrentMobileDelayTests;
+  }
+
+  Future<void> setMobileDelayTestConcurrency(int value) =>
+      _setInt(_mobileDelayTestConcurrencyKey, value);
 
   Future<bool> getBetltone0dSyncV0936() =>
       _getBool(_betltone0dSyncV0936Key, false);

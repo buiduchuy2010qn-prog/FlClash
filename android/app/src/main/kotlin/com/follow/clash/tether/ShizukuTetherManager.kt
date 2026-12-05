@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 object ShizukuTetherManager {
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -81,6 +82,7 @@ object ShizukuTetherManager {
 
     private val lock = Any()
     private val bindLock = Any()
+    private val cellularResetInFlight = AtomicBoolean(false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val deathToken = Binder()
     private val mutableActiveFlow = MutableStateFlow(false)
@@ -1833,6 +1835,93 @@ object ShizukuTetherManager {
         }
         return ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_SECURE_SETTINGS) ==
             PackageManager.PERMISSION_GRANTED
+    }
+
+    fun resetCellularIp(
+        context: Context,
+        airplaneMode: Boolean = false,
+        holdMs: Int = 1800,
+    ): Map<String, Any?> {
+        if (!cellularResetInFlight.compareAndSet(false, true)) {
+            return mapOf(
+                "ok" to false,
+                "mode" to "busy",
+                "downgraded" to false,
+                "needPrivilege" to false,
+                "error" to "Reset already in progress",
+            )
+        }
+        try {
+            val helper = resolveHelperForControl(context)
+            if (helper != null) {
+                val raw = runCatching { helper.resetCellularNetwork(airplaneMode, holdMs) }.getOrNull().orEmpty()
+                val parsed = runCatching { JSONObject(raw) }.getOrNull()
+                if (parsed != null) {
+                    val ok = parsed.optBoolean("ok", false)
+                    val mode = parsed.optString("mode", "cellular_data")
+                    val downgraded = parsed.optBoolean("downgraded", false)
+                    val err = sanitizeErrorMessage(context, parsed.optString("error", ""))
+                    if (ok) {
+                        scope.launch {
+                            delay(1500L)
+                            runCatching { Core.resetNetwork() }
+                        }
+                    }
+                    return mapOf(
+                        "ok" to ok,
+                        "mode" to mode,
+                        "downgraded" to downgraded,
+                        "needPrivilege" to false,
+                        "error" to err,
+                    )
+                }
+            }
+
+            if (RootTetherLauncher.canUseRoot()) {
+                val sleepSec = (holdMs.coerceIn(1000, 4000) / 1000.0)
+                val ok = runCatching {
+                    val script = "svc data disable >/dev/null 2>&1; RC=\$?; sleep $sleepSec; svc data enable >/dev/null 2>&1 || svc data enable >/dev/null 2>&1; exit \$RC"
+                    val proc = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
+                    if (!proc.waitFor(7000L, TimeUnit.MILLISECONDS)) {
+                        proc.destroyForcibly()
+                        runCatching {
+                            ProcessBuilder("su", "-c", "svc data enable >/dev/null 2>&1").start().waitFor(2000L, TimeUnit.MILLISECONDS)
+                        }
+                        false
+                    } else {
+                        proc.exitValue() == 0
+                    }
+                }.getOrDefault(false)
+                if (ok) {
+                    scope.launch {
+                        delay(1500L)
+                        runCatching { Core.resetNetwork() }
+                    }
+                    return mapOf(
+                        "ok" to true,
+                        "mode" to "cellular_data",
+                        "downgraded" to airplaneMode,
+                        "needPrivilege" to false,
+                        "error" to "",
+                    )
+                }
+            }
+
+            return mapOf(
+                "ok" to false,
+                "mode" to "none",
+                "downgraded" to false,
+                "needPrivilege" to true,
+                "error" to getLastError(context).ifEmpty {
+                    context.localizedString(
+                        CommonR.string.tether_err_need_privilege,
+                        "Start Shizuku or pair Wireless Debugging to reset cellular IP.",
+                    )
+                },
+            )
+        } finally {
+            cellularResetInFlight.set(false)
+        }
     }
 
     internal fun buildTetherTunOptions(allowQuic: Boolean): String =

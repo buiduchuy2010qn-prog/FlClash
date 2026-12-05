@@ -161,6 +161,12 @@ class Service {
     } catch (_) {}
   }
 
+  Future<void> setMemoryMode(String mode) async {
+    try {
+      await methodChannel.invokeMethod<bool>('setMemoryMode', mode);
+    } catch (_) {}
+  }
+
   Future<bool> shutdown() async {
     return await methodChannel.invokeMethod<bool>('shutdown') ?? true;
   }

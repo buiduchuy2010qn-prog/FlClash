@@ -6707,4 +6707,62 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get bankPrivacyGuardNeedSecureDesc =>
       'Accordez aussi l\'autorisation unique Secure Settings pour couper le débogage directement depuis l\'alerte';
+
+  @override
+  String get coreMemoryMode => 'Budget mémoire du cœur';
+
+  @override
+  String get coreMemoryModeDesc =>
+      'Limite mémoire Go pour éviter la fermeture en arrière-plan sur Android';
+
+  @override
+  String get coreMemoryModeLow => 'Économie (96 Mo)';
+
+  @override
+  String get coreMemoryModeBalanced => 'Équilibré (160 Mo)';
+
+  @override
+  String get coreMemoryModeMaximum => 'Maximum (Illimité)';
+
+  @override
+  String get delayTestConcurrency => 'Concurrence du ping';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '$count nœuds à la fois';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G (Recommandé)';
+
+  @override
+  String get mtuPresetStandard => '1500 · Standard';
+
+  @override
+  String get mtuPresetJumbo => '9000 · Jumbo Frame';
+
+  @override
+  String get mtuPresetCustom => 'Personnalisé...';
+
+  @override
+  String get resetCellularIpTitle => 'Réinitialiser l’IP 4G/5G';
+
+  @override
+  String get resetCellularIpDesc =>
+      'Coupe/réactive les données mobiles ~2s via Shizuku / Root pour obtenir une nouvelle IP';
+
+  @override
+  String get resetCellularIpRunning => 'Réinitialisation IP 4G/5G...';
+
+  @override
+  String get resetCellularIpDone =>
+      'Données mobiles relancées et sockets actualisés.';
+
+  @override
+  String get resetCellularIpNeedPrivilege =>
+      'Activez d’abord Shizuku ou le débogage sans fil dans Partage.';
+
+  @override
+  String get resetCellularIpFailed =>
+      'Impossible de basculer les données mobiles automatiquement.';
 }

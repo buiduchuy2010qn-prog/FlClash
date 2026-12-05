@@ -6222,4 +6222,58 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bankPrivacyGuardNeedSecureDesc => '请同时授予下方一次性安全设置权限，以便点击通知直接关闭调试';
+
+  @override
+  String get coreMemoryMode => '核心内存上限';
+
+  @override
+  String get coreMemoryModeDesc => '设置 Go 运行时软内存上限，减少 Android 后台杀进程';
+
+  @override
+  String get coreMemoryModeLow => '低内存 (96 MB)';
+
+  @override
+  String get coreMemoryModeBalanced => '均衡 (160 MB)';
+
+  @override
+  String get coreMemoryModeMaximum => '性能 (无限制)';
+
+  @override
+  String get delayTestConcurrency => '测速并发数';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '同时 $count 个节点';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · 移动网络推荐';
+
+  @override
+  String get mtuPresetStandard => '1500 · 标准网络';
+
+  @override
+  String get mtuPresetJumbo => '9000 · 巨型帧';
+
+  @override
+  String get mtuPresetCustom => '自定义...';
+
+  @override
+  String get resetCellularIpTitle => '快速重置 4G/5G IP';
+
+  @override
+  String get resetCellularIpDesc =>
+      '通过 Shizuku / Root 重启移动数据约 2 秒以刷新运营商 IP 和连接';
+
+  @override
+  String get resetCellularIpRunning => '正在重置 4G/5G IP...';
+
+  @override
+  String get resetCellularIpDone => '已重新连接移动数据并刷新网络套接字。';
+
+  @override
+  String get resetCellularIpNeedPrivilege => '请先在热点共享中心启用 Shizuku 或无线调试配对。';
+
+  @override
+  String get resetCellularIpFailed => '无法在此设备上自动切换移动数据。';
 }

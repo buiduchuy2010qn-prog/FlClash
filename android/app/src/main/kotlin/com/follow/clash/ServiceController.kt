@@ -61,10 +61,12 @@ object ServiceController {
         setupParams: String,
     ): Result<String> = runCatching {
         NetworkObserver.start()
-        val savedAutoFailover = GlobalState.application
+        val prefs = GlobalState.application
             .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .getBoolean("flutter.smart_auto_failover_v2", false)
+        val savedAutoFailover = prefs.getBoolean("flutter.smart_auto_failover_v2", false)
+        val savedMemoryMode = prefs.getString("flutter.core_memory_mode_v1", "balanced") ?: "balanced"
         runCatching { Core.setAutoFailover(savedAutoFailover) }
+        runCatching { Core.setMemoryMode(savedMemoryMode) }
         suspendCancellableCoroutine { continuation ->
             Core.quickSetup(initParams, setupParams) { result ->
                 continuation.resume(result.orEmpty())
@@ -82,6 +84,10 @@ object ServiceController {
 
     fun setAutoFailover(enabled: Boolean): Result<Unit> = runCatching {
         Core.setAutoFailover(enabled)
+    }
+
+    fun setMemoryMode(mode: String): Result<Unit> = runCatching {
+        Core.setMemoryMode(mode)
     }
 
     suspend fun start(options: VpnOptions): Boolean = lock.withLock {

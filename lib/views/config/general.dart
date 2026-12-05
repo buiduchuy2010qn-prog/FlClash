@@ -50,6 +50,56 @@ class DelayTestTimeoutItem extends ConsumerWidget {
   }
 }
 
+class DelayTestConcurrencyItem extends ConsumerWidget {
+  const DelayTestConcurrencyItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final current = ref.watch(mobileDelayTestConcurrencyProvider);
+    final options = mobileDelayTestConcurrencyOptions.contains(current)
+        ? mobileDelayTestConcurrencyOptions
+        : [...mobileDelayTestConcurrencyOptions, current];
+    return ListItem<int>.options(
+      title: Text(l.delayTestConcurrency),
+      options: options,
+      value: current,
+      textBuilder: (value) => l.delayTestConcurrencySlots(value),
+      onChanged: (value) {
+        ref
+            .read(mobileDelayTestConcurrencyProvider.notifier)
+            .setConcurrency(value);
+      },
+    );
+  }
+}
+
+class _CoreMemoryModeItem extends ConsumerWidget {
+  const _CoreMemoryModeItem();
+
+  String _labelFor(AppLocalizations l, CoreMemoryMode mode) => switch (mode) {
+    CoreMemoryMode.low => l.coreMemoryModeLow,
+    CoreMemoryMode.balanced => l.coreMemoryModeBalanced,
+    CoreMemoryMode.maximum => l.coreMemoryModeMaximum,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final mode = ref.watch(coreMemoryModeProvider);
+    return ListItem<CoreMemoryMode>.options(
+      title: Text(l.coreMemoryMode),
+      subtitle: Text(l.coreMemoryModeDesc),
+      options: CoreMemoryMode.values,
+      value: mode,
+      textBuilder: (item) => _labelFor(l, item),
+      onChanged: (value) {
+        ref.read(coreMemoryModeProvider.notifier).setMode(value);
+      },
+    );
+  }
+}
+
 class PortItem extends ConsumerWidget {
   const PortItem({super.key});
 
@@ -274,6 +324,7 @@ class GeneralView extends ConsumerWidget {
           update: (state, value) =>
               state.copyWith(showNotificationStopAction: value),
         ),
+        const _CoreMemoryModeItem(),
       ],
     ];
   }
@@ -313,6 +364,7 @@ class GeneralView extends ConsumerWidget {
   List<Widget> _connectionItems() {
     return [
       const DelayTestTimeoutItem(),
+      if (system.isAndroid) const DelayTestConcurrencyItem(),
       _clashToggle(
         title: (l) => l.alwaysFindProcess,
         select: (state) => state.findProcessMode == FindProcessMode.always,

@@ -29,6 +29,7 @@ const (
 	smartFailoverQuarantinePenaltyMs   = 1500
 	smartFailoverConfirmWait           = 500 * time.Millisecond
 	smartFailoverProbeTimeout          = 4 * time.Second
+	smartFailoverProbeBatchSize        = 4
 
 	startupDeadNodeCheckDelay = 800 * time.Millisecond
 	dialFailureWindow         = 12 * time.Second
@@ -529,34 +530,89 @@ func orderFailoverCandidatesByAffinity(candidates []string, currentPick string) 
 	return [][]string{samePlan, otherZeroRated, standard}
 }
 
-func selectFailoverCandidateSequential(
+func selectFailoverCandidateBatched(
 	ctx context.Context,
 	candidates []string,
 	currentPick string,
 	now time.Time,
+	batchSize int,
 	probe func(ctx context.Context, name string) int,
 ) (string, int) {
 	if len(candidates) == 0 || probe == nil {
 		return "", 0
 	}
+	if batchSize < 1 {
+		batchSize = 1
+	}
 
 	probePass := func(pool []string) (string, int) {
 		bestName := ""
 		bestDelay := 0
-		for _, name := range pool {
+		if batchSize == 1 {
+			for _, name := range pool {
+				if ctx.Err() != nil {
+					break
+				}
+				delay := probe(ctx, name)
+				if delay <= 0 {
+					continue
+				}
+				if delay < smartFailoverFastCandidateMs {
+					return name, delay
+				}
+				if bestName == "" || delay < bestDelay {
+					bestName = name
+					bestDelay = delay
+				}
+			}
+			return bestName, bestDelay
+		}
+
+		for start := 0; start < len(pool); start += batchSize {
 			if ctx.Err() != nil {
 				break
 			}
-			delay := probe(ctx, name)
-			if delay <= 0 {
-				continue
+			end := start + batchSize
+			if end > len(pool) {
+				end = len(pool)
 			}
-			if delay < smartFailoverFastCandidateMs {
-				return name, delay
+			wave := pool[start:end]
+			waveCtx, waveCancel := context.WithCancel(ctx)
+			delays := make([]int, len(wave))
+			var wg sync.WaitGroup
+			for idx, name := range wave {
+				wg.Add(1)
+				go func(i int, target string) {
+					defer wg.Done()
+					d := probe(waveCtx, target)
+					delays[i] = d
+					if d > 0 && d < smartFailoverFastCandidateMs {
+						waveCancel()
+					}
+				}(idx, name)
 			}
-			if bestName == "" || delay < bestDelay {
-				bestName = name
-				bestDelay = delay
+			wg.Wait()
+			waveCancel()
+
+			waveFastName := ""
+			waveFastDelay := 0
+			for i, name := range wave {
+				delay := delays[i]
+				if delay <= 0 {
+					continue
+				}
+				if delay < smartFailoverFastCandidateMs &&
+					(waveFastName == "" || delay < waveFastDelay) {
+					waveFastName = name
+					waveFastDelay = delay
+				}
+				if bestName == "" || delay < bestDelay {
+					bestName = name
+					bestDelay = delay
+				}
+			}
+			if waveFastName != "" {
+				return waveFastName, waveFastDelay
 			}
 		}
 		return bestName, bestDelay
@@ -586,6 +642,16 @@ func selectFailoverCandidateSequential(
 		}
 	}
 	return "", 0
+}
+
+func selectFailoverCandidateSequential(
+	ctx context.Context,
+	candidates []string,
+	currentPick string,
+	now time.Time,
+	probe func(ctx context.Context, name string) int,
+) (string, int) {
+	return selectFailoverCandidateBatched(ctx, candidates, currentPick, now, 1, probe)
 }
 
 func closeConnectionsForLeaf(leafName string) {
@@ -794,14 +860,19 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 	}
 
 	checkNow := time.Now()
-	bestName, bestRawDelay := selectFailoverCandidateSequential(
+	probeBatchSize := 1
+	if !deadOnly {
+		probeBatchSize = smartFailoverProbeBatchSize
+	}
+	bestName, bestRawDelay := selectFailoverCandidateBatched(
 		ctx,
 		candidates,
 		currentPick,
 		checkNow,
+		probeBatchSize,
 		func(probeCtx context.Context, name string) int {
 			delay := probeLeafDelayMs(probeCtx, name, probeURL, smartFailoverProbeTimeout)
-			if delay <= 0 {
+			if delay <= 0 && probeCtx.Err() == nil && ctx.Err() == nil {
 				quarantineNode(name, time.Now())
 			}
 			return delay

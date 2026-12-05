@@ -6426,4 +6426,59 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get bankPrivacyGuardNeedSecureDesc =>
       '일회성 보안 설정 권한도 함께 부여하면 알림 터치 즉시 디버깅을 끌 수 있습니다';
+
+  @override
+  String get coreMemoryMode => '코어 메모리 한도';
+
+  @override
+  String get coreMemoryModeDesc => 'Android 백그라운드 종료를 줄이기 위한 Go 메모리 제한 설정';
+
+  @override
+  String get coreMemoryModeLow => '절약 (96 MB)';
+
+  @override
+  String get coreMemoryModeBalanced => '균형 (160 MB)';
+
+  @override
+  String get coreMemoryModeMaximum => '최대 (제한 없음)';
+
+  @override
+  String get delayTestConcurrency => 'Ping 동시 측정 수';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '동시 $count개 노드';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G 권장';
+
+  @override
+  String get mtuPresetStandard => '1500 · 표준 MTU';
+
+  @override
+  String get mtuPresetJumbo => '9000 · 점보 프레임';
+
+  @override
+  String get mtuPresetCustom => '사용자 지정...';
+
+  @override
+  String get resetCellularIpTitle => '4G/5G IP 빠르게 재설정';
+
+  @override
+  String get resetCellularIpDesc =>
+      'Shizuku / Root로 모바일 데이터를 약 2초간 껐다 켜서 새 IP를 받습니다';
+
+  @override
+  String get resetCellularIpRunning => '4G/5G IP 재설정 중...';
+
+  @override
+  String get resetCellularIpDone => '모바일 데이터를 재연결하고 소켓을 새로고침했습니다.';
+
+  @override
+  String get resetCellularIpNeedPrivilege =>
+      '먼저 핫스팟 허브에서 Shizuku 또는 무선 디버깅을 활성화하세요.';
+
+  @override
+  String get resetCellularIpFailed => '이 기기에서 모바일 데이터를 자동으로 전환할 수 없습니다.';
 }

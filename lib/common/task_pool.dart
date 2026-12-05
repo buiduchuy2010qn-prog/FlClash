@@ -2,9 +2,23 @@ import 'dart:async';
 import 'dart:collection';
 
 class TaskPool {
-  TaskPool(this.concurrency) : assert(concurrency > 0);
+  TaskPool(int concurrency)
+    : assert(concurrency > 0),
+      _concurrency = concurrency;
 
-  final int concurrency;
+  int _concurrency;
+
+  int get concurrency => _concurrency;
+
+  set concurrency(int value) {
+    assert(value > 0);
+    if (_concurrency == value) return;
+    _concurrency = value;
+    while (_active < _concurrency && _waiting.isNotEmpty) {
+      _active++;
+      _waiting.removeFirst().complete();
+    }
+  }
 
   final Queue<Completer<void>> _waiting = Queue();
   int _active = 0;
@@ -13,10 +27,11 @@ class TaskPool {
 
   int get pendingCount => _waiting.length;
 
-  int get idleSlots => _waiting.isEmpty ? concurrency - _active : 0;
+  int get idleSlots =>
+      _waiting.isEmpty ? (_concurrency - _active).clamp(0, _concurrency) : 0;
 
   Future<T> run<T>(Future<T> Function() task) async {
-    if (_active >= concurrency || _waiting.isNotEmpty) {
+    if (_active >= _concurrency || _waiting.isNotEmpty) {
       final waiter = Completer<void>();
       _waiting.add(waiter);
       await waiter.future;
@@ -26,7 +41,7 @@ class TaskPool {
     try {
       return await task();
     } finally {
-      if (_waiting.isNotEmpty) {
+      if (_active <= _concurrency && _waiting.isNotEmpty) {
         _waiting.removeFirst().complete();
       } else {
         _active--;

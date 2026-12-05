@@ -6337,4 +6337,59 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get bankPrivacyGuardNeedSecureDesc =>
       '下の1回限りの権限も付与すると、通知タップだけで即座にデバッグをOFFにできます';
+
+  @override
+  String get coreMemoryMode => 'コアメモリ上限';
+
+  @override
+  String get coreMemoryModeDesc => 'Android のバックグラウンド強制終了を防ぐ Go メモリ制限';
+
+  @override
+  String get coreMemoryModeLow => '省メモリ (96 MB)';
+
+  @override
+  String get coreMemoryModeBalanced => 'バランス (160 MB)';
+
+  @override
+  String get coreMemoryModeMaximum => '最大 (無制限)';
+
+  @override
+  String get delayTestConcurrency => 'Ping同時測定数';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '同時 $count ノード';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G 推奨';
+
+  @override
+  String get mtuPresetStandard => '1500 · 標準 MTU';
+
+  @override
+  String get mtuPresetJumbo => '9000 · ジャンボフレーム';
+
+  @override
+  String get mtuPresetCustom => 'カスタム...';
+
+  @override
+  String get resetCellularIpTitle => '4G/5G IP をリセット';
+
+  @override
+  String get resetCellularIpDesc =>
+      'Shizuku / Root 経由でモバイルデータを約2秒再接続し、新しい IP を取得します';
+
+  @override
+  String get resetCellularIpRunning => '4G/5G IP をリセット中...';
+
+  @override
+  String get resetCellularIpDone => 'モバイルデータを再接続し、ソケットを更新しました。';
+
+  @override
+  String get resetCellularIpNeedPrivilege =>
+      'まずテザリングハブで Shizuku またはワイヤレスデバッグを有効にしてください。';
+
+  @override
+  String get resetCellularIpFailed => 'この端末ではモバイルデータを自動で切り替えられませんでした。';
 }

@@ -81,9 +81,10 @@ void main() {
     await core.startListener();
     await core.stopListener();
     await core.setAutoFailover(true);
+    await core.setMemoryMode('low');
 
-    expect(core.invoked, hasLength(10));
-    expect(core.invoked.last.wireName, 'proxy.setAutoFailover');
+    expect(core.invoked, hasLength(11));
+    expect(core.invoked.last.wireName, 'core.setMemoryMode');
   });
 
   final queries = <String, Future<Object?> Function()>{

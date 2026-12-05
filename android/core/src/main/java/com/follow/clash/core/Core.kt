@@ -85,6 +85,8 @@ object Core {
 
     fun setAutoFailover(enabled: Boolean) = Mobile.setAutoFailover(enabled)
 
+    fun setMemoryMode(mode: String) = Mobile.setMemoryMode(mode)
+
     fun quickSetup(
         initParamsString: String,
         setupParamsString: String,

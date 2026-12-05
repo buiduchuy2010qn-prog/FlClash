@@ -31,6 +31,7 @@ class ProxiesAction extends _$ProxiesAction {
   static const _failoverDegradedImproveMs = 300;
   static const _autoFastCandidateDelayMs = 350;
   static const _autoProbeBatchSize = 1;
+  static const _fastAutoProbeBatchSize = 4;
   static const _foregroundWatchdogInterval = Duration(seconds: 60);
   static const _resumeCheckCooldown = Duration(seconds: 30);
   static const _failoverConfirmDelay = Duration(milliseconds: 500);
@@ -83,6 +84,12 @@ class ProxiesAction extends _$ProxiesAction {
       _autoPingTimer?.cancel();
       _watchdogTimer?.cancel();
     });
+    if (system.isAndroid) {
+      _delayTestPool.concurrency = ref.read(mobileDelayTestConcurrencyProvider);
+      ref.listen<int>(mobileDelayTestConcurrencyProvider, (_, next) {
+        _delayTestPool.concurrency = next;
+      });
+    }
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         _autoPingTimer?.cancel();
@@ -569,12 +576,15 @@ class ProxiesAction extends _$ProxiesAction {
             otherClean.add(candidate);
           }
         }
+        final probeBatchSize = (manualHeal || ref.read(autoFailoverProvider))
+            ? _fastAutoProbeBatchSize
+            : _autoProbeBatchSize;
         Future<bool> probeBatches(List<Proxy> pool) async {
           var foundAlive = false;
-          for (var i = 0; i < pool.length; i += _autoProbeBatchSize) {
-            final end = (i + _autoProbeBatchSize > pool.length)
+          for (var i = 0; i < pool.length; i += probeBatchSize) {
+            final end = (i + probeBatchSize > pool.length)
                 ? pool.length
-                : i + _autoProbeBatchSize;
+                : i + probeBatchSize;
             final batch = pool.sublist(i, end);
             await delayTest(batch, group.testUrl);
             probedCandidates.addAll(batch);

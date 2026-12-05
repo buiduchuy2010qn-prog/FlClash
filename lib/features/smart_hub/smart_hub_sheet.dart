@@ -53,6 +53,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
   int _healStep = 0;
   String? _healSummary;
   bool _healSuccess = true;
+  bool _resettingCellularIp = false;
   bool _checkingWebs = false;
   Map<ServiceTarget, ServiceCheck>? _webResults;
   bool _generatingWarp = false;
@@ -249,6 +250,34 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
         _healSummary = l.smartHealDoneFailed;
       });
       dialogs.showBanner(l.smartHealDoneFailed, level: BannerLevel.warning);
+    }
+  }
+
+  Future<void> _runResetCellularIp() async {
+    if (_resettingCellularIp) return;
+    final l = context.appLocalizations;
+    setState(() => _resettingCellularIp = true);
+    try {
+      final res = await app?.resetCellularIp();
+      if (!mounted) return;
+      if (res?.ok == true) {
+        unawaited(_refreshFootprint());
+        dialogs.showBanner(l.resetCellularIpDone, level: BannerLevel.success);
+      } else if (res?.needPrivilege == true) {
+        dialogs.showBanner(
+          l.resetCellularIpNeedPrivilege,
+          level: BannerLevel.warning,
+        );
+      } else {
+        dialogs.showBanner(
+          res?.error.isNotEmpty == true ? res!.error : l.resetCellularIpFailed,
+          level: BannerLevel.warning,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _resettingCellularIp = false);
+      }
     }
   }
 
@@ -855,6 +884,26 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onTap: _healing ? null : () => unawaited(_runSelfHeal()),
               ),
+              if (system.isAndroid)
+                ListItem(
+                  leading: _resettingCellularIp
+                      ? const ActivityIndicator(size: 18)
+                      : const GlyphIcon(AppGlyphs.refresh),
+                  title: Text(
+                    _resettingCellularIp
+                        ? l.resetCellularIpRunning
+                        : l.resetCellularIpTitle,
+                  ),
+                  subtitle: Text(
+                    l.resetCellularIpDesc,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: _resettingCellularIp
+                      ? null
+                      : () => unawaited(_runResetCellularIp()),
+                ),
               ValueListenableBuilder<CarrierPlanProbeResult?>(
                 valueListenable: lastCarrierProbeNotifier,
                 builder: (context, cachedProbe, _) {

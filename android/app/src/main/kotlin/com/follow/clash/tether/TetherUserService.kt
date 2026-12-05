@@ -363,6 +363,86 @@ class TetherUserService() : ITetherService.Stub() {
         return anyWritten
     }
 
+    override fun resetCellularNetwork(airplaneMode: Boolean, holdMs: Int): String {
+        val uid = Process.myUid()
+        if (uid != 2000 && uid != 0) {
+            return "{\"ok\":false,\"mode\":\"none\",\"downgraded\":false,\"error\":\"privileged_uid_required\"}"
+        }
+        val delayMs = holdMs.coerceIn(1000, 4000).toLong()
+        val ctx = runCatching { resolveShellContext() }.getOrNull()
+        val adbEnabled = runCatching {
+            val cr = ctx?.contentResolver ?: return@runCatching 0
+            Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0)
+        }.getOrDefault(0)
+        val wifiConnected = runCatching {
+            val cm = ctx?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching adbEnabled == 0
+            val active = cm.activeNetwork ?: return@runCatching false
+            val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        }.getOrDefault(adbEnabled == 0)
+
+        val (strategy, downgraded) = resolveCellularResetStrategy(
+            requestedAirplane = airplaneMode,
+            uid = uid,
+            adbEnabled = adbEnabled,
+            wifiConnected = wifiConnected,
+        )
+
+        var lastCmdError = ""
+        val ok = if (strategy == "airplane") {
+            val enabledExit = runShellExit("cmd connectivity airplane-mode enable >/dev/null 2>&1")
+            val enabledFallback = if (enabledExit == 0) true else runShellExit("settings put global airplane_mode_on 1 >/dev/null 2>&1") == 0
+            var restoredOk = false
+            try {
+                Thread.sleep(delayMs)
+            } finally {
+                val offExit = runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1")
+                restoredOk = if (offExit == 0) {
+                    true
+                } else {
+                    runCatching { Thread.sleep(300L) }
+                    runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1") == 0 ||
+                        runShellExit("settings put global airplane_mode_on 0 >/dev/null 2>&1") == 0
+                }
+            }
+            if (!enabledFallback || !restoredOk) {
+                lastCmdError = "airplane_toggle_failed"
+            }
+            enabledFallback && restoredOk
+        } else {
+            val offExit = runShellExit("svc data disable >/dev/null 2>&1")
+            var restoredOk = false
+            try {
+                Thread.sleep(delayMs)
+            } finally {
+                val onExit = runShellExit("svc data enable >/dev/null 2>&1")
+                restoredOk = if (onExit == 0) {
+                    true
+                } else {
+                    runCatching { Thread.sleep(300L) }
+                    runShellExit("svc data enable >/dev/null 2>&1") == 0
+                }
+            }
+            if (offExit != 0 || !restoredOk) {
+                lastCmdError = "svc_data_toggle_failed"
+            }
+            offExit == 0 && restoredOk
+        }
+
+        return "{\"ok\":$ok,\"mode\":\"${escapeJson(strategy)}\",\"downgraded\":$downgraded,\"error\":\"${escapeJson(lastCmdError)}\"}"
+    }
+
+    private fun runShellExit(cmd: String, timeoutMs: Long = 3500L): Int = runCatching {
+        val proc = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start()
+        if (!proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+            proc.destroyForcibly()
+            -1
+        } else {
+            proc.exitValue()
+        }
+    }.getOrDefault(-1)
+
     override fun getLastError(): String {
         synchronized(lock) {
             return lastErrorMessage
@@ -2021,7 +2101,24 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 13
+        const val CONTRACT_VERSION = 14
+
+        internal fun resolveCellularResetStrategy(
+            requestedAirplane: Boolean,
+            uid: Int,
+            adbEnabled: Int,
+            wifiConnected: Boolean,
+        ): Pair<String, Boolean> {
+            if (!requestedAirplane) {
+                return "cellular_data" to false
+            }
+            if (uid == 0 || adbEnabled == 1 || !wifiConnected) {
+                return "airplane" to false
+            }
+            // Under Wireless ADB only (adb_enabled == 0 while Wi-Fi is up), turning Airplane Mode on
+            // drops Wi-Fi, stops adbd, and kills this helper's cgroup before restoring connectivity.
+            return "cellular_data" to true
+        }
         const val SHELL_PACKAGE = "com.android.shell"
         private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }

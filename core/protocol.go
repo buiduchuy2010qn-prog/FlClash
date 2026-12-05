@@ -16,11 +16,12 @@ type CoreMethod string
 // Named area.verb. A method's arguments are an object or nothing, and a
 // command answers null: whatever goes wrong is a MethodError.
 const (
-	coreInitMethod        CoreMethod = "core.init"
-	coreInitializedMethod CoreMethod = "core.initialized"
-	coreGCMethod          CoreMethod = "core.gc"
-	coreMemoryMethod      CoreMethod = "core.memory"
-	coreCrashMethod       CoreMethod = "core.crash"
+	coreInitMethod          CoreMethod = "core.init"
+	coreInitializedMethod   CoreMethod = "core.initialized"
+	coreGCMethod            CoreMethod = "core.gc"
+	coreMemoryMethod        CoreMethod = "core.memory"
+	coreSetMemoryModeMethod CoreMethod = "core.setMemoryMode"
+	coreCrashMethod         CoreMethod = "core.crash"
 
 	configSetupMethod    CoreMethod = "config.setup"
 	configUpdateMethod   CoreMethod = "config.update"
@@ -258,6 +259,10 @@ type ChangeProxyResult struct {
 
 type AutoFailoverParams struct {
 	Enabled bool `json:"enabled"`
+}
+
+type MemoryModeParams struct {
+	Mode string `json:"mode"`
 }
 
 type RouteState struct {

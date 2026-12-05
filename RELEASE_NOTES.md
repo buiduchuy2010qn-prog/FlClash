@@ -1,3 +1,4 @@
-- Nâng cấp Speedtest chọn nút thông minh hơn: ưu tiên nút đang dùng và tự đo ping lọc nút sống khi chưa có sẵn kết quả đo, đồng thời nâng mẫu đo mặc định lên 2MB (tối đa 4MB, timeout 12s) để phản ánh đúng băng thông 4G/5G hơn
-- Giảm cảnh báo treo nhầm khi tải lên nặng ở SmartFailover: bỏ qua luồng upload dung lượng lớn (TikTok, video, livestream) hoặc khi vẫn có kết nối tải xuống bình thường, và dọn hằng số thừa trong lõi
-- Tăng tốc quét ping thủ công trên Android lên 6 luồng song song (gấp đôi trước đó) trong khi vẫn giữ chế độ tự chuyển nút nền tuần tự 1 nút để bảo vệ gói giới hạn số thiết bị
+- Thêm Giới hạn RAM lõi mạng (96 MB / 160 MB / Tối đa) cùng bộ bảo vệ bộ nhớ luôn bật để hạn chế Android tự tắt VPN khi chạy nền hoặc phát Wi-Fi
+- Tăng tốc tự đổi node (Auto-Failover) và tự sửa mạng thêm 4 lần bằng cơ chế dò song song theo nhóm, vẫn giữ tuần tự 1 node khi bảo vệ thiết bị đơn
+- Mở tùy chọn Số luồng quét ping trên Android (4 / 6 / 10 / 16 node) và chọn nhanh MTU (1400 4G/5G VN / 1500 / 9000) trong Cài đặt
+- Thêm nút Đổi IP 4G/5G nhanh qua Shizuku hoặc Root trong Smart Hub giúp làm mới IP nhà mạng và dọn kết nối treo mà không cần chiếm quyền Trợ lý mặc định

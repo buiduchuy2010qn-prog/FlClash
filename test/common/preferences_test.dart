@@ -164,4 +164,36 @@ void main() {
       expect(await preferences.getBootRecord(), isNull);
     });
   });
+
+  group('mobile tuning preferences', () {
+    test('core memory mode validates values and defaults cleanly', () async {
+      final fallback = await preferences.getCoreMemoryMode();
+      expect(['balanced', 'maximum'], contains(fallback));
+
+      await preferences.setCoreMemoryMode('low');
+      expect(await preferences.getCoreMemoryMode(), 'low');
+
+      await preferences.setCoreMemoryMode('MAXIMUM');
+      expect(await preferences.getCoreMemoryMode(), 'maximum');
+
+      await store.setString('core_memory_mode_v1', 'bogus');
+      expect(await preferences.getCoreMemoryMode(), fallback);
+    });
+
+    test('mobile delay test concurrency validates allowed options', () async {
+      expect(
+        await preferences.getMobileDelayTestConcurrency(),
+        maxConcurrentMobileDelayTests,
+      );
+
+      await preferences.setMobileDelayTestConcurrency(16);
+      expect(await preferences.getMobileDelayTestConcurrency(), 16);
+
+      await store.setInt('mobile_delay_test_concurrency_v1', 999);
+      expect(
+        await preferences.getMobileDelayTestConcurrency(),
+        maxConcurrentMobileDelayTests,
+      );
+    });
+  });
 }

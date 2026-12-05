@@ -6643,4 +6643,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bankPrivacyGuardNeedSecureDesc =>
       'Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately';
+
+  @override
+  String get coreMemoryMode => 'Core memory budget';
+
+  @override
+  String get coreMemoryModeDesc =>
+      'Soft Go runtime limit to help prevent Android background kills';
+
+  @override
+  String get coreMemoryModeLow => 'Low RAM (96 MB)';
+
+  @override
+  String get coreMemoryModeBalanced => 'Balanced (160 MB)';
+
+  @override
+  String get coreMemoryModeMaximum => 'Maximum (Unlimited)';
+
+  @override
+  String get delayTestConcurrency => 'Ping scan concurrency';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '$count nodes at once';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G VN (Recommended)';
+
+  @override
+  String get mtuPresetStandard => '1500 · Standard Ethernet/Wi-Fi';
+
+  @override
+  String get mtuPresetJumbo => '9000 · Jumbo Frame';
+
+  @override
+  String get mtuPresetCustom => 'Custom...';
+
+  @override
+  String get resetCellularIpTitle => 'Reset 4G/5G cellular IP';
+
+  @override
+  String get resetCellularIpDesc =>
+      'Cycles mobile data for ~2s via Shizuku / Root to obtain a fresh carrier IP and reset sockets';
+
+  @override
+  String get resetCellularIpRunning => 'Resetting 4G/5G IP...';
+
+  @override
+  String get resetCellularIpDone =>
+      'Cellular data cycled — sockets refreshed for your new IP.';
+
+  @override
+  String get resetCellularIpNeedPrivilege =>
+      'Start Shizuku or pair Wireless Debugging in Hotspot Hub first to cycle mobile data.';
+
+  @override
+  String get resetCellularIpFailed =>
+      'Unable to toggle mobile data automatically on this device.';
 }

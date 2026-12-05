@@ -252,6 +252,17 @@ abstract class CoreHandlerInterface {
     }
   }
 
+  Future<void> setMemoryMode(String mode) async {
+    try {
+      await _call(CoreMethod.coreSetMemoryMode, arguments: {'mode': mode});
+    } catch (error) {
+      commonPrint.log(
+        '${CoreMethod.coreSetMemoryMode.wireName} failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+    }
+  }
+
   Future<List<String>> encodeShareLinks(List<Map<String, dynamic>> proxies) {
     return _query(
       CoreMethod.shareLinkEncode,

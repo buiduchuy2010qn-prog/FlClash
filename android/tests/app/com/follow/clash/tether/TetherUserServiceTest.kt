@@ -60,9 +60,49 @@ class TetherUserServiceTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(13, TetherUserService.CONTRACT_VERSION)
+        assertEquals(14, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
+    }
+
+    @Test
+    fun cellularResetStrategyDowngradesAirplaneWhenWirelessAdbOnly() {
+        assertEquals(
+            "cellular_data" to true,
+            TetherUserService.resolveCellularResetStrategy(
+                requestedAirplane = true,
+                uid = 2000,
+                adbEnabled = 0,
+                wifiConnected = true,
+            ),
+        )
+        assertEquals(
+            "airplane" to false,
+            TetherUserService.resolveCellularResetStrategy(
+                requestedAirplane = true,
+                uid = 2000,
+                adbEnabled = 1,
+                wifiConnected = true,
+            ),
+        )
+        assertEquals(
+            "airplane" to false,
+            TetherUserService.resolveCellularResetStrategy(
+                requestedAirplane = true,
+                uid = 0,
+                adbEnabled = 0,
+                wifiConnected = true,
+            ),
+        )
+        assertEquals(
+            "cellular_data" to false,
+            TetherUserService.resolveCellularResetStrategy(
+                requestedAirplane = false,
+                uid = 2000,
+                adbEnabled = 1,
+                wifiConnected = true,
+            ),
+        )
     }
 
     @Test

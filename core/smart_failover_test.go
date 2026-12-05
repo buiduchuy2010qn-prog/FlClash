@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"net"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -400,5 +402,106 @@ func TestDetectStalledActiveProxyIgnoresWhenHealthyDownloadActive(t *testing.T) 
 
 	if leaf, stalled := detectStalledActiveProxy(now); stalled {
 		t.Fatalf("detectStalledActiveProxy flagged node with healthy download stream (%q, true)", leaf)
+	}
+}
+
+func TestSelectFailoverCandidateBatchedProbesConcurrentlyAndEarlyExits(t *testing.T) {
+	now := time.Now()
+	candidates := []string{
+		"node-current",
+		"node-dead",
+		"node-slow-sibling",
+		"node-fast-wave1",
+		"node-medium-wave1",
+		"node-wave2-never",
+	}
+
+	var mu sync.Mutex
+	probed := map[string]bool{}
+	var waveStarted sync.WaitGroup
+	waveStarted.Add(3)
+	var siblingCancelled atomic.Bool
+
+	best, delay := selectFailoverCandidateBatched(
+		t.Context(),
+		candidates,
+		"node-current",
+		now,
+		4,
+		func(probeCtx context.Context, name string) int {
+			mu.Lock()
+			probed[name] = true
+			mu.Unlock()
+			switch name {
+			case "node-dead":
+				waveStarted.Done()
+				return -1
+			case "node-slow-sibling":
+				waveStarted.Done()
+				<-probeCtx.Done()
+				siblingCancelled.Store(true)
+				return -1
+			case "node-fast-wave1":
+				waveStarted.Done()
+				waveStarted.Wait()
+				return 140
+			case "node-medium-wave1":
+				return 420
+			default:
+				return 90
+			}
+		},
+	)
+
+	if best != "node-fast-wave1" || delay != 140 {
+		t.Fatalf("selectFailoverCandidateBatched = (%q, %d), want (%q, 140)", best, delay, "node-fast-wave1")
+	}
+	if !siblingCancelled.Load() {
+		t.Fatal("expected slow wave sibling context to be cancelled when fast node completes")
+	}
+	if probed["node-wave2-never"] {
+		t.Fatal("expected wave 2 candidate never to be probed after wave 1 fast hit")
+	}
+}
+
+func TestSelectFailoverCandidateBatchedRespectsAffinityTiers(t *testing.T) {
+	now := time.Now()
+	candidates := []string{
+		"Vina 0đ #1",
+		"SG Standard Ultra",
+		"Viettel 0đ #1",
+		"Mobi 0đ #2",
+	}
+	var mu sync.Mutex
+	probed := []string{}
+	best, delay := selectFailoverCandidateBatched(
+		t.Context(),
+		candidates,
+		"Vina 0đ #1",
+		now,
+		4,
+		func(_ context.Context, name string) int {
+			mu.Lock()
+			probed = append(probed, name)
+			mu.Unlock()
+			switch name {
+			case "SG Standard Ultra":
+				return 40
+			case "Viettel 0đ #1":
+				return 210
+			case "Mobi 0đ #2":
+				return 160
+			default:
+				return -1
+			}
+		},
+	)
+	if best != "Mobi 0đ #2" || delay != 160 {
+		t.Fatalf("selectFailoverCandidateBatched affinity = (%q, %d), want (%q, 160)", best, delay, "Mobi 0đ #2")
+	}
+	for _, name := range probed {
+		if name == "SG Standard Ultra" {
+			t.Fatalf("expected same zero_dong tier to win before probing standard tier, probed=%v", probed)
+		}
 	}
 }

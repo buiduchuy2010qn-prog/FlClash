@@ -182,10 +182,11 @@ func action(run func()) methodHandler {
 }
 
 var methodHandlers = map[CoreMethod]methodHandler{
-	coreInitMethod:        command(handleInit),
-	coreInitializedMethod: withoutArguments(handleInitialized),
-	coreGCMethod:          action(handleForceGC),
-	coreMemoryMethod:      withoutArguments(handleGetMemoryStats),
+	coreInitMethod:          command(handleInit),
+	coreInitializedMethod:   withoutArguments(handleInitialized),
+	coreGCMethod:            action(handleForceGC),
+	coreMemoryMethod:        withoutArguments(handleGetMemoryStats),
+	coreSetMemoryModeMethod: command(handleSetMemoryMode),
 
 	configSetupMethod:    command(handleSetupConfig),
 	configUpdateMethod:   command(updateConfig),

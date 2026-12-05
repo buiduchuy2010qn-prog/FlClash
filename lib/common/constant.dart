@@ -105,6 +105,8 @@ const coreConnectionWaitDuration = Duration(seconds: 10);
 /// in core/delay.go).
 const maxConcurrentDelayTests = 32;
 const maxConcurrentMobileDelayTests = 6;
+const mobileDelayTestConcurrencyOptions = [4, 6, 10, 16];
+const tunMtuPresetOptions = [1400, 1500, 9000];
 const maxConcurrentImports = 4;
 const maxConcurrentIconLoads = 8;
 

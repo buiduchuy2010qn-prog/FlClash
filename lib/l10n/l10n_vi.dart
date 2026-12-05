@@ -6653,4 +6653,62 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get bankPrivacyGuardNeedSecureDesc =>
       'Nên cấp thêm quyền 1 lần để bấm thông báo là tự tắt Gỡ lỗi ngay tức thì';
+
+  @override
+  String get coreMemoryMode => 'Giới hạn RAM lõi mạng';
+
+  @override
+  String get coreMemoryModeDesc =>
+      'Giới hạn bộ nhớ mềm giúp Android không tự tắt VPN khi chạy nền hoặc phát Wi-Fi';
+
+  @override
+  String get coreMemoryModeLow => 'Tiết kiệm RAM (96 MB)';
+
+  @override
+  String get coreMemoryModeBalanced => 'Cân bằng (160 MB)';
+
+  @override
+  String get coreMemoryModeMaximum => 'Tối đa (Không giới hạn)';
+
+  @override
+  String get delayTestConcurrency => 'Số luồng quét ping';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '$count node cùng lúc';
+  }
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G VN (Khuyên dùng)';
+
+  @override
+  String get mtuPresetStandard => '1500 · Chuẩn Wi-Fi / LAN';
+
+  @override
+  String get mtuPresetJumbo => '9000 · Mặc định Jumbo';
+
+  @override
+  String get mtuPresetCustom => 'Tùy chỉnh số...';
+
+  @override
+  String get resetCellularIpTitle => 'Đổi IP 4G/5G nhanh';
+
+  @override
+  String get resetCellularIpDesc =>
+      'Tắt/bật lại dữ liệu di động ~2 giây qua Shizuku / Root để xin IP mới và làm mới kết nối';
+
+  @override
+  String get resetCellularIpRunning => 'Đang đổi IP 4G/5G...';
+
+  @override
+  String get resetCellularIpDone =>
+      'Đã bật lại dữ liệu di động và làm mới kết nối cho IP mới.';
+
+  @override
+  String get resetCellularIpNeedPrivilege =>
+      'Hãy bật Shizuku hoặc ghép Gỡ lỗi không dây trong Phát Wi-Fi để dùng tính năng này.';
+
+  @override
+  String get resetCellularIpFailed =>
+      'Không thể tự tắt/bật dữ liệu di động trên thiết bị này.';
 }

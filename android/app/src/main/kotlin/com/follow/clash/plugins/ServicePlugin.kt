@@ -65,6 +65,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "syncState" -> syncState(call, result)
             "setTelemetryPaused" -> setTelemetryPaused(call, result)
             "setAutoFailover" -> setAutoFailover(call, result)
+            "setMemoryMode" -> setMemoryMode(call, result)
             "start" -> start(call, result)
             "stop" -> stop(call, result)
             else -> result.notImplemented()
@@ -81,10 +82,12 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private fun initialize(result: MethodChannel.Result) {
         NetworkObserver.start()
         ServiceController.setTelemetryPaused(false)
-        val savedAutoFailover = GlobalState.application
+        val prefs = GlobalState.application
             .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .getBoolean("flutter.smart_auto_failover_v2", false)
+        val savedAutoFailover = prefs.getBoolean("flutter.smart_auto_failover_v2", false)
+        val savedMemoryMode = prefs.getString("flutter.core_memory_mode_v1", "balanced") ?: "balanced"
         ServiceController.setAutoFailover(savedAutoFailover)
+        ServiceController.setMemoryMode(savedMemoryMode)
         ServiceController.setEventListener(::sendEvent)
             .onSuccess { result.success("") }
             .onFailure { error -> result.success(error.message.orEmpty()) }
@@ -114,6 +117,19 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         scope.launch {
             runCatching { Core.load() }
             val outcome = ServiceController.setAutoFailover(enabled)
+            scope.launch(Dispatchers.Main) {
+                outcome
+                    .onSuccess { result.success(true) }
+                    .onFailure { error -> result.error("CORE_ERROR", error.message, null) }
+            }
+        }
+    }
+
+    private fun setMemoryMode(call: MethodCall, result: MethodChannel.Result) {
+        val mode = call.arguments as? String ?: "balanced"
+        scope.launch {
+            runCatching { Core.load() }
+            val outcome = ServiceController.setMemoryMode(mode)
             scope.launch(Dispatchers.Main) {
                 outcome
                     .onSuccess { result.success(true) }
