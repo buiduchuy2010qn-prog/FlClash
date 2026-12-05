@@ -1,6 +1,8 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/smart_hub/speedtest_sheet.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -153,4 +155,63 @@ void main() {
     expect(status.automationConfig.batteryGuardPercent, 20);
     expect(status.automationConfig.idleAutoStopMinutes, 15);
   });
+
+  test(
+    'selectSpeedtestCandidates picks lowest-latency alive nodes and puts active node first when unmeasured',
+    () {
+      const testUrl = 'https://www.gstatic.com/generate_204';
+      final nodes = [
+        for (var i = 0; i < 8; i++) Proxy(name: 'Node-$i', type: 'ss'),
+      ];
+      final group = Group(
+        type: GroupType.Selector,
+        name: 'Proxy',
+        all: nodes,
+        testUrl: testUrl,
+      );
+
+      final unmeasured = selectSpeedtestCandidates(
+        group: group,
+        groups: [group],
+        selectedMap: const {'Proxy': 'Node-6'},
+        delayMap: const {},
+        testUrl: testUrl,
+        currentProxyName: 'Node-6',
+        limit: 5,
+      );
+      expect(unmeasured.map((p) => p.name).toList(), [
+        'Node-6',
+        'Node-0',
+        'Node-1',
+        'Node-2',
+        'Node-3',
+      ]);
+
+      final measured = selectSpeedtestCandidates(
+        group: group,
+        groups: [group],
+        selectedMap: const {'Proxy': 'Node-0'},
+        delayMap: const {
+          testUrl: {
+            'Node-0': -1,
+            'Node-1': 380,
+            'Node-2': 95,
+            'Node-4': 160,
+            'Node-5': 45,
+            'Node-7': 210,
+          },
+        },
+        testUrl: testUrl,
+        currentProxyName: 'Node-0',
+        limit: 5,
+      );
+      expect(measured.map((p) => p.name).toList(), [
+        'Node-5',
+        'Node-2',
+        'Node-4',
+        'Node-7',
+        'Node-1',
+      ]);
+    },
+  );
 }

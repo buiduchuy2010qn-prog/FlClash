@@ -21,6 +21,7 @@ List<Proxy> selectSpeedtestCandidates({
   required Map<String, String> selectedMap,
   required Map<String, Map<String, int?>> delayMap,
   required String testUrl,
+  String? currentProxyName,
   int limit = 5,
 }) {
   const builtinNames = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
@@ -32,23 +33,34 @@ List<Proxy> selectSpeedtestCandidates({
           !ProxiesAction.isInfoBannerProxyName(proxy.name))
         proxy,
   ];
-  final scored = rawLeaves.map((proxy) {
-    final delay = computeProxyDelayState(
-      proxyName: proxy.name,
-      testUrl: testUrl,
-      groups: groups,
-      selectedMap: selectedMap,
-      delayMap: delayMap,
-    ).delay;
-    return (proxy: proxy, delay: delay);
-  }).toList();
+  final scored = [
+    for (final (idx, proxy) in rawLeaves.indexed)
+      (
+        idx: idx,
+        proxy: proxy,
+        delay: computeProxyDelayState(
+          proxyName: proxy.name,
+          testUrl: testUrl,
+          groups: groups,
+          selectedMap: selectedMap,
+          delayMap: delayMap,
+        ).delay,
+      ),
+  ];
 
   scored.sort((a, b) {
     final aAlive = a.delay > 0;
     final bAlive = b.delay > 0;
     if (aAlive != bAlive) return aAlive ? -1 : 1;
-    if (aAlive && bAlive) return a.delay.compareTo(b.delay);
-    return 0;
+    if (aAlive && bAlive) {
+      final cmp = a.delay.compareTo(b.delay);
+      if (cmp != 0) return cmp;
+    } else if (currentProxyName != null && currentProxyName.isNotEmpty) {
+      final aCur = a.proxy.name == currentProxyName;
+      final bCur = b.proxy.name == currentProxyName;
+      if (aCur != bCur) return aCur ? -1 : 1;
+    }
+    return a.idx.compareTo(b.idx);
   });
   return [for (final entry in scored.take(limit)) entry.proxy];
 }
@@ -109,46 +121,96 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     final selectedMap = ref.read(selectedMapProvider);
     final delayMap = ref.read(delayDataSourceProvider);
     final testUrl = ref.read(realTestUrlProvider(group.testUrl));
-    final candidates = selectSpeedtestCandidates(
+    final currentSelected = group.getCurrentSelectedName(
+      selectedMap[group.name] ?? '',
+    );
+    final preCandidates = selectSpeedtestCandidates(
       group: group,
       groups: groups,
       selectedMap: selectedMap,
       delayMap: delayMap,
       testUrl: testUrl,
+      currentProxyName: currentSelected,
+      limit: 12,
     );
-    if (candidates.isEmpty) {
+    if (preCandidates.isEmpty) {
       dialogs.showBanner(l.speedtestNoNodes, level: BannerLevel.warning);
       return;
     }
+    final hasCachedAlive = preCandidates.any(
+      (proxy) =>
+          computeProxyDelayState(
+            proxyName: proxy.name,
+            testUrl: testUrl,
+            groups: groups,
+            selectedMap: selectedMap,
+            delayMap: delayMap,
+          ).delay >
+          0,
+    );
     setState(() {
       _running = true;
       _testedCount = 0;
-      _totalCount = candidates.length;
+      _totalCount = preCandidates.length > 5 ? 5 : preCandidates.length;
       _targetGroupName = group.name;
       _results = const [];
     });
 
-    final core = ref.read(coreHandlerProvider);
-    final collected = <ProxySpeedtestResult>[];
-    for (final proxy in candidates) {
-      if (!mounted) return;
-      try {
-        final item = await core.speedtestProxy(proxyName: proxy.name);
-        collected.add(item);
-      } catch (e) {
-        collected.add(
-          ProxySpeedtestResult(name: proxy.name, error: e.toString()),
+    try {
+      var candidates = preCandidates.take(5).toList();
+      if (!hasCachedAlive) {
+        try {
+          await ref
+              .read(proxiesActionProvider.notifier)
+              .delayTest(preCandidates, group.testUrl);
+        } catch (_) {}
+        if (!mounted) return;
+        final latestGroups = ref.read(groupsProvider);
+        final latestGroup = latestGroups.getGroup(group.name) ?? group;
+        final latestSelectedMap = ref.read(selectedMapProvider);
+        final latestDelays = ref.read(delayDataSourceProvider);
+        final latestTestUrl = ref.read(
+          realTestUrlProvider(latestGroup.testUrl),
+        );
+        final latestSelected = latestGroup.getCurrentSelectedName(
+          latestSelectedMap[latestGroup.name] ?? '',
+        );
+        candidates = selectSpeedtestCandidates(
+          group: latestGroup,
+          groups: latestGroups,
+          selectedMap: latestSelectedMap,
+          delayMap: latestDelays,
+          testUrl: latestTestUrl,
+          currentProxyName: latestSelected,
+          limit: 5,
         );
       }
-      if (!mounted) return;
-      collected.sort(ProxySpeedtestResult.compareByQuality);
-      setState(() {
-        _testedCount++;
-        _results = List<ProxySpeedtestResult>.unmodifiable(collected);
-      });
+      if (candidates.length != _totalCount) {
+        setState(() => _totalCount = candidates.length);
+      }
+
+      final core = ref.read(coreHandlerProvider);
+      final collected = <ProxySpeedtestResult>[];
+      for (final proxy in candidates) {
+        if (!mounted) return;
+        try {
+          final item = await core.speedtestProxy(proxyName: proxy.name);
+          collected.add(item);
+        } catch (e) {
+          collected.add(
+            ProxySpeedtestResult(name: proxy.name, error: e.toString()),
+          );
+        }
+        if (!mounted) return;
+        collected.sort(ProxySpeedtestResult.compareByQuality);
+        setState(() {
+          _testedCount++;
+          _results = List<ProxySpeedtestResult>.unmodifiable(collected);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _running = false);
     }
-    if (!mounted) return;
-    setState(() => _running = false);
   }
 
   Future<void> _switchTo(ProxySpeedtestResult result) async {

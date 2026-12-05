@@ -24,7 +24,6 @@ const (
 	smartFailoverSlowDelayMs           = 1200
 	smartFailoverFastEnoughMs          = 650
 	smartFailoverDegradedImproveMs     = 300
-	smartFailoverHysteresisMs          = 100
 	smartFailoverSwitchCooldown        = 20 * time.Second
 	smartFailoverQuarantineTTL         = 3 * time.Minute
 	smartFailoverQuarantinePenaltyMs   = 1500
@@ -41,6 +40,8 @@ const (
 	stalledThrottledAge       = 12 * time.Second
 	stalledThrottledMinUpload = 1024
 	stalledMaxTotalDownload   = 2048
+	stalledUploadMaxBytes     = 64 * 1024
+	stalledHealthyDownBytes   = 8 * 1024
 )
 
 var (
@@ -257,9 +258,10 @@ func isPushNotificationMetadata(meta *constant.Metadata) bool {
 }
 
 type leafStreamStats struct {
-	zeroDownConns  int
-	throttledConns int
-	totalDown      int64
+	zeroDownConns    int
+	throttledConns   int
+	healthyDownConns int
+	totalDown        int64
 }
 
 func detectStalledProxyInStats(activeLeaf string, now time.Time) (string, bool) {
@@ -287,18 +289,23 @@ func detectStalledProxyInStats(activeLeaf string, now time.Time) (string, bool) 
 		age := now.Sub(info.Start)
 		up := info.UploadTotal.Load()
 		down := info.DownloadTotal.Load()
-		if age >= stalledZeroDownAge && up >= stalledZeroDownMinUpload && down == 0 {
-			entry.zeroDownConns++
+		if down >= stalledHealthyDownBytes {
+			entry.healthyDownConns++
 		}
-		if age >= stalledThrottledAge && up >= stalledThrottledMinUpload {
-			entry.throttledConns++
-			entry.totalDown += down
+		if up < stalledUploadMaxBytes {
+			if age >= stalledZeroDownAge && up >= stalledZeroDownMinUpload && down == 0 {
+				entry.zeroDownConns++
+			}
+			if age >= stalledThrottledAge && up >= stalledThrottledMinUpload {
+				entry.throttledConns++
+				entry.totalDown += down
+			}
 		}
 		return true
 	})
 
 	isStalled := func(entry *leafStreamStats) bool {
-		if entry == nil {
+		if entry == nil || entry.healthyDownConns > 0 {
 			return false
 		}
 		return entry.zeroDownConns >= 2 || (entry.throttledConns >= 3 && entry.totalDown < stalledMaxTotalDownload)

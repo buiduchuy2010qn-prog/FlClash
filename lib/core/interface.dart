@@ -206,8 +206,8 @@ abstract class CoreHandlerInterface {
   Future<ProxySpeedtestResult> speedtestProxy({
     required String proxyName,
     String? url,
-    int maxBytes = 1024 * 1024,
-    int timeoutMs = 10000,
+    int maxBytes = 2 * 1024 * 1024,
+    int timeoutMs = 12000,
   }) {
     return _query(
       CoreMethod.proxySpeedtest,

@@ -378,3 +378,27 @@ func TestSelectFailoverCandidatePrefersSameCarrierPlanOverStandard(t *testing.T)
 		t.Fatalf("expected same-plan TikTok node to be probed first alone, probed=%v", probed)
 	}
 }
+
+func TestDetectStalledActiveProxyIgnoresBulkUploads(t *testing.T) {
+	now := time.Now()
+	addSyntheticStreamTracker(t, "node-upload", 443, now.Add(-15*time.Second), 256*1024, 0)
+	addSyntheticStreamTracker(t, "node-upload", 443, now.Add(-14*time.Second), 256*1024, 0)
+	addSyntheticStreamTracker(t, "node-upload", 443, now.Add(-13*time.Second), 128*1024, 500)
+	addSyntheticStreamTracker(t, "node-upload", 443, now.Add(-13*time.Second), 128*1024, 500)
+	addSyntheticStreamTracker(t, "node-upload", 443, now.Add(-13*time.Second), 128*1024, 500)
+
+	if leaf, stalled := detectStalledActiveProxy(now); stalled {
+		t.Fatalf("detectStalledActiveProxy flagged bulk upload streams (%q, true)", leaf)
+	}
+}
+
+func TestDetectStalledActiveProxyIgnoresWhenHealthyDownloadActive(t *testing.T) {
+	now := time.Now()
+	addSyntheticStreamTracker(t, "node-mixed", 443, now.Add(-10*time.Second), 512, 0)
+	addSyntheticStreamTracker(t, "node-mixed", 443, now.Add(-9*time.Second), 1024, 0)
+	addSyntheticStreamTracker(t, "node-mixed", 443, now.Add(-12*time.Second), 1024, 16*1024)
+
+	if leaf, stalled := detectStalledActiveProxy(now); stalled {
+		t.Fatalf("detectStalledActiveProxy flagged node with healthy download stream (%q, true)", leaf)
+	}
+}

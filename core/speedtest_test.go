@@ -81,3 +81,15 @@ func TestHandleSpeedtestProxyUsesNamedProxyAndCapsDownload(t *testing.T) {
 		t.Errorf("Quarantined = true, want false")
 	}
 }
+
+func TestDefaultSpeedtestSizeAndURL(t *testing.T) {
+	if got := clampSpeedtestMaxBytes(0); got != 2*1024*1024 {
+		t.Fatalf("clampSpeedtestMaxBytes(0) = %d, want %d", got, 2*1024*1024)
+	}
+	if got := clampSpeedtestMaxBytes(10 * 1024 * 1024); got != 4*1024*1024 {
+		t.Fatalf("clampSpeedtestMaxBytes(10MB) = %d, want %d", got, 4*1024*1024)
+	}
+	if got := defaultSpeedtestURLForBytes(2 * 1024 * 1024); got != "https://speed.cloudflare.com/__down?bytes=2097152" {
+		t.Fatalf("defaultSpeedtestURLForBytes(2MB) = %q, want 2097152 bytes URL", got)
+	}
+}

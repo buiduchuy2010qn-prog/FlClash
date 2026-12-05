@@ -1,4 +1,3 @@
-- Sửa triệt để lỗi tắt VPN nhưng biểu tượng chìa khóa VPN vẫn kẹt trên thanh trạng thái và làm mất kết nối mạng toàn máy: ngăn tiến trình con kế thừa bộ mô tả TUN (`FD_CLOEXEC`), đóng TUN trước khi gỡ thông báo và bổ sung cơ chế dọn dẹp dự phòng khi mất kết nối tới dịch vụ nền
-- Sửa lỗi VPN tự bật lại vĩnh viễn sau khi tắt hoặc khởi động lại dịch vụ nền (`START_NOT_STICKY` và bỏ kích hoạt nhầm với intent rỗng)
-- Khôi phục `setUnderlyingNetworks(null)` khi tạm mất mạng trong lúc chuyển sóng Wi-Fi/4G để tránh kẹt mất internet qua đường hầm VPN
-- Tránh khóa lẫn nhau khi đóng bộ xử lý TUN trong lúc hệ thống đang tra cứu UID ứng dụng
+- Nâng cấp Speedtest chọn nút thông minh hơn: ưu tiên nút đang dùng và tự đo ping lọc nút sống khi chưa có sẵn kết quả đo, đồng thời nâng mẫu đo mặc định lên 2MB (tối đa 4MB, timeout 12s) để phản ánh đúng băng thông 4G/5G hơn
+- Giảm cảnh báo treo nhầm khi tải lên nặng ở SmartFailover: bỏ qua luồng upload dung lượng lớn (TikTok, video, livestream) hoặc khi vẫn có kết nối tải xuống bình thường, và dọn hằng số thừa trong lõi
+- Tăng tốc quét ping thủ công trên Android lên 6 luồng song song (gấp đôi trước đó) trong khi vẫn giữ chế độ tự chuyển nút nền tuần tự 1 nút để bảo vệ gói giới hạn số thiết bị

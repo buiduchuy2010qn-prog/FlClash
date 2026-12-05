@@ -12,14 +12,17 @@ import (
 )
 
 const (
-	defaultSpeedtestURL         = "https://speed.cloudflare.com/__down?bytes=1048576"
-	fallbackSpeedtestURL        = "https://cachefly.cachefly.net/1mb.test"
-	defaultSpeedtestMaxBytes    = 1024 * 1024
+	fallbackSpeedtestURL        = "https://cachefly.cachefly.net/10mb.test"
+	defaultSpeedtestMaxBytes    = 2 * 1024 * 1024
 	minSpeedtestMaxBytes        = 64 * 1024
 	maxSpeedtestMaxBytes        = 4 * 1024 * 1024
-	defaultSpeedtestTimeout     = 10 * time.Second
+	defaultSpeedtestTimeout     = 12 * time.Second
 	minMeaningfulSpeedtestBytes = 4096
 )
+
+func defaultSpeedtestURLForBytes(maxBytes int64) string {
+	return fmt.Sprintf("https://speed.cloudflare.com/__down?bytes=%d", maxBytes)
+}
 
 func clampSpeedtestMaxBytes(requested int64) int64 {
 	if requested <= 0 {
@@ -106,7 +109,7 @@ func handleSpeedtestProxy(params SpeedtestParams) SpeedtestResult {
 	timeout := timeoutFromMillis(params.Timeout, defaultSpeedtestTimeout)
 	targetURL := params.Url
 	if targetURL == "" {
-		targetURL = defaultSpeedtestURL
+		targetURL = defaultSpeedtestURLForBytes(maxBytes)
 	}
 
 	dialer := &probeDialer{proxy: proxy}
