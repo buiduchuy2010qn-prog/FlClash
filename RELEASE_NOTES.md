@@ -1,4 +1,4 @@
-- Thêm Giới hạn RAM lõi mạng (96 MB / 160 MB / Tối đa) cùng bộ bảo vệ bộ nhớ luôn bật để hạn chế Android tự tắt VPN khi chạy nền hoặc phát Wi-Fi
-- Tăng tốc tự đổi node (Auto-Failover) và tự sửa mạng thêm 4 lần bằng cơ chế dò song song theo nhóm, vẫn giữ tuần tự 1 node khi bảo vệ thiết bị đơn
-- Mở tùy chọn Số luồng quét ping trên Android (4 / 6 / 10 / 16 node) và chọn nhanh MTU (1400 4G/5G VN / 1500 / 9000) trong Cài đặt
-- Thêm nút Đổi IP 4G/5G nhanh qua Shizuku hoặc Root trong Smart Hub giúp làm mới IP nhà mạng và dọn kết nối treo mà không cần chiếm quyền Trợ lý mặc định
+- Chuẩn hóa toàn bộ hộp thoại Smart Hub, Phát Wi-Fi, Lưu lượng ngày, Kiểm tra rò rỉ và Cổng tài khoản sang thanh cuộn Sliver thích ứng mượt hơn và chừa lề an toàn chuẩn trên mọi màn hình
+- Nâng chiều cao vùng chạm nút lọc, nút chuyển thứ tự thẻ Dashboard, nút quét ping proxy và toàn bộ nút điều khiển trên Widget màn hình chính lên tối thiểu 44dp giúp thao tác một tay chính xác hơn
+- Cải thiện tương phản màu WCAG AA cho Widget Android (cả nền sáng lẫn nền tối), bổ sung biểu đồ lưu lượng ngày chạm từng cột để xem chi tiết, hộp thoại xác nhận trước khi đổi IP 4G/5G và gợi ý tự điền mật khẩu
+- Tối ưu khả năng tiếp cận (TalkBack/Focus) cho lưới chọn biểu tượng, chống tràn chữ cỡ lớn ở thẻ RAM và sửa trùng nhãn MTU trong Cài đặt

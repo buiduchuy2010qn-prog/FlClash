@@ -509,316 +509,231 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
           ),
       ],
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            if (system.isWindows) ...[
-              generateSection(
-                title: l.winHotspotSectionTitle,
-                items: [
-                  ListItem.toggle(
-                    leading: _winToggling
-                        ? const ActivityIndicator(size: 18)
-                        : GlyphIcon(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  if (system.isWindows) ...[
+                    generateSection(
+                      title: l.winHotspotSectionTitle,
+                      items: [
+                        ListItem.toggle(
+                          leading: _winToggling
+                              ? const ActivityIndicator(size: 18)
+                              : GlyphIcon(
+                                  _winHotspot.active
+                                      ? AppGlyphs.wifi
+                                      : AppGlyphs.wifiOff,
+                                  color: _winHotspot.active
+                                      ? colors.success
+                                      : null,
+                                ),
+                          title: Text(l.winHotspotToggleTitle),
+                          subtitle: Text(
                             _winHotspot.active
-                                ? AppGlyphs.wifi
-                                : AppGlyphs.wifiOff,
-                            color: _winHotspot.active ? colors.success : null,
+                                ? l.winHotspotActiveDesc(
+                                    _winHotspot.ssid.isNotEmpty
+                                        ? _winHotspot.ssid
+                                        : 'Hotspot',
+                                    _winHotspot.clientCount,
+                                    _winHotspot.maxClients,
+                                  )
+                                : l.winHotspotToggleDesc,
                           ),
-                    title: Text(l.winHotspotToggleTitle),
-                    subtitle: Text(
-                      _winHotspot.active
-                          ? l.winHotspotActiveDesc(
-                              _winHotspot.ssid.isNotEmpty
-                                  ? _winHotspot.ssid
-                                  : 'Hotspot',
-                              _winHotspot.clientCount,
-                              _winHotspot.maxClients,
-                            )
-                          : l.winHotspotToggleDesc,
-                    ),
-                    value: _winHotspot.active,
-                    onChanged: _winToggling
-                        ? null
-                        : (value) => unawaited(_toggleWindowsHotspot(value)),
-                  ),
-                  if (_winHotspot.ssid.isNotEmpty)
-                    DetailRow(
-                      title: l.winHotspotSsidLabel,
-                      value: Text(
-                        _winHotspot.ssid,
-                        style: AppTextStyle.subheadline.of(
-                          context,
-                          emphasized: true,
+                          value: _winHotspot.active,
+                          onChanged: _winToggling
+                              ? null
+                              : (value) =>
+                                    unawaited(_toggleWindowsHotspot(value)),
                         ),
-                      ),
-                    ),
-                  DetailRow(
-                    title: l.tetherConnectedClientsTitle(
-                      _winHotspot.clientCount,
-                    ),
-                    value: Text(
-                      '${_winHotspot.clientCount}/${_winHotspot.maxClients}',
-                      style: AppTextStyle.subheadline
-                          .of(context, emphasized: true)
-                          .copyWith(
-                            color: _winHotspot.active
-                                ? colors.success
-                                : colors.onSurfaceVariant,
-                          ),
-                    ),
-                  ),
-                  if (_winHotspot.error.isNotEmpty)
-                    DetailRow(
-                      title: l.error,
-                      value: Text(
-                        _winHotspot.error,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.caption1
-                            .of(context)
-                            .copyWith(color: colors.error),
-                      ),
-                    ),
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.settings),
-                    title: Text(l.winHotspotOpenSettings),
-                    trailing: const GlyphIcon(AppGlyphs.openExternal),
-                    onTap: () => unawaited(WindowsHotspotHelper.openSettings()),
-                  ),
-                ],
-              ),
-              if (_winHotspot.active && _winHotspot.clients.isNotEmpty) ...[
-                const SizedBox(height: infoSectionSpacing),
-                generateSection(
-                  title: l.tetherConnectedClientsTitle(
-                    _winHotspot.clients.length,
-                  ),
-                  items: [
-                    for (final client in _winHotspot.clients)
-                      ListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.devices,
-                          color: colors.success,
-                        ),
-                        title: Text(client.displayTitle),
-                        subtitle: Text(
-                          client.mac.isNotEmpty
-                              ? '${client.ip} · ${client.mac.toUpperCase()}'
-                              : client.ip,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: infoSectionSpacing),
-            ],
-            if (system.isAndroid) ...[
-              generateSection(
-                title: l.tetherHotspotSection,
-                items: [
-                  ListItem.toggle(
-                    leading: _toggling
-                        ? const ActivityIndicator(size: 18)
-                        : GlyphIcon(
-                            effectiveHotspotActive
-                                ? AppGlyphs.wifi
-                                : AppGlyphs.wifiOff,
-                            color: effectiveHotspotActive
-                                ? colors.success
-                                : null,
-                          ),
-                    title: Text(l.tetherHotspotToggle),
-                    subtitle: (_toggling && _pendingActive != null)
-                        ? Text(
-                            _pendingActive!
-                                ? l.tetherHotspotStarting
-                                : l.tetherHotspotStopping,
-                          )
-                        : !_status.active
-                        ? Text(l.tetherHotspotToggleDesc)
-                        : _status.sessionStartedAtMs <= 0
-                        ? Text('${l.shizukuStateActive} · $backendLabel')
-                        : ValueListenableBuilder<int>(
-                            valueListenable: _liveExtraSecondsNotifier,
-                            builder: (_, extraSeconds, _) => Text(
-                              '${l.shizukuStateActive} · ${formatHotspotSessionClock(baseSessionSeconds + extraSeconds)} · $backendLabel',
+                        if (_winHotspot.ssid.isNotEmpty)
+                          DetailRow(
+                            title: l.winHotspotSsidLabel,
+                            value: Text(
+                              _winHotspot.ssid,
+                              style: AppTextStyle.subheadline.of(
+                                context,
+                                emphasized: true,
+                              ),
                             ),
                           ),
-                    value: effectiveHotspotActive,
-                    onChanged: _toggling
-                        ? null
-                        : (value) => unawaited(_toggleHotspot(value)),
-                  ),
-                  if (_status.active && !_toggling)
-                    DetailRow.stacked(
-                      title: l.tetherUpstreamRouteLabel,
-                      value: switch (_status.upstreamStatus) {
-                        'vpn_locked' => l.tetherUpstreamVpnLocked(
-                          _status.upstreamIface.isNotEmpty
-                              ? _status.upstreamIface
-                              : 'VPN',
+                        DetailRow(
+                          title: l.tetherConnectedClientsTitle(
+                            _winHotspot.clientCount,
+                          ),
+                          value: Text(
+                            '${_winHotspot.clientCount}/${_winHotspot.maxClients}',
+                            style: AppTextStyle.subheadline
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  color: _winHotspot.active
+                                      ? colors.success
+                                      : colors.onSurfaceVariant,
+                                ),
+                          ),
                         ),
-                        'healing' || 'leaked' => l.tetherUpstreamHealing,
-                        _ => l.tetherUpstreamVerifying,
-                      },
-                    ),
-                  if (!_toggling &&
-                      !_status.active &&
-                      _status.wifiHotspotActive)
-                    ListItem(
-                      leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-                      title: Text(l.tetherSystemHotspotOnWarnTitle),
-                      subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(_toggleHotspot(true)),
-                    ),
-                  ListItem.toggle(
-                    title: Text(l.tetherAutoShareOnVpn),
-                    subtitle: Text(l.tetherAutoShareOnVpnDesc),
-                    value: autoShare,
-                    onChanged: (value) {
-                      ref.read(autoShareOnVpnProvider.notifier).value = value;
-                    },
-                  ),
-                  ListItem.toggle(
-                    title: Text(l.tetherIncludeUsb),
-                    subtitle: Text(l.tetherIncludeUsbDesc),
-                    value: includeUsb,
-                    onChanged: (value) {
-                      ref.read(tetherIncludeUsbProvider.notifier).value = value;
-                    },
-                  ),
-                  ListItem.toggle(
-                    title: Text(l.tetherStrictKillSwitch),
-                    subtitle: Text(l.tetherStrictKillSwitchDesc),
-                    value: _status.strictKillSwitch,
-                    onChanged: (value) => unawaited(() async {
-                      final next = await app?.setTetherStrictKillSwitch(
-                        enabled: value,
-                      );
-                      if (mounted && next != null) {
-                        setState(() => _applyAndroidStatus(next));
-                      }
-                    }()),
-                  ),
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.qrCode),
-                    title: Text(l.hotspotQrTitle),
-                    subtitle: Text(l.hotspotQrDesc),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: () => unawaited(showHotspotQrSheet(context)),
-                  ),
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.customize),
-                    title: Text(l.hotspotAutoTitle),
-                    subtitle: Text(l.hotspotAutoDesc),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: () => unawaited(
-                      showHotspotAutomationSheet(
-                        context,
-                        initialConfig: _status.automationConfig,
-                        onStatusUpdated: (next) {
-                          if (mounted) {
-                            setState(() => _applyAndroidStatus(next));
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                  ListItem(
-                    leading: GlyphIcon(
-                      _bankPrivacy?.isBankReady == true
-                          ? AppGlyphs.verified
-                          : (_bankPrivacy?.hotspotSafeHidden == true
-                                ? AppGlyphs.wifi
-                                : AppGlyphs.lock),
-                      color: _bankPrivacy == null
-                          ? null
-                          : (_bankPrivacy!.isBankReady
-                                ? colors.success
-                                : (_bankPrivacy!.hotspotSafeHidden
-                                      ? colors.primary
-                                      : null)),
-                    ),
-                    title: Text(l.bankPrivacyHotspotShortcutTitle),
-                    subtitle: Text(
-                      _bankPrivacy == null
-                          ? l.bankPrivacySubtitle
-                          : (_bankPrivacy!.isBankSafe
-                                ? l.bankPrivacyHotspotShortcutDescSafe
-                                : (_bankPrivacy!.debugOnlyHidden
-                                      ? l.bankPrivacyHeroDebugOnlyTitle
-                                      : (_bankPrivacy!.hotspotSafeHidden
-                                            ? l.bankPrivacyHeroHotspotSafeTitle
-                                            : l.bankPrivacyHotspotShortcutDescExposed(
-                                                _bankPrivacy!
-                                                            .debugExposedCount >
-                                                        0
-                                                    ? _bankPrivacy!
-                                                          .debugExposedCount
-                                                    : _bankPrivacy!
-                                                          .exposedCount,
-                                              )))),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: () => unawaited(() async {
-                      await showBankPrivacySheet(context);
-                      if (mounted) unawaited(_refreshStatus());
-                    }()),
-                  ),
-                ],
-              ),
-              if (_status.active) ...[
-                const SizedBox(height: infoSectionSpacing),
-                generateSection(
-                  title: l.tetherConnectedClientsTitle(
-                    _status.connectedClientCount,
-                  ),
-                  items: [
-                    if (_status.connectedClients.isEmpty)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.devices),
-                        title: Text(l.tetherConnectedClientsEmpty),
-                      )
-                    else
-                      for (final client in _status.connectedClients)
-                        ListItem(
-                          leading: GlyphIcon(
-                            client.blocked
-                                ? AppGlyphs.block
-                                : AppGlyphs.devices,
-                            color: client.blocked
-                                ? colors.error
-                                : colors.success,
-                          ),
-                          title: Text(
-                            client.displayTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: ValueListenableBuilder<int>(
-                            valueListenable: _liveExtraSecondsNotifier,
-                            builder: (_, extraSeconds, _) => Text(
-                              '${buildHotspotClientSummaryLine(client, l, live: true, extraSeconds: _liveClientExtraSeconds(client, extraSeconds))}'
-                              '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
-                              maxLines: 2,
+                        if (_winHotspot.error.isNotEmpty)
+                          DetailRow(
+                            title: l.error,
+                            value: Text(
+                              _winHotspot.error,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: colors.error),
                             ),
                           ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.settings),
+                          title: Text(l.winHotspotOpenSettings),
+                          trailing: const GlyphIcon(AppGlyphs.openExternal),
+                          onTap: () =>
+                              unawaited(WindowsHotspotHelper.openSettings()),
+                        ),
+                      ],
+                    ),
+                    if (_winHotspot.active &&
+                        _winHotspot.clients.isNotEmpty) ...[
+                      const SizedBox(height: infoSectionSpacing),
+                      generateSection(
+                        title: l.tetherConnectedClientsTitle(
+                          _winHotspot.clients.length,
+                        ),
+                        items: [
+                          for (final client in _winHotspot.clients)
+                            ListItem(
+                              leading: GlyphIcon(
+                                AppGlyphs.devices,
+                                color: colors.success,
+                              ),
+                              title: Text(client.displayTitle),
+                              subtitle: Text(
+                                client.mac.isNotEmpty
+                                    ? '${client.ip} · ${client.mac.toUpperCase()}'
+                                    : client.ip,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: infoSectionSpacing),
+                  ],
+                  if (system.isAndroid) ...[
+                    generateSection(
+                      title: l.tetherHotspotSection,
+                      items: [
+                        ListItem.toggle(
+                          leading: _toggling
+                              ? const ActivityIndicator(size: 18)
+                              : GlyphIcon(
+                                  effectiveHotspotActive
+                                      ? AppGlyphs.wifi
+                                      : AppGlyphs.wifiOff,
+                                  color: effectiveHotspotActive
+                                      ? colors.success
+                                      : null,
+                                ),
+                          title: Text(l.tetherHotspotToggle),
+                          subtitle: (_toggling && _pendingActive != null)
+                              ? Text(
+                                  _pendingActive!
+                                      ? l.tetherHotspotStarting
+                                      : l.tetherHotspotStopping,
+                                )
+                              : !_status.active
+                              ? Text(l.tetherHotspotToggleDesc)
+                              : _status.sessionStartedAtMs <= 0
+                              ? Text('${l.shizukuStateActive} · $backendLabel')
+                              : ValueListenableBuilder<int>(
+                                  valueListenable: _liveExtraSecondsNotifier,
+                                  builder: (_, extraSeconds, _) => Text(
+                                    '${l.shizukuStateActive} · ${formatHotspotSessionClock(baseSessionSeconds + extraSeconds)} · $backendLabel',
+                                  ),
+                                ),
+                          value: effectiveHotspotActive,
+                          onChanged: _toggling
+                              ? null
+                              : (value) => unawaited(_toggleHotspot(value)),
+                        ),
+                        if (_status.active && !_toggling)
+                          DetailRow.stacked(
+                            title: l.tetherUpstreamRouteLabel,
+                            value: switch (_status.upstreamStatus) {
+                              'vpn_locked' => l.tetherUpstreamVpnLocked(
+                                _status.upstreamIface.isNotEmpty
+                                    ? _status.upstreamIface
+                                    : 'VPN',
+                              ),
+                              'healing' || 'leaked' => l.tetherUpstreamHealing,
+                              _ => l.tetherUpstreamVerifying,
+                            },
+                          ),
+                        if (!_toggling &&
+                            !_status.active &&
+                            _status.wifiHotspotActive)
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.info,
+                              color: colors.primary,
+                            ),
+                            title: Text(l.tetherSystemHotspotOnWarnTitle),
+                            subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () => unawaited(_toggleHotspot(true)),
+                          ),
+                        ListItem.toggle(
+                          title: Text(l.tetherAutoShareOnVpn),
+                          subtitle: Text(l.tetherAutoShareOnVpnDesc),
+                          value: autoShare,
+                          onChanged: (value) {
+                            ref.read(autoShareOnVpnProvider.notifier).value =
+                                value;
+                          },
+                        ),
+                        ListItem.toggle(
+                          title: Text(l.tetherIncludeUsb),
+                          subtitle: Text(l.tetherIncludeUsbDesc),
+                          value: includeUsb,
+                          onChanged: (value) {
+                            ref.read(tetherIncludeUsbProvider.notifier).value =
+                                value;
+                          },
+                        ),
+                        ListItem.toggle(
+                          title: Text(l.tetherStrictKillSwitch),
+                          subtitle: Text(l.tetherStrictKillSwitchDesc),
+                          value: _status.strictKillSwitch,
+                          onChanged: (value) => unawaited(() async {
+                            final next = await app?.setTetherStrictKillSwitch(
+                              enabled: value,
+                            );
+                            if (mounted && next != null) {
+                              setState(() => _applyAndroidStatus(next));
+                            }
+                          }()),
+                        ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.qrCode),
+                          title: Text(l.hotspotQrTitle),
+                          subtitle: Text(l.hotspotQrDesc),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: () => unawaited(showHotspotQrSheet(context)),
+                        ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.customize),
+                          title: Text(l.hotspotAutoTitle),
+                          subtitle: Text(l.hotspotAutoDesc),
                           trailing: const GlyphIcon(AppGlyphs.chevronForward),
                           onTap: () => unawaited(
-                            showHotspotClientLimitSheet(
+                            showHotspotAutomationSheet(
                               context,
-                              client: client,
-                              clientBlockingSupported:
-                                  _status.clientBlockingSupported,
+                              initialConfig: _status.automationConfig,
                               onStatusUpdated: (next) {
                                 if (mounted) {
                                   setState(() => _applyAndroidStatus(next));
@@ -827,546 +742,701 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                             ),
                           ),
                         ),
-                  ],
-                ),
-              ],
-              if (_status.blockedClients.isNotEmpty) ...[
-                const SizedBox(height: infoSectionSpacing),
-                generateSection(
-                  title: l.tetherClientBlockedSection(
-                    _status.blockedClients.length,
-                  ),
-                  items: [
-                    for (final client in _status.blockedClients)
-                      ListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.block,
-                          color: colors.error,
-                        ),
-                        title: Text(
-                          client.displayTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${describeBlockReason(client.blockReason, l)} · '
-                          '${client.mac.toUpperCase()}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: () => unawaited(
-                          showHotspotClientLimitSheet(
-                            context,
-                            client: client,
-                            clientBlockingSupported:
-                                _status.clientBlockingSupported,
-                            onStatusUpdated: (next) {
-                              if (mounted) {
-                                setState(() => _applyAndroidStatus(next));
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: infoSectionSpacing),
-              generateSection(
-                title: l.tetherClientHistorySection,
-                items: [
-                  if (_status.dailyClientHistory.isEmpty)
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.clock),
-                      title: Text(l.tetherClientHistoryEmpty),
-                    )
-                  else ...[
-                    for (final day in _status.dailyClientHistory.take(1)) ...[
-                      DetailRow(
-                        title: formatHotspotDayLabel(day.dayKey, l),
-                        value: Text(
-                          '${day.deviceCount} · '
-                          '${formatHotspotBytes(day.totalBytes)}',
-                          style: AppTextStyle.subheadline.of(
-                            context,
-                            emphasized: true,
-                          ),
-                        ),
-                      ),
-                      for (final device in day.devices.take(3))
                         ListItem(
                           leading: GlyphIcon(
-                            device.blocked
-                                ? AppGlyphs.block
-                                : AppGlyphs.devices,
-                            color: device.blocked
-                                ? colors.error
-                                : colors.primary,
+                            _bankPrivacy?.isBankReady == true
+                                ? AppGlyphs.verified
+                                : (_bankPrivacy?.hotspotSafeHidden == true
+                                      ? AppGlyphs.wifi
+                                      : AppGlyphs.lock),
+                            color: _bankPrivacy == null
+                                ? null
+                                : (_bankPrivacy!.isBankReady
+                                      ? colors.success
+                                      : (_bankPrivacy!.hotspotSafeHidden
+                                            ? colors.primary
+                                            : null)),
                           ),
-                          title: Text(
-                            device.displayTitle,
-                            maxLines: 1,
+                          title: Text(l.bankPrivacyHotspotShortcutTitle),
+                          subtitle: Text(
+                            _bankPrivacy == null
+                                ? l.bankPrivacySubtitle
+                                : (_bankPrivacy!.isBankSafe
+                                      ? l.bankPrivacyHotspotShortcutDescSafe
+                                      : (_bankPrivacy!.debugOnlyHidden
+                                            ? l.bankPrivacyHeroDebugOnlyTitle
+                                            : (_bankPrivacy!.hotspotSafeHidden
+                                                  ? l.bankPrivacyHeroHotspotSafeTitle
+                                                  : l.bankPrivacyHotspotShortcutDescExposed(
+                                                      _bankPrivacy!
+                                                                  .debugExposedCount >
+                                                              0
+                                                          ? _bankPrivacy!
+                                                                .debugExposedCount
+                                                          : _bankPrivacy!
+                                                                .exposedCount,
+                                                    )))),
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: _isClientOnlineNow(device)
-                              ? ValueListenableBuilder<int>(
-                                  valueListenable: _liveExtraSecondsNotifier,
-                                  builder: (_, extraSeconds, _) => Text(
-                                    buildHotspotClientSummaryLine(
-                                      device,
-                                      l,
-                                      live: true,
-                                      extraSeconds: _liveClientExtraSeconds(
-                                        device,
-                                        extraSeconds,
-                                      ),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                )
-                              : Text(
-                                  buildHotspotClientSummaryLine(device, l),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: () => unawaited(() async {
+                            await showBankPrivacySheet(context);
+                            if (mounted) unawaited(_refreshStatus());
+                          }()),
+                        ),
+                      ],
+                    ),
+                    if (_status.active) ...[
+                      const SizedBox(height: infoSectionSpacing),
+                      generateSection(
+                        title: l.tetherConnectedClientsTitle(
+                          _status.connectedClientCount,
+                        ),
+                        items: [
+                          if (_status.connectedClients.isEmpty)
+                            ListItem(
+                              leading: const GlyphIcon(AppGlyphs.devices),
+                              title: Text(l.tetherConnectedClientsEmpty),
+                            )
+                          else
+                            for (final client in _status.connectedClients)
+                              ListItem(
+                                leading: GlyphIcon(
+                                  client.blocked
+                                      ? AppGlyphs.block
+                                      : AppGlyphs.devices,
+                                  color: client.blocked
+                                      ? colors.error
+                                      : colors.success,
+                                ),
+                                title: Text(
+                                  client.displayTitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                          onTap: () => unawaited(
-                            showHotspotClientLimitSheet(
-                              context,
-                              client: device,
-                              clientBlockingSupported:
-                                  _status.clientBlockingSupported,
-                              onStatusUpdated: (next) {
-                                if (mounted) {
-                                  setState(() => _applyAndroidStatus(next));
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                    ],
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.clock),
-                      title: Text(
-                        l.tetherClientHistoryViewAll(
-                          _status.dailyClientHistory.length,
-                        ),
-                      ),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(
-                        showHotspotClientHistorySheet(
-                          context,
-                          initialStatus: _status,
-                          onStatusUpdated: (next) {
-                            if (mounted) {
-                              setState(() => _applyAndroidStatus(next));
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: infoSectionSpacing),
-              if (isLegacyAndroid)
-                generateSection(
-                  title: l.tetherLegacyAndroidTitle,
-                  items: [
-                    ListItem(
-                      leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-                      title: Text(l.tetherLegacyAndroidTitle),
-                      subtitle: Text(l.tetherLegacyAndroidDesc),
-                    ),
-                  ],
-                )
-              else
-                generateSection(
-                  title: l.adbPairTitle,
-                  items: [
-                    DetailRow(
-                      title: l.status,
-                      value: Text(
-                        adbStatusLabel,
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(color: adbStatusColor),
-                      ),
-                    ),
-                    if (_status.lastError.isNotEmpty)
-                      DetailRow(
-                        title: l.error,
-                        value: Text(
-                          _status.lastError,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.caption1
-                              .of(context)
-                              .copyWith(color: colors.error),
-                        ),
-                      ),
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.bolt),
-                      title: Text(l.adbPairShowNotification),
-                      subtitle: Text(l.adbPairSubtitle),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(_showPairingNotification()),
-                    ),
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.settings),
-                      title: Text(l.adbPairOpenSettings),
-                      trailing: const GlyphIcon(AppGlyphs.openExternal),
-                      onTap: () =>
-                          unawaited(app?.openWirelessDebuggingSettings()),
-                    ),
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.radar),
-                      title: Text(l.adbDiagTitle),
-                      subtitle: Text(l.adbDiagDesc),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(showAdbDiagnosticSheet(context)),
-                    ),
-                    ListItem.toggle(
-                      title: Text(l.adbTcpModeTitle),
-                      subtitle: Text(l.adbTcpModeDesc),
-                      value: _status.adbTcpMode,
-                      onChanged: (value) => unawaited(() async {
-                        final next = await app?.setAdbTcpMode(enabled: value);
-                        if (mounted && next != null) {
-                          setState(() => _applyAndroidStatus(next));
-                        }
-                      }()),
-                    ),
-                    if (!_status.rootAvailable &&
-                        _status.adbTcpMode &&
-                        !_status.usbDebuggingEnabled)
-                      ListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.info,
-                          color: colors.primary,
-                        ),
-                        title: Text(l.adbUsbDebugOfflineWarnTitle),
-                        subtitle: Text(l.adbUsbDebugOfflineWarnDesc),
-                        trailing: const GlyphIcon(AppGlyphs.openExternal),
-                        onTap: () => unawaited(app?.openDeveloperOptions()),
-                      ),
-                    ListItem.toggle(
-                      title: Text(l.adbPairManualToggle),
-                      value: _showManualPair,
-                      onChanged: (value) =>
-                          setState(() => _showManualPair = value),
-                    ),
-                    if (_showManualPair) ...[
-                      FormRow(
-                        title: l.adbPairCodeLabel,
-                        trailing: FormRowTextField(
-                          controller: _adbCodeController,
-                          hintText: '123456',
-                          keyboardType: TextInputType.number,
-                          autocorrect: false,
-                        ),
-                      ),
-                      FormRow(
-                        title: l.adbPairHostLabel,
-                        trailing: FormRowTextField(
-                          controller: _adbHostController,
-                          hintText: '192.168.1.x',
-                          autocorrect: false,
-                        ),
-                      ),
-                      FormRow(
-                        title: l.adbPairPortLabel,
-                        trailing: FormRowTextField(
-                          controller: _adbPortController,
-                          hintText: '37123',
-                          keyboardType: TextInputType.number,
-                          autocorrect: false,
-                        ),
-                      ),
-                      if (_pairFeedback != null)
-                        GroupedSectionItem(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                          child: Text(
-                            _pairFeedback!,
-                            style: AppTextStyle.caption1.of(context),
-                          ),
-                        ),
-                      GroupedSectionItem(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _pairing
-                                ? null
-                                : () => unawaited(_submitManualPair()),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (_pairing)
-                                  const ActivityIndicator(size: 16)
-                                else
-                                  const GlyphIcon(
-                                    AppGlyphs.checkCircle,
-                                    fill: 1,
-                                  ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    l.adbPairSubmit,
-                                    maxLines: 1,
+                                subtitle: ValueListenableBuilder<int>(
+                                  valueListenable: _liveExtraSecondsNotifier,
+                                  builder: (_, extraSeconds, _) => Text(
+                                    '${buildHotspotClientSummaryLine(client, l, live: true, extraSeconds: _liveClientExtraSeconds(client, extraSeconds))}'
+                                    '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
+                                trailing: const GlyphIcon(
+                                  AppGlyphs.chevronForward,
+                                ),
+                                onTap: () => unawaited(
+                                  showHotspotClientLimitSheet(
+                                    context,
+                                    client: client,
+                                    clientBlockingSupported:
+                                        _status.clientBlockingSupported,
+                                    onStatusUpdated: (next) {
+                                      if (mounted) {
+                                        setState(
+                                          () => _applyAndroidStatus(next),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                        ],
                       ),
                     ],
-                  ],
-                ),
-              if (showBrandGuide ||
-                  !_status.batteryUnrestricted ||
-                  showBgSettings) ...[
-                const SizedBox(height: infoSectionSpacing),
-                generateSection(
-                  title: l.oemCompatSectionTitle,
-                  items: [
-                    if (showBrandGuide)
-                      ListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.info,
-                          color: colors.primary,
+                    if (_status.blockedClients.isNotEmpty) ...[
+                      const SizedBox(height: infoSectionSpacing),
+                      generateSection(
+                        title: l.tetherClientBlockedSection(
+                          _status.blockedClients.length,
                         ),
-                        title: Text(switch (_status.oem) {
-                          'xiaomi' => l.oemXiaomiGuideTitle,
-                          'huawei' => l.oemHuaweiGuideTitle,
-                          'samsung' => l.oemSamsungGuideTitle,
-                          'transsion' => l.oemTranssionGuideTitle,
-                          _ => l.oemOppoVivoGuideTitle,
-                        }),
-                        subtitle: Text(switch (_status.oem) {
-                          'xiaomi' => l.oemXiaomiGuideDesc,
-                          'huawei' => l.oemHuaweiGuideDesc,
-                          'samsung' => l.oemSamsungGuideDesc,
-                          'transsion' => l.oemTranssionGuideDesc,
-                          _ => l.oemOppoVivoGuideDesc,
-                        }),
+                        items: [
+                          for (final client in _status.blockedClients)
+                            ListItem(
+                              leading: GlyphIcon(
+                                AppGlyphs.block,
+                                color: colors.error,
+                              ),
+                              title: Text(
+                                client.displayTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '${describeBlockReason(client.blockReason, l)} · '
+                                '${client.mac.toUpperCase()}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: const GlyphIcon(
+                                AppGlyphs.chevronForward,
+                              ),
+                              onTap: () => unawaited(
+                                showHotspotClientLimitSheet(
+                                  context,
+                                  client: client,
+                                  clientBlockingSupported:
+                                      _status.clientBlockingSupported,
+                                  onStatusUpdated: (next) {
+                                    if (mounted) {
+                                      setState(() => _applyAndroidStatus(next));
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    if (needsOemDevGuide)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.settings),
-                        title: Text(l.oemOpenDeveloperOptions),
-                        trailing: const GlyphIcon(AppGlyphs.openExternal),
-                        onTap: () => unawaited(app?.openDeveloperOptions()),
+                    ],
+                    const SizedBox(height: infoSectionSpacing),
+                    generateSection(
+                      title: l.tetherClientHistorySection,
+                      items: [
+                        if (_status.dailyClientHistory.isEmpty)
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.clock),
+                            title: Text(l.tetherClientHistoryEmpty),
+                          )
+                        else ...[
+                          for (final day in _status.dailyClientHistory.take(
+                            1,
+                          )) ...[
+                            DetailRow(
+                              title: formatHotspotDayLabel(day.dayKey, l),
+                              value: Text(
+                                '${day.deviceCount} · '
+                                '${formatHotspotBytes(day.totalBytes)}',
+                                style: AppTextStyle.subheadline.of(
+                                  context,
+                                  emphasized: true,
+                                ),
+                              ),
+                            ),
+                            for (final device in day.devices.take(3))
+                              ListItem(
+                                leading: GlyphIcon(
+                                  device.blocked
+                                      ? AppGlyphs.block
+                                      : AppGlyphs.devices,
+                                  color: device.blocked
+                                      ? colors.error
+                                      : colors.primary,
+                                ),
+                                title: Text(
+                                  device.displayTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: _isClientOnlineNow(device)
+                                    ? ValueListenableBuilder<int>(
+                                        valueListenable:
+                                            _liveExtraSecondsNotifier,
+                                        builder: (_, extraSeconds, _) => Text(
+                                          buildHotspotClientSummaryLine(
+                                            device,
+                                            l,
+                                            live: true,
+                                            extraSeconds:
+                                                _liveClientExtraSeconds(
+                                                  device,
+                                                  extraSeconds,
+                                                ),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      )
+                                    : Text(
+                                        buildHotspotClientSummaryLine(
+                                          device,
+                                          l,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                trailing: const GlyphIcon(
+                                  AppGlyphs.chevronForward,
+                                ),
+                                onTap: () => unawaited(
+                                  showHotspotClientLimitSheet(
+                                    context,
+                                    client: device,
+                                    clientBlockingSupported:
+                                        _status.clientBlockingSupported,
+                                    onStatusUpdated: (next) {
+                                      if (mounted) {
+                                        setState(
+                                          () => _applyAndroidStatus(next),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.clock),
+                            title: Text(
+                              l.tetherClientHistoryViewAll(
+                                _status.dailyClientHistory.length,
+                              ),
+                            ),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () => unawaited(
+                              showHotspotClientHistorySheet(
+                                context,
+                                initialStatus: _status,
+                                onStatusUpdated: (next) {
+                                  if (mounted) {
+                                    setState(() => _applyAndroidStatus(next));
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: infoSectionSpacing),
+                    if (isLegacyAndroid)
+                      generateSection(
+                        title: l.tetherLegacyAndroidTitle,
+                        items: [
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.info,
+                              color: colors.primary,
+                            ),
+                            title: Text(l.tetherLegacyAndroidTitle),
+                            subtitle: Text(l.tetherLegacyAndroidDesc),
+                          ),
+                        ],
+                      )
+                    else
+                      generateSection(
+                        title: l.adbPairTitle,
+                        items: [
+                          DetailRow(
+                            title: l.status,
+                            value: Text(
+                              adbStatusLabel,
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: true)
+                                  .copyWith(color: adbStatusColor),
+                            ),
+                          ),
+                          if (_status.lastError.isNotEmpty)
+                            DetailRow(
+                              title: l.error,
+                              value: Text(
+                                _status.lastError,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyle.caption1
+                                    .of(context)
+                                    .copyWith(color: colors.error),
+                              ),
+                            ),
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.bolt),
+                            title: Text(l.adbPairShowNotification),
+                            subtitle: Text(l.adbPairSubtitle),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () => unawaited(_showPairingNotification()),
+                          ),
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.settings),
+                            title: Text(l.adbPairOpenSettings),
+                            trailing: const GlyphIcon(AppGlyphs.openExternal),
+                            onTap: () =>
+                                unawaited(app?.openWirelessDebuggingSettings()),
+                          ),
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.radar),
+                            title: Text(l.adbDiagTitle),
+                            subtitle: Text(l.adbDiagDesc),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () =>
+                                unawaited(showAdbDiagnosticSheet(context)),
+                          ),
+                          ListItem.toggle(
+                            title: Text(l.adbTcpModeTitle),
+                            subtitle: Text(l.adbTcpModeDesc),
+                            value: _status.adbTcpMode,
+                            onChanged: (value) => unawaited(() async {
+                              final next = await app?.setAdbTcpMode(
+                                enabled: value,
+                              );
+                              if (mounted && next != null) {
+                                setState(() => _applyAndroidStatus(next));
+                              }
+                            }()),
+                          ),
+                          if (!_status.rootAvailable &&
+                              _status.adbTcpMode &&
+                              !_status.usbDebuggingEnabled)
+                            ListItem(
+                              leading: GlyphIcon(
+                                AppGlyphs.info,
+                                color: colors.primary,
+                              ),
+                              title: Text(l.adbUsbDebugOfflineWarnTitle),
+                              subtitle: Text(l.adbUsbDebugOfflineWarnDesc),
+                              trailing: const GlyphIcon(AppGlyphs.openExternal),
+                              onTap: () =>
+                                  unawaited(app?.openDeveloperOptions()),
+                            ),
+                          ListItem.toggle(
+                            title: Text(l.adbPairManualToggle),
+                            value: _showManualPair,
+                            onChanged: (value) =>
+                                setState(() => _showManualPair = value),
+                          ),
+                          if (_showManualPair) ...[
+                            FormRow(
+                              title: l.adbPairCodeLabel,
+                              trailing: FormRowTextField(
+                                controller: _adbCodeController,
+                                hintText: '123456',
+                                keyboardType: TextInputType.number,
+                                autocorrect: false,
+                              ),
+                            ),
+                            FormRow(
+                              title: l.adbPairHostLabel,
+                              trailing: FormRowTextField(
+                                controller: _adbHostController,
+                                hintText: '192.168.1.x',
+                                autocorrect: false,
+                              ),
+                            ),
+                            FormRow(
+                              title: l.adbPairPortLabel,
+                              trailing: FormRowTextField(
+                                controller: _adbPortController,
+                                hintText: '37123',
+                                keyboardType: TextInputType.number,
+                                autocorrect: false,
+                              ),
+                            ),
+                            if (_pairFeedback != null)
+                              GroupedSectionItem(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  4,
+                                  16,
+                                  8,
+                                ),
+                                child: Text(
+                                  _pairFeedback!,
+                                  style: AppTextStyle.caption1.of(context),
+                                ),
+                              ),
+                            GroupedSectionItem(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: FilledButton(
+                                  onPressed: _pairing
+                                      ? null
+                                      : () => unawaited(_submitManualPair()),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      if (_pairing)
+                                        const ActivityIndicator(size: 16)
+                                      else
+                                        const GlyphIcon(
+                                          AppGlyphs.checkCircle,
+                                          fill: 1,
+                                        ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          l.adbPairSubmit,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    if (!_status.batteryUnrestricted)
-                      ListItem(
+                    if (showBrandGuide ||
+                        !_status.batteryUnrestricted ||
+                        showBgSettings) ...[
+                      const SizedBox(height: infoSectionSpacing),
+                      generateSection(
+                        title: l.oemCompatSectionTitle,
+                        items: [
+                          if (showBrandGuide)
+                            ListItem(
+                              leading: GlyphIcon(
+                                AppGlyphs.info,
+                                color: colors.primary,
+                              ),
+                              title: Text(switch (_status.oem) {
+                                'xiaomi' => l.oemXiaomiGuideTitle,
+                                'huawei' => l.oemHuaweiGuideTitle,
+                                'samsung' => l.oemSamsungGuideTitle,
+                                'transsion' => l.oemTranssionGuideTitle,
+                                _ => l.oemOppoVivoGuideTitle,
+                              }),
+                              subtitle: Text(switch (_status.oem) {
+                                'xiaomi' => l.oemXiaomiGuideDesc,
+                                'huawei' => l.oemHuaweiGuideDesc,
+                                'samsung' => l.oemSamsungGuideDesc,
+                                'transsion' => l.oemTranssionGuideDesc,
+                                _ => l.oemOppoVivoGuideDesc,
+                              }),
+                            ),
+                          if (needsOemDevGuide)
+                            ListItem(
+                              leading: const GlyphIcon(AppGlyphs.settings),
+                              title: Text(l.oemOpenDeveloperOptions),
+                              trailing: const GlyphIcon(AppGlyphs.openExternal),
+                              onTap: () =>
+                                  unawaited(app?.openDeveloperOptions()),
+                            ),
+                          if (!_status.batteryUnrestricted)
+                            ListItem(
+                              leading: GlyphIcon(
+                                AppGlyphs.bolt,
+                                color: colors.primary,
+                              ),
+                              title: Text(l.batteryUnrestrictedTitle),
+                              subtitle: Text(l.batteryUnrestrictedDesc),
+                              trailing: const GlyphIcon(
+                                AppGlyphs.chevronForward,
+                              ),
+                              onTap: () => unawaited(() async {
+                                await batteryOptimization?.requestIgnore();
+                                await _refreshStatus();
+                              }()),
+                            ),
+                          if (showBgSettings)
+                            ListItem(
+                              leading: const GlyphIcon(AppGlyphs.settings),
+                              title: Text(l.oemOpenBackgroundSettings),
+                              trailing: const GlyphIcon(AppGlyphs.openExternal),
+                              onTap: () => unawaited(() async {
+                                await app?.openOemBackgroundSettings();
+                                await _refreshStatus();
+                              }()),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: infoSectionSpacing),
+                  ],
+                  generateSection(
+                    title: l.tetherBankProxySection,
+                    items: [
+                      ListItem.toggle(
                         leading: GlyphIcon(
-                          AppGlyphs.bolt,
-                          color: colors.primary,
+                          AppGlyphs.wifi,
+                          color: allowLan ? colors.success : colors.primary,
                         ),
-                        title: Text(l.batteryUnrestrictedTitle),
-                        subtitle: Text(l.batteryUnrestrictedDesc),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: () => unawaited(() async {
-                          await batteryOptimization?.requestIgnore();
-                          await _refreshStatus();
-                        }()),
-                      ),
-                    if (showBgSettings)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.settings),
-                        title: Text(l.oemOpenBackgroundSettings),
-                        trailing: const GlyphIcon(AppGlyphs.openExternal),
-                        onTap: () => unawaited(() async {
-                          await app?.openOemBackgroundSettings();
-                          await _refreshStatus();
-                        }()),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: infoSectionSpacing),
-            ],
-            generateSection(
-              title: l.tetherBankProxySection,
-              items: [
-                ListItem.toggle(
-                  leading: GlyphIcon(
-                    AppGlyphs.wifi,
-                    color: allowLan ? colors.success : colors.primary,
-                  ),
-                  title: Text(l.tetherBankProxyToggleTitle),
-                  subtitle: Text(l.tetherBankProxyToggleDesc),
-                  value: allowLan,
-                  onChanged: (value) => unawaited(() async {
-                    ref
-                        .read(patchClashConfigProvider.notifier)
-                        .update((state) => state.copyWith(allowLan: value));
-                    if (value && !ref.read(isStartProvider)) {
-                      await ref
-                          .read(setupActionProvider.notifier)
-                          .setRunning(true);
-                    }
-                    if (!value) {
-                      if (mounted) setState(() => _pacPort = 0);
-                    } else {
-                      Future.delayed(const Duration(milliseconds: 450), () {
-                        if (mounted) unawaited(_refreshPacPort());
-                      });
-                    }
-                    if (mounted && system.isAndroid) {
-                      unawaited(_refreshStatus());
-                    }
-                  }()),
-                ),
-                if (allowLan) ...[
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.copy),
-                    title: Text(l.hotspotProxyAddress),
-                    subtitle: Text(displayedProxyAddress),
-                    trailing: const GlyphIcon(AppGlyphs.copy),
-                    onTap: () => unawaited(() async {
-                      await Clipboard.setData(
-                        ClipboardData(text: proxyAddress),
-                      );
-                      if (!context.mounted) return;
-                      dialogs.showBanner(
-                        l.hotspotCopiedTip(displayedProxyAddress),
-                        level: BannerLevel.success,
-                      );
-                    }()),
-                  ),
-                  if (_pacPort > 0) ...[
-                    ListItem(
-                      leading: GlyphIcon(AppGlyphs.link, color: colors.primary),
-                      title: Text(l.tetherBankProxyPacTitle),
-                      subtitle: Text(
-                        hideIp
-                            ? maskedSensitiveValue
-                            : 'http://$host:$_pacPort/proxy.pac',
-                      ),
-                      trailing: const GlyphIcon(AppGlyphs.copy),
-                      onTap: () => unawaited(() async {
-                        final pacUrl = 'http://$host:$_pacPort/proxy.pac';
-                        await Clipboard.setData(ClipboardData(text: pacUrl));
-                        if (!context.mounted) return;
-                        dialogs.showBanner(
-                          l.tetherBankProxyPacCopied(
-                            hideIp ? maskedSensitiveValue : pacUrl,
-                          ),
-                          level: BannerLevel.success,
-                        );
-                      }()),
-                    ),
-                    ListItem(
-                      leading: GlyphIcon(
-                        AppGlyphs.qrCode,
-                        color: colors.primary,
-                      ),
-                      title: Text(l.tetherBankProxyPacQrTitle),
-                      subtitle: Text(l.tetherBankProxyPacQrSubtitle),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () {
-                        final pacUrl = 'http://$host:$_pacPort/proxy.pac';
-                        unawaited(
-                          showNestedSheet<void>(
-                            context,
-                            builder: (_) =>
-                                _PacQrSheet(pacUrl: pacUrl, hideIp: hideIp),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                  ListItem(
-                    leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-                    title: Text(l.tetherBankProxyGuideTitle),
-                    subtitle: Text(
-                      l.tetherBankProxyGuideDesc(displayedProxyAddress),
-                    ),
-                  ),
-                ],
-                if (system.isAndroid) ...[
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.settings),
-                    title: Text(l.tetherBankProxyOpenSystemHotspot),
-                    trailing: const GlyphIcon(AppGlyphs.openExternal),
-                    onTap: () => unawaited(app?.openTetheringSettings()),
-                  ),
-                  if (allowLan && _bankPrivacy?.usbDebuggingEnabled == true)
-                    ListItem(
-                      leading: GlyphIcon(AppGlyphs.lock, color: colors.primary),
-                      title: Text(l.tetherBankProxyHideDebugNow),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(() async {
-                        final res = await app?.setBankStealthMode(
-                          true,
-                          mode: 'debug_only',
-                        );
-                        if (!mounted) return;
-                        unawaited(_refreshStatus());
-                        if (res != null) {
-                          final msg = res.ok ? res.message : res.error;
-                          if (msg.isNotEmpty) {
-                            dialogs.showBanner(
-                              msg,
-                              level: res.ok
-                                  ? BannerLevel.success
-                                  : BannerLevel.warning,
+                        title: Text(l.tetherBankProxyToggleTitle),
+                        subtitle: Text(l.tetherBankProxyToggleDesc),
+                        value: allowLan,
+                        onChanged: (value) => unawaited(() async {
+                          ref
+                              .read(patchClashConfigProvider.notifier)
+                              .update(
+                                (state) => state.copyWith(allowLan: value),
+                              );
+                          if (value && !ref.read(isStartProvider)) {
+                            await ref
+                                .read(setupActionProvider.notifier)
+                                .setRunning(true);
+                          }
+                          if (!value) {
+                            if (mounted) setState(() => _pacPort = 0);
+                          } else {
+                            Future.delayed(
+                              const Duration(milliseconds: 450),
+                              () {
+                                if (mounted) unawaited(_refreshPacPort());
+                              },
                             );
                           }
-                        }
-                      }()),
-                    ),
-                ],
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.tetherFallbackSection,
-              items: [
-                if (system.isAndroid) ...[
-                  if (_status.shizukuInstalled) ...[
-                    DetailRow(
-                      title: l.tetherBackendShizuku,
-                      value: Text(
-                        shizukuLabel,
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(color: shizukuColor),
+                          if (mounted && system.isAndroid) {
+                            unawaited(_refreshStatus());
+                          }
+                        }()),
                       ),
-                    ),
-                    if (_status.state == ShizukuState.noPermission)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.verified),
-                        title: Text(l.shizukuRequestPermission),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: () => unawaited(_requestShizukuPermission()),
-                      ),
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.openExternal),
-                      title: Text(l.shizukuOpenApp),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: () => unawaited(app?.openShizukuApp()),
-                    ),
-                  ] else
-                    ListItem(
-                      title: Text(l.tetherBackendShizuku),
-                      subtitle: Text(l.shizukuOptionalNote),
-                    ),
-                  ListItem.toggle(
-                    title: Text(l.hotspotRootShare),
-                    subtitle: Text(l.hotspotRootShareDesc),
-                    value: rootShare,
-                    onChanged: (value) => unawaited(_toggleRootHotspot(value)),
+                      if (allowLan) ...[
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.copy),
+                          title: Text(l.hotspotProxyAddress),
+                          subtitle: Text(displayedProxyAddress),
+                          trailing: const GlyphIcon(AppGlyphs.copy),
+                          onTap: () => unawaited(() async {
+                            await Clipboard.setData(
+                              ClipboardData(text: proxyAddress),
+                            );
+                            if (!context.mounted) return;
+                            dialogs.showBanner(
+                              l.hotspotCopiedTip(displayedProxyAddress),
+                              level: BannerLevel.success,
+                            );
+                          }()),
+                        ),
+                        if (_pacPort > 0) ...[
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.link,
+                              color: colors.primary,
+                            ),
+                            title: Text(l.tetherBankProxyPacTitle),
+                            subtitle: Text(
+                              hideIp
+                                  ? maskedSensitiveValue
+                                  : 'http://$host:$_pacPort/proxy.pac',
+                            ),
+                            trailing: const GlyphIcon(AppGlyphs.copy),
+                            onTap: () => unawaited(() async {
+                              final pacUrl = 'http://$host:$_pacPort/proxy.pac';
+                              await Clipboard.setData(
+                                ClipboardData(text: pacUrl),
+                              );
+                              if (!context.mounted) return;
+                              dialogs.showBanner(
+                                l.tetherBankProxyPacCopied(
+                                  hideIp ? maskedSensitiveValue : pacUrl,
+                                ),
+                                level: BannerLevel.success,
+                              );
+                            }()),
+                          ),
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.qrCode,
+                              color: colors.primary,
+                            ),
+                            title: Text(l.tetherBankProxyPacQrTitle),
+                            subtitle: Text(l.tetherBankProxyPacQrSubtitle),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () {
+                              final pacUrl = 'http://$host:$_pacPort/proxy.pac';
+                              unawaited(
+                                showNestedSheet<void>(
+                                  context,
+                                  builder: (_) => _PacQrSheet(
+                                    pacUrl: pacUrl,
+                                    hideIp: hideIp,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                        ListItem(
+                          leading: GlyphIcon(
+                            AppGlyphs.info,
+                            color: colors.primary,
+                          ),
+                          title: Text(l.tetherBankProxyGuideTitle),
+                          subtitle: Text(
+                            l.tetherBankProxyGuideDesc(displayedProxyAddress),
+                          ),
+                        ),
+                      ],
+                      if (system.isAndroid) ...[
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.settings),
+                          title: Text(l.tetherBankProxyOpenSystemHotspot),
+                          trailing: const GlyphIcon(AppGlyphs.openExternal),
+                          onTap: () => unawaited(app?.openTetheringSettings()),
+                        ),
+                        if (allowLan &&
+                            _bankPrivacy?.usbDebuggingEnabled == true)
+                          ListItem(
+                            leading: GlyphIcon(
+                              AppGlyphs.lock,
+                              color: colors.primary,
+                            ),
+                            title: Text(l.tetherBankProxyHideDebugNow),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () => unawaited(() async {
+                              final res = await app?.setBankStealthMode(
+                                true,
+                                mode: 'debug_only',
+                              );
+                              if (!mounted) return;
+                              unawaited(_refreshStatus());
+                              if (res != null) {
+                                final msg = res.ok ? res.message : res.error;
+                                if (msg.isNotEmpty) {
+                                  dialogs.showBanner(
+                                    msg,
+                                    level: res.ok
+                                        ? BannerLevel.success
+                                        : BannerLevel.warning,
+                                  );
+                                }
+                              }
+                            }()),
+                          ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.tetherFallbackSection,
+                    items: [
+                      if (system.isAndroid) ...[
+                        if (_status.shizukuInstalled) ...[
+                          DetailRow(
+                            title: l.tetherBackendShizuku,
+                            value: Text(
+                              shizukuLabel,
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: true)
+                                  .copyWith(color: shizukuColor),
+                            ),
+                          ),
+                          if (_status.state == ShizukuState.noPermission)
+                            ListItem(
+                              leading: const GlyphIcon(AppGlyphs.verified),
+                              title: Text(l.shizukuRequestPermission),
+                              trailing: const GlyphIcon(
+                                AppGlyphs.chevronForward,
+                              ),
+                              onTap: () =>
+                                  unawaited(_requestShizukuPermission()),
+                            ),
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.openExternal),
+                            title: Text(l.shizukuOpenApp),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: () => unawaited(app?.openShizukuApp()),
+                          ),
+                        ] else
+                          ListItem(
+                            title: Text(l.tetherBackendShizuku),
+                            subtitle: Text(l.shizukuOptionalNote),
+                          ),
+                        ListItem.toggle(
+                          title: Text(l.hotspotRootShare),
+                          subtitle: Text(l.hotspotRootShareDesc),
+                          value: rootShare,
+                          onChanged: (value) =>
+                              unawaited(_toggleRootHotspot(value)),
+                        ),
+                      ],
+                    ],
+                    footer: l.hotspotSectionDesc,
                   ),
                 ],
-              ],
-              footer: l.hotspotSectionDesc,
+              ),
             ),
           ],
         ),
@@ -1389,57 +1459,64 @@ class _PacQrSheet extends StatelessWidget {
 
     return Scaffold(
       title: l.tetherBankProxyPacQrTitle,
-      body: ListView(
-        shrinkWrap: true,
-        padding: context.listInsets.page(
-          top: context.sectionsTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            items: [
-              GroupedSectionItem(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                child: Column(
-                  children: [
-                    Center(child: QrCodeView(data: pacUrl, size: 220)),
-                    const SizedBox(height: 12),
-                    Text(
-                      visibleUrl,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyle.subheadline.of(
-                        context,
-                        emphasized: true,
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    items: [
+                      GroupedSectionItem(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                        child: Column(
+                          children: [
+                            Center(child: QrCodeView(data: pacUrl, size: 220)),
+                            const SizedBox(height: 12),
+                            Text(
+                              visibleUrl,
+                              textAlign: TextAlign.center,
+                              style: AppTextStyle.subheadline.of(
+                                context,
+                                emphasized: true,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              l.tetherBankProxyPacQrDesc,
+                              textAlign: TextAlign.center,
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      l.tetherBankProxyPacQrDesc,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(color: colors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
+                      ListItem(
+                        leading: const GlyphIcon(AppGlyphs.copy),
+                        title: Text(l.tetherBankProxyPacTitle),
+                        subtitle: Text(visibleUrl),
+                        trailing: const GlyphIcon(AppGlyphs.copy),
+                        onTap: () => unawaited(() async {
+                          await Clipboard.setData(ClipboardData(text: pacUrl));
+                          if (!context.mounted) return;
+                          dialogs.showBanner(
+                            l.tetherBankProxyPacCopied(visibleUrl),
+                            level: BannerLevel.success,
+                          );
+                        }()),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.copy),
-                title: Text(l.tetherBankProxyPacTitle),
-                subtitle: Text(visibleUrl),
-                trailing: const GlyphIcon(AppGlyphs.copy),
-                onTap: () => unawaited(() async {
-                  await Clipboard.setData(ClipboardData(text: pacUrl));
-                  if (!context.mounted) return;
-                  dialogs.showBanner(
-                    l.tetherBankProxyPacCopied(visibleUrl),
-                    level: BannerLevel.success,
-                  );
-                }()),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -6765,4 +6765,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get resetCellularIpFailed =>
       'Impossible de basculer les données mobiles automatiquement.';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      'Coupe temporairement les données mobiles pendant ~2 s afin d\'obtenir une nouvelle adresse IP opérateur et d\'actualiser les connexions.';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Graphique du trafic quotidien des $count derniers jours, pic à $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => 'Monter';
+
+  @override
+  String get dashboardMoveDown => 'Descendre';
 }

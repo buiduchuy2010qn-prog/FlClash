@@ -381,13 +381,6 @@ class _NumberItem extends ConsumerWidget {
 class _TunMtuPresetItem extends ConsumerWidget {
   const _TunMtuPresetItem();
 
-  String _subtitleFor(AppLocalizations l, int mtu) => switch (mtu) {
-    1400 => l.mtuPreset4gVn,
-    1500 => l.mtuPresetStandard,
-    9000 => l.mtuPresetJumbo,
-    _ => '$mtu',
-  };
-
   String _optionLabel(AppLocalizations l, int? option) => switch (option) {
     1400 => l.mtuPreset4gVn,
     1500 => l.mtuPresetStandard,
@@ -440,7 +433,7 @@ class _TunMtuPresetItem extends ConsumerWidget {
     final selected = tunMtuPresetOptions.contains(mtu) ? mtu : null;
     return ListItem<int?>.options(
       title: const Text('MTU'),
-      subtitle: Text(_subtitleFor(l, mtu)),
+      subtitle: selected == null ? Text('$mtu') : null,
       options: const [...tunMtuPresetOptions, null],
       value: selected,
       textBuilder: (option) => _optionLabel(l, option),

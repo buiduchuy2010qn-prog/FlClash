@@ -131,42 +131,47 @@ class _PlanPortalConnectSheetState
       saving: _saving,
       error: _submitError,
       children: [
-        generateSection(
-          footer: l.portalSecurityFooter,
-          items: [
-            FormRow(
-              title: l.portalOriginLabel,
-              trailing: FormRowTextField(
-                controller: _originController,
-                hintText: 'https://example.com',
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() => _submitError = null),
+        AutofillGroup(
+          child: generateSection(
+            footer: l.portalSecurityFooter,
+            items: [
+              FormRow(
+                title: l.portalOriginLabel,
+                trailing: FormRowTextField(
+                  controller: _originController,
+                  hintText: 'https://example.com',
+                  keyboardType: TextInputType.url,
+                  autofillHints: const [AutofillHints.url],
+                  autocorrect: false,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() => _submitError = null),
+                ),
               ),
-            ),
-            FormRow(
-              title: l.portalEmailLabel,
-              trailing: FormRowTextField(
-                controller: _emailController,
-                hintText: 'name@example.com',
-                keyboardType: TextInputType.emailAddress,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() => _submitError = null),
+              FormRow(
+                title: l.portalEmailLabel,
+                trailing: FormRowTextField(
+                  controller: _emailController,
+                  hintText: 'name@example.com',
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  autocorrect: false,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() => _submitError = null),
+                ),
               ),
-            ),
-            FormRow(
-              title: l.portalPasswordLabel,
-              trailing: FormRowSecretTextField(
-                controller: _passwordController,
-                hintText: l.required,
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() => _submitError = null),
-                onFieldSubmitted: (_) => unawaited(_handleSave()),
+              FormRow(
+                title: l.portalPasswordLabel,
+                trailing: FormRowSecretTextField(
+                  controller: _passwordController,
+                  hintText: l.required,
+                  autofillHints: const [AutofillHints.password],
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() => _submitError = null),
+                  onFieldSubmitted: (_) => unawaited(_handleSave()),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (binding != null)
           generateSection(

@@ -295,11 +295,15 @@ class MiniScreen extends StatelessWidget {
                 children: [
                   for (var i = 0; i < destinationCount; i++)
                     Expanded(
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onSelect(i),
+                      child: Semantics(
+                        button: true,
+                        label: '${i + 1}/$destinationCount',
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onSelect(i),
+                          ),
                         ),
                       ),
                     ),

@@ -6701,4 +6701,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get resetCellularIpFailed =>
       'Unable to toggle mobile data automatically on this device.';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      'Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Daily traffic chart for the last $count days, peak $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => 'Move up';
+
+  @override
+  String get dashboardMoveDown => 'Move down';
 }

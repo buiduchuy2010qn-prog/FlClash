@@ -2688,5 +2688,19 @@
   "resetCellularIpRunning": "Resetting 4G/5G IP...",
   "resetCellularIpDone": "Cellular data cycled — sockets refreshed for your new IP.",
   "resetCellularIpNeedPrivilege": "Start Shizuku or pair Wireless Debugging in Hotspot Hub first to cycle mobile data.",
-  "resetCellularIpFailed": "Unable to toggle mobile data automatically on this device."
+  "resetCellularIpFailed": "Unable to toggle mobile data automatically on this device.",
+  "resetCellularIpConfirmDesc": "Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.",
+  "dailyTrafficChartSemantics": "Daily traffic chart for the last {count} days, peak {peak}",
+  "@dailyTrafficChartSemantics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardMoveUp": "Move up",
+  "dashboardMoveDown": "Move down"
 }

@@ -103,7 +103,7 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
                     semanticLabel: _windowLabel(context, item),
                     onTap: () => setState(() => _window = item),
                     builder: (foreground) => SizedBox(
-                      height: 32,
+                      height: 44,
                       child: Center(
                         child: Text(
                           _windowLabel(context, item),
@@ -143,14 +143,25 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
             ],
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 36,
-            child: CustomPaint(
-              painter: _DailyTrafficBarPainter(
-                days: chartDays,
-                highlightLast: _window == _TrafficWindow.today,
-                activeColor: colorScheme.primary,
-                mutedColor: colors.tone2,
+          Semantics(
+            label: l.dailyTrafficChartSemantics(
+              chartDays.length,
+              dashboardTraffic(
+                chartDays.fold<int>(
+                  0,
+                  (prev, d) => d.total > prev ? d.total : prev,
+                ),
+              ),
+            ),
+            child: SizedBox(
+              height: 36,
+              child: CustomPaint(
+                painter: _DailyTrafficBarPainter(
+                  days: chartDays,
+                  highlightLast: _window == _TrafficWindow.today,
+                  activeColor: colorScheme.primary,
+                  mutedColor: colors.tone2,
+                ),
               ),
             ),
           ),

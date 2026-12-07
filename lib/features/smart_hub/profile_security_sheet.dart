@@ -302,129 +302,158 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
           onPressed: _scanning ? null : () => unawaited(_scan()),
         ),
       ],
-      body: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.contentTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            title: widget.profile.realLabel,
-            items: [
-              DetailRow(
-                title: l.status,
-                value: _scanning && report == null
-                    ? const SkeletonText(width: 96)
-                    : Text(
-                        report != null
-                            ? '${report.score}/100 · $levelLabel'
-                            : '...',
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(color: levelColor),
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.contentTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    title: widget.profile.realLabel,
+                    items: [
+                      DetailRow(
+                        title: l.status,
+                        value: _scanning && report == null
+                            ? const SkeletonText(width: 96)
+                            : Text(
+                                report != null
+                                    ? '${report.score}/100 · $levelLabel'
+                                    : '...',
+                                style: AppTextStyle.subheadline
+                                    .of(context, emphasized: true)
+                                    .copyWith(
+                                      color: levelColor,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
                       ),
-              ),
-              if (report != null)
-                DetailRow(
-                  title: l.securityScannedCounts,
-                  value: Text(
-                    l.securityScannedCountsValue(
-                      report.scannedProxies,
-                      report.scannedRules,
+                      if (report != null)
+                        DetailRow(
+                          title: l.securityScannedCounts,
+                          value: Text(
+                            l.securityScannedCountsValue(
+                              report.scannedProxies,
+                              report.scannedRules,
+                            ),
+                          ),
+                        ),
+                      ListItem(
+                        leading: _hardening
+                            ? const ActivityIndicator(size: 18)
+                            : const GlyphIcon(AppGlyphs.verified),
+                        title: Text(l.securityAutoHarden),
+                        subtitle: Text(l.securityAutoHardenDesc),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onTap: _hardening
+                            ? null
+                            : () => unawaited(_applyAutoHarden()),
+                      ),
+                      if (report != null &&
+                          (report.findings.isNotEmpty || isTrusted))
+                        ListItem(
+                          leading: GlyphIcon(
+                            isTrusted
+                                ? AppGlyphs.verified
+                                : AppGlyphs.checkCircle,
+                            color: isTrusted ? colors.success : null,
+                          ),
+                          title: Text(
+                            isTrusted
+                                ? l.securityTrustedProfileTitle
+                                : l.securityTrustProfile,
+                          ),
+                          subtitle: Text(
+                            isTrusted
+                                ? l.securityTrustedProfileDesc
+                                : l.securityTrustProfileDesc,
+                          ),
+                          trailing: GlyphIcon(
+                            isTrusted
+                                ? AppGlyphs.undo
+                                : AppGlyphs.chevronForward,
+                          ),
+                          onTap: () => unawaited(() async {
+                            final notifier = ref.read(
+                              trustedProfileSecurityProvider.notifier,
+                            );
+                            if (isTrusted) {
+                              await notifier.untrustProfile(widget.profile.id);
+                              if (!mounted) return;
+                              dialogs.showBanner(l.securityUntrustApplied);
+                            } else {
+                              await notifier.trustProfile(
+                                widget.profile.id,
+                                report,
+                              );
+                              if (!mounted) return;
+                              dialogs.showBanner(
+                                l.securityTrustApplied,
+                                level: BannerLevel.success,
+                              );
+                            }
+                          }()),
+                        ),
+                      ListItem(
+                        leading: const GlyphIcon(AppGlyphs.radar),
+                        title: Text(l.leakCheckTitle),
+                        subtitle: Text(l.leakCheckDesc),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onTap: () => unawaited(showLeakCheckSheet(context)),
+                      ),
+                    ],
+                  ),
+                  if (report != null && report.findings.isEmpty)
+                    generateSection(
+                      title: l.securityFindingsTitle,
+                      items: [
+                        ListItem(
+                          leading: GlyphIcon(
+                            AppGlyphs.verified,
+                            color: colors.success,
+                          ),
+                          title: Text(l.securityNoRisksTitle),
+                          subtitle: Text(l.securityNoRisksDesc),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-              ListItem(
-                leading: _hardening
-                    ? const ActivityIndicator(size: 18)
-                    : const GlyphIcon(AppGlyphs.verified),
-                title: Text(l.securityAutoHarden),
-                subtitle: Text(l.securityAutoHardenDesc),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: _hardening ? null : () => unawaited(_applyAutoHarden()),
-              ),
-              if (report != null && (report.findings.isNotEmpty || isTrusted))
-                ListItem(
-                  leading: GlyphIcon(
-                    isTrusted ? AppGlyphs.verified : AppGlyphs.checkCircle,
-                    color: isTrusted ? colors.success : null,
-                  ),
-                  title: Text(
-                    isTrusted
-                        ? l.securityTrustedProfileTitle
-                        : l.securityTrustProfile,
-                  ),
-                  subtitle: Text(
-                    isTrusted
-                        ? l.securityTrustedProfileDesc
-                        : l.securityTrustProfileDesc,
-                  ),
-                  trailing: GlyphIcon(
-                    isTrusted ? AppGlyphs.undo : AppGlyphs.chevronForward,
-                  ),
-                  onTap: () => unawaited(() async {
-                    final notifier = ref.read(
-                      trustedProfileSecurityProvider.notifier,
-                    );
-                    if (isTrusted) {
-                      await notifier.untrustProfile(widget.profile.id);
-                      if (!mounted) return;
-                      dialogs.showBanner(l.securityUntrustApplied);
-                    } else {
-                      await notifier.trustProfile(widget.profile.id, report);
-                      if (!mounted) return;
-                      dialogs.showBanner(
-                        l.securityTrustApplied,
-                        level: BannerLevel.success,
-                      );
-                    }
-                  }()),
-                ),
-              ListItem(
-                leading: const GlyphIcon(AppGlyphs.radar),
-                title: Text(l.leakCheckTitle),
-                subtitle: Text(l.leakCheckDesc),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => unawaited(showLeakCheckSheet(context)),
-              ),
-            ],
-          ),
-          if (report != null && report.findings.isEmpty)
-            generateSection(
-              title: l.securityFindingsTitle,
-              items: [
-                ListItem(
-                  leading: GlyphIcon(AppGlyphs.verified, color: colors.success),
-                  title: Text(l.securityNoRisksTitle),
-                  subtitle: Text(l.securityNoRisksDesc),
-                ),
-              ],
-            ),
-          if (report != null && report.findings.isNotEmpty)
-            generateSection(
-              title: l.securityFindingsTitle,
-              items: [
-                for (final finding in report.findings)
-                  ListItem(
-                    leading: GlyphIcon(
-                      switch (finding.severity) {
-                        SecurityFindingSeverity.critical => AppGlyphs.error,
-                        SecurityFindingSeverity.warning => AppGlyphs.warning,
-                        SecurityFindingSeverity.info => AppGlyphs.info,
-                      },
-                      color: switch (finding.severity) {
-                        SecurityFindingSeverity.critical => colors.error,
-                        SecurityFindingSeverity.warning => colors.warning,
-                        SecurityFindingSeverity.info => colors.primary,
-                      },
+                  if (report != null && report.findings.isNotEmpty)
+                    generateSection(
+                      title: l.securityFindingsTitle,
+                      items: [
+                        for (final finding in report.findings)
+                          ListItem(
+                            leading: GlyphIcon(
+                              switch (finding.severity) {
+                                SecurityFindingSeverity.critical =>
+                                  AppGlyphs.error,
+                                SecurityFindingSeverity.warning =>
+                                  AppGlyphs.warning,
+                                SecurityFindingSeverity.info => AppGlyphs.info,
+                              },
+                              color: switch (finding.severity) {
+                                SecurityFindingSeverity.critical =>
+                                  colors.error,
+                                SecurityFindingSeverity.warning =>
+                                  colors.warning,
+                                SecurityFindingSeverity.info => colors.primary,
+                              },
+                            ),
+                            title: Text(_findingTitle(l, finding.code)),
+                            subtitle: Text(_findingDesc(l, finding)),
+                          ),
+                      ],
                     ),
-                    title: Text(_findingTitle(l, finding.code)),
-                    subtitle: Text(_findingDesc(l, finding)),
-                  ),
-              ],
+                ],
+              ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

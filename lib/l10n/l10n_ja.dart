@@ -6392,4 +6392,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get resetCellularIpFailed => 'この端末ではモバイルデータを自動で切り替えられませんでした。';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      'モバイルデータを約2秒間一時切断し、新しいキャリアIPの取得と接続のリフレッシュを行います。';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '直近$count日間の日別トラフィックグラフ、最大 $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => '上へ移動';
+
+  @override
+  String get dashboardMoveDown => '下へ移動';
 }

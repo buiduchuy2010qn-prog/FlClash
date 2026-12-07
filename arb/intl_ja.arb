@@ -1908,5 +1908,9 @@
   "resetCellularIpRunning": "4G/5G IP をリセット中...",
   "resetCellularIpDone": "モバイルデータを再接続し、ソケットを更新しました。",
   "resetCellularIpNeedPrivilege": "まずテザリングハブで Shizuku またはワイヤレスデバッグを有効にしてください。",
-  "resetCellularIpFailed": "この端末ではモバイルデータを自動で切り替えられませんでした。"
+  "resetCellularIpFailed": "この端末ではモバイルデータを自動で切り替えられませんでした。",
+  "resetCellularIpConfirmDesc": "モバイルデータを約2秒間一時切断し、新しいキャリアIPの取得と接続のリフレッシュを行います。",
+  "dailyTrafficChartSemantics": "直近{count}日間の日別トラフィックグラフ、最大 {peak}",
+  "dashboardMoveUp": "上へ移動",
+  "dashboardMoveDown": "下へ移動"
 }

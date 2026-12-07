@@ -11569,6 +11569,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to toggle mobile data automatically on this device.'**
   String get resetCellularIpFailed;
+
+  /// No description provided for @resetCellularIpConfirmDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.'**
+  String get resetCellularIpConfirmDesc;
+
+  /// No description provided for @dailyTrafficChartSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily traffic chart for the last {count} days, peak {peak}'**
+  String dailyTrafficChartSemantics(int count, String peak);
+
+  /// No description provided for @dashboardMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get dashboardMoveUp;
+
+  /// No description provided for @dashboardMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get dashboardMoveDown;
 }
 
 class _AppLocalizationsDelegate

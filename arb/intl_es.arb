@@ -1908,5 +1908,9 @@
   "resetCellularIpRunning": "Renovando IP 4G/5G...",
   "resetCellularIpDone": "Datos móviles reiniciados y sockets actualizados.",
   "resetCellularIpNeedPrivilege": "Activa Shizuku o la depuración inalámbrica primero en Compartir.",
-  "resetCellularIpFailed": "No se pudieron alternar los datos móviles automáticamente."
+  "resetCellularIpFailed": "No se pudieron alternar los datos móviles automáticamente.",
+  "resetCellularIpConfirmDesc": "Desconecta temporalmente los datos móviles durante ~2 s para obtener una nueva IP del operador y actualizar las conexiones activas.",
+  "dailyTrafficChartSemantics": "Gráfico de tráfico diario de los últimos {count} días, pico {peak}",
+  "dashboardMoveUp": "Subir",
+  "dashboardMoveDown": "Bajar"
 }

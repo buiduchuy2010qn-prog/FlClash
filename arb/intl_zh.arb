@@ -1908,5 +1908,9 @@
   "resetCellularIpRunning": "正在重置 4G/5G IP...",
   "resetCellularIpDone": "已重新连接移动数据并刷新网络套接字。",
   "resetCellularIpNeedPrivilege": "请先在热点共享中心启用 Shizuku 或无线调试配对。",
-  "resetCellularIpFailed": "无法在此设备上自动切换移动数据。"
+  "resetCellularIpFailed": "无法在此设备上自动切换移动数据。",
+  "resetCellularIpConfirmDesc": "将暂时断开移动数据约 2 秒，以获取新的运营商 IP 并刷新当前连接。",
+  "dailyTrafficChartSemantics": "最近 {count} 天每日流量图表，峰值 {peak}",
+  "dashboardMoveUp": "上移",
+  "dashboardMoveDown": "下移"
 }

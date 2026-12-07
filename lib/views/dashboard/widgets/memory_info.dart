@@ -519,24 +519,31 @@ class _MemoryOverview extends StatelessWidget {
                 .copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                total.value,
-                style: AppTextStyle.title1
-                    .of(context, emphasized: true)
-                    .copyWith(color: colorScheme.onSurface),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                total.unit,
-                style: AppTextStyle.headline
-                    .of(context)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
-              ),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  total.value,
+                  style: AppTextStyle.title1
+                      .of(context, emphasized: true)
+                      .copyWith(
+                        color: colorScheme.onSurface,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  total.unit,
+                  style: AppTextStyle.headline
+                      .of(context)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           ProportionBar(

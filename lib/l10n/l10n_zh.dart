@@ -6276,4 +6276,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get resetCellularIpFailed => '无法在此设备上自动切换移动数据。';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      '将暂时断开移动数据约 2 秒，以获取新的运营商 IP 并刷新当前连接。';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '最近 $count 天每日流量图表，峰值 $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => '上移';
+
+  @override
+  String get dashboardMoveDown => '下移';
 }

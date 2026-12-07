@@ -267,262 +267,278 @@ class _HotspotClientLimitSheetState extends State<HotspotClientLimitSheet> {
     return Scaffold(
       title: c.displayTitle,
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            generateSection(
-              title: l.tetherClientControlTitle,
-              items: [
-                if (c.ip.isNotEmpty)
-                  DetailRow(
-                    title: 'IP',
-                    value: Text(
-                      c.ip,
-                      style: AppTextStyle.subheadline.of(
-                        context,
-                        emphasized: true,
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    title: l.tetherClientControlTitle,
+                    items: [
+                      if (c.ip.isNotEmpty)
+                        DetailRow(
+                          title: 'IP',
+                          value: Text(
+                            c.ip,
+                            style: AppTextStyle.subheadline.of(
+                              context,
+                              emphasized: true,
+                            ),
+                          ),
+                        ),
+                      if (c.mac.isNotEmpty)
+                        DetailRow(
+                          title: 'MAC',
+                          value: Text(
+                            c.mac.toUpperCase(),
+                            style: AppTextStyle.subheadline.of(
+                              context,
+                              emphasized: true,
+                            ),
+                          ),
+                        ),
+                      DetailRow(
+                        title: l.tetherClientOnlineTime,
+                        value: Text(
+                          formatHotspotDuration(c.onlineSeconds),
+                          style: AppTextStyle.subheadline
+                              .of(context, emphasized: true)
+                              .copyWith(color: colors.primary),
+                        ),
                       ),
-                    ),
-                  ),
-                if (c.mac.isNotEmpty)
-                  DetailRow(
-                    title: 'MAC',
-                    value: Text(
-                      c.mac.toUpperCase(),
-                      style: AppTextStyle.subheadline.of(
-                        context,
-                        emphasized: true,
+                      DetailRow.stacked(
+                        title: l.tetherClientUsageToday,
+                        value: usageDetail,
                       ),
-                    ),
+                      if (_blocked)
+                        DetailRow.stacked(
+                          title: l.status,
+                          value: describeBlockReason(_blockReason, l),
+                        ),
+                      FormRow(
+                        title: l.tetherClientNicknameLabel,
+                        trailing: FormRowTextField(
+                          controller: _nicknameController,
+                          hintText: l.tetherClientNicknameHint,
+                          autocorrect: false,
+                        ),
+                      ),
+                    ],
                   ),
-                DetailRow(
-                  title: l.tetherClientOnlineTime,
-                  value: Text(
-                    formatHotspotDuration(c.onlineSeconds),
-                    style: AppTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .copyWith(color: colors.primary),
-                  ),
-                ),
-                DetailRow.stacked(
-                  title: l.tetherClientUsageToday,
-                  value: usageDetail,
-                ),
-                if (_blocked)
-                  DetailRow.stacked(
-                    title: l.status,
-                    value: describeBlockReason(_blockReason, l),
-                  ),
-                FormRow(
-                  title: l.tetherClientNicknameLabel,
-                  trailing: FormRowTextField(
-                    controller: _nicknameController,
-                    hintText: l.tetherClientNicknameHint,
-                    autocorrect: false,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.tetherClientTimeLimit,
-              items: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                  child: ConnectedButtonGroup(
-                    children: [
-                      for (var i = 0; i < _timePresets.length; i++)
-                        Expanded(
-                          child: ConnectedButton(
-                            selected: selectedMin == _timePresets[i],
-                            first: i == 0,
-                            last: i == _timePresets.length - 1,
-                            outer: 10,
-                            inner: 4,
-                            background: colors.surfaceContainerHighest,
-                            semanticLabel: _timePresets[i] == 0
-                                ? l.tetherClientUnlimited
-                                : l.tetherClientMinutesShort(_timePresets[i]),
-                            onTap: () => setState(() {
-                              _timeMinutesController.text = _timePresets[i] == 0
-                                  ? ''
-                                  : _timePresets[i].toString();
-                            }),
-                            builder: (foreground) => SizedBox(
-                              height: 34,
-                              child: Center(
-                                child: Text(
-                                  _timePresets[i] == 0
-                                      ? '∞'
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.tetherClientTimeLimit,
+                    items: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                        child: ConnectedButtonGroup(
+                          children: [
+                            for (var i = 0; i < _timePresets.length; i++)
+                              Expanded(
+                                child: ConnectedButton(
+                                  selected: selectedMin == _timePresets[i],
+                                  first: i == 0,
+                                  last: i == _timePresets.length - 1,
+                                  outer: 10,
+                                  inner: 4,
+                                  background: colors.surfaceContainerHighest,
+                                  semanticLabel: _timePresets[i] == 0
+                                      ? l.tetherClientUnlimited
                                       : l.tetherClientMinutesShort(
                                           _timePresets[i],
                                         ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyle.caption1
-                                      .of(context, emphasized: true)
-                                      .copyWith(color: foreground),
+                                  onTap: () => setState(() {
+                                    _timeMinutesController.text =
+                                        _timePresets[i] == 0
+                                        ? ''
+                                        : _timePresets[i].toString();
+                                  }),
+                                  builder: (foreground) => SizedBox(
+                                    height: 34,
+                                    child: Center(
+                                      child: Text(
+                                        _timePresets[i] == 0
+                                            ? '∞'
+                                            : l.tetherClientMinutesShort(
+                                                _timePresets[i],
+                                              ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyle.caption1
+                                            .of(context, emphasized: true)
+                                            .copyWith(color: foreground),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                FormRow(
-                  title: l.tetherClientTimeLimit,
-                  trailing: FormRowTextField(
-                    controller: _timeMinutesController,
-                    hintText: l.tetherClientTimeLimitHint,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    autocorrect: false,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.tetherClientDataLimit,
-              items: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                  child: ConnectedButtonGroup(
-                    children: [
-                      for (var i = 0; i < _dataPresetsMb.length; i++)
-                        Expanded(
-                          child: ConnectedButton(
-                            selected: selectedMb == _dataPresetsMb[i],
-                            first: i == 0,
-                            last: i == _dataPresetsMb.length - 1,
-                            outer: 10,
-                            inner: 4,
-                            background: colors.surfaceContainerHighest,
-                            semanticLabel: _dataPresetsMb[i] == 0
-                                ? l.tetherClientUnlimited
-                                : '${_dataPresetsMb[i]} MB',
-                            onTap: () => setState(() {
-                              _dataMbController.text = _dataPresetsMb[i] == 0
-                                  ? ''
-                                  : _dataPresetsMb[i].toString();
-                            }),
-                            builder: (foreground) => SizedBox(
-                              height: 34,
-                              child: Center(
-                                child: Text(
-                                  switch (_dataPresetsMb[i]) {
-                                    0 => '∞',
-                                    1024 => '1G',
-                                    final mb => '$mb',
-                                  },
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyle.caption1
-                                      .of(context, emphasized: true)
-                                      .copyWith(color: foreground),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                FormRow(
-                  title: l.tetherClientDataLimit,
-                  trailing: FormRowTextField(
-                    controller: _dataMbController,
-                    hintText: l.tetherClientDataLimitHint,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    autocorrect: false,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              items: [
-                ListItem.toggle(
-                  leading: GlyphIcon(
-                    _blocked ? AppGlyphs.lock : AppGlyphs.lockOpen,
-                    color: _blocked ? colors.error : null,
-                  ),
-                  title: Text(l.tetherClientBlockToggle),
-                  subtitle: Text(l.tetherClientBlockDesc),
-                  value: _blocked,
-                  onChanged:
-                      _saving ||
-                          !c.canControlByMac ||
-                          !widget.clientBlockingSupported
-                      ? null
-                      : (value) => unawaited(_setBlocked(value)),
-                ),
-                if (_blocked && c.canControlByMac)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _saving
-                            ? null
-                            : () => unawaited(
-                                _setBlocked(false, resetTodayQuota: true),
-                              ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const GlyphIcon(AppGlyphs.lockOpen, fill: 1),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                l.tetherClientUnblockAndReset,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
                           ],
                         ),
                       ),
-                    ),
+                      FormRow(
+                        title: l.tetherClientTimeLimit,
+                        trailing: FormRowTextField(
+                          controller: _timeMinutesController,
+                          hintText: l.tetherClientTimeLimitHint,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          autocorrect: false,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                    ],
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _saving || !c.canControlByMac
-                          ? null
-                          : () => unawaited(_saveLimits()),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (_saving)
-                            const ActivityIndicator(size: 16)
-                          else
-                            const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              l.tetherClientSaveLimits,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.tetherClientDataLimit,
+                    items: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                        child: ConnectedButtonGroup(
+                          children: [
+                            for (var i = 0; i < _dataPresetsMb.length; i++)
+                              Expanded(
+                                child: ConnectedButton(
+                                  selected: selectedMb == _dataPresetsMb[i],
+                                  first: i == 0,
+                                  last: i == _dataPresetsMb.length - 1,
+                                  outer: 10,
+                                  inner: 4,
+                                  background: colors.surfaceContainerHighest,
+                                  semanticLabel: _dataPresetsMb[i] == 0
+                                      ? l.tetherClientUnlimited
+                                      : '${_dataPresetsMb[i]} MB',
+                                  onTap: () => setState(() {
+                                    _dataMbController.text =
+                                        _dataPresetsMb[i] == 0
+                                        ? ''
+                                        : _dataPresetsMb[i].toString();
+                                  }),
+                                  builder: (foreground) => SizedBox(
+                                    height: 34,
+                                    child: Center(
+                                      child: Text(
+                                        switch (_dataPresetsMb[i]) {
+                                          0 => '∞',
+                                          1024 => '1G',
+                                          final mb => '$mb',
+                                        },
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyle.caption1
+                                            .of(context, emphasized: true)
+                                            .copyWith(color: foreground),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      FormRow(
+                        title: l.tetherClientDataLimit,
+                        trailing: FormRowTextField(
+                          controller: _dataMbController,
+                          hintText: l.tetherClientDataLimitHint,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          autocorrect: false,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    items: [
+                      ListItem.toggle(
+                        leading: GlyphIcon(
+                          _blocked ? AppGlyphs.lock : AppGlyphs.lockOpen,
+                          color: _blocked ? colors.error : null,
+                        ),
+                        title: Text(l.tetherClientBlockToggle),
+                        subtitle: Text(l.tetherClientBlockDesc),
+                        value: _blocked,
+                        onChanged:
+                            _saving ||
+                                !c.canControlByMac ||
+                                !widget.clientBlockingSupported
+                            ? null
+                            : (value) => unawaited(_setBlocked(value)),
+                      ),
+                      if (_blocked && c.canControlByMac)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(
+                                      _setBlocked(false, resetTodayQuota: true),
+                                    ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const GlyphIcon(AppGlyphs.lockOpen, fill: 1),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      l.tetherClientUnblockAndReset,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _saving || !c.canControlByMac
+                                ? null
+                                : () => unawaited(_saveLimits()),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (_saving)
+                                  const ActivityIndicator(size: 16)
+                                else
+                                  const GlyphIcon(
+                                    AppGlyphs.checkCircle,
+                                    fill: 1,
+                                  ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    l.tetherClientSaveLimits,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
+                    footer: l.tetherClientLimitNotice,
                   ),
-                ),
-              ],
-              footer: l.tetherClientLimitNotice,
+                ],
+              ),
             ),
           ],
         ),
@@ -699,183 +715,195 @@ class _HotspotClientHistorySheetState extends State<HotspotClientHistorySheet> {
         ),
       ],
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            generateSection(
-              items: [
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.copy),
-                  title: Text(l.tetherHistoryExportJson),
-                  onTap: _busy ? null : () => unawaited(_exportJson()),
-                ),
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.cloudDownload),
-                  title: Text(l.tetherHistoryImportJson),
-                  onTap: _busy ? null : () => unawaited(_importJson()),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            if (chartDays.isNotEmpty) ...[
-              generateSection(
-                title: l.tetherHistoryChart7dTitle,
-                items: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                    child: SizedBox(
-                      height: 92,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (final day in chartDays)
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      formatHotspotBytes(day.totalBytes),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyle.caption2
-                                          .of(context)
-                                          .copyWith(
-                                            color: colors.onSurfaceVariant,
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    items: [
+                      ListItem(
+                        leading: const GlyphIcon(AppGlyphs.copy),
+                        title: Text(l.tetherHistoryExportJson),
+                        onTap: _busy ? null : () => unawaited(_exportJson()),
+                      ),
+                      ListItem(
+                        leading: const GlyphIcon(AppGlyphs.cloudDownload),
+                        title: Text(l.tetherHistoryImportJson),
+                        onTap: _busy ? null : () => unawaited(_importJson()),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: infoSectionSpacing),
+                  if (chartDays.isNotEmpty) ...[
+                    generateSection(
+                      title: l.tetherHistoryChart7dTitle,
+                      items: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          child: SizedBox(
+                            height: 92,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                for (final day in chartDays)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 3,
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            formatHotspotBytes(day.totalBytes),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTextStyle.caption2
+                                                .of(context)
+                                                .copyWith(
+                                                  color:
+                                                      colors.onSurfaceVariant,
+                                                ),
                                           ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Expanded(
-                                      child: Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: FractionallySizedBox(
-                                          heightFactor: maxChartBytes > 0
-                                              ? (day.totalBytes / maxChartBytes)
-                                                    .clamp(0.08, 1.0)
-                                              : 0.08,
-                                          widthFactor: 0.72,
-                                          child: DecoratedBox(
-                                            decoration: ShapeDecoration(
-                                              shape: AppShape.xs,
-                                              color: day.totalBytes > 0
-                                                  ? colors.primary
-                                                  : colors
-                                                        .surfaceContainerHighest,
+                                          const SizedBox(height: 4),
+                                          Expanded(
+                                            child: Align(
+                                              alignment: Alignment.bottomCenter,
+                                              child: FractionallySizedBox(
+                                                heightFactor: maxChartBytes > 0
+                                                    ? (day.totalBytes /
+                                                              maxChartBytes)
+                                                          .clamp(0.08, 1.0)
+                                                    : 0.08,
+                                                widthFactor: 0.72,
+                                                child: DecoratedBox(
+                                                  decoration: ShapeDecoration(
+                                                    shape: AppShape.xs,
+                                                    color: day.totalBytes > 0
+                                                        ? colors.primary
+                                                        : colors
+                                                              .surfaceContainerHighest,
+                                                  ),
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            day.dayKey.length >= 10
+                                                ? day.dayKey.substring(5)
+                                                : day.dayKey,
+                                            maxLines: 1,
+                                            style: AppTextStyle.caption2.of(
+                                              context,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      day.dayKey.length >= 10
-                                          ? day.dayKey.substring(5)
-                                          : day.dayKey,
-                                      maxLines: 1,
-                                      style: AppTextStyle.caption2.of(context),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: infoSectionSpacing),
-            ],
-            if (topDevices.isNotEmpty) ...[
-              generateSection(
-                title: l.tetherHistoryTopDevicesTitle,
-                items: [
-                  for (final dev in topDevices)
-                    DetailRow(
-                      title: dev.label,
-                      value: Text(
-                        formatHotspotBytes(dev.bytes),
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(color: colors.primary),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: infoSectionSpacing),
-            ],
-            if (days.isEmpty)
-              generateSection(
-                items: [
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.clock),
-                    title: Text(l.tetherClientHistoryEmpty),
-                  ),
-                ],
-              )
-            else
-              for (final day in days) ...[
-                generateSection(
-                  title: l.tetherClientDaySummary(
-                    formatHotspotDayLabel(day.dayKey, l),
-                    day.deviceCount,
-                    formatHotspotBytes(day.totalBytes),
-                  ),
-                  items: [
-                    if (day.devices.isEmpty)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.devices),
-                        title: Text(l.tetherClientHistoryEmpty),
-                      )
-                    else
-                      for (final device in day.devices)
-                        ListItem(
-                          leading: GlyphIcon(
-                            device.blocked
-                                ? AppGlyphs.block
-                                : AppGlyphs.devices,
-                            color: device.blocked
-                                ? colors.error
-                                : colors.primary,
-                          ),
-                          title: Text(
-                            device.displayTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            '${buildHotspotClientSummaryLine(device, l)} · '
-                            '${l.tetherClientSessionsCount(device.sessionCount)}'
-                            '${formatHotspotTimeRange(device.firstSeenMs, device.lastSeenMs).isNotEmpty ? ' (${formatHotspotTimeRange(device.firstSeenMs, device.lastSeenMs)})' : ''}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                          onTap: () => unawaited(
-                            showHotspotClientLimitSheet(
-                              context,
-                              client: device,
-                              clientBlockingSupported:
-                                  _status.clientBlockingSupported,
-                              onStatusUpdated: (next) {
-                                if (!mounted) return;
-                                setState(() => _status = next);
-                                widget.onStatusUpdated(next);
-                              },
+                                  ),
+                              ],
                             ),
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: infoSectionSpacing),
                   ],
-                ),
-                const SizedBox(height: infoSectionSpacing),
-              ],
+                  if (topDevices.isNotEmpty) ...[
+                    generateSection(
+                      title: l.tetherHistoryTopDevicesTitle,
+                      items: [
+                        for (final dev in topDevices)
+                          DetailRow(
+                            title: dev.label,
+                            value: Text(
+                              formatHotspotBytes(dev.bytes),
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: true)
+                                  .copyWith(color: colors.primary),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: infoSectionSpacing),
+                  ],
+                  if (days.isEmpty)
+                    generateSection(
+                      items: [
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.clock),
+                          title: Text(l.tetherClientHistoryEmpty),
+                        ),
+                      ],
+                    )
+                  else
+                    for (final day in days) ...[
+                      generateSection(
+                        title: l.tetherClientDaySummary(
+                          formatHotspotDayLabel(day.dayKey, l),
+                          day.deviceCount,
+                          formatHotspotBytes(day.totalBytes),
+                        ),
+                        items: [
+                          if (day.devices.isEmpty)
+                            ListItem(
+                              leading: const GlyphIcon(AppGlyphs.devices),
+                              title: Text(l.tetherClientHistoryEmpty),
+                            )
+                          else
+                            for (final device in day.devices)
+                              ListItem(
+                                leading: GlyphIcon(
+                                  device.blocked
+                                      ? AppGlyphs.block
+                                      : AppGlyphs.devices,
+                                  color: device.blocked
+                                      ? colors.error
+                                      : colors.primary,
+                                ),
+                                title: Text(
+                                  device.displayTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '${buildHotspotClientSummaryLine(device, l)} · '
+                                  '${l.tetherClientSessionsCount(device.sessionCount)}'
+                                  '${formatHotspotTimeRange(device.firstSeenMs, device.lastSeenMs).isNotEmpty ? ' (${formatHotspotTimeRange(device.firstSeenMs, device.lastSeenMs)})' : ''}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: const GlyphIcon(
+                                  AppGlyphs.chevronForward,
+                                ),
+                                onTap: () => unawaited(
+                                  showHotspotClientLimitSheet(
+                                    context,
+                                    client: device,
+                                    clientBlockingSupported:
+                                        _status.clientBlockingSupported,
+                                    onStatusUpdated: (next) {
+                                      if (!mounted) return;
+                                      setState(() => _status = next);
+                                      widget.onStatusUpdated(next);
+                                    },
+                                  ),
+                                ),
+                              ),
+                        ],
+                      ),
+                      const SizedBox(height: infoSectionSpacing),
+                    ],
+                ],
+              ),
+            ),
           ],
         ),
       ),

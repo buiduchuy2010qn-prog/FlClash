@@ -1,6 +1,11 @@
+import 'package:fl_clash/common/version_gate.dart';
+import 'package:fl_clash/features/smart_hub/bank_privacy_sheet.dart';
 import 'package:fl_clash/features/smart_hub/carrier_plan_sheet.dart';
+import 'package:fl_clash/features/smart_hub/daily_traffic_sheet.dart';
 import 'package:fl_clash/features/smart_hub/hotspot_client_sheet.dart';
 import 'package:fl_clash/features/smart_hub/hotspot_qr_sheet.dart';
+import 'package:fl_clash/features/smart_hub/portal_account_sheet.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub_sheet.dart';
 import 'package:fl_clash/features/smart_hub/speedtest_sheet.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -8,6 +13,7 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/widgets/version_gate_overlay.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,22 +51,51 @@ Future<void> _pumpSheet(
   await tester.pump();
 }
 
+BuildContext _expectSliverSheetInsets(
+  WidgetTester tester, {
+  required bool usesSectionsTop,
+}) {
+  final scrollFinder = find.byType(CustomScrollView);
+  expect(scrollFinder, findsOneWidget);
+  final sliverPaddingFinder = find.byType(SliverPadding);
+  expect(sliverPaddingFinder, findsOneWidget);
+  final sliverPadding = tester.widget<SliverPadding>(sliverPaddingFinder);
+  final resolvedPadding = sliverPadding.padding.resolve(TextDirection.ltr);
+  final bodyContext = tester.element(scrollFinder);
+  expect(
+    resolvedPadding.top,
+    usesSectionsTop
+        ? bodyContext.sectionsTopPadding
+        : bodyContext.contentTopPadding,
+  );
+  if (!usesSectionsTop) {
+    expect(resolvedPadding.top, greaterThanOrEqualTo(sheetAppBarHeight));
+  }
+  expect(resolvedPadding.bottom, 20 + bodyContext.bottomInset);
+  expect(resolvedPadding.left, greaterThanOrEqualTo(16));
+  expect(resolvedPadding.right, greaterThanOrEqualTo(16));
+  return bodyContext;
+}
+
+class _BlockedVersionGateNotifier extends VersionGateNotifier {
+  _BlockedVersionGateNotifier(this._policy);
+
+  final VersionGatePolicy _policy;
+
+  @override
+  VersionGateState build() => VersionGateState(policy: _policy, blocked: true);
+}
+
 void main() {
   testWidgets(
-    'CarrierPlanSheet uses inner Scaffold Builder insets without duplicate title',
+    'CarrierPlanSheet uses inner Scaffold Builder sliver insets without duplicate title',
     (tester) async {
       await _pumpSheet(tester, child: const CarrierPlanSheet());
 
-      final listFinder = find.byType(ListView);
-      expect(listFinder, findsOneWidget);
-      final listView = tester.widget<ListView>(listFinder);
-      final resolvedPadding = (listView.padding as EdgeInsetsGeometry).resolve(
-        TextDirection.ltr,
+      final bodyContext = _expectSliverSheetInsets(
+        tester,
+        usesSectionsTop: false,
       );
-      final bodyContext = tester.element(listFinder);
-      expect(resolvedPadding.top, bodyContext.contentTopPadding);
-      expect(resolvedPadding.top, greaterThanOrEqualTo(sheetAppBarHeight));
-      expect(resolvedPadding.bottom, 20 + bodyContext.bottomInset);
 
       final l10n = AppLocalizations.of(bodyContext);
       expect(find.text(l10n.carrierProbeTitle), findsOneWidget);
@@ -69,21 +104,11 @@ void main() {
   );
 
   testWidgets(
-    'TetherHubSheet uses inner Scaffold Builder insets and scrolls cleanly',
+    'TetherHubSheet uses inner Scaffold Builder sliver insets and scrolls cleanly',
     (tester) async {
       await _pumpSheet(tester, child: const TetherHubSheet());
 
-      final listFinder = find.byType(ListView);
-      expect(listFinder, findsOneWidget);
-      final listView = tester.widget<ListView>(listFinder);
-      final resolvedPadding = (listView.padding as EdgeInsetsGeometry).resolve(
-        TextDirection.ltr,
-      );
-      final bodyContext = tester.element(listFinder);
-      expect(resolvedPadding.top, bodyContext.sectionsTopPadding);
-      expect(resolvedPadding.bottom, 20 + bodyContext.bottomInset);
-      expect(resolvedPadding.left, greaterThanOrEqualTo(16));
-      expect(resolvedPadding.right, greaterThanOrEqualTo(16));
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
 
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pump();
@@ -92,7 +117,7 @@ void main() {
   );
 
   testWidgets(
-    'HotspotClientLimitSheet and HotspotClientHistorySheet honor insets',
+    'HotspotClientLimitSheet and HotspotClientHistorySheet honor sliver insets',
     (tester) async {
       const sampleClient = TetherConnectedClient(
         ip: '192.168.43.15',
@@ -112,15 +137,7 @@ void main() {
           onStatusUpdated: (_) {},
         ),
       );
-      final limitList = find.byType(ListView);
-      expect(limitList, findsOneWidget);
-      final limitView = tester.widget<ListView>(limitList);
-      final limitPadding = (limitView.padding as EdgeInsetsGeometry).resolve(
-        TextDirection.ltr,
-      );
-      final limitContext = tester.element(limitList);
-      expect(limitPadding.top, limitContext.sectionsTopPadding);
-      expect(limitPadding.bottom, 20 + limitContext.bottomInset);
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
       expect(find.text('iPhone-Test'), findsWidgets);
       expect(tester.takeException(), isNull);
 
@@ -148,14 +165,7 @@ void main() {
           onStatusUpdated: (_) {},
         ),
       );
-      final historyList = find.byType(ListView);
-      expect(historyList, findsOneWidget);
-      final historyView = tester.widget<ListView>(historyList);
-      final historyPadding = (historyView.padding as EdgeInsetsGeometry)
-          .resolve(TextDirection.ltr);
-      final historyContext = tester.element(historyList);
-      expect(historyPadding.top, historyContext.sectionsTopPadding);
-      expect(historyPadding.bottom, 20 + historyContext.bottomInset);
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
       expect(formatHotspotDuration(930), '15p');
       expect(formatHotspotLiveDuration(0), '0s');
       expect(formatHotspotLiveDuration(45), '45s');
@@ -171,17 +181,10 @@ void main() {
   );
 
   testWidgets(
-    'HotspotQrSheet, HotspotAutomationSheet, AdbDiagnosticSheet, and SpeedtestSheet honor insets',
+    'HotspotQrSheet, HotspotAutomationSheet, AdbDiagnosticSheet, and SpeedtestSheet honor sliver insets',
     (tester) async {
       await _pumpSheet(tester, child: const HotspotQrSheet());
-      final qrList = find.byType(ListView);
-      expect(qrList, findsOneWidget);
-      final qrPadding =
-          (tester.widget<ListView>(qrList).padding as EdgeInsetsGeometry)
-              .resolve(TextDirection.ltr);
-      final qrContext = tester.element(qrList);
-      expect(qrPadding.top, qrContext.sectionsTopPadding);
-      expect(qrPadding.bottom, 20 + qrContext.bottomInset);
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
       expect(tester.takeException(), isNull);
 
       await _pumpSheet(
@@ -191,36 +194,100 @@ void main() {
           onStatusUpdated: (_) {},
         ),
       );
-      final autoList = find.byType(ListView);
-      expect(autoList, findsOneWidget);
-      final autoPadding =
-          (tester.widget<ListView>(autoList).padding as EdgeInsetsGeometry)
-              .resolve(TextDirection.ltr);
-      final autoContext = tester.element(autoList);
-      expect(autoPadding.top, autoContext.sectionsTopPadding);
-      expect(autoPadding.bottom, 20 + autoContext.bottomInset);
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
       expect(tester.takeException(), isNull);
 
       await _pumpSheet(tester, child: const AdbDiagnosticSheet());
-      final adbList = find.byType(ListView);
-      expect(adbList, findsOneWidget);
-      final adbPadding =
-          (tester.widget<ListView>(adbList).padding as EdgeInsetsGeometry)
-              .resolve(TextDirection.ltr);
-      final adbContext = tester.element(adbList);
-      expect(adbPadding.top, adbContext.sectionsTopPadding);
-      expect(adbPadding.bottom, 20 + adbContext.bottomInset);
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
       expect(tester.takeException(), isNull);
 
       await _pumpSheet(tester, child: const SpeedtestSheet());
-      final speedList = find.byType(ListView);
-      expect(speedList, findsOneWidget);
-      final speedPadding =
-          (tester.widget<ListView>(speedList).padding as EdgeInsetsGeometry)
-              .resolve(TextDirection.ltr);
-      final speedContext = tester.element(speedList);
-      expect(speedPadding.top, speedContext.sectionsTopPadding);
-      expect(speedPadding.bottom, 20 + speedContext.bottomInset);
+      _expectSliverSheetInsets(tester, usesSectionsTop: true);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SmartHubSheet honors inner Builder sliver insets and puts Diagnostics before Modes',
+    (tester) async {
+      await _pumpSheet(tester, child: const SmartHubSheet());
+      final bodyContext = _expectSliverSheetInsets(
+        tester,
+        usesSectionsTop: false,
+      );
+      final l10n = AppLocalizations.of(bodyContext);
+      final diagnosticsFinder = find.text(l10n.smartDiagnosticsSection);
+      final modesFinder = find.text(l10n.smartModesSection);
+      expect(diagnosticsFinder, findsOneWidget);
+      await tester.scrollUntilVisible(
+        modesFinder,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(modesFinder, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'DailyTrafficSheet, PortalAccountSheet, and BankPrivacySheet honor sliver insets and form semantics',
+    (tester) async {
+      await _pumpSheet(tester, child: const DailyTrafficSheet());
+      _expectSliverSheetInsets(tester, usesSectionsTop: false);
+      final rangeButtons = find.byType(ConnectedButton);
+      expect(rangeButtons, findsNWidgets(3));
+      expect(
+        tester.getSize(rangeButtons.first).height,
+        greaterThanOrEqualTo(44),
+      );
+      expect(tester.takeException(), isNull);
+
+      await _pumpSheet(tester, child: const PortalAccountSheet());
+      _expectSliverSheetInsets(tester, usesSectionsTop: false);
+      expect(find.byType(AutofillGroup), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await _pumpSheet(tester, child: const BankPrivacySheet());
+      _expectSliverSheetInsets(tester, usesSectionsTop: false);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'VersionGateOverlay isolates background semantics and exposes fallback download button',
+    (tester) async {
+      final policy = VersionGatePolicy(
+        minVersionCode: 9999999999,
+        latestVersion: '0.9.63',
+        downloadUrl: '',
+        message: 'Mandatory update required',
+        fetchedAt: DateTime(2026, 12, 7),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          versionGateProvider.overrideWith(
+            () => _BlockedVersionGateNotifier(policy),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            child: VersionGateOverlay(child: Text('Hidden Background Content')),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(ExcludeSemantics), findsWidgets);
+      expect(find.byType(AbsorbPointer), findsWidgets);
+      expect(find.byType(FocusScope), findsWidgets);
+      expect(find.text('Mandatory update required'), findsOneWidget);
+      expect(find.text('v0.9.63'), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

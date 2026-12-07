@@ -614,310 +614,337 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
           ),
       ],
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.contentTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            if (system.isAndroid) ...[
-              generateSection(
-                atTop: true,
-                items: [
-                  DetailRow.stacked(
-                    title: l.carrierProbeSupportedSimsLabel,
-                    value: l.carrierProbeSupportedSimsValue,
-                  ),
-                  if (probe != null)
-                    DetailRow(
-                      title: l.carrierProbeCarrierLabel,
-                      value: Text(
-                        probe.carrierDisplayLabel,
-                        style: AppTextStyle.subheadline.of(
-                          context,
-                          emphasized: true,
-                        ),
-                      ),
-                    ),
-                  DetailRow(
-                    title: l.status,
-                    value: _probing
-                        ? const SkeletonText(width: 120)
-                        : Text(
-                            stateText,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.subheadline
-                                .of(context, emphasized: true)
-                                .copyWith(color: stateColor),
-                          ),
-                  ),
-                  ListItem(
-                    leading: _probing
-                        ? const ActivityIndicator(size: 18)
-                        : const GlyphIcon(AppGlyphs.radar),
-                    title: Text(
-                      _probing ? l.carrierProbeRunning : l.carrierProbeRun,
-                    ),
-                    trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                    onTap: _probing ? null : () => unawaited(_runProbe()),
-                  ),
-                  if (probe != null && _summary.zeroRatedCount > 0)
-                    ListItem(
-                      leading: _matching
-                          ? const ActivityIndicator(size: 18)
-                          : GlyphIcon(AppGlyphs.bolt, color: colors.success),
-                      title: Text(l.carrierProbeAutoMatch),
-                      trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                      onTap: _matching
-                          ? null
-                          : () => unawaited(_autoSelectBestMatching()),
-                    ),
-                  ListItem.toggle(
-                    leading: const GlyphIcon(AppGlyphs.swap),
-                    title: Text(l.networkAutoSwitchTitle),
-                    subtitle: Text(l.networkAutoSwitchDesc),
-                    value: autoSwitchNetwork,
-                    onChanged: (value) {
-                      ref.read(autoSwitchNodeByNetworkProvider.notifier).value =
-                          value;
-                    },
-                  ),
-                  if (probe != null &&
-                      probe.http80Open &&
-                      !probe.hasGeneralData)
-                    DetailRow(
-                      title: l.carrierPlanHttp80Open,
-                      value: Text(
-                        probe.http80LatencyMs > 0
-                            ? 'HTTP 80 · ${l.carrierProbeReachableMs(probe.http80LatencyMs)}'
-                            : 'HTTP 80',
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: true)
-                            .copyWith(color: colors.success),
-                      ),
-                    ),
-                  if (probe != null && probe.detectedPlans.isNotEmpty)
-                    for (final plan in probe.detectedPlans)
-                      DetailRow(
-                        title: _planLabel(context, plan.id),
-                        value: Text(
-                          plan.reachable
-                              ? (plan.protocol.isNotEmpty
-                                    ? '${plan.protocol} · ${l.carrierProbeReachableMs(plan.latencyMs)}'
-                                    : l.carrierProbeReachableMs(plan.latencyMs))
-                              : l.carrierProbeBlocked,
-                          style: AppTextStyle.subheadline
-                              .of(context, emphasized: plan.reachable)
-                              .copyWith(
-                                color: plan.reachable
-                                    ? colors.success
-                                    : colors.onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                ],
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.contentTopPadding,
+                bottom: 20 + context.bottomInset,
               ),
-              if (probe != null) ...[
-                const SizedBox(height: infoSectionSpacing),
-                generateSection(
-                  title: l.carrierDoctorSectionTitle,
-                  items: _buildDoctorItems(context, probe, smoothEnabled),
-                ),
-              ],
-              const SizedBox(height: infoSectionSpacing),
-              generateSection(
-                title: l.carrierCustomHostSection,
-                items: [
-                  FormRow(
-                    title: l.carrierCustomHostLabel,
-                    trailing: FormRowTextField(
-                      controller: _customHostController,
-                      hintText: 'm.tiktok.com',
-                      autocorrect: false,
-                    ),
-                  ),
-                  GroupedSectionItem(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _probingCustomHost
-                            ? null
-                            : () => unawaited(_runCustomHostProbe()),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (_probingCustomHost)
-                              const ActivityIndicator(size: 16)
-                            else
-                              const GlyphIcon(AppGlyphs.radar, fill: 1),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                _probingCustomHost
-                                    ? l.carrierCustomHostRunning
-                                    : l.carrierCustomHostRun,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+              sliver: SliverList.list(
+                children: [
+                  if (system.isAndroid) ...[
+                    generateSection(
+                      atTop: true,
+                      items: [
+                        DetailRow.stacked(
+                          title: l.carrierProbeSupportedSimsLabel,
+                          value: l.carrierProbeSupportedSimsValue,
+                        ),
+                        if (probe != null)
+                          DetailRow(
+                            title: l.carrierProbeCarrierLabel,
+                            value: Text(
+                              probe.carrierDisplayLabel,
+                              style: AppTextStyle.subheadline.of(
+                                context,
+                                emphasized: true,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_customHostResult case final hostRes?
-                      when hostRes.ok) ...[
-                    DetailRow(
-                      title: l.carrierCustomHostDnsRow,
-                      value: Text(
-                        hostRes.dnsResolved && hostRes.resolvedIp.isNotEmpty
-                            ? hostRes.resolvedIp
-                            : l.carrierProbeBlocked,
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: hostRes.dnsResolved)
-                            .copyWith(
-                              color: hostRes.dnsResolved
-                                  ? colors.success
-                                  : colors.onSurfaceVariant,
-                            ),
-                      ),
-                    ),
-                    DetailRow(
-                      title: l.carrierCustomHostTlsRow,
-                      value: Text(
-                        hostRes.tls443Ok
-                            ? l.carrierProbeReachableMs(hostRes.tls443Ms)
-                            : l.carrierProbeBlocked,
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: hostRes.tls443Ok)
-                            .copyWith(
-                              color: hostRes.tls443Ok
-                                  ? colors.success
-                                  : colors.onSurfaceVariant,
-                            ),
-                      ),
-                    ),
-                    DetailRow(
-                      title: l.carrierCustomHostHttpRow,
-                      value: Text(
-                        hostRes.http80Ok
-                            ? l.carrierProbeReachableMs(hostRes.http80Ms)
-                            : l.carrierProbeBlocked,
-                        style: AppTextStyle.subheadline
-                            .of(context, emphasized: hostRes.http80Ok)
-                            .copyWith(
-                              color: hostRes.http80Ok
-                                  ? colors.success
-                                  : colors.onSurfaceVariant,
-                            ),
-                      ),
-                    ),
-                    if (hostRes.captiveDetected)
-                      ListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.info,
-                          color: colors.primary,
-                        ),
-                        title: Text(l.carrierCustomHostCaptiveWarn),
-                      ),
-                    if (hostRes.anyPortOpen &&
-                        activeSniOverride != hostRes.host.toLowerCase())
-                      ListItem(
-                        leading: _applyingSni
-                            ? const ActivityIndicator(size: 18)
-                            : GlyphIcon(AppGlyphs.bolt, color: colors.primary),
-                        title: Text(
-                          l.carrierCustomHostApplyTitle(hostRes.host),
-                        ),
-                        subtitle: Text(l.carrierCustomHostApplyDesc),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: _applyingSni
-                            ? null
-                            : () => unawaited(_applySniOverride(hostRes.host)),
-                      ),
-                  ],
-                  if (activeSniOverride.isNotEmpty)
-                    ListItem(
-                      leading: _applyingSni
-                          ? const ActivityIndicator(size: 18)
-                          : GlyphIcon(
-                              AppGlyphs.checkCircle,
-                              color: colors.success,
-                            ),
-                      title: Text(
-                        l.carrierCustomHostActiveTitle(activeSniOverride),
-                      ),
-                      subtitle: Text(l.carrierCustomHostActiveDesc),
-                      trailing: const GlyphIcon(AppGlyphs.undo),
-                      onTap: _applyingSni
-                          ? null
-                          : () => unawaited(_clearSniOverride()),
-                    ),
-                ],
-              ),
-              const SizedBox(height: infoSectionSpacing),
-            ],
-            if (_loadingProfile)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: ActivityIndicator(size: 22)),
-              )
-            else if (_summary.isEmpty)
-              generateSection(
-                title: l.carrierProbeNodesSection,
-                items: [
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.info),
-                    title: Text(l.carrierProbeEmptyNodes),
-                  ),
-                ],
-              )
-            else
-              for (final category in orderedCategories)
-                if (_summary.byCategory[category] case final nodes?
-                    when nodes.isNotEmpty) ...[
-                  generateSection(
-                    title:
-                        '${_planLabel(context, category.id)} (${nodes.length})',
-                    items: [
-                      for (final node in nodes)
-                        ListItem(
-                          leading: GlyphIcon(
-                            activeTarget?.proxyName == node.proxyName
-                                ? AppGlyphs.checkCircle
-                                : AppGlyphs.bolt,
-                            color: activeTarget?.proxyName == node.proxyName
-                                ? colors.success
-                                : (category.isZeroRated
-                                      ? colors.primary
-                                      : colors.onSurfaceVariant),
                           ),
-                          title: Text(
-                            node.proxyName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            node.bugHost.isNotEmpty
-                                ? '${node.proxyType.toUpperCase()} · ${node.bugHost}'
-                                : node.proxyType.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                          onTap: _matching
-                              ? null
-                              : () => unawaited(
-                                  _selectNodeAndConnect(node.proxyName),
+                        DetailRow(
+                          title: l.status,
+                          value: _probing
+                              ? const SkeletonText(width: 120)
+                              : Text(
+                                  stateText,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyle.subheadline
+                                      .of(context, emphasized: true)
+                                      .copyWith(color: stateColor),
                                 ),
                         ),
+                        ListItem(
+                          leading: _probing
+                              ? const ActivityIndicator(size: 18)
+                              : const GlyphIcon(AppGlyphs.radar),
+                          title: Text(
+                            _probing
+                                ? l.carrierProbeRunning
+                                : l.carrierProbeRun,
+                          ),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: _probing ? null : () => unawaited(_runProbe()),
+                        ),
+                        if (probe != null && _summary.zeroRatedCount > 0)
+                          ListItem(
+                            leading: _matching
+                                ? const ActivityIndicator(size: 18)
+                                : GlyphIcon(
+                                    AppGlyphs.bolt,
+                                    color: colors.success,
+                                  ),
+                            title: Text(l.carrierProbeAutoMatch),
+                            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                            onTap: _matching
+                                ? null
+                                : () => unawaited(_autoSelectBestMatching()),
+                          ),
+                        ListItem.toggle(
+                          leading: const GlyphIcon(AppGlyphs.swap),
+                          title: Text(l.networkAutoSwitchTitle),
+                          subtitle: Text(l.networkAutoSwitchDesc),
+                          value: autoSwitchNetwork,
+                          onChanged: (value) {
+                            ref
+                                    .read(
+                                      autoSwitchNodeByNetworkProvider.notifier,
+                                    )
+                                    .value =
+                                value;
+                          },
+                        ),
+                        if (probe != null &&
+                            probe.http80Open &&
+                            !probe.hasGeneralData)
+                          DetailRow(
+                            title: l.carrierPlanHttp80Open,
+                            value: Text(
+                              probe.http80LatencyMs > 0
+                                  ? 'HTTP 80 · ${l.carrierProbeReachableMs(probe.http80LatencyMs)}'
+                                  : 'HTTP 80',
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: true)
+                                  .copyWith(color: colors.success),
+                            ),
+                          ),
+                        if (probe != null && probe.detectedPlans.isNotEmpty)
+                          for (final plan in probe.detectedPlans)
+                            DetailRow(
+                              title: _planLabel(context, plan.id),
+                              value: Text(
+                                plan.reachable
+                                    ? (plan.protocol.isNotEmpty
+                                          ? '${plan.protocol} · ${l.carrierProbeReachableMs(plan.latencyMs)}'
+                                          : l.carrierProbeReachableMs(
+                                              plan.latencyMs,
+                                            ))
+                                    : l.carrierProbeBlocked,
+                                style: AppTextStyle.subheadline
+                                    .of(context, emphasized: plan.reachable)
+                                    .copyWith(
+                                      color: plan.reachable
+                                          ? colors.success
+                                          : colors.onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
+                      ],
+                    ),
+                    if (probe != null) ...[
+                      const SizedBox(height: infoSectionSpacing),
+                      generateSection(
+                        title: l.carrierDoctorSectionTitle,
+                        items: _buildDoctorItems(context, probe, smoothEnabled),
+                      ),
                     ],
-                  ),
-                  const SizedBox(height: infoSectionSpacing),
+                    const SizedBox(height: infoSectionSpacing),
+                    generateSection(
+                      title: l.carrierCustomHostSection,
+                      items: [
+                        FormRow(
+                          title: l.carrierCustomHostLabel,
+                          trailing: FormRowTextField(
+                            controller: _customHostController,
+                            hintText: 'm.tiktok.com',
+                            autocorrect: false,
+                          ),
+                        ),
+                        GroupedSectionItem(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: _probingCustomHost
+                                  ? null
+                                  : () => unawaited(_runCustomHostProbe()),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (_probingCustomHost)
+                                    const ActivityIndicator(size: 16)
+                                  else
+                                    const GlyphIcon(AppGlyphs.radar, fill: 1),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      _probingCustomHost
+                                          ? l.carrierCustomHostRunning
+                                          : l.carrierCustomHostRun,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_customHostResult case final hostRes?
+                            when hostRes.ok) ...[
+                          DetailRow(
+                            title: l.carrierCustomHostDnsRow,
+                            value: Text(
+                              hostRes.dnsResolved &&
+                                      hostRes.resolvedIp.isNotEmpty
+                                  ? hostRes.resolvedIp
+                                  : l.carrierProbeBlocked,
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: hostRes.dnsResolved)
+                                  .copyWith(
+                                    color: hostRes.dnsResolved
+                                        ? colors.success
+                                        : colors.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                          DetailRow(
+                            title: l.carrierCustomHostTlsRow,
+                            value: Text(
+                              hostRes.tls443Ok
+                                  ? l.carrierProbeReachableMs(hostRes.tls443Ms)
+                                  : l.carrierProbeBlocked,
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: hostRes.tls443Ok)
+                                  .copyWith(
+                                    color: hostRes.tls443Ok
+                                        ? colors.success
+                                        : colors.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                          DetailRow(
+                            title: l.carrierCustomHostHttpRow,
+                            value: Text(
+                              hostRes.http80Ok
+                                  ? l.carrierProbeReachableMs(hostRes.http80Ms)
+                                  : l.carrierProbeBlocked,
+                              style: AppTextStyle.subheadline
+                                  .of(context, emphasized: hostRes.http80Ok)
+                                  .copyWith(
+                                    color: hostRes.http80Ok
+                                        ? colors.success
+                                        : colors.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                          if (hostRes.captiveDetected)
+                            ListItem(
+                              leading: GlyphIcon(
+                                AppGlyphs.info,
+                                color: colors.primary,
+                              ),
+                              title: Text(l.carrierCustomHostCaptiveWarn),
+                            ),
+                          if (hostRes.anyPortOpen &&
+                              activeSniOverride != hostRes.host.toLowerCase())
+                            ListItem(
+                              leading: _applyingSni
+                                  ? const ActivityIndicator(size: 18)
+                                  : GlyphIcon(
+                                      AppGlyphs.bolt,
+                                      color: colors.primary,
+                                    ),
+                              title: Text(
+                                l.carrierCustomHostApplyTitle(hostRes.host),
+                              ),
+                              subtitle: Text(l.carrierCustomHostApplyDesc),
+                              trailing: const GlyphIcon(
+                                AppGlyphs.chevronForward,
+                              ),
+                              onTap: _applyingSni
+                                  ? null
+                                  : () => unawaited(
+                                      _applySniOverride(hostRes.host),
+                                    ),
+                            ),
+                        ],
+                        if (activeSniOverride.isNotEmpty)
+                          ListItem(
+                            leading: _applyingSni
+                                ? const ActivityIndicator(size: 18)
+                                : GlyphIcon(
+                                    AppGlyphs.checkCircle,
+                                    color: colors.success,
+                                  ),
+                            title: Text(
+                              l.carrierCustomHostActiveTitle(activeSniOverride),
+                            ),
+                            subtitle: Text(l.carrierCustomHostActiveDesc),
+                            trailing: const GlyphIcon(AppGlyphs.undo),
+                            onTap: _applyingSni
+                                ? null
+                                : () => unawaited(_clearSniOverride()),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: infoSectionSpacing),
+                  ],
+                  if (_loadingProfile)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: ActivityIndicator(size: 22)),
+                    )
+                  else if (_summary.isEmpty)
+                    generateSection(
+                      title: l.carrierProbeNodesSection,
+                      items: [
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.info),
+                          title: Text(l.carrierProbeEmptyNodes),
+                        ),
+                      ],
+                    )
+                  else
+                    for (final category in orderedCategories)
+                      if (_summary.byCategory[category] case final nodes?
+                          when nodes.isNotEmpty) ...[
+                        generateSection(
+                          title:
+                              '${_planLabel(context, category.id)} (${nodes.length})',
+                          items: [
+                            for (final node in nodes)
+                              ListItem(
+                                leading: GlyphIcon(
+                                  activeTarget?.proxyName == node.proxyName
+                                      ? AppGlyphs.checkCircle
+                                      : AppGlyphs.bolt,
+                                  color:
+                                      activeTarget?.proxyName == node.proxyName
+                                      ? colors.success
+                                      : (category.isZeroRated
+                                            ? colors.primary
+                                            : colors.onSurfaceVariant),
+                                ),
+                                title: Text(
+                                  node.proxyName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  node.bugHost.isNotEmpty
+                                      ? '${node.proxyType.toUpperCase()} · ${node.bugHost}'
+                                      : node.proxyType.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: const GlyphIcon(
+                                  AppGlyphs.chevronForward,
+                                ),
+                                onTap: _matching
+                                    ? null
+                                    : () => unawaited(
+                                        _selectNodeAndConnect(node.proxyName),
+                                      ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: infoSectionSpacing),
+                      ],
                 ],
+              ),
+            ),
           ],
         ),
       ),

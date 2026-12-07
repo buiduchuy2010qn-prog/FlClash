@@ -199,6 +199,12 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
                       cardKey: widget.cardKeyOf(card),
                       index: index,
                       sway: sway,
+                      onMoveUp: index > 0
+                          ? () => _reorder(index, index - 1)
+                          : null,
+                      onMoveDown: index < cards.length - 1
+                          ? () => _reorder(index, index + 1)
+                          : null,
                       onRemove: card.removable ? () => _remove(card) : null,
                     ),
                   ),
@@ -408,6 +414,8 @@ class _EditableCard extends StatelessWidget {
     required this.cardKey,
     required this.index,
     required this.sway,
+    required this.onMoveUp,
+    required this.onMoveDown,
     required this.onRemove,
   });
 
@@ -415,33 +423,68 @@ class _EditableCard extends StatelessWidget {
   final GlobalKey cardKey;
   final int index;
   final Animation<double>? sway;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     final colorScheme = context.colorScheme;
+    final cardLabel = item.label(context);
     final card = AbsorbPointer(
       child: RepaintBoundary(key: cardKey, child: item.card),
     );
+    final onMoveUp = this.onMoveUp;
+    final onMoveDown = this.onMoveDown;
     final onRemove = this.onRemove;
-    final content = Stack(
-      fit: StackFit.passthrough,
-      children: [
-        ReorderDragStartListener(index: index, child: card),
-        if (onRemove != null)
+    final customActions = <CustomSemanticsAction, VoidCallback>{
+      CustomSemanticsAction(label: '${l.dashboardMoveUp} $cardLabel'):
+          ?onMoveUp,
+      CustomSemanticsAction(label: '${l.dashboardMoveDown} $cardLabel'):
+          ?onMoveDown,
+    };
+    final content = Semantics(
+      customSemanticsActions: customActions.isEmpty ? null : customActions,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ReorderDragStartListener(index: index, child: card),
           PositionedDirectional(
             top: 0,
             end: 0,
-            child: _RoundButton(
-              glyph: AppGlyphs.remove,
-              tooltip:
-                  '${context.appLocalizations.remove} ${item.label(context)}',
-              background: colorScheme.errorContainer,
-              foreground: colorScheme.onErrorContainer,
-              onPressed: onRemove,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (onMoveUp != null)
+                  _RoundButton(
+                    glyph: AppGlyphs.chevronUp,
+                    tooltip: '${l.dashboardMoveUp} $cardLabel',
+                    background: colorScheme.surfaceContainerHighest,
+                    foreground: colorScheme.onSurface,
+                    onPressed: onMoveUp,
+                  ),
+                if (onMoveDown != null)
+                  _RoundButton(
+                    glyph: AppGlyphs.chevronDown,
+                    tooltip: '${l.dashboardMoveDown} $cardLabel',
+                    background: colorScheme.surfaceContainerHighest,
+                    foreground: colorScheme.onSurface,
+                    onPressed: onMoveDown,
+                  ),
+                if (onRemove != null)
+                  _RoundButton(
+                    glyph: AppGlyphs.remove,
+                    tooltip: '${l.remove} $cardLabel',
+                    background: colorScheme.errorContainer,
+                    foreground: colorScheme.onErrorContainer,
+                    onPressed: onRemove,
+                  ),
+              ],
             ),
           ),
-      ],
+        ],
+      ),
     );
     final sway = this.sway;
     // The sway repaints every frame; the boundary keeps that to this card.
@@ -619,19 +662,27 @@ class _RoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox.square(
-      dimension: 28,
+      dimension: 44,
       child: IconButton(
         tooltip: tooltip,
         padding: EdgeInsets.zero,
         style: ButtonStyle.from(
-          backgroundColor: background,
+          backgroundColor: const Color(0x00000000),
           foregroundColor: foreground,
-          minimumSize: const Size.square(28),
-          fixedSize: const Size.square(28),
+          minimumSize: const Size.square(44),
+          fixedSize: const Size.square(44),
           tapTargetSize: TapTargetSize.shrinkWrap,
         ),
         onPressed: onPressed,
-        icon: GlyphIcon(glyph, size: 16, color: foreground),
+        icon: Container(
+          width: 28,
+          height: 28,
+          decoration: ShapeDecoration(
+            color: background,
+            shape: const CircleBorder(),
+          ),
+          child: Center(child: GlyphIcon(glyph, size: 16, color: foreground)),
+        ),
       ),
     );
   }

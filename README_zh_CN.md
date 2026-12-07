@@ -25,7 +25,7 @@
   </picture>
 </p>
 
-## 分支特性（至 v0.9.62）
+## 分支特性（至 v0.9.63）
 
 - **多语言与越南语界面优化**：完整支持 8 种语言（`vi`、`en`、`zh`、`ja`、`ko`、`ru`、`fr`、`es`），优化越南语排版显示。
 - **Android 后台与低内存稳定性**：支持配置 **Core 内存模式**（`low` 96 MB / `balanced` 160 MB / `maximum`），结合 Go 运行时内存限制（`SetMemoryLimit`/`SetGCPercent`）、Android 14+ 内存修剪回调与常驻 LMK 压力保护。

@@ -6699,4 +6699,19 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get resetCellularIpFailed =>
       'Не удалось автоматически переключить мобильные данные.';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      'Мобильные данные будут временно отключены примерно на 2 секунды для получения нового IP оператора и обновления соединений.';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'График дневного трафика за последние $count дн., пик $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => 'Переместить вверх';
+
+  @override
+  String get dashboardMoveDown => 'Переместить вниз';
 }

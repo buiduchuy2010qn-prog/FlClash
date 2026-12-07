@@ -254,86 +254,99 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
         ),
       ],
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            generateSection(
-              items: [
-                ListItem(
-                  leading: _running
-                      ? const ActivityIndicator(size: 18)
-                      : GlyphIcon(
-                          best != null ? AppGlyphs.speed : AppGlyphs.bolt,
-                          color: best != null ? colors.success : colors.primary,
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    items: [
+                      ListItem(
+                        leading: _running
+                            ? const ActivityIndicator(size: 18)
+                            : GlyphIcon(
+                                best != null ? AppGlyphs.speed : AppGlyphs.bolt,
+                                color: best != null
+                                    ? colors.success
+                                    : colors.primary,
+                              ),
+                        title: Text(
+                          _running
+                              ? l.speedtestRunning(_testedCount, _totalCount)
+                              : (best != null
+                                    ? l.speedtestBestBanner(
+                                        best.name,
+                                        best.mbps.toStringAsFixed(1),
+                                      )
+                                    : l.speedtestSubtitle),
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                         ),
-                  title: Text(
-                    _running
-                        ? l.speedtestRunning(_testedCount, _totalCount)
-                        : (best != null
-                              ? l.speedtestBestBanner(
-                                  best.name,
-                                  best.mbps.toStringAsFixed(1),
-                                )
-                              : l.speedtestSubtitle),
+                        subtitle: group != null ? Text(group.name) : null,
+                      ),
+                      GroupedSectionItem(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _running
+                                ? null
+                                : () => unawaited(_runSpeedtest()),
+                            icon: const GlyphIcon(AppGlyphs.speed, fill: 1),
+                            label: Text(l.speedtestRun),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  subtitle: group != null ? Text(group.name) : null,
-                ),
-                GroupedSectionItem(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _running
-                          ? null
-                          : () => unawaited(_runSpeedtest()),
-                      icon: const GlyphIcon(AppGlyphs.speed, fill: 1),
-                      label: Text(l.speedtestRun),
+                  if (_results.isNotEmpty) ...[
+                    const SizedBox(height: infoSectionSpacing),
+                    generateSection(
+                      items: [
+                        for (final item in _results)
+                          ListItem(
+                            leading: GlyphIcon(
+                              item.ok ? AppGlyphs.checkCircle : AppGlyphs.info,
+                              color: item.ok ? colors.success : colors.error,
+                            ),
+                            title: Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              item.ok
+                                  ? '${item.mbps.toStringAsFixed(1)} Mbps · '
+                                        '${item.delayMs}ms'
+                                        '${item.quarantined ? ' · ${l.speedtestQuarantinedTag}' : ''}'
+                                        '${item.name == currentSelected ? ' · ${l.speedtestCurrentBadge}' : ''}'
+                                  : (item.error.isNotEmpty
+                                        ? '${l.speedtestFailedLabel}: ${item.error}'
+                                        : l.speedtestFailedLabel),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            trailing: item.ok && item.name != currentSelected
+                                ? FilledButton(
+                                    onPressed: () => unawaited(_switchTo(item)),
+                                    child: Text(l.speedtestSwitchAction),
+                                  )
+                                : null,
+                          ),
+                      ],
                     ),
-                  ),
-                ),
-              ],
-            ),
-            if (_results.isNotEmpty) ...[
-              const SizedBox(height: infoSectionSpacing),
-              generateSection(
-                items: [
-                  for (final item in _results)
-                    ListItem(
-                      leading: GlyphIcon(
-                        item.ok ? AppGlyphs.checkCircle : AppGlyphs.info,
-                        color: item.ok ? colors.success : colors.error,
-                      ),
-                      title: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        item.ok
-                            ? '${item.mbps.toStringAsFixed(1)} Mbps · '
-                                  '${item.delayMs}ms'
-                                  '${item.quarantined ? ' · ${l.speedtestQuarantinedTag}' : ''}'
-                                  '${item.name == currentSelected ? ' · ${l.speedtestCurrentBadge}' : ''}'
-                            : (item.error.isNotEmpty
-                                  ? '${l.speedtestFailedLabel}: ${item.error}'
-                                  : l.speedtestFailedLabel),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: item.ok && item.name != currentSelected
-                          ? FilledButton(
-                              onPressed: () => unawaited(_switchTo(item)),
-                              child: Text(l.speedtestSwitchAction),
-                            )
-                          : null,
-                    ),
+                  ],
                 ],
               ),
-            ],
+            ),
           ],
         ),
       ),

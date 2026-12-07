@@ -6711,4 +6711,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get resetCellularIpFailed =>
       'Không thể tự tắt/bật dữ liệu di động trên thiết bị này.';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      'Tạm ngắt dữ liệu di động trong khoảng 2 giây để nhận IP nhà mạng mới và làm mới các kết nối đang mở.';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Biểu đồ lưu lượng $count ngày gần nhất, cao nhất $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => 'Chuyển lên';
+
+  @override
+  String get dashboardMoveDown => 'Chuyển xuống';
 }

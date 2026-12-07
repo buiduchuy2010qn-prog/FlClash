@@ -158,7 +158,7 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
         builder: (context) => CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+              padding: context.listInsets.page(
                 top: context.contentTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
@@ -174,6 +174,9 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
                             style: AppTextStyle.subheadline
                                 .of(context, emphasized: true)
                                 .copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                   color: (liveDown + liveUp) > 0
                                       ? colors.primary
                                       : colors.onSurfaceVariant,
@@ -184,6 +187,13 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
                           title: l.total,
                           value: Text(
                             '↓ ${sumDown.traffic.show} · ↑ ${sumUp.traffic.show}',
+                            style: AppTextStyle.subheadline
+                                .of(context)
+                                .copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
                         ),
                         GroupedSectionItem(
@@ -210,7 +220,7 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
                                       () => _sortBySpeed = isSpeedSort,
                                     ),
                                     builder: (foreground) => SizedBox(
-                                      height: 32,
+                                      height: 44,
                                       child: Center(
                                         child: Text(
                                           label,
@@ -312,10 +322,11 @@ class _AppTrafficRow extends StatelessWidget {
                     Text(
                       entry.totalBytes.traffic.show,
                       maxLines: 1,
-                      style: AppTextStyle.subheadline.of(
-                        context,
-                        emphasized: true,
-                      ),
+                      style: AppTextStyle.subheadline
+                          .of(context, emphasized: true)
+                          .copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                     ),
                   ],
                 ),
@@ -330,6 +341,9 @@ class _AppTrafficRow extends StatelessWidget {
                         style: AppTextStyle.caption1
                             .of(context)
                             .copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: hasSpeed
                                   ? colors.primary
                                   : colors.onSurfaceVariant,
@@ -344,7 +358,12 @@ class _AppTrafficRow extends StatelessWidget {
                         textAlign: TextAlign.end,
                         style: AppTextStyle.caption1
                             .of(context)
-                            .copyWith(color: colors.onSurfaceVariant),
+                            .copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: colors.onSurfaceVariant,
+                            ),
                       ),
                     ),
                   ],

@@ -154,124 +154,136 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
         ),
       ],
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            if (_loading)
-              generateSection(
-                items: [
-                  ListItem(
-                    leading: const ActivityIndicator(size: 18),
-                    title: Text(l.hotspotQrTitle),
-                  ),
-                ],
-              )
-            else if (!_info.supported)
-              generateSection(
-                items: [
-                  ListItem(
-                    leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
-                    title: Text(l.hotspotQrTitle),
-                    subtitle: Text(
-                      (_error?.isNotEmpty == true)
-                          ? _error!
-                          : l.hotspotSoftApUnsupported,
-                    ),
-                  ),
-                ],
-              )
-            else ...[
-              if (qrData.isNotEmpty) ...[
-                generateSection(
-                  items: [
-                    GroupedSectionItem(
-                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                      child: Column(
-                        children: [
-                          Center(child: QrCodeView(data: qrData, size: 220)),
-                          const SizedBox(height: 12),
-                          Text(
-                            _info.ssid,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyle.title3.of(context),
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  if (_loading)
+                    generateSection(
+                      items: [
+                        ListItem(
+                          leading: const ActivityIndicator(size: 18),
+                          title: Text(l.hotspotQrTitle),
+                        ),
+                      ],
+                    )
+                  else if (!_info.supported)
+                    generateSection(
+                      items: [
+                        ListItem(
+                          leading: GlyphIcon(
+                            AppGlyphs.info,
+                            color: colors.warning,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            l.hotspotQrScanHint,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyle.caption1
-                                .of(context)
-                                .copyWith(color: colors.onSurfaceVariant),
+                          title: Text(l.hotspotQrTitle),
+                          subtitle: Text(
+                            (_error?.isNotEmpty == true)
+                                ? _error!
+                                : l.hotspotSoftApUnsupported,
                           ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    if (qrData.isNotEmpty) ...[
+                      generateSection(
+                        items: [
+                          GroupedSectionItem(
+                            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                            child: Column(
+                              children: [
+                                Center(
+                                  child: QrCodeView(data: qrData, size: 220),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _info.ssid,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyle.title3.of(context),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  l.hotspotQrScanHint,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyle.caption1
+                                      .of(context)
+                                      .copyWith(color: colors.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_passphraseController.text.isNotEmpty)
+                            ListItem(
+                              leading: const GlyphIcon(AppGlyphs.copy),
+                              title: Text(l.hotspotCopyPassword),
+                              subtitle: Text(_passphraseController.text),
+                              onTap: () => unawaited(_copyPassword()),
+                            ),
                         ],
                       ),
-                    ),
-                    if (_passphraseController.text.isNotEmpty)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.copy),
-                        title: Text(l.hotspotCopyPassword),
-                        subtitle: Text(_passphraseController.text),
-                        onTap: () => unawaited(_copyPassword()),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: infoSectionSpacing),
-              ],
-              generateSection(
-                title: l.hotspotQrTitle,
-                items: [
-                  FormRow(
-                    title: l.hotspotSsidLabel,
-                    trailing: FormRowTextField(
-                      controller: _ssidController,
-                      hintText: 'FlClash-Hotspot',
-                      autocorrect: false,
-                    ),
-                  ),
-                  FormRow(
-                    title: l.hotspotPasswordLabel,
-                    trailing: FormRowTextField(
-                      controller: _passphraseController,
-                      hintText: '12345678',
-                      autocorrect: false,
-                    ),
-                  ),
-                  ListItem.toggle(
-                    title: Text(l.hotspotHiddenSsidToggle),
-                    value: _hidden,
-                    onChanged: (value) => setState(() => _hidden = value),
-                  ),
-                  if (_error != null && _error!.isNotEmpty)
-                    GroupedSectionItem(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: Text(
-                        _error!,
-                        style: AppTextStyle.caption1
-                            .of(context)
-                            .copyWith(color: colors.error),
-                      ),
-                    ),
-                  GroupedSectionItem(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _saving ? null : () => unawaited(_save()),
-                        child: Text(
-                          l.hotspotSaveWifiConfig,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: infoSectionSpacing),
+                    ],
+                    generateSection(
+                      title: l.hotspotQrTitle,
+                      items: [
+                        FormRow(
+                          title: l.hotspotSsidLabel,
+                          trailing: FormRowTextField(
+                            controller: _ssidController,
+                            hintText: 'FlClash-Hotspot',
+                            autocorrect: false,
+                          ),
                         ),
-                      ),
+                        FormRow(
+                          title: l.hotspotPasswordLabel,
+                          trailing: FormRowTextField(
+                            controller: _passphraseController,
+                            hintText: '12345678',
+                            autocorrect: false,
+                          ),
+                        ),
+                        ListItem.toggle(
+                          title: Text(l.hotspotHiddenSsidToggle),
+                          value: _hidden,
+                          onChanged: (value) => setState(() => _hidden = value),
+                        ),
+                        if (_error != null && _error!.isNotEmpty)
+                          GroupedSectionItem(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                            child: Text(
+                              _error!,
+                              style: AppTextStyle.caption1
+                                  .of(context)
+                                  .copyWith(color: colors.error),
+                            ),
+                          ),
+                        GroupedSectionItem(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => unawaited(_save()),
+                              child: Text(
+                                l.hotspotSaveWifiConfig,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ],
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -390,7 +402,7 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
                 semanticLabel: labelOf(options[i]),
                 onTap: () => onPick(options[i]),
                 builder: (foreground) => SizedBox(
-                  height: 34,
+                  height: 44,
                   child: Center(
                     child: Text(
                       labelOf(options[i]),
@@ -418,111 +430,125 @@ class _HotspotAutomationSheetState extends State<HotspotAutomationSheet> {
     return Scaffold(
       title: l.hotspotAutoTitle,
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            generateSection(
-              items: [
-                ListItem.toggle(
-                  title: Text(l.hotspotAutoNotifyNewClient),
-                  subtitle: Text(l.hotspotAutoNotifyNewClientDesc),
-                  value: _config.notifyNewClient,
-                  onChanged: (value) => unawaited(
-                    _save(_config.copyWith(notifyNewClient: value)),
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    items: [
+                      ListItem.toggle(
+                        title: Text(l.hotspotAutoNotifyNewClient),
+                        subtitle: Text(l.hotspotAutoNotifyNewClientDesc),
+                        value: _config.notifyNewClient,
+                        onChanged: (value) => unawaited(
+                          _save(_config.copyWith(notifyNewClient: value)),
+                        ),
+                      ),
+                      ListItem.toggle(
+                        title: Text(l.hotspotAutoWarn80),
+                        subtitle: Text(l.hotspotAutoWarn80Desc),
+                        value: _config.warnAt80Percent,
+                        onChanged: (value) => unawaited(
+                          _save(_config.copyWith(warnAt80Percent: value)),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                ListItem.toggle(
-                  title: Text(l.hotspotAutoWarn80),
-                  subtitle: Text(l.hotspotAutoWarn80Desc),
-                  value: _config.warnAt80Percent,
-                  onChanged: (value) => unawaited(
-                    _save(_config.copyWith(warnAt80Percent: value)),
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.hotspotAutoGuestTimeLabel,
+                    items: [
+                      _buildOptionStrip(
+                        options: _guestTimeOptions,
+                        selected: _config.guestTimeLimitMinutes,
+                        labelOf: (v) => v == 0
+                            ? l.hotspotAutoOff
+                            : l.hotspotAutoMinOption(v),
+                        onPick: (v) => unawaited(
+                          _save(_config.copyWith(guestTimeLimitMinutes: v)),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.hotspotAutoGuestTimeLabel,
-              items: [
-                _buildOptionStrip(
-                  options: _guestTimeOptions,
-                  selected: _config.guestTimeLimitMinutes,
-                  labelOf: (v) =>
-                      v == 0 ? l.hotspotAutoOff : l.hotspotAutoMinOption(v),
-                  onPick: (v) => unawaited(
-                    _save(_config.copyWith(guestTimeLimitMinutes: v)),
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.hotspotAutoGuestDataLabel,
+                    items: [
+                      _buildOptionStrip(
+                        options: _guestDataOptions,
+                        selected: _config.guestDataLimitMb,
+                        labelOf: (v) => v == 0
+                            ? l.hotspotAutoOff
+                            : l.hotspotAutoMbOption(v),
+                        onPick: (v) => unawaited(
+                          _save(_config.copyWith(guestDataLimitMb: v)),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.hotspotAutoGuestDataLabel,
-              items: [
-                _buildOptionStrip(
-                  options: _guestDataOptions,
-                  selected: _config.guestDataLimitMb,
-                  labelOf: (v) =>
-                      v == 0 ? l.hotspotAutoOff : l.hotspotAutoMbOption(v),
-                  onPick: (v) =>
-                      unawaited(_save(_config.copyWith(guestDataLimitMb: v))),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.hotspotAutoBatteryGuardLabel,
-              items: [
-                _buildOptionStrip(
-                  options: _batteryOptions,
-                  selected: _config.batteryGuardPercent,
-                  labelOf: (v) =>
-                      v == 0 ? l.hotspotAutoOff : l.hotspotAutoBatteryOption(v),
-                  onPick: (v) => unawaited(
-                    _save(_config.copyWith(batteryGuardPercent: v)),
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.hotspotAutoBatteryGuardLabel,
+                    items: [
+                      _buildOptionStrip(
+                        options: _batteryOptions,
+                        selected: _config.batteryGuardPercent,
+                        labelOf: (v) => v == 0
+                            ? l.hotspotAutoOff
+                            : l.hotspotAutoBatteryOption(v),
+                        onPick: (v) => unawaited(
+                          _save(_config.copyWith(batteryGuardPercent: v)),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: sleepUntil != null
-                  ? '${l.hotspotAutoSleepTimerLabel} · ${l.hotspotAutoSleepActiveUntil(sleepUntil)}'
-                  : l.hotspotAutoSleepTimerLabel,
-              items: [
-                _buildOptionStrip(
-                  options: _sleepOptions,
-                  selected: sleepSelected,
-                  labelOf: (v) =>
-                      v == 0 ? l.hotspotAutoOff : l.hotspotAutoMinOption(v),
-                  onPick: (v) {
-                    final endMs = v <= 0
-                        ? 0
-                        : DateTime.now().millisecondsSinceEpoch + v * 60000;
-                    unawaited(_save(_config.copyWith(sleepTimerEndMs: endMs)));
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            generateSection(
-              title: l.hotspotAutoIdleStopLabel,
-              items: [
-                _buildOptionStrip(
-                  options: _idleOptions,
-                  selected: _config.idleAutoStopMinutes,
-                  labelOf: (v) =>
-                      v == 0 ? l.hotspotAutoOff : l.hotspotAutoMinOption(v),
-                  onPick: (v) => unawaited(
-                    _save(_config.copyWith(idleAutoStopMinutes: v)),
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: sleepUntil != null
+                        ? '${l.hotspotAutoSleepTimerLabel} · ${l.hotspotAutoSleepActiveUntil(sleepUntil)}'
+                        : l.hotspotAutoSleepTimerLabel,
+                    items: [
+                      _buildOptionStrip(
+                        options: _sleepOptions,
+                        selected: sleepSelected,
+                        labelOf: (v) => v == 0
+                            ? l.hotspotAutoOff
+                            : l.hotspotAutoMinOption(v),
+                        onPick: (v) {
+                          final endMs = v <= 0
+                              ? 0
+                              : DateTime.now().millisecondsSinceEpoch +
+                                    v * 60000;
+                          unawaited(
+                            _save(_config.copyWith(sleepTimerEndMs: endMs)),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: infoSectionSpacing),
+                  generateSection(
+                    title: l.hotspotAutoIdleStopLabel,
+                    items: [
+                      _buildOptionStrip(
+                        options: _idleOptions,
+                        selected: _config.idleAutoStopMinutes,
+                        labelOf: (v) => v == 0
+                            ? l.hotspotAutoOff
+                            : l.hotspotAutoMinOption(v),
+                        onPick: (v) => unawaited(
+                          _save(_config.copyWith(idleAutoStopMinutes: v)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -613,97 +639,109 @@ class _AdbDiagnosticSheetState extends State<AdbDiagnosticSheet> {
         ),
       ],
       body: Builder(
-        builder: (context) => ListView(
-          shrinkWrap: true,
-          padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
-            bottom: 20 + context.bottomInset,
-          ),
-          children: [
-            generateSection(
-              items: [
-                if (_running)
-                  ListItem(
-                    leading: const ActivityIndicator(size: 18),
-                    title: Text(l.adbDiagTitle),
-                  )
-                else ...[
-                  ListItem(
-                    leading: GlyphIcon(
-                      _isHealthy ? AppGlyphs.checkCircle : AppGlyphs.info,
-                      color: _isHealthy ? okColor : warnColor,
-                    ),
-                    title: Text(_recommendationText(l)),
-                  ),
-                  DetailRow(
-                    title: l.adbDiagSdkRow,
-                    value: Text(
-                      _diag.sdkInt > 0 ? 'Android SDK ${_diag.sdkInt}' : '—',
-                    ),
-                  ),
-                  boolRow(l.adbDiagWifiRow, _diag.wifiConnected),
-                  boolRow(l.adbDiagPairedRow, _diag.adbPaired),
-                  boolRow(l.adbDiagUsbDebugRow, _diag.usbDebuggingEnabled),
-                  boolRow(l.adbDiagDaemonRow, _diag.daemonAlive),
-                  DetailRow(
-                    title: l.adbDiagContractRow,
-                    value: Text(
-                      'v${_diag.contractVersion} / v${_diag.expectedContractVersion}',
-                    ),
-                  ),
-                  DetailRow(
-                    title: l.adbDiagTcpRow,
-                    value: Text(
-                      _diag.tcpPortListening
-                          ? 'TCP ${_diag.tcpPort} OK'
-                          : (_diag.tcpModeEnabled
-                                ? 'TCP ${_diag.tcpPort}'
-                                : l.hotspotAutoOff),
-                      style: AppTextStyle.subheadline
-                          .of(context, emphasized: true)
-                          .copyWith(
-                            color: _diag.tcpPortListening ? okColor : warnColor,
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    items: [
+                      if (_running)
+                        ListItem(
+                          leading: const ActivityIndicator(size: 18),
+                          title: Text(l.adbDiagTitle),
+                        )
+                      else ...[
+                        ListItem(
+                          leading: GlyphIcon(
+                            _isHealthy ? AppGlyphs.checkCircle : AppGlyphs.info,
+                            color: _isHealthy ? okColor : warnColor,
                           ),
+                          title: Text(_recommendationText(l)),
+                        ),
+                        DetailRow(
+                          title: l.adbDiagSdkRow,
+                          value: Text(
+                            _diag.sdkInt > 0
+                                ? 'Android SDK ${_diag.sdkInt}'
+                                : '—',
+                          ),
+                        ),
+                        boolRow(l.adbDiagWifiRow, _diag.wifiConnected),
+                        boolRow(l.adbDiagPairedRow, _diag.adbPaired),
+                        boolRow(
+                          l.adbDiagUsbDebugRow,
+                          _diag.usbDebuggingEnabled,
+                        ),
+                        boolRow(l.adbDiagDaemonRow, _diag.daemonAlive),
+                        DetailRow(
+                          title: l.adbDiagContractRow,
+                          value: Text(
+                            'v${_diag.contractVersion} / v${_diag.expectedContractVersion}',
+                          ),
+                        ),
+                        DetailRow(
+                          title: l.adbDiagTcpRow,
+                          value: Text(
+                            _diag.tcpPortListening
+                                ? 'TCP ${_diag.tcpPort} OK'
+                                : (_diag.tcpModeEnabled
+                                      ? 'TCP ${_diag.tcpPort}'
+                                      : l.hotspotAutoOff),
+                            style: AppTextStyle.subheadline
+                                .of(context, emphasized: true)
+                                .copyWith(
+                                  color: _diag.tcpPortListening
+                                      ? okColor
+                                      : warnColor,
+                                ),
+                          ),
+                        ),
+                        DetailRow(
+                          title: l.adbDiagWirelessPortRow,
+                          value: Text(
+                            _diag.wirelessPort > 0
+                                ? '${_diag.wirelessHost}:${_diag.wirelessPort}'
+                                : '—',
+                          ),
+                        ),
+                        DetailRow(
+                          title: l.adbDiagShizukuRow,
+                          value: Text(
+                            _diag.shizukuGranted
+                                ? 'OK'
+                                : (_diag.shizukuRunning
+                                      ? l.shizukuStateReady
+                                      : (_diag.shizukuInstalled
+                                            ? l.shizukuStateNotRunning
+                                            : l.shizukuStateNotInstalled)),
+                          ),
+                        ),
+                        boolRow(l.adbDiagRootRow, _diag.rootAvailable),
+                        if (!_diag.usbDebuggingEnabled && !_diag.rootAvailable)
+                          ListItem(
+                            leading: const GlyphIcon(AppGlyphs.settings),
+                            title: Text(l.oemOpenDeveloperOptions),
+                            trailing: const GlyphIcon(AppGlyphs.openExternal),
+                            onTap: () => unawaited(app?.openDeveloperOptions()),
+                          ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: infoSectionSpacing),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FilledButton.icon(
+                      onPressed: _running ? null : () => unawaited(_run()),
+                      icon: const GlyphIcon(AppGlyphs.refresh, fill: 1),
+                      label: Text(l.adbDiagRun),
                     ),
                   ),
-                  DetailRow(
-                    title: l.adbDiagWirelessPortRow,
-                    value: Text(
-                      _diag.wirelessPort > 0
-                          ? '${_diag.wirelessHost}:${_diag.wirelessPort}'
-                          : '—',
-                    ),
-                  ),
-                  DetailRow(
-                    title: l.adbDiagShizukuRow,
-                    value: Text(
-                      _diag.shizukuGranted
-                          ? 'OK'
-                          : (_diag.shizukuRunning
-                                ? l.shizukuStateReady
-                                : (_diag.shizukuInstalled
-                                      ? l.shizukuStateNotRunning
-                                      : l.shizukuStateNotInstalled)),
-                    ),
-                  ),
-                  boolRow(l.adbDiagRootRow, _diag.rootAvailable),
-                  if (!_diag.usbDebuggingEnabled && !_diag.rootAvailable)
-                    ListItem(
-                      leading: const GlyphIcon(AppGlyphs.settings),
-                      title: Text(l.oemOpenDeveloperOptions),
-                      trailing: const GlyphIcon(AppGlyphs.openExternal),
-                      onTap: () => unawaited(app?.openDeveloperOptions()),
-                    ),
                 ],
-              ],
-            ),
-            const SizedBox(height: infoSectionSpacing),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: FilledButton.icon(
-                onPressed: _running ? null : () => unawaited(_run()),
-                icon: const GlyphIcon(AppGlyphs.refresh, fill: 1),
-                label: Text(l.adbDiagRun),
               ),
             ),
           ],

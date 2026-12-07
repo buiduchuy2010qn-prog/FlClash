@@ -1908,5 +1908,9 @@
   "resetCellularIpRunning": "Réinitialisation IP 4G/5G...",
   "resetCellularIpDone": "Données mobiles relancées et sockets actualisés.",
   "resetCellularIpNeedPrivilege": "Activez d’abord Shizuku ou le débogage sans fil dans Partage.",
-  "resetCellularIpFailed": "Impossible de basculer les données mobiles automatiquement."
+  "resetCellularIpFailed": "Impossible de basculer les données mobiles automatiquement.",
+  "resetCellularIpConfirmDesc": "Coupe temporairement les données mobiles pendant ~2 s afin d'obtenir une nouvelle adresse IP opérateur et d'actualiser les connexions.",
+  "dailyTrafficChartSemantics": "Graphique du trafic quotidien des {count} derniers jours, pic à {peak}",
+  "dashboardMoveUp": "Monter",
+  "dashboardMoveDown": "Descendre"
 }

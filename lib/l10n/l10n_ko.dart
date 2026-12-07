@@ -6481,4 +6481,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get resetCellularIpFailed => '이 기기에서 모바일 데이터를 자동으로 전환할 수 없습니다.';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      '모바일 데이터를 약 2초간 일시 해제하여 새 통신사 IP를 받고 활성 연결을 새로고침합니다.';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '최근 $count일간 일별 트래픽 차트, 최대 $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => '위로 이동';
+
+  @override
+  String get dashboardMoveDown => '아래로 이동';
 }

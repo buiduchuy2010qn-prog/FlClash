@@ -2192,5 +2192,9 @@
   "resetCellularIpRunning": "Đang đổi IP 4G/5G...",
   "resetCellularIpDone": "Đã bật lại dữ liệu di động và làm mới kết nối cho IP mới.",
   "resetCellularIpNeedPrivilege": "Hãy bật Shizuku hoặc ghép Gỡ lỗi không dây trong Phát Wi-Fi để dùng tính năng này.",
-  "resetCellularIpFailed": "Không thể tự tắt/bật dữ liệu di động trên thiết bị này."
+  "resetCellularIpFailed": "Không thể tự tắt/bật dữ liệu di động trên thiết bị này.",
+  "resetCellularIpConfirmDesc": "Tạm ngắt dữ liệu di động trong khoảng 2 giây để nhận IP nhà mạng mới và làm mới các kết nối đang mở.",
+  "dailyTrafficChartSemantics": "Biểu đồ lưu lượng {count} ngày gần nhất, cao nhất {peak}",
+  "dashboardMoveUp": "Chuyển lên",
+  "dashboardMoveDown": "Chuyển xuống"
 }

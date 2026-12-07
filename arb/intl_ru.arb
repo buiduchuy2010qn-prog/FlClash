@@ -1908,5 +1908,9 @@
   "resetCellularIpRunning": "Сброс 4G/5G IP...",
   "resetCellularIpDone": "Мобильные данные перезапущены, соединения обновлены.",
   "resetCellularIpNeedPrivilege": "Сначала включите Shizuku или беспроводную отладку в меню раздачи.",
-  "resetCellularIpFailed": "Не удалось автоматически переключить мобильные данные."
+  "resetCellularIpFailed": "Не удалось автоматически переключить мобильные данные.",
+  "resetCellularIpConfirmDesc": "Мобильные данные будут временно отключены примерно на 2 секунды для получения нового IP оператора и обновления соединений.",
+  "dailyTrafficChartSemantics": "График дневного трафика за последние {count} дн., пик {peak}",
+  "dashboardMoveUp": "Переместить вверх",
+  "dashboardMoveDown": "Переместить вниз"
 }

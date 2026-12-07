@@ -6760,4 +6760,19 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get resetCellularIpFailed =>
       'No se pudieron alternar los datos móviles automáticamente.';
+
+  @override
+  String get resetCellularIpConfirmDesc =>
+      'Desconecta temporalmente los datos móviles durante ~2 s para obtener una nueva IP del operador y actualizar las conexiones activas.';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Gráfico de tráfico diario de los últimos $count días, pico $peak';
+  }
+
+  @override
+  String get dashboardMoveUp => 'Subir';
+
+  @override
+  String get dashboardMoveDown => 'Bajar';
 }

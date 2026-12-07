@@ -215,90 +215,101 @@ class _LeakCheckSheetState extends ConsumerState<_LeakCheckSheet> {
           ),
         ),
       ],
-      body: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.contentTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            title: l.basicInfo,
-            items: [
-              DetailRow(
-                title: l.status,
-                value: _loading
-                    ? const SkeletonText(width: 96)
-                    : Text(
-                        tunnelProtected
-                            ? l.leakCheckProtected
-                            : l.leakCheckExposed,
-                        style: TextStyle(
-                          color: tunnelProtected
-                              ? colors.success
-                              : colors.error,
-                        ),
-                      ),
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.contentTopPadding,
+                bottom: 20 + context.bottomInset,
               ),
-              if (metaParts.isNotEmpty && !_loading)
-                DetailRow(
-                  title: l.outbound,
-                  value: Text(metaParts.join(' · ')),
-                ),
-            ],
-          ),
-          generateSection(
-            title: l.network,
-            items: [
-              DetailRow(
-                title: l.leakCheckTunnelIp,
-                copyText: _tunnelV4.ip,
-                value: _loading
-                    ? const SkeletonText(width: 110)
-                    : Text(
-                        _formatIp(
-                          _tunnelV4,
-                          hideIp: hideIp,
-                          unavailableLabel: l.serviceFailed,
-                        ),
+              sliver: SliverList.list(
+                children: [
+                  generateSection(
+                    title: l.basicInfo,
+                    items: [
+                      DetailRow(
+                        title: l.status,
+                        value: _loading
+                            ? const SkeletonText(width: 96)
+                            : Text(
+                                tunnelProtected
+                                    ? l.leakCheckProtected
+                                    : l.leakCheckExposed,
+                                style: TextStyle(
+                                  color: tunnelProtected
+                                      ? colors.success
+                                      : colors.error,
+                                ),
+                              ),
                       ),
-              ),
-              DetailRow(
-                title: l.leakCheckDirectIp,
-                copyText: _directV4.ip,
-                value: _loading
-                    ? const SkeletonText(width: 110)
-                    : Text(
-                        _formatIp(
-                          _directV4,
-                          hideIp: hideIp,
-                          unavailableLabel: l.none,
+                      if (metaParts.isNotEmpty && !_loading)
+                        DetailRow(
+                          title: l.outbound,
+                          value: Text(metaParts.join(' · ')),
                         ),
-                      ),
-              ),
-              DetailRow(
-                title: l.leakCheckDnsStatus,
-                value: Text(
-                  dnsSafe ? l.leakCheckDnsSafe : l.leakCheckDnsWarn,
-                  style: TextStyle(
-                    color: dnsSafe ? colors.success : colors.warning,
+                    ],
                   ),
-                ),
-              ),
-              DetailRow(
-                title: 'IPv6',
-                value: _loading
-                    ? const SkeletonText(width: 84)
-                    : Text(
-                        ipv6Leaked ? l.leakCheckIpv6Warn : l.leakCheckIpv6Safe,
-                        style: TextStyle(
-                          color: ipv6Leaked ? colors.error : colors.success,
+                  generateSection(
+                    title: l.network,
+                    items: [
+                      DetailRow(
+                        title: l.leakCheckTunnelIp,
+                        copyText: _tunnelV4.ip,
+                        value: _loading
+                            ? const SkeletonText(width: 110)
+                            : Text(
+                                _formatIp(
+                                  _tunnelV4,
+                                  hideIp: hideIp,
+                                  unavailableLabel: l.serviceFailed,
+                                ),
+                              ),
+                      ),
+                      DetailRow(
+                        title: l.leakCheckDirectIp,
+                        copyText: _directV4.ip,
+                        value: _loading
+                            ? const SkeletonText(width: 110)
+                            : Text(
+                                _formatIp(
+                                  _directV4,
+                                  hideIp: hideIp,
+                                  unavailableLabel: l.none,
+                                ),
+                              ),
+                      ),
+                      DetailRow(
+                        title: l.leakCheckDnsStatus,
+                        value: Text(
+                          dnsSafe ? l.leakCheckDnsSafe : l.leakCheckDnsWarn,
+                          style: TextStyle(
+                            color: dnsSafe ? colors.success : colors.warning,
+                          ),
                         ),
                       ),
+                      DetailRow(
+                        title: 'IPv6',
+                        value: _loading
+                            ? const SkeletonText(width: 84)
+                            : Text(
+                                ipv6Leaked
+                                    ? l.leakCheckIpv6Warn
+                                    : l.leakCheckIpv6Safe,
+                                style: TextStyle(
+                                  color: ipv6Leaked
+                                      ? colors.error
+                                      : colors.success,
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -158,12 +158,20 @@ class VpnWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_hotspot_btn, hotspotPi)
             if (hotspotActive) {
                 views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_on)
+                views.setTextColor(
+                    R.id.widget_hotspot_btn,
+                    ContextCompat.getColor(context, R.color.widget_btn_text),
+                )
                 views.setTextViewText(
                     R.id.widget_hotspot_btn,
                     context.localizedString(CommonR.string.widget_hotspot_on, "Wi-Fi · %1\$d", hotspotClients),
                 )
             } else {
                 views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_secondary)
+                views.setTextColor(
+                    R.id.widget_hotspot_btn,
+                    ContextCompat.getColor(context, R.color.widget_text_primary),
+                )
                 views.setTextViewText(
                     R.id.widget_hotspot_btn,
                     context.localizedString(CommonR.string.widget_hotspot_off, "Hotspot"),
@@ -183,12 +191,20 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_bank_btn, bankPi)
                 if (bankHidden) {
                     views.setInt(R.id.widget_bank_btn, "setBackgroundResource", R.drawable.widget_btn_on)
+                    views.setTextColor(
+                        R.id.widget_bank_btn,
+                        ContextCompat.getColor(context, R.color.widget_btn_text),
+                    )
                     views.setTextViewText(
                         R.id.widget_bank_btn,
                         context.localizedString(CommonR.string.widget_bank_on, "Bank ✓"),
                     )
                 } else {
                     views.setInt(R.id.widget_bank_btn, "setBackgroundResource", R.drawable.widget_btn_secondary)
+                    views.setTextColor(
+                        R.id.widget_bank_btn,
+                        ContextCompat.getColor(context, R.color.widget_text_primary),
+                    )
                     views.setTextViewText(
                         R.id.widget_bank_btn,
                         context.localizedString(CommonR.string.widget_bank_off, "Bank"),
