@@ -146,3 +146,28 @@ test('giving the title clears the label once nothing else is missing', async () 
     ['removeLabel'],
   );
 });
+
+test('parseForm handles Windows CRLF line endings identically to LF', () => {
+  const sample = [
+    'title: "[BUG] "',
+    'labels: [bug, triage]',
+    'body:',
+    '  - type: input',
+    '    id: version',
+    '    attributes:',
+    '      label: Version',
+    '    validations:',
+    '      required: true',
+    '  - type: checkboxes',
+    '    id: checks',
+    '    attributes:',
+    '      label: Confirm',
+    '      options:',
+    '        - label: I tested the latest build',
+    '          required: true',
+  ];
+  assert.deepEqual(
+    gate.parseForm(sample.join('\r\n')),
+    gate.parseForm(sample.join('\n')),
+  );
+});

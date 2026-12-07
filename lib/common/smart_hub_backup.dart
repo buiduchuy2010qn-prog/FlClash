@@ -6,7 +6,7 @@ import 'package:fl_clash/common/common.dart';
 /// app preferences and Android shared state outside `Config` / Drift DB.
 abstract final class SmartHubBackupCodec {
   static const key = 'smartHubExtras';
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   static Future<Map<String, dynamic>> exportExtras({
     Future<String?> Function()? exportHotspotState,
@@ -19,11 +19,20 @@ abstract final class SmartHubBackupCodec {
         ? null
         : await exportBankPrivacyState();
     final customSni = (await preferences.getCustomSniOverride())?.trim() ?? '';
+    final optimize4gSnapshot =
+        (await preferences.getOptimize4gSnapshot())?.trim() ?? '';
+    final speedBoostSnapshot =
+        (await preferences.getSpeedBoostSnapshot())?.trim() ?? '';
     return <String, dynamic>{
       'v': schemaVersion,
       'adBlockShield': await preferences.getAdBlockShield(),
       'optimize4gPreset': await preferences.getOptimize4gPreset(),
       'speedBoostPreset': await preferences.getSpeedBoostPreset(),
+      'autoFailover': await preferences.getAutoFailover(),
+      'coreMemoryMode': await preferences.getCoreMemoryMode(),
+      'mobileDelayTestConcurrency': await preferences
+          .getMobileDelayTestConcurrency(),
+      'privacyScreenShield': await preferences.getPrivacyScreenShield(),
       'autoVpnOnCellular': await preferences.getAutoVpnOnCellular(),
       'autoVpnOffWifi': await preferences.getAutoVpnOffWifi(),
       'autoStartOnBoot': await preferences.getAutoStartOnBoot(),
@@ -36,6 +45,10 @@ abstract final class SmartHubBackupCodec {
       'dailyTrafficEnabled': await preferences.getDailyTrafficEnabled(),
       'dailyTrafficHistory': await preferences.getDailyTrafficHistory(),
       'trustedSecurityProfiles': await preferences.getTrustedSecurityProfiles(),
+      if (optimize4gSnapshot.isNotEmpty)
+        'optimize4gSnapshot': optimize4gSnapshot,
+      if (speedBoostSnapshot.isNotEmpty)
+        'speedBoostSnapshot': speedBoostSnapshot,
       if (customSni.isNotEmpty) 'customSniOverride': customSni,
       if (hotspotJson != null && hotspotJson.isNotEmpty)
         'hotspotStateJson': hotspotJson,
@@ -49,6 +62,7 @@ abstract final class SmartHubBackupCodec {
     Future<void> Function(String rawJson)? importHotspotState,
     Future<void> Function(String rawJson)? importBankPrivacyState,
   }) async {
+    final schemaV = raw['v'] is num ? (raw['v'] as num).toInt() : 0;
     if (raw['adBlockShield'] case final bool value) {
       await preferences.setAdBlockShield(value);
     }
@@ -57,6 +71,24 @@ abstract final class SmartHubBackupCodec {
     }
     if (raw['speedBoostPreset'] case final bool value) {
       await preferences.setSpeedBoostPreset(value);
+    }
+    if (raw['autoFailover'] case final bool value) {
+      await preferences.setAutoFailover(value);
+    }
+    if (raw['coreMemoryMode'] case final String rawMode) {
+      final mode = rawMode.trim().toLowerCase();
+      if (mode == 'low' || mode == 'balanced' || mode == 'maximum') {
+        await preferences.setCoreMemoryMode(mode);
+      }
+    }
+    if (raw['mobileDelayTestConcurrency'] case final num rawSlots) {
+      final slots = rawSlots.toInt();
+      if (mobileDelayTestConcurrencyOptions.contains(slots)) {
+        await preferences.setMobileDelayTestConcurrency(slots);
+      }
+    }
+    if (raw['privacyScreenShield'] case final bool value) {
+      await preferences.setPrivacyScreenShield(value);
     }
     if (raw['autoVpnOnCellular'] case final bool value) {
       await preferences.setAutoVpnOnCellular(value);
@@ -95,6 +127,18 @@ abstract final class SmartHubBackupCodec {
     if (raw['trustedSecurityProfiles'] case final String rawTrusted
         when _isValidJson(rawTrusted)) {
       await preferences.setTrustedSecurityProfiles(rawTrusted);
+    }
+    if (raw['optimize4gSnapshot'] case final String rawSnap
+        when _isValidJson(rawSnap)) {
+      await preferences.setOptimize4gSnapshot(rawSnap);
+    } else if (schemaV >= 2) {
+      await preferences.setOptimize4gSnapshot(null);
+    }
+    if (raw['speedBoostSnapshot'] case final String rawSnap
+        when _isValidJson(rawSnap)) {
+      await preferences.setSpeedBoostSnapshot(rawSnap);
+    } else if (schemaV >= 2) {
+      await preferences.setSpeedBoostSnapshot(null);
     }
     if (raw['customSniOverride'] case final String rawSni) {
       await preferences.setCustomSniOverride(rawSni);

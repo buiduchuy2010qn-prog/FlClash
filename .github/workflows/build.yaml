@@ -40,6 +40,7 @@ jobs:
       app_version: ${{ steps.meta.outputs.app_version }}
       core_changed: ${{ steps.meta.outputs.core_changed }}
       target_platform: ${{ steps.meta.outputs.target_platform }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -62,7 +63,7 @@ jobs:
             base="${BASH_REMATCH[1]}"
             release_tag="$TAG"
           elif [ -n "$INPUT_TAG" ]; then
-            if [[ ! "$INPUT_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            if [[ ! "$INPUT_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
               echo "::error::Invalid release_tag $INPUT_TAG"
               exit 1
             fi
@@ -97,11 +98,18 @@ jobs:
             core_changed="false"
           fi
 
+          if [[ "$release_tag" == *-pre.* ]]; then
+            is_prerelease="true"
+          else
+            is_prerelease="false"
+          fi
+
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
           echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
           echo "core_changed=$core_changed" >> "$GITHUB_OUTPUT"
           echo "target_platform=$target_platform" >> "$GITHUB_OUTPUT"
-          echo "Resolved: version=$app_version tag=$release_tag core_changed=$core_changed target_platform=$target_platform"
+          echo "is_prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
+          echo "Resolved: version=$app_version tag=$release_tag is_prerelease=$is_prerelease core_changed=$core_changed target_platform=$target_platform"
 
   dart:
     name: L10n & Verify
@@ -191,10 +199,13 @@ jobs:
           test/common/app_localizations_test.dart
           test/common/app_update_test.dart
           test/common/request_test.dart
+          test/common/adblock_and_speedtest_test.dart
           test/common/helpers_test.dart
           test/common/carrier_plan_matcher_test.dart
           test/common/cloudflare_warp_generator_test.dart
           test/common/windows_hotspot_helper_test.dart
+          test/providers/speed_boost_preset_test.dart
+          test/features/smart_hub_sheets_test.dart
           test/widgets/update_dialog_test.dart
 
   build-android:
@@ -256,7 +267,7 @@ jobs:
           test -z "$(gofmt -l ./*.go)" || { gofmt -d ./*.go >&2; exit 1; }
           go test -count=1 .
           GOOS=android GOARCH=arm64 go vet -tags=with_gvisor . ./mobile ./tun ./platform
-          GOOS=android GOARCH=arm go vet -tags=with_gvisor . ./mobile ./tun ./platform
+          GOOS=linux GOARCH=arm GOARM=7 go vet -tags=with_gvisor . ./tun
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
@@ -479,6 +490,7 @@ jobs:
         with:
           tag_name: ${{ needs.version.outputs.release_tag }}
           name: FlClash ${{ needs.version.outputs.release_tag }}
-          make_latest: ${{ needs.version.outputs.target_platform != 'windows' }}
+          prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.target_platform != 'windows' }}
           body_path: ./release_notes.txt
           files: ./dist/*

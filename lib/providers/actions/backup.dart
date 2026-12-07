@@ -170,6 +170,10 @@ class BackupAction extends _$BackupAction {
         ref.invalidate(adBlockShieldProvider);
         ref.invalidate(optimize4gPresetProvider);
         ref.invalidate(speedBoostPresetProvider);
+        ref.invalidate(autoFailoverProvider);
+        ref.invalidate(coreMemoryModeProvider);
+        ref.invalidate(mobileDelayTestConcurrencyProvider);
+        ref.invalidate(privacyScreenShieldProvider);
         ref.invalidate(autoVpnOnCellularProvider);
         ref.invalidate(autoVpnOffWifiProvider);
         ref.invalidate(autoStartOnBootProvider);

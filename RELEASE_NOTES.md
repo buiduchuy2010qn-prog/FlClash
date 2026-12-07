@@ -1,4 +1,5 @@
-- Chuẩn hóa toàn bộ hộp thoại Smart Hub, Phát Wi-Fi, Lưu lượng ngày, Kiểm tra rò rỉ và Cổng tài khoản sang thanh cuộn Sliver thích ứng mượt hơn và chừa lề an toàn chuẩn trên mọi màn hình
-- Nâng chiều cao vùng chạm nút lọc, nút chuyển thứ tự thẻ Dashboard, nút quét ping proxy và toàn bộ nút điều khiển trên Widget màn hình chính lên tối thiểu 44dp giúp thao tác một tay chính xác hơn
-- Cải thiện tương phản màu WCAG AA cho Widget Android (cả nền sáng lẫn nền tối), bổ sung biểu đồ lưu lượng ngày chạm từng cột để xem chi tiết, hộp thoại xác nhận trước khi đổi IP 4G/5G và gợi ý tự điền mật khẩu
-- Tối ưu khả năng tiếp cận (TalkBack/Focus) cho lưới chọn biểu tượng, chống tràn chữ cỡ lớn ở thẻ RAM và sửa trùng nhãn MTU trong Cài đặt
+- Sửa lỗi tự đổi node (Smart Failover) ghi đè lựa chọn thủ công mới nhất bằng cơ chế kiểm tra trạng thái chạy, phiên cấu hình và thứ tự chọn node trước khi chuyển tuyến và đóng kết nối
+- Sửa lỗi máy Windows bỏ lỡ cập nhật OTA do giới hạn 15 bản phát hành bằng cơ chế đọc nối nhiều trang release
+- Khôi phục đầy đủ trạng thái bật/tắt TUN trên máy tính và chế độ dò tiến trình trên Android khi tắt chế độ Tăng tốc
+- Mở rộng sao lưu và khôi phục Smart Hub (lược đồ v2) bổ sung giới hạn RAM lõi mạng, số luồng quét ping, tự đổi node, màn hình riêng tư và bản chụp cài đặt trước khi bật preset
+- Chuẩn hóa quy trình phát hành bản thử (prerelease) không gắn nhầm nhãn Latest, bổ sung CI kiểm tra tự động cho push/PR và sửa lỗi đọc mẫu CRLF trên Windows

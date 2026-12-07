@@ -707,8 +707,10 @@ func alignMirroredSelectorGroups(
 	deadLeaf string,
 	nextLeaf string,
 	probeURL string,
+	expectedEpoch uint64,
+	expectedManualSeq uint64,
 ) {
-	if nextLeaf == "" {
+	if nextLeaf == "" || ctx.Err() != nil || !isRunning.Load() {
 		return
 	}
 	shouldReplace := func(otherNow string) bool {
@@ -730,6 +732,9 @@ func alignMirroredSelectorGroups(
 
 	if switchedGroupName == globalProxyName {
 		for _, otherName := range config.GetProxyNameList() {
+			if ctx.Err() != nil || !isRunning.Load() {
+				return
+			}
 			if otherName == "" || otherName == switchedGroupName {
 				continue
 			}
@@ -741,8 +746,15 @@ func alignMirroredSelectorGroups(
 			if !ok || pg.Hidden() || !groupContainsProxy(pg, nextLeaf) {
 				continue
 			}
-			if shouldReplace(pg.Now()) {
-				_ = handleChangeProxy(&ChangeProxyParams{GroupName: otherName, ProxyName: nextLeaf})
+			otherNow := pg.Now()
+			if shouldReplace(otherNow) {
+				_ = handleChangeProxyIfUnchanged(
+					&ChangeProxyParams{GroupName: otherName, ProxyName: nextLeaf},
+					otherNow,
+					expectedEpoch,
+					expectedManualSeq,
+					false,
+				)
 			}
 		}
 		return
@@ -758,7 +770,13 @@ func alignMirroredSelectorGroups(
 	}
 	globalNow := globalPg.Now()
 	if isLeafSwitchTarget(globalNow) && shouldReplace(globalNow) {
-		_ = handleChangeProxy(&ChangeProxyParams{GroupName: globalProxyName, ProxyName: nextLeaf})
+		_ = handleChangeProxyIfUnchanged(
+			&ChangeProxyParams{GroupName: globalProxyName, ProxyName: nextLeaf},
+			globalNow,
+			expectedEpoch,
+			expectedManualSeq,
+			false,
+		)
 	}
 }
 
@@ -792,6 +810,9 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 	if !ok || !isLeafSwitchTarget(currentPick) {
 		return
 	}
+	startEpoch, _ := routeStamp()
+	startManualSeq := manualSelectionSeq.Load()
+	requireAutoFailover := !deadOnly && !forceProbe
 
 	stalledLeaf, stalled := detectStalledProxyInStats(currentPick, now)
 	stalledSuspected := !deadOnly && stalled && stalledLeaf == currentPick && suspectDue
@@ -828,7 +849,13 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 	if ctx.Err() != nil || !isRunning.Load() {
 		return
 	}
-	if !deadOnly && !forceProbe && !IsAutoFailoverEnabled() {
+	if curEpoch, _ := routeStamp(); curEpoch != startEpoch || manualSelectionSeq.Load() != startManualSeq {
+		return
+	}
+	if requireAutoFailover && !IsAutoFailoverEnabled() {
+		return
+	}
+	if latestGroup, err := selectableGroup(groupName); err != nil || latestGroup.Now() != currentPick {
 		return
 	}
 	confirmedDelay := probeLeafDelayMs(ctx, currentPick, probeURL, smartFailoverProbeTimeout)
@@ -885,12 +912,20 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 		return
 	}
 
-	closeConnectionsForLeaf(currentPick)
-	res := handleChangeProxy(&ChangeProxyParams{GroupName: groupName, ProxyName: bestName})
+	if ctx.Err() != nil || !isRunning.Load() {
+		return
+	}
+	res := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: groupName, ProxyName: bestName},
+		currentPick,
+		startEpoch,
+		startManualSeq,
+		requireAutoFailover,
+	)
 	if res == nil || !res.Changed {
 		return
 	}
-	alignMirroredSelectorGroups(ctx, groupName, currentPick, bestName, probeURL)
+	alignMirroredSelectorGroups(ctx, groupName, currentPick, bestName, probeURL, startEpoch, startManualSeq)
 
 	smartFailoverMu.Lock()
 	lastAutoSwitchAt = time.Now()

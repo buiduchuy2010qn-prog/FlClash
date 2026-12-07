@@ -89,10 +89,19 @@ void main() {
     'SmartHubBackupCodec round-trips preferences and optional hotspot JSON',
     () async {
       SharedPreferences.setMockInitialValues({});
+      await preferences.rebind();
       await preferences.setAdBlockShield(true);
       await preferences.setAutoVpnTrustedWifiOnly(true);
       await preferences.setAutoVpnOnUntrustedWifi(true);
       await preferences.setSpeedBoostPreset(true);
+      await preferences.setAutoFailover(true);
+      await preferences.setCoreMemoryMode('low');
+      await preferences.setMobileDelayTestConcurrency(10);
+      await preferences.setPrivacyScreenShield(true);
+      await preferences.setOptimize4gSnapshot('{"clash":{"mode":"rule"}}');
+      await preferences.setSpeedBoostSnapshot(
+        '{"clash":{"tun":{"enable":false}}}',
+      );
       await preferences.setCustomSniOverride('m.tiktok.com');
 
       final exported = await SmartHubBackupCodec.exportExtras(
@@ -101,15 +110,26 @@ void main() {
         exportBankPrivacyState: () async =>
             '{"v":1,"stealthMode":"debug_only","autoRestoreMinutes":10,"customSafeApps":["com.example.bank"]}',
       );
+      expect(exported['v'], SmartHubBackupCodec.schemaVersion);
       expect(exported['adBlockShield'], isTrue);
       expect(exported['autoVpnTrustedWifiOnly'], isTrue);
       expect(exported['autoVpnOnUntrustedWifi'], isTrue);
       expect(exported['speedBoostPreset'], isTrue);
+      expect(exported['autoFailover'], isTrue);
+      expect(exported['coreMemoryMode'], 'low');
+      expect(exported['mobileDelayTestConcurrency'], 10);
+      expect(exported['privacyScreenShield'], isTrue);
+      expect(exported['optimize4gSnapshot'], '{"clash":{"mode":"rule"}}');
+      expect(
+        exported['speedBoostSnapshot'],
+        '{"clash":{"tun":{"enable":false}}}',
+      );
       expect(exported['customSniOverride'], 'm.tiktok.com');
       expect(exported['hotspotStateJson'], contains('Guest'));
       expect(exported['bankPrivacyStateJson'], contains('com.example.bank'));
 
       SharedPreferences.setMockInitialValues({});
+      await preferences.rebind();
       String? importedHotspot;
       String? importedBankPrivacy;
       await SmartHubBackupCodec.restoreExtras(
@@ -125,9 +145,32 @@ void main() {
       expect(await preferences.getAutoVpnTrustedWifiOnly(), isTrue);
       expect(await preferences.getAutoVpnOnUntrustedWifi(), isTrue);
       expect(await preferences.getSpeedBoostPreset(), isTrue);
+      expect(await preferences.getAutoFailover(), isTrue);
+      expect(await preferences.getCoreMemoryMode(), 'low');
+      expect(await preferences.getMobileDelayTestConcurrency(), 10);
+      expect(await preferences.getPrivacyScreenShield(), isTrue);
+      expect(
+        await preferences.getOptimize4gSnapshot(),
+        '{"clash":{"mode":"rule"}}',
+      );
+      expect(
+        await preferences.getSpeedBoostSnapshot(),
+        '{"clash":{"tun":{"enable":false}}}',
+      );
       expect(await preferences.getCustomSniOverride(), 'm.tiktok.com');
       expect(importedHotspot, contains('Guest'));
       expect(importedBankPrivacy, contains('com.example.bank'));
+
+      // Invalid values are ignored and absent snapshots in v2 clear stale ones.
+      await SmartHubBackupCodec.restoreExtras({
+        'v': 2,
+        'coreMemoryMode': 'invalid_mode',
+        'mobileDelayTestConcurrency': 999,
+      });
+      expect(await preferences.getCoreMemoryMode(), 'low');
+      expect(await preferences.getMobileDelayTestConcurrency(), 10);
+      expect(await preferences.getOptimize4gSnapshot(), isNull);
+      expect(await preferences.getSpeedBoostSnapshot(), isNull);
     },
   );
 

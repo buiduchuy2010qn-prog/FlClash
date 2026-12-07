@@ -520,8 +520,12 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
             disableKeepAlive: savedClash.disableKeepAlive,
             keepAliveInterval: savedClash.keepAliveInterval,
             keepAliveIdle: savedClash.keepAliveIdle,
+            findProcessMode: system.isAndroid
+                ? savedClash.findProcessMode
+                : state.findProcessMode,
             generalOverrideKeys: savedClash.generalOverrideKeys,
             tun: state.tun.copyWith(
+              enable: savedClash.tun.enable,
               stack: savedClash.tun.stack,
               mtu: savedClash.tun.mtu,
               congestionController: savedClash.tun.congestionController,

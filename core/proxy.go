@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
@@ -182,6 +183,8 @@ func selectableGroup(groupName string) (pickableGroup, error) {
 	return selector, nil
 }
 
+var manualSelectionSeq atomic.Uint64
+
 func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
 	selectMu.Lock()
 
@@ -191,6 +194,64 @@ func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
 		return &ChangeProxyResult{Message: err.Error()}
 	}
 	before := selector.Now()
+	if params.ProxyName == "" {
+		selector.ForceSet(params.ProxyName)
+	} else if err := selector.Set(params.ProxyName); err != nil {
+		selectMu.Unlock()
+		return &ChangeProxyResult{Message: err.Error()}
+	}
+	after := selector.Now()
+	changed := after != before
+	if changed {
+		manualSelectionSeq.Add(1)
+	}
+	refreshRouteLocked(routeUnchanged)
+	selectMu.Unlock()
+
+	if changed && before != "" {
+		safeGo("closePreviousProxyConns", func() {
+			closeConnectionsForLeaf(before)
+		})
+	}
+	return &ChangeProxyResult{Changed: changed}
+}
+
+func handleChangeProxyIfUnchanged(
+	params *ChangeProxyParams,
+	expectedNow string,
+	expectedEpoch uint64,
+	expectedManualSeq uint64,
+	requireAutoFailover bool,
+) *ChangeProxyResult {
+	selectMu.Lock()
+
+	if !isRunning.Load() {
+		selectMu.Unlock()
+		return &ChangeProxyResult{}
+	}
+	if requireAutoFailover && !IsAutoFailoverEnabled() {
+		selectMu.Unlock()
+		return &ChangeProxyResult{}
+	}
+	if curEpoch, _ := routeStamp(); curEpoch != expectedEpoch {
+		selectMu.Unlock()
+		return &ChangeProxyResult{}
+	}
+	if manualSelectionSeq.Load() != expectedManualSeq {
+		selectMu.Unlock()
+		return &ChangeProxyResult{}
+	}
+
+	selector, err := selectableGroup(params.GroupName)
+	if err != nil {
+		selectMu.Unlock()
+		return &ChangeProxyResult{Message: err.Error()}
+	}
+	before := selector.Now()
+	if before != expectedNow {
+		selectMu.Unlock()
+		return &ChangeProxyResult{}
+	}
 	if params.ProxyName == "" {
 		selector.ForceSet(params.ProxyName)
 	} else if err := selector.Set(params.ProxyName); err != nil {

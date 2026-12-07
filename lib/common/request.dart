@@ -525,24 +525,31 @@ class Request {
     final targetAsset = asset ?? (os == null ? selfUpdateAsset : null);
     final targetOs = os ?? asset?.os ?? currentReleaseOs;
     try {
-      final response = await dio.get<List<dynamic>>(
-        'https://api.github.com/repos/$repository/releases?per_page=15',
-        options: Options(responseType: ResponseType.json),
-      );
-      for (final item in response.data ?? const []) {
-        if (item is! Map) {
-          continue;
+      for (var page = 1; page <= _releasePages; page++) {
+        final response = await dio.get<List<dynamic>>(
+          'https://api.github.com/repos/$repository/releases',
+          queryParameters: {'per_page': _releasesPerPage, 'page': page},
+          options: Options(responseType: ResponseType.json),
+        );
+        final items = response.data ?? const [];
+        for (final item in items) {
+          if (item is! Map) {
+            continue;
+          }
+          final release = Map<String, dynamic>.from(item);
+          if (release['draft'] == true || release['prerelease'] == true) {
+            continue;
+          }
+          if (releaseSupportsPlatform(
+            release,
+            asset: targetAsset,
+            os: targetOs,
+          )) {
+            return release;
+          }
         }
-        final release = Map<String, dynamic>.from(item);
-        if (release['draft'] == true || release['prerelease'] == true) {
-          continue;
-        }
-        if (releaseSupportsPlatform(
-          release,
-          asset: targetAsset,
-          os: targetOs,
-        )) {
-          return release;
+        if (items.length < _releasesPerPage) {
+          break;
         }
       }
       return null;

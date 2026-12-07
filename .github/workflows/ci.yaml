@@ -1,0 +1,131 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+
+jobs:
+  go-and-scripts:
+    name: Go Core & Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Test git hooks
+        run: bash tool/hooks/test.sh
+
+      - name: Test issue-gate script
+        run: node --test .github/scripts/issue-gate.test.js
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: core/go.sum
+
+      - name: Test and vet Go core
+        working-directory: core
+        env:
+          CGO_ENABLED: 0
+        run: |
+          test -z "$(gofmt -l ./*.go)" || { gofmt -d ./*.go >&2; exit 1; }
+          go test -count=1 .
+          GOOS=android GOARCH=arm64 go vet -tags=with_gvisor . ./mobile ./tun ./platform
+          GOOS=linux GOARCH=arm GOARM=7 go vet -tags=with_gvisor . ./tun
+          GOOS=windows GOARCH=amd64 go vet -tags=with_gvisor . ./tun
+
+  flutter-verify:
+    name: Flutter Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify l10n is in sync
+        run: |
+          flutter gen-l10n
+          dart format lib/l10n
+          git diff --exit-code lib/l10n
+
+      - name: Verify Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test tool plugins
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Skip the Go core build hook
+        run: yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+
+      - name: Run Flutter unit, widget, and lint tests
+        run: >-
+          flutter test
+          test/l10n
+          test/lint
+          test/tool/package_test.dart
+          test/models/dns_override_test.dart
+          test/models/config_test.dart
+          test/common/task_test.dart
+          test/common/task_general_override_test.dart
+          test/common/protocol_test.dart
+          test/common/link_test.dart
+          test/common/v2ray_link_test.dart
+          test/common/daily_traffic_store_test.dart
+          test/common/version_gate_test.dart
+          test/common/app_localizations_test.dart
+          test/common/app_update_test.dart
+          test/common/request_test.dart
+          test/common/adblock_and_speedtest_test.dart
+          test/common/helpers_test.dart
+          test/common/carrier_plan_matcher_test.dart
+          test/common/cloudflare_warp_generator_test.dart
+          test/common/windows_hotspot_helper_test.dart
+          test/providers/proxies_action_test.dart
+          test/providers/speed_boost_preset_test.dart
+          test/features/smart_hub_sheets_test.dart
+          test/views/dashboard/proxy_groups_card_test.dart
+          test/widgets/update_dialog_test.dart
+          test/widgets/memory_info_test.dart
+          test/widgets/proxy_card_focus_test.dart

@@ -10,6 +10,7 @@ import (
 
 	"github.com/metacubex/mihomo/adapter/outbound"
 	"github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
@@ -503,5 +504,110 @@ func TestSelectFailoverCandidateBatchedRespectsAffinityTiers(t *testing.T) {
 		if name == "SG Standard Ultra" {
 			t.Fatalf("expected same zero_dong tier to win before probing standard tier, probed=%v", probed)
 		}
+	}
+}
+
+func TestHandleChangeProxyIfUnchangedGuardsStaleFailoverProbe(t *testing.T) {
+	prevRunning := isRunning.Load()
+	prevAuto := IsAutoFailoverEnabled()
+	t.Cleanup(func() {
+		isRunning.Store(prevRunning)
+		SetAutoFailover(prevAuto)
+		tunnel.UpdateProxies(nil, nil)
+	})
+
+	group := selectorGroup(t, "Proxy", "node-a", "node-b", "node-user")
+	tunnel.UpdateProxies(map[string]constant.Proxy{"Proxy": group}, nil)
+	isRunning.Store(true)
+	SetAutoFailover(true)
+
+	startEpoch, _ := routeStamp()
+	startManualSeq := manualSelectionSeq.Load()
+
+	// 1. User manually picks node-user during an in-flight probe of node-a.
+	userRes := handleChangeProxy(&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-user"})
+	if !userRes.Changed {
+		t.Fatalf("user switch failed: %+v", userRes)
+	}
+	staleRes := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-b"},
+		"node-a",
+		startEpoch,
+		startManualSeq,
+		true,
+	)
+	if staleRes.Changed {
+		t.Fatal("stale probe overwrote user selection")
+	}
+	if got := currentPicks()["Proxy"]; got != "node-user" {
+		t.Fatalf("pick = %q, want node-user", got)
+	}
+
+	// 2. Even if user switches back to node-a (ABA), old manualSeq must still block stale probe.
+	_ = handleChangeProxy(&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-a"})
+	abaRes := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-b"},
+		"node-a",
+		startEpoch,
+		startManualSeq,
+		true,
+	)
+	if abaRes.Changed {
+		t.Fatal("stale probe overwrote after ABA user switch")
+	}
+
+	// 3. Config reload (epoch bump) blocks stale probe.
+	freshEpoch, _ := routeStamp()
+	freshSeq := manualSelectionSeq.Load()
+	bumpRouteEpoch()
+	epochRes := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-b"},
+		"node-a",
+		freshEpoch,
+		freshSeq,
+		true,
+	)
+	if epochRes.Changed {
+		t.Fatal("stale probe switched across config epoch change")
+	}
+
+	// 4. Stopped VPN blocks switch.
+	freshEpoch, _ = routeStamp()
+	isRunning.Store(false)
+	stoppedRes := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-b"},
+		"node-a",
+		freshEpoch,
+		freshSeq,
+		true,
+	)
+	if stoppedRes.Changed {
+		t.Fatal("stale probe switched after VPN stopped")
+	}
+
+	// 5. Auto-failover toggled off blocks periodic switch, while matching active state succeeds.
+	isRunning.Store(true)
+	SetAutoFailover(false)
+	disabledRes := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-b"},
+		"node-a",
+		freshEpoch,
+		freshSeq,
+		true,
+	)
+	if disabledRes.Changed {
+		t.Fatal("probe switched while auto-failover was disabled")
+	}
+
+	SetAutoFailover(true)
+	okRes := handleChangeProxyIfUnchanged(
+		&ChangeProxyParams{GroupName: "Proxy", ProxyName: "node-b"},
+		"node-a",
+		freshEpoch,
+		freshSeq,
+		true,
+	)
+	if !okRes.Changed || currentPicks()["Proxy"] != "node-b" {
+		t.Fatalf("expected valid switch to node-b, got res=%+v pick=%q", okRes, currentPicks()["Proxy"])
 	}
 }

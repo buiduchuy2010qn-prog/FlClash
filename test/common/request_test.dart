@@ -909,6 +909,63 @@ void main() {
         expect(clashCalls, 2);
       },
     );
+
+    test(
+      'latestPlatformRelease paginates past Android-only releases to find Windows updates',
+      () async {
+        final req = Request();
+        final requestedPages = <int>[];
+        req.dio.httpClientAdapter = _CaptureAdapter((options) {
+          final page =
+              int.tryParse(options.queryParameters['page']?.toString() ?? '') ??
+              1;
+          requestedPages.add(page);
+          final body = switch (page) {
+            1 => jsonEncode([
+              for (var i = 0; i < 100; i++)
+                {
+                  'tag_name': 'v0.9.${160 - i}',
+                  'draft': false,
+                  'prerelease': false,
+                  'assets': [
+                    {'name': 'FlClash-0.9.${160 - i}-android-arm64.apk'},
+                  ],
+                },
+            ]),
+            2 => jsonEncode([
+              {
+                'tag_name': 'v0.9.40-pre.1',
+                'draft': false,
+                'prerelease': true,
+                'assets': [
+                  {'name': 'FlClash-0.9.40-pre.1-windows-amd64-setup.exe'},
+                ],
+              },
+              {
+                'tag_name': 'v0.9.40',
+                'draft': false,
+                'prerelease': false,
+                'assets': [
+                  {'name': 'FlClash-0.9.40-windows-amd64-setup.exe'},
+                ],
+              },
+            ]),
+            _ => '[]',
+          };
+          return ResponseBody.fromString(
+            body,
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+        final release = await req.latestPlatformRelease(os: ReleaseOs.windows);
+        expect(release?['tag_name'], 'v0.9.40');
+        expect(requestedPages, [1, 2]);
+      },
+    );
   });
 }
 
