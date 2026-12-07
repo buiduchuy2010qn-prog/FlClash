@@ -198,7 +198,7 @@ jobs:
           test/widgets/update_dialog_test.dart
 
   build-android:
-    name: Build Android APK (ARM64)
+    name: Build Android APK (ARM64 + ARMv7)
     if: needs.version.outputs.target_platform == 'all' || needs.version.outputs.target_platform == 'android'
     needs: version
     runs-on: ubuntu-latest
@@ -256,6 +256,7 @@ jobs:
           test -z "$(gofmt -l ./*.go)" || { gofmt -d ./*.go >&2; exit 1; }
           go test -count=1 .
           GOOS=android GOARCH=arm64 go vet -tags=with_gvisor . ./mobile ./tun ./platform
+          GOOS=android GOARCH=arm go vet -tags=with_gvisor . ./mobile ./tun ./platform
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
@@ -297,10 +298,10 @@ jobs:
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
-      - name: Build Android APK (ARM64)
+      - name: Build Android APK (ARM64 + ARMv7)
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        run: dart tool/package.dart android --arch arm64 --tag "${{ needs.version.outputs.release_tag }}" --env stable -v
+        run: dart tool/package.dart android --arch arm64,armv7 --tag "${{ needs.version.outputs.release_tag }}" --env stable -v
 
       - name: Run Android unit tests
         working-directory: android
@@ -313,13 +314,21 @@ jobs:
       - name: Verify APK signing certificate
         shell: bash
         run: |
-          apk_file="$(find dist -maxdepth 1 -name '*.apk' | head -n 1)"
-          test -f "$apk_file"
           apksigner_bin="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
           test -x "$apksigner_bin"
-          cert_out="$("$apksigner_bin" verify --print-certs "$apk_file")"
-          echo "$cert_out"
-          echo "$cert_out" | grep -qi "598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce"
+          mapfile -t apk_files < <(find dist -maxdepth 1 -name '*.apk' | sort)
+          if [ "${#apk_files[@]}" -ne 2 ]; then
+            echo "::error::Expected 2 APKs (arm64 + armv7), found ${#apk_files[@]}: ${apk_files[*]}" >&2
+            exit 1
+          fi
+          find dist -maxdepth 1 -name 'FlClash-*-android-arm64.apk' | grep -q .
+          find dist -maxdepth 1 -name 'FlClash-*-android-armv7.apk' | grep -q .
+          for apk_file in "${apk_files[@]}"; do
+            echo "=== Verifying $apk_file ==="
+            cert_out="$("$apksigner_bin" verify --print-certs "$apk_file")"
+            echo "$cert_out"
+            echo "$cert_out" | grep -qi "598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce"
+          done
 
       - name: List dist artifacts
         run: ls -lh dist
