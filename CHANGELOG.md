@@ -1,8 +1,15 @@
 # Changelog
 
-## Fork Modifications (v0.9.10 – v0.9.27, November 2026)
+## Fork Modifications (v0.9.10 – v0.9.62, November – December 2026)
 
 Modified fork maintained by **Bùi Đức Huy (`@buiduchuy2010qn-prog`)** under GNU GPL-3.0 (see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)):
+
+- **2026-12-07 (`v0.9.62` — Android ARM64 + 32-bit ARMv7)** — Added 32-bit `armv7` (`armeabi-v7a`) APK packaging alongside `arm64` in [`.github/workflows/build.yaml`](.github/workflows/build.yaml) with dual-APK release certificate verification and `GOOS=android GOARCH=arm go vet` checks.
+- **2026-12-06 (`v0.9.62`)** — Added configurable **Core Memory Mode** (`low` 96 MB / `balanced` 160 MB / `maximum`) backed by Go runtime memory budgets (`SetMemoryLimit` / `SetGCPercent`), Android 14+ trim handling, and an always-on Android LMK memory-pressure guard; upgraded Smart Failover to parallel 4-node wave probing when auto-failover is enabled (keeping sequential 1-by-1 probing when off); exposed user-configurable Android ping concurrency (`4 / 6 / 10 / 16`) and quick TUN MTU presets (`1400` / `1500` / `9000` / Custom); added safe quick cellular network interface refresh via Shizuku/Root in Smart Hub.
+- **2026-12-05 (`v0.9.61`)** — Improved multi-stream speedtest sampling, refined active stream stall detection to avoid false triggers during large uploads, and increased default mobile latency-test concurrency while keeping single-session safeguards.
+- **2026-12-02 (`v0.9.60`)** — Fixed lingering Android VPN service lockups and sticky auto-restart edge cases.
+- **2026-12-02 (`v0.9.59`)** — Hardened 4G/5G mobile connectivity stability, improved UI responsiveness, expanded Android 11–17 compatibility, and refined Vietnamese typography.
+- **2026-11-30 – 2026-12-02 (`v0.9.40` – `v0.9.58`)** — Migrated signed Android OTA builds to GitHub Actions; expanded local Wi-Fi Hotspot / Tether Hub client management (client tracking, quotas, Shizuku/Wireless ADB/Root helpers, multi-OEM compatibility, upstream status indicators); added Android/APNs post-Doze push socket recovery, trusted Wi-Fi Auto-VPN, local per-app VPN routing bypass and developer-options privacy controls, custom SNI connectivity probes, and synchronized `prism_ui` UI components.
 
 - **2026-11-26 (`v0.9.27` — Windows PC)** — Brought full feature parity to Windows (`amd64` setup & portable): added Windows `SetWindowDisplayAffinity` (`WDA_EXCLUDEFROMCAPTURE`) Privacy Screen Shield, Windows 10/11 Action Center toast notifications for plan expiry/quota/device-limit/security alerts, LAN/Mobile Hotspot proxy sharing on desktop (preserving Android-only root TUN toggle), Desktop Max Speed Boost `systemProxy` save/restore and IPv6 suppression, Smart Hub 400-day daily traffic breakdown, and selective Windows/Android GitHub Actions release packaging without moving `/releases/latest` away from Android `v0.9.26`.
 

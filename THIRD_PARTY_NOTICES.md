@@ -5,8 +5,8 @@ This repository is distributed under the **GNU General Public License v3.0** ([L
 | Component | Path / Source | License | Attribution / Notes |
 | --- | --- | --- | --- |
 | **FlClash (Upstream)** | [`chen08209/FlClash`](https://github.com/chen08209/FlClash) | GNU GPL-3.0 | See verbatim [LICENSE](LICENSE) (674 lines) |
-| **mihomo / Clash.Meta Core** | [`core/Clash.Meta`](core/Clash.Meta) (`5b453f80dbcee6b3ecfb0415bcace24a48c88707`) | GNU GPL-3.0 | See [core/Clash.Meta/LICENSE](core/Clash.Meta/LICENSE); upstream [`MetaCubeX/mihomo`](https://github.com/MetaCubeX/mihomo) / [`chen08209/Clash.Meta`](https://github.com/chen08209/Clash.Meta) |
-| **prism_ui Plugin** | [`plugins/prism_ui`](plugins/prism_ui) | GNU GPL-3.0 | See [plugins/prism_ui/LICENSE](plugins/prism_ui/LICENSE) |
+| **mihomo / Clash.Meta Core** | [`core/Clash.Meta`](core/Clash.Meta) (`fea29264f541cba170bb8b7dda84697aa1dbcc3b`) | GNU GPL-3.0 | See [core/Clash.Meta/LICENSE](core/Clash.Meta/LICENSE); upstream [`MetaCubeX/mihomo`](https://github.com/MetaCubeX/mihomo) / [`chen08209/Clash.Meta`](https://github.com/chen08209/Clash.Meta) |
+| **prism_ui Plugin** | [`plugins/prism_ui`](plugins/prism_ui) (`ace24eedff50bcf66c0d052076e6f490629f80a5`) | GNU GPL-3.0 | See [plugins/prism_ui/LICENSE](plugins/prism_ui/LICENSE) |
 | **code_forge Plugin** | [`plugins/code_forge`](plugins/code_forge) | MIT License | `Copyright (c) 2025 FlClash`, `Copyright (c) 2025 Athul A S`; see [plugins/code_forge/LICENSE](plugins/code_forge/LICENSE) |
 | **dynamic_color Plugin** | [`plugins/dynamic_color`](plugins/dynamic_color) | Apache License 2.0 | See [plugins/dynamic_color/LICENSE](plugins/dynamic_color/LICENSE) |
 | **rust_api Native Bridge** | [`plugins/rust_api`](plugins/rust_api) | GNU GPL-3.0 (repository component) | Part of this GPL-3.0 work; links `flutter_rust_bridge` (MIT) and `rquickjs` / QuickJS (MIT) |

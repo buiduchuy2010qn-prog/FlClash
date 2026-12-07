@@ -2,20 +2,19 @@
 
 <img src="assets/images/icon.png" alt="FlClash" width="88">
 
-# FlClash
+# FlClash (Vietnamese Fork)
 
-基于 ClashMeta 的多平台代理客户端，简单易用，开源无广告。
+基于 ClashMeta（`mihomo`）的多平台代理客户端，简单易用，开源无广告。
 
-> **开源协议、版权归属与合规声明：** 本仓库为基于 [chen08209/FlClash](https://github.com/chen08209/FlClash) 的独立 GNU GPL-3.0 修改分支，采用 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 内核与 Flutter 构建。本软件按 **"AS IS"（现状）** 依据 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 发布，仅作为通用开源网络客户端供用户连接合法授权的自配节点；仓库不包含任何代理服务器、订阅或账号凭据。分支修改记录见 [CHANGELOG.md](CHANGELOG.md)，安全与版权联系见 [SECURITY.md](SECURITY.md)。
+> **开源协议、版权归属与合规声明：** 本仓库为基于 [chen08209/FlClash](https://github.com/chen08209/FlClash) 的独立 **GNU GPL-3.0** 修改分支，采用 [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) 内核与 Flutter 构建，**与上游原作者无从属或背书关系**。本软件按 **"AS IS"（现状）** 依据 [LICENSE](LICENSE)、[NOTICE.md](NOTICE.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 发布，仅作为通用开源网络客户端供用户连接合法授权的自配节点；仓库不包含任何代理服务器、订阅或账号凭据。分支修改记录见 [CHANGELOG.md](CHANGELOG.md)，安全与版权联系见 [SECURITY.md](SECURITY.md)。
 
 [English](README.md) · **简体中文**
 
-[![Release](https://img.shields.io/github/v/release/chen08209/FlClash?style=flat-square&label=release)](https://github.com/chen08209/FlClash/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/chen08209/FlClash/total?style=flat-square&logo=github)](https://github.com/chen08209/FlClash/releases)
-[![License](https://img.shields.io/github/license/chen08209/FlClash?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/FlClash)
+[![Release](https://img.shields.io/github/v/release/buiduchuy2010qn-prog/FlClash?style=flat-square&label=release)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/buiduchuy2010qn-prog/FlClash/total?style=flat-square&logo=github)](https://github.com/buiduchuy2010qn-prog/FlClash/releases)
+[![License](https://img.shields.io/github/license/buiduchuy2010qn-prog/FlClash?style=flat-square)](LICENSE)
 
-[官网](https://chen08209.github.io/FlClash/zh) · [下载](#下载) · [更新日志](CHANGELOG.md) · [从源码构建](#从源码构建)
+[上游原仓库](https://github.com/chen08209/FlClash) · [下载](#下载) · [更新日志](CHANGELOG.md) · [从源码构建](#从源码构建) · [合规声明](NOTICE.md)
 
 </div>
 
@@ -25,6 +24,14 @@
     <img alt="FlClash 在 MacBook 与手机上的仪表盘" src="snapshots/preview.png" width="92%">
   </picture>
 </p>
+
+## 分支特性（至 v0.9.62）
+
+- **多语言与越南语界面优化**：完整支持 8 种语言（`vi`、`en`、`zh`、`ja`、`ko`、`ru`、`fr`、`es`），优化越南语排版显示。
+- **Android 后台与低内存稳定性**：支持配置 **Core 内存模式**（`low` 96 MB / `balanced` 160 MB / `maximum`），结合 Go 运行时内存限制（`SetMemoryLimit`/`SetGCPercent`）、Android 14+ 内存修剪回调与常驻 LMK 压力保护。
+- **更快的延迟测试与路由切换**：Android 端可调并发 ping 数（`4 / 6 / 10 / 16`）、开启自动故障转移时的 4 节点并行分组探测 **Smart Failover**（关闭时保持逐个串行探测以兼容单设备限制）、多流测速采样，以及快捷 TUN MTU 预设（`1400` / `1500` / `9000` / 自定义）。
+- **Smart Hub 与实用工具**：被动连接健康诊断、离线配置安全审计与一键加固、Android 桌面小组件、400 天每日流量统计、本地 Wi-Fi 热点与客户端管理（Shizuku / 无线 ADB / Root）、按应用分流、防截屏保护及快捷蜂窝网络接口刷新。
+- **可校验的应用内 OTA 更新**：通过 `FlClash-<version>-SHA256SUMS` 与 `manifest.json` 校验下载完整性，按平台分离版本清单（[min_version.json](min_version.json)），同时提供 Android `arm64`（64 位）与 `armv7`（32 位）签名包。
 
 ## 功能
 
@@ -39,19 +46,16 @@
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/chen08209/FlClash/releases/latest) 获取最新版本，或打开
-[官网](https://chen08209.github.io/FlClash/zh#download)，它会自动为你的设备选好安装包。
+从 [本分支 GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest) 获取最新版本（应用内 OTA 会通过 `FlClash-<version>-SHA256SUMS` 与 `manifest.json` 校验完整性）：
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
-| Android | `arm64`（arm64-v8a）、`armv7`（armeabi-v7a）、`amd64`（x86_64）三种 APK | 绝大多数手机选 `arm64`。也可以通过下方的 F-Droid 仓库安装。 |
-| Windows 10 及以上 | 安装版（`.exe`）或便携版（`.zip`），分 x64 与 ARM64 | 骁龙等 ARM 架构笔记本选 ARM64。 |
-| macOS 12 及以上 | Apple Silicon 与 Intel 两种 DMG | 也可以通过 Homebrew 安装。 |
-| Linux | `.deb`、`.rpm` 和 AppImage，分 x64 与 ARM64 | 托盘依赖见下方说明。 |
+| Android（`v0.9.62+`） | `arm64`（arm64-v8a，64 位）与 `armv7`（armeabi-v7a，32 位）APK | 主流机型选择 `arm64`；老旧 32 位设备或 32 位环境选择 `armv7`。 |
+| Windows 10 及以上（`v0.9.40+`） | 安装版（`.exe`）或便携版（`.zip`），`amd64` 架构 | 桌面端发布包见 [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases)。 |
+| macOS / Linux | 请从源码构建，或参考 [上游原仓库 Releases](https://github.com/chen08209/FlClash/releases/latest) | 上游维护 macOS `.dmg` 与 Linux `.deb`/`.rpm`/AppImage 构建。 |
 
 <p>
-  <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
-  <a href="https://github.com/chen08209/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
+  <a href="https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
 </p>
 
 **Homebrew**
@@ -103,17 +107,17 @@ adb shell am start -a com.follow.clash.action.TOGGLE
 以及通过 rustup 安装的 [Rust](https://rustup.rs/)。桌面端需要在对应系统上构建，Android 在任意系统上都能构建。
 
 ```bash
-git clone --recursive https://github.com/chen08209/FlClash.git
+git clone --recursive https://github.com/buiduchuy2010qn-prog/FlClash.git
 cd FlClash
 flutter pub get
-dart run tool/package.dart android   # 或 windows、macos、linux
+dart run tool/package.dart android --arch arm64,armv7   # 或 windows、macos、linux
 ```
 
 安装包输出到 `dist/`。Go 内核和 Rust 库会在 Flutter 构建过程中一并编译。
 
 | 平台 | 额外依赖 |
 | --- | --- |
-| Android | 带 NDK 的 Android SDK。加上 `--arch arm64` 可以只构建单个 ABI。 |
+| Android | 带 NDK（`r28c`）的 Android SDK。加上 `--arch arm64` 或 `--arch arm64,armv7` 指定架构。 |
 | Windows | 编译内核用的 GCC（MinGW-w64），以及打包安装程序用的 [Inno Setup](https://jrsoftware.org/isinfo.php) 6。 |
 | macOS | Xcode 与 Node.js。脚本会通过 npm 安装 `appdmg`。 |
 | Linux | Debian 或 Ubuntu。脚本会用 apt 安装构建所需的软件包，并下载 `appimagetool`。 |
@@ -122,15 +126,9 @@ dart run tool/package.dart android   # 或 windows、macos、linux
 
 ## 支持
 
-给仓库点一个 Star 是支持项目最简单的方式。问题讨论和更新通知请关注 [Telegram 频道](https://t.me/FlClash)，
-Bug 与功能建议请提交到 [GitHub Issues](https://github.com/chen08209/FlClash/issues)。
+分支发布与变更详情请参阅 [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases) 与 [CHANGELOG.md](CHANGELOG.md)。若涉及本分支的安全问题、许可证或版权事宜，请通过 [SECURITY.md](SECURITY.md) 指引联系维护者。
 
-<a href="https://star-history.com/#chen08209/FlClash&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date" width="640">
-  </picture>
-</a>
+上游原版项目的讨论与原版发行请访问 [chen08209/FlClash](https://github.com/chen08209/FlClash) 及 [上游 GitHub Issues](https://github.com/chen08209/FlClash/issues)。
 
 ## 许可证
 
