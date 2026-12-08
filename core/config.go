@@ -171,8 +171,11 @@ func applyConfig(params *SetupParams) error {
 
 	currentConfig = cfg
 	hub.ApplyConfig(cfg)
-	if cfg.DNS != nil && cfg.DNS.Enable {
+	dnsEnabled := cfg.DNS != nil && cfg.DNS.Enable
+	if dnsEnabled {
 		installResilientProxyHostResolver()
+	} else {
+		disableResilientProxyHostResolver()
 	}
 	adapter.UnifiedDelay.Store(cfg.General.UnifiedDelay)
 	dialer.SetTcpConcurrent(cfg.General.TCPConcurrent)
@@ -182,7 +185,11 @@ func applyConfig(params *SetupParams) error {
 	// After the listeners: a probe sent while the TUN is rebuilt carries the
 	// older epoch, and its failure goes with it.
 	bumpRouteEpoch()
-	schedulePrewarmProxyServerHosts(1500 * time.Millisecond)
+	if dnsEnabled {
+		schedulePrewarmProxyServerHosts(1500 * time.Millisecond)
+	} else {
+		cancelPrewarmProxyServerHosts()
+	}
 	reconcileGeoUpdater()
 	scheduleDeferredGeoDownloads()
 	scheduleLoadMemoryRelease()
@@ -329,10 +336,8 @@ func patchController(params *UpdateParams) {
 	forceLoopback := runtime.GOOS == "android" || (currentConfig.General != nil && !currentConfig.General.AllowLan)
 	address = sanitizeControllerAddress(address, forceLoopback)
 	tlsAddress = sanitizeControllerAddress(tlsAddress, forceLoopback)
-	hasController := address != "" ||
-		tlsAddress != "" ||
-		controller.ExternalControllerUnix != "" ||
-		controller.ExternalControllerPipe != ""
+	localChanged := controller.ExternalControllerUnix != "" || controller.ExternalControllerPipe != ""
+	hasController := address != "" || tlsAddress != ""
 	secret = ensureControllerSecret(secret, hasController)
 	corsChanged := false
 	nextOrigins := controller.Cors.AllowOrigins
@@ -358,11 +363,14 @@ func patchController(params *UpdateParams) {
 	if address == controller.ExternalController &&
 		tlsAddress == controller.ExternalControllerTLS &&
 		secret == controller.Secret &&
+		!localChanged &&
 		!corsChanged {
 		return
 	}
 	controller.ExternalController = address
 	controller.ExternalControllerTLS = tlsAddress
+	controller.ExternalControllerUnix = ""
+	controller.ExternalControllerPipe = ""
 	controller.Secret = secret
 	controller.Cors.AllowOrigins = nextOrigins
 	controller.Cors.AllowPrivateNetwork = nextPrivate

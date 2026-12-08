@@ -20,6 +20,9 @@ import kotlinx.coroutines.withContext
 class QuickActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            return
+        }
         if (handle(intent)) {
             finish()
         }

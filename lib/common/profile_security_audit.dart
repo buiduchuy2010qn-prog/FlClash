@@ -225,7 +225,9 @@ bool _isCarrierBugHostTlsProxy(Map<String, Object?> proxy) {
       type != 'tuic') {
     return false;
   }
-  if (!_asBool(proxy['tls']) || !_asBool(proxy['skip-cert-verify'])) {
+  final implicitTls = type == 'trojan' || type == 'hysteria2' || type == 'tuic';
+  if (!(implicitTls || _asBool(proxy['tls'])) ||
+      !_asBool(proxy['skip-cert-verify'])) {
     return false;
   }
   final server = _extractHost(_str(proxy['server']));
@@ -255,7 +257,11 @@ bool _isPlaintextProxy(Map<String, Object?> proxy) {
   if (type == 'vmess') {
     final cipher = _str(proxy['cipher']).toLowerCase();
     final security = _str(proxy['security']).toLowerCase();
-    return (cipher == 'none' || security == 'none') && !tls;
+    return (cipher == 'none' ||
+            cipher == 'zero' ||
+            security == 'none' ||
+            security == 'zero') &&
+        !tls;
   }
   if (type == 'vless') {
     final hasReality =
@@ -276,21 +282,39 @@ bool _isHttpInsecureUrl(String raw) {
 
 bool _isSensitiveDomain(String domain) {
   final normalized = domain.toLowerCase().trim();
+  if (normalized.isEmpty) return false;
   if (normalized == 'vib' ||
       normalized.endsWith('.vib.com.vn') ||
       normalized == 'vib.com.vn') {
     return true;
   }
-  return _sensitiveHostKeywords.any(normalized.contains);
+  final labels = normalized.split('.');
+  for (final keyword in _sensitiveHostKeywords) {
+    if (keyword.contains('.')) {
+      if (normalized == keyword || normalized.endsWith('.$keyword')) {
+        return true;
+      }
+    } else if (keyword.length <= 4) {
+      if (labels.contains(keyword)) {
+        return true;
+      }
+    } else if (normalized.contains(keyword)) {
+      return true;
+    }
+  }
+  return false;
 }
 
-bool _isPrivateRuleTarget(String criterion) {
-  final lower = criterion.toLowerCase();
+bool _isPrivateIpRuleTarget(String criterion) {
+  final lower = criterion.toLowerCase().trim();
   if (lower.startsWith('192.168.') ||
       lower.startsWith('10.') ||
       lower.startsWith('127.') ||
-      lower == 'localhost' ||
-      lower.endsWith('.local')) {
+      lower.startsWith('fc') ||
+      lower.startsWith('fd') ||
+      lower.startsWith('fe80:') ||
+      lower == '::1' ||
+      lower.startsWith('::1/')) {
     return true;
   }
   if (lower.startsWith('172.')) {
@@ -303,6 +327,16 @@ bool _isPrivateRuleTarget(String criterion) {
     }
   }
   return false;
+}
+
+bool _isPrivateDomainRuleTarget(String criterion) {
+  final lower = criterion.toLowerCase().trim();
+  return lower == 'localhost' ||
+      lower.endsWith('.localhost') ||
+      lower == 'local' ||
+      lower.endsWith('.local') ||
+      lower == 'lan' ||
+      lower.endsWith('.lan');
 }
 
 String _bareDnsAddress(String server) {
@@ -356,13 +390,22 @@ ProfileSecurityReport auditProfileSecurity({
   }
 
   Map<String, Object?> root = const {};
-  if (rawYaml.isNotEmpty && rawYaml.length <= _maxAuditYamlBytes) {
-    try {
-      final parsed = loadPlainYaml(rawYaml);
-      if (parsed is Map) {
-        root = _asStringMap(parsed);
+  var yamlUnscanned = false;
+  if (rawYaml.trim().isNotEmpty) {
+    if (rawYaml.length > _maxAuditYamlBytes) {
+      yamlUnscanned = true;
+    } else {
+      try {
+        final parsed = loadPlainYaml(rawYaml);
+        if (parsed is Map) {
+          root = _asStringMap(parsed);
+        } else {
+          yamlUnscanned = true;
+        }
+      } catch (_) {
+        yamlUnscanned = true;
       }
-    } catch (_) {}
+    }
   }
 
   final mitm = _asStringMap(root['mitm']);
@@ -380,20 +423,32 @@ ProfileSecurityReport auditProfileSecurity({
   }
 
   final controllerRaw = _str(root['external-controller']);
+  final controllerUnix = _str(root['external-controller-unix']);
+  final controllerPipe = _str(root['external-controller-pipe']);
+  final exposedControllers = <String>[];
   if (controllerRaw.isNotEmpty) {
     final host = _extractHost(controllerRaw);
     final secret = _str(root['secret']);
     if ((host.isNotEmpty && !_loopbackHosts.contains(host)) || secret.isEmpty) {
-      findings.add(
-        ProfileSecurityFinding(
-          code: SecurityFindingCode.externalControllerExposed,
-          severity: SecurityFindingSeverity.critical,
-          affectedCount: 1,
-          samples: [controllerRaw],
-        ),
-      );
-      penalty += 30;
+      exposedControllers.add(controllerRaw);
     }
+  }
+  if (controllerUnix.isNotEmpty) {
+    exposedControllers.add(controllerUnix);
+  }
+  if (controllerPipe.isNotEmpty) {
+    exposedControllers.add(controllerPipe);
+  }
+  if (exposedControllers.isNotEmpty) {
+    findings.add(
+      ProfileSecurityFinding(
+        code: SecurityFindingCode.externalControllerExposed,
+        severity: SecurityFindingSeverity.critical,
+        affectedCount: exposedControllers.length,
+        samples: exposedControllers.take(_maxSamples).toList(),
+      ),
+    );
+    penalty += 30;
   }
 
   final hosts = _asStringMap(root['hosts']);
@@ -557,11 +612,10 @@ ProfileSecurityReport auditProfileSecurity({
     final criterion = parts[1].trim();
     final target = parts[2].trim();
     final isLanMatch =
-        (kind == 'IP-CIDR' ||
-            kind == 'IP-CIDR6' ||
-            kind == 'DOMAIN' ||
-            kind == 'DOMAIN-SUFFIX') &&
-        _isPrivateRuleTarget(criterion);
+        ((kind == 'IP-CIDR' || kind == 'IP-CIDR6') &&
+            _isPrivateIpRuleTarget(criterion)) ||
+        ((kind == 'DOMAIN' || kind == 'DOMAIN-SUFFIX') &&
+            _isPrivateDomainRuleTarget(criterion));
     if (isLanMatch && !_directTargets.contains(target.toUpperCase())) {
       leakedLanRules.add(line);
     }
@@ -588,14 +642,13 @@ ProfileSecurityReport auditProfileSecurity({
         if (_str(item).isNotEmpty) _str(item),
     ];
     if (resolvers.isNotEmpty) {
-      final hasEncrypted = resolvers.any(_isEncryptedOrSystemResolver);
       final customPlain = [
         for (final ns in resolvers)
           if (!_isEncryptedOrSystemResolver(ns) &&
               !_wellKnownPlainResolvers.contains(_bareDnsAddress(ns)))
             ns,
       ];
-      if (!hasEncrypted && customPlain.isNotEmpty) {
+      if (customPlain.isNotEmpty) {
         findings.add(
           ProfileSecurityFinding(
             code: SecurityFindingCode.unencryptedCustomDns,
@@ -609,13 +662,17 @@ ProfileSecurityReport auditProfileSecurity({
     }
   }
 
+  if (yamlUnscanned) {
+    penalty = math.max(penalty, 45);
+  }
+
   final score = math.max(0, math.min(100, 100 - penalty));
   final hasCritical = findings.any(
     (f) => f.severity == SecurityFindingSeverity.critical,
   );
   final level = (hasCritical && score < 70) || score < 50
       ? ProfileRiskLevel.danger
-      : (score < 85 || findings.isNotEmpty)
+      : (yamlUnscanned || score < 85 || findings.isNotEmpty)
       ? ProfileRiskLevel.caution
       : ProfileRiskLevel.safe;
 

@@ -490,5 +490,12 @@ class DeveloperPrivacyManagerTest {
                 usbEnabledNow = false,
             ),
         )
+        assertTrue(
+            DeveloperPrivacyManager.verifyRestoreResult(
+                plan = emptyList(),
+                devEnabledNow = false,
+                usbEnabledNow = false,
+            ),
+        )
     }
 }

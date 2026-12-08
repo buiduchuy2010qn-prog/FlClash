@@ -33,7 +33,23 @@ class HotspotActionReceiver : BroadcastReceiver() {
                         this.action = "${appCtx.packageName}${HotspotTileService.ACTION_SUFFIX}"
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                     }
-                    runCatching { appCtx.startActivity(quick) }
+                    val started = runCatching {
+                        appCtx.startActivity(quick)
+                        true
+                    }.getOrDefault(false)
+                    VpnWidgetController.refreshNow(appCtx)
+                    if (!started) {
+                        Handler(Looper.getMainLooper()).post {
+                            Toast.makeText(
+                                appCtx,
+                                appCtx.localizedString(
+                                    CommonR.string.tether_err_vpn_not_running,
+                                    "VPN must be connected before starting hotspot sharing.",
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
                     return
                 }
                 val pendingResult = goAsync()

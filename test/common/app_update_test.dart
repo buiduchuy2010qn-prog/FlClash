@@ -165,6 +165,36 @@ void main() {
     },
   );
 
+  test(
+    'cleanObsoleteUpdateFilesIn handles prerelease rebuild tags (+M -> .M)',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'update_rebuild_clean',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final olderRebuild = File(
+        '${directory.path}/FlClash-0.9.65-pre.1.1-android-arm64.apk',
+      )..writeAsStringSync('old');
+      final sameRebuild = File(
+        '${directory.path}/FlClash-0.9.65-pre.1.2-android-arm64.apk',
+      )..writeAsStringSync('same');
+      final newerRebuild = File(
+        '${directory.path}/FlClash-0.9.65-pre.1.3-android-arm64.apk',
+      )..writeAsStringSync('new');
+
+      final result = await cleanObsoleteUpdateFilesIn(
+        directory.path,
+        'v0.9.65-pre.1+2',
+      );
+
+      expect(olderRebuild.existsSync(), isFalse);
+      expect(sameRebuild.existsSync(), isFalse);
+      expect(newerRebuild.existsSync(), isTrue);
+      expect(result.keptNewer, isTrue);
+      expect(result.freedBytes, 7);
+    },
+  );
+
   test('releaseHasAsset skips updates missing the current platform binary', () {
     final windowsAsset = selfUpdateAssetFor(Abi.windowsX64, replaceable: true)!;
     final androidAsset = selfUpdateAssetFor(

@@ -279,6 +279,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
           level: BannerLevel.error,
         );
       }
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _winToggling = false);
     }
@@ -330,6 +334,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
             ? l.tetherVpnRequired
             : (res.message.isNotEmpty ? res.message : l.hotspotRootFailed);
         dialogs.showBanner(msg, level: BannerLevel.error);
+      }
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       if (mounted) {
@@ -1262,28 +1270,37 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         subtitle: Text(l.tetherBankProxyToggleDesc),
                         value: allowLan,
                         onChanged: (value) => unawaited(() async {
-                          ref
-                              .read(patchClashConfigProvider.notifier)
-                              .update(
-                                (state) => state.copyWith(allowLan: value),
+                          try {
+                            ref
+                                .read(patchClashConfigProvider.notifier)
+                                .update(
+                                  (state) => state.copyWith(allowLan: value),
+                                );
+                            if (value && !ref.read(isStartProvider)) {
+                              await ref
+                                  .read(setupActionProvider.notifier)
+                                  .setRunning(true);
+                            }
+                            if (!value) {
+                              if (mounted) setState(() => _pacPort = 0);
+                            } else {
+                              Future.delayed(
+                                const Duration(milliseconds: 450),
+                                () {
+                                  if (mounted) unawaited(_refreshPacPort());
+                                },
                               );
-                          if (value && !ref.read(isStartProvider)) {
-                            await ref
-                                .read(setupActionProvider.notifier)
-                                .setRunning(true);
-                          }
-                          if (!value) {
-                            if (mounted) setState(() => _pacPort = 0);
-                          } else {
-                            Future.delayed(
-                              const Duration(milliseconds: 450),
-                              () {
-                                if (mounted) unawaited(_refreshPacPort());
-                              },
-                            );
-                          }
-                          if (mounted && system.isAndroid) {
-                            unawaited(_refreshStatus());
+                            }
+                            if (mounted && system.isAndroid) {
+                              unawaited(_refreshStatus());
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              dialogs.showBanner(
+                                compactError(e),
+                                level: BannerLevel.error,
+                              );
+                            }
                           }
                         }()),
                       ),

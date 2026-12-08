@@ -136,28 +136,15 @@ class BackupAction extends _$BackupAction {
       await _restoreMitmModules();
       return;
     }
-    // A desktop backup carries no package lists; the apps picked here stay.
-    final accessControlProps = config.vpnProps.accessControlProps.hasPackages
-        ? config.vpnProps.accessControlProps
-        : ref.read(vpnSettingProvider).accessControlProps;
-    writeConfig(
-      ref,
-      config.copyWith(
-        davProps: config.davProps ?? ref.read(davSettingProvider),
-        vpnProps: config.vpnProps.copyWith(
-          accessControlProps: accessControlProps,
-        ),
-      ),
-    );
-    if (unusableMixedPort(configMap?['patchClashConfig']) case final value?) {
-      dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
-    }
-    if (configMap?[SmartHubBackupCodec.key] case final Map rawExtras) {
+    final rawExtras = configMap?[SmartHubBackupCodec.key] is Map
+        ? Map<String, dynamic>.from(configMap![SmartHubBackupCodec.key] as Map)
+        : null;
+    if (rawExtras != null) {
       if (ref.mounted) {
         ref.read(dailyTrafficProvider.notifier).discardPendingSave();
       }
       await SmartHubBackupCodec.restoreExtras(
-        Map<String, dynamic>.from(rawExtras),
+        rawExtras,
         importHotspotState: system.isAndroid
             ? (rawJson) async {
                 await app?.importHotspotState(rawJson);
@@ -170,6 +157,7 @@ class BackupAction extends _$BackupAction {
             : null,
       );
       if (ref.mounted) {
+        ref.read(dailyTrafficProvider.notifier).discardPendingSave();
         ref.invalidate(adBlockShieldProvider);
         ref.invalidate(optimize4gPresetProvider);
         ref.invalidate(speedBoostPresetProvider);
@@ -193,26 +181,55 @@ class BackupAction extends _$BackupAction {
         ref.invalidate(dailyTrafficEnabledProvider);
         ref.invalidate(dailyTrafficProvider);
         ref.invalidate(trustedProfileSecurityProvider);
-
-        // Eagerly wake unwatched side-effect providers so native/Core state
-        // reflects restored preferences immediately.
-        ref.read(privacyScreenShieldProvider);
-        ref.read(coreMemoryModeProvider);
-        ref.read(autoFailoverProvider);
-        ref.read(autoVpnOnCellularProvider);
-        ref.read(autoVpnOffWifiProvider);
-        ref.read(autoStartOnBootProvider);
-        ref.read(autoVpnTrustedWifiOnlyProvider);
-        ref.read(autoVpnOnUntrustedWifiProvider);
-        ref.read(autoShareOnVpnProvider);
-        ref.read(tetherIncludeUsbProvider);
-        ref.read(adBlockShieldProvider);
-        ref.read(customSniOverrideProvider);
-        if (ref.read(initProvider)) {
-          ref
-              .read(setupActionProvider.notifier)
-              .applyProfileDebounce(force: true, silence: true);
-        }
+      }
+    }
+    if (!ref.mounted) {
+      return;
+    }
+    // A desktop backup carries no package lists; the apps picked here stay.
+    final accessControlProps = config.vpnProps.accessControlProps.hasPackages
+        ? config.vpnProps.accessControlProps
+        : ref.read(vpnSettingProvider).accessControlProps;
+    writeConfig(
+      ref,
+      config.copyWith(
+        davProps: config.davProps ?? ref.read(davSettingProvider),
+        vpnProps: config.vpnProps.copyWith(
+          accessControlProps: accessControlProps,
+        ),
+      ),
+    );
+    if (unusableMixedPort(configMap?['patchClashConfig']) case final value?) {
+      dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
+    }
+    if (rawExtras != null && ref.mounted) {
+      // Eagerly wake unwatched side-effect providers so native/Core state
+      // reflects restored preferences immediately, pushing Android Auto-VPN
+      // settings once after all 5 providers finish hydrating.
+      ref.read(privacyScreenShieldProvider);
+      ref.read(coreMemoryModeProvider);
+      ref.read(autoFailoverProvider);
+      ref.read(autoShareOnVpnProvider);
+      ref.read(tetherIncludeUsbProvider);
+      ref.read(adBlockShieldProvider);
+      ref.read(customSniOverrideProvider);
+      if (system.isAndroid) {
+        unawaited(() async {
+          await (
+            ref.read(autoVpnOnCellularProvider.notifier).ensureHydrated(),
+            ref.read(autoVpnOffWifiProvider.notifier).ensureHydrated(),
+            ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
+            ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
+            ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+          ).wait;
+          if (!ref.mounted) return;
+          ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();
+        }());
+      }
+      if (ref.read(initProvider)) {
+        ref
+            .read(setupActionProvider.notifier)
+            .applyProfileDebounce(force: true, silence: true);
       }
     }
     await _restoreMitmModules();

@@ -518,6 +518,15 @@ class Request {
     }
   }
 
+  List<String> _stableCandidates(Iterable<String> tags) {
+    return [
+      for (final tag in releaseTagsNewestFirst(tags, appReleaseLine))
+        if (namesReleaseFiles(tag) &&
+            !(ReleaseVersion.tryParse(tag)?.isPrerelease ?? true))
+          tag,
+    ];
+  }
+
   Future<Map<String, dynamic>?> latestPlatformRelease({
     SelfUpdateAsset? asset,
     ReleaseOs? os,
@@ -532,6 +541,7 @@ class Request {
           options: Options(responseType: ResponseType.json),
         );
         final items = response.data ?? const [];
+        final releases = <String, Map<String, dynamic>>{};
         for (final item in items) {
           if (item is! Map) {
             continue;
@@ -540,12 +550,23 @@ class Request {
           if (release['draft'] == true || release['prerelease'] == true) {
             continue;
           }
-          if (releaseSupportsPlatform(
-            release,
-            asset: targetAsset,
-            os: targetOs,
-          )) {
-            return release;
+          final tag = release['tag_name'];
+          if (tag is String && tag.isNotEmpty) {
+            releases[tag] = release;
+          }
+        }
+        for (final tag in _stableCandidates(releases.keys)) {
+          final release = releases[tag]!;
+          if (release case {
+            'assets': final List<dynamic> assets,
+          } when _namesChecksums(assets, tag)) {
+            if (releaseSupportsPlatform(
+              release,
+              asset: targetAsset,
+              os: targetOs,
+            )) {
+              return release;
+            }
           }
         }
         if (items.length < _releasesPerPage) {
@@ -559,35 +580,52 @@ class Request {
         logLevel: LogLevel.warning,
       );
     }
-    final fallback = await latestRelease();
-    final tag = fallback['tag_name'];
-    if (tag is! String || tag.isEmpty) {
-      return null;
-    }
-    if (fallback['assets'] is! List) {
-      try {
-        final sums = await releaseDio.getUri<String>(
-          releaseAssetUri(tag, updateChecksumsName(tag)),
-          options: Options(responseType: ResponseType.plain),
-        );
-        fallback['assets'] = [
-          for (final name in releaseAssetNamesFromChecksums(sums.data ?? ''))
-            {'name': name},
-        ];
-      } on DioException {
-        return null;
+    String? latestTag;
+    try {
+      final fallback = await latestRelease();
+      final tag = fallback['tag_name'];
+      if (tag is String &&
+          tag.isNotEmpty &&
+          namesReleaseFiles(tag) &&
+          !(ReleaseVersion.tryParse(tag)?.isPrerelease ?? true)) {
+        latestTag = tag;
+        if (fallback['assets'] is! List) {
+          try {
+            final sums = await releaseDio.getUri<String>(
+              releaseAssetUri(tag, updateChecksumsName(tag)),
+              options: Options(responseType: ResponseType.plain),
+            );
+            fallback['assets'] = [
+              for (final name in releaseAssetNamesFromChecksums(
+                sums.data ?? '',
+              ))
+                {'name': name},
+            ];
+          } on DioException {
+            // Fall through to Atom feed below instead of aborting early.
+          }
+        }
+        if (fallback['assets'] is List &&
+            releaseSupportsPlatform(
+              fallback,
+              asset: targetAsset,
+              os: targetOs,
+            )) {
+          return fallback;
+        }
       }
-    }
-    if (releaseSupportsPlatform(fallback, asset: targetAsset, os: targetOs)) {
-      return fallback;
+    } on DioException {
+      // Continue to Atom feed fallback.
     }
     try {
       final feed = await dio.get<String>(
         'https://github.com/$repository/releases.atom',
         options: Options(responseType: ResponseType.plain),
       );
-      for (final feedTag in releaseTagsOfFeed(feed.data ?? '')) {
-        if (feedTag == tag || feedTag.contains('-pre.')) {
+      for (final feedTag in _stableCandidates(
+        releaseTagsOfFeed(feed.data ?? ''),
+      )) {
+        if (feedTag == latestTag) {
           continue;
         }
         try {

@@ -93,6 +93,7 @@
 
         <activity
             android:name=".QuickActionActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:excludeFromRecents="true"
             android:exported="true"
             android:theme="@style/TransparentTheme">

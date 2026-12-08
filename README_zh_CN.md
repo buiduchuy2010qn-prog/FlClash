@@ -25,7 +25,7 @@
   </picture>
 </p>
 
-## 分支特性（至 v0.9.65）
+## 分支特性（至 v0.9.66）
 
 - **多语言与越南语界面优化**：完整支持 8 种语言（`vi`、`en`、`zh`、`ja`、`ko`、`ru`、`fr`、`es`），优化越南语排版显示。
 - **Android 后台与低内存稳定性**：支持配置 **Core 内存模式**（`low` 96 MB / `balanced` 160 MB / `maximum`），结合 Go 运行时内存限制（`SetMemoryLimit`/`SetGCPercent`）、Android 14+ 内存修剪回调与常驻 LMK 压力保护。
@@ -51,7 +51,7 @@
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
 | Android（`v0.9.62+`） | `arm64`（arm64-v8a，64 位）与 `armv7`（armeabi-v7a，32 位）APK | 主流机型选择 `arm64`；老旧 32 位设备或 32 位环境选择 `armv7`。 |
-| Windows 10 及以上（`v0.9.65+`） | 安装版（`.exe`）或便携版（`.zip`），`amd64` 架构 | 桌面端发布包见 [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases)。 |
+| Windows 10 及以上（`v0.9.66+`） | 安装版（`.exe`）或便携版（`.zip`），`amd64` 架构 | 桌面端发布包见 [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases)。 |
 | macOS / Linux | 请从源码构建，或参考 [上游原仓库 Releases](https://github.com/chen08209/FlClash/releases/latest) | 上游维护 macOS `.dmg` 与 Linux `.deb`/`.rpm`/AppImage 构建。 |
 
 <p>

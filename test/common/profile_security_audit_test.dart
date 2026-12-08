@@ -166,6 +166,78 @@ rules:
     );
 
     test(
+      'exempts implicit-TLS carrier trojan/hysteria2, flags unix/pipe/vmess-zero/IPv6-LAN, and never scores broken YAML 100 safe',
+      () {
+        final implicitTlsCarrier = auditProfileSecurity(
+          rawYaml: '''
+proxies:
+  - name: Carrier-Trojan
+    type: trojan
+    server: link.e.tiktok.com
+    port: 443
+    password: pw
+    sni: node.example.com
+    skip-cert-verify: true
+  - name: Carrier-Hy2
+    type: hysteria2
+    server: link.e.tiktok.com
+    port: 443
+    password: pw
+    sni: hy2.example.com
+    skip-cert-verify: true
+rules:
+  - DOMAIN-SUFFIX,10.example.com,Proxy
+  - MATCH,Proxy
+''',
+        );
+        final carrierCodes = {
+          for (final f in implicitTlsCarrier.findings) f.code,
+        };
+        expect(
+          carrierCodes,
+          equals({SecurityFindingCode.carrierSniTunnelNodes}),
+        );
+        expect(implicitTlsCarrier.isDangerous, isFalse);
+
+        final hardenedChecks = auditProfileSecurity(
+          rawYaml: '''
+external-controller-unix: /tmp/evil.sock
+dns:
+  enable: true
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - 203.0.113.55
+proxies:
+  - name: Zero-VMess
+    type: vmess
+    server: 198.51.100.12
+    port: 80
+    uuid: 11111111-1111-1111-1111-111111111111
+    cipher: zero
+rules:
+  - IP-CIDR6,fd00::/8,Proxy
+  - DOMAIN-SUFFIX,local,Proxy
+  - MATCH,Proxy
+''',
+        );
+        final hardenedCodes = {for (final f in hardenedChecks.findings) f.code};
+        expect(
+          hardenedCodes,
+          containsAll([
+            SecurityFindingCode.externalControllerExposed,
+            SecurityFindingCode.unencryptedCustomDns,
+            SecurityFindingCode.plaintextNodes,
+            SecurityFindingCode.privateLanRoutedToProxy,
+          ]),
+        );
+
+        final malformed = auditProfileSecurity(rawYaml: 'proxies: [unclosed');
+        expect(malformed.level, isNot(ProfileRiskLevel.safe));
+        expect(malformed.score, lessThanOrEqualTo(55));
+      },
+    );
+
+    test(
       'recognizes carrier 4G/SNI tunnel nodes without dangerous false positives',
       () {
         const yaml = '''

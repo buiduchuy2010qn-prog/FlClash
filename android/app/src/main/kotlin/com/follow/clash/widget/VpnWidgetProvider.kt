@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -153,7 +152,10 @@ class VpnWidgetProvider : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(R.id.widget_fastest_btn, fastestPi)
 
-            val hotspotPi = if (!hotspotActive && VpnService.prepare(context) != null) {
+            // Always launch QuickActionActivity when starting hotspot from the widget so
+            // Android 10-16 BAL never blocks a VPN permission prompt if consent was revoked
+            // while stopped. Stopping an active hotspot runs silently via broadcast.
+            val hotspotPi = if (!hotspotActive) {
                 val quickHotspotIntent = Components.quickActionActivity.intent.apply {
                     this.action = "${context.packageName}${HotspotTileService.ACTION_SUFFIX}"
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)

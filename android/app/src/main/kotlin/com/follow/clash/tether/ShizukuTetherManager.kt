@@ -53,6 +53,7 @@ import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 object ShizukuTetherManager {
@@ -100,6 +101,8 @@ object ShizukuTetherManager {
     private var boundArgs: Shizuku.UserServiceArgs? = null
     @Volatile
     private var active = false
+    @Volatile
+    private var hasAttemptedTetherThisProcess = false
     @Volatile
     private var sessionStartedAtMs = 0L
     @Volatile
@@ -203,6 +206,7 @@ object ShizukuTetherManager {
             }
             return candidateHelper
         }
+        val startEpoch = sessionEpoch
         val fromAdbRegistry = (candidateHelper == null) || (candidateHelper === AdbHelperRegistry.live())
         val helper = candidateHelper?.takeIf(::isServiceHealthy) ?: run {
             if ((shouldRestoreSession(appCtx) || AdbPairClient.isPaired(appCtx)) &&
@@ -217,10 +221,14 @@ object ShizukuTetherManager {
         val helperTether = runCatching { helper.isTetheringActive }.getOrDefault(false)
         val helperAp = runCatching { helper.isWifiHotspotActive }.getOrDefault(false)
         if (helperTether && helperAp) {
+            var abortedDueToStop = false
             synchronized(lock) {
-                if (!active) {
+                if (sessionEpoch != startEpoch) {
+                    abortedDueToStop = true
+                } else if (!active) {
                     service = helper
                     isAdbBound = fromAdbRegistry || !isShizukuUsable()
+                    hasAttemptedTetherThisProcess = true
                     active = true
                     val savedStart = prefs(appCtx).getLong(KEY_SESSION_STARTED_AT_MS, 0L)
                     sessionStartedAtMs = if (savedStart > 0L) savedStart else System.currentTimeMillis()
@@ -233,6 +241,11 @@ object ShizukuTetherManager {
                     acquireAppKeepAwakeLocksLocked(appCtx)
                     startWatchdogLocked(appCtx)
                 }
+            }
+            if (abortedDueToStop) {
+                runCatching { helper.stopTether() }
+                markSessionActive(appCtx, false)
+                return helper
             }
             if (!Core.isTetherTunRunning() && ServiceController.runtime?.vpn == true) {
                 healNowAsync(appCtx)
@@ -661,7 +674,7 @@ object ShizukuTetherManager {
             entryEpoch = sessionEpoch
         }
 
-        val bound = bindHelperService(context)
+        var bound = bindHelperService(context)
         if (bound == null) {
             synchronized(lock) {
                 if (lastError.isEmpty()) {
@@ -672,6 +685,19 @@ object ShizukuTetherManager {
                 }
             }
             return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
+        }
+        if (!isServiceHealthy(bound)) {
+            bound = bindHelperService(context) ?: run {
+                synchronized(lock) {
+                    if (lastError.isEmpty()) {
+                        lastError = context.localizedString(
+                            CommonR.string.tether_err_bind_timeout,
+                            "Timed out connecting to hotspot helper service.",
+                        )
+                    }
+                }
+                return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
+            }
         }
 
         synchronized(lock) {
@@ -689,19 +715,8 @@ object ShizukuTetherManager {
                 )
                 return mapOf("ok" to false, "error" to "vpn_not_running", "message" to lastError)
             }
-            val svc = if (isServiceHealthy(bound)) {
-                bound
-            } else {
-                bindHelperService(context) ?: run {
-                    if (lastError.isEmpty()) {
-                        lastError = context.localizedString(
-                            CommonR.string.tether_err_bind_timeout,
-                            "Timed out connecting to hotspot helper service.",
-                        )
-                    }
-                    return mapOf("ok" to false, "error" to "bind_failed", "message" to lastError)
-                }
-            }
+            val svc = bound
+            hasAttemptedTetherThisProcess = true
             RootHotspotManager.disableIfActive()
             runCatching { svc.bindParentDeath(deathToken) }
             val pfd = runCatching { svc.startTetherTun(includeUsb, 1400) }.getOrNull()
@@ -769,12 +784,22 @@ object ShizukuTetherManager {
         }
     }
 
+    private fun wakeDetachedAdbHelperIfNeeded(appCtx: Context, wasSessionActive: Boolean) {
+        if (!wasSessionActive) return
+        if (service != null || AdbHelperRegistry.live() != null) return
+        if (!AdbHelperRegistry.isDaemonWakePortAlive(appCtx)) return
+        runCatching { AdbHelperRegistry.wakeExistingDaemon(appCtx, 1200L) }
+    }
+
     fun stop(context: Context = GlobalState.application): Map<String, Any?> {
+        val appCtx = context.applicationContext
+        val wasFlagActive = active || shouldRestoreSession(appCtx)
+        wakeDetachedAdbHelperIfNeeded(appCtx, wasFlagActive)
         synchronized(lock) {
             sessionEpoch++
             vpnRestartGraceUntilMs = 0L
-            val wasSessionActive = active || shouldRestoreSession(context.applicationContext)
-            markSessionActive(context.applicationContext, false)
+            val wasSessionActive = wasFlagActive || active || shouldRestoreSession(appCtx)
+            markSessionActive(appCtx, false)
             stopLocked(
                 notifyLoss = false,
                 context = context,
@@ -785,13 +810,23 @@ object ShizukuTetherManager {
     }
 
     fun stopIfActive(context: Context = GlobalState.application) {
+        val appCtx = context.applicationContext
+        val wasFlagActive = active || shouldRestoreSession(appCtx)
+        if (!wasFlagActive && !hasAttemptedTetherThisProcess && !Core.isTetherTunRunning()) {
+            return
+        }
+        wakeDetachedAdbHelperIfNeeded(appCtx, wasFlagActive)
         synchronized(lock) {
             sessionEpoch++
             vpnRestartGraceUntilMs = 0L
-            val wasSessionActive = active || shouldRestoreSession(context.applicationContext)
-            markSessionActive(context.applicationContext, false)
+            val wasSessionActive = wasFlagActive || active || shouldRestoreSession(appCtx)
+            markSessionActive(appCtx, false)
             val helper = service ?: AdbHelperRegistry.live()
-            val helperTethering = runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
+            val helperTethering = if (wasSessionActive || hasAttemptedTetherThisProcess) {
+                runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
+            } else {
+                false
+            }
             if (!wasSessionActive && !Core.isTetherTunRunning() && !helperTethering) {
                 return
             }
@@ -1050,11 +1085,17 @@ object ShizukuTetherManager {
     }
 
     fun stopForVpnLoss(context: Context = GlobalState.application) {
+        val appCtx = context.applicationContext
+        val wasFlagActive = active || shouldRestoreSession(appCtx)
+        if (!wasFlagActive && !hasAttemptedTetherThisProcess && !Core.isTetherTunRunning()) {
+            return
+        }
+        wakeDetachedAdbHelperIfNeeded(appCtx, wasFlagActive)
         synchronized(lock) {
             sessionEpoch++
             vpnRestartGraceUntilMs = 0L
-            val wasSessionActive = active || shouldRestoreSession(context.applicationContext)
-            markSessionActive(context.applicationContext, false)
+            val wasSessionActive = wasFlagActive || active || shouldRestoreSession(appCtx)
+            markSessionActive(appCtx, false)
             val helper = service ?: AdbHelperRegistry.live()
             val helperTethering = runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
             if (!wasSessionActive && !Core.isTetherTunRunning() && !helperTethering) {
@@ -1726,13 +1767,22 @@ object ShizukuTetherManager {
             .debuggable(debuggable)
             .version(versionCode)
 
+        val prevConn = serviceConnection
+        val prevArgs = boundArgs
+        if (prevConn != null && prevArgs != null) {
+            runCatching { Shizuku.unbindUserService(prevArgs, prevConn, false) }
+            serviceConnection = null
+            boundArgs = null
+        }
+
         val latch = CountDownLatch(1)
-        val timedOut = AtomicBoolean(false)
+        // 0 = pending, 1 = connected, 2 = timed out / failed
+        val bindState = AtomicInteger(0)
         val connectedRef = AtomicReference<ITetherService?>(null)
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 val svc = ITetherService.Stub.asInterface(binder)
-                if (timedOut.get()) {
+                if (!bindState.compareAndSet(0, 1)) {
                     runCatching { Shizuku.unbindUserService(args, this, false) }
                     return
                 }
@@ -1752,6 +1802,7 @@ object ShizukuTetherManager {
         runCatching {
             Shizuku.bindUserService(args, conn)
         }.onFailure { err ->
+            bindState.set(2)
             if (serviceConnection === conn) {
                 serviceConnection = null
                 boundArgs = null
@@ -1760,9 +1811,19 @@ object ShizukuTetherManager {
             return null
         }
         val completed = latch.await(8000, TimeUnit.MILLISECONDS)
+        if (!completed) {
+            if (bindState.compareAndSet(0, 2)) {
+                if (serviceConnection === conn) {
+                    serviceConnection = null
+                    boundArgs = null
+                }
+                runCatching { Shizuku.unbindUserService(args, conn, false) }
+                return null
+            }
+        }
         val connected = connectedRef.get()
-        if (!completed || connected == null) {
-            timedOut.set(true)
+        if (connected == null) {
+            bindState.set(2)
             if (serviceConnection === conn) {
                 serviceConnection = null
                 boundArgs = null

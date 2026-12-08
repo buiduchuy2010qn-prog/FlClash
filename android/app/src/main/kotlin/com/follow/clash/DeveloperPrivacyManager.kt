@@ -182,6 +182,7 @@ object DeveloperPrivacyManager {
         devEnabledNow: Boolean,
         usbEnabledNow: Boolean,
     ): Boolean {
+        if (plan.isEmpty()) return true
         val wantedDev = plan.any { it.first == SETTING_DEV_OPTIONS && it.second == 1 }
         val wantedUsb = plan.any { it.first == SETTING_ADB_USB && it.second == 1 }
         if (!wantedDev && !wantedUsb) {
@@ -435,6 +436,7 @@ object DeveloperPrivacyManager {
         }
         BankGuardService.sync(app)
         if (!enabled) {
+            val stealthActive = prefs(app).getBoolean(KEY_STEALTH_ACTIVE, false)
             val mode = resolveStealthMode(app)
             val deadlineMs = readAutoRestoreDeadlineMs(app)
             val usb = readGlobalBool(app, SETTING_ADB_USB)
@@ -443,7 +445,7 @@ object DeveloperPrivacyManager {
             } else {
                 false
             }
-            if (!usb && !wifi && mode != STEALTH_MODE_KEEP_HOTSPOT) {
+            if (stealthActive && !usb && !wifi && mode != STEALTH_MODE_KEEP_HOTSPOT) {
                 showStealthRestoreNotification(
                     context = app,
                     mode = mode,
@@ -908,28 +910,26 @@ object DeveloperPrivacyManager {
         clearWaitDebugger: Boolean,
     ): Pair<Boolean, String> {
         val canWriteDirect = hasWriteSecureSettings(app)
-        var directOk = false
         if (canWriteDirect) {
-            directOk = runCatching {
-                val cr = app.contentResolver
-                if (clearWaitDebugger) {
-                    runCatching { Settings.Global.putInt(cr, SETTING_WAIT_DEBUGGER, 0) }
-                }
-                var allGood = true
-                for ((key, value) in plan) {
-                    if (!Settings.Global.putInt(cr, key, value)) {
-                        allGood = false
-                    }
-                }
-                allGood
-            }.getOrDefault(false)
+            val cr = app.contentResolver
+            if (clearWaitDebugger) {
+                runCatching { Settings.Global.putInt(cr, SETTING_WAIT_DEBUGGER, 0) }
+            }
+            for ((key, value) in plan) {
+                runCatching { Settings.Global.putInt(cr, key, value) }
+            }
         }
 
-        val matchesDirect = if (directOk) {
-            plan.all { (key, value) -> readGlobalBool(app, key) == (value != 0) }
+        // On restore (!clearWaitDebugger), adb_wifi_enabled=1 can be refused by OEM
+        // AdbService while on captive/VPN Wi-Fi; treat it as best-effort so a
+        // successful Dev Options + USB Debugging restore is not falsely aborted.
+        val requiredPlan = if (clearWaitDebugger) {
+            plan
         } else {
-            false
+            plan.filterNot { it.first == SETTING_ADB_WIFI && it.second == 1 }
         }
+        val matchesDirect = canWriteDirect &&
+            requiredPlan.all { (key, value) -> readGlobalBool(app, key) == (value != 0) }
         if (matchesDirect) return true to ""
 
         val helper = ShizukuTetherManager.currentLiveHelper()
@@ -1284,8 +1284,9 @@ object DeveloperPrivacyManager {
         if (mode == STEALTH_MODE_KEEP_HOTSPOT) return
         val app = context.applicationContext
         if (isPersistentGuardEnabled(app) && BankGuardService.hasNotificationPermission(app)) {
-            BankGuardService.sync(app)
-            return
+            if (BankGuardService.sync(app)) {
+                return
+            }
         }
         val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1369,13 +1370,11 @@ object DeveloperPrivacyManager {
 
     private fun cancelStealthRestoreNotification(context: Context) {
         val app = context.applicationContext
+        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        runCatching { nm?.cancel(NOTIF_ID_BANK_STEALTH) }
         if (isPersistentGuardEnabled(app) && BankGuardService.hasNotificationPermission(app)) {
             BankGuardService.sync(app)
-            return
         }
-        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
-        runCatching { nm.cancel(NOTIF_ID_BANK_STEALTH) }
     }
 
     private fun hasWifiTransport(context: Context): Boolean {

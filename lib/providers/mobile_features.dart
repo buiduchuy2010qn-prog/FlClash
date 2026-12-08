@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 abstract class _PersistedBoolNotifier extends Notifier<bool> {
   var _disposed = false;
+  var _overridden = false;
   Completer<bool>? _hydratedCompleter;
 
   bool get defaultValue => false;
@@ -28,6 +29,7 @@ abstract class _PersistedBoolNotifier extends Notifier<bool> {
   @override
   bool build() {
     _disposed = false;
+    _overridden = false;
     final completer = Completer<bool>();
     _hydratedCompleter = completer;
     ref.onDispose(() {
@@ -45,12 +47,13 @@ abstract class _PersistedBoolNotifier extends Notifier<bool> {
     try {
       final saved = await readValue();
       if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
       state = saved;
       result = saved;
       onHydrated(saved);
-      if (syncAndroidAutoVpn) {
-        _pushAutoVpnSettings();
-      }
     } catch (_) {
     } finally {
       if (!completer.isCompleted) {
@@ -62,6 +65,7 @@ abstract class _PersistedBoolNotifier extends Notifier<bool> {
   bool get value => state;
 
   set value(bool next) {
+    _overridden = true;
     if (state == next) return;
     state = next;
     unawaited(writeValue(next));
@@ -82,8 +86,6 @@ abstract class _PersistedBoolNotifier extends Notifier<bool> {
       ),
     );
   }
-
-  void _pushAutoVpnSettings() => pushAutoVpnSettings();
 }
 
 class AutoVpnOnCellularNotifier extends _PersistedBoolNotifier {
@@ -233,6 +235,19 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
   };
 
   var _migratedOnRead = false;
+  Future<void> _presetSerial = Future<void>.value();
+
+  Future<void> _runSerialized(Future<void> Function() task) {
+    final next = _presetSerial.then((_) => task(), onError: (_) => task());
+    _presetSerial = next.catchError((_) {});
+    return next;
+  }
+
+  String _captureCurrentBaseline() => json.encode({
+    'clash': ref.read(patchClashConfigProvider).toJson(),
+    'vpn': ref.read(vpnSettingProvider).toJson(),
+    'network': ref.read(networkSettingProvider).toJson(),
+  });
 
   @override
   bool get defaultValue => system.isAndroid;
@@ -257,30 +272,34 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
   void onHydrated(bool saved) {
     if (saved && _migratedOnRead) {
       _migratedOnRead = false;
+      final baseline = _captureCurrentBaseline();
+      unawaited(preferences.setOptimize4gSnapshot(baseline));
       applyMobilePreset();
     }
   }
 
-  Future<void> enablePreset() async {
+  Future<void> enablePreset() => _runSerialized(() async {
+    await ensureHydrated();
+    if (_disposed) return;
     if (await preferences.getOptimize4gSnapshot() == null) {
       if (_disposed) return;
       final existingBaseline = await preferences.getSpeedBoostSnapshot();
       if (_disposed) return;
-      final snapshot =
-          existingBaseline ??
-          json.encode({
-            'clash': ref.read(patchClashConfigProvider).toJson(),
-            'vpn': ref.read(vpnSettingProvider).toJson(),
-            'network': ref.read(networkSettingProvider).toJson(),
-          });
-      await preferences.setOptimize4gSnapshot(snapshot);
+      final speedBoostActive = ref.read(speedBoostPresetProvider);
+      if (existingBaseline != null) {
+        await preferences.setOptimize4gSnapshot(existingBaseline);
+      } else if (!speedBoostActive) {
+        await preferences.setOptimize4gSnapshot(_captureCurrentBaseline());
+      }
     }
     if (_disposed) return;
     value = true;
     applyMobilePreset();
-  }
+  });
 
-  Future<void> disablePresetAndRestore() async {
+  Future<void> disablePresetAndRestore() => _runSerialized(() async {
+    await ensureHydrated();
+    if (_disposed) return;
     value = false;
     final raw = await preferences.getOptimize4gSnapshot();
     await preferences.setOptimize4gSnapshot(null);
@@ -374,7 +393,7 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
     if (ref.read(speedBoostPresetProvider)) {
       ref.read(speedBoostPresetProvider.notifier).applySpeedPreset();
     }
-  }
+  });
 
   void applyMobilePreset() {
     if (_disposed) return;
@@ -480,32 +499,47 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
     DnsOverrideKey.directNameserver,
   };
 
+  Future<void> _presetSerial = Future<void>.value();
+
+  Future<void> _runSerialized(Future<void> Function() task) {
+    final next = _presetSerial.then((_) => task(), onError: (_) => task());
+    _presetSerial = next.catchError((_) {});
+    return next;
+  }
+
   @override
   Future<bool> readValue() => preferences.getSpeedBoostPreset();
 
   @override
   Future<void> writeValue(bool value) => preferences.setSpeedBoostPreset(value);
 
-  Future<void> enablePreset() async {
+  Future<void> enablePreset() => _runSerialized(() async {
+    await ensureHydrated();
+    if (_disposed) return;
     if (await preferences.getSpeedBoostSnapshot() == null) {
       if (_disposed) return;
       final existingBaseline = await preferences.getOptimize4gSnapshot();
       if (_disposed) return;
-      final snapshot =
-          existingBaseline ??
-          json.encode({
-            'clash': ref.read(patchClashConfigProvider).toJson(),
-            'vpn': ref.read(vpnSettingProvider).toJson(),
-            'network': ref.read(networkSettingProvider).toJson(),
-          });
-      await preferences.setSpeedBoostSnapshot(snapshot);
+      final optimize4gActive = ref.read(optimize4gPresetProvider);
+      if (existingBaseline != null) {
+        await preferences.setSpeedBoostSnapshot(existingBaseline);
+      } else if (!optimize4gActive) {
+        final snapshot = json.encode({
+          'clash': ref.read(patchClashConfigProvider).toJson(),
+          'vpn': ref.read(vpnSettingProvider).toJson(),
+          'network': ref.read(networkSettingProvider).toJson(),
+        });
+        await preferences.setSpeedBoostSnapshot(snapshot);
+      }
     }
     if (_disposed) return;
     value = true;
     applySpeedPreset();
-  }
+  });
 
-  Future<void> disablePresetAndRestore() async {
+  Future<void> disablePresetAndRestore() => _runSerialized(() async {
+    await ensureHydrated();
+    if (_disposed) return;
     value = false;
     final raw = await preferences.getSpeedBoostSnapshot();
     await preferences.setSpeedBoostSnapshot(null);
@@ -581,6 +615,9 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
         disableKeepAlive: false,
         keepAliveInterval: defaultKeepAliveInterval,
         keepAliveIdle: defaultKeepAliveInterval,
+        findProcessMode: system.isAndroid
+            ? defaultClashConfig.findProcessMode
+            : state.findProcessMode,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
             if (!_speedGeneralOverrideKeys.contains(key) &&
@@ -612,13 +649,18 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
       );
     });
     if (!ref.read(optimize4gPresetProvider)) {
+      if (system.isAndroid) {
+        ref.read(vpnSettingProvider.notifier).update((state) {
+          return state.copyWith(dnsHijacking: false, allowBypass: true);
+        });
+      }
       ref.read(networkSettingProvider.notifier).update((state) {
         return state.copyWith(appendSystemDns: true);
       });
     } else {
       ref.read(optimize4gPresetProvider.notifier).applyMobilePreset();
     }
-  }
+  });
 
   void applySpeedPreset() {
     if (_disposed) return;
@@ -826,6 +868,7 @@ final autoSwitchNodeByNetworkProvider =
 
 class CustomSniOverrideNotifier extends Notifier<String> {
   var _disposed = false;
+  var _overridden = false;
   Completer<String>? _hydratedCompleter;
 
   Future<String> ensureHydrated() =>
@@ -834,6 +877,7 @@ class CustomSniOverrideNotifier extends Notifier<String> {
   @override
   String build() {
     _disposed = false;
+    _overridden = false;
     final completer = Completer<String>();
     _hydratedCompleter = completer;
     ref.onDispose(() {
@@ -851,6 +895,10 @@ class CustomSniOverrideNotifier extends Notifier<String> {
     try {
       final saved = (await preferences.getCustomSniOverride())?.trim() ?? '';
       if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
       state = saved.toLowerCase();
       result = state;
     } catch (_) {
@@ -864,6 +912,7 @@ class CustomSniOverrideNotifier extends Notifier<String> {
   String get value => state;
 
   set value(String next) {
+    _overridden = true;
     final clean = next.trim().toLowerCase();
     if (state == clean) return;
     state = clean;

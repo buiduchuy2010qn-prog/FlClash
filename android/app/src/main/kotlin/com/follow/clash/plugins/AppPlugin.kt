@@ -81,6 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -1451,7 +1452,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             switchFastestReceiver,
             IntentFilter("${flutterPluginBinding.applicationContext.packageName}.action.SWITCH_FASTEST"),
         )
-        hasAttachedEngine = true
+        attachedEngineCount.incrementAndGet()
         VpnWidgetController.refreshNow(flutterPluginBinding.applicationContext)
     }
 
@@ -1473,7 +1474,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         packageChangeContext = null
         binding.applicationContext.unregisterReceiver(installStatusReceiver)
         binding.applicationContext.unregisterReceiver(switchFastestReceiver)
-        hasAttachedEngine = false
+        attachedEngineCount.updateAndGet { (it - 1).coerceAtLeast(0) }
         VpnWidgetController.refreshNow(binding.applicationContext)
         channel.setMethodCallHandler(null)
         scope.cancel()
@@ -1610,9 +1611,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     companion object {
-        @Volatile
-        internal var hasAttachedEngine: Boolean = false
-            private set
+        private val attachedEngineCount = AtomicInteger(0)
+
+        internal val hasAttachedEngine: Boolean
+            get() = attachedEngineCount.get() > 0
 
         private val SHORTCUT_ORDER = listOf(QuickAction.START, QuickAction.STOP, QuickAction.TOGGLE)
         private const val VPN_PERMISSION_REQUEST_CODE = 1001

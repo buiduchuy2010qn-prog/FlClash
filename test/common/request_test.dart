@@ -934,10 +934,19 @@ void main() {
             ]),
             2 => jsonEncode([
               {
+                'tag_name': 'nightly',
+                'draft': false,
+                'prerelease': false,
+                'assets': [
+                  {'name': 'FlClash-nightly-windows-amd64-setup.exe'},
+                ],
+              },
+              {
                 'tag_name': 'v0.9.40-pre.1',
                 'draft': false,
                 'prerelease': true,
                 'assets': [
+                  {'name': updateChecksumsName('v0.9.40-pre.1')},
                   {'name': 'FlClash-0.9.40-pre.1-windows-amd64-setup.exe'},
                 ],
               },
@@ -946,6 +955,7 @@ void main() {
                 'draft': false,
                 'prerelease': false,
                 'assets': [
+                  {'name': updateChecksumsName('v0.9.40')},
                   {'name': 'FlClash-0.9.40-windows-amd64-setup.exe'},
                 ],
               },

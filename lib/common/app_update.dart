@@ -83,7 +83,7 @@ ReleaseOs? get currentReleaseOs => resolveCurrentReleaseOs();
 
 bool releaseHasAsset(Map<String, dynamic> release, SelfUpdateAsset asset) {
   final tag = release['tag_name'];
-  if (tag is! String || tag.isEmpty) {
+  if (tag is! String || tag.isEmpty || !namesReleaseFiles(tag)) {
     return false;
   }
   final assets = release['assets'];
@@ -98,6 +98,7 @@ bool releaseSupportsPlatform(
   Map<String, dynamic> release, {
   SelfUpdateAsset? asset,
   ReleaseOs? os,
+  ReleaseArch? arch,
 }) {
   if (asset != null) {
     return releaseHasAsset(release, asset);
@@ -106,14 +107,16 @@ bool releaseSupportsPlatform(
     return false;
   }
   final tag = release['tag_name'];
-  if (tag is! String || tag.isEmpty) {
+  if (tag is! String || tag.isEmpty || !namesReleaseFiles(tag)) {
     return false;
   }
   final assets = release['assets'];
   if (assets is! List || assets.isEmpty) {
     return false;
   }
-  final prefix = '$releaseFilePrefix-${releaseVersionOfTag(tag)}-${os.name}-';
+  final prefix = arch == null
+      ? '$releaseFilePrefix-${releaseVersionOfTag(tag)}-${os.name}-'
+      : '$releaseFilePrefix-${releaseVersionOfTag(tag)}-${os.name}-${arch.name}';
   return assets.any((item) {
     final name = item is Map ? item['name'] : null;
     return name is String && name.startsWith(prefix);
@@ -197,6 +200,8 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
   if (!await updateDir.exists()) {
     return (freedBytes: 0, keptNewer: false);
   }
+  final normalizedCurrent = releaseVersionOfTag(currentVersion);
+  final current = ReleaseVersion.tryParse(normalizedCurrent);
   await for (final entity in updateDir.list(followLinks: false)) {
     if (entity is! File) {
       await safeDeletePath(entity.path);
@@ -207,11 +212,10 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
     final isNewer = switch (version) {
       final v? => () {
         final remote = ReleaseVersion.tryParse(v);
-        final current = ReleaseVersion.tryParse(currentVersion);
         if (remote != null && current != null) {
           return remote > current;
         }
-        return compareVersions(v, currentVersion) > 0;
+        return compareVersions(v, normalizedCurrent) > 0;
       }(),
       null => false,
     };

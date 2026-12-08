@@ -98,7 +98,7 @@ jobs:
               ;;
           esac
 
-          latest_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | grep -Fxv "$release_tag" | head -n 1)"
+          latest_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | awk -v cur="$release_tag" '$0 != cur { print; exit }')"
           if [ -z "$latest_tag" ] || ! git diff --quiet "$latest_tag"..HEAD -- core/; then
             core_changed="true"
           else
@@ -215,7 +215,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref == 'refs/heads/main' && 'main' || github.ref }}
           fetch-depth: 0
           submodules: recursive
 
@@ -318,7 +317,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :service:testDebugUnitTest :common:testDebugUnitTest --no-daemon -Ptarget-platform=android-arm64
+          ./gradlew :app:testDebugUnitTest :service:testDebugUnitTest :common:testDebugUnitTest --no-daemon -Ptarget-platform=android-arm64,android-arm
 
       - name: Verify APK signing certificate
         shell: bash
@@ -361,7 +360,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref == 'refs/heads/main' && 'main' || github.ref }}
           submodules: recursive
 
       - name: Apply version
@@ -444,16 +442,53 @@ jobs:
           pattern: artifact-*
 
       - name: Merge and verify artifacts
+        id: merge
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CUR_TAG: ${{ needs.version.outputs.release_tag }}
+          TARGET_PLATFORM: ${{ needs.version.outputs.target_platform }}
+          IS_PRE: ${{ needs.version.outputs.is_prerelease }}
         run: |
-          mkdir -p ./dist
+          mkdir -p ./dist ./existing
           find ./artifacts -maxdepth 2 -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) -exec cp -t ./dist {} +
           sum_name="$(basename "$(find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' | head -n 1)")"
           test -n "$sum_name"
-          find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' -exec cat {} + | tr -d '\r' | sort -k2 -u > "./dist/$sum_name"
-          jq -s --arg checksums "$sum_name" '{checksums: $checksums, artifacts: ([.[].artifacts[]] | unique_by(.name))}' ./artifacts/*/manifest.json > ./dist/manifest.json
-          (cd dist && sha256sum -c "$sum_name")
+
+          find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' -exec cat {} + | tr -d '\r' | sort -k2 -u > "./dist/${sum_name}.local"
+          (cd dist && sha256sum -c "${sum_name}.local")
+
+          existing_is_latest=""
+          if [ "$TARGET_PLATFORM" != "all" ] && gh release view "$CUR_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            existing_is_latest="$(gh release view "$CUR_TAG" --repo "${{ github.repository }}" --json isLatest --jq '.isLatest' || echo '')"
+            gh release download "$CUR_TAG" --repo "${{ github.repository }}" --dir ./existing --pattern "$sum_name" --pattern "manifest.json" --clobber || true
+          fi
+
+          if [ -s "./existing/$sum_name" ]; then
+            awk 'NR==FNR { seen[$2]=1; print; next } !($2 in seen) { print }' "./dist/${sum_name}.local" <(tr -d '\r' < "./existing/$sum_name") | sort -k2 -u > "./dist/$sum_name"
+          else
+            cp "./dist/${sum_name}.local" "./dist/$sum_name"
+          fi
+          rm -f "./dist/${sum_name}.local"
+
+          manifest_inputs=(./artifacts/*/manifest.json)
+          if [ -s "./existing/manifest.json" ]; then
+            manifest_inputs+=(./existing/manifest.json)
+          fi
+          jq -s --arg checksums "$sum_name" '{checksums: $checksums, artifacts: ([.[].artifacts[]] | unique_by(.name))}' "${manifest_inputs[@]}" > ./dist/manifest.json
+
+          if [ "$IS_PRE" = "true" ]; then
+            make_latest="false"
+          elif [ "$existing_is_latest" = "true" ]; then
+            make_latest="true"
+          elif [ "$TARGET_PLATFORM" != "windows" ]; then
+            make_latest="true"
+          else
+            make_latest="false"
+          fi
+          echo "make_latest=$make_latest" >> "$GITHUB_OUTPUT"
           ls -lh dist
+          cat "./dist/$sum_name"
 
       - name: Prepare plain release notes
         shell: bash
@@ -466,7 +501,7 @@ jobs:
           elif [ -s RELEASE_NOTES.md ]; then
             sed 's/\*\*//g; s/`//g' RELEASE_NOTES.md > release_notes.txt
           else
-            prev_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | grep -Fxv "$CUR_TAG" | head -n 1)"
+            prev_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | awk -v cur="$CUR_TAG" '$0 != cur { print; exit }')"
             if [ -n "$prev_tag" ]; then
               git log "${prev_tag}..HEAD" --no-merges --pretty=format:'- %s' > release_notes.txt || true
             fi
@@ -489,6 +524,6 @@ jobs:
           tag_name: ${{ needs.version.outputs.release_tag }}
           name: FlClash ${{ needs.version.outputs.release_tag }}
           prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}
-          make_latest: ${{ needs.version.outputs.is_prerelease != 'true' && needs.version.outputs.target_platform != 'windows' }}
+          make_latest: ${{ steps.merge.outputs.make_latest }}
           body_path: ./release_notes.txt
           files: ./dist/*

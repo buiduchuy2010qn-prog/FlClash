@@ -625,17 +625,21 @@ class BankGuardService : Service() {
             }
         }
 
-        fun sync(context: Context) {
+        fun sync(context: Context): Boolean {
             val app = context.applicationContext
             val shouldRun = DeveloperPrivacyManager.isPersistentGuardEnabled(app) &&
                 hasNotificationPermission(app)
             val intent = Intent(app, BankGuardService::class.java)
-            if (shouldRun) {
+            return if (shouldRun) {
                 ensureChannels(app)
-                runCatching { ContextCompat.startForegroundService(app, intent) }
+                runCatching {
+                    ContextCompat.startForegroundService(app, intent)
+                    true
+                }.getOrDefault(false)
             } else {
                 cancelBankAlert(app)
                 runCatching { app.stopService(intent) }
+                false
             }
         }
 

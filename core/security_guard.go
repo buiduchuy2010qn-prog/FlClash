@@ -10,8 +10,17 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/config"
+	"github.com/metacubex/mihomo/hub/route"
 	"github.com/metacubex/mihomo/log"
 )
+
+const defaultSafeControllerOrigin = "http://127.0.0.1"
+
+func init() {
+	// Embedded core must never allow external controller HTTP endpoints to
+	// rewrite configs, restart, or self-upgrade the host binary.
+	route.SetEmbedMode(true)
+}
 
 func sanitizeControllerAddress(addr string, forceLoopback bool) string {
 	trimmed := strings.TrimSpace(addr)
@@ -54,19 +63,27 @@ func ensureControllerSecret(secret string, hasController bool) string {
 }
 
 func sanitizeControllerOrigins(origins []string, allowPrivate bool, hasController bool) ([]string, bool) {
-	if !hasController || len(origins) == 0 {
+	if !hasController {
 		return origins, allowPrivate
 	}
 	filtered := make([]string, 0, len(origins))
-	hadWildcard := false
+	hadWildcardOrEmpty := len(origins) == 0
 	for _, origin := range origins {
-		if strings.TrimSpace(origin) == "*" {
-			hadWildcard = true
+		trimmed := strings.TrimSpace(origin)
+		if trimmed == "" || strings.Contains(trimmed, "*") {
+			hadWildcardOrEmpty = true
 			continue
 		}
-		filtered = append(filtered, origin)
+		filtered = append(filtered, trimmed)
 	}
-	if hadWildcard {
+	if hadWildcardOrEmpty {
+		allowPrivate = false
+	}
+	// chi/cors treats an empty AllowedOrigins slice (with AllowOriginFunc == nil)
+	// as allowedOriginsAll = true ("*"). Always install a strict loopback origin
+	// when no explicit safe origins remain.
+	if len(filtered) == 0 {
+		filtered = []string{defaultSafeControllerOrigin}
 		allowPrivate = false
 	}
 	return filtered, allowPrivate
@@ -81,6 +98,12 @@ func sanitizeConfigSecurity(cfg *config.Config) *config.Config {
 	controller := cfg.Controller
 	forceLoopback := runtime.GOOS == "android" || (cfg.General != nil && !cfg.General.AllowLan)
 
+	if controller.ExternalControllerUnix != "" || controller.ExternalControllerPipe != "" {
+		controller.ExternalControllerUnix = ""
+		controller.ExternalControllerPipe = ""
+		log.Warnln("security guard: stripped unauthenticated external-controller-unix/pipe binding")
+	}
+
 	origAddr := controller.ExternalController
 	origTLS := controller.ExternalControllerTLS
 	controller.ExternalController = sanitizeControllerAddress(origAddr, forceLoopback)
@@ -90,9 +113,7 @@ func sanitizeConfigSecurity(cfg *config.Config) *config.Config {
 	}
 
 	hasController := controller.ExternalController != "" ||
-		controller.ExternalControllerTLS != "" ||
-		controller.ExternalControllerUnix != "" ||
-		controller.ExternalControllerPipe != ""
+		controller.ExternalControllerTLS != ""
 
 	origSecret := controller.Secret
 	controller.Secret = ensureControllerSecret(origSecret, hasController)
@@ -100,14 +121,15 @@ func sanitizeConfigSecurity(cfg *config.Config) *config.Config {
 		log.Warnln("security guard: generated random secret for active external-controller")
 	}
 
-	origOriginsLen := len(controller.Cors.AllowOrigins)
+	origOrigins := append([]string(nil), controller.Cors.AllowOrigins...)
+	origPrivate := controller.Cors.AllowPrivateNetwork
 	controller.Cors.AllowOrigins, controller.Cors.AllowPrivateNetwork = sanitizeControllerOrigins(
 		controller.Cors.AllowOrigins,
 		controller.Cors.AllowPrivateNetwork,
 		hasController,
 	)
-	if len(controller.Cors.AllowOrigins) != origOriginsLen {
-		log.Warnln("security guard: stripped wildcard CORS origin from external-controller")
+	if origPrivate != controller.Cors.AllowPrivateNetwork || len(controller.Cors.AllowOrigins) != len(origOrigins) {
+		log.Warnln("security guard: hardened external-controller CORS policy")
 	}
 	return cfg
 }

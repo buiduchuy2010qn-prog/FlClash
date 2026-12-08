@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class DailyTrafficEnabledNotifier extends Notifier<bool> {
   var _disposed = false;
+  var _overridden = false;
 
   @override
   bool build() {
     _disposed = false;
+    _overridden = false;
     ref.onDispose(() => _disposed = true);
     unawaited(_hydrate());
     return true;
@@ -17,7 +19,7 @@ class DailyTrafficEnabledNotifier extends Notifier<bool> {
 
   Future<void> _hydrate() async {
     final saved = await preferences.getDailyTrafficEnabled();
-    if (!_disposed) {
+    if (!_disposed && !_overridden) {
       state = saved;
     }
   }
@@ -25,6 +27,7 @@ class DailyTrafficEnabledNotifier extends Notifier<bool> {
   bool get value => state;
 
   set value(bool next) {
+    _overridden = true;
     if (state == next) return;
     state = next;
     unawaited(preferences.setDailyTrafficEnabled(next));
@@ -40,6 +43,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   var _disposed = false;
   var _hydrated = false;
   var _dirty = false;
+  var _suppressWrites = false;
   int? _lastTotalUp;
   int? _lastTotalDown;
   int _pendingUpDelta = 0;
@@ -49,11 +53,12 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   @override
   DailyTrafficLedger build() {
     _disposed = false;
+    _suppressWrites = false;
     ref.onDispose(() {
       _disposed = true;
       _saveTimer?.cancel();
       _saveTimer = null;
-      if (_dirty) {
+      if (_dirty && !_suppressWrites) {
         unawaited(preferences.setDailyTrafficHistory(state.encode()));
       }
     });
@@ -82,6 +87,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   }
 
   void discardPendingSave() {
+    _suppressWrites = true;
     _dirty = false;
     _pendingUpDelta = 0;
     _pendingDownDelta = 0;
@@ -90,6 +96,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   }
 
   void recordTotalSample({required int up, required int down, DateTime? now}) {
+    if (_suppressWrites) return;
     if (!ref.read(dailyTrafficEnabledProvider)) return;
     if (up < 0 || down < 0) return;
 

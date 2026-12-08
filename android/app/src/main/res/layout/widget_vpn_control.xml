@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_card"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,7 +16,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -32,10 +32,11 @@
                 android:id="@+id/widget_status_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
+                android:minWidth="56dp"
                 android:text="@string/widget_status_stopped"
                 android:textColor="@color/widget_text_secondary"
                 android:textSize="12sp"
@@ -45,51 +46,55 @@
                 android:id="@+id/widget_shield_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/widget_badge_safe"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingHorizontal="7dp"
-                android:paddingVertical="3dp"
+                android:paddingStart="5dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="5dp"
+                android:paddingBottom="2dp"
                 android:text="@string/widget_shield_safe"
                 android:textColor="@color/widget_connected"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_speed_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/widget_badge_speed"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingHorizontal="7dp"
-                android:paddingVertical="3dp"
+                android:paddingStart="5dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="5dp"
+                android:paddingBottom="2dp"
                 android:text="@string/widget_speed_boost"
                 android:textColor="@color/widget_accent"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_fastest_btn"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/widget_btn_secondary"
             android:contentDescription="@string/widget_action_fastest"
-            android:padding="11dp"
+            android:padding="8dp"
             android:src="@drawable/ic_widget_bolt" />
 
         <ImageView
             android:id="@+id/widget_power_btn"
-            android:layout_width="48dp"
-            android:layout_height="44dp"
+            android:layout_width="42dp"
+            android:layout_height="36dp"
             android:background="@drawable/widget_btn_off"
             android:contentDescription="@string/widget_action_toggle"
-            android:padding="10dp"
+            android:padding="8dp"
             android:src="@drawable/ic_widget_power" />
     </LinearLayout>
 
@@ -99,13 +104,13 @@
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingTop="4dp"
-        android:paddingBottom="6dp">
+        android:paddingTop="3dp"
+        android:paddingBottom="4dp">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="vertical">
@@ -118,49 +123,55 @@
                 android:maxLines="1"
                 android:text="@string/widget_no_profile"
                 android:textColor="@color/widget_text_primary"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_node_info"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_no_node"
                 android:textColor="@color/widget_text_secondary"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/widget_bank_btn"
             android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/widget_btn_secondary"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingHorizontal="10dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
             android:text="@string/widget_bank_off"
             android:textColor="@color/widget_text_primary"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/widget_hotspot_btn"
             android:layout_width="wrap_content"
-            android:layout_height="44dp"
+            android:layout_height="34dp"
             android:background="@drawable/widget_btn_secondary"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingHorizontal="10dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
             android:text="@string/widget_hotspot_off"
             android:textColor="@color/widget_text_primary"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -173,13 +184,15 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1.35"
             android:background="@drawable/widget_bg_chip"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="7dp">
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/widget_speed_text"
@@ -190,20 +203,22 @@
                 android:maxLines="1"
                 android:text="@string/widget_speed_idle"
                 android:textColor="@color/widget_text_primary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_bg_chip"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="7dp">
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/widget_devices_text"
@@ -214,7 +229,7 @@
                 android:maxLines="1"
                 android:text="@string/widget_devices_empty"
                 android:textColor="@color/widget_text_primary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -225,8 +240,10 @@
             android:background="@drawable/widget_bg_chip"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="7dp">
+            android:paddingStart="6dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/widget_expiry_text"
@@ -237,7 +254,7 @@
                 android:maxLines="1"
                 android:text="@string/widget_expiry_empty"
                 android:textColor="@color/widget_text_primary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

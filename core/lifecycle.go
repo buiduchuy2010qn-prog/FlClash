@@ -14,6 +14,7 @@ import (
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/constant/features"
 	"github.com/metacubex/mihomo/hub/executor"
+	"github.com/metacubex/mihomo/hub/route"
 	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
@@ -29,6 +30,7 @@ func handleInit(params *InitParams) error {
 	configMu.Lock()
 	defer configMu.Unlock()
 	sdkVersion.Store(int32(params.Version))
+	route.SetEmbedMode(true)
 	constant.SetHomeDir(params.HomeDir)
 	initOwnership(params.HomeDir)
 	clearSpilledResponses()
@@ -70,6 +72,7 @@ func handleStopListener() {
 	defer configMu.Unlock()
 	setRunning(false)
 	cancelPrewarmProxyServerHosts()
+	disableResilientProxyHostResolver()
 	stopTetherTunHook()
 	stopPacServer()
 	listener.PatchInboundListeners(nil, tunnel.Tunnel, true)
@@ -112,6 +115,7 @@ func handleShutdown() {
 	configMu.Lock()
 	setRunning(false)
 	cancelPrewarmProxyServerHosts()
+	disableResilientProxyHostResolver()
 	stopTetherTunHook()
 	stopPacServer()
 	listener.PatchInboundListeners(nil, tunnel.Tunnel, true)

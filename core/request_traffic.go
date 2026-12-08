@@ -78,6 +78,26 @@ func (w *requestTrafficWatch) collect(
 ) (watching bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.collectLocked(isOpen, queue)
+}
+
+func (w *requestTrafficWatch) collectIfGeneration(
+	gen uint64,
+	isOpen func(id string) bool,
+	queue func([]RequestTraffic) (queued bool),
+) (watching bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.running || w.gen != gen {
+		return false
+	}
+	return w.collectLocked(isOpen, queue)
+}
+
+func (w *requestTrafficWatch) collectLocked(
+	isOpen func(id string) bool,
+	queue func([]RequestTraffic) (queued bool),
+) (watching bool) {
 	var changed []RequestTraffic
 	for id, request := range w.requests {
 		if request.closedReports > 0 || !request.fresh && !isOpen(id) {
@@ -115,6 +135,17 @@ func (w *requestTrafficWatch) clear() {
 	w.gen++
 }
 
+func (w *requestTrafficWatch) clearIfGeneration(gen uint64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.running || w.gen != gen {
+		return
+	}
+	clear(w.requests)
+	w.running = false
+	w.gen++
+}
+
 func watchRequestTraffic(tracker statistic.Tracker) {
 	if isTelemetryPaused() {
 		return
@@ -132,10 +163,11 @@ func runRequestTrafficWatch(gen uint64) {
 			return
 		}
 		if !hasEventListener() || isTelemetryPaused() {
-			currentRequestTraffic.clear()
+			currentRequestTraffic.clearIfGeneration(gen)
 			return
 		}
-		watching := currentRequestTraffic.collect(
+		watching := currentRequestTraffic.collectIfGeneration(
+			gen,
 			func(id string) bool {
 				return statistic.DefaultManager.Get(id) != nil
 			},

@@ -670,17 +670,17 @@ class Optimize4gPresetSection extends ConsumerWidget {
   ) async {
     final l = context.appLocalizations;
     final notifier = ref.read(optimize4gPresetProvider.notifier);
+    final setupNotifier = ref.read(setupActionProvider.notifier);
     if (enable) {
       await notifier.enablePreset();
-      if (system.isAndroid) {
+      if (system.isAndroid && context.mounted) {
         unawaited(_ensureBatteryExemption(ref));
       }
       dialogs.showBanner(l.optimize4gAppliedTip);
     } else {
       await notifier.disablePresetAndRestore();
     }
-    if (!context.mounted) return;
-    ref.read(setupActionProvider.notifier).applyProfileDebounce(force: true);
+    unawaited(setupNotifier.applyPresetAndSyncTunnel());
   }
 
   @override

@@ -278,9 +278,8 @@ func StartTun(callbacks TunCallbacks, fd int, stack, address, dns, options strin
 		return false
 	}
 	tunLock.Lock()
-	tunStillActive := tunHandler != nil
-	tunLock.Unlock()
-	if !tunStillActive {
+	defer tunLock.Unlock()
+	if tunHandler == nil {
 		return false
 	}
 	if !isRunning.Load() {

@@ -136,10 +136,14 @@ abstract final class SmartHubBackupCodec {
     if (raw['dailyTrafficHistory'] case final String rawTraffic
         when _isValidJson(rawTraffic)) {
       await preferences.setDailyTrafficHistory(rawTraffic);
+    } else if (schemaV >= 2) {
+      await preferences.setDailyTrafficHistory(null);
     }
     if (raw['trustedSecurityProfiles'] case final String rawTrusted
         when _isValidJson(rawTrusted)) {
       await preferences.setTrustedSecurityProfiles(rawTrusted);
+    } else if (schemaV >= 2) {
+      await preferences.setTrustedSecurityProfiles(null);
     }
     if (raw['optimize4gSnapshot'] case final String rawSnap
         when _isValidJson(rawSnap)) {

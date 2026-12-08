@@ -7,6 +7,10 @@ typedef _SetupInputs = (
   PatchClashConfig,
   NetworkProps,
   SetupParams,
+  bool,
+  String,
+  bool,
+  bool,
 );
 
 typedef BuiltProfile = ({
@@ -542,6 +546,10 @@ class SetupAction extends _$SetupAction {
           _effectivePatchConfig(ref.read(patchClashConfigProvider)),
           ref.read(networkSettingProvider),
           _appliedParams,
+          ref.read(adBlockShieldProvider),
+          ref.read(customSniOverrideProvider).trim().toLowerCase(),
+          ref.read(optimize4gPresetProvider),
+          ref.read(speedBoostPresetProvider),
         );
   }
 
@@ -646,15 +654,18 @@ class SetupAction extends _$SetupAction {
     final effectivePatchConfig = (optimize4g || speedBoost)
         ? _effectivePatchConfig(ref.read(patchClashConfigProvider))
         : patchConfig;
+    final baseOverrides = (optimize4g || speedBoost)
+        ? ref.read(profileOverridesProvider(profileId))
+        : setupState.overrides;
     final effectiveOverrides = (optimize4g || speedBoost || adBlockEnabled)
-        ? setupState.overrides.copyWith(
-            sniffer: setupState.overrides.sniffer.copyWith(enable: true),
+        ? baseOverrides.copyWith(
+            sniffer: baseOverrides.sniffer.copyWith(enable: true),
             snifferOverrideKeys: {
-              ...setupState.overrides.snifferOverrideKeys,
+              ...baseOverrides.snifferOverrideKeys,
               SnifferOverrideKey.enable,
             },
           )
-        : setupState.overrides;
+        : baseOverrides;
     final defaultUA = globalState.packageInfo.ua;
     final networkSetting = ref.read(
       networkSettingProvider.select(
@@ -933,7 +944,6 @@ class SetupAction extends _$SetupAction {
     }
     final pushWatch = Stopwatch()..start();
     final realPatchConfig = _effectivePatchConfig(patchConfig);
-    final networkSetting = ref.read(networkSettingProvider);
     SetupState? setupState;
     final realProfile = await globalState.safeRun(() async {
       final state = await ref.read(setupStateProvider(profile?.id).future);
@@ -945,9 +955,13 @@ class SetupAction extends _$SetupAction {
     final inputs = switch (setupState) {
       final state? when !profileFailed => (
         state,
-        realPatchConfig,
-        networkSetting,
+        _effectivePatchConfig(ref.read(patchClashConfigProvider)),
+        ref.read(networkSettingProvider),
         _appliedParams,
+        ref.read(adBlockShieldProvider),
+        ref.read(customSniOverrideProvider).trim().toLowerCase(),
+        ref.read(optimize4gPresetProvider),
+        ref.read(speedBoostPresetProvider),
       ),
       _ => null,
     };

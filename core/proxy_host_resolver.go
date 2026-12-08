@@ -165,7 +165,9 @@ type resilientProxyHostResolver struct {
 	cachePath   string
 	mu          sync.RWMutex
 	cache       map[string][]netip.Addr
+	cacheAt     map[string]time.Time
 	cacheV6     map[string][]netip.Addr
+	cacheV6At   map[string]time.Time
 	lastRefresh map[string]time.Time
 	persistWait *time.Timer
 	flushMu     sync.Mutex
@@ -178,7 +180,9 @@ func newResilientProxyHostResolver(base resolver.Resolver, cachePath string) *re
 		base:        unwrapProxyHostResolver(base),
 		cachePath:   cachePath,
 		cache:       map[string][]netip.Addr{},
+		cacheAt:     map[string]time.Time{},
 		cacheV6:     map[string][]netip.Addr{},
+		cacheV6At:   map[string]time.Time{},
 		lastRefresh: map[string]time.Time{},
 		dohQuery:    defaultDoHQueryIPv4,
 		dohQueryV6:  defaultDoHQueryIPv6,
@@ -457,24 +461,43 @@ func (r *resilientProxyHostResolver) storeCachedV6(key string, ips []netip.Addr)
 	storeCachedAddrs(r, key, ips, true)
 }
 
+func evictOldestCacheEntry(entries map[string][]netip.Addr, timestamps map[string]time.Time) {
+	var oldestKey string
+	var oldestTime time.Time
+	for k := range entries {
+		ts := timestamps[k]
+		if oldestKey == "" || ts.Before(oldestTime) {
+			oldestKey = k
+			oldestTime = ts
+		}
+	}
+	if oldestKey != "" {
+		delete(entries, oldestKey)
+		delete(timestamps, oldestKey)
+	}
+}
+
 func storeCachedAddrs(r *resilientProxyHostResolver, key string, ips []netip.Addr, ipv6 bool) {
 	if !isPublicDomainHost(key) || len(ips) == 0 {
 		return
 	}
 	copied := make([]netip.Addr, len(ips))
 	copy(copied, ips)
+	now := time.Now()
 
 	r.mu.Lock()
 	if ipv6 {
 		if _, exists := r.cacheV6[key]; !exists && len(r.cacheV6) >= maxProxyHostCacheEntries {
-			clear(r.cacheV6)
+			evictOldestCacheEntry(r.cacheV6, r.cacheV6At)
 		}
 		r.cacheV6[key] = copied
+		r.cacheV6At[key] = now
 	} else {
 		if _, exists := r.cache[key]; !exists && len(r.cache) >= maxProxyHostCacheEntries {
-			clear(r.cache)
+			evictOldestCacheEntry(r.cache, r.cacheAt)
 		}
 		r.cache[key] = copied
+		r.cacheAt[key] = now
 	}
 	if r.cachePath != "" {
 		if r.persistWait != nil {
@@ -540,6 +563,7 @@ func (r *resilientProxyHostResolver) loadCacheFromDisk() {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	now := time.Now()
 	for host, values := range raw {
 		key := normalizeHostKey(host)
 		if !isPublicDomainHost(key) {
@@ -551,11 +575,13 @@ func (r *resilientProxyHostResolver) loadCacheFromDisk() {
 				parsed = append(parsed, addr)
 			}
 		}
-		if usable := usableProxyIPv4s(key, parsed); len(usable) > 0 {
+		if usable := usableProxyIPv4s(key, parsed); len(usable) > 0 && len(r.cache) < maxProxyHostCacheEntries {
 			r.cache[key] = usable
+			r.cacheAt[key] = now
 		}
-		if usableV6 := usableProxyIPv6s(key, parsed); len(usableV6) > 0 {
+		if usableV6 := usableProxyIPv6s(key, parsed); len(usableV6) > 0 && len(r.cacheV6) < maxProxyHostCacheEntries {
 			r.cacheV6[key] = usableV6
+			r.cacheV6At[key] = now
 		}
 	}
 }
@@ -703,6 +729,24 @@ func installResilientProxyHostResolver() {
 		activeProxyHostResolver.mu.Unlock()
 	}
 	resolver.ProxyServerHostResolver = activeProxyHostResolver
+}
+
+func disableResilientProxyHostResolver() {
+	proxyHostResolverMu.Lock()
+	defer proxyHostResolverMu.Unlock()
+	if activeProxyHostResolver != nil {
+		activeProxyHostResolver.mu.Lock()
+		if activeProxyHostResolver.persistWait != nil {
+			activeProxyHostResolver.persistWait.Stop()
+			activeProxyHostResolver.persistWait = nil
+		}
+		activeProxyHostResolver.base = nil
+		activeProxyHostResolver.mu.Unlock()
+		if resolver.ProxyServerHostResolver == activeProxyHostResolver {
+			resolver.ProxyServerHostResolver = nil
+		}
+		activeProxyHostResolver = nil
+	}
 }
 
 func extractProxyServerHosts() []string {

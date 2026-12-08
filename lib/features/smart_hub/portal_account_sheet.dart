@@ -53,7 +53,11 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
     final remembered = await preferences.getPortalRememberLogin();
     final savedOrigin = await preferences.getPortalSavedOrigin();
     final savedEmail = await preferences.getPortalSavedEmail();
-    final savedPassword = await preferences.getPortalSavedPassword();
+    // Purge any legacy plaintext password stored by earlier builds; passwords
+    // are handled via OS AutofillGroup and scoped session tokens only.
+    if ((await preferences.getPortalSavedPassword()) != null) {
+      await preferences.setPortalSavedPassword(null);
+    }
     if (!mounted) return;
     setState(() {
       _rememberLogin = remembered;
@@ -64,11 +68,18 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
               : derivePortalOrigin(target?.url) ?? '');
       _emailController.text =
           binding?.email ?? (savedEmail?.isNotEmpty == true ? savedEmail! : '');
-      _passwordController.text = remembered ? (savedPassword ?? '') : '';
+      _passwordController.text = '';
     });
     if (target != null && binding != null && !binding.authExpired) {
       unawaited(_loadSessions(target, binding));
     }
+  }
+
+  Future<void> _clearSavedPortalCredentials() async {
+    await preferences.setPortalRememberLogin(false);
+    await preferences.setPortalSavedOrigin(null);
+    await preferences.setPortalSavedEmail(null);
+    await preferences.setPortalSavedPassword(null);
   }
 
   @override
@@ -155,14 +166,13 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
             existingProfile: widget.initialProfile,
           );
       await preferences.setPortalRememberLogin(_rememberLogin);
+      await preferences.setPortalSavedPassword(null);
       if (_rememberLogin) {
         await preferences.setPortalSavedOrigin(origin);
         await preferences.setPortalSavedEmail(email);
-        await preferences.setPortalSavedPassword(password);
       } else {
         await preferences.setPortalSavedOrigin(null);
         await preferences.setPortalSavedEmail(null);
-        await preferences.setPortalSavedPassword(null);
       }
       if (!mounted) return;
       if (result.profile == null) {
@@ -384,7 +394,13 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
                             ref
                                 .read(profilesActionProvider.notifier)
                                 .disconnectPortalAccount(target!.id);
-                            setState(() => _sessions = const []);
+                            unawaited(_clearSavedPortalCredentials());
+                            setState(() {
+                              _sessions = const [];
+                              _sessionsProfileId = null;
+                              _rememberLogin = false;
+                              _passwordController.clear();
+                            });
                             dialogs.showBanner(l.portalDisconnectedTip);
                           },
                         ),
@@ -483,8 +499,12 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
                             title: Text(l.portalRememberLogin),
                             subtitle: Text(l.portalRememberLoginDesc),
                             value: _rememberLogin,
-                            onChanged: (value) =>
-                                setState(() => _rememberLogin = value),
+                            onChanged: (value) {
+                              setState(() => _rememberLogin = value);
+                              if (!value) {
+                                unawaited(_clearSavedPortalCredentials());
+                              }
+                            },
                           ),
                         ],
                         footer: l.portalSecurityFooter,

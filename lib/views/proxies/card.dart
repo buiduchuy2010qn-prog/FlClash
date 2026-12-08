@@ -343,6 +343,9 @@ class _DelayTextState extends ConsumerState<_DelayText> {
         testUrl: widget.testUrl,
       ),
     );
+    if (phase != null && _pressed) {
+      _pressed = false;
+    }
     final l = context.appLocalizations;
     final delayLabel = delay == null
         ? l.delayTest
@@ -358,12 +361,12 @@ class _DelayTextState extends ConsumerState<_DelayText> {
               onTapDown: phase == null
                   ? (_) => setState(() => _pressed = true)
                   : null,
-              onTapUp: phase == null
-                  ? (_) => setState(() => _pressed = false)
-                  : null,
-              onTapCancel: phase == null
-                  ? () => setState(() => _pressed = false)
-                  : null,
+              onTapUp: (_) {
+                if (_pressed) setState(() => _pressed = false);
+              },
+              onTapCancel: () {
+                if (_pressed) setState(() => _pressed = false);
+              },
               onTap: phase == null ? _handleTestCurrentDelay : () {},
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: 48, minHeight: slot),

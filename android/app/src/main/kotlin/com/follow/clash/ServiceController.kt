@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 object ServiceController {
@@ -146,7 +147,11 @@ object ServiceController {
             startedAtMillis = runtime?.startedAtMillis ?: System.currentTimeMillis(),
         )
         if (!options.enable) {
-            ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
+            withTimeoutOrNull(2500L) {
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.stopForVpnLoss(GlobalState.application)
+                }
+            }
             RootHotspotManager.disableIfActive()
         } else if (ShizukuTetherManager.isSessionActiveFlag(GlobalState.application)) {
             GlobalState.launch(Dispatchers.IO) {
@@ -168,7 +173,18 @@ object ServiceController {
         if (ShizukuTetherManager.isInVpnRestartGrace()) {
             ShizukuTetherManager.stopForVpnRestart(GlobalState.application)
         } else {
-            ShizukuTetherManager.stopIfActive(GlobalState.application)
+            val stoppedInTime = withTimeoutOrNull(2500L) {
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.stopIfActive(GlobalState.application)
+                }
+                true
+            }
+            if (stoppedInTime == null) {
+                GlobalState.log("ShizukuTetherManager.stopIfActive timed out; continuing VPN teardown")
+                GlobalState.launch(Dispatchers.IO) {
+                    runCatching { ShizukuTetherManager.stopIfActive(GlobalState.application) }
+                }
+            }
         }
         RootHotspotManager.disableIfActive()
         tearDownServices()

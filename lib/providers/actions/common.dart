@@ -240,7 +240,10 @@ class CommonAction extends _$CommonAction {
           asset: asset,
           os: currentReleaseOs,
         ),
-        UpdateChannel.pre => request.newestOfAllReleases(),
+        UpdateChannel.pre => request.newestOfAllReleases(
+          asset: asset,
+          os: currentReleaseOs,
+        ),
       },
       title: currentAppLocalizations.updateDownloadTest,
       tag: LoadingTag.checkUpdate,

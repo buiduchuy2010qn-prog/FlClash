@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/metacubex/http"
+	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/component/ca"
 	"github.com/metacubex/mihomo/config"
@@ -481,53 +482,103 @@ func probeLeafDelayMs(ctx context.Context, proxyName, probeURL string, timeout t
 
 // probeLeafDelayNonMutating tests a candidate node through probeDialer without
 // invoking proxy.URLTest, so cancelling parallel wave siblings never marks
-// healthy nodes as dead in mihomo or Timeout (-1) in the UI.
+// healthy nodes as dead in mihomo or Timeout (-1) in the UI. It mirrors
+// mihomo's UnifiedDelay (second HEAD on keep-alive) and fallbackProbeURL retry
+// budget so failover thresholds stay calibrated on mobile 4G/5G networks.
 func probeLeafDelayNonMutating(ctx context.Context, proxyName, probeURL string, timeout time.Duration) int {
 	proxy := lookupProxy(proxyName)
 	if proxy == nil {
 		return int(delayFailed)
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	totalCtx, totalCancel := context.WithTimeout(ctx, timeout)
+	defer totalCancel()
 
 	tlsConfig, err := ca.GetTLSConfig(ca.Option{})
 	if err != nil {
 		return int(delayFailed)
 	}
-	d := &probeDialer{proxy: proxy}
-	transport := &http.Transport{
-		DialContext:         d.dial,
-		TLSClientConfig:     tlsConfig,
-		TLSHandshakeTimeout: timeout,
-		DisableKeepAlives:   true,
-	}
-	defer transport.CloseIdleConnections()
+	unified := adapter.UnifiedDelay.Load()
 
-	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, probeURL, nil)
-	if err != nil {
-		return int(delayFailed)
-	}
-	req.Header.Set("Connection", "close")
-	client := &http.Client{
-		Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-	start := time.Now()
-	resp, err := client.Do(req)
-	if err != nil {
-		if probeCtx.Err() != nil {
-			return int(delayTimedOut)
+	runAttempt := func(attemptCtx context.Context, targetURL string) (uint16, bool) {
+		d := &probeDialer{proxy: proxy}
+		transport := &http.Transport{
+			DialContext:         d.dial,
+			TLSClientConfig:     tlsConfig,
+			TLSHandshakeTimeout: timeout,
+			DisableKeepAlives:   false,
+			MaxIdleConns:        1,
+			MaxIdleConnsPerHost: 1,
 		}
-		return int(delayFailed)
+		defer transport.CloseIdleConnections()
+
+		client := &http.Client{
+			Transport: transport,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+
+		doHead := func() (time.Duration, bool) {
+			req, reqErr := http.NewRequestWithContext(attemptCtx, http.MethodHead, targetURL, nil)
+			if reqErr != nil {
+				return 0, false
+			}
+			start := time.Now()
+			resp, doErr := client.Do(req)
+			if doErr != nil {
+				return 0, false
+			}
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+			_ = resp.Body.Close()
+			if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+				return 0, false
+			}
+			return time.Since(start), true
+		}
+
+		firstElapsed, ok := doHead()
+		if !ok {
+			return 0, attemptCtx.Err() != nil
+		}
+		elapsed := firstElapsed
+		if unified {
+			if secondElapsed, secondOK := doHead(); secondOK {
+				elapsed = secondElapsed
+			}
+		}
+		ms := max(int64(1), elapsed.Milliseconds())
+		if ms > 0xffff {
+			ms = 0xffff
+		}
+		return uint16(ms), false
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
-	_ = resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return int(delayFailed)
+
+	firstTimeout, canRetry := firstDelayAttemptTimeout(timeout)
+	if !canRetry {
+		delay, timedOut := runAttempt(totalCtx, probeURL)
+		return int(delayValue(delay, timedOut))
 	}
-	return int(max(1, time.Since(start).Milliseconds()))
+
+	firstCtx, firstCancel := context.WithTimeout(totalCtx, firstTimeout)
+	delay, firstTimedOut := runAttempt(firstCtx, probeURL)
+	firstCancel()
+	if delay > 0 {
+		return int(delay)
+	}
+	if ctx.Err() != nil {
+		return int(delayValue(0, totalCtx.Err() != nil))
+	}
+	if deadline, ok := totalCtx.Deadline(); ok && time.Until(deadline) >= delayRetryMinRemaining {
+		retryURL := fallbackProbeURL(probeURL)
+		if retryURL != probeURL {
+			delay, retryTimedOut := runAttempt(totalCtx, retryURL)
+			if delay > 0 {
+				return int(delay)
+			}
+			return int(delayValue(0, firstTimedOut || retryTimedOut || totalCtx.Err() != nil))
+		}
+	}
+	return int(delayValue(0, firstTimedOut || totalCtx.Err() != nil))
 }
 
 var carrierPlanTagRules = []struct {
