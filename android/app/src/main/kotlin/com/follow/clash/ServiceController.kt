@@ -168,7 +168,7 @@ object ServiceController {
         if (ShizukuTetherManager.isInVpnRestartGrace()) {
             ShizukuTetherManager.stopForVpnRestart(GlobalState.application)
         } else {
-            ShizukuTetherManager.stop(GlobalState.application)
+            ShizukuTetherManager.stopIfActive(GlobalState.application)
         }
         RootHotspotManager.disableIfActive()
         tearDownServices()

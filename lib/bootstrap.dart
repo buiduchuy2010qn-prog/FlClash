@@ -187,6 +187,16 @@ class Bootstrap {
       );
     }
     await _container.read(coreActionProvider.notifier).startCore();
+    // Eagerly hydrate native/Core side-effect providers at startup so security
+    // shield, memory budget, auto-failover, and hotspot sync take effect even
+    // before the user opens Settings or Smart Hub.
+    _container.read(privacyScreenShieldProvider);
+    _container.read(coreMemoryModeProvider);
+    _container.read(autoFailoverProvider);
+    if (system.isAndroid) {
+      _container.read(autoShareOnVpnProvider);
+      _container.read(tetherIncludeUsbProvider);
+    }
     if (!_bootDecision.isDegraded) {
       await _container.read(setupActionProvider.notifier).initStatus();
     }
@@ -199,9 +209,10 @@ class Bootstrap {
 
   Future<void> _cleanupAfterUpdate() async {
     final cleanedByReceiver = await app?.consumeCleanedUpdateBytes() ?? 0;
-    final cleanedNow = await cleanObsoleteUpdateDownloads(
+    final currentInstalled = installedReleaseVersion(
       globalState.packageInfo.version,
-    );
+    ).toString();
+    final cleanedNow = await cleanObsoleteUpdateDownloads(currentInstalled);
     final totalCleaned = cleanedByReceiver + cleanedNow;
     if (totalCleaned > 0) {
       dialogs.showBanner(

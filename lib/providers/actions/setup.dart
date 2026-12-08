@@ -644,7 +644,7 @@ class SetupAction extends _$SetupAction {
             .trim()
             .toLowerCase();
     final effectivePatchConfig = (optimize4g || speedBoost)
-        ? ref.read(patchClashConfigProvider)
+        ? _effectivePatchConfig(ref.read(patchClashConfigProvider))
         : patchConfig;
     final effectiveOverrides = (optimize4g || speedBoost || adBlockEnabled)
         ? setupState.overrides.copyWith(

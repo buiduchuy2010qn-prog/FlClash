@@ -187,10 +187,29 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
               itemCount: cards.length,
               itemBuilder: (_, index) {
                 final card = cards[index];
+                final isLeaving = _leaving.contains(card);
+                int? prevVisible;
+                if (!isLeaving) {
+                  for (var i = index - 1; i >= 0; i--) {
+                    if (!_leaving.contains(cards[i])) {
+                      prevVisible = i;
+                      break;
+                    }
+                  }
+                }
+                int? nextVisible;
+                if (!isLeaving) {
+                  for (var i = index + 1; i < cards.length; i++) {
+                    if (!_leaving.contains(cards[i])) {
+                      nextVisible = i;
+                      break;
+                    }
+                  }
+                }
                 return _Presence(
                   key: ValueKey(card),
                   entering: _entering.contains(card),
-                  leaving: _leaving.contains(card),
+                  leaving: isLeaving,
                   revealPadding: revealPadding,
                   onSettled: () => _settle(card),
                   child: spaced(
@@ -199,11 +218,11 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
                       cardKey: widget.cardKeyOf(card),
                       index: index,
                       sway: sway,
-                      onMoveUp: index > 0
-                          ? () => _reorder(index, index - 1)
+                      onMoveUp: prevVisible != null
+                          ? () => _reorder(index, prevVisible!)
                           : null,
-                      onMoveDown: index < cards.length - 1
-                          ? () => _reorder(index, index + 1)
+                      onMoveDown: nextVisible != null
+                          ? () => _reorder(index, nextVisible!)
                           : null,
                       onRemove: card.removable ? () => _remove(card) : null,
                     ),

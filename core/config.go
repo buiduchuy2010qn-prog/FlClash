@@ -171,7 +171,9 @@ func applyConfig(params *SetupParams) error {
 
 	currentConfig = cfg
 	hub.ApplyConfig(cfg)
-	installResilientProxyHostResolver()
+	if cfg.DNS != nil && cfg.DNS.Enable {
+		installResilientProxyHostResolver()
+	}
 	adapter.UnifiedDelay.Store(cfg.General.UnifiedDelay)
 	dialer.SetTcpConcurrent(cfg.General.TCPConcurrent)
 	currentRuleTable.observe()
@@ -317,6 +319,7 @@ func routeConfig(cfg *config.Config) *route.Config {
 func patchController(params *UpdateParams) {
 	controller := currentConfig.Controller
 	address, secret := controller.ExternalController, controller.Secret
+	tlsAddress := controller.ExternalControllerTLS
 	if params.ExternalController != nil {
 		address = *params.ExternalController
 	}
@@ -325,15 +328,44 @@ func patchController(params *UpdateParams) {
 	}
 	forceLoopback := runtime.GOOS == "android" || (currentConfig.General != nil && !currentConfig.General.AllowLan)
 	address = sanitizeControllerAddress(address, forceLoopback)
+	tlsAddress = sanitizeControllerAddress(tlsAddress, forceLoopback)
 	hasController := address != "" ||
-		controller.ExternalControllerTLS != "" ||
+		tlsAddress != "" ||
 		controller.ExternalControllerUnix != "" ||
 		controller.ExternalControllerPipe != ""
 	secret = ensureControllerSecret(secret, hasController)
-	if address == controller.ExternalController && secret == controller.Secret {
+	corsChanged := false
+	nextOrigins := controller.Cors.AllowOrigins
+	nextPrivate := controller.Cors.AllowPrivateNetwork
+	if hasController {
+		nextOrigins, nextPrivate = sanitizeControllerOrigins(
+			controller.Cors.AllowOrigins,
+			controller.Cors.AllowPrivateNetwork,
+			hasController,
+		)
+		if nextPrivate != controller.Cors.AllowPrivateNetwork ||
+			len(nextOrigins) != len(controller.Cors.AllowOrigins) {
+			corsChanged = true
+		} else {
+			for i := range nextOrigins {
+				if nextOrigins[i] != controller.Cors.AllowOrigins[i] {
+					corsChanged = true
+					break
+				}
+			}
+		}
+	}
+	if address == controller.ExternalController &&
+		tlsAddress == controller.ExternalControllerTLS &&
+		secret == controller.Secret &&
+		!corsChanged {
 		return
 	}
-	controller.ExternalController, controller.Secret = address, secret
+	controller.ExternalController = address
+	controller.ExternalControllerTLS = tlsAddress
+	controller.Secret = secret
+	controller.Cors.AllowOrigins = nextOrigins
+	controller.Cors.AllowPrivateNetwork = nextPrivate
 	route.ReCreateServer(routeConfig(currentConfig))
 }
 

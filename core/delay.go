@@ -33,6 +33,9 @@ func setTestURL(url string) {
 	if url == "" {
 		return
 	}
+	if prev := testURL.Load(); prev != nil && *prev == url {
+		return
+	}
 	constant.DefaultTestURL = url
 	testURL.Store(&url)
 }

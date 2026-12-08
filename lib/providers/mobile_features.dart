@@ -232,15 +232,19 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
     DnsOverrideKey.directNameserver,
   };
 
+  var _migratedOnRead = false;
+
   @override
   bool get defaultValue => system.isAndroid;
 
   @override
   Future<bool> readValue() async {
+    _migratedOnRead = false;
     if (system.isAndroid && !(await preferences.getBetltone0dSyncV0936())) {
       await preferences.setBetltone0dSyncV0936(true);
       await preferences.setOptimize4gSnapshot(null);
       await preferences.setOptimize4gPreset(true);
+      _migratedOnRead = true;
       return true;
     }
     return preferences.getOptimize4gPreset();
@@ -251,7 +255,8 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
 
   @override
   void onHydrated(bool saved) {
-    if (saved) {
+    if (saved && _migratedOnRead) {
+      _migratedOnRead = false;
       applyMobilePreset();
     }
   }
@@ -259,11 +264,15 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
   Future<void> enablePreset() async {
     if (await preferences.getOptimize4gSnapshot() == null) {
       if (_disposed) return;
-      final snapshot = json.encode({
-        'clash': ref.read(patchClashConfigProvider).toJson(),
-        'vpn': ref.read(vpnSettingProvider).toJson(),
-        'network': ref.read(networkSettingProvider).toJson(),
-      });
+      final existingBaseline = await preferences.getSpeedBoostSnapshot();
+      if (_disposed) return;
+      final snapshot =
+          existingBaseline ??
+          json.encode({
+            'clash': ref.read(patchClashConfigProvider).toJson(),
+            'vpn': ref.read(vpnSettingProvider).toJson(),
+            'network': ref.read(networkSettingProvider).toJson(),
+          });
       await preferences.setOptimize4gSnapshot(snapshot);
     }
     if (_disposed) return;
@@ -292,6 +301,7 @@ class Optimize4gPresetNotifier extends _PersistedBoolNotifier {
           return state.copyWith(
             mode: savedClash.mode,
             ipv6: savedClash.ipv6,
+            findProcessMode: savedClash.findProcessMode,
             generalOverrideKeys: savedClash.generalOverrideKeys,
             tun: state.tun.copyWith(
               enable: savedClash.tun.enable,
@@ -476,21 +486,18 @@ class SpeedBoostPresetNotifier extends _PersistedBoolNotifier {
   @override
   Future<void> writeValue(bool value) => preferences.setSpeedBoostPreset(value);
 
-  @override
-  void onHydrated(bool saved) {
-    if (saved) {
-      applySpeedPreset();
-    }
-  }
-
   Future<void> enablePreset() async {
     if (await preferences.getSpeedBoostSnapshot() == null) {
       if (_disposed) return;
-      final snapshot = json.encode({
-        'clash': ref.read(patchClashConfigProvider).toJson(),
-        'vpn': ref.read(vpnSettingProvider).toJson(),
-        'network': ref.read(networkSettingProvider).toJson(),
-      });
+      final existingBaseline = await preferences.getOptimize4gSnapshot();
+      if (_disposed) return;
+      final snapshot =
+          existingBaseline ??
+          json.encode({
+            'clash': ref.read(patchClashConfigProvider).toJson(),
+            'vpn': ref.read(vpnSettingProvider).toJson(),
+            'network': ref.read(networkSettingProvider).toJson(),
+          });
       await preferences.setSpeedBoostSnapshot(snapshot);
     }
     if (_disposed) return;

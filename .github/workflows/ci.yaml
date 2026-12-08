@@ -48,7 +48,7 @@ jobs:
           CGO_ENABLED: 0
         run: |
           test -z "$(gofmt -l ./*.go)" || { gofmt -d ./*.go >&2; exit 1; }
-          go test -count=1 .
+          go test -count=1 . ./tun
           GOOS=android GOARCH=arm64 go vet -tags=with_gvisor . ./mobile ./tun ./platform
           GOOS=linux GOARCH=arm GOARM=7 go vet -tags=with_gvisor . ./tun
           GOOS=windows GOARCH=amd64 go vet -tags=with_gvisor . ./tun
@@ -117,6 +117,11 @@ jobs:
           test/common/app_localizations_test.dart
           test/common/app_update_test.dart
           test/common/request_test.dart
+          test/common/request_subscription_ua_test.dart
+          test/common/release_asset_test.dart
+          test/common/release_version_test.dart
+          test/common/preferences_test.dart
+          test/common/profile_security_audit_test.dart
           test/common/adblock_and_speedtest_test.dart
           test/common/helpers_test.dart
           test/common/carrier_plan_matcher_test.dart
@@ -124,6 +129,7 @@ jobs:
           test/common/windows_hotspot_helper_test.dart
           test/providers/proxies_action_test.dart
           test/providers/speed_boost_preset_test.dart
+          test/providers/backup_action_test.dart
           test/features/smart_hub_sheets_test.dart
           test/views/dashboard/proxy_groups_card_test.dart
           test/widgets/update_dialog_test.dart

@@ -146,6 +146,14 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       _errorText = null;
     });
     try {
+      final result = await ref
+          .read(profilesActionProvider.notifier)
+          .loginAndSyncPortalAccount(
+            origin: origin,
+            email: email,
+            password: password,
+            existingProfile: widget.initialProfile,
+          );
       await preferences.setPortalRememberLogin(_rememberLogin);
       if (_rememberLogin) {
         await preferences.setPortalSavedOrigin(origin);
@@ -156,15 +164,6 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
         await preferences.setPortalSavedEmail(null);
         await preferences.setPortalSavedPassword(null);
       }
-
-      final result = await ref
-          .read(profilesActionProvider.notifier)
-          .loginAndSyncPortalAccount(
-            origin: origin,
-            email: email,
-            password: password,
-            existingProfile: widget.initialProfile,
-          );
       if (!mounted) return;
       if (result.profile == null) {
         dialogs.showBanner(l.portalNoUrlReturned, level: BannerLevel.warning);
@@ -196,7 +195,9 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
           .read(profilesActionProvider.notifier)
           .refreshPortalStatus(profile, force: true);
       if (mounted) {
-        await _loadSessions(profile, binding);
+        final refreshedBinding =
+            ref.read(portalAccountsProvider)[profile.id] ?? binding;
+        await _loadSessions(profile, refreshedBinding);
       }
     } finally {
       if (mounted) {

@@ -90,8 +90,15 @@ jobs:
           fi
           app_version="${base}+${build}"
           target_platform="${INPUT_PLATFORM:-all}"
+          case "$target_platform" in
+            all|android|windows) ;;
+            *)
+              echo "::error::Invalid target platform '$target_platform' (expected all, android, or windows)"
+              exit 1
+              ;;
+          esac
 
-          latest_tag="$(git tag -l 'v0.9.*' --sort=-v:refname | head -n 1)"
+          latest_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | grep -Fxv "$release_tag" | head -n 1)"
           if [ -z "$latest_tag" ] || ! git diff --quiet "$latest_tag"..HEAD -- core/; then
             core_changed="true"
           else
@@ -146,31 +153,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Regenerate and sync l10n
+      - name: Verify l10n is in sync
         run: |
           flutter gen-l10n
           dart format lib/l10n
-          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ -n "$(git status --porcelain lib/l10n)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add lib/l10n
-            git commit -m "chore(l10n): regenerate localization files"
-            git push origin HEAD:main
-          fi
+          git diff --exit-code lib/l10n
 
-      - name: Format and verify Dart style
-        run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            dart format lib test tool plugins
-            if [ -n "$(git status --porcelain lib test tool plugins)" ]; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add lib test tool plugins
-              git commit -m "style: apply dart format"
-              git push origin HEAD:main
-            fi
-          fi
-          dart format --output=none --set-exit-if-changed lib test tool plugins || { dart format lib test tool plugins && git diff -- lib test tool plugins; exit 1; }
+      - name: Verify Dart style
+        run: dart format --output=none --set-exit-if-changed lib test tool plugins
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos
@@ -194,19 +184,27 @@ jobs:
           test/common/v2ray_link_test.dart
           test/common/daily_traffic_store_test.dart
           test/common/version_gate_test.dart
-          test/providers/proxies_action_test.dart
-          test/views/dashboard/proxy_groups_card_test.dart
           test/common/app_localizations_test.dart
           test/common/app_update_test.dart
           test/common/request_test.dart
+          test/common/request_subscription_ua_test.dart
+          test/common/release_asset_test.dart
+          test/common/release_version_test.dart
+          test/common/preferences_test.dart
+          test/common/profile_security_audit_test.dart
           test/common/adblock_and_speedtest_test.dart
           test/common/helpers_test.dart
           test/common/carrier_plan_matcher_test.dart
           test/common/cloudflare_warp_generator_test.dart
           test/common/windows_hotspot_helper_test.dart
+          test/providers/proxies_action_test.dart
           test/providers/speed_boost_preset_test.dart
+          test/providers/backup_action_test.dart
           test/features/smart_hub_sheets_test.dart
+          test/views/dashboard/proxy_groups_card_test.dart
           test/widgets/update_dialog_test.dart
+          test/widgets/memory_info_test.dart
+          test/widgets/proxy_card_focus_test.dart
 
   build-android:
     name: Build Android APK (ARM64 + ARMv7)
@@ -265,7 +263,7 @@ jobs:
           CGO_ENABLED: 0
         run: |
           test -z "$(gofmt -l ./*.go)" || { gofmt -d ./*.go >&2; exit 1; }
-          go test -count=1 .
+          go test -count=1 . ./tun
           GOOS=android GOARCH=arm64 go vet -tags=with_gvisor . ./mobile ./tun ./platform
           GOOS=linux GOARCH=arm GOARM=7 go vet -tags=with_gvisor . ./tun
 
@@ -312,7 +310,7 @@ jobs:
       - name: Build Android APK (ARM64 + ARMv7)
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        run: dart tool/package.dart android --arch arm64,armv7 --tag "${{ needs.version.outputs.release_tag }}" --env stable -v
+        run: dart tool/package.dart android --arch arm64,armv7 --tag "${{ needs.version.outputs.release_tag }}" --env "${{ needs.version.outputs.is_prerelease == 'true' && 'pre' || 'stable' }}" -v
 
       - name: Run Android unit tests
         working-directory: android
@@ -320,7 +318,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon -Ptarget-platform=android-arm64
+          ./gradlew :app:testDebugUnitTest :service:testDebugUnitTest :common:testDebugUnitTest --no-daemon -Ptarget-platform=android-arm64
 
       - name: Verify APK signing certificate
         shell: bash
@@ -416,7 +414,7 @@ jobs:
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
       - name: Build Windows Package
-        run: dart tool/package.dart windows --tag "${{ needs.version.outputs.release_tag }}" --env stable -v
+        run: dart tool/package.dart windows --tag "${{ needs.version.outputs.release_tag }}" --env "${{ needs.version.outputs.is_prerelease == 'true' && 'pre' || 'stable' }}" -v
 
       - name: List dist artifacts
         run: Get-ChildItem dist
@@ -468,7 +466,7 @@ jobs:
           elif [ -s RELEASE_NOTES.md ]; then
             sed 's/\*\*//g; s/`//g' RELEASE_NOTES.md > release_notes.txt
           else
-            prev_tag="$(git tag -l 'v0.9.*' --sort=-v:refname | grep -Fxv "$CUR_TAG" | head -n 1)"
+            prev_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | grep -Fxv "$CUR_TAG" | head -n 1)"
             if [ -n "$prev_tag" ]; then
               git log "${prev_tag}..HEAD" --no-merges --pretty=format:'- %s' > release_notes.txt || true
             fi

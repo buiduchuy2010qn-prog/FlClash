@@ -230,7 +230,9 @@ func reconcilePacServer(allowLan bool, mixedPort int) {
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      5 * time.Second,
+		IdleTimeout:       30 * time.Second,
 	}
 	pacListener = ln
 	pacServer = srv
@@ -241,6 +243,14 @@ func reconcilePacServer(allowLan bool, mixedPort int) {
 		if serveErr := srv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			logError("pac server error: %v", serveErr)
 		}
+		pacMu.Lock()
+		if pacServer == srv {
+			pacServer = nil
+			pacListener = nil
+			pacPort = 0
+			pacMixedPort = 0
+		}
+		pacMu.Unlock()
 	}()
 }
 

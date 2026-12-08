@@ -88,10 +88,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       });
     } else if (system.isWindows) {
       unawaited(_refreshWindowsHotspot());
+      unawaited(_refreshPacPort());
       _clientPollTimer = Timer.periodic(const Duration(seconds: 6), (_) {
         if (mounted &&
             _winHotspot.active &&
             !_winToggling &&
+            !_refreshing &&
             ref.read(appVisibleProvider) &&
             (ModalRoute.of(context)?.isCurrent ?? true)) {
           unawaited(_refreshWindowsHotspot());
@@ -99,6 +101,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       });
     } else {
       _loading = false;
+      unawaited(_refreshPacPort());
     }
   }
 
@@ -211,13 +214,21 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   }
 
   Future<void> _refreshWindowsHotspot() async {
-    if (!system.isWindows) return;
-    final next = await WindowsHotspotHelper.getStatus();
-    if (!mounted) return;
-    setState(() {
-      _winHotspot = next;
-      _loading = false;
-    });
+    if (!system.isWindows || _refreshing) return;
+    _refreshing = true;
+    try {
+      final next = await WindowsHotspotHelper.getStatus();
+      if (!mounted) return;
+      final pacPort = await _queryPacPort();
+      if (!mounted) return;
+      setState(() {
+        _winHotspot = next;
+        _pacPort = pacPort;
+        _loading = false;
+      });
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> _toggleWindowsHotspot(bool enable) async {
@@ -246,10 +257,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         );
       });
       await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      if (!mounted) return;
       if (!ref.read(isStartProvider) ||
           ref.read(coreStatusProvider) != CoreStatus.connected) {
         await ref.read(setupActionProvider.notifier).setRunning(true);
       }
+      if (!mounted) return;
       final started = await WindowsHotspotHelper.startHotspot();
       if (!mounted) return;
       setState(() => _winHotspot = started);
@@ -296,6 +309,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         final shared = ref.read(sharedStateProvider);
         await preferences.saveShareState(shared);
         await service?.syncState(shared.needSyncSharedState);
+        if (!mounted) return;
       }
       if (!ref.read(isStartProvider) ||
           ref.read(coreStatusProvider) != CoreStatus.connected) {
@@ -303,6 +317,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       } else if (!wasVpnEnabled) {
         await ref.read(setupActionProvider.notifier).restartVpn();
       }
+      if (!mounted) return;
       final res = await app!.startShizukuTether(includeUsb: includeUsb);
       if (!mounted) return;
       if (res.ok && res.status != null) {

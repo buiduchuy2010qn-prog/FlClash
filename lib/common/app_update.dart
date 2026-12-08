@@ -180,7 +180,7 @@ Future<String> fileSha256(String path) {
 }
 
 final _updateAssetVersion = RegExp(
-  r'^FlClash-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-',
+  r'^FlClash-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-(?:android|windows|macos|linux)-',
 );
 
 /// Removes downloaded installers for [currentVersion] or older from [directory]
@@ -204,8 +204,17 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
     }
     final match = _updateAssetVersion.firstMatch(basename(entity.path));
     final version = match?.group(1);
-    final isNewer =
-        version != null && compareVersions(version, currentVersion) > 0;
+    final isNewer = switch (version) {
+      final v? => () {
+        final remote = ReleaseVersion.tryParse(v);
+        final current = ReleaseVersion.tryParse(currentVersion);
+        if (remote != null && current != null) {
+          return remote > current;
+        }
+        return compareVersions(v, currentVersion) > 0;
+      }(),
+      null => false,
+    };
     if (isNewer) {
       keptNewer = true;
       continue;

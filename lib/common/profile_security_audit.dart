@@ -90,7 +90,7 @@ class ProfileSecurityReport {
 const _maxAuditYamlBytes = 4 * 1024 * 1024;
 const _maxSamples = 4;
 
-const _loopbackHosts = {'127.0.0.1', 'localhost', '::1', '[::1]', '0.0.0.0'};
+const _loopbackHosts = {'127.0.0.1', 'localhost', '::1', '[::1]'};
 const _safeHijackIps = {'127.0.0.1', '::1', '0.0.0.0', 'localhost'};
 const _weakCiphers = {
   'none',
@@ -286,12 +286,23 @@ bool _isSensitiveDomain(String domain) {
 
 bool _isPrivateRuleTarget(String criterion) {
   final lower = criterion.toLowerCase();
-  return lower.startsWith('192.168.') ||
+  if (lower.startsWith('192.168.') ||
       lower.startsWith('10.') ||
-      lower.startsWith('172.16.') ||
       lower.startsWith('127.') ||
       lower == 'localhost' ||
-      lower.endsWith('.local');
+      lower.endsWith('.local')) {
+    return true;
+  }
+  if (lower.startsWith('172.')) {
+    final parts = lower.split('.');
+    if (parts.length >= 2) {
+      final second = int.tryParse(parts[1]);
+      if (second != null && second >= 16 && second <= 31) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 String _bareDnsAddress(String server) {

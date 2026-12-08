@@ -33,8 +33,8 @@ func TestNormalizeMemoryMode(t *testing.T) {
 		{"Balanced", MemoryModeBalanced},
 		{"maximum", MemoryModeMaximum},
 		{"MAXiMuM", MemoryModeMaximum},
-		{"", MemoryModeBalanced},
-		{"unknown", MemoryModeBalanced},
+		{"", defaultMemoryMode()},
+		{"unknown", defaultMemoryMode()},
 	}
 	for _, tc := range cases {
 		if got := NormalizeMemoryMode(tc.raw); got != tc.want {

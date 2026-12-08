@@ -86,8 +86,8 @@ func runSpeedtestRequest(
 	downloadStart := time.Now()
 	bytesRead, copyErr := io.Copy(io.Discard, io.LimitReader(resp.Body, maxBytes))
 	durationMs = max(1, time.Since(downloadStart).Milliseconds())
-	if copyErr != nil && bytesRead == 0 {
-		return delayMs, 0, durationMs, copyErr
+	if copyErr != nil && bytesRead < minMeaningfulSpeedtestBytes {
+		return delayMs, bytesRead, durationMs, copyErr
 	}
 	return delayMs, bytesRead, durationMs, nil
 }

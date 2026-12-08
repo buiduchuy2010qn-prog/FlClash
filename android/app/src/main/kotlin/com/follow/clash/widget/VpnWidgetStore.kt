@@ -66,7 +66,11 @@ internal fun evaluateNativeExpiryAlert(
         ExpiryUrgency.NONE -> false
     }
     if (!shouldWarn) return null
-    val bucket = "${urgency.name}:$value"
+    val bucket = when (urgency) {
+        ExpiryUrgency.HOURS -> "HOURS"
+        ExpiryUrgency.EXPIRED -> "EXPIRED"
+        else -> "${urgency.name}:$value"
+    }
     val escalated = urgency == ExpiryUrgency.EXPIRED && lastBucket?.startsWith("EXPIRED") != true ||
         urgency == ExpiryUrgency.HOURS && lastBucket?.startsWith("DAYS") == true
     val elapsed = nowMillis - lastAlertMs

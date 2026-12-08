@@ -2,13 +2,16 @@ package core
 
 import (
 	"context"
+	"io"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/metacubex/http"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
+	"github.com/metacubex/mihomo/component/ca"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
@@ -414,7 +417,11 @@ func findPrimarySelectorGroup() (groupName string, group outboundgroup.ProxyGrou
 		if requireVisible && pg.Hidden() {
 			return "", nil, "", false
 		}
-		return name, pg, pg.Now(), true
+		nowPick, ok := currentGroupPick(name)
+		if !ok {
+			nowPick = pg.Now()
+		}
+		return name, pg, nowPick, true
 	}
 
 	if tunnel.Mode() == tunnel.Global {
@@ -470,6 +477,57 @@ func probeLeafDelayMs(ctx context.Context, proxyName, probeURL string, timeout t
 	}
 	delay, timedOut := probeProxyDelay(ctx, proxy, probeURL, timeout)
 	return int(delayValue(delay, timedOut))
+}
+
+// probeLeafDelayNonMutating tests a candidate node through probeDialer without
+// invoking proxy.URLTest, so cancelling parallel wave siblings never marks
+// healthy nodes as dead in mihomo or Timeout (-1) in the UI.
+func probeLeafDelayNonMutating(ctx context.Context, proxyName, probeURL string, timeout time.Duration) int {
+	proxy := lookupProxy(proxyName)
+	if proxy == nil {
+		return int(delayFailed)
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	tlsConfig, err := ca.GetTLSConfig(ca.Option{})
+	if err != nil {
+		return int(delayFailed)
+	}
+	d := &probeDialer{proxy: proxy}
+	transport := &http.Transport{
+		DialContext:         d.dial,
+		TLSClientConfig:     tlsConfig,
+		TLSHandshakeTimeout: timeout,
+		DisableKeepAlives:   true,
+	}
+	defer transport.CloseIdleConnections()
+
+	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, probeURL, nil)
+	if err != nil {
+		return int(delayFailed)
+	}
+	req.Header.Set("Connection", "close")
+	client := &http.Client{
+		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	start := time.Now()
+	resp, err := client.Do(req)
+	if err != nil {
+		if probeCtx.Err() != nil {
+			return int(delayTimedOut)
+		}
+		return int(delayFailed)
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+	_ = resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return int(delayFailed)
+	}
+	return int(max(1, time.Since(start).Milliseconds()))
 }
 
 var carrierPlanTagRules = []struct {
@@ -655,17 +713,26 @@ func selectFailoverCandidateSequential(
 }
 
 func closeConnectionsForLeaf(leafName string) {
-	if leafName == "" {
+	closeConnectionsForGroupLeaf("", leafName)
+}
+
+func closeConnectionsForGroupLeaf(groupName, leafName string) {
+	if leafName == "" || isSmartFailoverBuiltinName(leafName) {
 		return
 	}
+	filterGroup := groupName != "" && groupName != globalProxyName
 	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
 		info := c.Info()
 		if info == nil || len(info.Chain) == 0 {
 			return true
 		}
-		if slices.Contains(info.Chain, leafName) {
-			_ = c.Close()
+		if !slices.Contains(info.Chain, leafName) {
+			return true
 		}
+		if filterGroup && !slices.Contains(info.Chain, groupName) {
+			return true
+		}
+		_ = c.Close()
 		return true
 	})
 }
@@ -709,6 +776,7 @@ func alignMirroredSelectorGroups(
 	probeURL string,
 	expectedEpoch uint64,
 	expectedManualSeq uint64,
+	requireAutoFailover bool,
 ) {
 	if nextLeaf == "" || ctx.Err() != nil || !isRunning.Load() {
 		return
@@ -723,9 +791,12 @@ func alignMirroredSelectorGroups(
 		if !isLeafSwitchTarget(otherNow) {
 			return false
 		}
-		if probeLeafDelayMs(ctx, otherNow, probeURL, 2500*time.Millisecond) <= 0 {
-			quarantineNode(otherNow, time.Now())
-			return true
+		delay := probeLeafDelayNonMutating(ctx, otherNow, probeURL, 2500*time.Millisecond)
+		if delay <= 0 {
+			if ctx.Err() == nil && isRunning.Load() {
+				quarantineNode(otherNow, time.Now())
+			}
+			return ctx.Err() == nil && isRunning.Load()
 		}
 		return false
 	}
@@ -746,14 +817,17 @@ func alignMirroredSelectorGroups(
 			if !ok || pg.Hidden() || !groupContainsProxy(pg, nextLeaf) {
 				continue
 			}
-			otherNow := pg.Now()
+			otherNow, picked := currentGroupPick(otherName)
+			if !picked {
+				continue
+			}
 			if shouldReplace(otherNow) {
 				_ = handleChangeProxyIfUnchanged(
 					&ChangeProxyParams{GroupName: otherName, ProxyName: nextLeaf},
 					otherNow,
 					expectedEpoch,
 					expectedManualSeq,
-					false,
+					requireAutoFailover,
 				)
 			}
 		}
@@ -768,14 +842,17 @@ func alignMirroredSelectorGroups(
 	if !ok || !groupContainsProxy(globalPg, nextLeaf) {
 		return
 	}
-	globalNow := globalPg.Now()
+	globalNow, picked := currentGroupPick(globalProxyName)
+	if !picked {
+		return
+	}
 	if isLeafSwitchTarget(globalNow) && shouldReplace(globalNow) {
 		_ = handleChangeProxyIfUnchanged(
 			&ChangeProxyParams{GroupName: globalProxyName, ProxyName: nextLeaf},
 			globalNow,
 			expectedEpoch,
 			expectedManualSeq,
-			false,
+			requireAutoFailover,
 		)
 	}
 }
@@ -812,7 +889,7 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 	}
 	startEpoch, _ := routeStamp()
 	startManualSeq := manualSelectionSeq.Load()
-	requireAutoFailover := !deadOnly && !forceProbe
+	requireAutoFailover := !deadOnly
 
 	stalledLeaf, stalled := detectStalledProxyInStats(currentPick, now)
 	stalledSuspected := !deadOnly && stalled && stalledLeaf == currentPick && suspectDue
@@ -855,10 +932,13 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 	if requireAutoFailover && !IsAutoFailoverEnabled() {
 		return
 	}
-	if latestGroup, err := selectableGroup(groupName); err != nil || latestGroup.Now() != currentPick {
+	if latestPick, picked := currentGroupPick(groupName); !picked || latestPick != currentPick {
 		return
 	}
 	confirmedDelay := probeLeafDelayMs(ctx, currentPick, probeURL, smartFailoverProbeTimeout)
+	if ctx.Err() != nil || !isRunning.Load() {
+		return
+	}
 	if deadOnly {
 		if confirmedDelay > 0 {
 			return
@@ -898,8 +978,13 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 		checkNow,
 		probeBatchSize,
 		func(probeCtx context.Context, name string) int {
-			delay := probeLeafDelayMs(probeCtx, name, probeURL, smartFailoverProbeTimeout)
-			if delay <= 0 && probeCtx.Err() == nil && ctx.Err() == nil {
+			var delay int
+			if probeBatchSize > 1 {
+				delay = probeLeafDelayNonMutating(probeCtx, name, probeURL, smartFailoverProbeTimeout)
+			} else {
+				delay = probeLeafDelayMs(probeCtx, name, probeURL, smartFailoverProbeTimeout)
+			}
+			if delay <= 0 && probeCtx.Err() == nil && ctx.Err() == nil && isRunning.Load() {
 				quarantineNode(name, time.Now())
 			}
 			return delay
@@ -925,13 +1010,13 @@ func runSmartFailoverCheck(deadOnly bool, forceProbe bool) {
 	if res == nil || !res.Changed {
 		return
 	}
-	alignMirroredSelectorGroups(ctx, groupName, currentPick, bestName, probeURL, startEpoch, startManualSeq)
+	alignMirroredSelectorGroups(ctx, groupName, currentPick, bestName, probeURL, startEpoch, startManualSeq, requireAutoFailover)
 
 	smartFailoverMu.Lock()
 	lastAutoSwitchAt = time.Now()
 	dialFailCount = 0
 	smartFailoverMu.Unlock()
 
-	closeConnectionsForLeaf(currentPick)
+	closeConnectionsForGroupLeaf(groupName, currentPick)
 	log.Infoln("[SmartFailover] switched %s: %s -> %s (%dms)", groupName, currentPick, bestName, bestRawDelay)
 }

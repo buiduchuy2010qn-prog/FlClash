@@ -966,6 +966,45 @@ void main() {
         expect(requestedPages, [1, 2]);
       },
     );
+
+    test(
+      'newestOfAllReleases skips prereleases that lack assets for target OS',
+      () async {
+        final req = Request();
+        req.dio.httpClientAdapter = _CaptureAdapter((options) {
+          final body = jsonEncode([
+            {
+              'tag_name': 'v1.4.0-pre.1',
+              'draft': false,
+              'prerelease': true,
+              'assets': [
+                {'name': updateChecksumsName('v1.4.0-pre.1')},
+                {'name': 'FlClash-1.4.0-pre.1-android-arm64.apk'},
+              ],
+            },
+            {
+              'tag_name': 'v1.3.0-pre.2',
+              'draft': false,
+              'prerelease': true,
+              'assets': [
+                {'name': updateChecksumsName('v1.3.0-pre.2')},
+                {'name': 'FlClash-1.3.0-pre.2-windows-amd64-setup.exe'},
+              ],
+            },
+          ]);
+          return ResponseBody.fromString(
+            body,
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+        final release = await req.newestOfAllReleases(os: ReleaseOs.windows);
+        expect(release['tag_name'], 'v1.3.0-pre.2');
+      },
+    );
   });
 }
 

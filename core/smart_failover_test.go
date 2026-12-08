@@ -611,3 +611,28 @@ func TestHandleChangeProxyIfUnchangedGuardsStaleFailoverProbe(t *testing.T) {
 		t.Fatalf("expected valid switch to node-b, got res=%+v pick=%q", okRes, currentPicks()["Proxy"])
 	}
 }
+
+func TestCloseConnectionsForGroupLeafPreservesDirectAndOtherGroups(t *testing.T) {
+	now := time.Now()
+	directConn := addSyntheticStreamTracker(t, "DIRECT", 443, now, 100, 100)
+	directConn.Info().Chain = constant.Chain{"DIRECT"}
+
+	primaryConn := addSyntheticStreamTracker(t, "node-shared", 443, now, 100, 100)
+	primaryConn.Info().Chain = constant.Chain{"node-shared", "Proxy"}
+
+	streamingConn := addSyntheticStreamTracker(t, "node-shared", 443, now, 100, 100)
+	streamingConn.Info().Chain = constant.Chain{"node-shared", "Streaming"}
+
+	closeConnectionsForGroupLeaf("Streaming", "DIRECT")
+	if statistic.DefaultManager.Get(directConn.ID()) == nil {
+		t.Fatal("closeConnectionsForGroupLeaf killed unrelated DIRECT connection")
+	}
+
+	closeConnectionsForGroupLeaf("Streaming", "node-shared")
+	if statistic.DefaultManager.Get(primaryConn.ID()) == nil {
+		t.Fatal("closeConnectionsForGroupLeaf killed connection belonging to Proxy group")
+	}
+	if statistic.DefaultManager.Get(streamingConn.ID()) != nil {
+		t.Fatal("closeConnectionsForGroupLeaf failed to close Streaming group's connection")
+	}
+}

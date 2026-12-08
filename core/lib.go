@@ -28,6 +28,10 @@ var (
 	listening         atomic.Bool
 )
 
+func init() {
+	stopTetherTunHook = handleStopTetherTun
+}
+
 type TunHandler struct {
 	state *tunState
 }
@@ -163,6 +167,11 @@ func handleStartTetherTun(fd int, stack, address, dns, options string) bool {
 	if listener == nil {
 		return false
 	}
+	if !isRunning.Load() {
+		_ = listener.Close()
+		logError("startTetherTun aborted because core stopped during startup")
+		return false
+	}
 	tetherTunListener = listener
 	log.Infoln("Tether TUN address: %v", listener.Address())
 	return true
@@ -268,6 +277,12 @@ func StartTun(callbacks TunCallbacks, fd int, stack, address, dns, options strin
 	if !started {
 		return false
 	}
+	tunLock.Lock()
+	tunStillActive := tunHandler != nil
+	tunLock.Unlock()
+	if !tunStillActive {
+		return false
+	}
 	if !isRunning.Load() {
 		handleStartListener()
 	} else {
@@ -296,8 +311,11 @@ func QuickSetup(initParamsString, setupParamsString string, answer func(string))
 			answer(err.Error())
 			return
 		}
+		configMu.Lock()
 		setRunning(true)
+		configMu.Unlock()
 		if err := handleSetupConfig(setupParams); err != nil {
+			handleStopListener()
 			answer(err.Error())
 			return
 		}

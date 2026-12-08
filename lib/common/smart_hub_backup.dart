@@ -33,6 +33,9 @@ abstract final class SmartHubBackupCodec {
       'mobileDelayTestConcurrency': await preferences
           .getMobileDelayTestConcurrency(),
       'privacyScreenShield': await preferences.getPrivacyScreenShield(),
+      'rootHotspotShare': await preferences.getRootHotspotShare(),
+      'autoTestAfterSubUpdate': await preferences.getAutoTestAfterSubUpdate(),
+      'autoSortAfterDelayTest': await preferences.getAutoSortAfterDelayTest(),
       'autoVpnOnCellular': await preferences.getAutoVpnOnCellular(),
       'autoVpnOffWifi': await preferences.getAutoVpnOffWifi(),
       'autoStartOnBoot': await preferences.getAutoStartOnBoot(),
@@ -67,6 +70,7 @@ abstract final class SmartHubBackupCodec {
       await preferences.setAdBlockShield(value);
     }
     if (raw['optimize4gPreset'] case final bool value) {
+      await preferences.setBetltone0dSyncV0936(true);
       await preferences.setOptimize4gPreset(value);
     }
     if (raw['speedBoostPreset'] case final bool value) {
@@ -89,6 +93,15 @@ abstract final class SmartHubBackupCodec {
     }
     if (raw['privacyScreenShield'] case final bool value) {
       await preferences.setPrivacyScreenShield(value);
+    }
+    if (raw['rootHotspotShare'] case final bool value) {
+      await preferences.setRootHotspotShare(value);
+    }
+    if (raw['autoTestAfterSubUpdate'] case final bool value) {
+      await preferences.setAutoTestAfterSubUpdate(value);
+    }
+    if (raw['autoSortAfterDelayTest'] case final bool value) {
+      await preferences.setAutoSortAfterDelayTest(value);
     }
     if (raw['autoVpnOnCellular'] case final bool value) {
       await preferences.setAutoVpnOnCellular(value);

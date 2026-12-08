@@ -9,7 +9,9 @@ import com.follow.clash.ServiceState
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
 import com.follow.clash.common.postAlertNotification
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -41,10 +43,12 @@ object VpnWidgetController {
         GlobalState.launch {
             LiveTelemetry.speedText.collectLatest {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastSpeedRefreshElapsedMs >= SPEED_REFRESH_MIN_INTERVAL_MS) {
-                    lastSpeedRefreshElapsedMs = now
-                    refreshNow(ctx)
+                val remaining = SPEED_REFRESH_MIN_INTERVAL_MS - (now - lastSpeedRefreshElapsedMs)
+                if (remaining > 0L) {
+                    delay(remaining)
                 }
+                lastSpeedRefreshElapsedMs = SystemClock.elapsedRealtime()
+                refreshNow(ctx)
             }
         }
         GlobalState.launch {
@@ -96,16 +100,31 @@ object VpnWidgetController {
         val decision = VpnWidgetStore.pendingExpiryAlert(context) ?: return
         val snapshot = VpnWidgetStore.load(context)
         val profileTitle = snapshot.profileName.ifBlank {
-            context.getString(CommonR.string.app_name)
+            context.localizedString(CommonR.string.app_name, "FlClash")
         }
-        val title = context.getString(CommonR.string.widget_expiry_alert_title, profileTitle)
+        val title = context.localizedString(
+            CommonR.string.widget_expiry_alert_title,
+            "%1\$s",
+            profileTitle,
+        )
         val body = when (decision.urgency) {
             ExpiryUrgency.EXPIRED ->
-                context.getString(CommonR.string.widget_expiry_alert_expired_body)
+                context.localizedString(
+                    CommonR.string.widget_expiry_alert_expired_body,
+                    "Subscription expired",
+                )
             ExpiryUrgency.HOURS ->
-                context.getString(CommonR.string.widget_expiry_alert_hours_body, decision.value)
+                context.localizedString(
+                    CommonR.string.widget_expiry_alert_hours_body,
+                    "Expires in %1\$dh",
+                    decision.value,
+                )
             ExpiryUrgency.DAYS ->
-                context.getString(CommonR.string.widget_expiry_alert_days_body, decision.value)
+                context.localizedString(
+                    CommonR.string.widget_expiry_alert_days_body,
+                    "Expires in %1\$dd",
+                    decision.value,
+                )
             ExpiryUrgency.NONE -> return
         }
         if (context.postAlertNotification(NOTIFICATION_ID_EXPIRY, title, body)) {

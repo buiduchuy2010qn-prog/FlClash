@@ -153,6 +153,9 @@ class BackupAction extends _$BackupAction {
       dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
     }
     if (configMap?[SmartHubBackupCodec.key] case final Map rawExtras) {
+      if (ref.mounted) {
+        ref.read(dailyTrafficProvider.notifier).discardPendingSave();
+      }
       await SmartHubBackupCodec.restoreExtras(
         Map<String, dynamic>.from(rawExtras),
         importHotspotState: system.isAndroid
@@ -174,6 +177,9 @@ class BackupAction extends _$BackupAction {
         ref.invalidate(coreMemoryModeProvider);
         ref.invalidate(mobileDelayTestConcurrencyProvider);
         ref.invalidate(privacyScreenShieldProvider);
+        ref.invalidate(rootHotspotShareProvider);
+        ref.invalidate(autoTestAfterSubUpdateProvider);
+        ref.invalidate(autoSortAfterDelayTestProvider);
         ref.invalidate(autoVpnOnCellularProvider);
         ref.invalidate(autoVpnOffWifiProvider);
         ref.invalidate(autoStartOnBootProvider);
@@ -187,6 +193,26 @@ class BackupAction extends _$BackupAction {
         ref.invalidate(dailyTrafficEnabledProvider);
         ref.invalidate(dailyTrafficProvider);
         ref.invalidate(trustedProfileSecurityProvider);
+
+        // Eagerly wake unwatched side-effect providers so native/Core state
+        // reflects restored preferences immediately.
+        ref.read(privacyScreenShieldProvider);
+        ref.read(coreMemoryModeProvider);
+        ref.read(autoFailoverProvider);
+        ref.read(autoVpnOnCellularProvider);
+        ref.read(autoVpnOffWifiProvider);
+        ref.read(autoStartOnBootProvider);
+        ref.read(autoVpnTrustedWifiOnlyProvider);
+        ref.read(autoVpnOnUntrustedWifiProvider);
+        ref.read(autoShareOnVpnProvider);
+        ref.read(tetherIncludeUsbProvider);
+        ref.read(adBlockShieldProvider);
+        ref.read(customSniOverrideProvider);
+        if (ref.read(initProvider)) {
+          ref
+              .read(setupActionProvider.notifier)
+              .applyProfileDebounce(force: true, silence: true);
+        }
       }
     }
     await _restoreMitmModules();

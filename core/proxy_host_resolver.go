@@ -31,6 +31,7 @@ const (
 	proxyHostRefreshMinSpacing  = 3 * time.Minute
 	proxyHostPersistDelay       = 500 * time.Millisecond
 	proxyHostPrewarmConcurrency = 4
+	maxProxyHostCacheEntries    = 512
 )
 
 var (
@@ -42,6 +43,7 @@ var (
 
 	prewarmTimerMu sync.Mutex
 	prewarmTimer   *time.Timer
+	prewarmCancel  context.CancelFunc
 )
 
 type proxyResolverCtxKey struct{}
@@ -166,6 +168,7 @@ type resilientProxyHostResolver struct {
 	cacheV6     map[string][]netip.Addr
 	lastRefresh map[string]time.Time
 	persistWait *time.Timer
+	flushMu     sync.Mutex
 	dohQuery    func(ctx context.Context, host string) ([]netip.Addr, error)
 	dohQueryV6  func(ctx context.Context, host string) ([]netip.Addr, error)
 }
@@ -190,7 +193,10 @@ func unwrapProxyHostResolver(r resolver.Resolver) resolver.Resolver {
 		if !ok {
 			return r
 		}
-		r = wrapped.base
+		wrapped.mu.RLock()
+		next := wrapped.base
+		wrapped.mu.RUnlock()
+		r = next
 	}
 	return nil
 }
@@ -264,7 +270,7 @@ func (r *resilientProxyHostResolver) LookupIPv6(ctx context.Context, host string
 
 	if cached := r.getCachedV6(key); len(cached) > 0 {
 		if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
-			r.triggerAsyncRefresh(key)
+			r.triggerAsyncRefresh(key, true)
 		}
 		return cached, nil
 	}
@@ -318,7 +324,7 @@ func (r *resilientProxyHostResolver) LookupIPv4(ctx context.Context, host string
 
 	if cached := r.getCached(key); len(cached) > 0 {
 		if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
-			r.triggerAsyncRefresh(key)
+			r.triggerAsyncRefresh(key, false)
 		}
 		return cached, nil
 	}
@@ -351,6 +357,7 @@ func (r *resilientProxyHostResolver) LookupIP(ctx context.Context, host string) 
 		return r.LookupIPv4(ctx, host)
 	}
 	key := normalizeHostKey(host)
+	var upstreamErr error
 	if upstream := r.upstream(); upstream != nil {
 		lookupCtx, cancel := context.WithTimeout(ctx, proxyHostLookupTimeout)
 		ips, err := upstream.LookupIP(lookupCtx, host)
@@ -365,12 +372,55 @@ func (r *resilientProxyHostResolver) LookupIP(ctx context.Context, host string) 
 			if filtered := filterPublicLookupIPs(host, ips); len(filtered) > 0 {
 				return filtered, nil
 			}
+			upstreamErr = fmt.Errorf("%w: filtered non-public IP for %s", resolver.ErrIPNotFound, host)
+		} else {
+			upstreamErr = err
 		}
 	}
-	if v4, err := r.LookupIPv4(ctx, host); err == nil && len(v4) > 0 {
-		return v4, nil
+	if cached := r.getCached(key); len(cached) > 0 {
+		if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
+			r.triggerAsyncRefresh(key, false)
+		}
+		return cached, nil
 	}
-	return r.LookupIPv6(ctx, host)
+	if cachedV6 := r.getCachedV6(key); len(cachedV6) > 0 {
+		if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
+			r.triggerAsyncRefresh(key, true)
+		}
+		return cachedV6, nil
+	}
+	if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
+		if r.dohQuery != nil {
+			dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+			ips, err := r.dohQuery(dohCtx, key)
+			cancel()
+			if err == nil {
+				if usable := usableProxyIPv4s(key, ips); len(usable) > 0 {
+					r.storeCached(key, usable)
+					return usable, nil
+				}
+			} else if upstreamErr == nil {
+				upstreamErr = err
+			}
+		}
+		if r.dohQueryV6 != nil {
+			dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+			ips, err := r.dohQueryV6(dohCtx, key)
+			cancel()
+			if err == nil {
+				if usable := usableProxyIPv6s(key, ips); len(usable) > 0 {
+					r.storeCachedV6(key, usable)
+					return usable, nil
+				}
+			} else if upstreamErr == nil {
+				upstreamErr = err
+			}
+		}
+	}
+	if upstreamErr != nil {
+		return nil, upstreamErr
+	}
+	return nil, fmt.Errorf("%w: %s", resolver.ErrIPNotFound, host)
 }
 
 func (r *resilientProxyHostResolver) getCached(key string) []netip.Addr {
@@ -416,8 +466,14 @@ func storeCachedAddrs(r *resilientProxyHostResolver, key string, ips []netip.Add
 
 	r.mu.Lock()
 	if ipv6 {
+		if _, exists := r.cacheV6[key]; !exists && len(r.cacheV6) >= maxProxyHostCacheEntries {
+			clear(r.cacheV6)
+		}
 		r.cacheV6[key] = copied
 	} else {
+		if _, exists := r.cache[key]; !exists && len(r.cache) >= maxProxyHostCacheEntries {
+			clear(r.cache)
+		}
 		r.cache[key] = copied
 	}
 	if r.cachePath != "" {
@@ -429,24 +485,39 @@ func storeCachedAddrs(r *resilientProxyHostResolver, key string, ips []netip.Add
 	r.mu.Unlock()
 }
 
-func (r *resilientProxyHostResolver) triggerAsyncRefresh(key string) {
-	if r.dohQuery == nil || !isPublicDomainHost(key) {
+func (r *resilientProxyHostResolver) triggerAsyncRefresh(key string, ipv6 bool) {
+	queryFn := r.dohQuery
+	refreshKey := key
+	if ipv6 {
+		queryFn = r.dohQueryV6
+		refreshKey = "v6:" + key
+	}
+	if queryFn == nil || !isPublicDomainHost(key) {
 		return
 	}
 	now := time.Now()
 	r.mu.Lock()
-	if prev, ok := r.lastRefresh[key]; ok && now.Sub(prev) < proxyHostRefreshMinSpacing {
+	if prev, ok := r.lastRefresh[refreshKey]; ok && now.Sub(prev) < proxyHostRefreshMinSpacing {
 		r.mu.Unlock()
 		return
 	}
-	r.lastRefresh[key] = now
+	if len(r.lastRefresh) >= maxProxyHostCacheEntries*2 {
+		clear(r.lastRefresh)
+	}
+	r.lastRefresh[refreshKey] = now
 	r.mu.Unlock()
 
 	safeGo("refreshProxyHostCache", func() {
 		ctx, cancel := context.WithTimeout(withSkipDoHFallback(context.Background()), proxyHostLookupTimeout)
 		defer cancel()
-		ips, err := r.dohQuery(ctx, key)
+		ips, err := queryFn(ctx, key)
 		if err != nil {
+			return
+		}
+		if ipv6 {
+			if usable := usableProxyIPv6s(key, ips); len(usable) > 0 {
+				r.storeCachedV6(key, usable)
+			}
 			return
 		}
 		if usable := usableProxyIPv4s(key, ips); len(usable) > 0 {
@@ -493,6 +564,8 @@ func (r *resilientProxyHostResolver) flushCacheToDisk() {
 	if r.cachePath == "" {
 		return
 	}
+	r.flushMu.Lock()
+	defer r.flushMu.Unlock()
 	r.mu.RLock()
 	snapshot := make(map[string][]string, len(r.cache)+len(r.cacheV6))
 	for host, addrs := range r.cache {
@@ -618,10 +691,10 @@ func installResilientProxyHostResolver() {
 	if home != "" {
 		cachePath = filepath.Join(home, proxyHostCacheFilename)
 	}
-	base := unwrapProxyHostResolver(resolver.ProxyServerHostResolver)
 
 	proxyHostResolverMu.Lock()
 	defer proxyHostResolverMu.Unlock()
+	base := unwrapProxyHostResolver(resolver.ProxyServerHostResolver)
 	if activeProxyHostResolver == nil || activeProxyHostResolver.cachePath != cachePath {
 		activeProxyHostResolver = newResilientProxyHostResolver(base, cachePath)
 	} else {
@@ -669,17 +742,40 @@ func extractProxyServerHosts() []string {
 	return hosts
 }
 
+func cancelPrewarmProxyServerHosts() {
+	prewarmTimerMu.Lock()
+	if prewarmTimer != nil {
+		prewarmTimer.Stop()
+		prewarmTimer = nil
+	}
+	cancel := prewarmCancel
+	prewarmCancel = nil
+	prewarmTimerMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
 func schedulePrewarmProxyServerHosts(delay time.Duration) {
 	prewarmTimerMu.Lock()
 	if prewarmTimer != nil {
 		prewarmTimer.Stop()
 	}
-	prewarmTimer = time.AfterFunc(delay, prewarmProxyServerHosts)
+	if prewarmCancel != nil {
+		prewarmCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	prewarmCancel = cancel
+	prewarmTimer = time.AfterFunc(delay, func() {
+		prewarmProxyServerHosts(ctx)
+	})
 	prewarmTimerMu.Unlock()
 }
 
-func prewarmProxyServerHosts() {
-	installResilientProxyHostResolver()
+func prewarmProxyServerHosts(parent context.Context) {
+	if parent.Err() != nil || !isInit.Load() || !isRunning.Load() {
+		return
+	}
 	hosts := extractProxyServerHosts()
 	if len(hosts) == 0 {
 		return
@@ -691,19 +787,28 @@ func prewarmProxyServerHosts() {
 		return
 	}
 
-	sem := make(chan struct{}, proxyHostPrewarmConcurrency)
-	var wg sync.WaitGroup
+	jobs := make(chan string, len(hosts))
 	for _, host := range hosts {
-		h := host
+		jobs <- host
+	}
+	close(jobs)
+
+	workers := min(proxyHostPrewarmConcurrency, len(hosts))
+	var wg sync.WaitGroup
+	for range workers {
 		wg.Add(1)
 		safeGo("prewarmProxyHost", func() {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-			defer cancel()
-			if _, err := r.LookupIPv4(ctx, h); err != nil {
-				log.Debugln("[DNS] proxy host prewarm %s: %v", h, err)
+			for host := range jobs {
+				if parent.Err() != nil || !isRunning.Load() {
+					return
+				}
+				ctx, cancel := context.WithTimeout(parent, 4*time.Second)
+				_, err := r.LookupIPv4(ctx, host)
+				cancel()
+				if err != nil {
+					log.Debugln("[DNS] proxy host prewarm %s: %v", host, err)
+				}
 			}
 		})
 	}

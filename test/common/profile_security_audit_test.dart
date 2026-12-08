@@ -128,6 +128,44 @@ rules:
     });
 
     test(
+      'flags 0.0.0.0 external-controller and RFC 1918 172.16-31/12 LAN rules accurately',
+      () {
+        final wildcardReport = auditProfileSecurity(
+          rawYaml: '''
+external-controller: 0.0.0.0:9090
+secret: some-secret
+rules:
+  - IP-CIDR,172.16.5.0/24,Proxy
+  - IP-CIDR,172.31.255.0/24,Proxy
+  - MATCH,Proxy
+''',
+        );
+        final codes = {for (final f in wildcardReport.findings) f.code};
+        expect(codes, contains(SecurityFindingCode.externalControllerExposed));
+        expect(codes, contains(SecurityFindingCode.privateLanRoutedToProxy));
+
+        final public172Report = auditProfileSecurity(
+          rawYaml: '''
+external-controller: 127.0.0.1:9090
+secret: some-secret
+rules:
+  - IP-CIDR,172.32.0.1/32,Proxy
+  - MATCH,Proxy
+''',
+        );
+        final publicCodes = {for (final f in public172Report.findings) f.code};
+        expect(
+          publicCodes,
+          isNot(contains(SecurityFindingCode.externalControllerExposed)),
+        );
+        expect(
+          publicCodes,
+          isNot(contains(SecurityFindingCode.privateLanRoutedToProxy)),
+        );
+      },
+    );
+
+    test(
       'recognizes carrier 4G/SNI tunnel nodes without dangerous false positives',
       () {
         const yaml = '''

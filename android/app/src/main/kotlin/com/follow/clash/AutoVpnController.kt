@@ -211,6 +211,10 @@ object AutoVpnController {
             return nativePrefs.getBoolean(key, false)
         }
         val flutterPrefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+        val versionedKey = "flutter.${key}_v1"
+        if (flutterPrefs.contains(versionedKey)) {
+            return flutterPrefs.getBoolean(versionedKey, false)
+        }
         return flutterPrefs.getBoolean("flutter.$key", false)
     }
 

@@ -6,10 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.VpnService
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.follow.clash.DeveloperPrivacyManager
+import com.follow.clash.HotspotTileService
 import com.follow.clash.R
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
@@ -137,24 +139,41 @@ class VpnWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_power_btn, togglePi)
 
-            val fastestIntent = Intent("${context.packageName}.action.SWITCH_FASTEST")
-                .setPackage(context.packageName)
-            val fastestPi = PendingIntent.getBroadcast(
-                context,
-                102,
-                fastestIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+            val fastestPi = if (com.follow.clash.plugins.AppPlugin.hasAttachedEngine) {
+                val fastestIntent = Intent("${context.packageName}.action.SWITCH_FASTEST")
+                    .setPackage(context.packageName)
+                PendingIntent.getBroadcast(
+                    context,
+                    102,
+                    fastestIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            } else {
+                openAppPi
+            }
             views.setOnClickPendingIntent(R.id.widget_fastest_btn, fastestPi)
 
-            val hotspotIntent = Intent(Components.ACTION_TOGGLE_HOTSPOT_BG)
-                .setComponent(Components.hotspotActionReceiver)
-            val hotspotPi = PendingIntent.getBroadcast(
-                context,
-                103,
-                hotspotIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+            val hotspotPi = if (!hotspotActive && VpnService.prepare(context) != null) {
+                val quickHotspotIntent = Components.quickActionActivity.intent.apply {
+                    this.action = "${context.packageName}${HotspotTileService.ACTION_SUFFIX}"
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+                PendingIntent.getActivity(
+                    context,
+                    103,
+                    quickHotspotIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            } else {
+                val hotspotIntent = Intent(Components.ACTION_TOGGLE_HOTSPOT_BG)
+                    .setComponent(Components.hotspotActionReceiver)
+                PendingIntent.getBroadcast(
+                    context,
+                    103,
+                    hotspotIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            }
             views.setOnClickPendingIntent(R.id.widget_hotspot_btn, hotspotPi)
             if (hotspotActive) {
                 views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_on)
@@ -219,7 +238,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.widget_status_dot, R.drawable.widget_dot_connected)
                     views.setTextViewText(
                         R.id.widget_status_text,
-                        context.getString(CommonR.string.widget_status_connected),
+                        context.localizedString(CommonR.string.widget_status_connected, "Connected"),
                     )
                     views.setTextColor(
                         R.id.widget_status_text,
@@ -233,7 +252,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.widget_status_dot, R.drawable.widget_dot_connecting)
                     views.setTextViewText(
                         R.id.widget_status_text,
-                        context.getString(CommonR.string.widget_status_connecting),
+                        context.localizedString(CommonR.string.widget_status_connecting, "Connecting"),
                     )
                     views.setTextColor(
                         R.id.widget_status_text,
@@ -247,7 +266,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.widget_status_dot, R.drawable.widget_dot_stopped)
                     views.setTextViewText(
                         R.id.widget_status_text,
-                        context.getString(CommonR.string.widget_status_stopped),
+                        context.localizedString(CommonR.string.widget_status_stopped, "Stopped"),
                     )
                     views.setTextColor(
                         R.id.widget_status_text,
@@ -263,7 +282,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     views.setInt(R.id.widget_shield_badge, "setBackgroundResource", R.drawable.widget_badge_danger)
                     views.setTextViewText(
                         R.id.widget_shield_badge,
-                        context.getString(CommonR.string.widget_shield_danger),
+                        context.localizedString(CommonR.string.widget_shield_danger, "Risk"),
                     )
                     views.setTextColor(
                         R.id.widget_shield_badge,
@@ -275,7 +294,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     views.setInt(R.id.widget_shield_badge, "setBackgroundResource", R.drawable.widget_badge_caution)
                     views.setTextViewText(
                         R.id.widget_shield_badge,
-                        context.getString(CommonR.string.widget_shield_caution),
+                        context.localizedString(CommonR.string.widget_shield_caution, "Caution"),
                     )
                     views.setTextColor(
                         R.id.widget_shield_badge,
@@ -287,7 +306,7 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     views.setInt(R.id.widget_shield_badge, "setBackgroundResource", R.drawable.widget_badge_safe)
                     views.setTextViewText(
                         R.id.widget_shield_badge,
-                        context.getString(CommonR.string.widget_shield_safe),
+                        context.localizedString(CommonR.string.widget_shield_safe, "Safe"),
                     )
                     views.setTextColor(
                         R.id.widget_shield_badge,
@@ -302,15 +321,17 @@ class VpnWidgetProvider : AppWidgetProvider() {
             )
 
             val profileLabel = snapshot.profileName.ifBlank {
-                context.getString(CommonR.string.widget_no_profile)
+                context.localizedString(CommonR.string.widget_no_profile, "No profile")
             }
             views.setTextViewText(R.id.widget_profile_name, profileLabel)
 
             val nodeLabel = when {
-                snapshot.activeNode.isBlank() -> context.getString(CommonR.string.widget_no_node)
+                snapshot.activeNode.isBlank() ->
+                    context.localizedString(CommonR.string.widget_no_node, "No active node")
                 snapshot.activeDelayMs != null && snapshot.activeDelayMs > 0 ->
-                    context.getString(
+                    context.localizedString(
                         CommonR.string.widget_node_with_ping,
+                        "%1\$s · %2\$d ms",
                         snapshot.activeNode,
                         snapshot.activeDelayMs,
                     )
@@ -321,20 +342,25 @@ class VpnWidgetProvider : AppWidgetProvider() {
             val speedLabel = if (runState == RunState.STARTED && liveSpeed.isNotBlank()) {
                 liveSpeed
             } else {
-                context.getString(CommonR.string.widget_speed_idle)
+                context.localizedString(CommonR.string.widget_speed_idle, "0 B/s")
             }
             views.setTextViewText(R.id.widget_speed_text, speedLabel)
 
             val devicesLabel = when {
                 snapshot.onlineDevices != null && snapshot.deviceLimit != null ->
-                    context.getString(
+                    context.localizedString(
                         CommonR.string.widget_devices_ratio,
+                        "%1\$d/%2\$d",
                         snapshot.onlineDevices,
                         snapshot.deviceLimit,
                     )
                 snapshot.deviceLimit != null ->
-                    context.getString(CommonR.string.widget_devices_limit, snapshot.deviceLimit)
-                else -> context.getString(CommonR.string.widget_devices_empty)
+                    context.localizedString(
+                        CommonR.string.widget_devices_limit,
+                        "Limit %1\$d",
+                        snapshot.deviceLimit,
+                    )
+                else -> context.localizedString(CommonR.string.widget_devices_empty, "--")
             }
             val devicesColor = when {
                 snapshot.onlineDevices != null &&
@@ -356,10 +382,14 @@ class VpnWidgetProvider : AppWidgetProvider() {
 
             val (urgency, value) = evaluateExpiryStatus(snapshot.expireEpochSec, nowMs)
             val expiryLabel = when (urgency) {
-                ExpiryUrgency.EXPIRED -> context.getString(CommonR.string.widget_expiry_expired)
-                ExpiryUrgency.HOURS -> context.getString(CommonR.string.widget_expiry_hours, value)
-                ExpiryUrgency.DAYS -> context.getString(CommonR.string.widget_expiry_days, value)
-                ExpiryUrgency.NONE -> context.getString(CommonR.string.widget_expiry_empty)
+                ExpiryUrgency.EXPIRED ->
+                    context.localizedString(CommonR.string.widget_expiry_expired, "Expired")
+                ExpiryUrgency.HOURS ->
+                    context.localizedString(CommonR.string.widget_expiry_hours, "%1\$dh", value)
+                ExpiryUrgency.DAYS ->
+                    context.localizedString(CommonR.string.widget_expiry_days, "%1\$dd", value)
+                ExpiryUrgency.NONE ->
+                    context.localizedString(CommonR.string.widget_expiry_empty, "--")
             }
             val expiryColor = when {
                 urgency == ExpiryUrgency.EXPIRED || urgency == ExpiryUrgency.HOURS ->

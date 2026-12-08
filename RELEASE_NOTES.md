@@ -1,5 +1,4 @@
-- Sửa lỗi tự đổi node (Smart Failover) ghi đè lựa chọn thủ công mới nhất bằng cơ chế kiểm tra trạng thái chạy, phiên cấu hình và thứ tự chọn node trước khi chuyển tuyến và đóng kết nối
-- Sửa lỗi máy Windows bỏ lỡ cập nhật OTA do giới hạn 15 bản phát hành bằng cơ chế đọc nối nhiều trang release
-- Khôi phục đầy đủ trạng thái bật/tắt TUN trên máy tính và chế độ dò tiến trình trên Android khi tắt chế độ Tăng tốc
-- Mở rộng sao lưu và khôi phục Smart Hub (lược đồ v2) bổ sung giới hạn RAM lõi mạng, số luồng quét ping, tự đổi node, màn hình riêng tư và bản chụp cài đặt trước khi bật preset
-- Chuẩn hóa quy trình phát hành bản thử (prerelease) không gắn nhầm nhãn Latest, bổ sung CI kiểm tra tự động cho push/PR và sửa lỗi đọc mẫu CRLF trên Windows
+- Khắc phục các lỗi chạy đua và vòng đời lõi mạng Go: đồng bộ khởi chạy/dừng VPN và Tether TUN, giữ nguyên kết nối DIRECT/nhóm khác khi tự đổi node, tránh đánh dấu nhầm node khỏe khi dò song song, tắt resolver proxy khi DNS tắt, giới hạn bộ nhớ đệm phân giải host và dọn sạch luồng thống kê khi tạm dừng
+- Cải thiện độ ổn định trạng thái Flutter: bảo toàn bản chụp cấu hình khi chuyển qua lại giữa các chế độ tối ưu, sửa khôi phục sao lưu và đồng bộ cài đặt lúc khởi động, bổ sung hỗ trợ kênh bản thử và Atom feed cho OTA Windows/Android, sửa lỗi nhận diện địa chỉ 0.0.0.0 và dải mạng nội bộ 172.16.0.0/12 trong trình kiểm tra bảo mật hồ sơ
+- Hoàn thiện giao diện và độ tin cậy Android: chống cắt nút trên màn hình nhỏ ở Home Screen Widget, gộp cảnh báo hết hạn theo khung giờ để tránh lặp thông báo, tự làm mới màu widget khi đổi giao diện Sáng/Tối và không còn tắt nhầm điểm phát Wi-Fi hệ thống khi dừng VPN
+- Bổ sung sửa lỗi phát hiện Wi-Fi, kiểm tra khôi phục quyền gỡ lỗi trên Android, sửa đồng bộ khóa cài đặt Auto-VPN/Hotspot và tăng cường quy trình CI kiểm thử tự động trên cả 3 mô-đun Android cùng lõi Go

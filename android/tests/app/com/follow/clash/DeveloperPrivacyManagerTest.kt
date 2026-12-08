@@ -460,4 +460,35 @@ class DeveloperPrivacyManagerTest {
             ),
         )
     }
+
+    @Test
+    fun verifyRestoreResultRequiresEveryPlannedFlagToRestore() {
+        val devAndUsbPlan = listOf(
+            DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 1,
+            DeveloperPrivacyManager.SETTING_ADB_USB to 1,
+        )
+        assertFalse(
+            DeveloperPrivacyManager.verifyRestoreResult(
+                plan = devAndUsbPlan,
+                devEnabledNow = true,
+                usbEnabledNow = false,
+            ),
+        )
+        assertTrue(
+            DeveloperPrivacyManager.verifyRestoreResult(
+                plan = devAndUsbPlan,
+                devEnabledNow = true,
+                usbEnabledNow = true,
+            ),
+        )
+
+        val devOnlyPlan = listOf(DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 1)
+        assertTrue(
+            DeveloperPrivacyManager.verifyRestoreResult(
+                plan = devOnlyPlan,
+                devEnabledNow = true,
+                usbEnabledNow = false,
+            ),
+        )
+    }
 }

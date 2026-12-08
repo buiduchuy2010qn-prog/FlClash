@@ -73,7 +73,9 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
     final updateFn = _updateClashConfig;
     if (restoreMode != null && updateFn != null) {
       Future<void>.microtask(() {
-        updateFn((state) => state.copyWith(findProcessMode: restoreMode));
+        try {
+          updateFn((state) => state.copyWith(findProcessMode: restoreMode));
+        } catch (_) {}
       });
     }
     super.dispose();

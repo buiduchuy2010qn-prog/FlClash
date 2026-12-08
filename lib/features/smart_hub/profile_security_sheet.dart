@@ -208,6 +208,7 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
         }
       }
       await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      if (!mounted) return;
       await ref
           .read(profileSecurityProvider.notifier)
           .scanProfile(widget.profile);

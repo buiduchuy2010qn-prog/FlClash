@@ -196,6 +196,9 @@ class BankGuardService : Service() {
             stopAndCleanup()
             return START_NOT_STICKY
         }
+        NotificationManagerCompat.from(applicationContext).cancel(
+            DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
+        )
         scheduleRefreshState(delayMs = 0L)
         return START_STICKY
     }
@@ -253,7 +256,7 @@ class BankGuardService : Service() {
         }
         runCatching {
             NotificationManagerCompat.from(appCtx).notify(
-                DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
+                NOTIF_ID_GUARD_STATUS,
                 buildOngoingNotification(),
             )
         }
@@ -526,12 +529,12 @@ class BankGuardService : Service() {
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
-                    DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
+                    NOTIF_ID_GUARD_STATUS,
                     notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
             } else {
-                startForeground(DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH, notification)
+                startForeground(NOTIF_ID_GUARD_STATUS, notification)
             }
             true
         }.getOrElse { error ->
@@ -551,9 +554,7 @@ class BankGuardService : Service() {
             stopForeground(true)
         }
         cancelBankAlert(applicationContext)
-        NotificationManagerCompat.from(applicationContext).cancel(
-            DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
-        )
+        NotificationManagerCompat.from(applicationContext).cancel(NOTIF_ID_GUARD_STATUS)
         stopSelf()
     }
 
@@ -561,6 +562,7 @@ class BankGuardService : Service() {
         private const val CHANNEL_ID_STATUS = "flclash_bank_guard_status"
         private const val CHANNEL_ID_ALERT = "flclash_bank_guard_alert"
         private const val NOTIF_ID_ALERT = 9345
+        private const val NOTIF_ID_GUARD_STATUS = 9346
         private const val REQ_OPEN_APP = 9350
         private const val REQ_HIDE_ACTION = 9351
         private const val REQ_RESTORE_ACTION = 9352
@@ -588,7 +590,9 @@ class BankGuardService : Service() {
                 false
             }
             val waitDbg = DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER)
-            return usb || wifi || waitDbg
+            val devExposed = DeveloperPrivacyManager.resolveStealthMode(app) == DeveloperPrivacyManager.STEALTH_MODE_FULL &&
+                DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_DEV_OPTIONS)
+            return usb || wifi || waitDbg || devExposed
         }
 
         fun ensureChannels(context: Context) {

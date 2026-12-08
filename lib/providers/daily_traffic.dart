@@ -81,6 +81,14 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
     }
   }
 
+  void discardPendingSave() {
+    _dirty = false;
+    _pendingUpDelta = 0;
+    _pendingDownDelta = 0;
+    _saveTimer?.cancel();
+    _saveTimer = null;
+  }
+
   void recordTotalSample({required int up, required int down, DateTime? now}) {
     if (!ref.read(dailyTrafficEnabledProvider)) return;
     if (up < 0 || down < 0) return;

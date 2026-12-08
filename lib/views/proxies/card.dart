@@ -364,14 +364,14 @@ class _DelayTextState extends ConsumerState<_DelayText> {
               onTapCancel: phase == null
                   ? () => setState(() => _pressed = false)
                   : null,
-              onTap: phase == null ? _handleTestCurrentDelay : null,
+              onTap: phase == null ? _handleTestCurrentDelay : () {},
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: 48, minHeight: slot),
                 child: Align(
                   alignment: widget.alignment,
                   widthFactor: 1,
                   child: AnimatedOpacity(
-                    opacity: _pressed ? 0.55 : 1.0,
+                    opacity: (_pressed && phase == null) ? 0.55 : 1.0,
                     duration: context.disableAnimations
                         ? Duration.zero
                         : const Duration(milliseconds: 100),

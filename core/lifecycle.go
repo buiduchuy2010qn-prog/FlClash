@@ -41,10 +41,11 @@ func handleInitialized() bool {
 }
 
 func setRunning(running bool) {
-	isRunning.Store(running)
 	if running {
 		startSmartFailoverMonitor()
+		isRunning.Store(true)
 	} else {
+		isRunning.Store(false)
 		stopSmartFailoverMonitor()
 	}
 }
@@ -62,11 +63,16 @@ func handleStartListener() {
 	scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
 }
 
+var stopTetherTunHook = func() {}
+
 func handleStopListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
 	setRunning(false)
+	cancelPrewarmProxyServerHosts()
+	stopTetherTunHook()
 	stopPacServer()
+	listener.PatchInboundListeners(nil, tunnel.Tunnel, true)
 	listener.StopListener()
 	resolver.ResetConnection()
 	bumpRouteEpoch()
@@ -105,7 +111,10 @@ func handleShutdown() {
 
 	configMu.Lock()
 	setRunning(false)
+	cancelPrewarmProxyServerHosts()
+	stopTetherTunHook()
 	stopPacServer()
+	listener.PatchInboundListeners(nil, tunnel.Tunnel, true)
 	listener.StopListener()
 	updater.StopGeoUpdater()
 	executor.Shutdown()

@@ -36,6 +36,7 @@ type requestTrafficWatch struct {
 	mu       sync.Mutex
 	requests map[string]*watchedRequest
 	running  bool
+	gen      uint64
 }
 
 var currentRequestTraffic = requestTrafficWatch{
@@ -43,6 +44,11 @@ var currentRequestTraffic = requestTrafficWatch{
 }
 
 func (w *requestTrafficWatch) add(tracker statistic.Tracker) (start bool) {
+	start, _ = w.addWithGeneration(tracker)
+	return start
+}
+
+func (w *requestTrafficWatch) addWithGeneration(tracker statistic.Tracker) (start bool, gen uint64) {
 	info := tracker.Info()
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -52,9 +58,18 @@ func (w *requestTrafficWatch) add(tracker statistic.Tracker) (start bool) {
 		download: info.DownloadTotal.Load(),
 		fresh:    true,
 	}
-	start = !w.running
-	w.running = true
-	return start
+	if !w.running {
+		w.running = true
+		w.gen++
+		return true, w.gen
+	}
+	return false, w.gen
+}
+
+func (w *requestTrafficWatch) isCurrentGeneration(gen uint64) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.running && w.gen == gen
 }
 
 func (w *requestTrafficWatch) collect(
@@ -97,21 +112,25 @@ func (w *requestTrafficWatch) clear() {
 	defer w.mu.Unlock()
 	clear(w.requests)
 	w.running = false
+	w.gen++
 }
 
 func watchRequestTraffic(tracker statistic.Tracker) {
 	if isTelemetryPaused() {
 		return
 	}
-	if currentRequestTraffic.add(tracker) {
-		go runRequestTrafficWatch()
+	if start, gen := currentRequestTraffic.addWithGeneration(tracker); start {
+		go runRequestTrafficWatch(gen)
 	}
 }
 
-func runRequestTrafficWatch() {
+func runRequestTrafficWatch(gen uint64) {
 	ticker := time.NewTicker(requestTrafficInterval)
 	defer ticker.Stop()
 	for range ticker.C {
+		if !currentRequestTraffic.isCurrentGeneration(gen) {
+			return
+		}
 		if !hasEventListener() || isTelemetryPaused() {
 			currentRequestTraffic.clear()
 			return

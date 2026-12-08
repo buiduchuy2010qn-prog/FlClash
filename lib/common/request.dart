@@ -578,9 +578,47 @@ class Request {
         return null;
       }
     }
-    return releaseSupportsPlatform(fallback, asset: targetAsset, os: targetOs)
-        ? fallback
-        : null;
+    if (releaseSupportsPlatform(fallback, asset: targetAsset, os: targetOs)) {
+      return fallback;
+    }
+    try {
+      final feed = await dio.get<String>(
+        'https://github.com/$repository/releases.atom',
+        options: Options(responseType: ResponseType.plain),
+      );
+      for (final feedTag in releaseTagsOfFeed(feed.data ?? '')) {
+        if (feedTag == tag || feedTag.contains('-pre.')) {
+          continue;
+        }
+        try {
+          final sums = await releaseDio.getUri<String>(
+            releaseAssetUri(feedTag, updateChecksumsName(feedTag)),
+            options: Options(responseType: ResponseType.plain),
+          );
+          final candidate = <String, dynamic>{
+            'tag_name': feedTag,
+            'assets': [
+              for (final name in releaseAssetNamesFromChecksums(
+                sums.data ?? '',
+              ))
+                {'name': name},
+            ],
+          };
+          if (releaseSupportsPlatform(
+            candidate,
+            asset: targetAsset,
+            os: targetOs,
+          )) {
+            return candidate;
+          }
+        } on DioException {
+          continue;
+        }
+      }
+    } on DioException {
+      return null;
+    }
+    return null;
   }
 
   /// Null when this build is current; throws when GitHub cannot be asked.
@@ -592,7 +630,10 @@ class Request {
         asset: selfUpdateAsset,
         os: currentReleaseOs,
       ),
-      UpdateChannel.pre => await newestOfAllReleases(),
+      UpdateChannel.pre => await newestOfAllReleases(
+        asset: selfUpdateAsset,
+        os: currentReleaseOs,
+      ),
     };
     if (release == null) {
       return null;
@@ -602,15 +643,7 @@ class Request {
     final info = globalState.packageInfo;
     final remote = ReleaseVersion.tryParse(tag);
     final hasUpdate = switch (remote) {
-      final r? => () {
-        final hasBuild =
-            remoteVersion.contains('+') || remoteVersion.contains('-vi.');
-        final installed = hasBuild && info.buildNumber.isNotEmpty
-            ? (ReleaseVersion.tryParse('${info.version}+${info.buildNumber}') ??
-                  installedReleaseVersion(info.version))
-            : installedReleaseVersion(info.version);
-        return r > installed;
-      }(),
+      final r? => r > installedReleaseVersion(info.version),
       null => () {
         final hasBuild =
             remoteVersion.contains('+') || remoteVersion.contains('-vi.');
@@ -636,7 +669,11 @@ class Request {
   /// `releases/latest` never names a prerelease, so this reads the list. The
   /// feed answers without the hourly API quota but carries no release body,
   /// and holds only GitHub's ten newest entries, so each can be probed.
-  Future<Map<String, dynamic>> newestOfAllReleases() async {
+  Future<Map<String, dynamic>> newestOfAllReleases({
+    SelfUpdateAsset? asset,
+    ReleaseOs? os,
+  }) async {
+    final filterPlatform = asset != null || os != null;
     try {
       for (var page = 1; page <= _releasePages; page++) {
         final response = await dio.get<List<dynamic>>(
@@ -651,10 +688,14 @@ class Request {
               tag: release as Map<String, dynamic>,
         };
         for (final tag in _candidates(releases.keys)) {
-          if (releases[tag] case {
+          final release = releases[tag];
+          if (release case {
             'assets': final List<dynamic> assets,
           } when _namesChecksums(assets, tag)) {
-            return releases[tag]!;
+            if (!filterPlatform ||
+                releaseSupportsPlatform(release, asset: asset, os: os)) {
+              return release;
+            }
           }
         }
         if (listed.length < _releasesPerPage) {
@@ -673,7 +714,28 @@ class Request {
       options: Options(responseType: ResponseType.plain),
     );
     for (final tag in _candidates(releaseTagsOfFeed(response.data ?? ''))) {
-      if (await _hasChecksums(tag)) return {'tag_name': tag};
+      if (!filterPlatform) {
+        if (await _hasChecksums(tag)) return {'tag_name': tag};
+        continue;
+      }
+      try {
+        final sums = await releaseDio.getUri<String>(
+          releaseAssetUri(tag, updateChecksumsName(tag)),
+          options: Options(responseType: ResponseType.plain),
+        );
+        final candidate = <String, dynamic>{
+          'tag_name': tag,
+          'assets': [
+            for (final name in releaseAssetNamesFromChecksums(sums.data ?? ''))
+              {'name': name},
+          ],
+        };
+        if (releaseSupportsPlatform(candidate, asset: asset, os: os)) {
+          return candidate;
+        }
+      } on DioException {
+        continue;
+      }
     }
     throw FormatException('No ${appReleaseLine.name} release in the feed');
   }

@@ -53,6 +53,7 @@ import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 object ShizukuTetherManager {
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -772,9 +773,33 @@ object ShizukuTetherManager {
         synchronized(lock) {
             sessionEpoch++
             vpnRestartGraceUntilMs = 0L
+            val wasSessionActive = active || shouldRestoreSession(context.applicationContext)
             markSessionActive(context.applicationContext, false)
-            stopLocked(notifyLoss = false, context = context)
+            stopLocked(
+                notifyLoss = false,
+                context = context,
+                wasSessionActive = wasSessionActive,
+            )
             return getStatus(context)
+        }
+    }
+
+    fun stopIfActive(context: Context = GlobalState.application) {
+        synchronized(lock) {
+            sessionEpoch++
+            vpnRestartGraceUntilMs = 0L
+            val wasSessionActive = active || shouldRestoreSession(context.applicationContext)
+            markSessionActive(context.applicationContext, false)
+            val helper = service ?: AdbHelperRegistry.live()
+            val helperTethering = runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
+            if (!wasSessionActive && !Core.isTetherTunRunning() && !helperTethering) {
+                return
+            }
+            stopLocked(
+                notifyLoss = false,
+                context = context,
+                wasSessionActive = wasSessionActive,
+            )
         }
     }
 
@@ -1028,11 +1053,18 @@ object ShizukuTetherManager {
         synchronized(lock) {
             sessionEpoch++
             vpnRestartGraceUntilMs = 0L
+            val wasSessionActive = active || shouldRestoreSession(context.applicationContext)
             markSessionActive(context.applicationContext, false)
-            if (!active && !Core.isTetherTunRunning()) {
+            val helper = service ?: AdbHelperRegistry.live()
+            val helperTethering = runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
+            if (!wasSessionActive && !Core.isTetherTunRunning() && !helperTethering) {
                 return
             }
-            stopLocked(notifyLoss = true, context = context)
+            stopLocked(
+                notifyLoss = true,
+                context = context,
+                wasSessionActive = wasSessionActive,
+            )
         }
     }
 
@@ -1595,7 +1627,12 @@ object ShizukuTetherManager {
         }
     }
 
-    private fun stopLocked(notifyLoss: Boolean, context: Context) {
+    private fun stopLocked(
+        notifyLoss: Boolean,
+        context: Context,
+        wasSessionActive: Boolean = active,
+    ) {
+        val coreWasRunning = Core.isTetherTunRunning()
         watchdogJob?.cancel()
         watchdogJob = null
         active = false
@@ -1607,7 +1644,11 @@ object ShizukuTetherManager {
         releaseAppKeepAwakeLocksLocked()
         runCatching { Core.stopTetherTun() }
         val helper = service ?: AdbHelperRegistry.live()
-        runCatching { helper?.stopTether() }
+        val shouldStopHelper = wasSessionActive || coreWasRunning ||
+            runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
+        if (shouldStopHelper) {
+            runCatching { helper?.stopTether() }
+        }
         if (!isAdbBound) {
             val conn = serviceConnection
             val args = boundArgs
@@ -1686,16 +1727,24 @@ object ShizukuTetherManager {
             .version(versionCode)
 
         val latch = CountDownLatch(1)
-        var connected: ITetherService? = null
+        val timedOut = AtomicBoolean(false)
+        val connectedRef = AtomicReference<ITetherService?>(null)
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                connected = ITetherService.Stub.asInterface(binder)
-                service = connected
+                val svc = ITetherService.Stub.asInterface(binder)
+                if (timedOut.get()) {
+                    runCatching { Shizuku.unbindUserService(args, this, false) }
+                    return
+                }
+                connectedRef.set(svc)
+                service = svc
                 latch.countDown()
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                service = null
+                if (serviceConnection === this) {
+                    service = null
+                }
             }
         }
         boundArgs = args
@@ -1703,10 +1752,24 @@ object ShizukuTetherManager {
         runCatching {
             Shizuku.bindUserService(args, conn)
         }.onFailure { err ->
+            if (serviceConnection === conn) {
+                serviceConnection = null
+                boundArgs = null
+            }
             lastError = err.message ?: "Shizuku.bindUserService failed"
             return null
         }
-        latch.await(8000, TimeUnit.MILLISECONDS)
+        val completed = latch.await(8000, TimeUnit.MILLISECONDS)
+        val connected = connectedRef.get()
+        if (!completed || connected == null) {
+            timedOut.set(true)
+            if (serviceConnection === conn) {
+                serviceConnection = null
+                boundArgs = null
+            }
+            runCatching { Shizuku.unbindUserService(args, conn, false) }
+            return null
+        }
         return connected
     }
 
@@ -1880,7 +1943,7 @@ object ShizukuTetherManager {
             if (RootTetherLauncher.canUseRoot()) {
                 val sleepSec = (holdMs.coerceIn(1000, 4000) / 1000.0)
                 val ok = runCatching {
-                    val script = "svc data disable >/dev/null 2>&1; RC=\$?; sleep $sleepSec; svc data enable >/dev/null 2>&1 || svc data enable >/dev/null 2>&1; exit \$RC"
+                    val script = "svc data disable >/dev/null 2>&1; RC_OFF=\$?; sleep $sleepSec; svc data enable >/dev/null 2>&1 || svc data enable >/dev/null 2>&1; RC_ON=\$?; [ \"\$RC_OFF\" -eq 0 ] && [ \"\$RC_ON\" -eq 0 ]"
                     val proc = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
                     if (!proc.waitFor(7000L, TimeUnit.MILLISECONDS)) {
                         proc.destroyForcibly()
@@ -1932,8 +1995,8 @@ object ShizukuTetherManager {
             FLUTTER_PREFS,
             Context.MODE_PRIVATE,
         )
-        val optimize4g = flutterPrefs.getBoolean("flutter.optimize_4g_preset", true)
-        val speedBoost = flutterPrefs.getBoolean("flutter.speed_boost_preset", false)
+        val optimize4g = flutterPrefs.getBoolean("flutter.optimize_4g_preset", false)
+        val speedBoost = flutterPrefs.getBoolean("flutter.speed_boost_preset_v1", false)
         return speedBoost && !optimize4g
     }
 

@@ -31,6 +31,13 @@ var (
 	triggerMemoryReleaseFn = triggerAsyncMemoryModeRelease
 )
 
+func init() {
+	mode := defaultMemoryMode()
+	limitBytes, gcPercent := budgetForMemoryMode(mode)
+	debug.SetMemoryLimit(limitBytes)
+	debug.SetGCPercent(gcPercent)
+}
+
 func defaultMemoryMode() string {
 	if features.Android {
 		return MemoryModeBalanced
@@ -39,7 +46,7 @@ func defaultMemoryMode() string {
 }
 
 // NormalizeMemoryMode canonicalizes arbitrary user/config values into one of
-// the supported Go runtime memory budgets, falling back to balanced.
+// the supported Go runtime memory budgets, falling back to the platform default.
 func NormalizeMemoryMode(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case MemoryModeLow:
@@ -49,7 +56,7 @@ func NormalizeMemoryMode(raw string) string {
 	case MemoryModeMaximum:
 		return MemoryModeMaximum
 	default:
-		return MemoryModeBalanced
+		return defaultMemoryMode()
 	}
 }
 

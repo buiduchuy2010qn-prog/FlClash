@@ -2,6 +2,7 @@ package com.follow.clash
 
 import android.app.Activity
 import android.content.Intent
+import android.net.VpnService
 import android.os.Bundle
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.follow.clash.adbpair.AdbPairClient
@@ -11,6 +12,7 @@ import com.follow.clash.common.QuickAction
 import com.follow.clash.common.action
 import com.follow.clash.common.shortcutId
 import com.follow.clash.tether.ShizukuTetherManager
+import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +33,22 @@ class QuickActionActivity : Activity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_VPN_FOR_HOTSPOT) {
+            if (resultCode == RESULT_OK) {
+                val appCtx = applicationContext
+                GlobalState.launch {
+                    ShizukuTetherManager.toggleFromTile(appCtx)
+                    VpnWidgetController.refreshNow(appCtx)
+                }
+            }
+            finish()
+        }
+    }
+
+    @Suppress("DEPRECATION")
     private fun handle(intent: Intent): Boolean {
         if (intent.action == Components.ACTION_LAUNCH_BANK_SAFE) {
             val pkg = intent.getStringExtra(Components.EXTRA_BANK_PACKAGE)?.trim().orEmpty()
@@ -58,13 +76,23 @@ class QuickActionActivity : Activity() {
             return true
         }
         if (intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}") {
+            if (!ShizukuTetherManager.isActive()) {
+                val prepare = VpnService.prepare(this)
+                if (prepare != null) {
+                    runCatching { startActivityForResult(prepare, REQUEST_VPN_FOR_HOTSPOT) }
+                        .onFailure { finish() }
+                    return false
+                }
+            }
             GlobalState.launch {
                 ShizukuTetherManager.toggleFromTile(applicationContext)
+                VpnWidgetController.refreshNow(applicationContext)
             }
             return true
         }
         val action = QuickAction.entries.firstOrNull { it.action == intent.action } ?: return true
         ShortcutManagerCompat.reportShortcutUsed(this, action.shortcutId)
+        AutoVpnController.notifyManualAction()
         GlobalState.launch {
             when (action) {
                 QuickAction.START -> ServiceState.handleStartAction()
@@ -73,5 +101,9 @@ class QuickActionActivity : Activity() {
             }
         }
         return true
+    }
+
+    companion object {
+        private const val REQUEST_VPN_FOR_HOTSPOT = 4091
     }
 }

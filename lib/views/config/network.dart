@@ -416,7 +416,7 @@ class _TunMtuPresetItem extends ConsumerWidget {
         },
       ),
     );
-    if (value == null) return;
+    if (value == null || !context.mounted) return;
     final parsed = int.tryParse(value.trim());
     if (parsed == null) return;
     ref

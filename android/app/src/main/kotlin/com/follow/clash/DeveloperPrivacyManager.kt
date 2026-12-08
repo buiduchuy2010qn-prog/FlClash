@@ -177,6 +177,21 @@ object DeveloperPrivacyManager {
         return count
     }
 
+    internal fun verifyRestoreResult(
+        plan: List<Pair<String, Int>>,
+        devEnabledNow: Boolean,
+        usbEnabledNow: Boolean,
+    ): Boolean {
+        val wantedDev = plan.any { it.first == SETTING_DEV_OPTIONS && it.second == 1 }
+        val wantedUsb = plan.any { it.first == SETTING_ADB_USB && it.second == 1 }
+        if (!wantedDev && !wantedUsb) {
+            return devEnabledNow || usbEnabledNow
+        }
+        val devOk = !wantedDev || devEnabledNow
+        val usbOk = !wantedUsb || usbEnabledNow
+        return devOk && usbOk
+    }
+
     internal fun computeWritePlan(
         enableStealth: Boolean,
         savedDev: Boolean,
@@ -707,7 +722,11 @@ object DeveloperPrivacyManager {
             val usbOff = keepHotspot || !readGlobalBool(app, SETTING_ADB_USB)
             devOff && wifiOff && usbOff
         } else {
-            readGlobalBool(app, SETTING_DEV_OPTIONS) || readGlobalBool(app, SETTING_ADB_USB)
+            verifyRestoreResult(
+                plan = plan,
+                devEnabledNow = readGlobalBool(app, SETTING_DEV_OPTIONS),
+                usbEnabledNow = readGlobalBool(app, SETTING_ADB_USB),
+            )
         }
         if (!verified) {
             return mapOf(
@@ -1361,9 +1380,11 @@ object DeveloperPrivacyManager {
 
     private fun hasWifiTransport(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        val active = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(active) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        @Suppress("DEPRECATION")
+        return cm.allNetworks.any { network ->
+            val caps = cm.getNetworkCapabilities(network) ?: return@any false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        }
     }
 
     private fun prefs(context: Context) =

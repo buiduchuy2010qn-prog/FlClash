@@ -135,6 +135,36 @@ void main() {
     expect(result.freedBytes, 7);
   });
 
+  test(
+    'cleanObsoleteUpdateFilesIn compares prerelease versions accurately',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'update_pre_clean',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final samePre = File(
+        '${directory.path}/FlClash-0.9.65-pre.1-android-arm64.apk',
+      )..writeAsStringSync('same');
+      final newerPre = File(
+        '${directory.path}/FlClash-0.9.65-pre.2-android-arm64.apk',
+      )..writeAsStringSync('newer');
+      final newerStable = File(
+        '${directory.path}/FlClash-0.9.65-android-arm64.apk',
+      )..writeAsStringSync('stable');
+
+      final result = await cleanObsoleteUpdateFilesIn(
+        directory.path,
+        '0.9.65-pre.1',
+      );
+
+      expect(samePre.existsSync(), isFalse);
+      expect(newerPre.existsSync(), isTrue);
+      expect(newerStable.existsSync(), isTrue);
+      expect(result.keptNewer, isTrue);
+      expect(result.freedBytes, 4);
+    },
+  );
+
   test('releaseHasAsset skips updates missing the current platform binary', () {
     final windowsAsset = selfUpdateAssetFor(Abi.windowsX64, replaceable: true)!;
     final androidAsset = selfUpdateAssetFor(

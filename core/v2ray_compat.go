@@ -1124,7 +1124,16 @@ func buildClashConfigFromProxies(proxies []map[string]any) ([]byte, bool) {
 	if len(proxies) == 0 {
 		return nil, false
 	}
-	used := make(map[string]int, len(proxies))
+	used := map[string]int{
+		"Proxy":       1,
+		"DIRECT":      1,
+		"REJECT":      1,
+		"REJECT-DROP": 1,
+		"COMPATIBLE":  1,
+		"PASS":        1,
+		"PASS-RULE":   1,
+		"GLOBAL":      1,
+	}
 	names := make([]string, 0, len(proxies))
 	for idx, proxy := range proxies {
 		base, _ := proxy["name"].(string)

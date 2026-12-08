@@ -271,9 +271,11 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
       await ref
           .read(proxiesActionProvider.notifier)
           .changeProxy(groupName: targetGroup.name, proxyName: proxyName);
+      if (!mounted) return;
       if (!ref.read(isStartProvider)) {
         await ref.read(setupActionProvider.notifier).setRunning(true);
       }
+      if (!mounted) return;
       final proxy = targetGroup.all.firstWhereOrNull(
         (p) => p.name == proxyName,
       );
@@ -284,7 +286,6 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
               .proxyDelayTest(proxy, targetGroup.testUrl),
         );
       }
-      if (!mounted) return;
       dialogs.showBanner(
         l.carrierProbeAutoMatchDone(proxyName),
         level: BannerLevel.success,
@@ -331,6 +332,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
       if (!ref.read(isStartProvider)) {
         await ref.read(setupActionProvider.notifier).setRunning(true);
       }
+      if (!mounted) return;
       final group = _resolvePrimaryGroup() ?? initialGroup;
       final available = group.all.map((p) => p.name).toSet();
       final candidates = listCandidateCarrierNodes(
@@ -349,6 +351,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
             .read(proxiesActionProvider.notifier)
             .delayTest(primaryProxies, group.testUrl);
       }
+      if (!mounted) return;
       var delays = _delaysForGroup(group);
       final hasAlivePrimary = candidates.primary.any((node) {
         final ms = delays[node.proxyName];
@@ -365,6 +368,7 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
           await ref
               .read(proxiesActionProvider.notifier)
               .delayTest(fallbackProxies, group.testUrl);
+          if (!mounted) return;
           delays = _delaysForGroup(group);
         }
       }

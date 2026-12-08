@@ -25,7 +25,7 @@ A multi-platform proxy client based on ClashMeta (`mihomo`). Simple to use, open
   </picture>
 </p>
 
-## Fork Highlights (up to v0.9.64)
+## Fork Highlights (up to v0.9.65)
 
 - **Multi-language & Vietnamese UI**: Complete localization across 8 languages (`vi`, `en`, `zh`, `ja`, `ko`, `ru`, `fr`, `es`) with tuned Vietnamese typography.
 - **Android background & low-memory stability**: Configurable **Core Memory Mode** (`low` 96 MB / `balanced` 160 MB / `maximum`) backed by Go runtime memory budgets (`SetMemoryLimit`/`SetGCPercent`), Android 14+ trim handling, and an always-on Android LMK memory-pressure guard.
@@ -33,7 +33,7 @@ A multi-platform proxy client based on ClashMeta (`mihomo`). Simple to use, open
 - **Smart Hub & Android utilities**: Passive connection health diagnostics, offline VPN profile security audit and hardening, Android Home Screen Widget, 400-day daily traffic statistics, local Wi-Fi Hotspot / Tether Hub client management (via Shizuku / Wireless ADB / Root), per-app VPN routing bypass, screen-capture privacy controls, and quick cellular network interface refresh.
 - **Verified in-app OTA updates**: SHA-256 checksum verification (`SHA256SUMS` + `manifest.json`) with platform-separated update metadata ([min_version.json](min_version.json)) and consistent release signing across Android `arm64` and `armv7` builds.
 
-### Tóm tắt tính năng nhánh Việt hóa (đến v0.9.64)
+### Tóm tắt tính năng nhánh Việt hóa (đến v0.9.65)
 
 - Hỗ trợ đầy đủ Tiếng Việt cùng 7 ngôn ngữ khác; tối ưu độ ổn định chạy nền trên Android nhờ **Giới hạn RAM lõi mạng** (`96 MB / 160 MB / Tối đa`) và bộ bảo vệ bộ nhớ luôn bật.
 - Tùy chỉnh số luồng quét ping trên Android (`4 / 6 / 10 / 16`), chọn nhanh MTU (`1400 / 1500 / 9000`), Smart Failover dò song song theo nhóm khi bật tự đổi node, kèm **Smart Hub** (chẩn đoán mạng, thống kê lưu lượng 400 ngày, widget, phát Wi-Fi cục bộ qua Shizuku/ADB/Root, làm mới kết nối di động nhanh) và cập nhật OTA xác thực SHA-256 cho cả Android 64-bit (`arm64`) lẫn 32-bit (`armv7`).
@@ -59,7 +59,7 @@ Get the latest fork builds from [Fork GitHub Releases](https://github.com/buiduc
 | Platform | Packages | Notes |
 | --- | --- | --- |
 | Android (`v0.9.62+`) | APK for `arm64` (`arm64-v8a`, 64-bit) and `armv7` (`armeabi-v7a`, 32-bit) | Modern phones use `arm64`; older 32-bit Android devices or 32-bit environments use `armv7`. |
-| Windows 10 and later (`v0.9.64+`) | Installer (`.exe`) and portable `.zip` (`amd64`) | Built for Windows x64; see [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases) for desktop assets. |
+| Windows 10 and later (`v0.9.65+`) | Installer (`.exe`) and portable `.zip` (`amd64`) | Built for Windows x64; see [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases) for desktop assets. |
 | macOS / Linux | Build from source or use [Upstream Releases](https://github.com/chen08209/FlClash/releases/latest) | Upstream maintains macOS `.dmg` and Linux `.deb`/`.rpm`/AppImage packages. |
 
 <p>

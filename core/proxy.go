@@ -185,6 +185,16 @@ func selectableGroup(groupName string) (pickableGroup, error) {
 
 var manualSelectionSeq atomic.Uint64
 
+func currentGroupPick(groupName string) (string, bool) {
+	selectMu.Lock()
+	defer selectMu.Unlock()
+	selector, err := selectableGroup(groupName)
+	if err != nil {
+		return "", false
+	}
+	return selector.Now(), true
+}
+
 func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
 	selectMu.Lock()
 
@@ -209,8 +219,9 @@ func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
 	selectMu.Unlock()
 
 	if changed && before != "" {
+		groupName := params.GroupName
 		safeGo("closePreviousProxyConns", func() {
-			closeConnectionsForLeaf(before)
+			closeConnectionsForGroupLeaf(groupName, before)
 		})
 	}
 	return &ChangeProxyResult{Changed: changed}
@@ -264,8 +275,9 @@ func handleChangeProxyIfUnchanged(
 	selectMu.Unlock()
 
 	if changed && before != "" {
+		groupName := params.GroupName
 		safeGo("closePreviousProxyConns", func() {
-			closeConnectionsForLeaf(before)
+			closeConnectionsForGroupLeaf(groupName, before)
 		})
 	}
 	return &ChangeProxyResult{Changed: changed}
@@ -340,6 +352,7 @@ func patchSelectGroup(mapping map[string]string) {
 		}
 	}
 	ensureGlobalSelectorTargetLocked(mapping)
+	manualSelectionSeq.Add(1)
 }
 
 // Tailscale and EasyTier register a DNS client under the proxy name when built

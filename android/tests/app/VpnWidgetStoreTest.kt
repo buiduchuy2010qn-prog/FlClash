@@ -51,6 +51,17 @@ class VpnWidgetStoreTest {
         )
         assertNotNull(escalatedHours)
         assertEquals(ExpiryUrgency.HOURS, escalatedHours!!.urgency)
+        assertEquals("HOURS", escalatedHours.bucketKey)
+
+        // Counting down hour-by-hour inside the final 24h must stay in the same HOURS bucket
+        // and respect the 12h cooldown instead of notifying every hour.
+        val nextHourSuppressed = evaluateNativeExpiryAlert(
+            snapshot.copy(expireEpochSec = (nowMs + 7L * 3_600_000L) / 1000L),
+            escalatedHours.bucketKey,
+            nowMs + 3_600_000L,
+            nowMs + 2L * 3_600_000L,
+        )
+        assertNull(nextHourSuppressed)
 
         val disabled = evaluateNativeExpiryAlert(
             snapshot.copy(expiryAlertsEnabled = false),

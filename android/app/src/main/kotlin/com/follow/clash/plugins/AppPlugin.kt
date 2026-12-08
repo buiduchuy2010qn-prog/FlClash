@@ -661,6 +661,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
             "setAppLocale" -> {
                 GlobalState.application.saveAppLocale(call.argument<String>("locale"))
+                VpnWidgetController.refreshNow(GlobalState.application)
                 result.success(true)
             }
 
@@ -1450,6 +1451,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             switchFastestReceiver,
             IntentFilter("${flutterPluginBinding.applicationContext.packageName}.action.SWITCH_FASTEST"),
         )
+        hasAttachedEngine = true
+        VpnWidgetController.refreshNow(flutterPluginBinding.applicationContext)
     }
 
     private fun watchPackageChanges(context: Context) {
@@ -1470,6 +1473,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         packageChangeContext = null
         binding.applicationContext.unregisterReceiver(installStatusReceiver)
         binding.applicationContext.unregisterReceiver(switchFastestReceiver)
+        hasAttachedEngine = false
+        VpnWidgetController.refreshNow(binding.applicationContext)
         channel.setMethodCallHandler(null)
         scope.cancel()
         invokeVpnPrepareCallback(false)
@@ -1604,14 +1609,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         else -> false
     }
 
-    private companion object {
-        val SHORTCUT_ORDER = listOf(QuickAction.START, QuickAction.STOP, QuickAction.TOGGLE)
-        const val VPN_PERMISSION_REQUEST_CODE = 1001
-        const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
-        const val INSTALLED_APPS_PERMISSION_REQUEST_CODE = 1003
-        const val LOCAL_NETWORK_PERMISSION_REQUEST_CODE = 1004
-        const val INSTALL_PACKAGES_PERMISSION_REQUEST_CODE = 1005
-        const val INSTALL_APK_REQUEST_CODE = 1006
-        const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
+    companion object {
+        @Volatile
+        internal var hasAttachedEngine: Boolean = false
+            private set
+
+        private val SHORTCUT_ORDER = listOf(QuickAction.START, QuickAction.STOP, QuickAction.TOGGLE)
+        private const val VPN_PERMISSION_REQUEST_CODE = 1001
+        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
+        private const val INSTALLED_APPS_PERMISSION_REQUEST_CODE = 1003
+        private const val LOCAL_NETWORK_PERMISSION_REQUEST_CODE = 1004
+        private const val INSTALL_PACKAGES_PERMISSION_REQUEST_CODE = 1005
+        private const val INSTALL_APK_REQUEST_CODE = 1006
+        private const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
     }
 }

@@ -220,6 +220,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     await ref
         .read(proxiesActionProvider.notifier)
         .changeProxy(groupName: groupName, proxyName: result.name);
+    if (!mounted) return;
     await ref.read(proxiesActionProvider.notifier).updateGroups();
     if (!mounted) return;
     dialogs.showBanner(

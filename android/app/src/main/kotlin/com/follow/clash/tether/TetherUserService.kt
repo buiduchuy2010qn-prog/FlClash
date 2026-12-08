@@ -206,7 +206,9 @@ class TetherUserService() : ITetherService.Stub() {
                 testNetworkBinder = binder
                 testNetworkLost = false
                 setupTestNetwork(tnm, ifaceName, linkAddr, binder)
-                testNetwork = awaitTestNetwork(cm, ifaceName, networkSlot, 6000L)
+                val resolvedTestNet = awaitTestNetwork(cm, ifaceName, networkSlot, 6000L)
+                    ?: throw IllegalStateException("Test network ($ifaceName) did not become ready")
+                testNetwork = resolvedTestNet
 
                 setPreferTestNetworks(tm, cm, true)
                 acquireShellKeepAwakeLocks(context)
@@ -377,9 +379,11 @@ class TetherUserService() : ITetherService.Stub() {
         val wifiConnected = runCatching {
             val cm = ctx?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return@runCatching adbEnabled == 0
-            val active = cm.activeNetwork ?: return@runCatching false
-            val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            @Suppress("DEPRECATION")
+            cm.allNetworks.any { network ->
+                val caps = cm.getNetworkCapabilities(network) ?: return@any false
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            }
         }.getOrDefault(adbEnabled == 0)
 
         val (strategy, downgraded) = resolveCellularResetStrategy(
@@ -391,25 +395,25 @@ class TetherUserService() : ITetherService.Stub() {
 
         var lastCmdError = ""
         val ok = if (strategy == "airplane") {
-            val enabledExit = runShellExit("cmd connectivity airplane-mode enable >/dev/null 2>&1")
-            val enabledFallback = if (enabledExit == 0) true else runShellExit("settings put global airplane_mode_on 1 >/dev/null 2>&1") == 0
+            val enabledOk = runShellExit("cmd connectivity airplane-mode enable >/dev/null 2>&1") == 0
             var restoredOk = false
-            try {
-                Thread.sleep(delayMs)
-            } finally {
-                val offExit = runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1")
-                restoredOk = if (offExit == 0) {
-                    true
-                } else {
-                    runCatching { Thread.sleep(300L) }
-                    runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1") == 0 ||
-                        runShellExit("settings put global airplane_mode_on 0 >/dev/null 2>&1") == 0
+            if (enabledOk) {
+                try {
+                    Thread.sleep(delayMs)
+                } finally {
+                    val offExit = runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1")
+                    restoredOk = if (offExit == 0) {
+                        true
+                    } else {
+                        runCatching { Thread.sleep(300L) }
+                        runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1") == 0
+                    }
                 }
             }
-            if (!enabledFallback || !restoredOk) {
+            if (!enabledOk || !restoredOk) {
                 lastCmdError = "airplane_toggle_failed"
             }
-            enabledFallback && restoredOk
+            enabledOk && restoredOk
         } else {
             val offExit = runShellExit("svc data disable >/dev/null 2>&1")
             var restoredOk = false

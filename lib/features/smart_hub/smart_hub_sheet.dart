@@ -345,8 +345,10 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
           .update((state) => state.copyWith(appendSystemDns: false));
     }
     await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    if (!mounted) return;
     if (ref.read(coreStatusProvider) == CoreStatus.connected) {
       await ref.read(coreActionProvider.notifier).closeConnections();
+      if (!mounted) return;
       await _refreshFootprint();
     }
     if (!mounted) return;
