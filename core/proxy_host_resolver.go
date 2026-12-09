@@ -28,6 +28,8 @@ import (
 const (
 	proxyHostCacheFilename      = "proxy_host_cache.json"
 	proxyHostLookupTimeout      = 2500 * time.Millisecond
+	proxyHostDoHPrimaryTimeout  = 1500 * time.Millisecond
+	proxyHostDoHTotalTimeout    = 3 * time.Second
 	proxyHostRefreshMinSpacing  = 3 * time.Minute
 	proxyHostPersistDelay       = 500 * time.Millisecond
 	proxyHostPrewarmConcurrency = 4
@@ -280,7 +282,7 @@ func (r *resilientProxyHostResolver) LookupIPv6(ctx context.Context, host string
 	}
 
 	if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) && r.dohQueryV6 != nil {
-		dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+		dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostDoHTotalTimeout)
 		ips, err := r.dohQueryV6(dohCtx, key)
 		cancel()
 		if err == nil {
@@ -334,7 +336,7 @@ func (r *resilientProxyHostResolver) LookupIPv4(ctx context.Context, host string
 	}
 
 	if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) && r.dohQuery != nil {
-		dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+		dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostDoHTotalTimeout)
 		ips, err := r.dohQuery(dohCtx, key)
 		cancel()
 		if err == nil {
@@ -395,7 +397,7 @@ func (r *resilientProxyHostResolver) LookupIP(ctx context.Context, host string) 
 	}
 	if !shouldSkipDoHFallback(ctx) && isPublicDomainHost(key) {
 		if r.dohQuery != nil {
-			dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+			dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostDoHTotalTimeout)
 			ips, err := r.dohQuery(dohCtx, key)
 			cancel()
 			if err == nil {
@@ -408,7 +410,7 @@ func (r *resilientProxyHostResolver) LookupIP(ctx context.Context, host string) 
 			}
 		}
 		if r.dohQueryV6 != nil {
-			dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+			dohCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostDoHTotalTimeout)
 			ips, err := r.dohQueryV6(dohCtx, key)
 			cancel()
 			if err == nil {
@@ -531,7 +533,7 @@ func (r *resilientProxyHostResolver) triggerAsyncRefresh(key string, ipv6 bool) 
 	r.mu.Unlock()
 
 	safeGo("refreshProxyHostCache", func() {
-		ctx, cancel := context.WithTimeout(withSkipDoHFallback(context.Background()), proxyHostLookupTimeout)
+		ctx, cancel := context.WithTimeout(withSkipDoHFallback(context.Background()), proxyHostDoHTotalTimeout)
 		defer cancel()
 		ips, err := queryFn(ctx, key)
 		if err != nil {
@@ -636,16 +638,25 @@ type dohJSONResponse struct {
 	} `json:"Answer"`
 }
 
+type dohEndpointSpec struct {
+	endpoint   string
+	serverName string
+}
+
 func queryDoHOverDialer(ctx context.Context, host string, dialFn func(context.Context, string, string) (net.Conn, error)) ([]netip.Addr, error) {
 	return queryDoHRecordOverDialer(ctx, "https://1.1.1.1/dns-query", "A", 1, host, dialFn)
 }
 
 func queryDoHRecordOverDialer(ctx context.Context, endpoint, qtype string, rrType int, host string, dialFn func(context.Context, string, string) (net.Conn, error)) ([]netip.Addr, error) {
+	return queryDoHRecordWithServerName(ctx, endpoint, "cloudflare-dns.com", qtype, rrType, host, dialFn)
+}
+
+func queryDoHRecordWithServerName(ctx context.Context, endpoint, serverName, qtype string, rrType int, host string, dialFn func(context.Context, string, string) (net.Conn, error)) ([]netip.Addr, error) {
 	tlsConfig, err := ca.GetTLSConfig(ca.Option{})
 	if err != nil {
 		return nil, err
 	}
-	tlsConfig.ServerName = "cloudflare-dns.com"
+	tlsConfig.ServerName = serverName
 	transport := &http.Transport{
 		DialContext:         dialFn,
 		TLSClientConfig:     tlsConfig,
@@ -658,6 +669,9 @@ func queryDoHRecordOverDialer(ctx context.Context, endpoint, qtype string, rrTyp
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
+	}
+	if serverName != "" {
+		req.Host = serverName
 	}
 	req.Header.Set("Accept", "application/dns-json")
 
@@ -695,20 +709,85 @@ func queryDoHRecordOverDialer(ctx context.Context, endpoint, qtype string, rrTyp
 	return usableProxyIPv4s(host, addrs), nil
 }
 
+func queryDoHEndpoints(
+	ctx context.Context,
+	endpoints []dohEndpointSpec,
+	qtype string,
+	rrType int,
+	host string,
+	dialFn func(context.Context, string, string) (net.Conn, error),
+) ([]netip.Addr, error) {
+	var lastErr error
+	for i, ep := range endpoints {
+		if ctx.Err() != nil {
+			break
+		}
+		attemptCtx := ctx
+		var cancel context.CancelFunc
+		if i == 0 && len(endpoints) > 1 {
+			attemptCtx, cancel = context.WithTimeout(ctx, proxyHostDoHPrimaryTimeout)
+		}
+		ips, err := queryDoHRecordWithServerName(attemptCtx, ep.endpoint, ep.serverName, qtype, rrType, host, dialFn)
+		if cancel != nil {
+			cancel()
+		}
+		if err == nil && len(ips) > 0 {
+			return ips, nil
+		}
+		if err != nil {
+			lastErr = err
+		}
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("%w: %s", resolver.ErrIPNotFound, host)
+}
+
 func defaultDoHQueryIPv4(ctx context.Context, host string) ([]netip.Addr, error) {
-	directCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+	directCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostDoHTotalTimeout)
 	defer cancel()
-	return queryDoHOverDialer(directCtx, host, func(dctx context.Context, network, address string) (net.Conn, error) {
-		return dialer.DialContext(dctx, network, address)
-	})
+	return queryDoHEndpoints(
+		directCtx,
+		[]dohEndpointSpec{
+			{endpoint: "https://1.1.1.1/dns-query", serverName: "cloudflare-dns.com"},
+			{endpoint: "https://8.8.8.8/resolve", serverName: "dns.google"},
+		},
+		"A",
+		1,
+		host,
+		func(dctx context.Context, network, address string) (net.Conn, error) {
+			return dialer.DialContext(dctx, network, address)
+		},
+	)
 }
 
 func defaultDoHQueryIPv6(ctx context.Context, host string) ([]netip.Addr, error) {
-	directCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostLookupTimeout)
+	directCtx, cancel := context.WithTimeout(withSkipDoHFallback(ctx), proxyHostDoHTotalTimeout)
 	defer cancel()
-	return queryDoHRecordOverDialer(directCtx, "https://[2606:4700:4700::1111]/dns-query", "AAAA", 28, host, func(dctx context.Context, network, address string) (net.Conn, error) {
-		return dialer.DialContext(dctx, network, address)
-	})
+	return queryDoHEndpoints(
+		directCtx,
+		[]dohEndpointSpec{
+			{endpoint: "https://[2606:4700:4700::1111]/dns-query", serverName: "cloudflare-dns.com"},
+			{endpoint: "https://[2001:4860:4860::8888]/resolve", serverName: "dns.google"},
+		},
+		"AAAA",
+		28,
+		host,
+		func(dctx context.Context, network, address string) (net.Conn, error) {
+			return dialer.DialContext(dctx, network, address)
+		},
+	)
+}
+
+func ensureResilientProxyHostResolver() {
+	proxyHostResolverMu.Lock()
+	installed := activeProxyHostResolver != nil && resolver.ProxyServerHostResolver == activeProxyHostResolver
+	proxyHostResolverMu.Unlock()
+	if installed {
+		return
+	}
+	installResilientProxyHostResolver()
 }
 
 func installResilientProxyHostResolver() {

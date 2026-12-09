@@ -56,11 +56,17 @@ func handleStartListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
 	setRunning(true)
+	if currentConfig != nil {
+		ensureResilientProxyHostResolver()
+	}
 	updateListeners(currentConfig)
 	resolver.ResetConnection()
 	// A probe already out left before the TUN routes and over the DNS
 	// connections just dropped, so its answer must not stand for this route.
 	bumpRouteEpoch()
+	if currentConfig != nil {
+		schedulePrewarmProxyServerHosts(1500 * time.Millisecond)
+	}
 	scheduleDeferredGeoDownloads()
 	scheduleStartupDeadNodeCheck(startupDeadNodeCheckDelay)
 }
@@ -72,7 +78,9 @@ func handleStopListener() {
 	defer configMu.Unlock()
 	setRunning(false)
 	cancelPrewarmProxyServerHosts()
-	disableResilientProxyHostResolver()
+	// Keep resilientProxyHostResolver installed while stopped: the Core still
+	// tests proxy delays and updates providers while stopped, and restarting
+	// listeners does not re-run applyConfig when inputs are unchanged.
 	stopTetherTunHook()
 	stopPacServer()
 	listener.PatchInboundListeners(nil, tunnel.Tunnel, true)

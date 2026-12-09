@@ -1,11 +1,15 @@
 package core
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/netip"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/metacubex/mihomo/adapter"
@@ -1008,5 +1012,167 @@ func TestResilientProxyHostResolverIPv6CacheAndFallback(t *testing.T) {
 	cached, err := r2.LookupIPv6(context.Background(), "v6node.example.net")
 	if err != nil || len(cached) != 1 || cached[0] != v6Addr {
 		t.Fatalf("LookupIPv6 disk cache fallback = (%v, %v), want %v", cached, err, v6Addr)
+	}
+}
+
+func TestStopAndStartListenerPreservesProxyHostResolver(t *testing.T) {
+	prevHome := constant.Path.HomeDir()
+	prevResolver := resolver.ProxyServerHostResolver
+	proxyHostResolverMu.Lock()
+	prevActive := activeProxyHostResolver
+	proxyHostResolverMu.Unlock()
+	withCurrentConfig(t, nil)
+	t.Cleanup(func() {
+		handleStopListener()
+		cancelPrewarmProxyServerHosts()
+		disableResilientProxyHostResolver()
+		constant.SetHomeDir(prevHome)
+		resolver.ProxyServerHostResolver = prevResolver
+		proxyHostResolverMu.Lock()
+		activeProxyHostResolver = prevActive
+		proxyHostResolverMu.Unlock()
+	})
+
+	constant.SetHomeDir(t.TempDir())
+	wantIP := netip.MustParseAddr("198.51.100.42")
+	upstream := &stubResolver{ips: []netip.Addr{wantIP}}
+	resolver.ProxyServerHostResolver = upstream
+	installResilientProxyHostResolver()
+
+	handleStartListener()
+	handleStopListener()
+
+	wrapped, ok := resolver.ProxyServerHostResolver.(*resilientProxyHostResolver)
+	if !ok || wrapped == nil {
+		t.Fatalf("ProxyServerHostResolver after handleStopListener = %T, want *resilientProxyHostResolver", resolver.ProxyServerHostResolver)
+	}
+	wrapped.mu.RLock()
+	baseAfterStop := wrapped.base
+	wrapped.mu.RUnlock()
+	if baseAfterStop != upstream {
+		t.Fatalf("resilient resolver base after handleStopListener = %v, want original upstream", baseAfterStop)
+	}
+
+	got, err := resolver.LookupIPv4WithResolver(context.Background(), "vpn.example.net", resolver.ProxyServerHostResolver)
+	if err != nil || len(got) != 1 || got[0] != wantIP {
+		t.Fatalf("LookupIPv4WithResolver while stopped = (%v, %v), want [%v]", got, err, wantIP)
+	}
+
+	handleStartListener()
+	ensureResilientProxyHostResolver()
+	if resolver.ProxyServerHostResolver != wrapped {
+		t.Fatalf("ProxyServerHostResolver after restart = %v, want preserved wrapper", resolver.ProxyServerHostResolver)
+	}
+
+	disableResilientProxyHostResolver()
+	if resolver.ProxyServerHostResolver != nil {
+		t.Fatalf("ProxyServerHostResolver after shutdown disable = %v, want nil", resolver.ProxyServerHostResolver)
+	}
+}
+
+func TestInstallResilientProxyHostResolverDropsStaleBaseWhenDnsDisabled(t *testing.T) {
+	prevHome := constant.Path.HomeDir()
+	prevResolver := resolver.ProxyServerHostResolver
+	proxyHostResolverMu.Lock()
+	prevActive := activeProxyHostResolver
+	proxyHostResolverMu.Unlock()
+	t.Cleanup(func() {
+		disableResilientProxyHostResolver()
+		constant.SetHomeDir(prevHome)
+		resolver.ProxyServerHostResolver = prevResolver
+		proxyHostResolverMu.Lock()
+		activeProxyHostResolver = prevActive
+		proxyHostResolverMu.Unlock()
+	})
+
+	constant.SetHomeDir(t.TempDir())
+	upstreamA := &stubResolver{ips: []netip.Addr{netip.MustParseAddr("198.51.100.11")}}
+	resolver.ProxyServerHostResolver = upstreamA
+	installResilientProxyHostResolver()
+
+	// Simulate hub.ApplyConfig with dns.enable: false clearing ProxyServerHostResolver.
+	resolver.ProxyServerHostResolver = nil
+	installResilientProxyHostResolver()
+
+	wrapped, ok := resolver.ProxyServerHostResolver.(*resilientProxyHostResolver)
+	if !ok || wrapped == nil {
+		t.Fatalf("ProxyServerHostResolver when dns.enable=false = %T, want *resilientProxyHostResolver", resolver.ProxyServerHostResolver)
+	}
+	wrapped.mu.RLock()
+	base := wrapped.base
+	wrapped.mu.RUnlock()
+	if base != nil {
+		t.Fatalf("stale upstream base retained after dns.enable=false: %v", base)
+	}
+}
+
+func TestQueryDoHEndpointsFallsBackToSecondaryProvider(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer func() { _ = ln.Close() }()
+
+	hostCh := make(chan string, 1)
+	go func() {
+		conn, acceptErr := ln.Accept()
+		if acceptErr != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		reader := bufio.NewReader(conn)
+		var hostHeader string
+		for {
+			line, readErr := reader.ReadString('\n')
+			if readErr != nil {
+				break
+			}
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" {
+				break
+			}
+			if k, v, ok := strings.Cut(trimmed, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "Host") {
+				hostHeader = strings.TrimSpace(v)
+			}
+		}
+		hostCh <- hostHeader
+		body := `{"Answer":[{"type":1,"data":"198.51.100.77"}]}`
+		resp := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/dns-json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
+		_, _ = conn.Write([]byte(resp))
+	}()
+
+	secondaryAddr := ln.Addr().String()
+	endpoints := []dohEndpointSpec{
+		{endpoint: "http://127.0.0.1:1/dns-query", serverName: "cloudflare-dns.com"},
+		{endpoint: "http://" + secondaryAddr + "/resolve", serverName: "dns.google"},
+	}
+	dialCalls := 0
+	ips, err := queryDoHEndpoints(
+		context.Background(),
+		endpoints,
+		"A",
+		1,
+		"node.example.net",
+		func(ctx context.Context, network, address string) (net.Conn, error) {
+			dialCalls++
+			if address == "127.0.0.1:1" {
+				return nil, errors.New("primary doh blocked")
+			}
+			var d net.Dialer
+			return d.DialContext(ctx, network, address)
+		},
+	)
+	if err != nil {
+		t.Fatalf("queryDoHEndpoints error = %v", err)
+	}
+	if dialCalls != 2 {
+		t.Fatalf("dialCalls = %d, want 2", dialCalls)
+	}
+	wantIP := netip.MustParseAddr("198.51.100.77")
+	if len(ips) != 1 || ips[0] != wantIP {
+		t.Fatalf("queryDoHEndpoints ips = %v, want [%v]", ips, wantIP)
+	}
+	if gotHost := <-hostCh; gotHost != "dns.google" {
+		t.Fatalf("secondary Host header = %q, want %q", gotHost, "dns.google")
 	}
 }

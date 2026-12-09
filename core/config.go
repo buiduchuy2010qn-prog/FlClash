@@ -171,12 +171,12 @@ func applyConfig(params *SetupParams) error {
 
 	currentConfig = cfg
 	hub.ApplyConfig(cfg)
-	dnsEnabled := cfg.DNS != nil && cfg.DNS.Enable
-	if dnsEnabled {
-		installResilientProxyHostResolver()
-	} else {
-		disableResilientProxyHostResolver()
-	}
+	// hub.ApplyConfig always resets resolver.ProxyServerHostResolver to either
+	// the new config's proxy resolver (when DNS is enabled) or nil (when DNS is
+	// disabled), so re-wrapping here never retains a stale upstream from an
+	// earlier config while still keeping public-IP filtering, disk cache, and
+	// DoH fallback active for proxy server hostnames.
+	installResilientProxyHostResolver()
 	adapter.UnifiedDelay.Store(cfg.General.UnifiedDelay)
 	dialer.SetTcpConcurrent(cfg.General.TCPConcurrent)
 	currentRuleTable.observe()
@@ -185,11 +185,7 @@ func applyConfig(params *SetupParams) error {
 	// After the listeners: a probe sent while the TUN is rebuilt carries the
 	// older epoch, and its failure goes with it.
 	bumpRouteEpoch()
-	if dnsEnabled {
-		schedulePrewarmProxyServerHosts(1500 * time.Millisecond)
-	} else {
-		cancelPrewarmProxyServerHosts()
-	}
+	schedulePrewarmProxyServerHosts(1500 * time.Millisecond)
 	reconcileGeoUpdater()
 	scheduleDeferredGeoDownloads()
 	scheduleLoadMemoryRelease()
