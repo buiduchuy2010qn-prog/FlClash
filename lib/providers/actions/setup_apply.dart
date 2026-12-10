@@ -414,19 +414,17 @@ class _SetupConfigApplier {
   }
 }
 
-extension SetupPresetSyncExt on SetupAction {
-  Future<void> applyPresetAndSyncTunnel() async {
-    await applyProfile(force: true, silence: true);
-    if (!system.isAndroid ||
-        !ref.read(isStartProvider) ||
-        ref.read(suspendProvider) ||
-        ref.read(safeModeProvider)) {
-      return;
-    }
-    final next = (await ref.read(vpnOptionsProvider.future)).effective;
-    final running = ref.read(runningVpnOptionsProvider)?.effective;
-    if (running != null && running != next) {
-      await restartVpn();
-    }
+Future<void> _applyPresetAndSyncTunnel(SetupAction action, Ref ref) async {
+  await action.applyProfile(force: true, silence: true);
+  if (!system.isAndroid ||
+      !ref.read(isStartProvider) ||
+      ref.read(suspendProvider) ||
+      ref.read(safeModeProvider)) {
+    return;
+  }
+  final next = (await ref.read(vpnOptionsProvider.future)).effective;
+  final running = ref.read(runningVpnOptionsProvider)?.effective;
+  if (running != null && running != next) {
+    await action.restartVpn();
   }
 }

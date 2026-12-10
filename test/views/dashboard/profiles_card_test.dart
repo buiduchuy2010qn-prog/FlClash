@@ -322,6 +322,8 @@ void main() {
           selectedMap: {},
           options: CoreOptions(testUrl: ''),
         ),
+        false,
+        '',
       ),
     ));
     addTearDown(() => globalState.appliedConfig = const AppliedUnknown());

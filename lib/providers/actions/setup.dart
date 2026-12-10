@@ -784,4 +784,7 @@ class SetupAction extends _$SetupAction
     ref.read(currentProfileIdProvider.notifier).value = fallback.id;
     return fallback;
   }
+
+  Future<void> applyPresetAndSyncTunnel() =>
+      _applyPresetAndSyncTunnel(this, ref);
 }
