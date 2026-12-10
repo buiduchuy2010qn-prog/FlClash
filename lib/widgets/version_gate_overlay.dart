@@ -134,7 +134,9 @@ class VersionGateOverlay extends ConsumerWidget {
     }
     return Stack(
       children: [
-        ExcludeSemantics(child: AbsorbPointer(child: child)),
+        ExcludeFocus(
+          child: ExcludeSemantics(child: AbsorbPointer(child: child)),
+        ),
         const ModalBarrier(dismissible: false),
         Positioned.fill(
           child: FocusScope(

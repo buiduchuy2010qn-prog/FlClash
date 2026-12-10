@@ -292,7 +292,8 @@ jobs:
           cp -R "$wrapper/." .
           chmod +x gradlew
           ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest \
-            --no-daemon -Ptarget-platform=android-arm64,android-arm
+            --no-daemon -Ptarget-platform=android-arm64 \
+            -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
 
       - name: Verify APK signing certificate
         shell: bash

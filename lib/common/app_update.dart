@@ -170,7 +170,9 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
     return (freedBytes: 0, keptNewer: false);
   }
   final normalizedCurrent = releaseVersionOfTag(currentVersion);
-  final current = ReleaseVersion.tryParse(normalizedCurrent);
+  final current =
+      ReleaseVersion.tryParse(normalizedCurrent) ??
+      ReleaseVersion.tryParse(currentVersion);
   await for (final entity in updateDir.list(followLinks: false)) {
     if (entity is! File) {
       await safeDeletePath(entity.path);
@@ -184,7 +186,7 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
         if (remote != null && current != null) {
           return remote > current;
         }
-        return compareVersions(v, normalizedCurrent) > 0;
+        return compareVersions(v, currentVersion) > 0;
       }(),
       null => false,
     };

@@ -199,6 +199,36 @@ void main() {
     },
   );
 
+  test(
+    'cleanObsoleteUpdateFilesIn handles +build versions accurately',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'update_build_clean',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final olderPre = File(
+        '${directory.path}/FlClash-0.9.68-pre.1-android-arm64.apk',
+      )..writeAsStringSync('old');
+      final olderRelease = File(
+        '${directory.path}/FlClash-0.9.68-android-arm64.apk',
+      )..writeAsStringSync('same');
+      final newerPre = File(
+        '${directory.path}/FlClash-0.9.69-pre.1-android-arm64.apk',
+      )..writeAsStringSync('new');
+
+      final result = await cleanObsoleteUpdateFilesIn(
+        directory.path,
+        '0.9.68+2026121001',
+      );
+
+      expect(olderPre.existsSync(), isFalse);
+      expect(olderRelease.existsSync(), isFalse);
+      expect(newerPre.existsSync(), isTrue);
+      expect(result.keptNewer, isTrue);
+      expect(result.freedBytes, 7);
+    },
+  );
+
   test('releaseHasAsset skips updates missing the current platform binary', () {
     final windowsAsset = selfUpdateAssetFor(Abi.windowsX64, replaceable: true)!;
     final androidAsset = selfUpdateAssetFor(

@@ -11,6 +11,19 @@ import 'package:path/path.dart' show join;
 
 final _feedLink = RegExp(r'<link\b[^>]*\bhref="([^"]+)"');
 
+typedef _FallbackProbe = ({
+  Map<String, dynamic>? release,
+  String? latestTag,
+  bool answered,
+  DioException? error,
+});
+
+typedef _FeedProbe = ({
+  Map<String, dynamic>? release,
+  bool answered,
+  DioException? error,
+});
+
 @visibleForTesting
 Iterable<String> releaseTagsOfFeed(String feed) sync* {
   for (final match in _feedLink.allMatches(feed)) {
@@ -125,7 +138,7 @@ class ReleaseDiscovery {
     return null;
   }
 
-  Future<(Map<String, dynamic>?, String?)> _latestPlatformReleaseFromFallback({
+  Future<_FallbackProbe> _latestPlatformReleaseFromFallback({
     SelfUpdateAsset? asset,
     ReleaseOs? os,
   }) async {
@@ -137,15 +150,25 @@ class ReleaseDiscovery {
           tag.isEmpty ||
           !namesReleaseFiles(tag) ||
           (ReleaseVersion.tryParse(tag)?.isPrerelease ?? true)) {
-        return (null, null);
+        return (release: null, latestTag: null, answered: true, error: null);
       }
       latestTag = tag;
       if (fallback['assets'] case final List<dynamic> assets) {
         if (_namesChecksums(assets, tag) &&
             releaseSupportsPlatform(fallback, asset: asset, os: os)) {
-          return (fallback, latestTag);
+          return (
+            release: fallback,
+            latestTag: latestTag,
+            answered: true,
+            error: null,
+          );
         }
-        return (null, latestTag);
+        return (
+          release: null,
+          latestTag: latestTag,
+          answered: true,
+          error: null,
+        );
       }
       try {
         final candidate = await _fetchChecksumsCandidate(
@@ -153,21 +176,39 @@ class ReleaseDiscovery {
           asset: asset,
           os: os,
         );
-        if (candidate != null) {
-          return (candidate, latestTag);
-        }
-      } on DioException {
-        return (null, latestTag);
+        return (
+          release: candidate,
+          latestTag: latestTag,
+          answered: true,
+          error: null,
+        );
+      } on DioException catch (error) {
+        final notFound = error.response?.statusCode == HttpStatus.notFound;
+        return (
+          release: null,
+          latestTag: latestTag,
+          answered: notFound,
+          error: notFound ? null : error,
+        );
       }
-    } on DioException {
-      return (null, latestTag);
+    } on DioException catch (error) {
+      return (
+        release: null,
+        latestTag: latestTag,
+        answered: false,
+        error: error,
+      );
     } on FormatException {
-      return (null, latestTag);
+      return (
+        release: null,
+        latestTag: latestTag,
+        answered: false,
+        error: null,
+      );
     }
-    return (null, latestTag);
   }
 
-  Future<Map<String, dynamic>?> _latestPlatformReleaseFromFeed({
+  Future<_FeedProbe> _latestPlatformReleaseFromFeed({
     String? skipTag,
     SelfUpdateAsset? asset,
     ReleaseOs? os,
@@ -177,10 +218,14 @@ class ReleaseDiscovery {
         'https://github.com/$repository/releases.atom',
         options: Options(responseType: ResponseType.plain),
       );
+      var answered = false;
+      var triedAny = false;
+      DioException? lastError;
       for (final feedTag in _stableCandidates(
         releaseTagsOfFeed(feed.data ?? ''),
       )) {
         if (feedTag == skipTag) continue;
+        triedAny = true;
         try {
           final candidate = await _fetchChecksumsCandidate(
             feedTag,
@@ -188,16 +233,26 @@ class ReleaseDiscovery {
             os: os,
           );
           if (candidate != null) {
-            return candidate;
+            return (release: candidate, answered: true, error: null);
           }
-        } on DioException {
-          continue;
+          answered = true;
+        } on DioException catch (error) {
+          if (error.response?.statusCode == HttpStatus.notFound) {
+            answered = true;
+          } else {
+            lastError = error;
+          }
         }
       }
-    } on DioException {
-      return null;
+      final resolved = !triedAny || answered || lastError == null;
+      return (
+        release: null,
+        answered: resolved,
+        error: resolved ? null : lastError,
+      );
+    } on DioException catch (error) {
+      return (release: null, answered: false, error: error);
     }
-    return null;
   }
 
   Future<Map<String, dynamic>?> latestPlatformRelease({
@@ -206,29 +261,38 @@ class ReleaseDiscovery {
   }) async {
     final targetAsset = asset ?? (os == null ? selfUpdateAsset : null);
     final targetOs = os ?? asset?.os ?? currentReleaseOs;
+    final DioException apiError;
     try {
       return await _latestPlatformReleaseFromApi(
         asset: targetAsset,
         os: targetOs,
       );
     } on DioException catch (error) {
+      apiError = error;
       commonPrint.log(
         'latest platform release API failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
     }
-    final (fallback, latestTag) = await _latestPlatformReleaseFromFallback(
+    final fallback = await _latestPlatformReleaseFromFallback(
       asset: targetAsset,
       os: targetOs,
     );
-    if (fallback != null) {
-      return fallback;
+    if (fallback.release != null) {
+      return fallback.release;
     }
-    return _latestPlatformReleaseFromFeed(
-      skipTag: latestTag,
+    final feed = await _latestPlatformReleaseFromFeed(
+      skipTag: fallback.latestTag,
       asset: targetAsset,
       os: targetOs,
     );
+    if (feed.release != null) {
+      return feed.release;
+    }
+    if (fallback.answered || feed.answered) {
+      return null;
+    }
+    throw feed.error ?? fallback.error ?? apiError;
   }
 
   Future<Map<String, dynamic>> newestOfAllReleases({

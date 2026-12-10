@@ -684,6 +684,15 @@ void main() {
   test('recreates the cached HTTP client when HttpOverrides changes', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    PackageInfo? savedInfo;
+    try {
+      savedInfo = globalState.packageInfo;
+    } catch (_) {}
+    addTearDown(() {
+      if (savedInfo != null) {
+        globalState.packageInfo = savedInfo;
+      }
+    });
     globalState.container = container;
     globalState.packageInfo = PackageInfo(
       appName: 'FlClash',
@@ -782,9 +791,16 @@ void main() {
       () async {
         final savedAsset = resolveSelfUpdateAsset;
         final savedOs = resolveCurrentReleaseOs;
+        PackageInfo? savedInfo;
+        try {
+          savedInfo = globalState.packageInfo;
+        } catch (_) {}
         addTearDown(() {
           resolveSelfUpdateAsset = savedAsset;
           resolveCurrentReleaseOs = savedOs;
+          if (savedInfo != null) {
+            globalState.packageInfo = savedInfo;
+          }
         });
 
         final req = Request()
@@ -840,9 +856,16 @@ void main() {
       () async {
         final savedAsset = resolveSelfUpdateAsset;
         final savedOs = resolveCurrentReleaseOs;
+        PackageInfo? savedInfo;
+        try {
+          savedInfo = globalState.packageInfo;
+        } catch (_) {}
         addTearDown(() {
           resolveSelfUpdateAsset = savedAsset;
           resolveCurrentReleaseOs = savedOs;
+          if (savedInfo != null) {
+            globalState.packageInfo = savedInfo;
+          }
         });
 
         const sumsAndroid =
@@ -1032,6 +1055,31 @@ void main() {
         expect(release['tag_name'], 'v1.3.0-pre.2');
       },
     );
+
+    test('throws DioException when every GitHub endpoint fails', () async {
+      final savedAsset = resolveSelfUpdateAsset;
+      final savedOs = resolveCurrentReleaseOs;
+      addTearDown(() {
+        resolveSelfUpdateAsset = savedAsset;
+        resolveCurrentReleaseOs = savedOs;
+      });
+      resolveSelfUpdateAsset = () => windowsSetup;
+      resolveCurrentReleaseOs = () => ReleaseOs.windows;
+
+      final req = Request()
+        ..dio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.host == 'api.github.com') {
+            return ResponseBody.fromString('{}', 403);
+          }
+          return ResponseBody.fromString('', 503);
+        });
+
+      await expectLater(
+        req.latestPlatformRelease(),
+        throwsA(isA<DioException>()),
+      );
+      await expectLater(req.checkForUpdate(), throwsA(isA<DioException>()));
+    });
   });
 
   group('subscription device identity and routing', () {

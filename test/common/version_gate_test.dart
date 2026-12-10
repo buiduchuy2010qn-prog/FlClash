@@ -216,6 +216,13 @@ void main() {
       expect(find.text('v0.9.69'), findsOneWidget);
       expect(find.text('Download'), findsOneWidget);
       expect(find.text('Check again'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('home-body'),
+          matching: find.byType(ExcludeFocus),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Check again'));
       await tester.pump();
