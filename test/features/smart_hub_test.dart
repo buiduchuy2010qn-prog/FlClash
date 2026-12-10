@@ -330,9 +330,14 @@ void main() {
 
     await tester.scrollUntilVisible(
       find.text(l10n.customSniApply),
-      250,
+      200,
       scrollable: scrollable,
     );
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.customSniApply)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     expect(find.text(l10n.customSniOversizedWarning), findsOneWidget);
 
     await tester.enterText(find.byType(EditableText).first, 'cdn.example.net');
@@ -346,9 +351,14 @@ void main() {
 
     await tester.scrollUntilVisible(
       find.text(l10n.traffic),
-      250,
+      200,
       scrollable: scrollable,
     );
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.traffic)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.traffic));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(UsageView), findsOneWidget);
