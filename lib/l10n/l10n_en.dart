@@ -5226,7 +5226,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get portalOpenTickets => 'Support Tickets';
 
-
   @override
   String get bankPrivacyTitle => 'Bank Privacy';
 

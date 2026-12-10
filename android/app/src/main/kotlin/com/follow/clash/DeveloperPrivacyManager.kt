@@ -263,6 +263,7 @@ object DeveloperPrivacyManager {
         }
         if (!host.hasWriteSecureSettings()) {
             host.putBooleanPref(KEY_STEALTH_ACTIVE, false)
+            host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return permissionRequiredResult(host)
         }
@@ -384,6 +385,7 @@ object DeveloperPrivacyManager {
     internal fun toggleBankPrivacy(host: BankPrivacyHost): Map<String, Any?> {
         if (!host.hasWriteSecureSettings()) {
             host.putBooleanPref(KEY_STEALTH_ACTIVE, false)
+            host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return permissionRequiredResult(host)
         }

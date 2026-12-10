@@ -89,6 +89,8 @@ void main() {
   ) async {
     var hasPermission = false;
     var statusCalls = 0;
+    var enableAttempts = 0;
+    var openDevSettingsCalls = 0;
     final copied = <String>[];
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -107,6 +109,7 @@ void main() {
               statusCalls++;
               return _statusMap(hasPermission: hasPermission, hidden: false);
             case 'enableBankPrivacy':
+              enableAttempts++;
               return <String, Object?>{
                 'ok': false,
                 'permissionRequired': true,
@@ -116,6 +119,9 @@ void main() {
                 'message': '',
                 'status': _statusMap(hasPermission: false, hidden: false),
               };
+            case 'openDeveloperOptions':
+              openDevSettingsCalls++;
+              return true;
             default:
               return null;
           }
@@ -134,6 +140,12 @@ void main() {
 
     expect(find.text(l10n.bankPrivacyPermissionMissing), findsWidgets);
     expect(find.text(_adbGrantCmd), findsOneWidget);
+
+    await tester.tap(find.text(l10n.bankPrivacyToggleTitle));
+    await tester.pumpAndSettle();
+    expect(enableAttempts, 1);
+    expect(find.text(l10n.bankPrivacyStatusExposed(2)), findsOneWidget);
+    expect(find.text(l10n.bankPrivacySetupSection), findsOneWidget);
 
     final copyAdbButton = find.widgetWithText(
       FilledButton,
@@ -168,6 +180,12 @@ void main() {
     expect(statusCalls, greaterThanOrEqualTo(2));
     expect(find.text(l10n.bankPrivacyPermissionGranted), findsOneWidget);
     expect(find.text(l10n.bankPrivacySetupSection), findsNothing);
+
+    final devSettingsRow = find.text(l10n.bankPrivacyOpenDevSettings);
+    await tester.ensureVisible(devSettingsRow);
+    await tester.tap(devSettingsRow);
+    await tester.pumpAndSettle();
+    expect(openDevSettingsCalls, 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));

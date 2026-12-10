@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -30,8 +29,6 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   var _loading = true;
   var _busy = false;
 
-  App? get _plugin => ref.read(mobileAppPluginProvider);
-
   @override
   void initState() {
     super.initState();
@@ -55,17 +52,9 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   }
 
   Future<void> _refresh() async {
-    final plugin = _plugin;
-    if (plugin == null) {
-      if (mounted) {
-        setState(() {
-          _status = const BankPrivacyStatus.unsupported();
-          _loading = false;
-        });
-      }
-      return;
-    }
-    final next = await plugin.getBankPrivacyStatus();
+    final next = await ref
+        .read(systemActionProvider.notifier)
+        .getBankPrivacyStatus();
     if (!mounted) return;
     setState(() {
       _status = next;
@@ -74,14 +63,14 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   }
 
   Future<void> _toggleBankPrivacy(bool enable) async {
-    final plugin = _plugin;
-    if (plugin == null || _busy) return;
+    if (_busy) return;
     unawaited(HapticFeedback.selectionClick());
     setState(() => _busy = true);
     try {
+      final actions = ref.read(systemActionProvider.notifier);
       final result = enable
-          ? await plugin.enableBankPrivacy(mode: _status.stealthMode)
-          : await plugin.disableBankPrivacy();
+          ? await actions.enableBankPrivacy(mode: _status.stealthMode)
+          : await actions.disableBankPrivacy();
       if (!mounted) return;
       if (result.status case final updated?) {
         setState(() => _status = updated);
@@ -283,10 +272,9 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
           title: Text(l.bankPrivacyOpenDevSettings),
           trailing: const GlyphIcon(AppGlyphs.openExternal),
           onTap: () {
-            final plugin = _plugin;
-            if (plugin != null) {
-              unawaited(plugin.openDeveloperOptions());
-            }
+            unawaited(
+              ref.read(systemActionProvider.notifier).openDeveloperOptions(),
+            );
           },
         ),
       ],

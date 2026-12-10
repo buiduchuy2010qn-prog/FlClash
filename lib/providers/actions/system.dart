@@ -41,6 +41,30 @@ class SystemAction extends _$SystemAction {
     return app?.openCertificateSettings(userCredentials: userCredentials);
   }
 
+  Future<BankPrivacyStatus> getBankPrivacyStatus() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return const BankPrivacyStatus.unsupported();
+    return plugin.getBankPrivacyStatus();
+  }
+
+  Future<BankPrivacyResult> enableBankPrivacy({String? mode}) async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return const BankPrivacyResult.unavailable();
+    return plugin.enableBankPrivacy(mode: mode);
+  }
+
+  Future<BankPrivacyResult> disableBankPrivacy() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return const BankPrivacyResult.unavailable();
+    return plugin.disableBankPrivacy();
+  }
+
+  Future<bool> openDeveloperOptions() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return false;
+    return plugin.openDeveloperOptions();
+  }
+
   Future<void> handleExit([bool needSave = true]) {
     ref.read(setupActionProvider.notifier).endTrafficFeedForExit();
     final coordinator = _exitCoordinator ??= SystemExitCoordinator(

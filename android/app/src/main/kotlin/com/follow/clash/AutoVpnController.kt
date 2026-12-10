@@ -423,7 +423,8 @@ object AutoVpnController {
             }
             AutoVpnAction.STOP -> {
                 GlobalState.launch {
-                    ServiceState.handleStopAction()
+                    runCatching { ServiceState.handleStopAction() }
+                        .onFailure { GlobalState.log("AutoVpn stop failed: $it") }
                 }
             }
             AutoVpnAction.NONE -> Unit

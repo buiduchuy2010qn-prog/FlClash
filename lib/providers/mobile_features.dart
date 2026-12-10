@@ -6,6 +6,8 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+export 'package:fl_clash/plugins/app.dart'
+    show BankPrivacyResult, BankPrivacyStatus;
 export 'network_presets.dart';
 
 final mobileAppPluginProvider = Provider<App?>((_) => app);

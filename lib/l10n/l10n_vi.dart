@@ -5222,7 +5222,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get portalOpenTickets => 'Yêu cầu hỗ trợ';
 
-
   @override
   String get bankPrivacyTitle => 'Bảo vệ Ngân hàng';
 

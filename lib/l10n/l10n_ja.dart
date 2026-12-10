@@ -4966,7 +4966,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get portalOpenTickets => 'サポートチケット';
 
-
   @override
   String get bankPrivacyTitle => 'バンキング保護';
 

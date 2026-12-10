@@ -385,10 +385,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(VpnWidgetController.pinWidget(GlobalState.application))
             }
 
-            "setAppLocale" -> {
+            "setAppLocale" -> reply(result) {
                 GlobalState.application.saveAppLocale(call.argument<String>("locale"))
                 VpnWidgetController.refreshNow(GlobalState.application)
-                result.success(true)
+                true
             }
 
             else -> result.notImplemented()
@@ -418,6 +418,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
         attachedEngineCount.incrementAndGet()
+        val appCtx = flutterPluginBinding.applicationContext
+        GlobalState.launch(Dispatchers.IO) {
+            VpnWidgetController.refreshNow(appCtx)
+        }
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         channel =
             MethodChannel(flutterPluginBinding.binaryMessenger, "${Components.PACKAGE_NAME}/app")
@@ -463,6 +467,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         attachedEngineCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
+        val appCtx = binding.applicationContext
+        GlobalState.launch(Dispatchers.IO) {
+            VpnWidgetController.refreshNow(appCtx)
+        }
         networkWatcher?.stop()
         networkWatcher = null
         packageChangeContext?.unregisterReceiver(packageChangeReceiver)

@@ -4910,7 +4910,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get portalOpenTickets => '我的工单';
 
-
   @override
   String get bankPrivacyTitle => '银行隐私保护';
 

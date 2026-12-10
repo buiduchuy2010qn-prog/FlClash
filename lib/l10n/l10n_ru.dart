@@ -5225,7 +5225,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get portalOpenTickets => 'Обращения в поддержку';
 
-
   @override
   String get bankPrivacyTitle => 'Банковская защита';
 

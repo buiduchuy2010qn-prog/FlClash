@@ -126,9 +126,19 @@ class DeveloperPrivacyManagerTest {
             result["adbGrantCommand"],
         )
         assertTrue("No Settings.Global writes should occur without permission", host.writeLog.isEmpty())
-        assertTrue("Must never sync foreground guard when permission is missing", host.syncGuardCalls.isEmpty())
+        assertEquals(
+            "Must stop active guard service when permission is missing",
+            listOf(false),
+            host.syncGuardCalls,
+        )
         assertEquals(1, host.cancelGuardCalls)
         assertFalse(DeveloperPrivacyManager.isBankPrivacyActive(host))
+
+        val toggled = DeveloperPrivacyManager.toggleBankPrivacy(host)
+        assertEquals(false, toggled["ok"])
+        assertEquals(true, toggled["permissionRequired"])
+        assertEquals(listOf(false, false), host.syncGuardCalls)
+        assertEquals(2, host.cancelGuardCalls)
     }
 
     @Test

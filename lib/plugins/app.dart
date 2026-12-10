@@ -597,21 +597,19 @@ class App extends AppIconSource {
     bool expiryAlertsEnabled = true,
   }) async {
     try {
-      final result = await methodChannel.invokeMethod<bool>(
-        'updateWidgetState',
-        {
-          'profileName': profileName,
-          'activeNode': activeNode,
-          'activeDelayMs': activeDelayMs,
-          'onlineDevices': onlineDevices,
-          'deviceLimit': deviceLimit,
-          'expireEpochSec': expireEpochSec,
-          'securityLevel': securityLevel,
-          'securityScore': securityScore,
-          'speedBoost': speedBoost,
-          'expiryAlertsEnabled': expiryAlertsEnabled,
-        },
-      );
+      final result = await methodChannel
+          .invokeMethod<bool>('updateWidgetState', {
+            'profileName': profileName,
+            'activeNode': activeNode,
+            'activeDelayMs': activeDelayMs,
+            'onlineDevices': onlineDevices,
+            'deviceLimit': deviceLimit,
+            'expireEpochSec': expireEpochSec,
+            'securityLevel': securityLevel,
+            'securityScore': securityScore,
+            'speedBoost': speedBoost,
+            'expiryAlertsEnabled': expiryAlertsEnabled,
+          });
       return result ?? false;
     } on MissingPluginException {
       return false;

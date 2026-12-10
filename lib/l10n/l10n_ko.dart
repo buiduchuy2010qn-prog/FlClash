@@ -5045,7 +5045,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get portalOpenTickets => '지원 티켓';
 
-
   @override
   String get bankPrivacyTitle => '뱅킹 개인정보 보호';
 

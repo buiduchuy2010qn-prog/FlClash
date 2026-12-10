@@ -46,6 +46,7 @@ object VpnWidgetController {
         }
         GlobalState.launch {
             LiveTelemetry.speedText.collectLatest {
+                if (!VpnWidgetProvider.hasWidgets(ctx)) return@collectLatest
                 val now = SystemClock.elapsedRealtime()
                 val remaining = SPEED_REFRESH_MIN_INTERVAL_MS - (now - lastSpeedRefreshElapsedMs)
                 if (remaining > 0L) {
