@@ -411,7 +411,11 @@ void main() {
     ]);
     await pumpEditor(tester, size: const Size(412, 700));
     final position = positionOf(tester);
-    position.jumpTo(position.maxScrollExtent - 330);
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    final rowBottom = tester.getBottomLeft(addRow('Network speed')).dy;
+    final target = position.pixels - (680 - rowBottom);
+    position.jumpTo(target.clamp(0.0, position.maxScrollExtent));
     await tester.pump();
     final before = position.pixels;
     final speed = find.byType(NetworkSpeedCard);

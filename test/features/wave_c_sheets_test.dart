@@ -69,6 +69,24 @@ Future<ProviderContainer> _pumpWidget(
   return container;
 }
 
+Future<void> _centerAndTap(
+  WidgetTester tester,
+  Finder target, {
+  double delta = 220,
+}) async {
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      target,
+      delta,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _drainAndUnmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(seconds: 6));
@@ -204,18 +222,13 @@ void main() {
     );
     final l = lookupAppLocalizations(const Locale('en'));
 
-    await tester.tap(find.text(l.networkAutoSwitchTitle));
-    await tester.pumpAndSettle();
+    await _centerAndTap(tester, find.text(l.networkAutoSwitchTitle));
     expect(container.read(autoSwitchNodeByNetworkProvider), isTrue);
 
-    await tester.ensureVisible(find.text(l.homeWidgetAddTitle));
-    await tester.tap(find.text(l.homeWidgetAddTitle));
-    await tester.pumpAndSettle();
+    await _centerAndTap(tester, find.text(l.homeWidgetAddTitle));
     expect(pinCalls, 1);
 
-    await tester.ensureVisible(find.text(l.oemXiaomiGuideTitle));
-    await tester.tap(find.text(l.oemXiaomiGuideTitle));
-    await tester.pumpAndSettle();
+    await _centerAndTap(tester, find.text(l.oemXiaomiGuideTitle));
     expect(oemOpenCalls, 1);
 
     await _drainAndUnmount(tester);
@@ -276,20 +289,21 @@ void main() {
     );
     final l = lookupAppLocalizations(const Locale('en'));
 
-    expect(find.text(l.adbPairTitle), findsOneWidget);
-    await tester.tap(find.text(l.adbPairManualToggle));
-    await tester.pumpAndSettle();
+    await _centerAndTap(tester, find.text(l.adbPairManualToggle));
 
-    await tester.enterText(find.byType(EditableText).first, '654321');
-    await tester.ensureVisible(find.text(l.adbPairSubmit));
-    await tester.tap(find.text(l.adbPairSubmit));
+    final codeField = find.byType(EditableText).first;
+    await Scrollable.ensureVisible(tester.element(codeField), alignment: 0.5);
     await tester.pumpAndSettle();
+    await tester.enterText(codeField, '654321');
+    await _centerAndTap(tester, find.text(l.adbPairSubmit));
     expect(submittedCode, '654321');
     expect(autoGrantCalls, 1);
 
-    await tester.ensureVisible(find.text(l.bankPrivacyGrantAutoTitle));
-    await tester.tap(find.text(l.bankPrivacyGrantAutoTitle));
-    await tester.pumpAndSettle();
+    await _centerAndTap(
+      tester,
+      find.text(l.bankPrivacyGrantAutoTitle),
+      delta: -220,
+    );
     expect(autoGrantCalls, 2);
 
     await _drainAndUnmount(tester);

@@ -227,16 +227,22 @@ void main() {
 
     test('SmartFailover sends expected 204 for generate_204', () async {
       final container = buildContainer();
+      container.listen(configProvider, (_, _) {});
+      container.listen(smartFailoverControllerProvider, (_, _) {});
+      final base = Profile.normal(label: 'Primary');
+      final profile = base.copyWith(selectedMap: const {'Proxy': 'Node-A'});
+      container.read(profilesProvider.notifier).put(profile);
+      container.read(currentProfileIdProvider.notifier).value = profile.id;
       await container.read(autoFailoverProvider.notifier).ensureHydrated();
       container.read(autoFailoverProvider.notifier).value = true;
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       container.read(groupsProvider.notifier).value = [
-        Group(
+        const Group(
           type: GroupType.Selector,
           name: 'Proxy',
           now: 'Node-A',
           testUrl: _generate204Url,
-          all: const [
+          all: [
             Proxy(name: 'Node-A', type: 'ss'),
             Proxy(name: 'Node-B', type: 'ss'),
           ],
@@ -257,6 +263,8 @@ void main() {
       when(
         () => mocks.api.selectProxy(any(), any()),
       ).thenAnswer((_) async => (changed: true, seq: 1));
+      when(() => mocks.api.resetNetwork()).thenAnswer((_) async {});
+      when(() => mocks.api.closeConnections()).thenAnswer((_) async {});
 
       final outcome = await container
           .read(smartFailoverControllerProvider.notifier)
