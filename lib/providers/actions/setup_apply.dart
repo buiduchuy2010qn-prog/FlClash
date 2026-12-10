@@ -126,6 +126,12 @@ class _SetupConfigApplier {
     } catch (_) {
       return false;
     }
+    final adBlockShield = await _ref
+        .read(adBlockShieldProvider.notifier)
+        .ensureHydrated();
+    final sniOverride = sanitizeSniOverrideHost(
+      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+    );
     return applied ==
         (
           setupState,
@@ -135,6 +141,8 @@ class _SetupConfigApplier {
           ),
           _ref.read(networkSettingProvider),
           _appliedParams,
+          adBlockShield,
+          sniOverride,
         );
   }
 
@@ -306,6 +314,12 @@ class _SetupConfigApplier {
       session,
     );
     final networkSetting = _ref.read(networkSettingProvider);
+    final adBlockShield = await _ref
+        .read(adBlockShieldProvider.notifier)
+        .ensureHydrated();
+    final sniOverride = sanitizeSniOverrideHost(
+      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+    );
     // Recaptured so _start's catch can roll back after safeRun swallows it.
     (Object, StackTrace)? handoffFailure;
     // Rethrown once the progress ends, so it reaches the caller and not safeRun's banner.
@@ -329,7 +343,14 @@ class _SetupConfigApplier {
           onceApplied = switch ((setupState, realProfile)) {
             (final state?, final built?) => AppliedRunning(built.md5, (
               counts: built.counts,
-              inputs: (state, realPatchConfig, networkSetting, _appliedParams),
+              inputs: (
+                state,
+                realPatchConfig,
+                networkSetting,
+                _appliedParams,
+                adBlockShield,
+                sniOverride,
+              ),
             )),
             _ => const AppliedFallback(),
           };
@@ -383,5 +404,22 @@ class _SetupConfigApplier {
       return SetupResult.failed;
     }
     return SetupResult.applied;
+  }
+}
+
+extension SetupPresetSyncExt on SetupAction {
+  Future<void> applyPresetAndSyncTunnel() async {
+    await applyProfile(force: true, silence: true);
+    if (!system.isAndroid ||
+        !ref.read(isStartProvider) ||
+        ref.read(suspendProvider) ||
+        ref.read(safeModeProvider)) {
+      return;
+    }
+    final next = (await ref.read(vpnOptionsProvider.future)).effective;
+    final running = ref.read(runningVpnOptionsProvider)?.effective;
+    if (running != null && running != next) {
+      await restartVpn();
+    }
   }
 }

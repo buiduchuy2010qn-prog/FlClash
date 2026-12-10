@@ -17,6 +17,8 @@ typedef AppliedInputs = (
   PatchClashConfig,
   NetworkProps,
   SetupParams,
+  bool,
+  String,
 );
 
 sealed class AppliedConfig {

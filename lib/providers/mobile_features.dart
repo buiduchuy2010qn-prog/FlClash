@@ -1,0 +1,350 @@
+import 'dart:async';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/providers/config.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+export 'network_presets.dart';
+
+abstract class PersistedBoolNotifier extends Notifier<bool> {
+  var _disposed = false;
+  var _overridden = false;
+  Completer<bool>? _hydratedCompleter;
+
+  @protected
+  bool get isDisposed => _disposed;
+
+  bool get defaultValue => false;
+
+  bool get syncAndroidAutoVpn => false;
+
+  Future<bool> readValue();
+
+  Future<void> writeValue(bool value);
+
+  void onHydrated(bool saved) {}
+
+  Future<bool> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
+
+  @override
+  bool build() {
+    _disposed = false;
+    _overridden = false;
+    final completer = Completer<bool>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(defaultValue);
+      }
+    });
+    unawaited(_hydrate(completer));
+    return defaultValue;
+  }
+
+  Future<void> _hydrate(Completer<bool> completer) async {
+    var result = defaultValue;
+    try {
+      final saved = await readValue();
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
+      state = saved;
+      result = saved;
+      onHydrated(saved);
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+  }
+
+  bool get value => state;
+
+  set value(bool next) {
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
+    _overridden = true;
+    final changed = state != next;
+    if (changed) {
+      state = next;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) {
+      return;
+    }
+    unawaited(writeValue(next));
+    if (syncAndroidAutoVpn) {
+      pushAutoVpnSettings();
+    }
+  }
+
+  void pushAutoVpnSettings() {
+    unawaited(
+      app?.syncAutoVpnSettings(
+        onCellular: ref.read(autoVpnOnCellularProvider),
+        offWifi: ref.read(autoVpnOffWifiProvider),
+        startOnBoot: ref.read(autoStartOnBootProvider),
+        trustedWifiOnly: ref.read(autoVpnTrustedWifiOnlyProvider),
+        onUntrustedWifi: ref.read(autoVpnOnUntrustedWifiProvider),
+        trustedSsids: ref.read(excludeSSIDsProvider),
+      ),
+    );
+  }
+}
+
+class AutoVpnOnCellularNotifier extends PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnOnCellular();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoVpnOnCellular(value);
+}
+
+final autoVpnOnCellularProvider =
+    NotifierProvider<AutoVpnOnCellularNotifier, bool>(
+      AutoVpnOnCellularNotifier.new,
+    );
+
+class AutoVpnOffWifiNotifier extends PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnOffWifi();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setAutoVpnOffWifi(value);
+}
+
+final autoVpnOffWifiProvider = NotifierProvider<AutoVpnOffWifiNotifier, bool>(
+  AutoVpnOffWifiNotifier.new,
+);
+
+class AutoStartOnBootNotifier extends PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoStartOnBoot();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setAutoStartOnBoot(value);
+}
+
+final autoStartOnBootProvider = NotifierProvider<AutoStartOnBootNotifier, bool>(
+  AutoStartOnBootNotifier.new,
+);
+
+class AutoVpnTrustedWifiOnlyNotifier extends PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnTrustedWifiOnly();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoVpnTrustedWifiOnly(value);
+}
+
+final autoVpnTrustedWifiOnlyProvider =
+    NotifierProvider<AutoVpnTrustedWifiOnlyNotifier, bool>(
+      AutoVpnTrustedWifiOnlyNotifier.new,
+    );
+
+class AutoVpnOnUntrustedWifiNotifier extends PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnOnUntrustedWifi();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoVpnOnUntrustedWifi(value);
+}
+
+final autoVpnOnUntrustedWifiProvider =
+    NotifierProvider<AutoVpnOnUntrustedWifiNotifier, bool>(
+      AutoVpnOnUntrustedWifiNotifier.new,
+    );
+
+class AdBlockShieldNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAdBlockShield();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setAdBlockShield(value);
+}
+
+final adBlockShieldProvider = NotifierProvider<AdBlockShieldNotifier, bool>(
+  AdBlockShieldNotifier.new,
+);
+
+class AutoFailoverNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoFailover();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setAutoFailover(value);
+
+  void toggle() => value = !state;
+
+  void setEnabled(bool next) => value = next;
+}
+
+final autoFailoverProvider = NotifierProvider<AutoFailoverNotifier, bool>(
+  AutoFailoverNotifier.new,
+);
+
+class PrivacyScreenShieldNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getPrivacyScreenShield();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setPrivacyScreenShield(value);
+
+  @override
+  void onHydrated(bool saved) {
+    unawaited(app?.setPrivacyScreenShield(saved));
+  }
+
+  @override
+  set value(bool next) {
+    super.value = next;
+    unawaited(app?.setPrivacyScreenShield(next));
+  }
+}
+
+final privacyScreenShieldProvider =
+    NotifierProvider<PrivacyScreenShieldNotifier, bool>(
+      PrivacyScreenShieldNotifier.new,
+    );
+
+class ExpiryAlertsEnabledNotifier extends PersistedBoolNotifier {
+  @override
+  bool get defaultValue => true;
+
+  @override
+  Future<bool> readValue() => preferences.getExpiryAlertsEnabled();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setExpiryAlertsEnabled(value);
+}
+
+final expiryAlertsEnabledProvider =
+    NotifierProvider<ExpiryAlertsEnabledNotifier, bool>(
+      ExpiryAlertsEnabledNotifier.new,
+    );
+
+class CustomSniOverrideNotifier extends Notifier<String> {
+  var _disposed = false;
+  var _overridden = false;
+  Completer<String>? _hydratedCompleter;
+
+  Future<String> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
+
+  @override
+  String build() {
+    _disposed = false;
+    _overridden = false;
+    final completer = Completer<String>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete('');
+      }
+    });
+    unawaited(_hydrate(completer));
+    return '';
+  }
+
+  Future<void> _hydrate(Completer<String> completer) async {
+    var result = '';
+    try {
+      final saved = sanitizeSniOverrideHost(
+        await preferences.getCustomSniOverride() ?? '',
+      );
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
+      state = saved;
+      result = saved;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+  }
+
+  String get value => state;
+
+  set value(String next) {
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
+    _overridden = true;
+    final clean = sanitizeSniOverrideHost(next);
+    final changed = state != clean;
+    if (changed) {
+      state = clean;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) {
+      return;
+    }
+    unawaited(preferences.setCustomSniOverride(clean.isEmpty ? null : clean));
+  }
+}
+
+final customSniOverrideProvider =
+    NotifierProvider<CustomSniOverrideNotifier, String>(
+      CustomSniOverrideNotifier.new,
+    );
+
+class SniOverrideOversizedWarningNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  bool get value => state;
+
+  set value(bool next) {
+    if (state != next) {
+      state = next;
+    }
+  }
+}
+
+final sniOverrideOversizedWarningProvider =
+    NotifierProvider<SniOverrideOversizedWarningNotifier, bool>(
+      SniOverrideOversizedWarningNotifier.new,
+    );

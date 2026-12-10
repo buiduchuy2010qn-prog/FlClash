@@ -7,6 +7,8 @@ typedef BuiltProfile = ({
   SetupBase? base,
 });
 
+typedef _ProfileBaseEntry = ({ProfileBase base, String path});
+
 class _SetupProfileBuilder {
   _SetupProfileBuilder(this._readRef, this._core);
 
@@ -32,30 +34,29 @@ class _SetupProfileBuilder {
         ),
       ),
     );
+    final adBlockShield = await _ref
+        .read(adBlockShieldProvider.notifier)
+        .ensureHydrated();
+    final sniHost = sanitizeSniOverrideHost(
+      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+    );
     final isCustom = setupState.profileType == ProfileType.custom;
-    final scriptContent = isCustom ? null : await setupState.script?.content;
-    final hasScript = scriptContent?.isNotEmpty == true;
-    final profileBase = profileId != null && !isCustom && !hasScript
-        ? await core.getProfileBase(profileId)
-        : null;
-    Map<String, dynamic> rawConfig = isCustom
-        ? {
-            'proxies': appProxiesPayload(
-              setupState.appProxies,
-              dialers: setupState.proxyDialers,
-              groups: setupState.proxyGroups,
-            ),
-          }
-        : profileBase?.base.config ??
-              (profileId == null ? {} : await core.readConfig(profileId));
+    final (:rawConfig, :profileBase) = await _prepareRawConfig(
+      core: core,
+      setupState: setupState,
+      isCustom: isCustom,
+      sniHost: sniHost,
+    );
+    final adBlockRules = adBlockShield ? buildAdBlockRules() : const <Rule>[];
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
-    final rules = isCustom ? setupState.rules : <Rule>[];
-    if (setupState.profileType == ProfileType.url) {
-      rawConfig = sanitizeSubscriptionConfig(rawConfig);
-    }
-    if (hasScript) {
-      rawConfig = await handleEvaluate(scriptContent!, rawConfig);
-    }
+    final rules = isCustom
+        ? (adBlockShield
+              ? [...adBlockRules, ...setupState.rules]
+              : setupState.rules)
+        : <Rule>[];
+    final addedRules = !isCustom && adBlockShield
+        ? [...setupState.addedRules, ...adBlockRules]
+        : setupState.addedRules;
     final directory = await appPath.profilesPath;
     final hasCustomExit =
         setupState.addedRules.any((rule) => rule.customExit) ||
@@ -78,7 +79,7 @@ class _SetupProfileBuilder {
         overrides: setupState.overrides,
         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
         appendSystemDns: networkSetting.appendSystemDns,
-        addedRules: setupState.addedRules,
+        addedRules: addedRules,
         defaultUA: defaultUA,
         authentication: networkSetting.authentication.credentials,
         exitTargets: setupState.exitTargets,
@@ -117,6 +118,65 @@ class _SetupProfileBuilder {
       ),
       base: SetupBase(path: path, overlay: res.overlay ?? const {}),
     );
+  }
+
+  Future<({Map<String, dynamic> rawConfig, _ProfileBaseEntry? profileBase})>
+  _prepareRawConfig({
+    required CoreController core,
+    required SetupState setupState,
+    required bool isCustom,
+    required String sniHost,
+  }) async {
+    final profileId = setupState.profileId;
+    final scriptContent = isCustom ? null : await setupState.script?.content;
+    final hasScript = scriptContent?.isNotEmpty == true;
+    final oversized =
+        sniHost.isNotEmpty &&
+        profileId != null &&
+        !isCustom &&
+        await exceedsDartSniOverrideLimit(
+          await appPath.getProfilePath(profileId.toString()),
+        );
+    _ref.read(sniOverrideOversizedWarningProvider.notifier).value = oversized;
+    if (oversized) {
+      _announceOversizedSniSkip();
+    }
+    final applySni = sniHost.isNotEmpty && !oversized;
+    final profileBase =
+        profileId != null && !isCustom && !hasScript && !applySni
+        ? await core.getProfileBase(profileId)
+        : null;
+    Map<String, dynamic> rawConfig = isCustom
+        ? {
+            'proxies': appProxiesPayload(
+              setupState.appProxies,
+              dialers: setupState.proxyDialers,
+              groups: setupState.proxyGroups,
+            ),
+          }
+        : profileBase?.base.config ??
+              (profileId == null ? {} : await core.readConfig(profileId));
+    if (setupState.profileType == ProfileType.url) {
+      rawConfig = sanitizeSubscriptionConfig(rawConfig);
+    }
+    if (hasScript) {
+      rawConfig = await handleEvaluate(scriptContent!, rawConfig);
+    }
+    if (applySni) {
+      rawConfig = applySniOverrideToRawConfig(rawConfig, sniHost).config;
+    } else if (rawConfig.containsKey('x-sni-override')) {
+      rawConfig = Map<String, dynamic>.from(rawConfig)
+        ..remove('x-sni-override');
+    }
+    return (rawConfig: rawConfig, profileBase: profileBase);
+  }
+
+  void _announceOversizedSniSkip() {
+    final isVi = currentAppLocalizations.localeName.startsWith('vi');
+    final message = isVi
+        ? 'Hồ sơ vượt quá 4 MB; bỏ qua ghi đè SNI để tránh tràn bộ nhớ.'
+        : 'Profile exceeds 4 MB; skipped SNI override to avoid OOM.';
+    dialogs.showBanner(message, level: BannerLevel.warning);
   }
 
   Future<Set<String>> _outboundNamesOf(

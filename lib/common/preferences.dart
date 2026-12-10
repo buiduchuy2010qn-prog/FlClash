@@ -53,6 +53,20 @@ class AppliedConfigMark {
 class Preferences {
   static const _versionGateCacheKey = 'version_gate_cache_v1';
   static const _deviceHwidKey = 'device_hwid_v1';
+  static const _autoFailoverKey = 'smart_auto_failover_v2';
+  static const _autoVpnOnCellularKey = 'auto_vpn_on_cellular';
+  static const _autoVpnOffWifiKey = 'auto_vpn_off_wifi';
+  static const _autoStartOnBootKey = 'auto_start_on_boot';
+  static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
+  static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
+  static const _adBlockShieldKey = 'ad_block_shield_v1';
+  static const _optimize4gPresetKey = 'optimize_4g_preset';
+  static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
+  static const _speedBoostPresetKey = 'speed_boost_preset_v1';
+  static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
+  static const _customSniOverrideKey = 'custom_sni_override_v1';
+  static const _privacyScreenShieldKey = 'privacy_screen_shield';
+  static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -246,6 +260,16 @@ class Preferences {
     await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
   }
 
+  Future<bool> _getBool(String key, bool fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getBool(key) ?? fallback;
+  }
+
+  Future<void> _setBool(String key, bool value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setBool(key, value);
+  }
+
   Future<String?> _getString(String key) async {
     final sharedPreferencesIns = await _store.value;
     return sharedPreferencesIns?.getString(key);
@@ -260,6 +284,81 @@ class Preferences {
       await sharedPreferencesIns.setString(key, value);
     }
   }
+
+  Future<bool> getAutoFailover() => _getBool(_autoFailoverKey, false);
+
+  Future<void> setAutoFailover(bool value) => _setBool(_autoFailoverKey, value);
+
+  Future<bool> getAutoVpnOnCellular() => _getBool(_autoVpnOnCellularKey, false);
+
+  Future<void> setAutoVpnOnCellular(bool value) =>
+      _setBool(_autoVpnOnCellularKey, value);
+
+  Future<bool> getAutoVpnOffWifi() => _getBool(_autoVpnOffWifiKey, false);
+
+  Future<void> setAutoVpnOffWifi(bool value) =>
+      _setBool(_autoVpnOffWifiKey, value);
+
+  Future<bool> getAutoStartOnBoot() => _getBool(_autoStartOnBootKey, false);
+
+  Future<void> setAutoStartOnBoot(bool value) =>
+      _setBool(_autoStartOnBootKey, value);
+
+  Future<bool> getAutoVpnTrustedWifiOnly() =>
+      _getBool(_autoVpnTrustedWifiOnlyKey, false);
+
+  Future<void> setAutoVpnTrustedWifiOnly(bool value) =>
+      _setBool(_autoVpnTrustedWifiOnlyKey, value);
+
+  Future<bool> getAutoVpnOnUntrustedWifi() =>
+      _getBool(_autoVpnOnUntrustedWifiKey, false);
+
+  Future<void> setAutoVpnOnUntrustedWifi(bool value) =>
+      _setBool(_autoVpnOnUntrustedWifiKey, value);
+
+  Future<bool> getAdBlockShield() => _getBool(_adBlockShieldKey, false);
+
+  Future<void> setAdBlockShield(bool value) =>
+      _setBool(_adBlockShieldKey, value);
+
+  Future<bool> getOptimize4gPreset() => _getBool(_optimize4gPresetKey, false);
+
+  Future<void> setOptimize4gPreset(bool value) =>
+      _setBool(_optimize4gPresetKey, value);
+
+  Future<String?> getOptimize4gSnapshot() => _getString(_optimize4gSnapshotKey);
+
+  Future<void> setOptimize4gSnapshot(String? value) =>
+      _setString(_optimize4gSnapshotKey, value);
+
+  Future<bool> getSpeedBoostPreset() => _getBool(_speedBoostPresetKey, false);
+
+  Future<void> setSpeedBoostPreset(bool value) =>
+      _setBool(_speedBoostPresetKey, value);
+
+  Future<String?> getSpeedBoostSnapshot() => _getString(_speedBoostSnapshotKey);
+
+  Future<void> setSpeedBoostSnapshot(String? value) =>
+      _setString(_speedBoostSnapshotKey, value);
+
+  Future<String?> getCustomSniOverride() => _getString(_customSniOverrideKey);
+
+  Future<void> setCustomSniOverride(String? value) {
+    final clean = sanitizeSniOverrideHost(value ?? '');
+    return _setString(_customSniOverrideKey, clean.isEmpty ? null : clean);
+  }
+
+  Future<bool> getPrivacyScreenShield() =>
+      _getBool(_privacyScreenShieldKey, false);
+
+  Future<void> setPrivacyScreenShield(bool value) =>
+      _setBool(_privacyScreenShieldKey, value);
+
+  Future<bool> getExpiryAlertsEnabled() =>
+      _getBool(_expiryAlertsEnabledKey, true);
+
+  Future<void> setExpiryAlertsEnabled(bool value) =>
+      _setBool(_expiryAlertsEnabledKey, value);
 
   Future<String?> getVersionGateCache() => _getString(_versionGateCacheKey);
 

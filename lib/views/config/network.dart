@@ -6,8 +6,10 @@ import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -559,6 +561,81 @@ class NetworkOptionsSection extends ConsumerWidget {
   }
 }
 
+class NetworkPresetsSection extends ConsumerWidget {
+  const NetworkPresetsSection({super.key});
+
+  Future<void> _toggleOptimize4g(WidgetRef ref, bool enable) async {
+    final notifier = ref.read(optimize4gPresetProvider.notifier);
+    final setupNotifier = ref.read(setupActionProvider.notifier);
+    if (enable) {
+      await notifier.enablePreset();
+    } else {
+      await notifier.disablePresetAndRestore();
+    }
+    unawaited(setupNotifier.applyPresetAndSyncTunnel());
+  }
+
+  Future<void> _toggleSpeedBoost(WidgetRef ref, bool enable) async {
+    final notifier = ref.read(speedBoostPresetProvider.notifier);
+    final setupNotifier = ref.read(setupActionProvider.notifier);
+    if (enable) {
+      await notifier.enablePreset();
+    } else {
+      await notifier.disablePresetAndRestore();
+    }
+    unawaited(setupNotifier.applyPresetAndSyncTunnel());
+  }
+
+  void _toggleAdBlock(WidgetRef ref, bool enable) {
+    final setupNotifier = ref.read(setupActionProvider.notifier);
+    ref.read(adBlockShieldProvider.notifier).value = enable;
+    unawaited(setupNotifier.applyProfile(force: true, silence: true));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isVi = context.appLocalizations.localeName.startsWith('vi');
+    final optimize4g = ref.watch(optimize4gPresetProvider);
+    final speedBoost = ref.watch(speedBoostPresetProvider);
+    final adBlock = ref.watch(adBlockShieldProvider);
+    return generateSection(
+      title: isVi ? 'Tối ưu mạng' : 'Network presets',
+      items: [
+        ListItem.toggle(
+          title: Text(isVi ? 'Tối ưu 4G / di động' : 'Optimize 4G / mobile'),
+          subtitle: Text(
+            isVi
+                ? 'MTU ổn định, DNS chống rò rỉ và bỏ qua dải mạng nội bộ'
+                : 'Stable MTU, reliable DNS, and private route bypass',
+          ),
+          value: optimize4g,
+          onChanged: (value) => unawaited(_toggleOptimize4g(ref, value)),
+        ),
+        ListItem.toggle(
+          title: Text(isVi ? 'Tăng tốc băng thông' : 'Speed boost'),
+          subtitle: Text(
+            isVi
+                ? 'BBR, HTTP/3 DNS và kết nối song song cho thông lượng cao'
+                : 'BBR congestion control, HTTP/3 DNS, and concurrent TCP',
+          ),
+          value: speedBoost,
+          onChanged: (value) => unawaited(_toggleSpeedBoost(ref, value)),
+        ),
+        ListItem.toggle(
+          title: Text(isVi ? 'Chặn quảng cáo cơ bản' : 'AdBlock shield'),
+          subtitle: Text(
+            isVi
+                ? 'Chặn tên miền quảng cáo mà không ảnh hưởng ngân hàng'
+                : 'Block common ad trackers without breaking banking apps',
+          ),
+          value: adBlock,
+          onChanged: (value) => _toggleAdBlock(ref, value),
+        ),
+      ],
+    );
+  }
+}
+
 class NetworkListView extends StatelessWidget {
   const NetworkListView({super.key});
 
@@ -572,6 +649,7 @@ class NetworkListView extends StatelessWidget {
       children: [
         if (system.isAndroid) const VpnSections(),
         if (system.isDesktop) const SystemProxySection(),
+        const NetworkPresetsSection(),
         const NetworkOptionsSection(),
         TunSection(
           isDesktop: system.isDesktop,
