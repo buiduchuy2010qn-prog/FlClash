@@ -11,6 +11,7 @@ import 'action.dart';
 import 'app.dart';
 import 'config.dart';
 import 'core.dart';
+import 'database.dart';
 import 'mobile_features.dart';
 import 'state.dart';
 
@@ -156,7 +157,7 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     ref.onDispose(() {
       _disposed = true;
     });
-    ref.listen(isStartProvider, (prev, next) {
+    ref.listen(runTimeProvider, (prev, next) {
       if (prev != next) {
         _routeEpoch++;
         _resetStallCounter();
@@ -182,11 +183,17 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
         _resetStallCounter();
       }
     });
-    ref.listen(selectedMapProvider, (prev, next) {
+    ref.listen(profilesProvider, (prev, next) {
       if (_applyingFailoverSwitch) {
         return;
       }
-      if (!const MapEquality<String, String>().equals(prev, next)) {
+      final id = ref.read(currentProfileIdProvider);
+      if (id == null) {
+        return;
+      }
+      final prevMap = prev?.getProfile(id)?.selectedMap;
+      final nextMap = next.getProfile(id)?.selectedMap;
+      if (!const MapEquality<String, String>().equals(prevMap, nextMap)) {
         _manualSelectionSeq++;
         _resetStallCounter();
       }

@@ -310,6 +310,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(autoFailoverProvider), isTrue);
 
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text(l10n.privacyScreenShield),
+      150,
+      scrollable: scrollable,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.privacyScreenShield)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.privacyScreenShield));
     await tester.pumpAndSettle();
     expect(container.read(privacyScreenShieldProvider), isTrue);
@@ -317,7 +328,6 @@ void main() {
     container.read(sniOverrideOversizedWarningProvider.notifier).value = true;
     await tester.pumpAndSettle();
 
-    final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text(l10n.customSniApply),
       250,
@@ -513,9 +523,14 @@ void main() {
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text(l10n.portalRememberLogin),
-      250,
+      200,
       scrollable: scrollable,
     );
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.portalRememberLogin)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.portalRememberLogin));
     await tester.pumpAndSettle();
     expect(await preferences.getPortalRememberLogin(), isFalse);

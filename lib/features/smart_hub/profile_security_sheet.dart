@@ -89,7 +89,11 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
   void initState() {
     super.initState();
     if (widget.autoScan) {
-      unawaited(_scan());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_scan());
+        }
+      });
     }
   }
 

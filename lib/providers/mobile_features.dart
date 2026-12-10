@@ -100,11 +100,21 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
   }
 
   Future<void> pushAutoVpnSettings() async {
-    final cellular = ref.read(autoVpnOnCellularProvider.notifier);
-    final offWifi = ref.read(autoVpnOffWifiProvider.notifier);
-    final boot = ref.read(autoStartOnBootProvider.notifier);
-    final trusted = ref.read(autoVpnTrustedWifiOnlyProvider.notifier);
-    final untrusted = ref.read(autoVpnOnUntrustedWifiProvider.notifier);
+    final cellular = this is AutoVpnOnCellularNotifier
+        ? this
+        : ref.read(autoVpnOnCellularProvider.notifier);
+    final offWifi = this is AutoVpnOffWifiNotifier
+        ? this
+        : ref.read(autoVpnOffWifiProvider.notifier);
+    final boot = this is AutoStartOnBootNotifier
+        ? this
+        : ref.read(autoStartOnBootProvider.notifier);
+    final trusted = this is AutoVpnTrustedWifiOnlyNotifier
+        ? this
+        : ref.read(autoVpnTrustedWifiOnlyProvider.notifier);
+    final untrusted = this is AutoVpnOnUntrustedWifiNotifier
+        ? this
+        : ref.read(autoVpnOnUntrustedWifiProvider.notifier);
     final onCellular = await cellular.ensureHydrated();
     final offWifiValue = await offWifi.ensureHydrated();
     final startOnBoot = await boot.ensureHydrated();

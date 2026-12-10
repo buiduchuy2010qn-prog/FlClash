@@ -33,7 +33,7 @@ void main() {
 
     test('rejects empty, IP literals, single-label, and malformed hosts', () {
       final longLabel = '${'a' * 64}.example.com';
-      final longHost = '${'a' * 60}.${'b' * 60}.${'c' * 60}.${'d' * 60}.com';
+      final longHost = '${'a' * 62}.${'b' * 62}.${'c' * 62}.${'d' * 62}.com';
       final invalid = [
         '',
         '   ',

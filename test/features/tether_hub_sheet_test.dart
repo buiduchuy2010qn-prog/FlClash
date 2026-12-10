@@ -208,7 +208,22 @@ void main() {
       of: find.byType(HotspotQrSheet),
       matching: find.widgetWithText(FilledButton, l10n.tetherCopyEndpoint),
     );
-    await tester.ensureVisible(qrCopyButton);
+    final qrScrollable = find
+        .descendant(
+          of: find.byType(HotspotQrSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      qrCopyButton,
+      200,
+      scrollable: qrScrollable,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(qrCopyButton),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     expect(tester.getSize(qrCopyButton).height, greaterThanOrEqualTo(44));
     await tester.tap(qrCopyButton);
     await tester.pumpAndSettle();
