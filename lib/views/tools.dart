@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
@@ -87,12 +85,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             subtitle: Text(l.bankPrivacySubtitle),
             widget: const BankPrivacySheet(),
           ),
-        ListItem(
+        ListItem.open(
           leading: const GlyphIcon(AppGlyphs.appsList),
           title: Text(l.appTrafficTitle),
           subtitle: Text(l.appTrafficSubtitle),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(showAppTrafficSheet(context)),
+          widget: const AppTrafficSheet(),
         ),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.dataUsage),
@@ -100,12 +97,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           subtitle: Text(l.dailyTrafficDesc),
           widget: const DailyTrafficSheet(),
         ),
-        ListItem(
+        ListItem.open(
           leading: const GlyphIcon(AppGlyphs.radar),
           title: Text(l.leakCheckTitle),
           subtitle: Text(l.leakCheckDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(showLeakCheckSheet(context)),
+          widget: const LeakCheckSheet(),
         ),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.account),

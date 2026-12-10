@@ -4,9 +4,10 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,13 +45,16 @@ Future<ProviderContainer> _pumpWidget(
   WidgetTester tester, {
   required Widget child,
   Size size = const Size(412, 900),
+  double textScale = 1,
   List<Override> overrides = const [],
 }) async {
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1
     ..padding = const FakeViewPadding(top: 24, bottom: 16);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
   final container = ProviderContainer(
     overrides: [
@@ -140,55 +144,126 @@ void main() {
 
     expect(find.text('App Network Usage'), findsOneWidget);
     expect(find.text('Google Chrome'), findsOneWidget);
+    expect(find.byType(GroupedSectionItem), findsNWidgets(2));
     expect(find.text('Live Speed'), findsOneWidget);
     expect(find.text('Total Data'), findsOneWidget);
 
     await tester.tap(find.text('Total Data'));
     await tester.pump();
+    await tester.tap(find.byTooltip('Reset session usage'));
+    await tester.pump();
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('DailyTrafficCard renders mobile and desktop compact', (
+  testWidgets('DailyTrafficCard fits desktop standard, compact, and 1.4x', (
     tester,
   ) async {
+    List<String> clipped() => [
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.byType(RichText),
+      ))
+        if (paragraph.getMaxIntrinsicHeight(paragraph.size.width) >
+            paragraph.size.height + 0.5)
+          paragraph.text.toPlainText(),
+    ];
+
+    for (final (density, baseHeight, scale) in const [
+      (DashboardDensity.standard, 176.0, 1.0),
+      (DashboardDensity.compact, 152.0, 1.0),
+      (DashboardDensity.standard, 176.0, 1.4),
+      (DashboardDensity.compact, 152.0, 1.4),
+    ]) {
+      await _pumpWidget(
+        tester,
+        size: const Size(480, 520),
+        textScale: scale,
+        child: Scaffold(
+          title: 'Dashboard',
+          body: Center(
+            child: DashboardDensityScope(
+              density: density,
+              scale: scale,
+              child: SizedBox(
+                width: 280,
+                height: baseHeight * scale,
+                child: const DailyTrafficCard(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(clipped(), isEmpty, reason: '$density x$scale');
+      expect(tester.takeException(), isNull);
+    }
+
     await _pumpWidget(
       tester,
       child: const Scaffold(
         title: 'Dashboard',
         body: Padding(
           padding: EdgeInsets.all(16),
-          child: Column(
-            children: [
-              DashboardDensityScope(
-                density: DashboardDensity.mobile,
-                scale: 1,
-                child: DailyTrafficCard(),
-              ),
-              SizedBox(height: 12),
-              DashboardDensityScope(
-                density: DashboardDensity.compact,
-                scale: 1,
-                child: SizedBox(
-                  width: 280,
-                  height: 152,
-                  child: DailyTrafficCard(),
-                ),
-              ),
-            ],
+          child: DashboardDensityScope(
+            density: DashboardDensity.mobile,
+            scale: 1,
+            child: DailyTrafficCard(),
           ),
         ),
       ),
     );
     await tester.pump();
 
-    expect(find.byType(DailyTrafficCard), findsNWidgets(2));
     expect(find.text('7 days'), findsOneWidget);
     await tester.tap(find.text('7 days'));
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CarrierBankCard fits desktop standard, compact, and 1.4x', (
+    tester,
+  ) async {
+    List<String> clipped() => [
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.byType(RichText),
+      ))
+        if (paragraph.getMaxIntrinsicHeight(paragraph.size.width) >
+            paragraph.size.height + 0.5)
+          paragraph.text.toPlainText(),
+    ];
+
+    for (final (density, baseHeight, scale) in const [
+      (DashboardDensity.standard, 176.0, 1.0),
+      (DashboardDensity.compact, 152.0, 1.0),
+      (DashboardDensity.standard, 176.0, 1.4),
+      (DashboardDensity.compact, 152.0, 1.4),
+    ]) {
+      await _pumpWidget(
+        tester,
+        size: const Size(480, 520),
+        textScale: scale,
+        child: Scaffold(
+          title: 'Dashboard',
+          body: Center(
+            child: DashboardDensityScope(
+              density: density,
+              scale: scale,
+              child: SizedBox(
+                width: 280,
+                height: baseHeight * scale,
+                child: const CarrierBankCard(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(clipped(), isEmpty, reason: '$density x$scale');
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('CarrierBankCard shows data plan and bank toggle', (

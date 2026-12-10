@@ -169,6 +169,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     ref.read(connectionBookProvider).clear();
     ref.read(requestsProvider.notifier).startOver();
     ref.read(dnsQueriesProvider.notifier).startOver();
+    ref.read(appTrafficLedgerProvider.notifier).resetConnectionIds();
     _feed('dns', api.watchDns(), (batch) {
       ref
           .read(dnsQueriesProvider.notifier)

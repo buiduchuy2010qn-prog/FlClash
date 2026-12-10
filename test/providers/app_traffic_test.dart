@@ -134,4 +134,66 @@ void main() {
     expect(chromeEntry.totalUpload, 50);
     expect(chromeEntry.totalDownload, 100);
   });
+
+  test('resetConnectionIds handles Core restart ID reuse safely', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(appTrafficLedgerProvider.notifier);
+    final beforeRestart = _conn(
+      id: 1,
+      process: 'chrome.exe',
+      upload: 500,
+      download: 2000,
+    );
+    notifier.ingestConnections([beforeRestart]);
+
+    notifier.resetConnectionIds();
+
+    final reusedByOtherApp = _conn(
+      id: 1,
+      process: 'firefox.exe',
+      upload: 100,
+      download: 300,
+    );
+    final nextChrome = _conn(
+      id: 2,
+      process: 'chrome.exe',
+      upload: 50,
+      download: 100,
+    );
+    notifier.ingestConnections([reusedByOtherApp, nextChrome]);
+
+    final entries = notifier.buildEntries(
+      allConnections: [reusedByOtherApp, nextChrome],
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    final chromeEntry = entries.firstWhere(
+      (e) => e.displayName == 'Google Chrome',
+    );
+    final firefoxEntry = entries.firstWhere(
+      (e) => e.displayName == 'Mozilla Firefox',
+    );
+    expect(chromeEntry.totalUpload, 550);
+    expect(chromeEntry.totalDownload, 2100);
+    expect(firefoxEntry.totalUpload, 100);
+    expect(firefoxEntry.totalDownload, 300);
+
+    final uningested = _conn(
+      id: 99,
+      process: 'zalo.exe',
+      upload: 999,
+      download: 999,
+    );
+    final readOnly = notifier.buildEntries(
+      allConnections: [reusedByOtherApp, nextChrome, uningested],
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    final zaloEntry = readOnly.firstWhere((e) => e.displayName == 'Zalo');
+    expect(zaloEntry.totalBytes, 0);
+  });
 }

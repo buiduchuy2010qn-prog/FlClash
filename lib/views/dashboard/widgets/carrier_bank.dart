@@ -123,7 +123,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
   Widget _buildDataPlanBlock(
     BuildContext context, {
     required Profile? profile,
-    required bool compact,
+    required bool dense,
   }) {
     final l = context.appLocalizations;
     final colorScheme = context.colorScheme;
@@ -149,7 +149,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
 
     return DashboardBlock(
       radius: 18,
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 6 : 10),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: dense ? 6 : 10),
       onTap: () => unawaited(_openDataPlanSheet(profile)),
       semanticLabel: l.dataPlanTitle,
       child: Row(
@@ -167,7 +167,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyle.subheadline.of(context, emphasized: true),
                 ),
-                if (!compact)
+                if (!dense)
                   Text(
                     subtitle,
                     maxLines: 1,
@@ -193,16 +193,16 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     );
   }
 
-  Widget _buildBankRow(BuildContext context, {required bool compact}) {
+  Widget _buildBankRow(BuildContext context, {required bool dense}) {
     final l = context.appLocalizations;
     final isHidden = _privacy.isHiddenForCurrentMode;
     final bankSub = isHidden
         ? l.bankPrivacyStatusSafe
         : l.bankPrivacyStatusExposed(_privacy.exposedCount);
-    final rowPadding = compact
+    final rowPadding = dense
         ? const EdgeInsets.fromLTRB(10, 6, 12, 6)
         : const EdgeInsets.fromLTRB(10, 10, 12, 10);
-    final iconSize = compact ? 32.0 : 36.0;
+    final iconSize = dense ? 32.0 : 36.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final title = l.dashboardCarrierBankToggleTitle;
@@ -218,7 +218,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
               ? AppGlyphs.verified
               : (isHidden ? AppGlyphs.wifi : AppGlyphs.lock),
           title: title,
-          subtitle: compact ? null : bankSub,
+          subtitle: dense ? null : bankSub,
           value: isHidden,
           iconSize: iconSize,
           padding: showIcon ? rowPadding : rowPadding.copyWith(left: 14),
@@ -238,13 +238,13 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     final l = context.appLocalizations;
     final profile = ref.watch(currentProfileProvider);
     final density = DashboardDensityScope.of(context);
-    final mobile = !density.isDesktop;
+    final dense = density.isDesktop;
 
     return DashboardCard(
       semanticLabel: l.dashboardCarrierBankTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: mobile ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisSize: dense ? MainAxisSize.max : MainAxisSize.min,
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.verified,
@@ -262,14 +262,10 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
               ),
             ],
           ),
-          SizedBox(height: density.isCompact ? 6 : 10),
-          _buildDataPlanBlock(
-            context,
-            profile: profile,
-            compact: density.isCompact,
-          ),
-          if (mobile) const SizedBox(height: 10) else const Spacer(),
-          _buildBankRow(context, compact: density.isCompact),
+          SizedBox(height: dense ? 6 : 10),
+          _buildDataPlanBlock(context, profile: profile, dense: dense),
+          if (dense) const Spacer() else const SizedBox(height: 10),
+          _buildBankRow(context, dense: dense),
         ],
       ),
     );

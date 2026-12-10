@@ -448,7 +448,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     final now = DateTime.now();
     var changed = false;
     for (final MapEntry(key: id, value: rt) in traffic.entries) {
-      final tracked = log[id] ?? log.lastOf(id);
+      final tracked = log.lastOf(id);
       if (_recordConnSample(
         id: id,
         metadata: tracked?.metadata,
@@ -462,6 +462,10 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     if (changed) {
       state++;
     }
+  }
+
+  void resetConnectionIds() {
+    _connSeen.clear();
   }
 
   void reset(Iterable<TrackerInfo> currentConnections) {
@@ -531,7 +535,6 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     required String systemFallback,
     required bool sortBySpeed,
   }) {
-    _syncConnections(allConnections);
     final activeStats = _collectActiveStats(allConnections);
     final keys = <String>{..._totals.keys, ...activeStats.keys};
     final entries = <AppTrafficEntry>[];

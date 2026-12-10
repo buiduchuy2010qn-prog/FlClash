@@ -76,7 +76,7 @@ class _AppTrafficSheetState extends ConsumerState<AppTrafficSheet>
     final restoreMode = _previousProcessMode;
     final updateFn = _updateClashConfig;
     if (restoreMode != null && updateFn != null) {
-      Future<void>.microtask(() {
+      scheduleMicrotask(() {
         try {
           updateFn((state) => state.copyWith(findProcessMode: restoreMode));
         } catch (_) {}
@@ -314,7 +314,7 @@ class _AppTrafficRow extends StatelessWidget {
         ? (entry.totalBytes / maxBytes).clamp(0.02, 1.0)
         : 0.02;
 
-    return Padding(
+    return GroupedSectionItem(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

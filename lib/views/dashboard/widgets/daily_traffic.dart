@@ -173,9 +173,13 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
             glyph: AppGlyphs.dataUsage,
             title: l.dailyTraffic,
             trailing: [
-              GestureDetector(
-                onTap: _cycleWindow,
-                child: DashboardChip(label: _windowLabel(context, _window)),
+              Semantics(
+                button: true,
+                label: _windowLabel(context, _window),
+                child: GestureDetector(
+                  onTap: _cycleWindow,
+                  child: DashboardChip(label: _windowLabel(context, _window)),
+                ),
               ),
               DashboardIconButton(
                 glyph: AppGlyphs.delete,
@@ -319,13 +323,16 @@ class _TrafficDirectionStat extends StatelessWidget {
       spacing: 4,
       children: [
         GlyphIcon(glyph, size: 14, color: color),
-        Text(
-          label,
-          maxLines: 1,
-          style: AppTextStyle.footnote
-              .of(context)
-              .toTabular
-              .copyWith(color: color),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.footnote
+                .of(context)
+                .toTabular
+                .copyWith(color: color),
+          ),
         ),
       ],
     );
