@@ -8512,6 +8512,594 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Profile YAML is malformed or exceeds the 4 MB offline scan limit; review manually before trusting.'**
   String get securityFindingUnscannedDesc;
+
+  /// No description provided for @smartHubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Hub'**
+  String get smartHubTitle;
+
+  /// No description provided for @smartHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets, diagnostics, speedtest, data plan & portal sync'**
+  String get smartHubSubtitle;
+
+  /// No description provided for @smartPresetsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Presets & Protection'**
+  String get smartPresetsSection;
+
+  /// No description provided for @smartDiagnosticsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics & Tools'**
+  String get smartDiagnosticsSection;
+
+  /// No description provided for @smartAccountSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription & Account'**
+  String get smartAccountSection;
+
+  /// No description provided for @optimize4gPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'4G/5G Mobile Optimize'**
+  String get optimize4gPreset;
+
+  /// No description provided for @optimize4gPresetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tune mobile TUN MTU 1400, DNS routing, and IPv4 stability'**
+  String get optimize4gPresetDesc;
+
+  /// No description provided for @optimize4gAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'4G/5G Mobile Optimize applied'**
+  String get optimize4gAppliedTip;
+
+  /// No description provided for @speedBoostPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'SpeedBoost'**
+  String get speedBoostPreset;
+
+  /// No description provided for @speedBoostPresetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable TCP concurrency, unified delay, and BBR congestion control'**
+  String get speedBoostPresetDesc;
+
+  /// No description provided for @speedBoostAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'SpeedBoost applied'**
+  String get speedBoostAppliedTip;
+
+  /// No description provided for @adBlockShieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield'**
+  String get adBlockShieldTitle;
+
+  /// No description provided for @adBlockShieldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Block known ad and telemetry domains with safe routing rules'**
+  String get adBlockShieldDesc;
+
+  /// No description provided for @adBlockShieldAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield enabled'**
+  String get adBlockShieldAppliedTip;
+
+  /// No description provided for @adBlockShieldDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield disabled'**
+  String get adBlockShieldDisabledTip;
+
+  /// No description provided for @smartFailoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Failover'**
+  String get smartFailoverTitle;
+
+  /// No description provided for @smartFailoverDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Passively detect stalled traffic and switch to the fastest backup node'**
+  String get smartFailoverDesc;
+
+  /// No description provided for @smartFailoverLastSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Last switch: {from} -> {to}'**
+  String smartFailoverLastSwitch(Object from, Object to);
+
+  /// No description provided for @privacyScreenShield.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Screen Shield'**
+  String get privacyScreenShield;
+
+  /// No description provided for @privacyScreenShieldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide app content from screenshots and task switchers'**
+  String get privacyScreenShieldDesc;
+
+  /// No description provided for @customSniSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom SNI Override'**
+  String get customSniSection;
+
+  /// No description provided for @customSniHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI Hostname'**
+  String get customSniHostLabel;
+
+  /// No description provided for @customSniApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply SNI Override'**
+  String get customSniApply;
+
+  /// No description provided for @customSniClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear SNI Override'**
+  String get customSniClear;
+
+  /// No description provided for @customSniAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom SNI set to {host}'**
+  String customSniAppliedTip(Object host);
+
+  /// No description provided for @customSniClearedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom SNI override cleared'**
+  String get customSniClearedTip;
+
+  /// No description provided for @customSniInvalidTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid domain hostname (IP addresses are not allowed)'**
+  String get customSniInvalidTip;
+
+  /// No description provided for @customSniOversizedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile exceeds 4 MB; Dart SNI override was skipped for safety.'**
+  String get customSniOversizedWarning;
+
+  /// No description provided for @speedtestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active-Node Speedtest'**
+  String get speedtestTitle;
+
+  /// No description provided for @speedtestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure real download speed and TTFB through your current proxy'**
+  String get speedtestSubtitle;
+
+  /// No description provided for @speedtestRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Speedtest'**
+  String get speedtestRun;
+
+  /// No description provided for @speedtestRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing active connection...'**
+  String get speedtestRunning;
+
+  /// No description provided for @speedtestVpnRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN before running speedtest'**
+  String get speedtestVpnRequired;
+
+  /// No description provided for @speedtestThroughputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Download speed'**
+  String get speedtestThroughputLabel;
+
+  /// No description provided for @speedtestTtfbLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'First byte (TTFB)'**
+  String get speedtestTtfbLabel;
+
+  /// No description provided for @speedtestTransferredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferred'**
+  String get speedtestTransferredLabel;
+
+  /// No description provided for @speedtestEndpointLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test endpoint'**
+  String get speedtestEndpointLabel;
+
+  /// No description provided for @speedtestFailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speedtest failed'**
+  String get speedtestFailedLabel;
+
+  /// No description provided for @speedtestActiveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests throughput through the active connection without changing your selected node. Multi-node background benchmarking is planned for a future release.'**
+  String get speedtestActiveNote;
+
+  /// No description provided for @leakCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS & IP Leak Check'**
+  String get leakCheckTitle;
+
+  /// No description provided for @leakCheckDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare tunnel vs direct IP visibility, DNS encryption, and IPv6 isolation'**
+  String get leakCheckDesc;
+
+  /// No description provided for @leakCheckProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected (Tunnel active)'**
+  String get leakCheckProtected;
+
+  /// No description provided for @leakCheckExposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not isolated / Direct exit'**
+  String get leakCheckExposed;
+
+  /// No description provided for @leakCheckTunnelIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunnel Exit IP'**
+  String get leakCheckTunnelIp;
+
+  /// No description provided for @leakCheckDirectIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct ISP IP'**
+  String get leakCheckDirectIp;
+
+  /// No description provided for @leakCheckDnsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted DNS / Fake-IP'**
+  String get leakCheckDnsStatus;
+
+  /// No description provided for @leakCheckDnsSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Active (Protected)'**
+  String get leakCheckDnsSafe;
+
+  /// No description provided for @leakCheckDnsWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted or Disabled'**
+  String get leakCheckDnsWarn;
+
+  /// No description provided for @leakCheckIpv6Safe.
+  ///
+  /// In en, this message translates to:
+  /// **'No IPv6 leak detected'**
+  String get leakCheckIpv6Safe;
+
+  /// No description provided for @leakCheckIpv6Warn.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv6 matches direct exit'**
+  String get leakCheckIpv6Warn;
+
+  /// No description provided for @leakCheckWebRtcNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Use browser WebRTC IP privacy settings alongside encrypted DNS to prevent local interface exposure.'**
+  String get leakCheckWebRtcNote;
+
+  /// No description provided for @dataPlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Plan & Quota'**
+  String get dataPlanTitle;
+
+  /// No description provided for @dataPlanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track subscription data quota, expiry countdown, and usage alerts'**
+  String get dataPlanSubtitle;
+
+  /// No description provided for @dataPlanNoSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription quota reported for the active profile'**
+  String get dataPlanNoSubscription;
+
+  /// No description provided for @dataPlanRemainingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining quota'**
+  String get dataPlanRemainingLabel;
+
+  /// No description provided for @dataPlanCountdownLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time remaining'**
+  String get dataPlanCountdownLabel;
+
+  /// No description provided for @dataPlanDailyBudgetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily budget'**
+  String get dataPlanDailyBudgetLabel;
+
+  /// No description provided for @dataPlanDailyBudgetValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} / day'**
+  String dataPlanDailyBudgetValue(Object amount);
+
+  /// No description provided for @dataPlanDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left'**
+  String dataPlanDaysLeft(Object days);
+
+  /// No description provided for @dataPlanHoursLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hours left'**
+  String dataPlanHoursLeft(Object hours);
+
+  /// No description provided for @dataPlanExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get dataPlanExpired;
+
+  /// No description provided for @expiryAlertsToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry & Quota Alerts'**
+  String get expiryAlertsToggle;
+
+  /// No description provided for @expiryAlertsToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify before subscription expires or data quota runs low'**
+  String get expiryAlertsToggleDesc;
+
+  /// No description provided for @dataPlanOpenUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'View Detailed Usage'**
+  String get dataPlanOpenUsage;
+
+  /// No description provided for @dataPlanOpenUsageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect per-app, per-domain, and per-node traffic statistics'**
+  String get dataPlanOpenUsageDesc;
+
+  /// No description provided for @portalAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Account Sync'**
+  String get portalAccountTitle;
+
+  /// No description provided for @portalAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync plan quota, device count, and active sessions'**
+  String get portalAccountSubtitle;
+
+  /// No description provided for @portalAccountSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Portal Account'**
+  String get portalAccountSync;
+
+  /// No description provided for @portalConnectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Link panel credentials to refresh subscription metadata'**
+  String get portalConnectSubtitle;
+
+  /// No description provided for @portalConnectedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected as {email}'**
+  String portalConnectedAs(Object email);
+
+  /// No description provided for @portalOriginLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal URL'**
+  String get portalOriginLabel;
+
+  /// No description provided for @portalEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get portalEmailLabel;
+
+  /// No description provided for @portalPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get portalPasswordLabel;
+
+  /// No description provided for @portalRememberLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember URL & Email'**
+  String get portalRememberLogin;
+
+  /// No description provided for @portalRememberLoginDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Save portal URL and email only (passwords are never stored)'**
+  String get portalRememberLoginDesc;
+
+  /// No description provided for @portalSecurityFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords are used only for sign-in and are never saved on disk. Only the scoped session token is stored locally.'**
+  String get portalSecurityFooter;
+
+  /// No description provided for @portalSignInSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In & Sync'**
+  String get portalSignInSync;
+
+  /// No description provided for @portalSigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in...'**
+  String get portalSigningIn;
+
+  /// No description provided for @portalRefreshSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Plan & Sessions'**
+  String get portalRefreshSync;
+
+  /// No description provided for @portalDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect Portal Account'**
+  String get portalDisconnect;
+
+  /// No description provided for @portalConnectedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal account connected and synced'**
+  String get portalConnectedTip;
+
+  /// No description provided for @portalDisconnectedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal account disconnected and saved fields cleared'**
+  String get portalDisconnectedTip;
+
+  /// No description provided for @portalSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal session expired; please sign in again'**
+  String get portalSessionExpired;
+
+  /// No description provided for @portalInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http:// or https:// portal URL'**
+  String get portalInvalidUrl;
+
+  /// No description provided for @portalInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address'**
+  String get portalInvalidEmail;
+
+  /// No description provided for @portalNoUrlReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in, but no subscription URL was returned'**
+  String get portalNoUrlReturned;
+
+  /// No description provided for @portalPlanName.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get portalPlanName;
+
+  /// No description provided for @portalDevicesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get portalDevicesLabel;
+
+  /// No description provided for @portalResetDayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota reset day'**
+  String get portalResetDayLabel;
+
+  /// No description provided for @portalResetDayValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} of month'**
+  String portalResetDayValue(Object day);
+
+  /// No description provided for @portalCopySubLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Subscription URL'**
+  String get portalCopySubLink;
+
+  /// No description provided for @portalActiveSessionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Sessions ({count})'**
+  String portalActiveSessionsTitle(Object count);
+
+  /// No description provided for @portalNoActiveSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No active session telemetry reported by this portal'**
+  String get portalNoActiveSessions;
+
+  /// No description provided for @portalQuickActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal Shortcuts'**
+  String get portalQuickActions;
+
+  /// No description provided for @portalOpenPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans & Renewal'**
+  String get portalOpenPlans;
+
+  /// No description provided for @portalOpenOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get portalOpenOrders;
+
+  /// No description provided for @portalOpenInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Referrals'**
+  String get portalOpenInvite;
+
+  /// No description provided for @portalOpenTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Tickets'**
+  String get portalOpenTickets;
 }
 
 class _AppLocalizationsDelegate

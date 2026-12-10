@@ -4891,4 +4891,338 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       'Profile YAML is malformed or exceeds the 4 MB offline scan limit; review manually before trusting.';
+
+  @override
+  String get smartHubTitle => 'Smart Hub';
+
+  @override
+  String get smartHubSubtitle =>
+      'Presets, diagnostics, speedtest, data plan & portal sync';
+
+  @override
+  String get smartPresetsSection => 'Quick Presets & Protection';
+
+  @override
+  String get smartDiagnosticsSection => 'Diagnostics & Tools';
+
+  @override
+  String get smartAccountSection => 'Subscription & Account';
+
+  @override
+  String get optimize4gPreset => '4G/5G Mobile Optimize';
+
+  @override
+  String get optimize4gPresetDesc =>
+      'Tune mobile TUN MTU 1400, DNS routing, and IPv4 stability';
+
+  @override
+  String get optimize4gAppliedTip => '4G/5G Mobile Optimize applied';
+
+  @override
+  String get speedBoostPreset => 'SpeedBoost';
+
+  @override
+  String get speedBoostPresetDesc =>
+      'Enable TCP concurrency, unified delay, and BBR congestion control';
+
+  @override
+  String get speedBoostAppliedTip => 'SpeedBoost applied';
+
+  @override
+  String get adBlockShieldTitle => 'Ad & Tracker Shield';
+
+  @override
+  String get adBlockShieldDesc =>
+      'Block known ad and telemetry domains with safe routing rules';
+
+  @override
+  String get adBlockShieldAppliedTip => 'Ad & Tracker Shield enabled';
+
+  @override
+  String get adBlockShieldDisabledTip => 'Ad & Tracker Shield disabled';
+
+  @override
+  String get smartFailoverTitle => 'Smart Failover';
+
+  @override
+  String get smartFailoverDesc =>
+      'Passively detect stalled traffic and switch to the fastest backup node';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return 'Last switch: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => 'Privacy Screen Shield';
+
+  @override
+  String get privacyScreenShieldDesc =>
+      'Hide app content from screenshots and task switchers';
+
+  @override
+  String get customSniSection => 'Custom SNI Override';
+
+  @override
+  String get customSniHostLabel => 'SNI Hostname';
+
+  @override
+  String get customSniApply => 'Apply SNI Override';
+
+  @override
+  String get customSniClear => 'Clear SNI Override';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return 'Custom SNI set to $host';
+  }
+
+  @override
+  String get customSniClearedTip => 'Custom SNI override cleared';
+
+  @override
+  String get customSniInvalidTip =>
+      'Enter a valid domain hostname (IP addresses are not allowed)';
+
+  @override
+  String get customSniOversizedWarning =>
+      'Profile exceeds 4 MB; Dart SNI override was skipped for safety.';
+
+  @override
+  String get speedtestTitle => 'Active-Node Speedtest';
+
+  @override
+  String get speedtestSubtitle =>
+      'Measure real download speed and TTFB through your current proxy';
+
+  @override
+  String get speedtestRun => 'Run Speedtest';
+
+  @override
+  String get speedtestRunning => 'Testing active connection...';
+
+  @override
+  String get speedtestVpnRequired => 'Start VPN before running speedtest';
+
+  @override
+  String get speedtestThroughputLabel => 'Download speed';
+
+  @override
+  String get speedtestTtfbLabel => 'First byte (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => 'Transferred';
+
+  @override
+  String get speedtestEndpointLabel => 'Test endpoint';
+
+  @override
+  String get speedtestFailedLabel => 'Speedtest failed';
+
+  @override
+  String get speedtestActiveNote =>
+      'Tests throughput through the active connection without changing your selected node. Multi-node background benchmarking is planned for a future release.';
+
+  @override
+  String get leakCheckTitle => 'DNS & IP Leak Check';
+
+  @override
+  String get leakCheckDesc =>
+      'Compare tunnel vs direct IP visibility, DNS encryption, and IPv6 isolation';
+
+  @override
+  String get leakCheckProtected => 'Protected (Tunnel active)';
+
+  @override
+  String get leakCheckExposed => 'Not isolated / Direct exit';
+
+  @override
+  String get leakCheckTunnelIp => 'Tunnel Exit IP';
+
+  @override
+  String get leakCheckDirectIp => 'Direct ISP IP';
+
+  @override
+  String get leakCheckDnsStatus => 'Encrypted DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => 'Active (Protected)';
+
+  @override
+  String get leakCheckDnsWarn => 'Unencrypted or Disabled';
+
+  @override
+  String get leakCheckIpv6Safe => 'No IPv6 leak detected';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 matches direct exit';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'Use browser WebRTC IP privacy settings alongside encrypted DNS to prevent local interface exposure.';
+
+  @override
+  String get dataPlanTitle => 'Data Plan & Quota';
+
+  @override
+  String get dataPlanSubtitle =>
+      'Track subscription data quota, expiry countdown, and usage alerts';
+
+  @override
+  String get dataPlanNoSubscription =>
+      'No subscription quota reported for the active profile';
+
+  @override
+  String get dataPlanRemainingLabel => 'Remaining quota';
+
+  @override
+  String get dataPlanCountdownLabel => 'Time remaining';
+
+  @override
+  String get dataPlanDailyBudgetLabel => 'Daily budget';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / day';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return '$days days left';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return '$hours hours left';
+  }
+
+  @override
+  String get dataPlanExpired => 'Expired';
+
+  @override
+  String get expiryAlertsToggle => 'Expiry & Quota Alerts';
+
+  @override
+  String get expiryAlertsToggleDesc =>
+      'Notify before subscription expires or data quota runs low';
+
+  @override
+  String get dataPlanOpenUsage => 'View Detailed Usage';
+
+  @override
+  String get dataPlanOpenUsageDesc =>
+      'Inspect per-app, per-domain, and per-node traffic statistics';
+
+  @override
+  String get portalAccountTitle => 'Portal Account Sync';
+
+  @override
+  String get portalAccountSubtitle =>
+      'Sign in to sync plan quota, device count, and active sessions';
+
+  @override
+  String get portalAccountSync => 'Connect Portal Account';
+
+  @override
+  String get portalConnectSubtitle =>
+      'Link panel credentials to refresh subscription metadata';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return 'Connected as $email';
+  }
+
+  @override
+  String get portalOriginLabel => 'Portal URL';
+
+  @override
+  String get portalEmailLabel => 'Email';
+
+  @override
+  String get portalPasswordLabel => 'Password';
+
+  @override
+  String get portalRememberLogin => 'Remember URL & Email';
+
+  @override
+  String get portalRememberLoginDesc =>
+      'Save portal URL and email only (passwords are never stored)';
+
+  @override
+  String get portalSecurityFooter =>
+      'Passwords are used only for sign-in and are never saved on disk. Only the scoped session token is stored locally.';
+
+  @override
+  String get portalSignInSync => 'Sign In & Sync';
+
+  @override
+  String get portalSigningIn => 'Signing in...';
+
+  @override
+  String get portalRefreshSync => 'Refresh Plan & Sessions';
+
+  @override
+  String get portalDisconnect => 'Disconnect Portal Account';
+
+  @override
+  String get portalConnectedTip => 'Portal account connected and synced';
+
+  @override
+  String get portalDisconnectedTip =>
+      'Portal account disconnected and saved fields cleared';
+
+  @override
+  String get portalSessionExpired =>
+      'Portal session expired; please sign in again';
+
+  @override
+  String get portalInvalidUrl => 'Enter a valid http:// or https:// portal URL';
+
+  @override
+  String get portalInvalidEmail => 'Enter a valid email address';
+
+  @override
+  String get portalNoUrlReturned =>
+      'Signed in, but no subscription URL was returned';
+
+  @override
+  String get portalPlanName => 'Plan';
+
+  @override
+  String get portalDevicesLabel => 'Devices';
+
+  @override
+  String get portalResetDayLabel => 'Quota reset day';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return 'Day $day of month';
+  }
+
+  @override
+  String get portalCopySubLink => 'Copy Subscription URL';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'Active Sessions ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions =>
+      'No active session telemetry reported by this portal';
+
+  @override
+  String get portalQuickActions => 'Portal Shortcuts';
+
+  @override
+  String get portalOpenPlans => 'Plans & Renewal';
+
+  @override
+  String get portalOpenOrders => 'Orders';
+
+  @override
+  String get portalOpenInvite => 'Referrals';
+
+  @override
+  String get portalOpenTickets => 'Support Tickets';
 }

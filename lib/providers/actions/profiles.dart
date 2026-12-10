@@ -2,10 +2,204 @@ part of '../action.dart';
 
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
+  static const _portalRefreshCooldown = Duration(seconds: 15);
+
   CoreController get _core => ref.read(coreHandlerProvider);
 
   @override
   void build() {}
+
+  Future<PortalSubscribeSnapshot> connectPortalAccount({
+    required Profile profile,
+    required String origin,
+    required String email,
+    required String password,
+  }) async {
+    final normalizedOrigin = derivePortalOrigin(origin);
+    if (normalizedOrigin == null) {
+      throw MessageException(currentAppLocalizations.portalInvalidUrl);
+    }
+    final client = ref.read(portalApiClientProvider);
+    final token = await client.login(
+      origin: normalizedOrigin,
+      email: email,
+      password: password,
+    );
+    final snapshot = await client.fetchStatus(
+      origin: normalizedOrigin,
+      authToken: token,
+    );
+    if (!ref.mounted) return snapshot;
+    _savePortalSyncResult(
+      profile: profile,
+      origin: normalizedOrigin,
+      email: email.trim(),
+      authToken: token,
+      snapshot: snapshot,
+    );
+    return snapshot;
+  }
+
+  Future<({Profile? profile, PortalSubscribeSnapshot snapshot})>
+  loginAndSyncPortalAccount({
+    required String origin,
+    required String email,
+    required String password,
+    Profile? existingProfile,
+  }) async {
+    final normalizedOrigin = derivePortalOrigin(origin);
+    if (normalizedOrigin == null) {
+      throw MessageException(currentAppLocalizations.portalInvalidUrl);
+    }
+    final client = ref.read(portalApiClientProvider);
+    final token = await client.login(
+      origin: normalizedOrigin,
+      email: email,
+      password: password,
+    );
+    final snapshot = await client.fetchStatus(
+      origin: normalizedOrigin,
+      authToken: token,
+    );
+    if (!ref.mounted) {
+      return (profile: existingProfile, snapshot: snapshot);
+    }
+    var target = existingProfile != null
+        ? (ref.read(profilesProvider).getProfile(existingProfile.id) ??
+              existingProfile)
+        : null;
+    final subUrl = snapshot.subscribeUrl?.trim() ?? '';
+    if (target == null && subUrl.isNotEmpty) {
+      target = await _findOrDownloadPortalProfile(
+        subUrl: subUrl,
+        email: email,
+        planName: snapshot.deviceMeta.planName,
+      );
+      if (!ref.mounted) {
+        return (profile: target, snapshot: snapshot);
+      }
+    }
+    if (target != null) {
+      target = _savePortalSyncResult(
+        profile: target,
+        origin: normalizedOrigin,
+        email: (snapshot.email ?? email).trim(),
+        authToken: token,
+        snapshot: snapshot,
+      );
+    }
+    return (profile: target, snapshot: snapshot);
+  }
+
+  Future<Profile?> _findOrDownloadPortalProfile({
+    required String subUrl,
+    required String email,
+    required String? planName,
+  }) async {
+    for (final item in ref.read(profilesProvider)) {
+      if (item.url.trim() == subUrl) {
+        return item;
+      }
+    }
+    final fallbackLabel = email.contains('@')
+        ? email.split('@').first
+        : 'Portal';
+    final label = (planName?.trim().isNotEmpty ?? false)
+        ? planName!.trim()
+        : fallbackLabel;
+    final downloaded = await _withAgeSecretKey(
+      Profile.normal(label: label, url: subUrl),
+      _download,
+    );
+    if (!ref.mounted) return downloaded;
+    putProfile(downloaded);
+    unawaited(
+      ref
+          .read(profileSecurityProvider.notifier)
+          .scanProfile(downloaded, notifyIfDangerous: true),
+    );
+    return downloaded;
+  }
+
+  Profile _savePortalSyncResult({
+    required Profile profile,
+    required String origin,
+    required String email,
+    required String authToken,
+    required PortalSubscribeSnapshot snapshot,
+  }) {
+    final binding = PortalAccountBinding(
+      origin: origin,
+      email: email,
+      authToken: authToken,
+      lastSyncedAt: DateTime.now(),
+      authExpired: false,
+    );
+    ref.read(portalAccountsProvider.notifier).setBinding(profile.id, binding);
+    ref
+        .read(subscriptionInsightsProvider.notifier)
+        .setMeta(profile.id, snapshot.deviceMeta);
+    final latest = ref.read(profilesProvider).getProfile(profile.id) ?? profile;
+    if (snapshot.subscriptionInfo == null) {
+      return latest;
+    }
+    final nextProfile = latest.copyWith(
+      subscriptionInfo: snapshot.subscriptionInfo,
+    );
+    ref.read(profilesProvider.notifier).put(nextProfile);
+    return nextProfile;
+  }
+
+  Future<bool> refreshPortalStatus(
+    Profile profile, {
+    bool force = false,
+  }) async {
+    final binding = ref.read(portalAccountsProvider)[profile.id];
+    if (binding == null || binding.authExpired) {
+      return false;
+    }
+    if (!force &&
+        binding.lastSyncedAt != null &&
+        DateTime.now().difference(binding.lastSyncedAt!) <
+            _portalRefreshCooldown) {
+      return false;
+    }
+    try {
+      final snapshot = await ref
+          .read(portalApiClientProvider)
+          .fetchStatus(origin: binding.origin, authToken: binding.authToken);
+      if (!ref.mounted) return false;
+      _savePortalSyncResult(
+        profile: profile,
+        origin: binding.origin,
+        email: binding.email,
+        authToken: binding.authToken,
+        snapshot: snapshot,
+      );
+      return true;
+    } on PortalAuthExpiredException {
+      if (!ref.mounted) return false;
+      ref
+          .read(portalAccountsProvider.notifier)
+          .setBinding(profile.id, binding.copyWith(authExpired: true));
+      dialogs.showBanner(
+        currentAppLocalizations.portalSessionExpired,
+        level: BannerLevel.warning,
+      );
+      return false;
+    } catch (error) {
+      commonPrint.log(
+        'refreshPortalStatus(${profile.id}) failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+  }
+
+  void disconnectPortalAccount(int profileId) {
+    ref.read(portalAccountsProvider.notifier).remove(profileId);
+    ref.read(subscriptionInsightsProvider.notifier).clearPortalMeta(profileId);
+  }
 
   void updateCurrentSelectedMap(String groupName, String proxyName) {
     final currentProfile = ref.read(currentProfileProvider);
@@ -39,6 +233,8 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<void> deleteProfile(int id) async {
     await ref.read(profilesProvider.notifier).del(id);
+    ref.read(portalAccountsProvider.notifier).remove(id);
+    ref.read(subscriptionInsightsProvider.notifier).remove(id);
     ref.read(profileSecurityProvider.notifier).remove(id);
     await clearEffect(id);
     final currentProfileId = ref.read(currentProfileIdProvider);

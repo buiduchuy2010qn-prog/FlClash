@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -107,6 +109,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             )
           : null,
       iconActions: [
+        if (!editing)
+          IconButtonData(
+            glyph: AppGlyphs.sparkle,
+            tooltip: appLocalizations.smartHubTitle,
+            onPressed: () => unawaited(showSmartHubSheet(context)),
+          ),
         if (!editing)
           IconButtonData(
             glyph: AppGlyphs.edit,

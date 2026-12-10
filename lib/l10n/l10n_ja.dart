@@ -4650,4 +4650,319 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       'プロファイルの YAML が破損しているか 4 MB の上限を超えています。信頼する前に手動で確認してください。';
+
+  @override
+  String get smartHubTitle => 'Smart Hub';
+
+  @override
+  String get smartHubSubtitle => 'プリセット、診断、速度テスト、プラン管理、ポータル同期';
+
+  @override
+  String get smartPresetsSection => 'クイックプリセットと保護';
+
+  @override
+  String get smartDiagnosticsSection => '診断とツール';
+
+  @override
+  String get smartAccountSection => 'サブスクリプションとアカウント';
+
+  @override
+  String get optimize4gPreset => '4G/5G モバイル最適化';
+
+  @override
+  String get optimize4gPresetDesc =>
+      'モバイル TUN MTU 1400、DNS ルーティング、IPv4 安定性を最適化';
+
+  @override
+  String get optimize4gAppliedTip => '4G/5G モバイル最適化を適用しました';
+
+  @override
+  String get speedBoostPreset => 'SpeedBoost';
+
+  @override
+  String get speedBoostPresetDesc => 'TCP 並行接続、統合遅延テスト、BBR 輻輳制御を有効化';
+
+  @override
+  String get speedBoostAppliedTip => 'SpeedBoost を適用しました';
+
+  @override
+  String get adBlockShieldTitle => '広告・トラッカーシールド';
+
+  @override
+  String get adBlockShieldDesc => '既知の広告・テレメトリドメインを安全なルールでブロック';
+
+  @override
+  String get adBlockShieldAppliedTip => '広告・トラッカーシールドを有効にしました';
+
+  @override
+  String get adBlockShieldDisabledTip => '広告・トラッカーシールドを無効にしました';
+
+  @override
+  String get smartFailoverTitle => 'スマートフェイルオーバー';
+
+  @override
+  String get smartFailoverDesc => '通信の停滞を受動的に検出し、最速のバックアップノードへ切替';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return '前回の切替: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => 'プライバシー画面保護';
+
+  @override
+  String get privacyScreenShieldDesc => 'スクリーンショットやアプリ履歴から画面内容を隠します';
+
+  @override
+  String get customSniSection => 'カスタム SNI 上書き';
+
+  @override
+  String get customSniHostLabel => 'SNI ホスト名';
+
+  @override
+  String get customSniApply => 'SNI 上書きを適用';
+
+  @override
+  String get customSniClear => 'SNI 上書きをクリア';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return 'カスタム SNI を $host に設定しました';
+  }
+
+  @override
+  String get customSniClearedTip => 'カスタム SNI 上書きをクリアしました';
+
+  @override
+  String get customSniInvalidTip => '有効なドメインホスト名を入力してください（IP アドレス不可）';
+
+  @override
+  String get customSniOversizedWarning =>
+      'プロファイルが 4 MB を超えるため、安全のため SNI 上書きをスキップしました。';
+
+  @override
+  String get speedtestTitle => '現在のノード速度テスト';
+
+  @override
+  String get speedtestSubtitle => '現在のプロキシ経由で実ダウンロード速度と TTFB を計測';
+
+  @override
+  String get speedtestRun => 'テスト開始';
+
+  @override
+  String get speedtestRunning => '現在の接続を計測中...';
+
+  @override
+  String get speedtestVpnRequired => '速度テストを実行する前に VPN を開始してください';
+
+  @override
+  String get speedtestThroughputLabel => 'ダウンロード速度';
+
+  @override
+  String get speedtestTtfbLabel => '初回応答 (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => '転送量';
+
+  @override
+  String get speedtestEndpointLabel => 'テスト先';
+
+  @override
+  String get speedtestFailedLabel => '速度テスト失敗';
+
+  @override
+  String get speedtestActiveNote =>
+      '選択中のノードを変更せずに現在の接続速度を計測します。複数ノードのバックグラウンド計測は今後のリリースで予定されています。';
+
+  @override
+  String get leakCheckTitle => 'DNS・IP リーク診断';
+
+  @override
+  String get leakCheckDesc => 'トンネル IP と直接 IP、暗号化 DNS、IPv6 分離を確認';
+
+  @override
+  String get leakCheckProtected => '保護中（トンネル有効）';
+
+  @override
+  String get leakCheckExposed => '未分離 / 直接接続';
+
+  @override
+  String get leakCheckTunnelIp => 'トンネル出口 IP';
+
+  @override
+  String get leakCheckDirectIp => '直接回線 IP';
+
+  @override
+  String get leakCheckDnsStatus => '暗号化 DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => '有効（保護中）';
+
+  @override
+  String get leakCheckDnsWarn => '未暗号化または無効';
+
+  @override
+  String get leakCheckIpv6Safe => 'IPv6 リークは検出されませんでした';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 が直接接続と一致しています';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'ローカルインターフェース露出を防ぐため、暗号化 DNS と併せてブラウザの WebRTC プライバシー設定もご利用ください。';
+
+  @override
+  String get dataPlanTitle => 'データプランと残量';
+
+  @override
+  String get dataPlanSubtitle => 'データ残量、有効期限カウントダウン、通知を管理';
+
+  @override
+  String get dataPlanNoSubscription => '現在のプロファイルにサブスクリプション残量情報がありません';
+
+  @override
+  String get dataPlanRemainingLabel => '残りデータ量';
+
+  @override
+  String get dataPlanCountdownLabel => '残り期間';
+
+  @override
+  String get dataPlanDailyBudgetLabel => '1日あたりの目安';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / 日';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return '残り $days 日';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return '残り $hours 時間';
+  }
+
+  @override
+  String get dataPlanExpired => '期限切れ';
+
+  @override
+  String get expiryAlertsToggle => '期限・残量アラート';
+
+  @override
+  String get expiryAlertsToggleDesc => '有効期限や残量低下の前に通知します';
+
+  @override
+  String get dataPlanOpenUsage => '詳細な通信量を表示';
+
+  @override
+  String get dataPlanOpenUsageDesc => 'アプリ別・ドメイン別・ノード別の通信量を確認';
+
+  @override
+  String get portalAccountTitle => 'ポータルアカウント同期';
+
+  @override
+  String get portalAccountSubtitle => 'ログインして残量・デバイス数・セッションを同期';
+
+  @override
+  String get portalAccountSync => 'ポータルアカウントを連携';
+
+  @override
+  String get portalConnectSubtitle => 'パネルを連携してサブスクリプション情報を更新';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return '$email で連携中';
+  }
+
+  @override
+  String get portalOriginLabel => 'ポータル URL';
+
+  @override
+  String get portalEmailLabel => 'メールアドレス';
+
+  @override
+  String get portalPasswordLabel => 'パスワード';
+
+  @override
+  String get portalRememberLogin => 'URL とメールを記憶';
+
+  @override
+  String get portalRememberLoginDesc => 'URL とメールのみ保存します（パスワードは保存されません）';
+
+  @override
+  String get portalSecurityFooter =>
+      'パスワードはログイン時のみ使用され、ディスクには保存されません。ローカルにはセッショントークンのみ保存されます。';
+
+  @override
+  String get portalSignInSync => 'ログインして同期';
+
+  @override
+  String get portalSigningIn => 'ログイン中...';
+
+  @override
+  String get portalRefreshSync => 'プランとセッションを更新';
+
+  @override
+  String get portalDisconnect => 'ポータル連携を解除';
+
+  @override
+  String get portalConnectedTip => 'ポータルアカウントを連携・同期しました';
+
+  @override
+  String get portalDisconnectedTip => '連携を解除し、保存済み入力を消去しました';
+
+  @override
+  String get portalSessionExpired => 'ポータルセッションの期限が切れました。再ログインしてください';
+
+  @override
+  String get portalInvalidUrl => '有効な http:// または https:// URL を入力してください';
+
+  @override
+  String get portalInvalidEmail => '有効なメールアドレスを入力してください';
+
+  @override
+  String get portalNoUrlReturned => 'ログインしましたが、サブスクリプション URL が返されませんでした';
+
+  @override
+  String get portalPlanName => 'プラン';
+
+  @override
+  String get portalDevicesLabel => 'デバイス';
+
+  @override
+  String get portalResetDayLabel => 'リセット日';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return '毎月 $day 日';
+  }
+
+  @override
+  String get portalCopySubLink => 'サブスクリプション URL をコピー';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'アクティブなセッション ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions => 'このポータルからアクティブなセッション情報はありません';
+
+  @override
+  String get portalQuickActions => 'ポータルショートカット';
+
+  @override
+  String get portalOpenPlans => 'プラン・更新';
+
+  @override
+  String get portalOpenOrders => '注文履歴';
+
+  @override
+  String get portalOpenInvite => '紹介プログラム';
+
+  @override
+  String get portalOpenTickets => 'サポートチケット';
 }

@@ -1,0 +1,139 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Future<HttpServer> _startLoopbackProxy(
+  Future<void> Function(HttpRequest request) handler,
+) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((request) async {
+    try {
+      await handler(request);
+    } catch (_) {
+      try {
+        request.response.statusCode = HttpStatus.internalServerError;
+        await request.response.close();
+      } catch (_) {}
+    }
+  });
+  return server;
+}
+
+void main() {
+  test('rejects invalid mixed ports before opening sockets', () async {
+    final zeroPort = await runActiveProxySpeedtest(mixedPort: 0);
+    expect(zeroPort.ok, isFalse);
+    expect(zeroPort.error, contains('VPN proxy port is unavailable'));
+
+    final highPort = await runActiveProxySpeedtest(mixedPort: 70000);
+    expect(highPort.ok, isFalse);
+    expect(highPort.error, contains('VPN proxy port is unavailable'));
+  });
+
+  test('measures real throughput and TTFB over local loopback proxy', () async {
+    final payload = Uint8List.fromList(List<int>.filled(128 * 1024, 65));
+    var receivedHost = '';
+    final server = await _startLoopbackProxy((request) async {
+      receivedHost = request.headers.host ?? request.uri.host;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      request.response.statusCode = HttpStatus.ok;
+      request.response.add(payload);
+      await request.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+
+    final result = await runActiveProxySpeedtest(
+      mixedPort: server.port,
+      endpoints: [Uri.parse('http://primary.speed.test/blob')],
+      timeout: const Duration(seconds: 5),
+    );
+
+    expect(result.ok, isTrue);
+    expect(receivedHost, 'primary.speed.test');
+    expect(result.bytesDownloaded, payload.length);
+    expect(result.ttfbMs, greaterThan(0));
+    expect(result.duration, greaterThan(Duration.zero));
+    expect(result.mbps, greaterThan(0));
+    expect(Uri.parse(result.endpoint).host, 'primary.speed.test');
+  });
+
+  test(
+    'falls back to secondary endpoint on HTTP error or short body',
+    () async {
+    final fallbackPayload = Uint8List.fromList(List<int>.filled(32 * 1024, 66));
+    final visited = <String>[];
+    final server = await _startLoopbackProxy((request) async {
+      final path = request.uri.path;
+      visited.add(path);
+      if (path == '/err') {
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        request.response.write('unavailable');
+      } else if (path == '/tiny') {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.add(Uint8List(512));
+      } else {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.add(fallbackPayload);
+      }
+      await request.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+
+    final result = await runActiveProxySpeedtest(
+      mixedPort: server.port,
+      endpoints: [
+        Uri.parse('http://primary.test/err'),
+        Uri.parse('http://second.test/tiny'),
+        Uri.parse('http://third.test/good'),
+      ],
+      timeout: const Duration(seconds: 5),
+    );
+
+    expect(visited, ['/err', '/tiny', '/good']);
+    expect(result.ok, isTrue);
+    expect(Uri.parse(result.endpoint).host, 'third.test');
+    expect(result.bytesDownloaded, fallbackPayload.length);
+  });
+
+  test('caps downloaded bytes at maxBytes cleanly', () async {
+    final chunk = Uint8List.fromList(List<int>.filled(16 * 1024, 67));
+    final server = await _startLoopbackProxy((request) async {
+      request.response.statusCode = HttpStatus.ok;
+      for (var i = 0; i < 16; i++) {
+        request.response.add(chunk);
+        await request.response.flush();
+      }
+      await request.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+
+    final result = await runActiveProxySpeedtest(
+      mixedPort: server.port,
+      maxBytes: 32 * 1024,
+      endpoints: [Uri.parse('http://capped.test/stream')],
+      timeout: const Duration(seconds: 5),
+    );
+
+    expect(result.ok, isTrue);
+    expect(result.bytesDownloaded, greaterThanOrEqualTo(32 * 1024));
+    expect(result.bytesDownloaded, lessThan(256 * 1024));
+  });
+
+  test('returns error when proxy port refuses connections', () async {
+    final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final closedPort = probe.port;
+    await probe.close();
+
+    final result = await runActiveProxySpeedtest(
+      mixedPort: closedPort,
+      endpoints: [Uri.parse('http://offline.test/file')],
+      timeout: const Duration(seconds: 2),
+    );
+
+    expect(result.ok, isFalse);
+    expect(result.bytesDownloaded, 0);
+    expect(result.error, isNotEmpty);
+  });
+}

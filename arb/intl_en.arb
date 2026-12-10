@@ -1658,5 +1658,144 @@
   "securityFindingPlainDnsTitle": "Custom Unencrypted Plain DNS Resolvers",
   "securityFindingPlainDnsDesc": "Custom DNS lacks DoH/DoT encryption, allowing third parties to log DNS lookups.",
   "securityFindingUnscannedTitle": "Profile Could Not Be Fully Scanned",
-  "securityFindingUnscannedDesc": "Profile YAML is malformed or exceeds the 4 MB offline scan limit; review manually before trusting."
+  "securityFindingUnscannedDesc": "Profile YAML is malformed or exceeds the 4 MB offline scan limit; review manually before trusting.",
+  "smartHubTitle": "Smart Hub",
+  "smartHubSubtitle": "Presets, diagnostics, speedtest, data plan & portal sync",
+  "smartPresetsSection": "Quick Presets & Protection",
+  "smartDiagnosticsSection": "Diagnostics & Tools",
+  "smartAccountSection": "Subscription & Account",
+  "optimize4gPreset": "4G/5G Mobile Optimize",
+  "optimize4gPresetDesc": "Tune mobile TUN MTU 1400, DNS routing, and IPv4 stability",
+  "optimize4gAppliedTip": "4G/5G Mobile Optimize applied",
+  "speedBoostPreset": "SpeedBoost",
+  "speedBoostPresetDesc": "Enable TCP concurrency, unified delay, and BBR congestion control",
+  "speedBoostAppliedTip": "SpeedBoost applied",
+  "adBlockShieldTitle": "Ad & Tracker Shield",
+  "adBlockShieldDesc": "Block known ad and telemetry domains with safe routing rules",
+  "adBlockShieldAppliedTip": "Ad & Tracker Shield enabled",
+  "adBlockShieldDisabledTip": "Ad & Tracker Shield disabled",
+  "smartFailoverTitle": "Smart Failover",
+  "smartFailoverDesc": "Passively detect stalled traffic and switch to the fastest backup node",
+  "smartFailoverLastSwitch": "Last switch: {from} -> {to}",
+  "@smartFailoverLastSwitch": {
+    "placeholders": {
+      "from": {},
+      "to": {}
+    }
+  },
+  "privacyScreenShield": "Privacy Screen Shield",
+  "privacyScreenShieldDesc": "Hide app content from screenshots and task switchers",
+  "customSniSection": "Custom SNI Override",
+  "customSniHostLabel": "SNI Hostname",
+  "customSniApply": "Apply SNI Override",
+  "customSniClear": "Clear SNI Override",
+  "customSniAppliedTip": "Custom SNI set to {host}",
+  "@customSniAppliedTip": {
+    "placeholders": {
+      "host": {}
+    }
+  },
+  "customSniClearedTip": "Custom SNI override cleared",
+  "customSniInvalidTip": "Enter a valid domain hostname (IP addresses are not allowed)",
+  "customSniOversizedWarning": "Profile exceeds 4 MB; Dart SNI override was skipped for safety.",
+  "speedtestTitle": "Active-Node Speedtest",
+  "speedtestSubtitle": "Measure real download speed and TTFB through your current proxy",
+  "speedtestRun": "Run Speedtest",
+  "speedtestRunning": "Testing active connection...",
+  "speedtestVpnRequired": "Start VPN before running speedtest",
+  "speedtestThroughputLabel": "Download speed",
+  "speedtestTtfbLabel": "First byte (TTFB)",
+  "speedtestTransferredLabel": "Transferred",
+  "speedtestEndpointLabel": "Test endpoint",
+  "speedtestFailedLabel": "Speedtest failed",
+  "speedtestActiveNote": "Tests throughput through the active connection without changing your selected node. Multi-node background benchmarking is planned for a future release.",
+  "leakCheckTitle": "DNS & IP Leak Check",
+  "leakCheckDesc": "Compare tunnel vs direct IP visibility, DNS encryption, and IPv6 isolation",
+  "leakCheckProtected": "Protected (Tunnel active)",
+  "leakCheckExposed": "Not isolated / Direct exit",
+  "leakCheckTunnelIp": "Tunnel Exit IP",
+  "leakCheckDirectIp": "Direct ISP IP",
+  "leakCheckDnsStatus": "Encrypted DNS / Fake-IP",
+  "leakCheckDnsSafe": "Active (Protected)",
+  "leakCheckDnsWarn": "Unencrypted or Disabled",
+  "leakCheckIpv6Safe": "No IPv6 leak detected",
+  "leakCheckIpv6Warn": "IPv6 matches direct exit",
+  "leakCheckWebRtcNote": "Use browser WebRTC IP privacy settings alongside encrypted DNS to prevent local interface exposure.",
+  "dataPlanTitle": "Data Plan & Quota",
+  "dataPlanSubtitle": "Track subscription data quota, expiry countdown, and usage alerts",
+  "dataPlanNoSubscription": "No subscription quota reported for the active profile",
+  "dataPlanRemainingLabel": "Remaining quota",
+  "dataPlanCountdownLabel": "Time remaining",
+  "dataPlanDailyBudgetLabel": "Daily budget",
+  "dataPlanDailyBudgetValue": "{amount} / day",
+  "@dataPlanDailyBudgetValue": {
+    "placeholders": {
+      "amount": {}
+    }
+  },
+  "dataPlanDaysLeft": "{days} days left",
+  "@dataPlanDaysLeft": {
+    "placeholders": {
+      "days": {}
+    }
+  },
+  "dataPlanHoursLeft": "{hours} hours left",
+  "@dataPlanHoursLeft": {
+    "placeholders": {
+      "hours": {}
+    }
+  },
+  "dataPlanExpired": "Expired",
+  "expiryAlertsToggle": "Expiry & Quota Alerts",
+  "expiryAlertsToggleDesc": "Notify before subscription expires or data quota runs low",
+  "dataPlanOpenUsage": "View Detailed Usage",
+  "dataPlanOpenUsageDesc": "Inspect per-app, per-domain, and per-node traffic statistics",
+  "portalAccountTitle": "Portal Account Sync",
+  "portalAccountSubtitle": "Sign in to sync plan quota, device count, and active sessions",
+  "portalAccountSync": "Connect Portal Account",
+  "portalConnectSubtitle": "Link panel credentials to refresh subscription metadata",
+  "portalConnectedAs": "Connected as {email}",
+  "@portalConnectedAs": {
+    "placeholders": {
+      "email": {}
+    }
+  },
+  "portalOriginLabel": "Portal URL",
+  "portalEmailLabel": "Email",
+  "portalPasswordLabel": "Password",
+  "portalRememberLogin": "Remember URL & Email",
+  "portalRememberLoginDesc": "Save portal URL and email only (passwords are never stored)",
+  "portalSecurityFooter": "Passwords are used only for sign-in and are never saved on disk. Only the scoped session token is stored locally.",
+  "portalSignInSync": "Sign In & Sync",
+  "portalSigningIn": "Signing in...",
+  "portalRefreshSync": "Refresh Plan & Sessions",
+  "portalDisconnect": "Disconnect Portal Account",
+  "portalConnectedTip": "Portal account connected and synced",
+  "portalDisconnectedTip": "Portal account disconnected and saved fields cleared",
+  "portalSessionExpired": "Portal session expired; please sign in again",
+  "portalInvalidUrl": "Enter a valid http:// or https:// portal URL",
+  "portalInvalidEmail": "Enter a valid email address",
+  "portalNoUrlReturned": "Signed in, but no subscription URL was returned",
+  "portalPlanName": "Plan",
+  "portalDevicesLabel": "Devices",
+  "portalResetDayLabel": "Quota reset day",
+  "portalResetDayValue": "Day {day} of month",
+  "@portalResetDayValue": {
+    "placeholders": {
+      "day": {}
+    }
+  },
+  "portalCopySubLink": "Copy Subscription URL",
+  "portalActiveSessionsTitle": "Active Sessions ({count})",
+  "@portalActiveSessionsTitle": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "portalNoActiveSessions": "No active session telemetry reported by this portal",
+  "portalQuickActions": "Portal Shortcuts",
+  "portalOpenPlans": "Plans & Renewal",
+  "portalOpenOrders": "Orders",
+  "portalOpenInvite": "Referrals",
+  "portalOpenTickets": "Support Tickets"
 }

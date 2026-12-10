@@ -4887,4 +4887,341 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       'YAML профиля повреждён или превышает лимит 4 МБ; проверьте файл вручную перед доверием.';
+
+  @override
+  String get smartHubTitle => 'Smart Hub';
+
+  @override
+  String get smartHubSubtitle =>
+      'Пресеты, диагностика, тест скорости, тариф и синхронизация портала';
+
+  @override
+  String get smartPresetsSection => 'Быстрые пресеты и защита';
+
+  @override
+  String get smartDiagnosticsSection => 'Диагностика и инструменты';
+
+  @override
+  String get smartAccountSection => 'Подписка и аккаунт';
+
+  @override
+  String get optimize4gPreset => 'Оптимизация 4G/5G';
+
+  @override
+  String get optimize4gPresetDesc =>
+      'Настраивает TUN MTU 1400, маршрутизацию DNS и стабильность IPv4';
+
+  @override
+  String get optimize4gAppliedTip => 'Оптимизация 4G/5G применена';
+
+  @override
+  String get speedBoostPreset => 'SpeedBoost';
+
+  @override
+  String get speedBoostPresetDesc =>
+      'Включает параллельный TCP, единую задержку и BBR';
+
+  @override
+  String get speedBoostAppliedTip => 'SpeedBoost применён';
+
+  @override
+  String get adBlockShieldTitle => 'Защита от рекламы и трекеров';
+
+  @override
+  String get adBlockShieldDesc =>
+      'Блокирует известные домены рекламы и телеметрии';
+
+  @override
+  String get adBlockShieldAppliedTip => 'Защита от рекламы включена';
+
+  @override
+  String get adBlockShieldDisabledTip => 'Защита от рекламы отключена';
+
+  @override
+  String get smartFailoverTitle => 'Умное переключение';
+
+  @override
+  String get smartFailoverDesc =>
+      'Пассивно обнаруживает зависание трафика и переключает на быстрый узел';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return 'Последнее переключение: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => 'Защита экрана от снимков';
+
+  @override
+  String get privacyScreenShieldDesc =>
+      'Скрывает содержимое окна на скриншотах и в списке задач';
+
+  @override
+  String get customSniSection => 'Пользовательский SNI';
+
+  @override
+  String get customSniHostLabel => 'Имя хоста SNI';
+
+  @override
+  String get customSniApply => 'Применить SNI';
+
+  @override
+  String get customSniClear => 'Сбросить SNI';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return 'Пользовательский SNI установлен: $host';
+  }
+
+  @override
+  String get customSniClearedTip => 'Пользовательский SNI сброшен';
+
+  @override
+  String get customSniInvalidTip =>
+      'Введите корректное доменное имя (IP-адреса не допускаются)';
+
+  @override
+  String get customSniOversizedWarning =>
+      'Профиль превышает 4 МБ; замена SNI пропущена в целях безопасности.';
+
+  @override
+  String get speedtestTitle => 'Тест скорости активного узла';
+
+  @override
+  String get speedtestSubtitle =>
+      'Измеряет реальную скорость загрузки и TTFB через текущий прокси';
+
+  @override
+  String get speedtestRun => 'Запустить тест';
+
+  @override
+  String get speedtestRunning => 'Тестирование активного соединения...';
+
+  @override
+  String get speedtestVpnRequired =>
+      'Запустите VPN перед началом теста скорости';
+
+  @override
+  String get speedtestThroughputLabel => 'Скорость загрузки';
+
+  @override
+  String get speedtestTtfbLabel => 'Первый байт (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => 'Передано';
+
+  @override
+  String get speedtestEndpointLabel => 'Тестовый сервер';
+
+  @override
+  String get speedtestFailedLabel => 'Ошибка теста скорости';
+
+  @override
+  String get speedtestActiveNote =>
+      'Измеряет пропускную способность текущего соединения без смены выбранного узла. Фоновое тестирование нескольких узлов запланировано в будущих версиях.';
+
+  @override
+  String get leakCheckTitle => 'Проверка утечек DNS и IP';
+
+  @override
+  String get leakCheckDesc =>
+      'Сравнивает IP туннеля и прямой IP, шифрование DNS и изоляцию IPv6';
+
+  @override
+  String get leakCheckProtected => 'Защищено (туннель активен)';
+
+  @override
+  String get leakCheckExposed => 'Не изолировано / Прямой выход';
+
+  @override
+  String get leakCheckTunnelIp => 'Выходной IP туннеля';
+
+  @override
+  String get leakCheckDirectIp => 'Прямой IP провайдера';
+
+  @override
+  String get leakCheckDnsStatus => 'Шифрованный DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => 'Активно (защищено)';
+
+  @override
+  String get leakCheckDnsWarn => 'Без шифрования или отключено';
+
+  @override
+  String get leakCheckIpv6Safe => 'Утечек IPv6 не обнаружено';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 совпадает с прямым выходом';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'Используйте настройки приватности WebRTC в браузере вместе с шифрованным DNS для защиты локальных интерфейсов.';
+
+  @override
+  String get dataPlanTitle => 'Тариф и квота трафика';
+
+  @override
+  String get dataPlanSubtitle =>
+      'Отслеживайте квоту, срок действия и уведомления';
+
+  @override
+  String get dataPlanNoSubscription =>
+      'Для активного профиля не передана информация о квоте';
+
+  @override
+  String get dataPlanRemainingLabel => 'Остаток квоты';
+
+  @override
+  String get dataPlanCountdownLabel => 'Осталось времени';
+
+  @override
+  String get dataPlanDailyBudgetLabel => 'Дневной лимит';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / день';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return 'Осталось $days дн.';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return 'Осталось $hours ч.';
+  }
+
+  @override
+  String get dataPlanExpired => 'Истёк';
+
+  @override
+  String get expiryAlertsToggle => 'Уведомления о сроке и квоте';
+
+  @override
+  String get expiryAlertsToggleDesc =>
+      'Предупреждает об окончании срока или низком остатке трафика';
+
+  @override
+  String get dataPlanOpenUsage => 'Подробная статистика трафика';
+
+  @override
+  String get dataPlanOpenUsageDesc =>
+      'Статистика трафика по приложениям, доменам и узлам';
+
+  @override
+  String get portalAccountTitle => 'Синхронизация аккаунта портала';
+
+  @override
+  String get portalAccountSubtitle =>
+      'Войдите для синхронизации квоты, устройств и сессий';
+
+  @override
+  String get portalAccountSync => 'Подключить аккаунт портала';
+
+  @override
+  String get portalConnectSubtitle =>
+      'Привяжите панель для обновления данных подписки';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return 'Подключено: $email';
+  }
+
+  @override
+  String get portalOriginLabel => 'URL портала';
+
+  @override
+  String get portalEmailLabel => 'Эл. почта';
+
+  @override
+  String get portalPasswordLabel => 'Пароль';
+
+  @override
+  String get portalRememberLogin => 'Запомнить URL и почту';
+
+  @override
+  String get portalRememberLoginDesc =>
+      'Сохраняет только URL и почту (пароли никогда не сохраняются)';
+
+  @override
+  String get portalSecurityFooter =>
+      'Пароли используются только для входа и никогда не сохраняются на диск. Хранится только токен сессии.';
+
+  @override
+  String get portalSignInSync => 'Войти и синхронизировать';
+
+  @override
+  String get portalSigningIn => 'Вход...';
+
+  @override
+  String get portalRefreshSync => 'Обновить тариф и сессии';
+
+  @override
+  String get portalDisconnect => 'Отключить аккаунт портала';
+
+  @override
+  String get portalConnectedTip =>
+      'Аккаунт портала подключён и синхронизирован';
+
+  @override
+  String get portalDisconnectedTip =>
+      'Аккаунт отключён, сохранённые поля очищены';
+
+  @override
+  String get portalSessionExpired =>
+      'Сессия портала истекла; выполните вход снова';
+
+  @override
+  String get portalInvalidUrl =>
+      'Введите корректный URL портала (http:// или https://)';
+
+  @override
+  String get portalInvalidEmail => 'Введите корректный адрес эл. почты';
+
+  @override
+  String get portalNoUrlReturned =>
+      'Вход выполнен, но ссылка подписки не получена';
+
+  @override
+  String get portalPlanName => 'Тариф';
+
+  @override
+  String get portalDevicesLabel => 'Устройства';
+
+  @override
+  String get portalResetDayLabel => 'День сброса квоты';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return '$day-й день месяца';
+  }
+
+  @override
+  String get portalCopySubLink => 'Копировать ссылку подписки';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'Активные сессии ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions =>
+      'Портал не передаёт данные об активных сессиях';
+
+  @override
+  String get portalQuickActions => 'Ссылки портала';
+
+  @override
+  String get portalOpenPlans => 'Тарифы и продление';
+
+  @override
+  String get portalOpenOrders => 'Заказы';
+
+  @override
+  String get portalOpenInvite => 'Приглашения';
+
+  @override
+  String get portalOpenTickets => 'Обращения в поддержку';
 }

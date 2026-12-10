@@ -4730,4 +4730,318 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       '프로필 YAML이 손상되었거나 4MB 오프라인 검사 한도를 초과했습니다. 신뢰하기 전에 직접 확인하세요.';
+
+  @override
+  String get smartHubTitle => 'Smart Hub';
+
+  @override
+  String get smartHubSubtitle => '프리셋, 진단, 속도 테스트, 데이터 플랜 및 포털 동기화';
+
+  @override
+  String get smartPresetsSection => '빠른 프리셋 및 보호';
+
+  @override
+  String get smartDiagnosticsSection => '진단 및 도구';
+
+  @override
+  String get smartAccountSection => '구독 및 계정';
+
+  @override
+  String get optimize4gPreset => '4G/5G 모바일 최적화';
+
+  @override
+  String get optimize4gPresetDesc => '모바일 TUN MTU 1400, DNS 라우팅 및 IPv4 안정성 최적화';
+
+  @override
+  String get optimize4gAppliedTip => '4G/5G 모바일 최적화가 적용되었습니다';
+
+  @override
+  String get speedBoostPreset => 'SpeedBoost';
+
+  @override
+  String get speedBoostPresetDesc => 'TCP 동시 연결, 통합 지연 측정 및 BBR 혼잡 제어 활성화';
+
+  @override
+  String get speedBoostAppliedTip => 'SpeedBoost가 적용되었습니다';
+
+  @override
+  String get adBlockShieldTitle => '광고 및 추적기 차단';
+
+  @override
+  String get adBlockShieldDesc => '알려진 광고 및 텔레메트리 도메인을 안전한 규칙으로 차단';
+
+  @override
+  String get adBlockShieldAppliedTip => '광고 및 추적기 차단이 활성화되었습니다';
+
+  @override
+  String get adBlockShieldDisabledTip => '광고 및 추적기 차단이 비활성화되었습니다';
+
+  @override
+  String get smartFailoverTitle => '스마트 장애 조치';
+
+  @override
+  String get smartFailoverDesc => '트래픽 정체를 수동 감지해 가장 빠른 백업 노드로 전환';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return '최근 전환: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => '프라이버시 화면 보호';
+
+  @override
+  String get privacyScreenShieldDesc => '스크린샷 및 최근 앱 미리보기에서 화면 내용을 숨깁니다';
+
+  @override
+  String get customSniSection => '사용자 지정 SNI 재정의';
+
+  @override
+  String get customSniHostLabel => 'SNI 호스트 이름';
+
+  @override
+  String get customSniApply => 'SNI 재정의 적용';
+
+  @override
+  String get customSniClear => 'SNI 재정의 지우기';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return '사용자 지정 SNI가 $host(으)로 설정되었습니다';
+  }
+
+  @override
+  String get customSniClearedTip => '사용자 지정 SNI 재정의가 지워졌습니다';
+
+  @override
+  String get customSniInvalidTip => '유효한 도메인 호스트 이름을 입력하세요 (IP 주소 불가)';
+
+  @override
+  String get customSniOversizedWarning =>
+      '프로필이 4 MB를 초과하여 안전을 위해 SNI 재정의를 건너뛰었습니다.';
+
+  @override
+  String get speedtestTitle => '현재 노드 속도 테스트';
+
+  @override
+  String get speedtestSubtitle => '현재 프록시로 실제 다운로드 속도와 TTFB를 측정합니다';
+
+  @override
+  String get speedtestRun => '속도 테스트 실행';
+
+  @override
+  String get speedtestRunning => '현재 연결을 테스트하는 중...';
+
+  @override
+  String get speedtestVpnRequired => '속도 테스트 전에 VPN을 먼저 시작하세요';
+
+  @override
+  String get speedtestThroughputLabel => '다운로드 속도';
+
+  @override
+  String get speedtestTtfbLabel => '첫 바이트 응답 (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => '전송량';
+
+  @override
+  String get speedtestEndpointLabel => '테스트 서버';
+
+  @override
+  String get speedtestFailedLabel => '속도 테스트 실패';
+
+  @override
+  String get speedtestActiveNote =>
+      '선택한 노드를 변경하지 않고 현재 연결의 처리량을 측정합니다. 다중 노드 백그라운드 벤치마크는 향후 버전에서 제공될 예정입니다.';
+
+  @override
+  String get leakCheckTitle => 'DNS 및 IP 유출 검사';
+
+  @override
+  String get leakCheckDesc => '터널 IP와 직접 IP, 암호화 DNS 및 IPv6 격리를 비교합니다';
+
+  @override
+  String get leakCheckProtected => '보호됨 (터널 활성)';
+
+  @override
+  String get leakCheckExposed => '격리되지 않음 / 직접 연결';
+
+  @override
+  String get leakCheckTunnelIp => '터널 출구 IP';
+
+  @override
+  String get leakCheckDirectIp => '직접 ISP IP';
+
+  @override
+  String get leakCheckDnsStatus => '암호화 DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => '활성 (보호됨)';
+
+  @override
+  String get leakCheckDnsWarn => '암호화되지 않음 또는 꺼짐';
+
+  @override
+  String get leakCheckIpv6Safe => 'IPv6 유출이 감지되지 않았습니다';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6가 직접 연결과 일치합니다';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      '로컬 인터페이스 노출을 막으려면 암호화 DNS와 함께 브라우저의 WebRTC IP 보호 설정을 사용하세요.';
+
+  @override
+  String get dataPlanTitle => '데이터 플랜 및 할당량';
+
+  @override
+  String get dataPlanSubtitle => '구독 데이터 할당량, 만료 카운트다운 및 알림 관리';
+
+  @override
+  String get dataPlanNoSubscription => '활성 프로필에 보고된 구독 할당량이 없습니다';
+
+  @override
+  String get dataPlanRemainingLabel => '남은 할당량';
+
+  @override
+  String get dataPlanCountdownLabel => '남은 기간';
+
+  @override
+  String get dataPlanDailyBudgetLabel => '일일 권장 사용량';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / 일';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return '$days일 남음';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return '$hours시간 남음';
+  }
+
+  @override
+  String get dataPlanExpired => '만료됨';
+
+  @override
+  String get expiryAlertsToggle => '만료 및 할당량 알림';
+
+  @override
+  String get expiryAlertsToggleDesc => '구독 만료 또는 데이터 부족 전에 알립니다';
+
+  @override
+  String get dataPlanOpenUsage => '상세 사용량 보기';
+
+  @override
+  String get dataPlanOpenUsageDesc => '앱, 도메인 및 노드별 트래픽 통계를 확인합니다';
+
+  @override
+  String get portalAccountTitle => '포털 계정 동기화';
+
+  @override
+  String get portalAccountSubtitle => '로그인하여 할당량, 기기 수 및 활성 세션을 동기화합니다';
+
+  @override
+  String get portalAccountSync => '포털 계정 연결';
+
+  @override
+  String get portalConnectSubtitle => '패널 계정을 연결해 구독 메타데이터를 새로고침합니다';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return '$email로 연결됨';
+  }
+
+  @override
+  String get portalOriginLabel => '포털 URL';
+
+  @override
+  String get portalEmailLabel => '이메일';
+
+  @override
+  String get portalPasswordLabel => '비밀번호';
+
+  @override
+  String get portalRememberLogin => 'URL 및 이메일 기억';
+
+  @override
+  String get portalRememberLoginDesc => '포털 URL과 이메일만 저장합니다 (비밀번호는 저장하지 않음)';
+
+  @override
+  String get portalSecurityFooter =>
+      '비밀번호는 로그인 시에만 사용되며 디스크에 저장되지 않습니다. 로컬에는 세션 토큰만 보관됩니다.';
+
+  @override
+  String get portalSignInSync => '로그인 및 동기화';
+
+  @override
+  String get portalSigningIn => '로그인 중...';
+
+  @override
+  String get portalRefreshSync => '플랜 및 세션 새로고침';
+
+  @override
+  String get portalDisconnect => '포털 계정 연결 해제';
+
+  @override
+  String get portalConnectedTip => '포털 계정이 연결되고 동기화되었습니다';
+
+  @override
+  String get portalDisconnectedTip => '연결이 해제되고 저장된 입력이 삭제되었습니다';
+
+  @override
+  String get portalSessionExpired => '포털 세션이 만료되었습니다. 다시 로그인하세요';
+
+  @override
+  String get portalInvalidUrl => '유효한 http:// 또는 https:// 포털 URL을 입력하세요';
+
+  @override
+  String get portalInvalidEmail => '유효한 이메일 주소를 입력하세요';
+
+  @override
+  String get portalNoUrlReturned => '로그인되었지만 구독 URL이 반환되지 않았습니다';
+
+  @override
+  String get portalPlanName => '플랜';
+
+  @override
+  String get portalDevicesLabel => '기기';
+
+  @override
+  String get portalResetDayLabel => '할당량 초기화 날짜';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return '매월 $day일';
+  }
+
+  @override
+  String get portalCopySubLink => '구독 URL 복사';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return '활성 세션 ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions => '이 포털에서 보고된 활성 세션 정보가 없습니다';
+
+  @override
+  String get portalQuickActions => '포털 바로가기';
+
+  @override
+  String get portalOpenPlans => '플랜 및 갱신';
+
+  @override
+  String get portalOpenOrders => '주문 내역';
+
+  @override
+  String get portalOpenInvite => '추천';
+
+  @override
+  String get portalOpenTickets => '지원 티켓';
 }

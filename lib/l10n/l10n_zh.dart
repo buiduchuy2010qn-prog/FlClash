@@ -4599,4 +4599,314 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       '配置文件 YAML 格式有误或超过 4 MB 离线扫描上限，请在信任前手动检查。';
+
+  @override
+  String get smartHubTitle => '智能中心';
+
+  @override
+  String get smartHubSubtitle => '快捷预设、网络诊断、测速、流量套餐与面板同步';
+
+  @override
+  String get smartPresetsSection => '快捷预设与防护';
+
+  @override
+  String get smartDiagnosticsSection => '网络诊断与工具';
+
+  @override
+  String get smartAccountSection => '订阅与账户';
+
+  @override
+  String get optimize4gPreset => '4G/5G 移动网络优化';
+
+  @override
+  String get optimize4gPresetDesc => '优化移动 TUN MTU 1400、DNS 路由与 IPv4 稳定性';
+
+  @override
+  String get optimize4gAppliedTip => '已应用 4G/5G 移动网络优化';
+
+  @override
+  String get speedBoostPreset => '极速增强';
+
+  @override
+  String get speedBoostPresetDesc => '启用 TCP 并发、统一延迟测速与 BBR 拥塞控制';
+
+  @override
+  String get speedBoostAppliedTip => '已应用极速增强';
+
+  @override
+  String get adBlockShieldTitle => '广告与追踪拦截';
+
+  @override
+  String get adBlockShieldDesc => '使用安全规则拦截常见广告与遥测域名';
+
+  @override
+  String get adBlockShieldAppliedTip => '已开启广告与追踪拦截';
+
+  @override
+  String get adBlockShieldDisabledTip => '已关闭广告与追踪拦截';
+
+  @override
+  String get smartFailoverTitle => '智能故障转移';
+
+  @override
+  String get smartFailoverDesc => '被动检测流量停滞并切换至最快的备用节点';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return '上次切换：$from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => '防截屏隐私保护';
+
+  @override
+  String get privacyScreenShieldDesc => '在截屏和任务切换器中隐藏应用内容';
+
+  @override
+  String get customSniSection => '自定义 SNI 覆盖';
+
+  @override
+  String get customSniHostLabel => 'SNI 主机名';
+
+  @override
+  String get customSniApply => '应用 SNI 覆盖';
+
+  @override
+  String get customSniClear => '清除 SNI 覆盖';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return '自定义 SNI 已设为 $host';
+  }
+
+  @override
+  String get customSniClearedTip => '已清除自定义 SNI 覆盖';
+
+  @override
+  String get customSniInvalidTip => '请输入有效的域名主机名（不允许填写 IP 地址）';
+
+  @override
+  String get customSniOversizedWarning => '配置文件超过 4 MB，为确保安全已跳过 SNI 覆盖。';
+
+  @override
+  String get speedtestTitle => '当前节点测速';
+
+  @override
+  String get speedtestSubtitle => '通过当前代理测量实际下载速度与首字节延迟';
+
+  @override
+  String get speedtestRun => '开始测速';
+
+  @override
+  String get speedtestRunning => '正在测试当前连接...';
+
+  @override
+  String get speedtestVpnRequired => '请先启动 VPN 再进行测速';
+
+  @override
+  String get speedtestThroughputLabel => '下载速度';
+
+  @override
+  String get speedtestTtfbLabel => '首字节延迟 (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => '已传输数据';
+
+  @override
+  String get speedtestEndpointLabel => '测试节点';
+
+  @override
+  String get speedtestFailedLabel => '测速失败';
+
+  @override
+  String get speedtestActiveNote => '仅通过当前连接测速，不会更改您选择的节点。多节点后台测速将在后续版本中推出。';
+
+  @override
+  String get leakCheckTitle => 'DNS 与 IP 泄漏检测';
+
+  @override
+  String get leakCheckDesc => '对比代理出口与直连 IP、加密 DNS 与 IPv6 隔离状态';
+
+  @override
+  String get leakCheckProtected => '已保护（隧道运行中）';
+
+  @override
+  String get leakCheckExposed => '未隔离 / 直连出口';
+
+  @override
+  String get leakCheckTunnelIp => '隧道出口 IP';
+
+  @override
+  String get leakCheckDirectIp => '直连运营商 IP';
+
+  @override
+  String get leakCheckDnsStatus => '加密 DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => '已启用（安全）';
+
+  @override
+  String get leakCheckDnsWarn => '未加密或未开启';
+
+  @override
+  String get leakCheckIpv6Safe => '未检测到 IPv6 泄漏';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 与直连出口一致';
+
+  @override
+  String get leakCheckWebRtcNote => '建议结合加密 DNS 开启浏览器的 WebRTC 隐私选项，防止暴露本地网络接口。';
+
+  @override
+  String get dataPlanTitle => '流量套餐与配额';
+
+  @override
+  String get dataPlanSubtitle => '查看订阅流量配额、到期倒计时与提醒开关';
+
+  @override
+  String get dataPlanNoSubscription => '当前配置未提供订阅流量配额信息';
+
+  @override
+  String get dataPlanRemainingLabel => '剩余流量';
+
+  @override
+  String get dataPlanCountdownLabel => '剩余时间';
+
+  @override
+  String get dataPlanDailyBudgetLabel => '每日可用预算';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / 天';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return '剩余 $days 天';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return '剩余 $hours 小时';
+  }
+
+  @override
+  String get dataPlanExpired => '已过期';
+
+  @override
+  String get expiryAlertsToggle => '到期与低流量提醒';
+
+  @override
+  String get expiryAlertsToggleDesc => '在订阅即将到期或剩余流量偏低时发出提醒';
+
+  @override
+  String get dataPlanOpenUsage => '查看详细流量统计';
+
+  @override
+  String get dataPlanOpenUsageDesc => '查看按应用、域名与节点分类的流量统计';
+
+  @override
+  String get portalAccountTitle => '面板账户同步';
+
+  @override
+  String get portalAccountSubtitle => '登录以同步套餐流量、设备数和在线会话';
+
+  @override
+  String get portalAccountSync => '关联面板账户';
+
+  @override
+  String get portalConnectSubtitle => '绑定面板以刷新订阅元数据';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return '已登录：$email';
+  }
+
+  @override
+  String get portalOriginLabel => '面板地址';
+
+  @override
+  String get portalEmailLabel => '邮箱';
+
+  @override
+  String get portalPasswordLabel => '密码';
+
+  @override
+  String get portalRememberLogin => '记住网址与邮箱';
+
+  @override
+  String get portalRememberLoginDesc => '仅保存网址与邮箱，绝不保存明文密码';
+
+  @override
+  String get portalSecurityFooter => '密码仅用于登录请求，绝不写入本地存储，本地仅保存会话令牌。';
+
+  @override
+  String get portalSignInSync => '登录并同步';
+
+  @override
+  String get portalSigningIn => '正在登录...';
+
+  @override
+  String get portalRefreshSync => '刷新套餐与会话';
+
+  @override
+  String get portalDisconnect => '断开面板账户';
+
+  @override
+  String get portalConnectedTip => '面板账户已连接并同步';
+
+  @override
+  String get portalDisconnectedTip => '已断开面板账户并清除保存的字段';
+
+  @override
+  String get portalSessionExpired => '面板会话已过期，请重新登录';
+
+  @override
+  String get portalInvalidUrl => '请输入有效的 http:// 或 https:// 面板地址';
+
+  @override
+  String get portalInvalidEmail => '请输入有效的电子邮箱地址';
+
+  @override
+  String get portalNoUrlReturned => '已登录，但面板未返回订阅链接';
+
+  @override
+  String get portalPlanName => '套餐';
+
+  @override
+  String get portalDevicesLabel => '设备数';
+
+  @override
+  String get portalResetDayLabel => '流量重置日';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return '每月 $day 日';
+  }
+
+  @override
+  String get portalCopySubLink => '复制订阅链接';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return '在线会话 ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions => '该面板未返回在线会话信息';
+
+  @override
+  String get portalQuickActions => '面板快捷入口';
+
+  @override
+  String get portalOpenPlans => '套餐与续费';
+
+  @override
+  String get portalOpenOrders => '我的订单';
+
+  @override
+  String get portalOpenInvite => '邀请返利';
+
+  @override
+  String get portalOpenTickets => '我的工单';
 }

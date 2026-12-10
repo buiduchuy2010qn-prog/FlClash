@@ -4942,4 +4942,339 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       'El YAML del perfil está dañado o supera el límite de 4 MB; revísalo manualmente antes de confiar.';
+
+  @override
+  String get smartHubTitle => 'Smart Hub';
+
+  @override
+  String get smartHubSubtitle =>
+      'Ajustes rápidos, diagnóstico, prueba de velocidad y cuenta del portal';
+
+  @override
+  String get smartPresetsSection => 'Ajustes rápidos y protección';
+
+  @override
+  String get smartDiagnosticsSection => 'Diagnóstico y herramientas';
+
+  @override
+  String get smartAccountSection => 'Suscripción y cuenta';
+
+  @override
+  String get optimize4gPreset => 'Optimización móvil 4G/5G';
+
+  @override
+  String get optimize4gPresetDesc =>
+      'Ajusta TUN MTU 1400, enrutamiento DNS y estabilidad IPv4';
+
+  @override
+  String get optimize4gAppliedTip => 'Optimización móvil 4G/5G aplicada';
+
+  @override
+  String get speedBoostPreset => 'SpeedBoost';
+
+  @override
+  String get speedBoostPresetDesc =>
+      'Activa concurrencia TCP, latencia unificada y control BBR';
+
+  @override
+  String get speedBoostAppliedTip => 'SpeedBoost aplicado';
+
+  @override
+  String get adBlockShieldTitle => 'Escudo contra anuncios y rastreadores';
+
+  @override
+  String get adBlockShieldDesc =>
+      'Bloquea dominios conocidos de anuncios y telemetría';
+
+  @override
+  String get adBlockShieldAppliedTip => 'Escudo contra anuncios activado';
+
+  @override
+  String get adBlockShieldDisabledTip => 'Escudo contra anuncios desactivado';
+
+  @override
+  String get smartFailoverTitle => 'Conmutación inteligente';
+
+  @override
+  String get smartFailoverDesc =>
+      'Detecta tráfico detenido de forma pasiva y cambia al nodo más rápido';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return 'Último cambio: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => 'Escudo de privacidad de pantalla';
+
+  @override
+  String get privacyScreenShieldDesc =>
+      'Oculta el contenido en capturas de pantalla y selector de apps';
+
+  @override
+  String get customSniSection => 'Anulación de SNI personalizada';
+
+  @override
+  String get customSniHostLabel => 'Nombre de host SNI';
+
+  @override
+  String get customSniApply => 'Aplicar SNI';
+
+  @override
+  String get customSniClear => 'Borrar SNI';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return 'SNI personalizado establecido en $host';
+  }
+
+  @override
+  String get customSniClearedTip => 'Anulación de SNI borrada';
+
+  @override
+  String get customSniInvalidTip =>
+      'Introduce un dominio válido (no se permiten direcciones IP)';
+
+  @override
+  String get customSniOversizedWarning =>
+      'El perfil supera 4 MB; se omitió la anulación SNI por seguridad.';
+
+  @override
+  String get speedtestTitle => 'Prueba de velocidad del nodo activo';
+
+  @override
+  String get speedtestSubtitle =>
+      'Mide velocidad de descarga real y TTFB con tu proxy actual';
+
+  @override
+  String get speedtestRun => 'Iniciar prueba';
+
+  @override
+  String get speedtestRunning => 'Probando conexión activa...';
+
+  @override
+  String get speedtestVpnRequired =>
+      'Inicia la VPN antes de ejecutar la prueba';
+
+  @override
+  String get speedtestThroughputLabel => 'Velocidad de descarga';
+
+  @override
+  String get speedtestTtfbLabel => 'Primer byte (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => 'Transferido';
+
+  @override
+  String get speedtestEndpointLabel => 'Servidor de prueba';
+
+  @override
+  String get speedtestFailedLabel => 'Prueba fallida';
+
+  @override
+  String get speedtestActiveNote =>
+      'Mide el rendimiento en la conexión activa sin cambiar tu nodo seleccionado. Las pruebas multinodo en segundo plano están previstas para una próxima versión.';
+
+  @override
+  String get leakCheckTitle => 'Comprobación de fugas DNS e IP';
+
+  @override
+  String get leakCheckDesc =>
+      'Compara la IP del túnel frente a la directa, DNS cifrado e IPv6';
+
+  @override
+  String get leakCheckProtected => 'Protegido (túnel activo)';
+
+  @override
+  String get leakCheckExposed => 'Sin aislamiento / Salida directa';
+
+  @override
+  String get leakCheckTunnelIp => 'IP de salida del túnel';
+
+  @override
+  String get leakCheckDirectIp => 'IP directa del proveedor';
+
+  @override
+  String get leakCheckDnsStatus => 'DNS cifrado / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => 'Activo (protegido)';
+
+  @override
+  String get leakCheckDnsWarn => 'Sin cifrar o desactivado';
+
+  @override
+  String get leakCheckIpv6Safe => 'No se detectó fuga IPv6';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 coincide con la salida directa';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'Activa la privacidad de IP WebRTC en tu navegador junto con DNS cifrado para evitar exponer interfaces locales.';
+
+  @override
+  String get dataPlanTitle => 'Plan de datos y cuota';
+
+  @override
+  String get dataPlanSubtitle =>
+      'Controla cuota de datos, vencimiento y alertas de uso';
+
+  @override
+  String get dataPlanNoSubscription =>
+      'El perfil activo no informa cuota de suscripción';
+
+  @override
+  String get dataPlanRemainingLabel => 'Cuota restante';
+
+  @override
+  String get dataPlanCountdownLabel => 'Tiempo restante';
+
+  @override
+  String get dataPlanDailyBudgetLabel => 'Presupuesto diario';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / día';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return '$days días restantes';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return '$hours horas restantes';
+  }
+
+  @override
+  String get dataPlanExpired => 'Caducado';
+
+  @override
+  String get expiryAlertsToggle => 'Alertas de vencimiento y cuota';
+
+  @override
+  String get expiryAlertsToggleDesc =>
+      'Avisa antes de que caduque la suscripción o se agote la cuota';
+
+  @override
+  String get dataPlanOpenUsage => 'Ver uso detallado';
+
+  @override
+  String get dataPlanOpenUsageDesc =>
+      'Consulta el tráfico por app, dominio y nodo';
+
+  @override
+  String get portalAccountTitle => 'Sincronización de cuenta del portal';
+
+  @override
+  String get portalAccountSubtitle =>
+      'Inicia sesión para sincronizar cuota, dispositivos y sesiones';
+
+  @override
+  String get portalAccountSync => 'Conectar cuenta del portal';
+
+  @override
+  String get portalConnectSubtitle =>
+      'Vincula el panel para actualizar los metadatos de suscripción';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return 'Conectado como $email';
+  }
+
+  @override
+  String get portalOriginLabel => 'URL del portal';
+
+  @override
+  String get portalEmailLabel => 'Correo electrónico';
+
+  @override
+  String get portalPasswordLabel => 'Contraseña';
+
+  @override
+  String get portalRememberLogin => 'Recordar URL y correo';
+
+  @override
+  String get portalRememberLoginDesc =>
+      'Guarda solo URL y correo (nunca se guardan contraseñas)';
+
+  @override
+  String get portalSecurityFooter =>
+      'Las contraseñas solo se usan para iniciar sesión y nunca se guardan en disco. Solo se almacena el token de sesión.';
+
+  @override
+  String get portalSignInSync => 'Iniciar sesión y sincronizar';
+
+  @override
+  String get portalSigningIn => 'Iniciando sesión...';
+
+  @override
+  String get portalRefreshSync => 'Actualizar plan y sesiones';
+
+  @override
+  String get portalDisconnect => 'Desconectar cuenta del portal';
+
+  @override
+  String get portalConnectedTip => 'Cuenta del portal conectada y sincronizada';
+
+  @override
+  String get portalDisconnectedTip =>
+      'Cuenta desconectada y datos guardados borrados';
+
+  @override
+  String get portalSessionExpired =>
+      'La sesión del portal caducó; inicia sesión de nuevo';
+
+  @override
+  String get portalInvalidUrl => 'Introduce una URL http:// o https:// válida';
+
+  @override
+  String get portalInvalidEmail => 'Introduce una dirección de correo válida';
+
+  @override
+  String get portalNoUrlReturned =>
+      'Sesión iniciada, pero no se devolvió enlace de suscripción';
+
+  @override
+  String get portalPlanName => 'Plan';
+
+  @override
+  String get portalDevicesLabel => 'Dispositivos';
+
+  @override
+  String get portalResetDayLabel => 'Día de reinicio';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return 'Día $day del mes';
+  }
+
+  @override
+  String get portalCopySubLink => 'Copiar enlace de suscripción';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'Sesiones activas ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions =>
+      'Este portal no informa sesiones activas';
+
+  @override
+  String get portalQuickActions => 'Accesos del portal';
+
+  @override
+  String get portalOpenPlans => 'Planes y renovación';
+
+  @override
+  String get portalOpenOrders => 'Pedidos';
+
+  @override
+  String get portalOpenInvite => 'Invitaciones';
+
+  @override
+  String get portalOpenTickets => 'Tickets de soporte';
 }

@@ -1,0 +1,263 @@
+import 'dart:async';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/usage/usage.dart';
+import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'carrier_plan_helpers.dart';
+import 'portal_account_sheet.dart';
+
+Future<void> showCarrierPlanSheet(BuildContext context, {Profile? profile}) {
+  return showNestedSheet<void>(
+    context,
+    builder: (_) => CarrierPlanSheet(initialProfile: profile),
+  );
+}
+
+class CarrierPlanSheet extends ConsumerStatefulWidget {
+  const CarrierPlanSheet({super.key, this.initialProfile});
+
+  final Profile? initialProfile;
+
+  @override
+  ConsumerState<CarrierPlanSheet> createState() => _CarrierPlanSheetState();
+}
+
+class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
+  var _refreshing = false;
+
+  Profile? _resolveTargetProfile(List<Profile> profiles, int? currentId) {
+    final initial = widget.initialProfile;
+    if (initial != null) {
+      return profiles.getProfile(initial.id) ?? initial;
+    }
+    if (currentId != null) {
+      final current = profiles.getProfile(currentId);
+      if (current != null) return current;
+    }
+    return profiles.firstOrNull;
+  }
+
+  Future<void> _refreshProfile(Profile profile) async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      if (profile.type == ProfileType.url) {
+        await ref
+            .read(profilesActionProvider.notifier)
+            .updateProfile(profile, showLoading: true);
+      }
+      await ref
+          .read(profilesActionProvider.notifier)
+          .refreshPortalStatus(profile, force: true);
+    } finally {
+      if (mounted) {
+        setState(() => _refreshing = false);
+      }
+    }
+  }
+
+  Color _levelColor(BuildContext context, DataPlanAlertLevel level) {
+    final colors = context.colorScheme;
+    return switch (level) {
+      DataPlanAlertLevel.healthy => colors.success,
+      DataPlanAlertLevel.caution => colors.warning,
+      DataPlanAlertLevel.critical || DataPlanAlertLevel.expired => colors.error,
+    };
+  }
+
+  Widget _buildQuotaSection(
+    BuildContext context, {
+    required Profile? target,
+    required DataPlanSummary? summary,
+    required SubscriptionDeviceMeta? meta,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    if (target == null || summary == null) {
+      return generateSection(
+        title: target?.realLabel ?? l.dataPlanTitle,
+        items: [
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.info),
+            title: Text(l.dataPlanNoSubscription),
+          ),
+        ],
+      );
+    }
+    final statusColor = _levelColor(context, summary.alertLevel);
+    final countdown = formatDataPlanCountdown(l, summary);
+    final percent = (summary.usageRatio * 100).round();
+    return generateSection(
+      title: meta?.planName ?? target.realLabel,
+      items: [
+        if (summary.hasQuota)
+          DecorationListItem(
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Flexible(
+                  child: Text(
+                    '${summary.usedBytes.traffic.show} / '
+                    '${summary.totalBytes.traffic.show}',
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .toTabular,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  '$percent%',
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(color: statusColor)
+                      .toTabular,
+                ),
+              ],
+            ),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(
+                minHeight: 6,
+                value: summary.usageRatio,
+                backgroundColor: colors.primary.opacity15,
+              ),
+            ),
+          ),
+        if (summary.hasQuota)
+          DetailRow(
+            title: l.dataPlanRemainingLabel,
+            value: Text(
+              summary.remainingBytes.traffic.show,
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: statusColor)
+                  .toTabular,
+            ),
+          ),
+        DetailRow(
+          title: l.dataPlanCountdownLabel,
+          value: Text(
+            countdown,
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(color: statusColor),
+          ),
+        ),
+        if (summary.expireDate case final expireDate?)
+          DetailRow(title: l.expireTime, value: Text(expireDate.show)),
+        if (summary.dailyBudgetBytes case final budget?)
+          DetailRow(
+            title: l.dataPlanDailyBudgetLabel,
+            value: Text(l.dataPlanDailyBudgetValue(budget.traffic.show)),
+          ),
+        if (meta != null && meta.hasCounts)
+          DetailRow(
+            title: l.portalDevicesLabel,
+            value: Text(meta.badgeLabel ?? '-'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildActionsSection(
+    BuildContext context, {
+    required Profile? target,
+    required bool expiryAlertsEnabled,
+  }) {
+    final l = context.appLocalizations;
+    return generateSection(
+      title: l.smartAccountSection,
+      items: [
+        ListItem.toggle(
+          leading: const GlyphIcon(AppGlyphs.info),
+          title: Text(l.expiryAlertsToggle),
+          subtitle: Text(l.expiryAlertsToggleDesc),
+          value: expiryAlertsEnabled,
+          onChanged: (value) {
+            ref.read(expiryAlertsEnabledProvider.notifier).value = value;
+          },
+        ),
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.dataUsage),
+          title: Text(l.dataPlanOpenUsage),
+          subtitle: Text(l.dataPlanOpenUsageDesc),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => showUsageSheet(context),
+        ),
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.account),
+          title: Text(l.portalAccountTitle),
+          subtitle: Text(l.portalAccountSubtitle),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () {
+            unawaited(showPortalAccountSheet(context, profile: target));
+          },
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final profiles = ref.watch(profilesProvider);
+    final currentId = ref.watch(currentProfileIdProvider);
+    final target = _resolveTargetProfile(profiles, currentId);
+    final meta = target == null
+        ? null
+        : ref.watch(subscriptionInsightsProvider.select((s) => s[target.id]));
+    final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
+    final summary = summarizeDataPlan(target?.subscriptionInfo);
+
+    return Scaffold(
+      title: l.dataPlanTitle,
+      iconActions: [
+        if (target != null)
+          IconButtonData(
+            glyph: AppGlyphs.refresh,
+            tooltip: l.update,
+            isLoading: _refreshing,
+            onPressed: _refreshing
+                ? null
+                : () => unawaited(_refreshProfile(target)),
+          ),
+      ],
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.contentTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  _buildQuotaSection(
+                    context,
+                    target: target,
+                    summary: summary,
+                    meta: meta,
+                  ),
+                  _buildActionsSection(
+                    context,
+                    target: target,
+                    expiryAlertsEnabled: expiryAlertsEnabled,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

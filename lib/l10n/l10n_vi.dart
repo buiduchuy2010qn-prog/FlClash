@@ -4886,4 +4886,339 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get securityFindingUnscannedDesc =>
       'Tệp YAML bị lỗi cú pháp hoặc vượt giới hạn quét ngoại tuyến 4 MB; hãy kiểm tra thủ công trước khi tin cậy.';
+
+  @override
+  String get smartHubTitle => 'Trung tâm thông minh';
+
+  @override
+  String get smartHubSubtitle =>
+      'Chế độ nhanh, chẩn đoán, đo tốc độ, gói cước và đồng bộ cổng';
+
+  @override
+  String get smartPresetsSection => 'Chế độ nhanh & Bảo vệ';
+
+  @override
+  String get smartDiagnosticsSection => 'Chẩn đoán & Công cụ';
+
+  @override
+  String get smartAccountSection => 'Gói cước & Tài khoản';
+
+  @override
+  String get optimize4gPreset => 'Tối ưu mạng di động 4G/5G';
+
+  @override
+  String get optimize4gPresetDesc =>
+      'Tinh chỉnh TUN MTU 1400, định tuyến DNS và độ ổn định IPv4';
+
+  @override
+  String get optimize4gAppliedTip => 'Đã áp dụng Tối ưu mạng di động 4G/5G';
+
+  @override
+  String get speedBoostPreset => 'Tăng tốc kết nối';
+
+  @override
+  String get speedBoostPresetDesc =>
+      'Bật kết nối TCP song song, đo trễ thống nhất và điều khiển BBR';
+
+  @override
+  String get speedBoostAppliedTip => 'Đã áp dụng chế độ Tăng tốc kết nối';
+
+  @override
+  String get adBlockShieldTitle => 'Lá chắn quảng cáo & theo dõi';
+
+  @override
+  String get adBlockShieldDesc =>
+      'Chặn tên miền quảng cáo và theo dõi bằng quy tắc an toàn';
+
+  @override
+  String get adBlockShieldAppliedTip => 'Đã bật Lá chắn quảng cáo & theo dõi';
+
+  @override
+  String get adBlockShieldDisabledTip => 'Đã tắt Lá chắn quảng cáo & theo dõi';
+
+  @override
+  String get smartFailoverTitle => 'Chuyển nút dự phòng thông minh';
+
+  @override
+  String get smartFailoverDesc =>
+      'Phát hiện thụ động khi nghẽn lưu lượng và chuyển sang nút dự phòng nhanh nhất';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return 'Lần chuyển gần nhất: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => 'Lá chắn chống chụp màn hình';
+
+  @override
+  String get privacyScreenShieldDesc =>
+      'Ẩn nội dung ứng dụng khi chụp màn hình và trong đa nhiệm';
+
+  @override
+  String get customSniSection => 'Ghi đè SNI tùy chỉnh';
+
+  @override
+  String get customSniHostLabel => 'Tên miền SNI';
+
+  @override
+  String get customSniApply => 'Áp dụng ghi đè SNI';
+
+  @override
+  String get customSniClear => 'Xóa ghi đè SNI';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return 'Đã đặt SNI tùy chỉnh thành $host';
+  }
+
+  @override
+  String get customSniClearedTip => 'Đã xóa ghi đè SNI tùy chỉnh';
+
+  @override
+  String get customSniInvalidTip =>
+      'Nhập tên miền hợp lệ (không chấp nhận địa chỉ IP)';
+
+  @override
+  String get customSniOversizedWarning =>
+      'Hồ sơ vượt quá 4 MB; đã bỏ qua ghi đè SNI để đảm bảo an toàn.';
+
+  @override
+  String get speedtestTitle => 'Đo tốc độ nút đang dùng';
+
+  @override
+  String get speedtestSubtitle =>
+      'Đo tốc độ tải thực tế và TTFB qua proxy đang kết nối';
+
+  @override
+  String get speedtestRun => 'Chạy đo tốc độ';
+
+  @override
+  String get speedtestRunning => 'Đang đo tốc độ kết nối hiện tại...';
+
+  @override
+  String get speedtestVpnRequired => 'Hãy bật VPN trước khi chạy đo tốc độ';
+
+  @override
+  String get speedtestThroughputLabel => 'Tốc độ tải xuống';
+
+  @override
+  String get speedtestTtfbLabel => 'Phản hồi đầu tiên (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => 'Dữ liệu đã tải';
+
+  @override
+  String get speedtestEndpointLabel => 'Máy chủ kiểm tra';
+
+  @override
+  String get speedtestFailedLabel => 'Đo tốc độ thất bại';
+
+  @override
+  String get speedtestActiveNote =>
+      'Đo băng thông qua kết nối hiện tại mà không thay đổi nút bạn đang chọn. Đo nhiều nút chạy nền sẽ được bổ sung ở phiên bản tiếp theo.';
+
+  @override
+  String get leakCheckTitle => 'Kiểm tra rò rỉ DNS & IP';
+
+  @override
+  String get leakCheckDesc =>
+      'So sánh IP đường hầm và IP trực tiếp, mã hóa DNS và cách ly IPv6';
+
+  @override
+  String get leakCheckProtected => 'Đã bảo vệ (Đường hầm đang bật)';
+
+  @override
+  String get leakCheckExposed => 'Chưa cách ly / Đi thẳng';
+
+  @override
+  String get leakCheckTunnelIp => 'IP thoát đường hầm';
+
+  @override
+  String get leakCheckDirectIp => 'IP trực tiếp nhà mạng';
+
+  @override
+  String get leakCheckDnsStatus => 'DNS mã hóa / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => 'Đang bật (An toàn)';
+
+  @override
+  String get leakCheckDnsWarn => 'Chưa mã hóa hoặc đang tắt';
+
+  @override
+  String get leakCheckIpv6Safe => 'Không phát hiện rò rỉ IPv6';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 trùng với kết nối trực tiếp';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'Hãy bật quyền riêng tư IP WebRTC trên trình duyệt cùng với DNS mã hóa để tránh lộ giao diện cục bộ.';
+
+  @override
+  String get dataPlanTitle => 'Gói cước & Dung lượng';
+
+  @override
+  String get dataPlanSubtitle =>
+      'Theo dõi dung lượng gói, đếm ngược hết hạn và cảnh báo';
+
+  @override
+  String get dataPlanNoSubscription =>
+      'Hồ sơ hiện tại chưa có thông tin dung lượng gói cước';
+
+  @override
+  String get dataPlanRemainingLabel => 'Dung lượng còn lại';
+
+  @override
+  String get dataPlanCountdownLabel => 'Thời gian còn lại';
+
+  @override
+  String get dataPlanDailyBudgetLabel => 'Định mức mỗi ngày';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / ngày';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return 'Còn $days ngày';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return 'Còn $hours giờ';
+  }
+
+  @override
+  String get dataPlanExpired => 'Đã hết hạn';
+
+  @override
+  String get expiryAlertsToggle => 'Cảnh báo hết hạn & dung lượng';
+
+  @override
+  String get expiryAlertsToggleDesc =>
+      'Thông báo trước khi gói sắp hết hạn hoặc sắp hết dung lượng';
+
+  @override
+  String get dataPlanOpenUsage => 'Xem thống kê lưu lượng chi tiết';
+
+  @override
+  String get dataPlanOpenUsageDesc =>
+      'Xem thống kê lưu lượng theo ứng dụng, tên miền và máy chủ';
+
+  @override
+  String get portalAccountTitle => 'Đồng bộ tài khoản cổng dịch vụ';
+
+  @override
+  String get portalAccountSubtitle =>
+      'Đăng nhập để đồng bộ dung lượng, số thiết bị và phiên hoạt động';
+
+  @override
+  String get portalAccountSync => 'Liên kết tài khoản cổng';
+
+  @override
+  String get portalConnectSubtitle =>
+      'Liên kết bảng điều khiển để cập nhật thông tin gói cước';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return 'Đã kết nối với $email';
+  }
+
+  @override
+  String get portalOriginLabel => 'Địa chỉ cổng (URL)';
+
+  @override
+  String get portalEmailLabel => 'Email';
+
+  @override
+  String get portalPasswordLabel => 'Mật khẩu';
+
+  @override
+  String get portalRememberLogin => 'Ghi nhớ URL & Email';
+
+  @override
+  String get portalRememberLoginDesc =>
+      'Chỉ lưu địa chỉ cổng và email (không bao giờ lưu mật khẩu)';
+
+  @override
+  String get portalSecurityFooter =>
+      'Mật khẩu chỉ dùng để đăng nhập và không bao giờ lưu xuống thiết bị. Chỉ mã phiên làm việc được lưu cục bộ.';
+
+  @override
+  String get portalSignInSync => 'Đăng nhập & Đồng bộ';
+
+  @override
+  String get portalSigningIn => 'Đang đăng nhập...';
+
+  @override
+  String get portalRefreshSync => 'Làm mới gói & phiên';
+
+  @override
+  String get portalDisconnect => 'Ngắt kết nối tài khoản cổng';
+
+  @override
+  String get portalConnectedTip => 'Đã kết nối và đồng bộ tài khoản cổng';
+
+  @override
+  String get portalDisconnectedTip =>
+      'Đã ngắt kết nối tài khoản và xóa thông tin đã lưu';
+
+  @override
+  String get portalSessionExpired =>
+      'Phiên đăng nhập cổng đã hết hạn; vui lòng đăng nhập lại';
+
+  @override
+  String get portalInvalidUrl =>
+      'Nhập địa chỉ cổng http:// hoặc https:// hợp lệ';
+
+  @override
+  String get portalInvalidEmail => 'Nhập địa chỉ email hợp lệ';
+
+  @override
+  String get portalNoUrlReturned =>
+      'Đã đăng nhập nhưng cổng không trả về liên kết gói cước';
+
+  @override
+  String get portalPlanName => 'Gói dịch vụ';
+
+  @override
+  String get portalDevicesLabel => 'Thiết bị';
+
+  @override
+  String get portalResetDayLabel => 'Ngày đặt lại dung lượng';
+
+  @override
+  String portalResetDayValue(Object day) {
+    return 'Ngày $day hàng tháng';
+  }
+
+  @override
+  String get portalCopySubLink => 'Sao chép liên kết đăng ký';
+
+  @override
+  String portalActiveSessionsTitle(Object count) {
+    return 'Phiên đang hoạt động ($count)';
+  }
+
+  @override
+  String get portalNoActiveSessions =>
+      'Cổng này không cung cấp thông tin phiên đang hoạt động';
+
+  @override
+  String get portalQuickActions => 'Lối tắt cổng dịch vụ';
+
+  @override
+  String get portalOpenPlans => 'Gói cước & Gia hạn';
+
+  @override
+  String get portalOpenOrders => 'Đơn hàng';
+
+  @override
+  String get portalOpenInvite => 'Giới thiệu';
+
+  @override
+  String get portalOpenTickets => 'Yêu cầu hỗ trợ';
 }

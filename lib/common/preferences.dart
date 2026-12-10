@@ -68,6 +68,12 @@ class Preferences {
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
   static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
   static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
+  static const _subscriptionInsightsKey = 'subscription_insights_v1';
+  static const _portalAccountsKey = 'portal_accounts_v1';
+  static const _portalRememberLoginKey = 'portal_remember_login_v1';
+  static const _portalSavedOriginKey = 'portal_saved_origin_v1';
+  static const _portalSavedEmailKey = 'portal_saved_email_v1';
+  static const _legacyPortalSavedPasswordKey = 'portal_saved_password_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -366,6 +372,36 @@ class Preferences {
 
   Future<void> setTrustedSecurityProfiles(String? value) =>
       _setString(_trustedSecurityProfilesKey, value);
+
+  Future<String?> getSubscriptionInsights() =>
+      _getString(_subscriptionInsightsKey);
+
+  Future<void> setSubscriptionInsights(String? value) =>
+      _setString(_subscriptionInsightsKey, value);
+
+  Future<String?> getPortalAccounts() => _getString(_portalAccountsKey);
+
+  Future<void> setPortalAccounts(String? value) =>
+      _setString(_portalAccountsKey, value);
+
+  Future<bool> getPortalRememberLogin() =>
+      _getBool(_portalRememberLoginKey, false);
+
+  Future<void> setPortalRememberLogin(bool value) =>
+      _setBool(_portalRememberLoginKey, value);
+
+  Future<String?> getPortalSavedOrigin() => _getString(_portalSavedOriginKey);
+
+  Future<void> setPortalSavedOrigin(String? value) =>
+      _setString(_portalSavedOriginKey, value);
+
+  Future<String?> getPortalSavedEmail() => _getString(_portalSavedEmailKey);
+
+  Future<void> setPortalSavedEmail(String? value) =>
+      _setString(_portalSavedEmailKey, value);
+
+  Future<void> clearLegacyPortalSavedPassword() =>
+      _setString(_legacyPortalSavedPasswordKey, null);
 
   Future<String?> getVersionGateCache() => _getString(_versionGateCacheKey);
 
