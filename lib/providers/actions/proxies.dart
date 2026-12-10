@@ -41,6 +41,7 @@ class ProxiesAction extends _$ProxiesAction {
     ref.listen<int>(delayTestConcurrencyProvider, (_, next) {
       _delayWindow?.pool.concurrency = next;
     });
+    ref.listen<bool>(autoSortAfterDelayTestProvider, (_, _) {});
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         cancelDelayTests();
@@ -298,8 +299,8 @@ class ProxiesAction extends _$ProxiesAction {
 
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
     await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
-    await _applyAutoDelaySortIfEnabled();
     if (!ref.mounted) return;
+    _applyAutoDelaySortIfEnabled();
     ref.read(sortNumProvider.notifier).add();
   }
 
@@ -307,17 +308,13 @@ class ProxiesAction extends _$ProxiesAction {
     await _runDelayTests([
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
     ]);
-    await _applyAutoDelaySortIfEnabled();
     if (!ref.mounted) return;
+    _applyAutoDelaySortIfEnabled();
     ref.read(sortNumProvider.notifier).add();
   }
 
-  Future<void> _applyAutoDelaySortIfEnabled() async {
-    if (!ref.mounted) return;
-    final autoSort = await ref
-        .read(autoSortAfterDelayTestProvider.notifier)
-        .ensureHydrated();
-    if (!autoSort || !ref.mounted) return;
+  void _applyAutoDelaySortIfEnabled() {
+    if (!ref.mounted || !ref.read(autoSortAfterDelayTestProvider)) return;
     if (ref.read(proxiesStyleSettingProvider).sortType !=
         ProxiesSortType.delay) {
       ref

@@ -23,6 +23,17 @@ Future<HttpServer> _startLoopbackProxy(
 }
 
 void main() {
+  HttpOverrides? bindingOverrides;
+
+  setUp(() {
+    bindingOverrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+  });
+
+  tearDown(() {
+    HttpOverrides.global = bindingOverrides;
+  });
+
   test('rejects invalid mixed ports and formats proxy credentials', () async {
     final zeroPort = await runActiveProxySpeedtest(mixedPort: 0);
     expect(zeroPort.ok, isFalse);
