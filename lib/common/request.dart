@@ -531,12 +531,14 @@ class Request {
     required String name,
     required String directory,
     ProgressCallback? onReceiveProgress,
+    void Function()? onVerifying,
     CancelToken? cancelToken,
   }) => _releases.downloadVerifiedRelease(
     tag: tag,
     name: name,
     directory: directory,
     onReceiveProgress: onReceiveProgress,
+    onVerifying: onVerifying,
     cancelToken: cancelToken,
   );
 }

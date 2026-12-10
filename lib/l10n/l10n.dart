@@ -9676,6 +9676,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide Debugging (Bank)'**
   String get dashboardCarrierBankToggleTitle;
+
+  /// No description provided for @wallpaperSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom App Wallpaper'**
+  String get wallpaperSectionTitle;
+
+  /// No description provided for @wallpaperPickImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Wallpaper Image'**
+  String get wallpaperPickImage;
+
+  /// No description provided for @wallpaperClearImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Default Background'**
+  String get wallpaperClearImage;
+
+  /// No description provided for @wallpaperQualityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Clarity Tier'**
+  String get wallpaperQualityTitle;
+
+  /// No description provided for @wallpaperQualityStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard HD (1440p)'**
+  String get wallpaperQualityStandard;
+
+  /// No description provided for @wallpaperQuality2k.
+  ///
+  /// In en, this message translates to:
+  /// **'High Detail 2K (2880p)'**
+  String get wallpaperQuality2k;
+
+  /// No description provided for @wallpaperQuality8k.
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra Original 8K (7680p)'**
+  String get wallpaperQuality8k;
+
+  /// No description provided for @wallpaperScrimTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Readability Overlay'**
+  String get wallpaperScrimTitle;
+
+  /// No description provided for @warpBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Cloudflare WARP Free Backup'**
+  String get warpBackupTitle;
+
+  /// No description provided for @warpBackupGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Registering Cloudflare WARP key…'**
+  String get warpBackupGenerating;
+
+  /// No description provided for @warpBackupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'1-tap WireGuard backup profile using Cloudflare\'s official API — 100/100 clean security score'**
+  String get warpBackupDesc;
+
+  /// No description provided for @warpProfileCreatedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare WARP Free profile created ({ip})'**
+  String warpProfileCreatedTip(String ip);
+
+  /// No description provided for @warpProfileFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to create WARP profile: {error}'**
+  String warpProfileFailedTip(String error);
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update'**
+  String get updateVerifying;
+
+  /// No description provided for @updateVerifyingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking SHA-256 signature for integrity...'**
+  String get updateVerifyingDesc;
+
+  /// No description provided for @updateInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing update'**
+  String get updateInstalling;
+
+  /// No description provided for @updateInstallingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the system prompt to finish updating. The APK will be deleted automatically.'**
+  String get updateInstallingDesc;
+
+  /// No description provided for @updateReadyAutoCleanDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified and ready. The APK will be deleted automatically after updating.'**
+  String get updateReadyAutoCleanDesc;
+
+  /// No description provided for @updateDeleteFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete APK'**
+  String get updateDeleteFile;
+
+  /// No description provided for @updateInstallNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Install now'**
+  String get updateInstallNow;
 }
 
 class _AppLocalizationsDelegate

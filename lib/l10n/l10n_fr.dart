@@ -5601,4 +5601,72 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Masquer le débogage (Banque)';
+
+  @override
+  String get wallpaperSectionTitle => 'Custom App Wallpaper';
+
+  @override
+  String get wallpaperPickImage => 'Choose Wallpaper Image';
+
+  @override
+  String get wallpaperClearImage => 'Reset Default Background';
+
+  @override
+  String get wallpaperQualityTitle => 'Image Clarity Tier';
+
+  @override
+  String get wallpaperQualityStandard => 'Standard HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => 'High Detail 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => 'Ultra Original 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => 'Readability Overlay';
+
+  @override
+  String get warpBackupTitle => 'Create Cloudflare WARP Free Backup';
+
+  @override
+  String get warpBackupGenerating => 'Registering Cloudflare WARP key…';
+
+  @override
+  String get warpBackupDesc =>
+      '1-tap WireGuard backup profile using Cloudflare\'s official API — 100/100 clean security score';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return 'Cloudflare WARP Free profile created ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return 'Failed to create WARP profile: $error';
+  }
+
+  @override
+  String get updateVerifying => 'Vérification de la mise à jour';
+
+  @override
+  String get updateVerifyingDesc =>
+      'Vérification de la signature SHA-256 pour garantir l\'intégrité...';
+
+  @override
+  String get updateInstalling => 'Installation de la mise à jour';
+
+  @override
+  String get updateInstallingDesc =>
+      'Confirmez l\'invite système pour terminer la mise à jour. L\'APK sera supprimé automatiquement.';
+
+  @override
+  String get updateReadyAutoCleanDesc =>
+      'Vérifié et prêt. L\'APK sera supprimé automatiquement après la mise à jour.';
+
+  @override
+  String get updateDeleteFile => 'Supprimer l\'APK';
+
+  @override
+  String get updateInstallNow => 'Installer maintenant';
 }

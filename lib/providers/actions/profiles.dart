@@ -676,6 +676,46 @@ class ProfilesAction extends _$ProfilesAction {
     unawaited(addProfileFromLink(url));
   }
 
+  Future<WarpGeneratedProfile?> addCloudflareWarpProfile({
+    Future<WarpGeneratedProfile> Function()? register,
+  }) async {
+    _showProfiles();
+    final appLocalizations = currentAppLocalizations;
+    dialogs.showBanner(appLocalizations.warpBackupGenerating);
+    final loading = ref.read(loadingProvider(LoadingTag.profiles).notifier)
+      ..start();
+    try {
+      final generated = await (register ?? registerCloudflareWarpProfile)();
+      if (!ref.mounted) return null;
+      final profile = await Profile.normal(label: 'Cloudflare WARP').saveFile(
+        generated.yamlBytes,
+        validate: (path, key) => _core.validateProfile(path, key),
+      );
+      if (!ref.mounted) return null;
+      putProfile(profile);
+      dialogs.showBanner(
+        appLocalizations.warpProfileCreatedTip(generated.ipv4),
+        level: BannerLevel.success,
+      );
+      return generated;
+    } catch (error, stackTrace) {
+      commonPrint.log(
+        'addCloudflareWarpProfile failed: ${compactError(error)}, $stackTrace',
+        logLevel: LogLevel.warning,
+      );
+      final detail = userFacingErrorMessage(error, appLocalizations);
+      dialogs.showBanner(
+        appLocalizations.warpProfileFailedTip(detail),
+        level: BannerLevel.error,
+      );
+      return null;
+    } finally {
+      if (ref.mounted) {
+        unawaited(loading.stop());
+      }
+    }
+  }
+
   Future<void> clearEffect(int profileId) async {
     final profilePath = await appPath.getProfilePath(profileId.toString());
     final profileFile = File(profilePath);

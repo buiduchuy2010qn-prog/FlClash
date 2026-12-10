@@ -11,6 +11,7 @@ import 'font_family.dart';
 import 'theme_color.dart';
 import 'theme_preview.dart';
 import 'theme_text_scale.dart';
+import 'theme_wallpaper.dart';
 
 class ThemeView extends StatelessWidget {
   const ThemeView({super.key});
@@ -33,6 +34,8 @@ class ThemeView extends StatelessWidget {
           const _PureBlackItem(),
           const SizedBox(height: infoSectionSpacing),
           const ThemePrimaryColorItem(),
+          const SizedBox(height: infoSectionSpacing),
+          const ThemeWallpaperSection(),
           const SizedBox(height: infoSectionSpacing),
           const _NavigationBarItem(),
           const SizedBox(height: infoSectionSpacing),

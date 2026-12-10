@@ -395,6 +395,7 @@ class ReleaseDiscovery {
     required String name,
     required String directory,
     ProgressCallback? onReceiveProgress,
+    void Function()? onVerifying,
     CancelToken? cancelToken,
   }) async {
     final checksums = updateChecksumsName(tag);
@@ -411,6 +412,14 @@ class ReleaseDiscovery {
       throw ReleaseFileMissingException(name);
     }
     final path = join(directory, name);
+    final existingFile = File(path);
+    if (existingFile.existsSync() && existingFile.lengthSync() > 0) {
+      onVerifying?.call();
+      if (await fileSha256(path) == expected) {
+        return path;
+      }
+      await safeDeletePath(path);
+    }
     final uri = releaseAssetUri(tag, name);
     await _releaseFile(name, () async {
       if (app case final android?) {
@@ -430,6 +439,7 @@ class ReleaseDiscovery {
         );
       }
     });
+    onVerifying?.call();
     if (await fileSha256(path) != expected) {
       throw ReleaseNotVerifiedException(name);
     }

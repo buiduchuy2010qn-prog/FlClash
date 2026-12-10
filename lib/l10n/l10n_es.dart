@@ -5604,4 +5604,72 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Ocultar depuración (Banco)';
+
+  @override
+  String get wallpaperSectionTitle => 'Custom App Wallpaper';
+
+  @override
+  String get wallpaperPickImage => 'Choose Wallpaper Image';
+
+  @override
+  String get wallpaperClearImage => 'Reset Default Background';
+
+  @override
+  String get wallpaperQualityTitle => 'Image Clarity Tier';
+
+  @override
+  String get wallpaperQualityStandard => 'Standard HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => 'High Detail 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => 'Ultra Original 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => 'Readability Overlay';
+
+  @override
+  String get warpBackupTitle => 'Create Cloudflare WARP Free Backup';
+
+  @override
+  String get warpBackupGenerating => 'Registering Cloudflare WARP key…';
+
+  @override
+  String get warpBackupDesc =>
+      '1-tap WireGuard backup profile using Cloudflare\'s official API — 100/100 clean security score';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return 'Cloudflare WARP Free profile created ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return 'Failed to create WARP profile: $error';
+  }
+
+  @override
+  String get updateVerifying => 'Verificando actualización';
+
+  @override
+  String get updateVerifyingDesc =>
+      'Comprobando la firma SHA-256 para verificar la integridad...';
+
+  @override
+  String get updateInstalling => 'Instalando actualización';
+
+  @override
+  String get updateInstallingDesc =>
+      'Confirma el aviso del sistema para completar la actualización. El APK se eliminará automáticamente.';
+
+  @override
+  String get updateReadyAutoCleanDesc =>
+      'Verificado y listo. El APK se eliminará automáticamente tras actualizar.';
+
+  @override
+  String get updateDeleteFile => 'Eliminar APK';
+
+  @override
+  String get updateInstallNow => 'Instalar ahora';
 }

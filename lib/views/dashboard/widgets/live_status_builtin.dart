@@ -154,7 +154,12 @@ final class UpdateStatus extends LiveStatus {
   final UpdateDownload download;
 
   @override
-  Object get pillKind => download is UpdateReady ? UpdateReady : key;
+  Object get pillKind => switch (download) {
+    UpdateReady() => UpdateReady,
+    UpdateVerifying() => UpdateVerifying,
+    UpdateInstalling() => UpdateInstalling,
+    UpdateDownloading() => key,
+  };
 
   @override
   bool get confirms => download is UpdateDownloading;
@@ -164,18 +169,35 @@ final class UpdateStatus extends LiveStatus {
     UpdateReady() => '100%',
     UpdateDownloading(:final received, :final total) =>
       total > 0 ? '${received * 100 ~/ total}%' : received.traffic.show,
+    UpdateVerifying() || UpdateInstalling() => null,
   };
 
   @override
   LiveStatusPill pillOf(BuildContext context) {
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
+    final spinner = Builder(
+      builder: (context) =>
+          ActivityIndicator(color: IconTheme.of(context).color),
+    );
     return switch (download) {
       UpdateReady() => (
         fill: colorScheme.successFill,
         content: colorScheme.onSuccessFill,
         label: appLocalizations.updateReady,
         glyph: const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
+      ),
+      UpdateInstalling() => (
+        fill: colorScheme.successFill,
+        content: colorScheme.onSuccessFill,
+        label: appLocalizations.updateInstalling,
+        glyph: spinner,
+      ),
+      UpdateVerifying() => (
+        fill: null,
+        content: null,
+        label: appLocalizations.updateVerifying,
+        glyph: spinner,
       ),
       UpdateDownloading(:final received, :final total) => (
         fill: null,
@@ -213,6 +235,30 @@ final class UpdateStatus extends LiveStatus {
           label: appLocalizations.stopDownload,
           run: scope.effect(action.cancelUpdateDownload),
         ),
+      ),
+      final UpdateVerifying download => (
+        tint: colorScheme.primaryContainer,
+        hero: _UpdatePhaseHero(
+          tag: download.tag,
+          accent: colorScheme.primary,
+          onContainer: colorScheme.onPrimaryContainer,
+        ),
+        title: appLocalizations.updateVerifying,
+        body: appLocalizations.updateVerifyingDesc,
+        action: null,
+        ask: null,
+      ),
+      final UpdateInstalling download => (
+        tint: colorScheme.successContainer,
+        hero: _UpdatePhaseHero(
+          tag: download.tag,
+          accent: colorScheme.success,
+          onContainer: colorScheme.onSuccessContainer,
+        ),
+        title: appLocalizations.updateInstalling,
+        body: appLocalizations.updateInstallingDesc,
+        action: null,
+        ask: null,
       ),
       final UpdateReady download => (
         tint: colorScheme.successContainer,
@@ -542,6 +588,37 @@ class _TicksPainter extends CustomPainter {
       oldDelegate.value != value ||
       oldDelegate.on != on ||
       oldDelegate.off != off;
+}
+
+class _UpdatePhaseHero extends StatelessWidget {
+  const _UpdatePhaseHero({
+    required this.tag,
+    required this.accent,
+    required this.onContainer,
+  });
+
+  final String tag;
+  final Color accent;
+  final Color onContainer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          ActivityIndicator(size: 36, color: accent),
+          Text(
+            tag,
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(color: onContainer),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ReadyHero extends StatelessWidget {

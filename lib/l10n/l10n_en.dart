@@ -5548,4 +5548,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Hide Debugging (Bank)';
+
+  @override
+  String get wallpaperSectionTitle => 'Custom App Wallpaper';
+
+  @override
+  String get wallpaperPickImage => 'Choose Wallpaper Image';
+
+  @override
+  String get wallpaperClearImage => 'Reset Default Background';
+
+  @override
+  String get wallpaperQualityTitle => 'Image Clarity Tier';
+
+  @override
+  String get wallpaperQualityStandard => 'Standard HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => 'High Detail 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => 'Ultra Original 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => 'Readability Overlay';
+
+  @override
+  String get warpBackupTitle => 'Create Cloudflare WARP Free Backup';
+
+  @override
+  String get warpBackupGenerating => 'Registering Cloudflare WARP key…';
+
+  @override
+  String get warpBackupDesc =>
+      '1-tap WireGuard backup profile using Cloudflare\'s official API — 100/100 clean security score';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return 'Cloudflare WARP Free profile created ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return 'Failed to create WARP profile: $error';
+  }
+
+  @override
+  String get updateVerifying => 'Verifying update';
+
+  @override
+  String get updateVerifyingDesc =>
+      'Checking SHA-256 signature for integrity...';
+
+  @override
+  String get updateInstalling => 'Installing update';
+
+  @override
+  String get updateInstallingDesc =>
+      'Confirm the system prompt to finish updating. The APK will be deleted automatically.';
+
+  @override
+  String get updateReadyAutoCleanDesc =>
+      'Verified and ready. The APK will be deleted automatically after updating.';
+
+  @override
+  String get updateDeleteFile => 'Delete APK';
+
+  @override
+  String get updateInstallNow => 'Install now';
 }

@@ -1946,5 +1946,39 @@
   },
   "dashboardCarrierBankTitle": "Data Plan & Bank Privacy",
   "dashboardCarrierBankDesc": "Live data plan status and one-tap debugging privacy for banking apps",
-  "dashboardCarrierBankToggleTitle": "Hide Debugging (Bank)"
+  "dashboardCarrierBankToggleTitle": "Hide Debugging (Bank)",
+  "wallpaperSectionTitle": "Custom App Wallpaper",
+  "wallpaperPickImage": "Choose Wallpaper Image",
+  "wallpaperClearImage": "Reset Default Background",
+  "wallpaperQualityTitle": "Image Clarity Tier",
+  "wallpaperQualityStandard": "Standard HD (1440p)",
+  "wallpaperQuality2k": "High Detail 2K (2880p)",
+  "wallpaperQuality8k": "Ultra Original 8K (7680p)",
+  "wallpaperScrimTitle": "Readability Overlay",
+  "warpBackupTitle": "Create Cloudflare WARP Free Backup",
+  "warpBackupGenerating": "Registering Cloudflare WARP key…",
+  "warpBackupDesc": "1-tap WireGuard backup profile using Cloudflare's official API — 100/100 clean security score",
+  "warpProfileCreatedTip": "Cloudflare WARP Free profile created ({ip})",
+  "@warpProfileCreatedTip": {
+    "placeholders": {
+      "ip": {
+        "type": "String"
+      }
+    }
+  },
+  "warpProfileFailedTip": "Failed to create WARP profile: {error}",
+  "@warpProfileFailedTip": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "updateVerifying": "Verifying update",
+  "updateVerifyingDesc": "Checking SHA-256 signature for integrity...",
+  "updateInstalling": "Installing update",
+  "updateInstallingDesc": "Confirm the system prompt to finish updating. The APK will be deleted automatically.",
+  "updateReadyAutoCleanDesc": "Verified and ready. The APK will be deleted automatically after updating.",
+  "updateDeleteFile": "Delete APK",
+  "updateInstallNow": "Install now"
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -145,6 +146,20 @@ class AddProfileMenu extends ConsumerWidget {
             glyph: AppGlyphs.cloudDownload,
             label: appLocalizations.link,
             onPressed: () => _toAdd(context, ref),
+          ),
+          PopupMenuItem(
+            glyph: AppGlyphs.account,
+            label: appLocalizations.portalAccountTitle,
+            onPressed: () => unawaited(showPortalAccountSheet(context)),
+          ),
+          PopupMenuItem(
+            glyph: AppGlyphs.vpn,
+            label: appLocalizations.warpBackupTitle,
+            onPressed: () => unawaited(
+              ref
+                  .read(profilesActionProvider.notifier)
+                  .addCloudflareWarpProfile(),
+            ),
           ),
           if (system.isTV)
             PopupMenuItem(

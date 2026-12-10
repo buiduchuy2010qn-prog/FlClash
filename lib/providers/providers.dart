@@ -15,3 +15,4 @@ export 'state.dart';
 export 'tailnet.dart';
 export 'trusted_profile_security.dart';
 export 'version_gate.dart';
+export 'wallpaper.dart';

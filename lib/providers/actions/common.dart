@@ -5,6 +5,7 @@ class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
   StreamSubscription<TrafficSample>? _trafficSubscription;
   var _trafficFeed = TrafficFeed.off;
+  bool _isUpdateDialogOpen = false;
   CancelToken? _updateCancelToken;
 
   @override
@@ -177,15 +178,43 @@ class CommonAction extends _$CommonAction {
     if (data != null) {
       final context = globalState.navigatorKey.currentContext!;
       final tag = data['tag_name'] as String;
+      var existing = ref.read(updateDownloadStateProvider);
+      if (existing is UpdateReady && !File(existing.path).existsSync()) {
+        ref.read(updateDownloadStateProvider.notifier).value = null;
+        existing = null;
+      }
+      if (existing is UpdateReady && existing.tag == tag) {
+        if (isUser) {
+          unawaited(installUpdate());
+        }
+        return;
+      }
+      if (existing != null && existing.tag == tag) {
+        if (isUser) {
+          dialogs.showBanner(
+            existing is UpdateInstalling
+                ? currentAppLocalizations.updateInstalling
+                : currentAppLocalizations.updateDownloadStarted,
+          );
+        }
+        return;
+      }
+      if (_isUpdateDialogOpen) return;
+      _isUpdateDialogOpen = true;
+      final bool? res;
       final asset = selfUpdateAsset;
-      final res = await dialogs.showMessage(
-        title: currentAppLocalizations.discoverNewVersion,
-        message: _releaseSpan(context, tag, data['body'] as String?),
-        confirmText: asset == null
-            ? currentAppLocalizations.goDownload
-            : currentAppLocalizations.update,
-        cancelText: isUser ? null : currentAppLocalizations.noLongerRemind,
-      );
+      try {
+        res = await dialogs.showMessage(
+          title: currentAppLocalizations.discoverNewVersion,
+          message: _releaseSpan(context, tag, data['body'] as String?),
+          confirmText: asset == null
+              ? currentAppLocalizations.goDownload
+              : currentAppLocalizations.update,
+          cancelText: isUser ? null : currentAppLocalizations.noLongerRemind,
+        );
+      } finally {
+        _isUpdateDialogOpen = false;
+      }
       if (res == true) {
         if (asset == null) {
           _openReleasePage(tag);
@@ -237,33 +266,81 @@ class CommonAction extends _$CommonAction {
     await _downloadUpdate(tag, updateAssetName(tag, asset));
   }
 
+  Future<void> _prepareUpdateDir(String directory, String keepName) async {
+    final updateDir = Directory(directory);
+    if (await updateDir.exists()) {
+      await for (final entity in updateDir.list(followLinks: false)) {
+        if (basename(entity.path) != keepName) {
+          await safeDeletePath(entity.path);
+        }
+      }
+    } else {
+      await updateDir.create(recursive: true);
+    }
+  }
+
   Future<void> _downloadUpdate(String tag, String name) async {
     final download = ref.read(updateDownloadStateProvider.notifier);
-    if (download.value != null) return;
+    final existing = download.value;
+    if (existing != null) {
+      if (existing is UpdateReady &&
+          existing.tag == tag &&
+          File(existing.path).existsSync()) {
+        unawaited(installUpdate());
+        return;
+      }
+      if (existing.tag == tag || existing is UpdateInstalling) {
+        return;
+      }
+      cancelUpdateDownload();
+    }
     final cancelToken = CancelToken();
     _updateCancelToken = cancelToken;
     download.value = UpdateDownloading(tag);
     dialogs.showBanner(currentAppLocalizations.updateDownloadStarted);
     try {
       final directory = await appPath.updateDirPath;
-      await clearUpdateDownloads();
-      await Directory(directory).create(recursive: true);
+      await _prepareUpdateDir(directory, name);
       var shown = 0;
+      var lastTotal = 0;
+      var lastSampleAt = DateTime.now();
+      var lastSampleBytes = 0;
+      var smoothedSpeed = 0;
       final path = await request.downloadVerifiedRelease(
         tag: tag,
         name: name,
         directory: directory,
         cancelToken: cancelToken,
         onReceiveProgress: (received, total) {
+          lastTotal = total;
+          final now = DateTime.now();
+          final elapsedMs = now.difference(lastSampleAt).inMilliseconds;
+          if (elapsedMs >= 250 || (received == total && elapsedMs > 0)) {
+            final delta = received - lastSampleBytes;
+            if (delta > 0 && elapsedMs > 0) {
+              final instant = (delta * 1000) ~/ elapsedMs;
+              smoothedSpeed = smoothedSpeed == 0
+                  ? instant
+                  : (smoothedSpeed * 6 + instant * 4) ~/ 10;
+            }
+            lastSampleAt = now;
+            lastSampleBytes = received;
+          }
           // Every chunk would otherwise rebuild the status on its own frame.
           final step = total > 0 ? total / 100 : 1 << 20;
-          if (received - shown < step && received != total) return;
+          if (received - shown < step && elapsedMs < 250 && received != total) {
+            return;
+          }
           shown = received;
           download.value = UpdateDownloading(
             tag,
             received: received,
             total: total,
+            speedBytesPerSec: smoothedSpeed,
           );
+        },
+        onVerifying: () {
+          download.value = UpdateVerifying(tag, total: lastTotal);
         },
       );
       final ready = switch (macosAppUpdate) {
@@ -272,11 +349,17 @@ class CommonAction extends _$CommonAction {
       };
       if (cancelToken.cancelError case final cancelled?) throw cancelled;
       download.value = UpdateReady(tag, ready);
-      dialogs.showBanner(
-        currentAppLocalizations.updateReadyTip,
-        level: BannerLevel.success,
-        onTap: () => unawaited(installUpdate()),
-      );
+      final isResumed =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      if (system.isAndroid && app != null && isResumed) {
+        unawaited(installUpdate());
+      } else {
+        dialogs.showBanner(
+          currentAppLocalizations.updateReadyTip,
+          level: BannerLevel.success,
+          onTap: () => unawaited(installUpdate()),
+        );
+      }
     } catch (error) {
       download.value = null;
       await clearUpdateDownloads();
@@ -316,16 +399,30 @@ class CommonAction extends _$CommonAction {
   Future<void> installUpdate() async {
     final download = ref.read(updateDownloadStateProvider);
     if (download is! UpdateReady) return;
+    ref.read(updateDownloadStateProvider.notifier).value = UpdateInstalling(
+      download.tag,
+      download.path,
+    );
     if (system.isAndroid) {
-      ref.read(updateDownloadStateProvider.notifier).value = null;
       final status = await app?.installPackage(download.path);
-      await clearUpdateDownloads();
+      if (status != null && packageInstallAborted(status)) {
+        ref.read(updateDownloadStateProvider.notifier).value = UpdateReady(
+          download.tag,
+          download.path,
+        );
+        return;
+      }
       if (status != null && packageInstallFailed(status)) {
+        ref.read(updateDownloadStateProvider.notifier).value =
+            File(download.path).existsSync() ? download : null;
         await _showUpdateFailure(
           download.tag,
           currentAppLocalizations.updateInstallFailed,
         );
+        return;
       }
+      ref.read(updateDownloadStateProvider.notifier).value = null;
+      await clearUpdateDownloads();
       return;
     }
     if (macosAppUpdate case final macos?) {
@@ -340,11 +437,16 @@ class CommonAction extends _$CommonAction {
       if (exitCode != null) {
         await ref.read(systemActionProvider.notifier).handleExit();
       } else {
+        ref.read(updateDownloadStateProvider.notifier).value =
+            File(download.path).existsSync() ? download : null;
         await _showUpdateFailure(
           download.tag,
           currentAppLocalizations.updateInstallFailed,
         );
       }
+    } else {
+      ref.read(updateDownloadStateProvider.notifier).value =
+          File(download.path).existsSync() ? download : null;
     }
   }
 
@@ -358,12 +460,18 @@ class CommonAction extends _$CommonAction {
         tag: download.tag,
         marker: await macosInstallFailurePath,
       );
-      if (!started) return;
+      if (!started) {
+        ref.read(updateDownloadStateProvider.notifier).value =
+            File(download.path).existsSync() ? download : null;
+        return;
+      }
     } catch (error) {
       commonPrint.log(
         'Update install failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
+      ref.read(updateDownloadStateProvider.notifier).value =
+          File(download.path).existsSync() ? download : null;
       await _showUpdateFailure(
         download.tag,
         currentAppLocalizations.updateInstallFailed,

@@ -5546,4 +5546,71 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Ngân hàng)';
+
+  @override
+  String get wallpaperSectionTitle => 'Ảnh nền ứng dụng tùy chỉnh';
+
+  @override
+  String get wallpaperPickImage => 'Chọn ảnh nền từ máy';
+
+  @override
+  String get wallpaperClearImage => 'Gỡ ảnh nền về mặc định';
+
+  @override
+  String get wallpaperQualityTitle => 'Độ nét ảnh nền';
+
+  @override
+  String get wallpaperQualityStandard => 'Tiêu chuẩn HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => 'Siêu nét 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => 'Siêu nét 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => 'Độ mờ nền đọc chữ';
+
+  @override
+  String get warpBackupTitle => 'Tạo gói Cloudflare WARP Free dự phòng';
+
+  @override
+  String get warpBackupGenerating => 'Đang đăng ký khóa Cloudflare WARP…';
+
+  @override
+  String get warpBackupDesc =>
+      'Tạo hồ sơ WireGuard chính chủ Cloudflare 1 chạm — miễn phí, bảo mật 100/100, cứu nguy khi đứt gói sub';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return 'Đã tạo hồ sơ Cloudflare WARP Free ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return 'Không tạo được hồ sơ WARP: $error';
+  }
+
+  @override
+  String get updateVerifying => 'Đang xác minh bản cập nhật';
+
+  @override
+  String get updateVerifyingDesc => 'Đang kiểm tra chữ ký bảo mật SHA-256...';
+
+  @override
+  String get updateInstalling => 'Đang cài đặt bản cập nhật';
+
+  @override
+  String get updateInstallingDesc =>
+      'Chọn Cập nhật trên hộp thoại hệ thống để hoàn tất. Tệp APK sẽ tự động xóa sau khi cài xong.';
+
+  @override
+  String get updateReadyAutoCleanDesc =>
+      'Đã xác minh an toàn. Tệp APK sẽ tự động xóa sau khi cập nhật xong.';
+
+  @override
+  String get updateDeleteFile => 'Xóa tệp APK';
+
+  @override
+  String get updateInstallNow => 'Cài đặt ngay';
 }

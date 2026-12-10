@@ -58,6 +58,24 @@ class Picker {
     }
     return url;
   }
+
+  Future<Uint8List?> pickWallpaperImage() async {
+    if (system.isAndroid) {
+      final xFile = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (xFile == null) {
+        return null;
+      }
+      return xFile.readAsBytes();
+    }
+    final platformFile = await FilePicker.pickFile(
+      type: FileType.image,
+      initialDirectory: await appPath.downloadDirPath,
+    );
+    if (platformFile == null) {
+      return null;
+    }
+    return platformFile.readAsBytes();
+  }
 }
 
 extension PlatformFileExt on PlatformFile {

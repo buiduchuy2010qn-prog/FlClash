@@ -76,6 +76,9 @@ class Preferences {
   static const _legacyPortalSavedPasswordKey = 'portal_saved_password_v1';
   static const _dailyTrafficEnabledKey = 'daily_traffic_enabled_v1';
   static const _dailyTrafficHistoryKey = 'daily_traffic_history_v1';
+  static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
+  static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
+  static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -294,6 +297,16 @@ class Preferences {
     }
   }
 
+  Future<double> _getDouble(String key, double fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getDouble(key) ?? fallback;
+  }
+
+  Future<void> _setDouble(String key, double value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setDouble(key, value);
+  }
+
   Future<bool> getAutoFailover() => _getBool(_autoFailoverKey, false);
 
   Future<void> setAutoFailover(bool value) => _setBool(_autoFailoverKey, value);
@@ -421,6 +434,22 @@ class Preferences {
 
   Future<void> setDailyTrafficHistory(String? value) =>
       _setString(_dailyTrafficHistoryKey, value);
+
+  Future<String?> getWallpaperPath() => _getString(_wallpaperPathKey);
+
+  Future<void> setWallpaperPath(String? value) =>
+      _setString(_wallpaperPathKey, value);
+
+  Future<String?> getWallpaperQuality() => _getString(_wallpaperQualityKey);
+
+  Future<void> setWallpaperQuality(String? value) =>
+      _setString(_wallpaperQualityKey, value);
+
+  Future<double> getWallpaperScrimOpacity() =>
+      _getDouble(_wallpaperScrimOpacityKey, 0.72);
+
+  Future<void> setWallpaperScrimOpacity(double value) =>
+      _setDouble(_wallpaperScrimOpacityKey, value);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

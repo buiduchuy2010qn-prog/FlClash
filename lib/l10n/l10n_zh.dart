@@ -5217,4 +5217,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardCarrierBankToggleTitle => '隐藏调试模式（银行）';
+
+  @override
+  String get wallpaperSectionTitle => '自定义应用壁纸';
+
+  @override
+  String get wallpaperPickImage => '从本地选择壁纸';
+
+  @override
+  String get wallpaperClearImage => '恢复默认背景';
+
+  @override
+  String get wallpaperQualityTitle => '壁纸清晰度档位';
+
+  @override
+  String get wallpaperQualityStandard => '标准 HD (1440p)';
+
+  @override
+  String get wallpaperQuality2k => '高细节 2K (2880p)';
+
+  @override
+  String get wallpaperQuality8k => '超清原画 8K (7680p)';
+
+  @override
+  String get wallpaperScrimTitle => '文字可读遮罩不透明度';
+
+  @override
+  String get warpBackupTitle => '一键生成 Cloudflare WARP 免费备用配置';
+
+  @override
+  String get warpBackupGenerating => '正在向 Cloudflare WARP 注册密钥…';
+
+  @override
+  String get warpBackupDesc =>
+      '通过 Cloudflare 官方接口一键生成纯净 WireGuard 备用配置（安全评分 100/100）';
+
+  @override
+  String warpProfileCreatedTip(String ip) {
+    return '已生成 Cloudflare WARP 免费配置 ($ip)';
+  }
+
+  @override
+  String warpProfileFailedTip(String error) {
+    return '生成 WARP 配置失败：$error';
+  }
+
+  @override
+  String get updateVerifying => '正在校验更新';
+
+  @override
+  String get updateVerifyingDesc => '正在校验 SHA-256 签名以确保安装包完整...';
+
+  @override
+  String get updateInstalling => '正在安装更新';
+
+  @override
+  String get updateInstallingDesc => '请在系统提示中确认以完成更新，更新后将自动删除 APK 安装包。';
+
+  @override
+  String get updateReadyAutoCleanDesc => '校验通过且已就绪，更新完成后将自动删除 APK 安装包。';
+
+  @override
+  String get updateDeleteFile => '删除 APK';
+
+  @override
+  String get updateInstallNow => '立即安装';
 }

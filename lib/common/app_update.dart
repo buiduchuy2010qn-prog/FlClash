@@ -21,12 +21,31 @@ sealed class UpdateDownload {
 }
 
 final class UpdateDownloading extends UpdateDownload {
-  const UpdateDownloading(super.tag, {this.received = 0, this.total = 0});
+  const UpdateDownloading(
+    super.tag, {
+    this.received = 0,
+    this.total = 0,
+    this.speedBytesPerSec = 0,
+  });
 
   final int received;
 
   /// Zero until the server reports a length.
   final int total;
+
+  final int speedBytesPerSec;
+}
+
+final class UpdateVerifying extends UpdateDownload {
+  const UpdateVerifying(super.tag, {this.total = 0});
+
+  final int total;
+}
+
+final class UpdateInstalling extends UpdateDownload {
+  const UpdateInstalling(super.tag, this.path);
+
+  final String path;
 }
 
 final class UpdateReady extends UpdateDownload {
@@ -34,6 +53,8 @@ final class UpdateReady extends UpdateDownload {
 
   final String path;
 }
+
+bool packageInstallAborted(int status) => status == 3;
 
 @visibleForTesting
 SelfUpdateAsset? Function() resolveSelfUpdateAsset = () => selfUpdateAssetFor(
