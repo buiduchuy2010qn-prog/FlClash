@@ -321,17 +321,19 @@ class App extends AppIconSource {
     required bool onUntrustedWifi,
     required List<String> trustedSsids,
   }) async {
-    if (!Platform.isAndroid) return false;
     try {
-      return await methodChannel.invokeMethod<bool>('syncAutoVpnSettings', {
-            'onCellular': onCellular,
-            'offWifi': offWifi,
-            'startOnBoot': startOnBoot,
-            'trustedWifiOnly': trustedWifiOnly,
-            'onUntrustedWifi': onUntrustedWifi,
-            'trustedSsids': trustedSsids,
-          }) ??
-          false;
+      final result = await methodChannel.invokeMethod<bool>(
+        'syncAutoVpnSettings',
+        {
+          'onCellular': onCellular,
+          'offWifi': offWifi,
+          'startOnBoot': startOnBoot,
+          'trustedWifiOnly': trustedWifiOnly,
+          'onUntrustedWifi': onUntrustedWifi,
+          'trustedSsids': trustedSsids,
+        },
+      );
+      return result ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {
@@ -340,7 +342,6 @@ class App extends AppIconSource {
   }
 
   Future<void> notifyManualVpnAction({required bool started}) async {
-    if (!Platform.isAndroid) return;
     try {
       await methodChannel.invokeMethod<bool>('notifyManualVpnAction', {
         'started': started,
@@ -353,12 +354,12 @@ class App extends AppIconSource {
   }
 
   Future<bool> setPrivacyScreenShield(bool enabled) async {
-    if (!Platform.isAndroid) return false;
     try {
-      return await methodChannel.invokeMethod<bool>('setPrivacyScreenShield', {
-            'enabled': enabled,
-          }) ??
-          false;
+      final result = await methodChannel.invokeMethod<bool>(
+        'setPrivacyScreenShield',
+        {'enabled': enabled},
+      );
+      return result ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {
@@ -367,12 +368,11 @@ class App extends AppIconSource {
   }
 
   Future<int> consumeCleanedUpdateBytes() async {
-    if (!Platform.isAndroid) return 0;
     try {
-      return await methodChannel.invokeMethod<int>(
-            'consumeCleanedUpdateBytes',
-          ) ??
-          0;
+      final result = await methodChannel.invokeMethod<int>(
+        'consumeCleanedUpdateBytes',
+      );
+      return result ?? 0;
     } on MissingPluginException {
       return 0;
     } on PlatformException {

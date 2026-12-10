@@ -368,4 +368,114 @@ void main() {
       );
     });
   });
+
+  group('Android mobile helpers', () {
+    test('forwards syncAutoVpnSettings and mobile helpers cleanly', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return switch (call.method) {
+              'syncAutoVpnSettings' => true,
+              'notifyManualVpnAction' => true,
+              'setPrivacyScreenShield' => true,
+              'consumeCleanedUpdateBytes' => 4096,
+              _ => null,
+            };
+          });
+
+      final app = App();
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: true,
+          offWifi: false,
+          startOnBoot: true,
+          trustedWifiOnly: false,
+          onUntrustedWifi: true,
+          trustedSsids: const ['HomeWiFi'],
+        ),
+        isTrue,
+      );
+      await app.notifyManualVpnAction(started: true);
+      expect(await app.setPrivacyScreenShield(true), isTrue);
+      expect(await app.consumeCleanedUpdateBytes(), 4096);
+
+      expect(calls.map((c) => c.method).toList(), [
+        'syncAutoVpnSettings',
+        'notifyManualVpnAction',
+        'setPrivacyScreenShield',
+        'consumeCleanedUpdateBytes',
+      ]);
+      expect(calls[0].arguments, {
+        'onCellular': true,
+        'offWifi': false,
+        'startOnBoot': true,
+        'trustedWifiOnly': false,
+        'onUntrustedWifi': true,
+        'trustedSsids': ['HomeWiFi'],
+      });
+      expect(calls[1].arguments, {'started': true});
+      expect(calls[2].arguments, {'enabled': true});
+    });
+
+    test('falls back safely when platform answers null', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => null);
+
+      final app = App();
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: false,
+          offWifi: false,
+          startOnBoot: false,
+          trustedWifiOnly: false,
+          onUntrustedWifi: false,
+          trustedSsids: const [],
+        ),
+        isFalse,
+      );
+      await app.notifyManualVpnAction(started: false);
+      expect(await app.setPrivacyScreenShield(false), isFalse);
+      expect(await app.consumeCleanedUpdateBytes(), 0);
+    });
+
+    test('catches MissingPluginException and PlatformException', () async {
+      final app = App();
+
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: true,
+          offWifi: false,
+          startOnBoot: false,
+          trustedWifiOnly: false,
+          onUntrustedWifi: false,
+          trustedSsids: const [],
+        ),
+        isFalse,
+      );
+      await app.notifyManualVpnAction(started: true);
+      expect(await app.setPrivacyScreenShield(true), isFalse);
+      expect(await app.consumeCleanedUpdateBytes(), 0);
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async {
+            throw PlatformException(code: 'UNAVAILABLE');
+          });
+
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: true,
+          offWifi: false,
+          startOnBoot: false,
+          trustedWifiOnly: false,
+          onUntrustedWifi: false,
+          trustedSsids: const [],
+        ),
+        isFalse,
+      );
+      await app.notifyManualVpnAction(started: false);
+      expect(await app.setPrivacyScreenShield(true), isFalse);
+      expect(await app.consumeCleanedUpdateBytes(), 0);
+    });
+  });
 }

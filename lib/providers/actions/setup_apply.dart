@@ -46,6 +46,8 @@ typedef _BuildProfileFn =
     Future<BuiltProfile> Function({
       required SetupState setupState,
       required PatchClashConfig patchConfig,
+      bool? adBlockShield,
+      String? sniOverride,
     });
 
 class _SetupConfigApplier {
@@ -111,6 +113,16 @@ class _SetupConfigApplier {
     );
   }
 
+  Future<(bool, String)> _readFeatureInputs() async {
+    final adBlockShield = await _ref
+        .read(adBlockShieldProvider.notifier)
+        .ensureHydrated();
+    final sniOverride = sanitizeSniOverrideHost(
+      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+    );
+    return (adBlockShield, sniOverride);
+  }
+
   Future<bool> inputsApplied() async {
     final applied = switch (globalState.appliedConfig) {
       AppliedRunning(:final built?) => built.inputs,
@@ -126,12 +138,7 @@ class _SetupConfigApplier {
     } catch (_) {
       return false;
     }
-    final adBlockShield = await _ref
-        .read(adBlockShieldProvider.notifier)
-        .ensureHydrated();
-    final sniOverride = sanitizeSniOverrideHost(
-      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
-    );
+    final (adBlockShield, sniOverride) = await _readFeatureInputs();
     return applied ==
         (
           setupState,
@@ -314,12 +321,7 @@ class _SetupConfigApplier {
       session,
     );
     final networkSetting = _ref.read(networkSettingProvider);
-    final adBlockShield = await _ref
-        .read(adBlockShieldProvider.notifier)
-        .ensureHydrated();
-    final sniOverride = sanitizeSniOverrideHost(
-      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
-    );
+    final (adBlockShield, sniOverride) = await _readFeatureInputs();
     // Recaptured so _start's catch can roll back after safeRun swallows it.
     (Object, StackTrace)? handoffFailure;
     // Rethrown once the progress ends, so it reaches the caller and not safeRun's banner.
@@ -333,7 +335,12 @@ class _SetupConfigApplier {
         final realProfile = await globalState.safeRun(() async {
           final state = await _ref.read(setupStateProvider(profile?.id).future);
           setupState = state;
-          return _buildProfile(setupState: state, patchConfig: realPatchConfig);
+          return _buildProfile(
+            setupState: state,
+            patchConfig: realPatchConfig,
+            adBlockShield: adBlockShield,
+            sniOverride: sniOverride,
+          );
         }, title: 'build profile');
         profileFailed = realProfile == null;
         final SetupParams setupParams;

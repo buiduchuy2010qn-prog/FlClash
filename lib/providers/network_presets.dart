@@ -45,7 +45,11 @@ List<String> get _presetDnsResolvers => system.isDesktop
 
 List<String> get _presetBootstrapDns => system.isDesktop
     ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-    : const ['system'];
+    : const ['system', '1.1.1.1'];
+
+final _presetSchedulerProvider = Provider<SerialTaskScheduler>(
+  (_) => SerialTaskScheduler(),
+);
 
 String _capturePresetBaseline(Ref ref) => json.encode({
   'clash': ref.read(patchClashConfigProvider).toJson(),
@@ -139,19 +143,16 @@ void _restoreVpnAndNetworkFallback(Ref ref) {
 }
 
 abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
-  Future<void> _presetSerial = Future<void>.value();
-
-  Future<void> _runSerialized(Future<void> Function() task) {
-    final next = _presetSerial.then((_) => task(), onError: (_) => task());
-    _presetSerial = next.catchError((_) {});
-    return next;
-  }
+  Future<void> _runSerialized(Future<void> Function() task) =>
+      ref.read(_presetSchedulerProvider).run(task);
 
   Future<String?> readOwnSnapshot();
 
   Future<void> writeOwnSnapshot(String? value);
 
   Future<String?> readSiblingSnapshot();
+
+  Future<bool> ensureSiblingHydrated();
 
   bool get isSiblingActive;
 
@@ -163,6 +164,8 @@ abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
 
   Future<void> enablePreset() => _runSerialized(() async {
     await ensureHydrated();
+    if (isDisposed) return;
+    await ensureSiblingHydrated();
     if (isDisposed) return;
     if (await readOwnSnapshot() == null) {
       if (isDisposed) return;
@@ -181,6 +184,8 @@ abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
 
   Future<void> disablePresetAndRestore() => _runSerialized(() async {
     await ensureHydrated();
+    if (isDisposed) return;
+    await ensureSiblingHydrated();
     if (isDisposed) return;
     value = false;
     final raw = await readOwnSnapshot();
@@ -221,6 +226,10 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
   Future<String?> readSiblingSnapshot() => preferences.getSpeedBoostSnapshot();
 
   @override
+  Future<bool> ensureSiblingHydrated() =>
+      ref.read(speedBoostPresetProvider.notifier).ensureHydrated();
+
+  @override
   bool get isSiblingActive => ref.read(speedBoostPresetProvider);
 
   @override
@@ -240,6 +249,7 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
             if (key != GeneralOverrideKey.ipv6) key,
         },
         tun: state.tun.copyWith(
+          enable: system.isDesktop ? defaultTun.enable : state.tun.enable,
           mtu: defaultTunMtu,
           congestionController: defaultCongestionController,
         ),
@@ -328,6 +338,10 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
   Future<String?> readSiblingSnapshot() => preferences.getOptimize4gSnapshot();
 
   @override
+  Future<bool> ensureSiblingHydrated() =>
+      ref.read(optimize4gPresetProvider.notifier).ensureHydrated();
+
+  @override
   bool get isSiblingActive => ref.read(optimize4gPresetProvider);
 
   @override
@@ -351,7 +365,7 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
             if (!_speedGeneralOverrideKeys.contains(key)) key,
         },
         tun: state.tun.copyWith(
-          enable: defaultTun.enable,
+          enable: system.isDesktop ? defaultTun.enable : state.tun.enable,
           mtu: defaultTunMtu,
           congestionController: defaultCongestionController,
         ),
@@ -391,7 +405,7 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
           ..._speedGeneralOverrideKeys,
         },
         tun: state.tun.copyWith(
-          enable: true,
+          enable: system.isDesktop ? true : state.tun.enable,
           mtu: targetMtu,
           congestionController: _speedCongestionController,
         ),

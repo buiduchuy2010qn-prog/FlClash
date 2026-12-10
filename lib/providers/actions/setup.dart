@@ -739,10 +739,14 @@ class SetupAction extends _$SetupAction
   Future<BuiltProfile> getProfile({
     required SetupState setupState,
     required PatchClashConfig patchConfig,
+    bool? adBlockShield,
+    String? sniOverride,
   }) {
     return _profileBuilder.build(
       setupState: setupState,
       patchConfig: patchConfig,
+      adBlockShield: adBlockShield,
+      sniOverride: sniOverride,
     );
   }
 

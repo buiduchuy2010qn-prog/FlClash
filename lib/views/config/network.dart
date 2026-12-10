@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/mobile_features.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -572,7 +573,7 @@ class NetworkPresetsSection extends ConsumerWidget {
     } else {
       await notifier.disablePresetAndRestore();
     }
-    unawaited(setupNotifier.applyPresetAndSyncTunnel());
+    unawaited(globalState.safeRun(setupNotifier.applyPresetAndSyncTunnel));
   }
 
   Future<void> _toggleSpeedBoost(WidgetRef ref, bool enable) async {
@@ -583,13 +584,17 @@ class NetworkPresetsSection extends ConsumerWidget {
     } else {
       await notifier.disablePresetAndRestore();
     }
-    unawaited(setupNotifier.applyPresetAndSyncTunnel());
+    unawaited(globalState.safeRun(setupNotifier.applyPresetAndSyncTunnel));
   }
 
   void _toggleAdBlock(WidgetRef ref, bool enable) {
     final setupNotifier = ref.read(setupActionProvider.notifier);
     ref.read(adBlockShieldProvider.notifier).value = enable;
-    unawaited(setupNotifier.applyProfile(force: true, silence: true));
+    unawaited(
+      globalState.safeRun(
+        () => setupNotifier.applyProfile(force: true, silence: true),
+      ),
+    );
   }
 
   @override

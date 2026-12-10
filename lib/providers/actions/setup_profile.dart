@@ -21,6 +21,8 @@ class _SetupProfileBuilder {
   Future<BuiltProfile> build({
     required SetupState setupState,
     required PatchClashConfig patchConfig,
+    bool? adBlockShield,
+    String? sniOverride,
   }) async {
     final core = _core();
     final profileId = setupState.profileId;
@@ -34,12 +36,13 @@ class _SetupProfileBuilder {
         ),
       ),
     );
-    final adBlockShield = await _ref
-        .read(adBlockShieldProvider.notifier)
-        .ensureHydrated();
-    final sniHost = sanitizeSniOverrideHost(
-      await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
-    );
+    final effectiveAdBlock =
+        adBlockShield ??
+        await _ref.read(adBlockShieldProvider.notifier).ensureHydrated();
+    final rawSni =
+        sniOverride ??
+        await _ref.read(customSniOverrideProvider.notifier).ensureHydrated();
+    final sniHost = sanitizeSniOverrideHost(rawSni);
     final isCustom = setupState.profileType == ProfileType.custom;
     final (:rawConfig, :profileBase) = await _prepareRawConfig(
       core: core,
@@ -47,14 +50,14 @@ class _SetupProfileBuilder {
       isCustom: isCustom,
       sniHost: sniHost,
     );
-    final adBlockRules = adBlockShield ? buildAdBlockRules() : const <Rule>[];
+    final adBlockRules = effectiveAdBlock
+        ? buildAdBlockRules()
+        : const <Rule>[];
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
     final rules = isCustom
-        ? (adBlockShield
-              ? [...adBlockRules, ...setupState.rules]
-              : setupState.rules)
+        ? _injectAdBlockRules(setupState.rules, adBlockRules)
         : <Rule>[];
-    final addedRules = !isCustom && adBlockShield
+    final addedRules = !isCustom && effectiveAdBlock
         ? [...setupState.addedRules, ...adBlockRules]
         : setupState.addedRules;
     final directory = await appPath.profilesPath;
@@ -137,8 +140,9 @@ class _SetupProfileBuilder {
         await exceedsDartSniOverrideLimit(
           await appPath.getProfilePath(profileId.toString()),
         );
+    final wasOversized = _ref.read(sniOverrideOversizedWarningProvider);
     _ref.read(sniOverrideOversizedWarningProvider.notifier).value = oversized;
-    if (oversized) {
+    if (oversized && !wasOversized) {
       _announceOversizedSniSkip();
     }
     final applySni = sniHost.isNotEmpty && !oversized;
@@ -177,6 +181,23 @@ class _SetupProfileBuilder {
         ? 'Hồ sơ vượt quá 4 MB; bỏ qua ghi đè SNI để tránh tràn bộ nhớ.'
         : 'Profile exceeds 4 MB; skipped SNI override to avoid OOM.';
     dialogs.showBanner(message, level: BannerLevel.warning);
+  }
+
+  List<Rule> _injectAdBlockRules(List<Rule> rules, List<Rule> adBlockRules) {
+    if (adBlockRules.isEmpty) {
+      return rules;
+    }
+    final matchIndex = rules.indexWhere(
+      (rule) => rule.ruleAction == RuleAction.MATCH,
+    );
+    if (matchIndex < 0) {
+      return [...rules, ...adBlockRules];
+    }
+    return [
+      ...rules.sublist(0, matchIndex),
+      ...adBlockRules,
+      ...rules.sublist(matchIndex),
+    ];
   }
 
   Future<Set<String>> _outboundNamesOf(

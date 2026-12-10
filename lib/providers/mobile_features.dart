@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 export 'network_presets.dart';
 
+final mobileAppPluginProvider = Provider<App?>((_) => app);
+
 abstract class PersistedBoolNotifier extends Notifier<bool> {
   var _disposed = false;
   var _overridden = false;
@@ -62,8 +64,7 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
       state = saved;
       result = saved;
       onHydrated(saved);
-    } catch (_) {
-    } finally {
+    } catch (_) {} finally {
       if (!completer.isCompleted) {
         completer.complete(result);
       }
@@ -87,20 +88,35 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
     }
     unawaited(writeValue(next));
     if (syncAndroidAutoVpn) {
-      pushAutoVpnSettings();
+      unawaited(pushAutoVpnSettings());
     }
   }
 
-  void pushAutoVpnSettings() {
-    unawaited(
-      app?.syncAutoVpnSettings(
-        onCellular: ref.read(autoVpnOnCellularProvider),
-        offWifi: ref.read(autoVpnOffWifiProvider),
-        startOnBoot: ref.read(autoStartOnBootProvider),
-        trustedWifiOnly: ref.read(autoVpnTrustedWifiOnlyProvider),
-        onUntrustedWifi: ref.read(autoVpnOnUntrustedWifiProvider),
-        trustedSsids: ref.read(excludeSSIDsProvider),
-      ),
+  Future<void> pushAutoVpnSettings() async {
+    final onCellular = await ref
+        .read(autoVpnOnCellularProvider.notifier)
+        .ensureHydrated();
+    final offWifi = await ref
+        .read(autoVpnOffWifiProvider.notifier)
+        .ensureHydrated();
+    final startOnBoot = await ref
+        .read(autoStartOnBootProvider.notifier)
+        .ensureHydrated();
+    final trustedWifiOnly = await ref
+        .read(autoVpnTrustedWifiOnlyProvider.notifier)
+        .ensureHydrated();
+    final onUntrustedWifi = await ref
+        .read(autoVpnOnUntrustedWifiProvider.notifier)
+        .ensureHydrated();
+    if (isDisposed) return;
+    final plugin = ref.read(mobileAppPluginProvider);
+    await plugin?.syncAutoVpnSettings(
+      onCellular: onCellular,
+      offWifi: offWifi,
+      startOnBoot: startOnBoot,
+      trustedWifiOnly: trustedWifiOnly,
+      onUntrustedWifi: onUntrustedWifi,
+      trustedSsids: ref.read(excludeSSIDsProvider),
     );
   }
 }
@@ -224,13 +240,15 @@ class PrivacyScreenShieldNotifier extends PersistedBoolNotifier {
 
   @override
   void onHydrated(bool saved) {
-    unawaited(app?.setPrivacyScreenShield(saved));
+    final plugin = ref.read(mobileAppPluginProvider);
+    unawaited(plugin?.setPrivacyScreenShield(saved));
   }
 
   @override
   set value(bool next) {
     super.value = next;
-    unawaited(app?.setPrivacyScreenShield(next));
+    final plugin = ref.read(mobileAppPluginProvider);
+    unawaited(plugin?.setPrivacyScreenShield(next));
   }
 }
 
@@ -298,8 +316,7 @@ class CustomSniOverrideNotifier extends Notifier<String> {
       }
       state = saved;
       result = saved;
-    } catch (_) {
-    } finally {
+    } catch (_) {} finally {
       if (!completer.isCompleted) {
         completer.complete(result);
       }

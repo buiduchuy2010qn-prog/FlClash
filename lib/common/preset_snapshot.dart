@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fl_clash/common/converter.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
@@ -131,6 +132,11 @@ Map<String, Object?> _sanitizeLegacyClashJson(Map<String, Object?> raw) {
     camelKey: 'tunOverrideKeys',
     values: TunOverrideKey.values,
   );
+  if (!sanitized.containsKey('tun-override') &&
+      sanitized.containsKey('tun-override-keys') &&
+      sanitized['tun'] is Map) {
+    sanitized['tun-override'] = _stringKeyMap(sanitized['tun'] as Map);
+  }
   _sanitizeOverrideKeyField(
     sanitized,
     kebabKey: 'dns-override-keys',
@@ -171,7 +177,7 @@ PresetSnapshot? decodeSafePresetSnapshot(String rawJson) {
   var clash = defaultClashConfig;
   if (root['clash'] case final Map rawClash) {
     try {
-      clash = PatchClashConfig.fromJson(
+      clash = PatchClashConfig.safeFormJson(
         _sanitizeLegacyClashJson(_stringKeyMap(rawClash)),
       );
     } catch (_) {
@@ -181,7 +187,11 @@ PresetSnapshot? decodeSafePresetSnapshot(String rawJson) {
   var vpn = defaultVpnProps;
   if (root['vpn'] case final Map rawVpn) {
     try {
-      vpn = VpnProps.fromJson(_stringKeyMap(rawVpn));
+      vpn = decodeSalvaging(
+        'preset vpn',
+        _stringKeyMap(rawVpn),
+        VpnProps.fromJson,
+      );
     } catch (_) {
       vpn = defaultVpnProps;
     }
@@ -189,8 +199,10 @@ PresetSnapshot? decodeSafePresetSnapshot(String rawJson) {
   var network = defaultNetworkProps;
   if (root['network'] case final Map rawNetwork) {
     try {
-      network = NetworkProps.fromJson(
+      network = decodeSalvaging(
+        'preset network',
         _sanitizeLegacyNetworkJson(_stringKeyMap(rawNetwork)),
+        NetworkProps.fromJson,
       );
     } catch (_) {
       network = defaultNetworkProps;

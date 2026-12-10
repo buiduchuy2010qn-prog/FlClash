@@ -335,5 +335,123 @@ void main() {
       verify(() => mocks.api.readConfig(any())).called(1);
       verifyNever(() => mocks.api.inspectProfile(any()));
     });
+
+    test('empty SNI keeps fast overlay and clears oversized warning', () async {
+      final profilePath = await appPath.getProfilePath('7');
+      final oversizedBytes = List<int>.filled(
+        maxDartSniOverrideBytes + 16,
+        0x20,
+      );
+      File(profilePath)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(oversizedBytes);
+
+      final mocks = coreMocks();
+      when(() => mocks.api.inspectProfile(any())).thenAnswer(
+        (_) async => const ProfileInspect(
+          config: {},
+          digest: 'big-digest',
+          matchRules: ['MATCH,DIRECT'],
+          proxies: 1,
+          proxyGroups: 0,
+          rules: 1,
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          setupActionProvider.overrideWith(SetupAction.new),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(customSniOverrideProvider.notifier).value =
+          'cdn.target.net';
+      await container
+          .read(setupActionProvider.notifier)
+          .getProfile(
+            setupState: baseSetup,
+            patchConfig: const PatchClashConfig(),
+          );
+      expect(container.read(sniOverrideOversizedWarningProvider), isTrue);
+
+      container.read(customSniOverrideProvider.notifier).value = '';
+      final built = await container
+          .read(setupActionProvider.notifier)
+          .getProfile(
+            setupState: baseSetup,
+            patchConfig: const PatchClashConfig(),
+          );
+
+      expect(container.read(sniOverrideOversizedWarningProvider), isFalse);
+      expect(built.base, isNotNull);
+      verify(() => mocks.api.inspectProfile(any())).called(2);
+      verifyNever(() => mocks.api.readConfig(any()));
+    });
+
+    test('custom profile applies SNI and puts AdBlock before MATCH', () async {
+      final mocks = coreMocks();
+      final container = ProviderContainer(
+        overrides: [
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          setupActionProvider.overrideWith(SetupAction.new),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(customSniOverrideProvider.notifier).value =
+          'cdn.custom.net';
+      container.read(adBlockShieldProvider.notifier).value = true;
+
+      final built = await container
+          .read(setupActionProvider.notifier)
+          .getProfile(
+            setupState: baseSetup.copyWith(
+              profileId: 9,
+              profileType: ProfileType.custom,
+              proxyGroups: const [
+                ProxyGroup(
+                  id: 1,
+                  name: 'Proxy',
+                  type: GroupType.Selector,
+                  proxies: ['custom-tr'],
+                ),
+              ],
+              appProxies: [
+                CustomProxy.fromDefinition(
+                  const {
+                    'name': 'custom-tr',
+                    'type': 'trojan',
+                    'server': 'example.com',
+                    'port': 443,
+                    'password': 'secret',
+                    'sni': 'old.custom.net',
+                  },
+                  id: 10,
+                ),
+              ],
+              rules: [
+                Rule.parse('DOMAIN,allow.doubleclick.net,DIRECT', id: 1),
+                Rule.parse('MATCH,Proxy', id: 2),
+              ],
+            ),
+            patchConfig: const PatchClashConfig(),
+          );
+
+      final parsed = loadYaml(built.yaml) as YamlMap;
+      expect(built.base, isNull);
+      expect(parsed.containsKey('x-sni-override'), isFalse);
+      final firstProxy = (parsed['proxies'] as YamlList).first as YamlMap;
+      expect(firstProxy['sni'], 'cdn.custom.net');
+      expect(firstProxy['skip-cert-verify'], isTrue);
+
+      final rules = (parsed['rules'] as YamlList).cast<String>();
+      expect(rules.first, 'DOMAIN,allow.doubleclick.net,DIRECT');
+      expect(rules, contains('DOMAIN-SUFFIX,doubleclick.net,REJECT'));
+      expect(rules.last, 'MATCH,Proxy');
+      verifyNever(() => mocks.api.readConfig(any()));
+      verifyNever(() => mocks.api.inspectProfile(any()));
+    });
   });
 }
