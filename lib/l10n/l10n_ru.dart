@@ -4698,4 +4698,193 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get updateRequiredDesc =>
       'Эта версия больше не поддерживается. Обновите FlClash, чтобы продолжить.';
+
+  @override
+  String securityAlertTitle(Object profile) {
+    return '$profile · Обнаружен риск безопасности';
+  }
+
+  @override
+  String securityAlertBody(Object score, Object count) {
+    return 'Оценка $score/100 ($count критич. угроз). Проверьте и усильте защиту.';
+  }
+
+  @override
+  String get securityAuditTitle => 'Проверка безопасности VPN';
+
+  @override
+  String get securityAuditSubtitle =>
+      'Поиск MITM, подмены hosts, открытых портов и незашифрованных узлов';
+
+  @override
+  String securityAuditSummary(Object score, Object level) {
+    return '$score/100 · $level — Нажмите для деталей и защиты';
+  }
+
+  @override
+  String get securityLevelSafe => 'Безопасно';
+
+  @override
+  String get securityLevelCaution => 'Внимание';
+
+  @override
+  String get securityLevelDanger => 'Опасно';
+
+  @override
+  String get securityLevelTrusted => 'Доверенный';
+
+  @override
+  String get securityRescan => 'Пересканировать профиль';
+
+  @override
+  String get securityScannedCounts => 'Проверено';
+
+  @override
+  String securityScannedCountsValue(Object proxies, Object rules) {
+    return '$proxies узлов · $rules правил';
+  }
+
+  @override
+  String get securityAutoHarden => 'Усилить защиту сейчас';
+
+  @override
+  String get securityAutoHardenDesc =>
+      'Закрыть LAN/контроллер, включить DoH DNS и максимальную защиту';
+
+  @override
+  String get securityAutoHardenApplied =>
+      'Усиление безопасности применено к текущей конфигурации';
+
+  @override
+  String get securityTrustProfile => 'Доверять профилю и больше не напоминать';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Отключает повторные предупреждения (угрозы MITM и подмена банков всё равно сообщат)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Доверенный профиль (уведомления скрыты)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Нажмите, чтобы вернуть стандартные оповещения безопасности';
+
+  @override
+  String get securityTrustApplied =>
+      'Профиль отмечен как доверенный, повторы скрыты';
+
+  @override
+  String get securityUntrustApplied =>
+      'Стандартные оповещения безопасности восстановлены';
+
+  @override
+  String get securityFindingsTitle => 'Результаты проверки';
+
+  @override
+  String get securityNoRisksTitle => 'Опасных параметров не найдено';
+
+  @override
+  String get securityNoRisksDesc =>
+      'Угроз MITM, подмены hosts, открытого контроллера или открытого трафика не найдено.';
+
+  @override
+  String get securityFindingMitmTitle => 'Включён перехват HTTPS (MITM)';
+
+  @override
+  String get securityFindingMitmDesc =>
+      'Профиль включает расшифровку TLS, что создаёт риск перехвата паролей и токенов.';
+
+  @override
+  String get securityFindingControllerTitle =>
+      'Внешний контроллер открыт без защиты';
+
+  @override
+  String get securityFindingControllerDesc =>
+      'API управления доступно извне или без ключа secret.';
+
+  @override
+  String get securityFindingHostsTitle =>
+      'Подмена банковских или важных доменов в Hosts';
+
+  @override
+  String get securityFindingHostsDesc =>
+      'Записи hosts перенаправляют важные домены на сторонние IP.';
+
+  @override
+  String get securityFindingPlaintextTitle =>
+      'Найдены узлы без шифрования или со слабым шифром';
+
+  @override
+  String securityFindingPlaintextDesc(Object count) {
+    return '$count узлов передают трафик без TLS или со слабым шифром.';
+  }
+
+  @override
+  String get securityFindingSkipVerifyTitle =>
+      'Отключена проверка TLS-сертификата';
+
+  @override
+  String securityFindingSkipVerifyDesc(Object count) {
+    return '$count узлов пропускают проверку сертификатов (риск MITM).';
+  }
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Узлы туннеля 4G / SNI (порт 80 WS или bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count узл. используют туннель 4G/SNI. Для важных данных лучше выбрать узлы TLS на порту 443.';
+  }
+
+  @override
+  String get securityFindingHttpSubTitle =>
+      'Ссылка подписки использует незашифрованный HTTP';
+
+  @override
+  String get securityFindingHttpSubDesc =>
+      'Подписка загружается по HTTP, что допускает подмену конфигурации.';
+
+  @override
+  String get securityFindingHttpProviderTitle =>
+      'Внешние провайдеры используют открытый HTTP';
+
+  @override
+  String securityFindingHttpProviderDesc(Object count) {
+    return '$count внешних источников загружаются по незашифрованному HTTP.';
+  }
+
+  @override
+  String get securityFindingAllowLanTitle =>
+      'Профиль включает общий доступ в LAN';
+
+  @override
+  String get securityFindingAllowLanDesc =>
+      'Локальный прокси открыт для других устройств в той же Wi-Fi сети.';
+
+  @override
+  String get securityFindingLanRouteTitle =>
+      'Локальный трафик направляется через прокси';
+
+  @override
+  String securityFindingLanRouteDesc(Object count) {
+    return '$count правил направляют локальные подсети через внешний прокси.';
+  }
+
+  @override
+  String get securityFindingPlainDnsTitle =>
+      'Используется незашифрованный сторонний DNS';
+
+  @override
+  String get securityFindingPlainDnsDesc =>
+      'Пользовательский DNS без DoH/DoT позволяет отслеживать запросы доменов.';
+
+  @override
+  String get securityFindingUnscannedTitle =>
+      'Не удалось полностью проверить профиль';
+
+  @override
+  String get securityFindingUnscannedDesc =>
+      'YAML профиля повреждён или превышает лимит 4 МБ; проверьте файл вручную перед доверием.';
 }

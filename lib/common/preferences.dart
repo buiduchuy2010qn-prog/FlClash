@@ -67,6 +67,7 @@ class Preferences {
   static const _customSniOverrideKey = 'custom_sni_override_v1';
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
   static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
+  static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -359,6 +360,12 @@ class Preferences {
 
   Future<void> setExpiryAlertsEnabled(bool value) =>
       _setBool(_expiryAlertsEnabledKey, value);
+
+  Future<String?> getTrustedSecurityProfiles() =>
+      _getString(_trustedSecurityProfilesKey);
+
+  Future<void> setTrustedSecurityProfiles(String? value) =>
+      _setString(_trustedSecurityProfilesKey, value);
 
   Future<String?> getVersionGateCache() => _getString(_versionGateCacheKey);
 

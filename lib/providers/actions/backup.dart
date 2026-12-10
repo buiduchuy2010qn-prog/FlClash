@@ -85,6 +85,8 @@ class BackupAction extends _$BackupAction {
         .tailscale(authKey: '')
         .toJson();
     configMap['version'] = await preferences.getVersion();
+    configMap[SmartHubBackupCodec.key] =
+        await SmartHubBackupCodec.exportExtras();
     final archivePath = join(workDir, 'backup.zip');
     try {
       await backupTask((
@@ -145,6 +147,16 @@ class BackupAction extends _$BackupAction {
       await _restoreMitmModules();
       return;
     }
+    final rawExtras = switch (configMap?[SmartHubBackupCodec.key]) {
+      final Map map => Map<String, dynamic>.from(map),
+      _ => null,
+    };
+    if (rawExtras != null) {
+      await _restoreSmartHubExtras(rawExtras);
+    }
+    if (!ref.mounted) {
+      return;
+    }
     // A desktop backup carries no package lists; the apps picked here stay.
     final accessControlProps = config.vpnProps.accessControlProps.hasPackages
         ? config.vpnProps.accessControlProps
@@ -165,7 +177,72 @@ class BackupAction extends _$BackupAction {
     if (unusableMixedPort(configMap?['patchClashConfig']) case final value?) {
       dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
     }
+    if (rawExtras != null && ref.mounted) {
+      await _wakeRestoredSmartHubProviders();
+    }
     await _restoreMitmModules();
+  }
+
+  Future<void> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
+    await SmartHubBackupCodec.restoreExtras(rawExtras);
+    if (!ref.mounted) {
+      return;
+    }
+    ref.invalidate(adBlockShieldProvider);
+    ref.invalidate(optimize4gPresetProvider);
+    ref.invalidate(speedBoostPresetProvider);
+    ref.invalidate(autoFailoverProvider);
+    ref.invalidate(privacyScreenShieldProvider);
+    ref.invalidate(customSniOverrideProvider);
+    ref.invalidate(expiryAlertsEnabledProvider);
+    ref.invalidate(trustedSecurityProfilesProvider);
+    ref.invalidate(autoVpnOnCellularProvider);
+    ref.invalidate(autoVpnOffWifiProvider);
+    ref.invalidate(autoStartOnBootProvider);
+    ref.invalidate(autoVpnTrustedWifiOnlyProvider);
+    ref.invalidate(autoVpnOnUntrustedWifiProvider);
+  }
+
+  Future<void> _wakeRestoredSmartHubProviders() async {
+    final shield = ref.read(privacyScreenShieldProvider.notifier);
+    final adBlock = ref.read(adBlockShieldProvider.notifier);
+    final failover = ref.read(autoFailoverProvider.notifier);
+    final sni = ref.read(customSniOverrideProvider.notifier);
+    final expiry = ref.read(expiryAlertsEnabledProvider.notifier);
+    final opt4g = ref.read(optimize4gPresetProvider.notifier);
+    final speed = ref.read(speedBoostPresetProvider.notifier);
+    final trustedSec = ref.read(trustedSecurityProfilesProvider.notifier);
+    final cellular = ref.read(autoVpnOnCellularProvider.notifier);
+    final offWifi = ref.read(autoVpnOffWifiProvider.notifier);
+    final boot = ref.read(autoStartOnBootProvider.notifier);
+    final trustedWifi = ref.read(autoVpnTrustedWifiOnlyProvider.notifier);
+    final untrustedWifi = ref.read(autoVpnOnUntrustedWifiProvider.notifier);
+    await Future.wait<Object?>([
+      shield.ensureHydrated(),
+      adBlock.ensureHydrated(),
+      failover.ensureHydrated(),
+      sni.ensureHydrated(),
+      expiry.ensureHydrated(),
+      opt4g.ensureHydrated(),
+      speed.ensureHydrated(),
+      trustedSec.ensureHydrated(),
+      cellular.ensureHydrated(),
+      offWifi.ensureHydrated(),
+      boot.ensureHydrated(),
+      trustedWifi.ensureHydrated(),
+      untrustedWifi.ensureHydrated(),
+    ]);
+    if (!ref.mounted) {
+      return;
+    }
+    if (ref.read(mobileAppPluginProvider) != null) {
+      await cellular.pushAutoVpnSettings();
+    }
+    if (ref.read(initProvider)) {
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(force: true, silence: true);
+    }
   }
 
   Future<void> _restoreMitmModules() async {

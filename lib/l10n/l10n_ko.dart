@@ -4559,4 +4559,175 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get updateRequiredDesc =>
       '이 버전은 더 이상 지원되지 않습니다. 계속하려면 FlClash를 업데이트하세요.';
+
+  @override
+  String securityAlertTitle(Object profile) {
+    return '$profile · 보안 위험 감지';
+  }
+
+  @override
+  String securityAlertBody(Object score, Object count) {
+    return '보안 점수 $score/100 (심각한 위험 $count건). 지금 확인하고 보호하세요.';
+  }
+
+  @override
+  String get securityAuditTitle => 'VPN 보안 검사';
+
+  @override
+  String get securityAuditSubtitle => 'MITM, Hosts 변조, 비암호화 노드 및 데이터 유출 위험 스캔';
+
+  @override
+  String securityAuditSummary(Object score, Object level) {
+    return '$score/100 · $level — 탭하여 상세 보기 및 보호';
+  }
+
+  @override
+  String get securityLevelSafe => '안전';
+
+  @override
+  String get securityLevelCaution => '주의';
+
+  @override
+  String get securityLevelDanger => '위험';
+
+  @override
+  String get securityLevelTrusted => '신뢰됨';
+
+  @override
+  String get securityRescan => '프로필 다시 스캔';
+
+  @override
+  String get securityScannedCounts => '검사 항목';
+
+  @override
+  String securityScannedCountsValue(Object proxies, Object rules) {
+    return '$proxies개 노드 · $rules개 규칙';
+  }
+
+  @override
+  String get securityAutoHarden => '지금 즉시 보안 강화';
+
+  @override
+  String get securityAutoHardenDesc => 'LAN/제어 포트 차단, 암호화 DoH DNS 및 개인정보 보호 적용';
+
+  @override
+  String get securityAutoHardenApplied => '현재 설정에 런타임 보안 강화를 적용했습니다';
+
+  @override
+  String get securityTrustProfile => '이 프로필 신뢰 및 다시 알리지 않기';
+
+  @override
+  String get securityTrustProfileDesc =>
+      '반복 경고를 끕니다 (MITM 또는 민감한 호스트 변조 시에는 계속 경고)';
+
+  @override
+  String get securityTrustedProfileTitle => '신뢰된 프로필 (반복 알림 꺼짐)';
+
+  @override
+  String get securityTrustedProfileDesc => '탭하여 이 프로필의 기본 보안 알림을 다시 켭니다';
+
+  @override
+  String get securityTrustApplied => '신뢰된 프로필로 표시하고 반복 알림을 껐습니다';
+
+  @override
+  String get securityUntrustApplied => '이 프로필의 기본 보안 알림을 복원했습니다';
+
+  @override
+  String get securityFindingsTitle => '보안 검사 상세';
+
+  @override
+  String get securityNoRisksTitle => '위험한 동작이 발견되지 않았습니다';
+
+  @override
+  String get securityNoRisksDesc =>
+      'MITM 복호화, 호스트 변조, 제어 포트 노출 또는 평문 프록시 위험이 없습니다.';
+
+  @override
+  String get securityFindingMitmTitle => 'HTTPS 트래픽 복호화(MITM) 활성화됨';
+
+  @override
+  String get securityFindingMitmDesc =>
+      'TLS 복호화 또는 캡처가 켜져 있어 비밀번호와 토큰이 노출될 수 있습니다.';
+
+  @override
+  String get securityFindingControllerTitle => '외부 컨트롤러가 보호 없이 노출됨';
+
+  @override
+  String get securityFindingControllerDesc =>
+      '제어 API가 외부에 바인딩되었거나 비밀키가 없어 원격 제어가 가능합니다.';
+
+  @override
+  String get securityFindingHostsTitle => 'Hosts에서 은행/계정 도메인 변조 감지';
+
+  @override
+  String get securityFindingHostsDesc =>
+      '정적 Hosts 매핑이 중요 도메인을 의심스러운 IP로 연결하고 있습니다.';
+
+  @override
+  String get securityFindingPlaintextTitle => '비암호화 또는 취약한 암호화 노드 감지';
+
+  @override
+  String securityFindingPlaintextDesc(Object count) {
+    return '$count개 노드가 TLS 없이 평문 또는 취약한 암호화를 사용합니다.';
+  }
+
+  @override
+  String get securityFindingSkipVerifyTitle => 'TLS 인증서 검증이 비활성화됨';
+
+  @override
+  String securityFindingSkipVerifyDesc(Object count) {
+    return '$count개 노드가 인증서 검증을 건너뛰어 중간자 공격 위험이 있습니다.';
+  }
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI 터널 노드 (포트 80 WS 또는 bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count개 노드가 4G/SNI 터널 구성을 사용합니다. 민감한 트래픽은 포트 443 TLS 노드를 권장합니다.';
+  }
+
+  @override
+  String get securityFindingHttpSubTitle => '구독 링크가 암호화되지 않은 HTTP를 사용함';
+
+  @override
+  String get securityFindingHttpSubDesc => 'HTTP를 통해 설정을 받아 전송 중 변조될 수 있습니다.';
+
+  @override
+  String get securityFindingHttpProviderTitle => '원격 공급자가 평문 HTTP를 사용함';
+
+  @override
+  String securityFindingHttpProviderDesc(Object count) {
+    return '$count개 외부 리소스가 암호화 없는 HTTP로 다운로드됩니다.';
+  }
+
+  @override
+  String get securityFindingAllowLanTitle => '프로필에서 LAN 공유(allow-lan)가 켜져 있음';
+
+  @override
+  String get securityFindingAllowLanDesc =>
+      '같은 Wi-Fi의 다른 기기에서 로컬 프록시 포트에 접근할 수 있습니다.';
+
+  @override
+  String get securityFindingLanRouteTitle => '사설 로컬 네트워크 트래픽이 프록시로 라우팅됨';
+
+  @override
+  String securityFindingLanRouteDesc(Object count) {
+    return '$count개 규칙이 사설 LAN/라우터 IP를 외부 프록시로 보냅니다.';
+  }
+
+  @override
+  String get securityFindingPlainDnsTitle => '비암호화 사용자 지정 DNS 서버 사용';
+
+  @override
+  String get securityFindingPlainDnsDesc =>
+      'DoH/DoT 암호화가 없어 DNS 조회 내역이 기록될 수 있습니다.';
+
+  @override
+  String get securityFindingUnscannedTitle => '프로필을 완전히 검사할 수 없습니다';
+
+  @override
+  String get securityFindingUnscannedDesc =>
+      '프로필 YAML이 손상되었거나 4MB 오프라인 검사 한도를 초과했습니다. 신뢰하기 전에 직접 확인하세요.';
 }

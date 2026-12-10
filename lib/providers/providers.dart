@@ -9,4 +9,5 @@ export 'on_demand.dart';
 export 'route_state.dart';
 export 'state.dart';
 export 'tailnet.dart';
+export 'trusted_profile_security.dart';
 export 'version_gate.dart';

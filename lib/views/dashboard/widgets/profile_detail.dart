@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -173,6 +174,9 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     );
     final appLocalizations = context.appLocalizations;
     final subscriptionInfo = profile.subscriptionInfo;
+    final securityReport = ref.watch(
+      profileSecurityProvider.select((s) => s[profile.id]),
+    );
     return Scaffold(
       title: profile.realLabel,
       iconActions: [
@@ -232,6 +236,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                             label: appLocalizations.extendScript,
                             value: Text(scriptLabel ?? appLocalizations.none),
                           ),
+                        buildProfileSecurityAuditItem(
+                          context: context,
+                          ref: ref,
+                          profile: profile,
+                          securityReport: securityReport,
+                        ),
                       ],
                     ),
                   ],

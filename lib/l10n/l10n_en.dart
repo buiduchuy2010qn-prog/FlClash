@@ -4702,4 +4702,193 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateRequiredDesc =>
       'This version is no longer supported. Please update FlClash to continue.';
+
+  @override
+  String securityAlertTitle(Object profile) {
+    return '$profile · Security Risk Detected';
+  }
+
+  @override
+  String securityAlertBody(Object score, Object count) {
+    return 'Safety score $score/100 ($count critical issue(s)). Review and harden now.';
+  }
+
+  @override
+  String get securityAuditTitle => 'VPN Security Scanner';
+
+  @override
+  String get securityAuditSubtitle =>
+      'Scan profile for data-leak, MITM, hosts hijack & unencrypted nodes';
+
+  @override
+  String securityAuditSummary(Object score, Object level) {
+    return '$score/100 · $level — Tap for details & 1-tap harden';
+  }
+
+  @override
+  String get securityLevelSafe => 'Safe';
+
+  @override
+  String get securityLevelCaution => 'Caution';
+
+  @override
+  String get securityLevelDanger => 'Dangerous';
+
+  @override
+  String get securityLevelTrusted => 'Trusted';
+
+  @override
+  String get securityRescan => 'Rescan profile';
+
+  @override
+  String get securityScannedCounts => 'Scanned entries';
+
+  @override
+  String securityScannedCountsValue(Object proxies, Object rules) {
+    return '$proxies nodes · $rules rules';
+  }
+
+  @override
+  String get securityAutoHarden => 'Protect & Harden Now';
+
+  @override
+  String get securityAutoHardenDesc =>
+      'Lock LAN/controller, enforce DoH DNS, and enable privacy shield';
+
+  @override
+  String get securityAutoHardenApplied =>
+      'Runtime security hardening applied to active configuration';
+
+  @override
+  String get securityTrustProfile => 'Trust this profile & don\'t remind again';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Mute repeat alerts for this profile (still warns on MITM or sensitive host spoofing)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Trusted profile (Repeat alerts muted)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Tap to restore default security alerts for this profile';
+
+  @override
+  String get securityTrustApplied =>
+      'Marked profile as trusted and muted repeat alerts';
+
+  @override
+  String get securityUntrustApplied =>
+      'Restored default security alerts for this profile';
+
+  @override
+  String get securityFindingsTitle => 'Security Findings';
+
+  @override
+  String get securityNoRisksTitle => 'No dangerous behaviors found';
+
+  @override
+  String get securityNoRisksDesc =>
+      'No MITM injection, host hijacking, exposed controller, or plaintext proxy threats were found in this profile.';
+
+  @override
+  String get securityFindingMitmTitle =>
+      'HTTPS Traffic Inspection (MITM) Enabled';
+
+  @override
+  String get securityFindingMitmDesc =>
+      'Profile enables TLS decryption or untrusted cert capture, which can read passwords & tokens.';
+
+  @override
+  String get securityFindingControllerTitle =>
+      'External Controller Exposed Without Protection';
+
+  @override
+  String get securityFindingControllerDesc =>
+      'Control API binds outside localhost or has no secret, letting LAN/remote peers control routes.';
+
+  @override
+  String get securityFindingHostsTitle =>
+      'Sensitive Banking / Account Domains Hijacked in Hosts';
+
+  @override
+  String get securityFindingHostsDesc =>
+      'Static hosts mapping redirects sensitive services to custom IPs.';
+
+  @override
+  String get securityFindingPlaintextTitle =>
+      'Unencrypted / Weak-Cipher Proxy Nodes';
+
+  @override
+  String securityFindingPlaintextDesc(Object count) {
+    return '$count node(s) send traffic in plaintext or weak cipher without TLS.';
+  }
+
+  @override
+  String get securityFindingSkipVerifyTitle =>
+      'TLS Certificate Verification Disabled';
+
+  @override
+  String securityFindingSkipVerifyDesc(Object count) {
+    return '$count node(s) skip TLS certificate checks, risking man-in-the-middle impersonation.';
+  }
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count node(s) use carrier 4G/SNI tunnel framing. Prefer port 443 TLS nodes for sensitive traffic.';
+  }
+
+  @override
+  String get securityFindingHttpSubTitle =>
+      'Subscription Link Uses Unencrypted HTTP';
+
+  @override
+  String get securityFindingHttpSubDesc =>
+      'Subscription URL fetches configs over plain HTTP, allowing network tampering in transit.';
+
+  @override
+  String get securityFindingHttpProviderTitle =>
+      'Remote Rule/Proxy Providers Use Plain HTTP';
+
+  @override
+  String securityFindingHttpProviderDesc(Object count) {
+    return '$count external provider(s) download rules or nodes over unencrypted HTTP.';
+  }
+
+  @override
+  String get securityFindingAllowLanTitle => 'LAN Sharing Enabled by Profile';
+
+  @override
+  String get securityFindingAllowLanDesc =>
+      'Profile sets allow-lan: true, exposing local proxy ports to other devices on the same Wi-Fi.';
+
+  @override
+  String get securityFindingLanRouteTitle =>
+      'Private Local Network Traffic Routed to Proxy';
+
+  @override
+  String securityFindingLanRouteDesc(Object count) {
+    return '$count rule(s) forward private LAN or router IPs out through remote proxy nodes.';
+  }
+
+  @override
+  String get securityFindingPlainDnsTitle =>
+      'Custom Unencrypted Plain DNS Resolvers';
+
+  @override
+  String get securityFindingPlainDnsDesc =>
+      'Custom DNS lacks DoH/DoT encryption, allowing third parties to log DNS lookups.';
+
+  @override
+  String get securityFindingUnscannedTitle =>
+      'Profile Could Not Be Fully Scanned';
+
+  @override
+  String get securityFindingUnscannedDesc =>
+      'Profile YAML is malformed or exceeds the 4 MB offline scan limit; review manually before trusting.';
 }

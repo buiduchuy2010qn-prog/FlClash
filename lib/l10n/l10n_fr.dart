@@ -4753,4 +4753,192 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get updateRequiredDesc =>
       'Cette version n’est plus prise en charge. Veuillez mettre à jour FlClash pour continuer.';
+
+  @override
+  String securityAlertTitle(Object profile) {
+    return '$profile · Risque de sécurité détecté';
+  }
+
+  @override
+  String securityAlertBody(Object score, Object count) {
+    return 'Score $score/100 ($count risque(s) critique(s)). Vérifiez et protégez.';
+  }
+
+  @override
+  String get securityAuditTitle => 'Analyse de sécurité VPN';
+
+  @override
+  String get securityAuditSubtitle =>
+      'Détection MITM, détournement hosts, nœuds en clair et fuites';
+
+  @override
+  String securityAuditSummary(Object score, Object level) {
+    return '$score/100 · $level — Touchez pour détails et protection';
+  }
+
+  @override
+  String get securityLevelSafe => 'Sûr';
+
+  @override
+  String get securityLevelCaution => 'Prudence';
+
+  @override
+  String get securityLevelDanger => 'Dangereux';
+
+  @override
+  String get securityLevelTrusted => 'Fiable';
+
+  @override
+  String get securityRescan => 'Réanalyser le profil';
+
+  @override
+  String get securityScannedCounts => 'Éléments analysés';
+
+  @override
+  String securityScannedCountsValue(Object proxies, Object rules) {
+    return '$proxies nœuds · $rules règles';
+  }
+
+  @override
+  String get securityAutoHarden => 'Protéger et renforcer';
+
+  @override
+  String get securityAutoHardenDesc =>
+      'Verrouiller LAN/contrôleur, forcer DoH DNS et activer la confidentialité max';
+
+  @override
+  String get securityAutoHardenApplied =>
+      'Renforcement de sécurité appliqué à la configuration active';
+
+  @override
+  String get securityTrustProfile =>
+      'Faire confiance à ce profil et ne plus rappeler';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Désactive les alertes répétées (avertit toujours en cas de MITM ou d\'usurpation d\'hôtes sensibles)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Profil fiable (Alertes répétées coupées)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Appuyez pour rétablir les alertes de sécurité par défaut';
+
+  @override
+  String get securityTrustApplied =>
+      'Profil marqué comme fiable et alertes répétées coupées';
+
+  @override
+  String get securityUntrustApplied =>
+      'Alertes de sécurité par défaut rétablies';
+
+  @override
+  String get securityFindingsTitle => 'Résultats de l\'analyse';
+
+  @override
+  String get securityNoRisksTitle => 'Aucun comportement dangereux détecté';
+
+  @override
+  String get securityNoRisksDesc =>
+      'Aucune menace MITM, détournement hosts, contrôleur exposé ou proxy en clair.';
+
+  @override
+  String get securityFindingMitmTitle => 'Inspection HTTPS (MITM) activée';
+
+  @override
+  String get securityFindingMitmDesc =>
+      'Le profil active le déchiffrement TLS pouvant lire mots de passe et jetons.';
+
+  @override
+  String get securityFindingControllerTitle =>
+      'Contrôleur externe exposé sans protection';
+
+  @override
+  String get securityFindingControllerDesc =>
+      'L\'API de contrôle est exposée hors localhost ou sans secret.';
+
+  @override
+  String get securityFindingHostsTitle =>
+      'Domaines bancaires ou de comptes détournés dans Hosts';
+
+  @override
+  String get securityFindingHostsDesc =>
+      'Le fichier hosts redirige des services sensibles vers des IP tierces.';
+
+  @override
+  String get securityFindingPlaintextTitle =>
+      'Nœuds sans chiffrement ou à chiffrement faible';
+
+  @override
+  String securityFindingPlaintextDesc(Object count) {
+    return '$count nœud(s) envoient du trafic en clair ou sans TLS.';
+  }
+
+  @override
+  String get securityFindingSkipVerifyTitle =>
+      'Vérification de certificat TLS désactivée';
+
+  @override
+  String securityFindingSkipVerifyDesc(Object count) {
+    return '$count nœud(s) ignorent la vérification TLS (risque MITM).';
+  }
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      'Nœuds tunnel 4G / SNI (WS port 80 ou bug-host)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count nœud(s) utilisent un tunnel 4G/SNI. Préférez les nœuds TLS port 443 pour le trafic sensible.';
+  }
+
+  @override
+  String get securityFindingHttpSubTitle =>
+      'Le lien d\'abonnement utilise HTTP non chiffré';
+
+  @override
+  String get securityFindingHttpSubDesc =>
+      'L\'abonnement est téléchargé en HTTP clair, exposant à des altérations.';
+
+  @override
+  String get securityFindingHttpProviderTitle =>
+      'Fournisseurs distants en HTTP non chiffré';
+
+  @override
+  String securityFindingHttpProviderDesc(Object count) {
+    return '$count fournisseur(s) téléchargent via HTTP non chiffré.';
+  }
+
+  @override
+  String get securityFindingAllowLanTitle => 'Partage LAN activé par le profil';
+
+  @override
+  String get securityFindingAllowLanDesc =>
+      'Les ports proxy locaux sont accessibles aux autres appareils du Wi-Fi.';
+
+  @override
+  String get securityFindingLanRouteTitle =>
+      'Trafic réseau local privé envoyé via le proxy';
+
+  @override
+  String securityFindingLanRouteDesc(Object count) {
+    return '$count règle(s) envoient des adresses LAN privées vers le proxy.';
+  }
+
+  @override
+  String get securityFindingPlainDnsTitle =>
+      'Serveurs DNS personnalisés non chiffrés';
+
+  @override
+  String get securityFindingPlainDnsDesc =>
+      'Ce DNS sans DoH/DoT permet de journaliser les requêtes de domaines.';
+
+  @override
+  String get securityFindingUnscannedTitle => 'Analyse incomplète du profil';
+
+  @override
+  String get securityFindingUnscannedDesc =>
+      'Le fichier YAML est invalide ou dépasse la limite de 4 Mo ; vérifiez-le manuellement.';
 }

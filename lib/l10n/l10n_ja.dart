@@ -4481,4 +4481,173 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get updateRequiredDesc =>
       'このバージョンはサポートされていません。続行するには FlClash をアップデートしてください。';
+
+  @override
+  String securityAlertTitle(Object profile) {
+    return '$profile · セキュリティリスク検出';
+  }
+
+  @override
+  String securityAlertBody(Object score, Object count) {
+    return '安全スコア $score/100（重大リスク $count 件）。確認して保護してください。';
+  }
+
+  @override
+  String get securityAuditTitle => 'VPN セキュリティ診断';
+
+  @override
+  String get securityAuditSubtitle => 'MITM、Hosts 改ざん、暗号化なしノードや漏洩リスクを診断';
+
+  @override
+  String securityAuditSummary(Object score, Object level) {
+    return '$score/100 · $level — 詳細確認とワンタップ保護';
+  }
+
+  @override
+  String get securityLevelSafe => '安全';
+
+  @override
+  String get securityLevelCaution => '注意';
+
+  @override
+  String get securityLevelDanger => '危険';
+
+  @override
+  String get securityLevelTrusted => '信頼済み';
+
+  @override
+  String get securityRescan => 'プロファイルを再スキャン';
+
+  @override
+  String get securityScannedCounts => 'スキャン対象';
+
+  @override
+  String securityScannedCountsValue(Object proxies, Object rules) {
+    return '$proxies ノード · $rules ルール';
+  }
+
+  @override
+  String get securityAutoHarden => '今すぐ保護を強化';
+
+  @override
+  String get securityAutoHardenDesc => 'LAN/外部制御を閉じ、暗号化DoH DNSと最高プライバシー保護を適用';
+
+  @override
+  String get securityAutoHardenApplied => '現在の設定にセキュリティ強化を適用しました';
+
+  @override
+  String get securityTrustProfile => 'このプロファイルを信頼して今後表示しない';
+
+  @override
+  String get securityTrustProfileDesc => '繰り返し警告をミュートします（MITM や重要ホスト偽装は引き続き警告）';
+
+  @override
+  String get securityTrustedProfileTitle => '信頼済みプロファイル（繰り返し警告オフ）';
+
+  @override
+  String get securityTrustedProfileDesc => 'タップしてこのプロファイルの標準セキュリティ警告を復元';
+
+  @override
+  String get securityTrustApplied => '信頼済みとしてマークし繰り返し警告をオフにしました';
+
+  @override
+  String get securityUntrustApplied => '標準のセキュリティ警告を復元しました';
+
+  @override
+  String get securityFindingsTitle => 'セキュリティ診断結果';
+
+  @override
+  String get securityNoRisksTitle => '危険な設定は見つかりませんでした';
+
+  @override
+  String get securityNoRisksDesc =>
+      'MITM復号、Hosts改ざん、制御ポート公開、平文プロキシの脅威は検出されませんでした。';
+
+  @override
+  String get securityFindingMitmTitle => 'HTTPS 復号 (MITM) が有効です';
+
+  @override
+  String get securityFindingMitmDesc => 'TLS 復号やキャプチャが有効で、パスワード等が傍受される恐れがあります。';
+
+  @override
+  String get securityFindingControllerTitle => '外部コントローラーが無防備に公開されています';
+
+  @override
+  String get securityFindingControllerDesc =>
+      '制御 API がローカル外に公開または認証なしのため外部操作の恐れがあります。';
+
+  @override
+  String get securityFindingHostsTitle => 'Hosts で銀行・アカウントドメインが改ざんされています';
+
+  @override
+  String get securityFindingHostsDesc => '静的 Hosts 設定が重要なドメインを不審な IP へ誘導しています。';
+
+  @override
+  String get securityFindingPlaintextTitle => '暗号化なし・脆弱な暗号のノードがあります';
+
+  @override
+  String securityFindingPlaintextDesc(Object count) {
+    return '$count 件のノードが TLS なしまたは脆弱な暗号を使用しています。';
+  }
+
+  @override
+  String get securityFindingSkipVerifyTitle => 'TLS 証明書検証が無効になっています';
+
+  @override
+  String securityFindingSkipVerifyDesc(Object count) {
+    return '$count 件のノードが証明書検証をスキップしており中間者攻撃の恐れがあります。';
+  }
+
+  @override
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI トンネルノード（ポート 80 WS または bug-host）';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count 個のノードが 4G/SNI トンネル構成です。機密通信ではポート 443 TLS ノードを推奨します。';
+  }
+
+  @override
+  String get securityFindingHttpSubTitle => 'サブスクリプション URL が非暗号化 HTTP です';
+
+  @override
+  String get securityFindingHttpSubDesc =>
+      'HTTP 経由で設定を取得するため、通信経路上で改ざんされる恐れがあります。';
+
+  @override
+  String get securityFindingHttpProviderTitle => '外部プロバイダーが非暗号化 HTTP を使用しています';
+
+  @override
+  String securityFindingHttpProviderDesc(Object count) {
+    return '$count 件の外部リソースが HTTP で取得されています。';
+  }
+
+  @override
+  String get securityFindingAllowLanTitle => 'プロファイルで LAN 共有が有効になっています';
+
+  @override
+  String get securityFindingAllowLanDesc =>
+      '同じ Wi-Fi 内の他端末からローカルプロキシに接続できる状態です。';
+
+  @override
+  String get securityFindingLanRouteTitle => 'プライベート LAN 通信がプロキシ経由に設定されています';
+
+  @override
+  String securityFindingLanRouteDesc(Object count) {
+    return '$count 件のルールがプライベート IP 通信を外部プロキシへ転送しています。';
+  }
+
+  @override
+  String get securityFindingPlainDnsTitle => '暗号化されないカスタム DNS が指定されています';
+
+  @override
+  String get securityFindingPlainDnsDesc =>
+      'DoH/DoT 暗号化がないためアクセス先ドメインが記録される恐れがあります。';
+
+  @override
+  String get securityFindingUnscannedTitle => 'プロファイルを完全にスキャンできませんでした';
+
+  @override
+  String get securityFindingUnscannedDesc =>
+      'プロファイルの YAML が破損しているか 4 MB の上限を超えています。信頼する前に手動で確認してください。';
 }
