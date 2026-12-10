@@ -10,6 +10,8 @@ private class FakeBankPrivacyHost(
     override val sdkInt: Int = 34,
     var permissionGranted: Boolean = false,
     var wifiConnected: Boolean = true,
+    var adbPaired: Boolean = false,
+    var oemName: String = "standard",
 ) : BankPrivacyHost {
     val globalSettings = mutableMapOf(
         DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 1,
@@ -68,6 +70,10 @@ private class FakeBankPrivacyHost(
     }
 
     override fun string(resId: Int, fallback: String): String = fallback
+
+    override fun isAdbPaired(): Boolean = adbPaired
+
+    override fun detectOem(): String = oemName
 }
 
 private class FakeBankGuardHost(
@@ -265,5 +271,20 @@ class DeveloperPrivacyManagerTest {
             ),
             restorePlan,
         )
+    }
+
+    @Test
+    fun statusMapExposesAdbPairedCanAutoGrantAndOem() {
+        val pairedApi34 = FakeBankPrivacyHost(sdkInt = 34, adbPaired = true, oemName = "xiaomi")
+        val status34 = DeveloperPrivacyManager.getStatusMap(pairedApi34)
+        assertEquals(true, status34["adbPaired"])
+        assertEquals(true, status34["canAutoGrant"])
+        assertEquals("xiaomi", status34["oem"])
+
+        val pairedApi29 = FakeBankPrivacyHost(sdkInt = 29, adbPaired = true, oemName = "samsung")
+        val status29 = DeveloperPrivacyManager.getStatusMap(pairedApi29)
+        assertEquals(true, status29["adbPaired"])
+        assertEquals(false, status29["canAutoGrant"])
+        assertEquals("samsung", status29["oem"])
     }
 }

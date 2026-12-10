@@ -41,6 +41,9 @@ class BankPrivacyStatus {
     required this.stealthActive,
     required this.grantCommand,
     required this.adbGrantCommand,
+    this.adbPaired = false,
+    this.canAutoGrant = false,
+    this.oem = 'standard',
   });
 
   const BankPrivacyStatus.unsupported()
@@ -56,7 +59,10 @@ class BankPrivacyStatus {
       stealthMode = 'debug_only',
       stealthActive = false,
       grantCommand = _defaultBankGrantCommand,
-      adbGrantCommand = _defaultBankAdbGrantCommand;
+      adbGrantCommand = _defaultBankAdbGrantCommand,
+      adbPaired = false,
+      canAutoGrant = false,
+      oem = 'standard';
 
   factory BankPrivacyStatus.fromMap(Map<Object?, Object?> raw) {
     return BankPrivacyStatus(
@@ -74,6 +80,9 @@ class BankPrivacyStatus {
       grantCommand: raw['grantCommand']?.toString() ?? _defaultBankGrantCommand,
       adbGrantCommand:
           raw['adbGrantCommand']?.toString() ?? _defaultBankAdbGrantCommand,
+      adbPaired: raw['adbPaired'] == true,
+      canAutoGrant: raw['canAutoGrant'] == true,
+      oem: raw['oem']?.toString() ?? 'standard',
     );
   }
 
@@ -90,6 +99,9 @@ class BankPrivacyStatus {
   final bool stealthActive;
   final String grantCommand;
   final String adbGrantCommand;
+  final bool adbPaired;
+  final bool canAutoGrant;
+  final String oem;
 
   bool get isHiddenForCurrentMode =>
       stealthMode == 'full' ? isBankSafe : debugOnlyHidden;
@@ -105,6 +117,8 @@ class BankPrivacyResult {
     this.message = '',
     this.error = '',
     this.status,
+    this.alreadyGranted = false,
+    this.needsPairing = false,
   });
 
   const BankPrivacyResult.unavailable()
@@ -114,7 +128,9 @@ class BankPrivacyResult {
       adbGrantCommand = _defaultBankAdbGrantCommand,
       message = '',
       error = '',
-      status = null;
+      status = null,
+      alreadyGranted = false,
+      needsPairing = false;
 
   factory BankPrivacyResult.fromMap(Map<Object?, Object?> raw) {
     final rawStatus = raw['status'];
@@ -127,6 +143,8 @@ class BankPrivacyResult {
       message: raw['message']?.toString() ?? '',
       error: raw['error']?.toString() ?? '',
       status: rawStatus is Map ? BankPrivacyStatus.fromMap(rawStatus) : null,
+      alreadyGranted: raw['alreadyGranted'] == true,
+      needsPairing: raw['needsPairing'] == true,
     );
   }
 
@@ -137,6 +155,8 @@ class BankPrivacyResult {
   final String message;
   final String error;
   final BankPrivacyStatus? status;
+  final bool alreadyGranted;
+  final bool needsPairing;
 }
 
 bool packageInstallFailed(int status) =>
@@ -617,6 +637,81 @@ class App extends AppIconSource {
       return false;
     }
   }
+
+  Future<Map<Object?, Object?>?> _invokeMapSafe(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    try {
+      return await methodChannel.invokeMapMethod<Object?, Object?>(
+        method,
+        arguments,
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<bool> _invokeBoolSafe(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    try {
+      return await methodChannel.invokeMethod<bool>(method, arguments) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<Map<Object?, Object?>?> probeCarrierPlans() =>
+      _invokeMapSafe('probeCarrierPlans');
+
+  Future<Map<Object?, Object?>?> probeCustomCarrierHost(String host) =>
+      _invokeMapSafe('probeCustomCarrierHost', {'host': host});
+
+  Future<Map<Object?, Object?>?> getOemCompatInfo() =>
+      _invokeMapSafe('getOemCompatInfo');
+
+  Future<bool> openOemBackgroundSettings() =>
+      _invokeBoolSafe('openOemBackgroundSettings');
+
+  Future<bool> setRootHotspotShare(bool enabled) =>
+      _invokeBoolSafe('setRootHotspotShare', {'enabled': enabled});
+
+  Future<bool> isRootHotspotActive() => _invokeBoolSafe('isRootHotspotActive');
+
+  Future<Map<Object?, Object?>?> startAdbPairing() =>
+      _invokeMapSafe('startAdbPairing');
+
+  Future<bool> cancelAdbPairing() => _invokeBoolSafe('cancelAdbPairing');
+
+  Future<Map<Object?, Object?>?> submitAdbPairingCode({
+    required String code,
+    String? host,
+    int? port,
+  }) => _invokeMapSafe('submitAdbPairingCode', {
+    'code': code,
+    if (host != null && host.isNotEmpty) 'host': host,
+    if (port != null && port > 0) 'port': port,
+  });
+
+  Future<Map<Object?, Object?>?> getAdbPairingStatus() =>
+      _invokeMapSafe('getAdbPairingStatus');
+
+  Future<BankPrivacyResult> autoGrantBankPermissionViaAdb() async {
+    final raw = await _invokeMapSafe('autoGrantBankPermissionViaAdb');
+    if (raw == null) {
+      return const BankPrivacyResult.unavailable();
+    }
+    return BankPrivacyResult.fromMap(raw);
+  }
+
+  Future<bool> openWirelessDebuggingSettings() =>
+      _invokeBoolSafe('openWirelessDebuggingSettings');
 }
 
 List<Package> _parsePackages(String raw) {

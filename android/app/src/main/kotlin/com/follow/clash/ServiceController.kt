@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -61,6 +62,9 @@ private fun createAndroidServiceSystem(): ServiceSystem = object : ServiceSystem
     }
 
     override fun stopServices() {
+        GlobalState.launch(Dispatchers.IO) {
+            RootHotspotManager.disableIfActive(GlobalState.application)
+        }
         listOf(VpnService::class.intent, ProxyService::class.intent).forEach { intent ->
             runCatching { GlobalState.application.stopService(intent) }
                 .onFailure { error ->
