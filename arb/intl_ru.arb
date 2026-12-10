@@ -77,6 +77,7 @@
   "ja": "Японский",
   "ko": "Корейский",
   "ru": "Русский",
+  "vi": "Tiếng Việt",
   "zhCN": "Упрощённый китайский",
   "theme": "Тема",
   "extend": "Расширение",
@@ -1348,5 +1349,7 @@
   "manage": "Управление",
   "notSignedIn": "Вход не выполнен",
   "thisDeviceAddress": "Это устройство {address}",
-  "exitNodeNamed": "Выходной узел: {name}"
+  "exitNodeNamed": "Выходной узел: {name}",
+  "updateRequiredTitle": "Требуется обновление",
+  "updateRequiredDesc": "Эта версия больше не поддерживается. Обновите FlClash, чтобы продолжить."
 }

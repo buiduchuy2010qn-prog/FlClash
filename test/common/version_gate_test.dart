@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/version_gate.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/version_gate.dart';
 import 'package:fl_clash/widgets/version_gate_overlay.dart';
 import 'package:flutter/widgets.dart';
@@ -241,6 +243,36 @@ void main() {
 
       expect(find.text('home-body'), findsOneWidget);
       expect(find.text('Update Required'), findsNothing);
+    });
+
+    testWidgets('uses localized Vietnamese fallback text', (tester) async {
+      addTearDown(() => loadAppLocalizations(const Locale('en')));
+      final fake = _FixedVersionGateNotifier(
+        VersionGateState(
+          blocked: true,
+          policy: VersionGatePolicy(
+            minVersionCode: 2026121002,
+            latestVersion: '0.9.69',
+            downloadUrl: 'https://github.com/buiduchuy2010qn-prog/FlClash',
+            message: '',
+            fetchedAt: DateTime(2026, 12, 10),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('vi'),
+          overrides: [versionGateProvider.overrideWith(() => fake)],
+          child: const VersionGateOverlay(child: Text('home-body')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final vi = lookupAppLocalizations(const Locale('vi'));
+      expect(find.text('Yêu cầu cập nhật'), findsOneWidget);
+      expect(find.text(vi.updateRequiredDesc), findsOneWidget);
+      expect(find.text('Tải xuống'), findsOneWidget);
+      expect(find.text('Kiểm tra lại'), findsOneWidget);
     });
   });
 }

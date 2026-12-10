@@ -77,6 +77,7 @@
   "ja": "일본어",
   "ko": "한국어",
   "ru": "러시아어",
+  "vi": "Tiếng Việt",
   "zhCN": "중국어 간체",
   "theme": "테마",
   "extend": "확장",
@@ -1348,5 +1349,7 @@
   "manage": "관리",
   "notSignedIn": "로그인하지 않음",
   "thisDeviceAddress": "이 기기 {address}",
-  "exitNodeNamed": "출구 노드: {name}"
+  "exitNodeNamed": "출구 노드: {name}",
+  "updateRequiredTitle": "업데이트 필요",
+  "updateRequiredDesc": "이 버전은 더 이상 지원되지 않습니다. 계속하려면 FlClash를 업데이트하세요."
 }

@@ -252,6 +252,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ru => 'Русский';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => 'Упрощённый китайский';
 
   @override
@@ -4688,4 +4691,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String exitNodeNamed(Object name) {
     return 'Выходной узел: $name';
   }
+
+  @override
+  String get updateRequiredTitle => 'Требуется обновление';
+
+  @override
+  String get updateRequiredDesc =>
+      'Эта версия больше не поддерживается. Обновите FlClash, чтобы продолжить.';
 }

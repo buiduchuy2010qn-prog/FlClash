@@ -1,3 +1,5 @@
-- Nâng cấp nền tảng lõi xử lý sang nhân Concord Rust v0.9.6 giúp kết nối ổn định hơn, tiết kiệm pin và tối ưu bộ nhớ trên cả Android và Windows
-- Cập nhật hệ thống kiểm tra và xác minh bản phát hành OTA đa nền tảng qua GitHub Releases và nguồn dự phòng Atom Feed kèm đối chiếu SHA256SUMS
-- Cải thiện khả năng tương thích khi cập nhật gói cấu hình máy chủ qua User-Agent dự phòng và giải nén dữ liệu tự động
+- Phiên bản thử nghiệm v0.9.68-pre.1 chuyển đổi nền tảng sang nhân Concord Rust thế hệ mới giúp kết nối ổn định hơn, tiết kiệm pin và tối ưu bộ nhớ trên Android và Windows
+- Bản địa hóa hoàn chỉnh 100% giao diện Tiếng Việt cho toàn bộ tính năng mới, bổ sung xem trước dấu Tiếng Việt khi chọn phông chữ và Việt hóa màn hình yêu cầu cập nhật
+- Bổ sung trang thống kê lưu lượng chi tiết theo ngày, tuần và tháng phân tách theo ứng dụng, tên miền và nút máy chủ, lưu trữ hoàn toàn trên thiết bị
+- Nâng cấp đánh giá độ sạch IP đầu ra với chi tiết điểm theo từng nguồn kiểm tra, cùng hỗ trợ kết nối mạng lưới Tailscale trực tiếp trong ứng dụng
+- Cách ly bản thử nghiệm trên kênh cập nhật pre riêng biệt, không ảnh hưởng người dùng bản ổn định v0.9.67, đi kèm xác minh SHA256SUMS và nguồn dự phòng Atom Feed khi tải cập nhật OTA

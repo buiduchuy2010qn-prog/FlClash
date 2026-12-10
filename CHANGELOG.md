@@ -1,5 +1,14 @@
 # Changelog
 
+## Fork Modifications (`v0.9.68-pre.1` — Concord Rust Phase 1, December 2026)
+
+Modified fork maintained by **Bùi Đức Huy (`@buiduchuy2010qn-prog`)** under GNU GPL-3.0 (see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Previous Go/mihomo fork releases (`v0.9.10` – `v0.9.67`) remain on `main`.
+
+- **2026-12-10 (`v0.9.68-pre.1` — Concord Rust Phase 1 Pre-release, Android ARM64/ARMv7 + Windows x64)**:
+  - **Concord Rust Base & Fork Identity**: Rebased onto upstream `concord-net/FlClash` (`v0.9.6-pre.2`) with pinned submodules `concord` (`999a740b86935482b8622dadd722342caf58b8f7`) and `plugins/prism_ui` (`753da5f87ec0982ccef9dc7ee2be3edd0db462a9`); configured fork repository (`buiduchuy2010qn-prog/FlClash`), resilient platform-scoped OTA discovery with Atom-feed fallback and `SHA256SUMS` verification, remote minimum-version gate (`VersionGateOverlay`), subscription fallback User-Agent + auto-decompression, and isolated pre-release CI/CD workflows (keeping `main` stable `v0.9.67` users unaffected).
+  - **Vietnamese Localization & Typography**: Added complete `arb/intl_vi.arb` covering 100% of all 1,353 strings (including all 131 new Concord `v0.9.6-pre.2` strings for Traffic Usage statistics, IP Purity breakdown, Tailscale mesh networking, MITM remote resources, and core/service fault diagnostics) plus updated Concord descriptions; generated `lib/l10n/l10n_vi.dart` and registered `Locale('vi')` (`Tiếng Việt`); localized `VersionGateOverlay` default title/description across all 8 languages; added Vietnamese diacritic preview in `FontFamilyView` and monospace fallback fonts in `lib/ui/fonts.dart`; and added ARB/l10n parity and overlay unit tests.
+  - **GPL-3.0 Compliance & Release Documentation**: Added [NOTICE.md](NOTICE.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [SECURITY.md](SECURITY.md) with accurate Concord Rust and `prism_ui` submodule attributions, and updated [README.md](README.md), [README_zh_CN.md](README_zh_CN.md), and [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
 ## v0.9.5 (2026-11-26)
 
 **Features**

@@ -77,6 +77,7 @@
   "ja": "Japonés",
   "ko": "Coreano",
   "ru": "Ruso",
+  "vi": "Tiếng Việt",
   "zhCN": "Chino simplificado",
   "theme": "Tema",
   "extend": "Extensión",
@@ -1348,5 +1349,7 @@
   "manage": "Administrar",
   "notSignedIn": "Sin sesión",
   "thisDeviceAddress": "Este dispositivo {address}",
-  "exitNodeNamed": "Nodo de salida: {name}"
+  "exitNodeNamed": "Nodo de salida: {name}",
+  "updateRequiredTitle": "Actualización requerida",
+  "updateRequiredDesc": "Esta versión ya no es compatible. Actualiza FlClash para continuar."
 }

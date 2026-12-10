@@ -16,9 +16,6 @@ class VersionGateOverlay extends ConsumerWidget {
 
   static const _fallbackDownloadUrl =
       'https://github.com/$repository/releases/latest';
-  static const _defaultTitle = 'Update Required';
-  static const _defaultDescription =
-      'This version is no longer supported. Please update FlClash to continue.';
 
   Future<void> _openDownload(String rawUrl) async {
     final trimmed = rawUrl.trim();
@@ -40,7 +37,7 @@ class VersionGateOverlay extends ConsumerWidget {
     final customMessage = policy?.message ?? '';
     final description = customMessage.isNotEmpty
         ? customMessage
-        : _defaultDescription;
+        : l.updateRequiredDesc;
     final downloadUrl = policy?.downloadUrl ?? '';
     final cardBorder = BorderSide(color: colorScheme.outlineVariant);
     final subStyle = AppTextStyle.subheadline.of(context);
@@ -70,7 +67,7 @@ class VersionGateOverlay extends ConsumerWidget {
             ),
           ),
           Text(
-            _defaultTitle,
+            l.updateRequiredTitle,
             textAlign: TextAlign.center,
             style: AppTextStyle.title2.of(context),
           ),

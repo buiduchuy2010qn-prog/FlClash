@@ -251,6 +251,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ru => '러시아어';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => '중국어 간체';
 
   @override
@@ -4549,4 +4552,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String exitNodeNamed(Object name) {
     return '출구 노드: $name';
   }
+
+  @override
+  String get updateRequiredTitle => '업데이트 필요';
+
+  @override
+  String get updateRequiredDesc =>
+      '이 버전은 더 이상 지원되지 않습니다. 계속하려면 FlClash를 업데이트하세요.';
 }

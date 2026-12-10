@@ -251,6 +251,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ru => '俄语';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => '中文简体';
 
   @override
@@ -4425,4 +4428,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String exitNodeNamed(Object name) {
     return '出口节点：$name';
   }
+
+  @override
+  String get updateRequiredTitle => '需要更新';
+
+  @override
+  String get updateRequiredDesc => '此版本已不再受支持，请更新 FlClash 后继续使用。';
 }

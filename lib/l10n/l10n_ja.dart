@@ -251,6 +251,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ru => 'ロシア語';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => '簡体字中国語';
 
   @override
@@ -4471,4 +4474,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String exitNodeNamed(Object name) {
     return '出口ノード：$name';
   }
+
+  @override
+  String get updateRequiredTitle => 'アップデートが必要です';
+
+  @override
+  String get updateRequiredDesc =>
+      'このバージョンはサポートされていません。続行するには FlClash をアップデートしてください。';
 }
