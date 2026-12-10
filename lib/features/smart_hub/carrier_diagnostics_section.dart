@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -224,7 +225,7 @@ class _CarrierDiagnosticsSectionState
         selectedMap: selectedMap,
         delayMap: delayMap,
       ).delay;
-      if (delay != null && delay != 0) {
+      if (delay != 0) {
         result[proxy.name] = delay;
       }
     }

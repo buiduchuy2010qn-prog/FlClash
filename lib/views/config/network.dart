@@ -323,16 +323,12 @@ class _NumberItem extends ConsumerWidget {
     required this.select,
     required this.update,
     this.isSeconds = false,
-    this.min = 0,
-    this.max = _maxUint32,
   });
 
   final ConfigLabel title;
   final int Function(PatchClashConfig state) select;
   final _TunUpdate<int> update;
   final bool isSeconds;
-  final int min;
-  final int max;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -355,8 +351,8 @@ class _NumberItem extends ConsumerWidget {
         if (number == null) {
           return appLocalizations.numberTip(label);
         }
-        return number < min || number > max
-            ? appLocalizations.numberRangeTip(label, '$min', '$max')
+        return number < 0 || number > _maxUint32
+            ? appLocalizations.numberRangeTip(label, '0', '$_maxUint32')
             : null;
       },
       onChanged: (value) {

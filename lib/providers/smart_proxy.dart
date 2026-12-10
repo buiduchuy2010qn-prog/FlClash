@@ -13,7 +13,6 @@ import 'action.dart';
 import 'app.dart';
 import 'config.dart';
 import 'core.dart';
-import 'database.dart';
 import 'mobile_features.dart';
 import 'state.dart';
 
@@ -320,7 +319,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
         selectedMap: selectedMap,
         delayMap: delayMap,
       ).delay;
-      if (delay != null && delay != 0) {
+      if (delay != 0) {
         result[proxy.name] = delay;
       }
     }

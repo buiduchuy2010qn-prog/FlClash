@@ -18,7 +18,8 @@ class ThemeWallpaperSection extends ConsumerWidget {
   Future<void> _pickWallpaper(WidgetRef ref) async {
     final notifier = ref.read(wallpaperProvider.notifier);
     final pick =
-        onPickImage ?? () => globalState.safeRun(picker.pickWallpaperImage);
+        onPickImage ??
+        () => globalState.safeRun<Uint8List?>(picker.pickWallpaperImage);
     final bytes = await pick();
     if (bytes == null) return;
     await notifier.setWallpaperBytes(bytes);

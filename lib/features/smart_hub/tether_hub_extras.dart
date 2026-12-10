@@ -99,7 +99,8 @@ class _TetherHubAndroidSectionState
 
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final rootShare = _liveRootActive ?? ref.watch(rootHotspotShareProvider);
+    final savedRoot = ref.watch(rootHotspotShareProvider);
+    final rootShare = _liveRootActive ?? savedRoot;
     final autoShare = ref.watch(autoShareOnVpnProvider);
 
     return generateSection(
