@@ -93,26 +93,21 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
   }
 
   Future<void> pushAutoVpnSettings() async {
-    final onCellular = await ref
-        .read(autoVpnOnCellularProvider.notifier)
-        .ensureHydrated();
-    final offWifi = await ref
-        .read(autoVpnOffWifiProvider.notifier)
-        .ensureHydrated();
-    final startOnBoot = await ref
-        .read(autoStartOnBootProvider.notifier)
-        .ensureHydrated();
-    final trustedWifiOnly = await ref
-        .read(autoVpnTrustedWifiOnlyProvider.notifier)
-        .ensureHydrated();
-    final onUntrustedWifi = await ref
-        .read(autoVpnOnUntrustedWifiProvider.notifier)
-        .ensureHydrated();
+    final cellular = ref.read(autoVpnOnCellularProvider.notifier);
+    final offWifi = ref.read(autoVpnOffWifiProvider.notifier);
+    final boot = ref.read(autoStartOnBootProvider.notifier);
+    final trusted = ref.read(autoVpnTrustedWifiOnlyProvider.notifier);
+    final untrusted = ref.read(autoVpnOnUntrustedWifiProvider.notifier);
+    final onCellular = await cellular.ensureHydrated();
+    final offWifiValue = await offWifi.ensureHydrated();
+    final startOnBoot = await boot.ensureHydrated();
+    final trustedWifiOnly = await trusted.ensureHydrated();
+    final onUntrustedWifi = await untrusted.ensureHydrated();
     if (isDisposed) return;
     final plugin = ref.read(mobileAppPluginProvider);
     await plugin?.syncAutoVpnSettings(
       onCellular: onCellular,
-      offWifi: offWifi,
+      offWifi: offWifiValue,
       startOnBoot: startOnBoot,
       trustedWifiOnly: trustedWifiOnly,
       onUntrustedWifi: onUntrustedWifi,
