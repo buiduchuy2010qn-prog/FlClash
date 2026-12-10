@@ -20,26 +20,48 @@ abstract final class WindowsPrivacyShield {
     }
     try {
       final user32 = _user32 ??= DynamicLibrary.open('user32.dll');
-      final findWindow = user32
+      final findWindowEx = user32
           .lookupFunction<
-            Pointer<Void> Function(Pointer<Utf16>, Pointer<Utf16>),
-            Pointer<Void> Function(Pointer<Utf16>, Pointer<Utf16>)
-          >('FindWindowW');
+            Pointer<Void> Function(
+              Pointer<Void>,
+              Pointer<Void>,
+              Pointer<Utf16>,
+              Pointer<Utf16>,
+            ),
+            Pointer<Void> Function(
+              Pointer<Void>,
+              Pointer<Void>,
+              Pointer<Utf16>,
+              Pointer<Utf16>,
+            )
+          >('FindWindowExW');
+      final getWindowPid = user32
+          .lookupFunction<
+            Uint32 Function(Pointer<Void>, Pointer<Uint32>),
+            int Function(Pointer<Void>, Pointer<Uint32>)
+          >('GetWindowThreadProcessId');
       final setAffinity = user32
           .lookupFunction<
             Int32 Function(Pointer<Void>, Uint32),
             int Function(Pointer<Void>, int)
           >('SetWindowDisplayAffinity');
       final className = _flutterWindowClass.toNativeUtf16();
+      final pidOut = calloc<Uint32>();
       try {
-        final hwnd = findWindow(className, nullptr);
-        if (hwnd == nullptr) {
-          return false;
+        var hwnd = findWindowEx(nullptr, nullptr, className, nullptr);
+        while (hwnd != nullptr) {
+          pidOut.value = 0;
+          getWindowPid(hwnd, pidOut);
+          if (pidOut.value == pid) {
+            final affinity = enable ? _wdaExcludeFromCapture : _wdaNone;
+            return setAffinity(hwnd, affinity) != 0;
+          }
+          hwnd = findWindowEx(nullptr, hwnd, className, nullptr);
         }
-        final affinity = enable ? _wdaExcludeFromCapture : _wdaNone;
-        return setAffinity(hwnd, affinity) != 0;
+        return false;
       } finally {
         calloc.free(className);
+        calloc.free(pidOut);
       }
     } catch (_) {
       return false;
@@ -109,7 +131,7 @@ Future<bool> showWindowsAlertNotification({
       'Hidden',
       '-EncodedCommand',
       encoded,
-    ]);
+    ]).timeout(const Duration(seconds: 10));
     return result.exitCode == 0;
   } catch (_) {
     return false;

@@ -59,6 +59,33 @@ Future<String?> getLocalIpAddress() async {
   return '';
 }
 
+bool _isExcludedLanInterface(String rawName) {
+  final name = rawName.toLowerCase();
+  if (name == 'lo' || name.startsWith('lo0')) {
+    return true;
+  }
+  const excluded = [
+    'tun',
+    'utun',
+    'tap',
+    'wg',
+    'tailscale',
+    'docker',
+    'veth',
+    'vethernet',
+    'virbr',
+    'rmnet',
+    'ccmni',
+    'dummy',
+  ];
+  for (final prefix in excluded) {
+    if (name.startsWith(prefix)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int _lanInterfacePriority(String rawName) {
   final name = rawName.toLowerCase();
   if (name.startsWith('ap') ||
@@ -73,41 +100,25 @@ int _lanInterfacePriority(String rawName) {
       name.startsWith('lan')) {
     return 0;
   }
-  const deprioritized = [
-    'tun',
-    'utun',
-    'tap',
-    'wg',
-    'tailscale',
-    'docker',
-    'veth',
-    'virbr',
-    'rmnet',
-    'ccmni',
-    'dummy',
-    'lo',
-  ];
-  for (final prefix in deprioritized) {
-    if (name == prefix || name.startsWith(prefix)) {
-      return 2;
-    }
-  }
   return 1;
 }
 
 Future<List<String>> getLocalLanIpv4Addresses() async {
   try {
     final interfaces = await listNetworkInterfaces(includeLoopback: false);
-    final sorted = [...interfaces]
-      ..sort((a, b) {
-        final rankA = _lanInterfacePriority(a.name);
-        final rankB = _lanInterfacePriority(b.name);
-        if (rankA != rankB) return rankA.compareTo(rankB);
-        return a.name.compareTo(b.name);
-      });
+    final candidates = [
+      for (final iface in interfaces)
+        if (!_isExcludedLanInterface(iface.name)) iface,
+    ];
+    candidates.sort((a, b) {
+      final rankA = _lanInterfacePriority(a.name);
+      final rankB = _lanInterfacePriority(b.name);
+      if (rankA != rankB) return rankA.compareTo(rankB);
+      return a.name.compareTo(b.name);
+    });
     final results = <String>[];
     final seen = <String>{};
-    for (final iface in sorted) {
+    for (final iface in candidates) {
       for (final addr in iface.addresses) {
         if (!addr.isIPv4) {
           continue;

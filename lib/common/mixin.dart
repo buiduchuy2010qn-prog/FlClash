@@ -5,6 +5,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'snowflake.dart';
 
 mixin AutoDisposeNotifierMixin<T> on AnyNotifier<T, T> {
+  bool get isMounted => ref.mounted;
+
   T get value => state;
 
   set value(T value) {

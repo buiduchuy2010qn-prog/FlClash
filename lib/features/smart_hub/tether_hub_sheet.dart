@@ -86,34 +86,38 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   Future<void> _toggleAllowLan(bool enable) async {
     if (_applyingLan) return;
     final l = context.appLocalizations;
+    final configNotifier = ref.read(patchClashConfigProvider.notifier);
+    final setupNotifier = ref.read(setupActionProvider.notifier);
     final previous = ref.read(patchClashConfigProvider).allowLan;
+    void rollback() {
+      if (configNotifier.isMounted) {
+        configNotifier.update((state) => state.copyWith(allowLan: previous));
+      }
+    }
+
     setState(() {
       _applyingLan = true;
       _applyError = null;
     });
     try {
-      ref
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith(allowLan: enable));
-      final applied = await ref
-          .read(setupActionProvider.notifier)
-          .applyProfile(force: true, silence: true);
-      if (!mounted) return;
+      configNotifier.update((state) => state.copyWith(allowLan: enable));
+      final applied = await setupNotifier.applyProfile(
+        force: true,
+        silence: true,
+      );
       if (!applied) {
-        ref
-            .read(patchClashConfigProvider.notifier)
-            .update((state) => state.copyWith(allowLan: previous));
+        rollback();
+        if (!mounted) return;
         setState(() => _applyError = l.tetherAllowLanApplyError);
         return;
       }
+      if (!mounted) return;
       dialogs.showBanner(
         enable ? l.tetherAllowLanEnabledTip : l.tetherAllowLanDisabledTip,
         level: enable ? BannerLevel.success : BannerLevel.info,
       );
     } catch (error) {
-      ref
-          .read(patchClashConfigProvider.notifier)
-          .update((state) => state.copyWith(allowLan: previous));
+      rollback();
       if (!mounted) return;
       final detail = compactError(error);
       final message = detail.isEmpty ? l.tetherAllowLanApplyError : detail;

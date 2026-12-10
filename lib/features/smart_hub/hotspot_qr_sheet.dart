@@ -123,6 +123,7 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
 
   Widget _buildGuideSection(BuildContext context) {
     final l = context.appLocalizations;
+    final host = widget.host.trim();
     return generateSection(
       title: l.tetherGuideSection,
       footer: l.tetherQrSameWifiNote,
@@ -130,11 +131,11 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
       items: [
         DetailRow.stacked(
           title: l.tetherGuideMobileTitle,
-          value: l.tetherGuideMobileSteps(widget.host, widget.port),
+          value: l.tetherGuideMobileSteps(host, widget.port),
         ),
         DetailRow.stacked(
           title: l.tetherGuideDesktopTitle,
-          value: l.tetherGuideDesktopSteps(widget.host, widget.port),
+          value: l.tetherGuideDesktopSteps(host, widget.port),
         ),
       ],
     );

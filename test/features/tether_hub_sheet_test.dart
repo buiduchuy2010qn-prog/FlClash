@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -16,6 +18,7 @@ class _StubSetupAction extends SetupAction {
   var applyCalls = 0;
   var nextResult = true;
   Object? nextError;
+  Completer<bool>? pendingApply;
 
   @override
   Future<bool> applyProfile({
@@ -24,6 +27,10 @@ class _StubSetupAction extends SetupAction {
     Future<void> Function()? preloadInvoke,
   }) async {
     applyCalls++;
+    final pending = pendingApply;
+    if (pending != null) {
+      return pending.future;
+    }
     final error = nextError;
     if (error != null) {
       Error.throwWithStackTrace(error, StackTrace.current);
@@ -93,10 +100,8 @@ void main() {
     );
   });
 
-  testWidgets('TetherHubSheet displays LAN endpoint, toggles allowLan, '
-      'respects insets and 44dp targets, copies values, and opens QR sheet', (
-    tester,
-  ) async {
+  testWidgets('TetherHubSheet toggles allowLan, checks insets and targets, '
+      'copies values, and opens QR sheet', (tester) async {
     final copied = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -250,6 +255,52 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TetherHubSheet rolls back allowLan cleanly if unmounted while '
+      'applyProfile fails or throws', (tester) async {
+    final falseGate = Completer<bool>();
+    final falseAction = _StubSetupAction()..pendingApply = falseGate;
+    final falseContainer = await _pumpTetherSheet(
+      tester,
+      setupAction: falseAction,
+      child: TetherHubSheet(
+        loadLanAddresses: () async => const ['192.168.1.30'],
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomScrollView)),
+    );
+
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pump();
+    expect(falseContainer.read(patchClashConfigProvider).allowLan, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    falseGate.complete(false);
+    await tester.pumpAndSettle();
+    expect(falseContainer.read(patchClashConfigProvider).allowLan, isFalse);
+    expect(tester.takeException(), isNull);
+
+    final errorGate = Completer<bool>();
+    final errorAction = _StubSetupAction()..pendingApply = errorGate;
+    final errorContainer = await _pumpTetherSheet(
+      tester,
+      setupAction: errorAction,
+      child: TetherHubSheet(
+        loadLanAddresses: () async => const ['192.168.1.31'],
+      ),
+    );
+
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pump();
+    expect(errorContainer.read(patchClashConfigProvider).allowLan, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    errorGate.completeError(StateError('aborted apply'));
+    await tester.pumpAndSettle();
+    expect(errorContainer.read(patchClashConfigProvider).allowLan, isFalse);
     expect(tester.takeException(), isNull);
   });
 
