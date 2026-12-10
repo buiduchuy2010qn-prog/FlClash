@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 
 class OverridesAwareAdapter implements HttpClientAdapter {
   OverridesAwareAdapter([this._createHttpClient]);
@@ -151,7 +150,6 @@ bool looksLikeValidSubscriptionBody(Uint8List? data) {
 }
 
 /// dart:io turns [Uri.userInfo] into Basic credentials still percent-encoded.
-@visibleForTesting
 ({Uri uri, Map<String, Object> headers}) downloadTarget(String url) {
   final uri = url.webUri ?? Uri.parse(url);
   if (uri.userInfo.isEmpty) {
