@@ -1386,7 +1386,7 @@
   "securityFindingPlaintextDesc": "{count}개 노드가 TLS 없이 평문 또는 취약한 암호화를 사용합니다.",
   "securityFindingSkipVerifyTitle": "TLS 인증서 검증이 비활성화됨",
   "securityFindingSkipVerifyDesc": "{count}개 노드가 인증서 검증을 건너뛰어 중간자 공격 위험이 있습니다.",
-  "securityFindingCarrierSniTitle": "4G / SNI 터널 노드 (포트 80 WS 또는 bug-host)",
+  "securityFindingCarrierSniTitle": "4G / SNI 터널 노드 (포트 80 WS 또는 사용자 지정 SNI)",
   "securityFindingCarrierSniDesc": "{count}개 노드가 4G/SNI 터널 구성을 사용합니다. 민감한 트래픽은 포트 443 TLS 노드를 권장합니다.",
   "securityFindingHttpSubTitle": "구독 링크가 암호화되지 않은 HTTP를 사용함",
   "securityFindingHttpSubDesc": "HTTP를 통해 설정을 받아 전송 중 변조될 수 있습니다.",

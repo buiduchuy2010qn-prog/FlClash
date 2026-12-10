@@ -4836,7 +4836,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get securityFindingCarrierSniTitle =>
-      'Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)';
+      'Carrier 4G / SNI tunnel nodes (port 80 WS or custom SNI)';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {

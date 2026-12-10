@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -501,6 +502,60 @@ hosts:
 
         notifier.remove(101);
         expect(container.read(profileSecurityProvider)[101], isNull);
+      },
+    );
+
+    test(
+      're-alerts in the same session when a trusted profile gains mitmEnabled',
+      () async {
+        await mockPreferences();
+        final banners = <String>[];
+        final previousPrint = debugPrint;
+        debugPrint = (message, {wrapWidth}) {
+          if (message != null && message.contains('banner:')) {
+            banners.add(message);
+          }
+        };
+        addTearDown(() => debugPrint = previousPrint);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final security = container.read(profileSecurityProvider.notifier);
+        final trust = container.read(trustedSecurityProfilesProvider.notifier);
+        final profile = _testProfile(105, label: 'Re-Alert VPN');
+        final file = File(await appPath.getProfilePath('105'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync(
+            'external-controller: 0.0.0.0:9090\nallow-lan: true\n',
+          );
+
+        final first = await security.scanProfile(
+          profile,
+          notifyIfDangerous: true,
+        );
+        expect(first?.isDangerous, isTrue);
+        expect(banners, hasLength(1));
+
+        await security.scanProfile(profile, notifyIfDangerous: true);
+        expect(banners, hasLength(1));
+
+        await trust.trustProfile(profile.id, first);
+        await security.scanProfile(profile, notifyIfDangerous: true);
+        expect(banners, hasLength(1));
+
+        file.writeAsStringSync(
+          'external-controller: 0.0.0.0:9090\n'
+          'allow-lan: true\n'
+          'mitm:\n'
+          '  enable: true\n',
+        );
+        final upgraded = await security.scanProfile(
+          profile,
+          notifyIfDangerous: true,
+        );
+        expect(upgraded?.isDangerous, isTrue);
+        expect(trust.isTrustedFor(profile.id, upgraded), isFalse);
+        expect(banners, hasLength(2));
       },
     );
   });

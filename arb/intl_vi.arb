@@ -1387,7 +1387,7 @@
   "securityFindingPlaintextDesc": "{count} máy chủ truyền dữ liệu không bật TLS hoặc dùng mã hóa yếu dễ bị nghe lén.",
   "securityFindingSkipVerifyTitle": "Tắt xác minh chứng chỉ TLS (skip-cert-verify)",
   "securityFindingSkipVerifyDesc": "{count} máy chủ bỏ qua kiểm tra chứng chỉ SSL, dễ bị giả mạo máy chủ trung gian.",
-  "securityFindingCarrierSniTitle": "Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc bug-host)",
+  "securityFindingCarrierSniTitle": "Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc SNI tùy chỉnh)",
   "securityFindingCarrierSniDesc": "{count} máy chủ dùng cấu hình đường hầm 4G/SNI. Nên ưu tiên chọn máy chủ cổng 443 TLS khi dùng tác vụ nhạy cảm.",
   "securityFindingHttpSubTitle": "Link đăng ký dùng HTTP không mã hóa",
   "securityFindingHttpSubDesc": "Link gói tải cấu hình qua HTTP thường, dễ bị bên trung gian xem hoặc sửa gói tải về.",

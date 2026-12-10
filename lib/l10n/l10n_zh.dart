@@ -4551,7 +4551,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get securityFindingCarrierSniTitle => '4G / SNI 隧道节点（80 端口 WS 或免流混淆）';
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI 隧道节点（80 端口 WS 或 SNI 隧道）';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {

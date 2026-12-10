@@ -4600,7 +4600,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get securityFindingCarrierSniTitle =>
-      '4G / SNI トンネルノード（ポート 80 WS または bug-host）';
+      '4G / SNI トンネルノード（ポート 80 WS またはカスタム SNI）';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {

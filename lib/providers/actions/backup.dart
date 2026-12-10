@@ -180,6 +180,9 @@ class BackupAction extends _$BackupAction {
     if (rawExtras != null && ref.mounted) {
       await _wakeRestoredSmartHubProviders();
     }
+    if (!ref.mounted) {
+      return;
+    }
     await _restoreMitmModules();
   }
 
@@ -237,6 +240,9 @@ class BackupAction extends _$BackupAction {
     }
     if (ref.read(mobileAppPluginProvider) != null) {
       await cellular.pushAutoVpnSettings();
+      if (!ref.mounted) {
+        return;
+      }
     }
     if (ref.read(initProvider)) {
       ref

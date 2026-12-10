@@ -118,12 +118,12 @@ final trustedProfileSecurityProvider = trustedSecurityProfilesProvider;
 class ProfileSecurityNotifier
     extends Notifier<Map<int, ProfileSecurityReport>> {
   var _disposed = false;
-  final Set<int> _notifiedDangerIds = {};
+  final Map<int, String> _notifiedDangerSignature = {};
 
   @override
   Map<int, ProfileSecurityReport> build() {
     _disposed = false;
-    _notifiedDangerIds.clear();
+    _notifiedDangerSignature.clear();
     ref.onDispose(() => _disposed = true);
     return const {};
   }
@@ -153,6 +153,7 @@ class ProfileSecurityNotifier
       return (rawYaml: '', oversized: true);
     }
     final text = await file.readAsString();
+    if (_disposed) return (rawYaml: '', oversized: false);
     if (profile.ageSecretKey.isNotEmpty &&
         text.startsWith('age-encryption.org/')) {
       try {
@@ -190,6 +191,8 @@ class ProfileSecurityNotifier
       state = {...state, profile.id: report};
       if (notifyIfDangerous && report.isDangerous) {
         await _notifyDangerIfUntrusted(profile, report);
+      } else if (!report.isDangerous) {
+        _notifiedDangerSignature.remove(profile.id);
       }
       return report;
     } catch (error) {
@@ -209,7 +212,11 @@ class ProfileSecurityNotifier
     await trustNotifier.ensureHydrated();
     if (_disposed) return;
     if (trustNotifier.isTrustedFor(profile.id, report)) return;
-    if (!_notifiedDangerIds.add(profile.id)) return;
+    final codes = {for (final f in report.findings) f.code.name}.toList();
+    codes.sort();
+    final signature = codes.join(',');
+    if (_notifiedDangerSignature[profile.id] == signature) return;
+    _notifiedDangerSignature[profile.id] = signature;
     final l = currentAppLocalizations;
     final title = l.securityAlertTitle(profile.realLabel);
     final body = l.securityAlertBody(report.score, report.criticalCount);
@@ -226,7 +233,7 @@ class ProfileSecurityNotifier
   }
 
   void remove(int profileId) {
-    _notifiedDangerIds.remove(profileId);
+    _notifiedDangerSignature.remove(profileId);
     unawaited(
       ref
           .read(trustedSecurityProfilesProvider.notifier)

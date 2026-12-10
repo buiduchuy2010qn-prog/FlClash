@@ -278,6 +278,20 @@ void main() {
         final configMap =
             jsonDecode(jsonEncode(source.read(configProvider).toJson()))
                 as Map<String, Object?>;
+        final patchClash = Map<String, Object?>.from(
+          configMap['patchClashConfig']! as Map,
+        );
+        patchClash['tun'] = {
+          'enable': false,
+          'stack': 'mips',
+          'mtu': 1440,
+          'congestion-controller': 'bbr3',
+        };
+        configMap['patchClashConfig'] = patchClash;
+        configMap['networkProps'] = {
+          'routeMode': 'config',
+          'appendSystemDns': true,
+        };
         configMap[SmartHubBackupCodec.key] = {
           'v': 2,
           'adBlockShield': true,
@@ -332,6 +346,12 @@ void main() {
           'trustedSsids': ['HomeWiFi', 'OfficeWiFi'],
         });
         expect(shieldCalls, contains(true));
+        final restoredTun = target.read(patchClashConfigProvider).tun;
+        expect(restoredTun.mtu, 1440);
+        expect(restoredTun.congestionController, defaultCongestionController);
+        final restoredNet = target.read(networkSettingProvider);
+        expect(restoredNet.bypassPrivateRoute, isFalse);
+        expect(restoredNet.appendSystemDns, isTrue);
       },
     );
 

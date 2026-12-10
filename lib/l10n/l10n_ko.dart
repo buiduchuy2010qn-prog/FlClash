@@ -4681,7 +4681,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get securityFindingCarrierSniTitle =>
-      '4G / SNI 터널 노드 (포트 80 WS 또는 bug-host)';
+      '4G / SNI 터널 노드 (포트 80 WS 또는 사용자 지정 SNI)';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {

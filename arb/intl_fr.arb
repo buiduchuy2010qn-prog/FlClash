@@ -1386,7 +1386,7 @@
   "securityFindingPlaintextDesc": "{count} nœud(s) envoient du trafic en clair ou sans TLS.",
   "securityFindingSkipVerifyTitle": "Vérification de certificat TLS désactivée",
   "securityFindingSkipVerifyDesc": "{count} nœud(s) ignorent la vérification TLS (risque MITM).",
-  "securityFindingCarrierSniTitle": "Nœuds tunnel 4G / SNI (WS port 80 ou bug-host)",
+  "securityFindingCarrierSniTitle": "Nœuds tunnel 4G / SNI (WS port 80 ou SNI personnalisé)",
   "securityFindingCarrierSniDesc": "{count} nœud(s) utilisent un tunnel 4G/SNI. Préférez les nœuds TLS port 443 pour le trafic sensible.",
   "securityFindingHttpSubTitle": "Le lien d'abonnement utilise HTTP non chiffré",
   "securityFindingHttpSubDesc": "L'abonnement est téléchargé en HTTP clair, exposant à des altérations.",

@@ -1386,7 +1386,7 @@
   "securityFindingPlaintextDesc": "{count} узлов передают трафик без TLS или со слабым шифром.",
   "securityFindingSkipVerifyTitle": "Отключена проверка TLS-сертификата",
   "securityFindingSkipVerifyDesc": "{count} узлов пропускают проверку сертификатов (риск MITM).",
-  "securityFindingCarrierSniTitle": "Узлы туннеля 4G / SNI (порт 80 WS или bug-host)",
+  "securityFindingCarrierSniTitle": "Узлы туннеля 4G / SNI (порт 80 WS или свой SNI)",
   "securityFindingCarrierSniDesc": "{count} узл. используют туннель 4G/SNI. Для важных данных лучше выбрать узлы TLS на порту 443.",
   "securityFindingHttpSubTitle": "Ссылка подписки использует незашифрованный HTTP",
   "securityFindingHttpSubDesc": "Подписка загружается по HTTP, что допускает подмену конфигурации.",

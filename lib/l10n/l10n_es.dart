@@ -4886,7 +4886,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get securityFindingCarrierSniTitle =>
-      'Nodos túnel 4G / SNI (puerto 80 WS o bug-host)';
+      'Nodos túnel 4G / SNI (puerto 80 WS o SNI personalizado)';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {

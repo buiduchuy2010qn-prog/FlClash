@@ -4831,7 +4831,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get securityFindingCarrierSniTitle =>
-      'Узлы туннеля 4G / SNI (порт 80 WS или bug-host)';
+      'Узлы туннеля 4G / SNI (порт 80 WS или свой SNI)';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {

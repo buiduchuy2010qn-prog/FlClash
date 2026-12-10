@@ -8432,7 +8432,7 @@ abstract class AppLocalizations {
   /// No description provided for @securityFindingCarrierSniTitle.
   ///
   /// In en, this message translates to:
-  /// **'Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)'**
+  /// **'Carrier 4G / SNI tunnel nodes (port 80 WS or custom SNI)'**
   String get securityFindingCarrierSniTitle;
 
   /// No description provided for @securityFindingCarrierSniDesc.

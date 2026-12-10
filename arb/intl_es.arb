@@ -1386,7 +1386,7 @@
   "securityFindingPlaintextDesc": "{count} nodo(s) envían tráfico sin cifrar o sin TLS.",
   "securityFindingSkipVerifyTitle": "Verificación de certificado TLS desactivada",
   "securityFindingSkipVerifyDesc": "{count} nodo(s) omiten la verificación TLS (riesgo MITM).",
-  "securityFindingCarrierSniTitle": "Nodos túnel 4G / SNI (puerto 80 WS o bug-host)",
+  "securityFindingCarrierSniTitle": "Nodos túnel 4G / SNI (puerto 80 WS o SNI personalizado)",
   "securityFindingCarrierSniDesc": "{count} nodo(s) usan encapsulado 4G/SNI. Prefiere nodos TLS puerto 443 para tráfico sensible.",
   "securityFindingHttpSubTitle": "El enlace de suscripción usa HTTP sin cifrar",
   "securityFindingHttpSubDesc": "La suscripción usa HTTP plano, exponiendo a manipulación en tránsito.",

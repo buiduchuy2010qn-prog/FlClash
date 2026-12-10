@@ -130,10 +130,11 @@ Future<ProviderContainer> _pumpSecuritySheet(
   _RecordingSetupAction? setupAction,
   _StubProfileSecurityNotifier? stubSecurity,
 }) async {
-  tester.view.physicalSize = const Size(390, 844);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
+  tester.view
+    ..physicalSize = const Size(390, 844)
+    ..devicePixelRatio = 1
+    ..padding = const FakeViewPadding(top: 24, bottom: 16);
+  addTearDown(tester.view.reset);
 
   final stub = stubSecurity ?? _StubProfileSecurityNotifier(report);
   final container = ProviderContainer(
@@ -151,13 +152,8 @@ Future<ProviderContainer> _pumpSecuritySheet(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MediaQuery(
-        data: const MediaQueryData(
-          padding: EdgeInsets.only(top: 24, bottom: 16),
-        ),
-        child: TestApp(
-          child: SheetProvider(type: SheetType.bottomSheet, child: child),
-        ),
+      child: TestApp(
+        child: SheetProvider(type: SheetType.bottomSheet, child: child),
       ),
     ),
   );
@@ -192,8 +188,9 @@ void main() {
         find.byType(SliverPadding),
       );
       final resolved = sliverPadding.padding.resolve(TextDirection.ltr);
+      expect(bodyContext.bottomInset, 16);
       expect(resolved.top, bodyContext.contentTopPadding);
-      expect(resolved.bottom, 20 + bodyContext.bottomInset);
+      expect(resolved.bottom, 36);
 
       final l10n = AppLocalizations.of(bodyContext);
       expect(stub.scanCalls, 1);
@@ -276,6 +273,8 @@ void main() {
     tester,
   ) async {
     final profile = _testProfile(89, label: 'Audit Item Profile');
+    final trustedProfile = _testProfile(90, label: 'Trusted Profile');
+    final dangerReport = _allFindingsReport();
     final safeReport = ProfileSecurityReport(
       score: 100,
       level: ProfileRiskLevel.safe,
@@ -298,7 +297,7 @@ void main() {
       ],
       scannedAt: DateTime(2026, 12, 10),
     );
-    await _pumpSecuritySheet(
+    final container = await _pumpSecuritySheet(
       tester,
       child: Consumer(
         builder: (context, ref, _) => ListView(
@@ -325,13 +324,24 @@ void main() {
               context: context,
               ref: ref,
               profile: profile,
-              securityReport: _allFindingsReport(),
+              securityReport: dangerReport,
+            ),
+            buildProfileSecurityAuditItem(
+              context: context,
+              ref: ref,
+              profile: trustedProfile,
+              securityReport: dangerReport,
             ),
           ],
         ),
       ),
       report: safeReport,
     );
+
+    await container
+        .read(trustedSecurityProfilesProvider.notifier)
+        .trustProfile(trustedProfile.id, dangerReport);
+    await tester.pumpAndSettle();
 
     final l10n = AppLocalizations.of(tester.element(find.byType(ListView)));
     expect(find.text(l10n.securityAuditSubtitle), findsOneWidget);
@@ -341,6 +351,14 @@ void main() {
     );
     expect(
       find.text(l10n.securityAuditSummary(72, l10n.securityLevelCaution)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(l10n.securityAuditSummary(12, l10n.securityLevelDanger)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(l10n.securityAuditSummary(12, l10n.securityLevelTrusted)),
       findsOneWidget,
     );
     await tester.tap(find.text(l10n.securityAuditSubtitle));

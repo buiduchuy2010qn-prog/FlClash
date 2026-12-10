@@ -1386,7 +1386,7 @@
   "securityFindingPlaintextDesc": "{count} 件のノードが TLS なしまたは脆弱な暗号を使用しています。",
   "securityFindingSkipVerifyTitle": "TLS 証明書検証が無効になっています",
   "securityFindingSkipVerifyDesc": "{count} 件のノードが証明書検証をスキップしており中間者攻撃の恐れがあります。",
-  "securityFindingCarrierSniTitle": "4G / SNI トンネルノード（ポート 80 WS または bug-host）",
+  "securityFindingCarrierSniTitle": "4G / SNI トンネルノード（ポート 80 WS またはカスタム SNI）",
   "securityFindingCarrierSniDesc": "{count} 個のノードが 4G/SNI トンネル構成です。機密通信ではポート 443 TLS ノードを推奨します。",
   "securityFindingHttpSubTitle": "サブスクリプション URL が非暗号化 HTTP です",
   "securityFindingHttpSubDesc": "HTTP 経由で設定を取得するため、通信経路上で改ざんされる恐れがあります。",

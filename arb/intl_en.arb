@@ -1630,7 +1630,7 @@
       "count": {}
     }
   },
-  "securityFindingCarrierSniTitle": "Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)",
+  "securityFindingCarrierSniTitle": "Carrier 4G / SNI tunnel nodes (port 80 WS or custom SNI)",
   "securityFindingCarrierSniDesc": "{count} node(s) use carrier 4G/SNI tunnel framing. Prefer port 443 TLS nodes for sensitive traffic.",
   "@securityFindingCarrierSniDesc": {
     "placeholders": {

@@ -1386,7 +1386,7 @@
   "securityFindingPlaintextDesc": "发现 {count} 个节点未启用 TLS 或使用弱加密算法，易被中间节点窃听。",
   "securityFindingSkipVerifyTitle": "节点关闭了 TLS 证书校验",
   "securityFindingSkipVerifyDesc": "{count} 个节点设置了 skip-cert-verify，可能遭受中间人伪造证书攻击。",
-  "securityFindingCarrierSniTitle": "4G / SNI 隧道节点（80 端口 WS 或免流混淆）",
+  "securityFindingCarrierSniTitle": "4G / SNI 隧道节点（80 端口 WS 或 SNI 隧道）",
   "securityFindingCarrierSniDesc": "{count} 个节点使用 4G/SNI 隧道配置。访问敏感服务建议优先选择 443 端口 TLS 节点。",
   "securityFindingHttpSubTitle": "订阅链接使用未加密的 HTTP",
   "securityFindingHttpSubDesc": "订阅地址未采用 HTTPS，传输过程中可能被劫持或篡改配置。",

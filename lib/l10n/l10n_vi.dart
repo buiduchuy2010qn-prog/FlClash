@@ -4830,7 +4830,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get securityFindingCarrierSniTitle =>
-      'Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc bug-host)';
+      'Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc SNI tùy chỉnh)';
 
   @override
   String securityFindingCarrierSniDesc(Object count) {
