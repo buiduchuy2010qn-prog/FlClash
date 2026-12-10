@@ -46,6 +46,7 @@ Future<ProviderContainer> _pumpWidget(
   required Widget child,
   Size size = const Size(412, 900),
   double textScale = 1,
+  List<Profile> profiles = const [],
   List<Override> overrides = const [],
 }) async {
   tester.view
@@ -58,7 +59,8 @@ Future<ProviderContainer> _pumpWidget(
 
   final container = ProviderContainer(
     overrides: [
-      profilesProvider.overrideWith(TestProfiles.new),
+      profilesProvider.overrideWith(() => TestProfiles(profiles)),
+      packageIconSourceProvider.overrideWithValue(null),
       ...overrides,
     ],
   );
@@ -316,9 +318,9 @@ void main() {
 
     await _pumpWidget(
       tester,
+      profiles: [profile],
       overrides: [
         mobileAppPluginProvider.overrideWithValue(App()),
-        profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
       ],
       child: const Scaffold(

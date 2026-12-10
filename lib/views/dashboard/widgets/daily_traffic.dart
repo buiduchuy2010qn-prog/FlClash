@@ -175,6 +175,7 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
             trailing: [
               Semantics(
                 button: true,
+                excludeSemantics: true,
                 label: _windowLabel(context, _window),
                 child: GestureDetector(
                   onTap: _cycleWindow,
