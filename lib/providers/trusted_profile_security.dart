@@ -65,7 +65,8 @@ class TrustedProfileSecurityNotifier extends Notifier<Map<int, Set<String>>> {
         parsed[id] = Set.unmodifiable(codes);
       }
       state = Map.unmodifiable(parsed);
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       if (!completer.isCompleted) {
         completer.complete();
       }

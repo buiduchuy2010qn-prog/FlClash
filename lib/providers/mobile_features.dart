@@ -64,7 +64,8 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
       state = saved;
       result = saved;
       onHydrated(saved);
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       if (!completer.isCompleted) {
         completer.complete(result);
       }
@@ -311,7 +312,8 @@ class CustomSniOverrideNotifier extends Notifier<String> {
       }
       state = saved;
       result = saved;
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       if (!completer.isCompleted) {
         completer.complete(result);
       }

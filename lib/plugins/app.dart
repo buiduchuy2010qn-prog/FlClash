@@ -322,17 +322,15 @@ class App extends AppIconSource {
     required List<String> trustedSsids,
   }) async {
     try {
-      final result = await methodChannel.invokeMethod<bool>(
-        'syncAutoVpnSettings',
-        {
-          'onCellular': onCellular,
-          'offWifi': offWifi,
-          'startOnBoot': startOnBoot,
-          'trustedWifiOnly': trustedWifiOnly,
-          'onUntrustedWifi': onUntrustedWifi,
-          'trustedSsids': trustedSsids,
-        },
-      );
+      final result = await methodChannel
+          .invokeMethod<bool>('syncAutoVpnSettings', {
+            'onCellular': onCellular,
+            'offWifi': offWifi,
+            'startOnBoot': startOnBoot,
+            'trustedWifiOnly': trustedWifiOnly,
+            'onUntrustedWifi': onUntrustedWifi,
+            'trustedSsids': trustedSsids,
+          });
       return result ?? false;
     } on MissingPluginException {
       return false;

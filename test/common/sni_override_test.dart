@@ -419,17 +419,14 @@ void main() {
                 ),
               ],
               appProxies: [
-                CustomProxy.fromDefinition(
-                  const {
-                    'name': 'custom-tr',
-                    'type': 'trojan',
-                    'server': 'example.com',
-                    'port': 443,
-                    'password': 'secret',
-                    'sni': 'old.custom.net',
-                  },
-                  id: 10,
-                ),
+                CustomProxy.fromDefinition(const {
+                  'name': 'custom-tr',
+                  'type': 'trojan',
+                  'server': 'example.com',
+                  'port': 443,
+                  'password': 'secret',
+                  'sni': 'old.custom.net',
+                }, id: 10),
               ],
               rules: [
                 Rule.parse('DOMAIN,allow.doubleclick.net,DIRECT', id: 1),
