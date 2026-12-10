@@ -85,7 +85,12 @@ jobs:
           git diff --exit-code lib/l10n
 
       - name: Check format
-        run: dart format --output=none --set-exit-if-changed lib test tool plugins
+        run: |
+          dart format --output=none --set-exit-if-changed lib test tool plugins || {
+            dart format lib test tool plugins
+            git diff -- lib test tool plugins
+            exit 1
+          }
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos

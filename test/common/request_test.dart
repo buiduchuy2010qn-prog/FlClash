@@ -903,7 +903,7 @@ void main() {
           ..releaseDio.httpClientAdapter = _CaptureAdapter((options) {
             if (options.uri.path ==
                 '/$repository/releases/download/v0.9.10/'
-                    'FlClash-0.9.10-SHA256SUMS') {
+                'FlClash-0.9.10-SHA256SUMS') {
               return ResponseBody.fromString(sumsWindows, 200);
             }
             return ResponseBody.fromString('', 404);
@@ -935,7 +935,7 @@ void main() {
           ..releaseDio.httpClientAdapter = _CaptureAdapter((options) {
             if (options.uri.path ==
                 '/$repository/releases/download/v0.9.26/'
-                    'FlClash-0.9.26-SHA256SUMS') {
+                'FlClash-0.9.26-SHA256SUMS') {
               return ResponseBody.fromString(sumsAndroid, 200);
             }
             return ResponseBody.fromString('', 404);
