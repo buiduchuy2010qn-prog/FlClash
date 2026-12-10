@@ -122,7 +122,7 @@ Packages land in `dist/`. The Concord Rust core and native libraries are compile
 | Platform | Also needed |
 | --- | --- |
 | Android | Android SDK with the NDK (`r28c`). Add `--arch arm64` or `--arch arm64,armv7` to select specific ABIs. |
-| Windows | MSVC / Rust Windows toolchain and [Inno Setup](https://jrsoftware.org/isinfo.php) 6 for the installer. |
+| Windows | MSVC / Rust Windows toolchain, NASM, LLVM (`LIBCLANG_PATH`), and [Inno Setup](https://jrsoftware.org/isinfo.php) 6 for the installer. |
 | macOS | Xcode and Node.js. The script installs `appdmg` through npm. |
 | Linux | Debian or Ubuntu. The script installs the build packages with apt and downloads `appimagetool`. |
 

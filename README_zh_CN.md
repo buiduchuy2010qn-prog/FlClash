@@ -110,7 +110,7 @@ dart run tool/package.dart android --arch arm64,armv7   # 或 windows、macos、
 | 平台 | 额外依赖 |
 | --- | --- |
 | Android | 带 NDK（`r28c`）的 Android SDK。加上 `--arch arm64` 或 `--arch arm64,armv7` 指定架构。 |
-| Windows | MSVC / Rust Windows 工具链，以及打包安装程序用的 [Inno Setup](https://jrsoftware.org/isinfo.php) 6。 |
+| Windows | MSVC / Rust Windows 工具链、NASM、LLVM（`LIBCLANG_PATH`），以及打包安装程序用的 [Inno Setup](https://jrsoftware.org/isinfo.php) 6。 |
 | macOS | Xcode 与 Node.js。脚本会通过 npm 安装 `appdmg`。 |
 | Linux | Debian 或 Ubuntu。脚本会用 apt 安装构建所需的软件包，并下载 `appimagetool`。 |
 

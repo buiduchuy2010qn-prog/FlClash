@@ -83,19 +83,7 @@ class _FontFamilyViewState extends ConsumerState<FontFamilyView> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    title,
-                    Text(
-                      'Aa Ăă Đđ Ơơ Ưư — Tiếng Việt',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption1
-                          .of(context)
-                          .copyWith(
-                            color: context.colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
+                  children: [title, const _VietnameseFontPreview()],
                 )
               : title,
         ),
@@ -218,6 +206,26 @@ class _FontLabelState extends State<_FontLabel> {
     return DefaultTextStyle.merge(
       style: TextStyle(fontFamily: widget.family),
       child: widget.child,
+    );
+  }
+}
+
+class _VietnameseFontPreview extends StatelessWidget {
+  const _VietnameseFontPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final fontFamily = DefaultTextStyle.of(context).style.fontFamily;
+    final baseStyle = AppTextStyle.caption1.of(context);
+    final style = baseStyle.copyWith(
+      fontFamily: fontFamily,
+      color: context.colorScheme.onSurfaceVariant,
+    );
+    return Text(
+      'Aa Ăă Đđ Ơơ Ưư — Tiếng Việt',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
     );
   }
 }

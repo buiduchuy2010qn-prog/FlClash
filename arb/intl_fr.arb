@@ -1351,5 +1351,5 @@
   "thisDeviceAddress": "Cet appareil {address}",
   "exitNodeNamed": "Nœud de sortie : {name}",
   "updateRequiredTitle": "Mise à jour requise",
-  "updateRequiredDesc": "Cette version n'est plus prise en charge. Veuillez mettre à jour FlClash pour continuer."
+  "updateRequiredDesc": "Cette version n’est plus prise en charge. Veuillez mettre à jour FlClash pour continuer."
 }

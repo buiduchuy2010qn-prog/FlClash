@@ -4488,7 +4488,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get httpAnswerRedirect => 'Đã chuyển hướng';
 
   @override
-  String get httpAnswerScript => 'Phản hồi từ tập lệnh';
+  String get httpAnswerScript => 'Phản hồi từ script';
 
   @override
   String get httpBodyText => 'Văn bản';

@@ -1294,7 +1294,7 @@
   "httpRewritten": "Đã viết lại",
   "httpAnswerReject": "Bị từ chối",
   "httpAnswerRedirect": "Đã chuyển hướng",
-  "httpAnswerScript": "Phản hồi từ tập lệnh",
+  "httpAnswerScript": "Phản hồi từ script",
   "httpBodyText": "Văn bản",
   "httpBodyImage": "Hình ảnh",
   "regexReplace": "Thay thế bằng Regex",

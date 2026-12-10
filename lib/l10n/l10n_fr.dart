@@ -4752,5 +4752,5 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateRequiredDesc =>
-      'Cette version n\'est plus prise en charge. Veuillez mettre à jour FlClash pour continuer.';
+      'Cette version n’est plus prise en charge. Veuillez mettre à jour FlClash pour continuer.';
 }

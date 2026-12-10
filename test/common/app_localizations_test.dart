@@ -350,6 +350,7 @@ void main() {
 
       final emptyValues = <String>[];
       final placeholderMismatches = <String>[];
+      final pluralMismatches = <String>[];
       for (final key in enKeys) {
         final enValue = enMap[key] as String;
         final viValue = viMap[key];
@@ -362,10 +363,16 @@ void main() {
         if (enPh.length != viPh.length || !enPh.containsAll(viPh)) {
           placeholderMismatches.add('$key: expected $enPh, got $viPh');
         }
+        final enPlural = enValue.contains(', plural,');
+        final viPlural = viValue.contains(', plural,');
+        if (enPlural != viPlural) {
+          pluralMismatches.add(key);
+        }
       }
 
       expect(emptyValues, isEmpty);
       expect(placeholderMismatches, isEmpty);
+      expect(pluralMismatches, isEmpty);
     });
 
     test('registers Locale(vi) with Tiếng Việt display label', () {
