@@ -290,7 +290,7 @@ internal object CarrierIdentityResolver {
     fun classifyNetworkGeneration(networkType: Int): String = when (networkType) {
         20 -> "5G" // TelephonyManager.NETWORK_TYPE_NR
         TelephonyManager.NETWORK_TYPE_LTE,
-        TelephonyManager.NETWORK_TYPE_IWLAN,
+        18, // TelephonyManager.NETWORK_TYPE_IWLAN (API 25)
         19 -> "4G" // NETWORK_TYPE_LTE_CA
         TelephonyManager.NETWORK_TYPE_UMTS,
         TelephonyManager.NETWORK_TYPE_EVDO_0,
@@ -301,13 +301,13 @@ internal object CarrierIdentityResolver {
         TelephonyManager.NETWORK_TYPE_EVDO_B,
         TelephonyManager.NETWORK_TYPE_EHRPD,
         TelephonyManager.NETWORK_TYPE_HSPAP,
-        TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
+        17 -> "3G" // TelephonyManager.NETWORK_TYPE_TD_SCDMA (API 25)
         TelephonyManager.NETWORK_TYPE_GPRS,
         TelephonyManager.NETWORK_TYPE_EDGE,
         TelephonyManager.NETWORK_TYPE_CDMA,
         TelephonyManager.NETWORK_TYPE_1xRTT,
         TelephonyManager.NETWORK_TYPE_IDEN,
-        TelephonyManager.NETWORK_TYPE_GSM -> "2G"
+        16 -> "2G" // TelephonyManager.NETWORK_TYPE_GSM (API 25)
         else -> ""
     }
 

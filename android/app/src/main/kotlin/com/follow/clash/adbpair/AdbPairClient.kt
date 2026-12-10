@@ -422,11 +422,10 @@ object AdbPairClient {
             sslSocket.soTimeout = 8000
             sslSocket.startHandshake()
 
-            val exportedKey = SSLSockets.exportKeyingMaterial(
-                sslSocket,
-                "adb-label\u0000",
-                null,
-                64,
+            val exportedKey = exportKeyingMaterial(
+                sslSocket = sslSocket,
+                label = "adb-label\u0000",
+                length = 64,
             )
             if (exportedKey == null || exportedKey.size != 64) {
                 return AdbPairResult(
@@ -525,6 +524,40 @@ object AdbPairClient {
         } finally {
             runCatching { rawSocket.close() }
         }
+    }
+
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun exportKeyingMaterial(
+        sslSocket: SSLSocket,
+        label: String,
+        length: Int,
+    ): ByteArray? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return runCatching {
+                SSLSockets.exportKeyingMaterial(sslSocket, label, null, length)
+            }.getOrNull()
+        }
+        val fromConscrypt = runCatching {
+            val conscrypt = Class.forName("com.android.org.conscrypt.Conscrypt")
+            val method = conscrypt.getMethod(
+                "exportKeyingMaterial",
+                SSLSocket::class.java,
+                String::class.java,
+                ByteArray::class.java,
+                Int::class.javaPrimitiveType,
+            )
+            method.invoke(null, sslSocket, label, null, length) as? ByteArray
+        }.getOrNull()
+        if (fromConscrypt != null) return fromConscrypt
+        return runCatching {
+            val method = sslSocket.javaClass.getMethod(
+                "exportKeyingMaterial",
+                String::class.java,
+                ByteArray::class.java,
+                Int::class.javaPrimitiveType,
+            )
+            method.invoke(sslSocket, label, null, length) as? ByteArray
+        }.getOrNull()
     }
 
     internal fun buildTlsContext(

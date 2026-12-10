@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 /**
  * Routes tethered hotspot/USB interfaces through the active Android VPN TUN
@@ -15,6 +18,7 @@ import java.io.File
 object RootHotspotManager {
     private const val SENTINEL = "FLCLASH_ROOT_GRANTED"
     private const val RULE_PREF = "18000"
+    private const val SU_TIMEOUT_SECONDS = 10L
 
     private val mutableActiveState = MutableStateFlow(false)
 
@@ -100,16 +104,34 @@ object RootHotspotManager {
     }
 
     private fun runSuScript(script: String): Boolean {
-        return runCatching {
-            val process = ProcessBuilder("su").redirectErrorStream(true).start()
-            process.outputStream.bufferedWriter().use { writer ->
+        var process: Process? = null
+        return try {
+            val proc = ProcessBuilder("su").redirectErrorStream(true).start()
+            process = proc
+            val outputRef = AtomicReference("")
+            val readerThread = thread(name = "flclash-root-hotspot-io", isDaemon = true) {
+                outputRef.set(
+                    runCatching { proc.inputStream.bufferedReader().use { it.readText() } }
+                        .getOrDefault(""),
+                )
+            }
+            proc.outputStream.bufferedWriter().use { writer ->
                 writer.write(script)
                 writer.write("\nexit\n")
             }
-            val output = process.inputStream.bufferedReader().readText()
-            val code = process.waitFor()
-            code == 0 && output.contains(SENTINEL) && output.contains("FLCLASH_HOTSPOT_OK")
-        }.getOrElse { error ->
+            val finished = proc.waitFor(SU_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                GlobalState.log("RootHotspotManager su timed out after ${SU_TIMEOUT_SECONDS}s")
+                return false
+            }
+            runCatching { readerThread.join(1000L) }
+            val output = outputRef.get()
+            proc.exitValue() == 0 &&
+                output.contains(SENTINEL) &&
+                output.contains("FLCLASH_HOTSPOT_OK")
+        } catch (error: Throwable) {
+            runCatching { process?.destroyForcibly() }
             GlobalState.log("RootHotspotManager su failed: $error")
             false
         }

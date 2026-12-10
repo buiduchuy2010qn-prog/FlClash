@@ -57,9 +57,9 @@
     <string name="adb_pair_channel_name">Ghép nối Gỡ lỗi không dây</string>
     <string name="adb_pair_channel_desc">Tự động dò cổng ghép nối Gỡ lỗi không dây và nhập mã 6 chữ số</string>
     <string name="adb_pair_searching_title">Đang tự dò mã ghép nối Gỡ lỗi không dây…</string>
-    <string name="adb_pair_searching_body">Mở Gỡ lỗi không dây → ấn "Ghép nối thiết bị bằng mã ghép nối". Thông báo sẽ tự hiện ô nhập mã ngay khi phát hiện.</string>
+    <string name="adb_pair_searching_body">Mở Gỡ lỗi không dây → ấn \"Ghép nối thiết bị bằng mã ghép nối\". Thông báo sẽ tự hiện ô nhập mã ngay khi phát hiện.</string>
     <string name="adb_pair_found_title">Đã phát hiện mã ghép nối! (Cổng %1$d)</string>
-    <string name="adb_pair_found_body">Ấn "Nhập mã 6 số" bên dưới rồi gõ đúng 6 chữ số đang hiện trên màn hình.</string>
+    <string name="adb_pair_found_body">Ấn \"Nhập mã 6 số\" bên dưới rồi gõ đúng 6 chữ số đang hiện trên màn hình.</string>
     <string name="adb_pair_working_title">Đang xác thực mã ghép nối ADB…</string>
     <string name="adb_pair_working_body">Vui lòng giữ màn hình Gỡ lỗi không dây trong giây lát…</string>
     <string name="adb_pair_retry_title">Ghép nối chưa thành công — thử nhập lại</string>
@@ -75,7 +75,7 @@
     <string name="adb_err_invalid_code">Vui lòng nhập đúng mã gồm 6 chữ số.</string>
     <string name="adb_err_invalid_endpoint">Địa chỉ hoặc cổng ghép nối không hợp lệ.</string>
     <string name="adb_err_identity_failed">Không khởi tạo được khóa ghép nối ADB trên thiết bị.</string>
-    <string name="adb_err_port_missing">Chưa phát hiện cổng ghép nối. Hãy ấn "Ghép nối thiết bị bằng mã ghép nối" trong Gỡ lỗi không dây.</string>
+    <string name="adb_err_port_missing">Chưa phát hiện cổng ghép nối. Hãy ấn \"Ghép nối thiết bị bằng mã ghép nối\" trong Gỡ lỗi không dây.</string>
     <string name="adb_err_pair_rejected">Sai mã 6 số hoặc mã ghép nối đã hết hạn.</string>
     <string name="adb_err_pair_timeout">Hết thời gian chờ phản hồi từ Gỡ lỗi không dây.</string>
     <string name="adb_err_not_paired">Hãy ghép nối Gỡ lỗi không dây 1 lần trước khi tự cấp quyền.</string>

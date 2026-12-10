@@ -297,38 +297,42 @@ void main() {
     test(
       'degrades cleanly on null, MissingPlugin, and PlatformException',
       () async {
-      Future<void> verifySafeFallbacks() async {
-        expect((await actions.probeCarrierPlans()).ok, isFalse);
-        expect((await actions.probeCustomCarrierHost('zalo.me')).ok, isFalse);
-        expect((await actions.getOemCompatInfo()).oem, 'standard');
-        expect(await actions.openOemBackgroundSettings(), isFalse);
-        expect(await actions.setRootHotspotShare(true), isFalse);
-        expect(await actions.isRootHotspotActive(), isFalse);
-        expect((await actions.startAdbPairing()).supported, isFalse);
-        expect(await actions.cancelAdbPairing(), isFalse);
-        expect(
-          (await actions.submitAdbPairingCode(code: '000000')).ok,
-          isFalse,
-        );
-        expect((await actions.getAdbPairingStatus()).supported, isFalse);
-        expect((await actions.autoGrantBankPermissionViaAdb()).ok, isFalse);
-        expect(await actions.openWirelessDebuggingSettings(), isFalse);
-      }
+        Future<void> verifySafeFallbacks() async {
+          expect((await actions.probeCarrierPlans()).ok, isFalse);
+          expect(
+            (await actions.probeCustomCarrierHost('zalo.me')).ok,
+            isFalse,
+          );
+          expect((await actions.getOemCompatInfo()).oem, 'standard');
+          expect(await actions.openOemBackgroundSettings(), isFalse);
+          expect(await actions.setRootHotspotShare(true), isFalse);
+          expect(await actions.isRootHotspotActive(), isFalse);
+          expect((await actions.startAdbPairing()).supported, isFalse);
+          expect(await actions.cancelAdbPairing(), isFalse);
+          expect(
+            (await actions.submitAdbPairingCode(code: '000000')).ok,
+            isFalse,
+          );
+          expect((await actions.getAdbPairingStatus()).supported, isFalse);
+          expect((await actions.autoGrantBankPermissionViaAdb()).ok, isFalse);
+          expect(await actions.openWirelessDebuggingSettings(), isFalse);
+        }
 
-      // MissingPluginException (no mock handler registered)
-      await verifySafeFallbacks();
+        // MissingPluginException (no mock handler registered)
+        await verifySafeFallbacks();
 
-      // Null replies from channel
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(_appChannel, (_) async => null);
-      await verifySafeFallbacks();
+        // Null replies from channel
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(_appChannel, (_) async => null);
+        await verifySafeFallbacks();
 
-      // PlatformException from channel
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(_appChannel, (_) async {
-            throw PlatformException(code: 'PLATFORM_ERROR');
-          });
-      await verifySafeFallbacks();
-    });
+        // PlatformException from channel
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(_appChannel, (_) async {
+              throw PlatformException(code: 'PLATFORM_ERROR');
+            });
+        await verifySafeFallbacks();
+      },
+    );
   });
 }
