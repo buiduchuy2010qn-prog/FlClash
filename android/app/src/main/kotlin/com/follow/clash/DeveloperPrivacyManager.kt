@@ -8,6 +8,8 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.adbpair.AdbShellGrant
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.widget.VpnWidgetController
@@ -41,6 +43,10 @@ internal interface BankPrivacyHost {
     fun onRefreshExternalUi()
 
     fun string(resId: Int, fallback: String): String
+
+    fun isAdbPaired(): Boolean = false
+
+    fun detectOem(): String = "standard"
 }
 
 object DeveloperPrivacyManager {
@@ -228,6 +234,7 @@ object DeveloperPrivacyManager {
             host.putBooleanPref(KEY_STEALTH_ACTIVE, false)
         }
         val stealthActive = hiddenForMode && host.getBooleanPref(KEY_STEALTH_ACTIVE, false)
+        val adbPaired = host.isAdbPaired()
         return mapOf(
             "supported" to true,
             "sdkInt" to host.sdkInt,
@@ -242,8 +249,42 @@ object DeveloperPrivacyManager {
             "stealthMode" to stealthMode,
             "stealthActive" to stealthActive,
             "hasSnapshot" to host.getBooleanPref(KEY_SNAPSHOT_SAVED, false),
+            "adbPaired" to adbPaired,
+            "canAutoGrant" to (host.sdkInt >= Build.VERSION_CODES.R && adbPaired),
+            "oem" to host.detectOem(),
             "grantCommand" to grantCommand(host.packageName),
             "adbGrantCommand" to adbGrantCommand(host.packageName),
+        )
+    }
+
+    fun autoGrantPermissionViaAdb(context: Context): Map<String, Any?> {
+        val app = context.applicationContext
+        val grantResult = AdbShellGrant.grantWriteSecureSettingsViaAdb(app)
+        if (grantResult.granted) {
+            BankModeTileService.requestSync(app)
+            VpnWidgetController.refreshNow(app)
+            return mapOf(
+                "ok" to true,
+                "permissionRequired" to false,
+                "alreadyGranted" to grantResult.alreadyGranted,
+                "needsPairing" to false,
+                "grantCommand" to grantCommand(app.packageName),
+                "adbGrantCommand" to adbGrantCommand(app.packageName),
+                "message" to grantResult.message,
+                "error" to "",
+                "status" to getStatusMap(app),
+            )
+        }
+        return mapOf(
+            "ok" to false,
+            "permissionRequired" to true,
+            "alreadyGranted" to false,
+            "needsPairing" to grantResult.needsPairing,
+            "grantCommand" to grantCommand(app.packageName),
+            "adbGrantCommand" to adbGrantCommand(app.packageName),
+            "message" to "",
+            "error" to grantResult.message,
+            "status" to getStatusMap(app),
         )
     }
 
@@ -569,5 +610,9 @@ object DeveloperPrivacyManager {
 
         override fun string(resId: Int, fallback: String): String =
             app.localizedString(resId, fallback)
+
+        override fun isAdbPaired(): Boolean = AdbPairClient.isPaired(app)
+
+        override fun detectOem(): String = OemCompatHelper.detectOem()
     }
 }

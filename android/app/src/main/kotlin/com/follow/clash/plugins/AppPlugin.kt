@@ -98,6 +98,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         )
     }
 
+    private val nativeExtras by lazy {
+        AppNativeExtras(
+            application = GlobalState.application,
+            requestNotificationPermission = ::requestNotificationPermission,
+            reply = ::reply,
+            onMainThread = ::onMainThread,
+        )
+    }
+
     private val activityResultListener =
         PluginRegistry.ActivityResultListener { requestCode, resultCode, data ->
             permissions.onActivityResult(requestCode, resultCode, data)
@@ -391,7 +400,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 true
             }
 
-            else -> result.notImplemented()
+            else -> if (!nativeExtras.handle(call, result)) {
+                result.notImplemented()
+            }
         }
     }
 
