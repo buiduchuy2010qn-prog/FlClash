@@ -45,14 +45,8 @@ class ActiveSpeedtestResult {
       other.error == error;
 
   @override
-  int get hashCode => Object.hash(
-    mbps,
-    ttfbMs,
-    bytesDownloaded,
-    duration,
-    endpoint,
-    error,
-  );
+  int get hashCode =>
+      Object.hash(mbps, ttfbMs, bytesDownloaded, duration, endpoint, error);
 }
 
 String formatSpeedtestProxy(int mixedPort, {String proxyCredential = ''}) {

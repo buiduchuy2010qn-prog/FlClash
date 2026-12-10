@@ -29,11 +29,8 @@ class _RequestPortalApiClient implements PortalApiClient {
     required String origin,
     required String email,
     required String password,
-  }) => request.loginPlanPortal(
-    origin: origin,
-    email: email,
-    password: password,
-  );
+  }) =>
+      request.loginPlanPortal(origin: origin, email: email, password: password);
 
   @override
   Future<PortalSubscribeSnapshot> fetchStatus({
