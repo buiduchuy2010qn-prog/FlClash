@@ -5397,4 +5397,153 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get tetherQrSameWifiNote =>
       'Cả hai thiết bị cần kết nối cùng mạng Wi-Fi, LAN hoặc điểm phát sóng và đã bật Cho phép LAN.';
+
+  @override
+  String get quickControlCenter => 'Trung tâm điều khiển nhanh';
+
+  @override
+  String get dailyTraffic => 'Thống kê lưu lượng ngày';
+
+  @override
+  String get dailyTrafficDesc =>
+      'Theo dõi dung lượng tải lên/tải xuống hằng ngày và lưu cục bộ tối đa 400 ngày';
+
+  @override
+  String get dailyTrafficToday => 'Hôm nay';
+
+  @override
+  String get dailyTraffic7Days => '7 ngày';
+
+  @override
+  String get dailyTraffic30Days => '30 ngày';
+
+  @override
+  String get dailyTrafficRange7d => '7 ngày';
+
+  @override
+  String get dailyTrafficRange14d => '14 ngày';
+
+  @override
+  String get dailyTrafficRange30d => '30 ngày';
+
+  @override
+  String get dailyTrafficChartTitle => 'Biểu đồ dung lượng theo ngày';
+
+  @override
+  String get dailyTrafficEmptyChart =>
+      'Chưa có dữ liệu dung lượng trong khoảng ngày này';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Biểu đồ lưu lượng $count ngày gần nhất, cao nhất $peak';
+  }
+
+  @override
+  String get dailyTrafficPeriodTotal => 'Tổng chu kỳ';
+
+  @override
+  String get dailyTrafficDailyAvg => 'Trung bình / ngày';
+
+  @override
+  String get dailyTrafficPeakDay => 'Ngày cao điểm';
+
+  @override
+  String get dailyTrafficMonthlyForecast => 'Dự báo 30 ngày';
+
+  @override
+  String get dailyTrafficRecord => 'Lưu thống kê theo ngày (400 ngày)';
+
+  @override
+  String get dailyTrafficRecordDesc =>
+      'Lưu tổng dung lượng mỗi ngày để hiển thị trên thẻ Bảng điều khiển';
+
+  @override
+  String get dailyTrafficClearHistory => 'Xóa lịch sử lưu lượng';
+
+  @override
+  String get clearDailyTraffic => 'Xóa lịch sử dung lượng';
+
+  @override
+  String get clearDailyTrafficConfirm =>
+      'Xóa toàn bộ dữ liệu thống kê lưu lượng 400 ngày đã lưu?';
+
+  @override
+  String get dailyTrafficClearedTip => 'Đã xóa lịch sử dung lượng hàng ngày';
+
+  @override
+  String get quotaExhaustedHint => 'Gói đã hết dung lượng hoặc hết hạn';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '$avg/ngày · Đủ dùng đến hết hạn';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '$avg/ngày · Còn ~$days ngày';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return 'TB $avg/ngày';
+  }
+
+  @override
+  String get appTrafficTitle => 'Mức dùng mạng theo ứng dụng';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Xem từng ứng dụng đã dùng bao nhiêu dung lượng & tốc độ đang chạy trực tiếp';
+
+  @override
+  String get appTrafficRefresh => 'Làm mới';
+
+  @override
+  String get appTrafficReset => 'Đặt lại bộ đếm phiên';
+
+  @override
+  String get appTrafficResetDone =>
+      'Đã đặt lại bộ đếm dung lượng ứng dụng trong phiên này';
+
+  @override
+  String get appTrafficSystemTraffic => 'Hệ thống / Khác';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count ứng dụng đang chạy';
+  }
+
+  @override
+  String get appTrafficSortSpeed => 'Đang chạy nhanh';
+
+  @override
+  String get appTrafficSortTotal => 'Tổng dung lượng';
+
+  @override
+  String get appTrafficListTitle => 'Chi tiết từng ứng dụng';
+
+  @override
+  String get appTrafficEmptyTitle => 'Chưa có dữ liệu ứng dụng';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Hãy bật VPN và sử dụng mạng để xem tốc độ và dung lượng trực tiếp của từng ứng dụng.';
+
+  @override
+  String get appTrafficIdle => 'Đang nghỉ';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count luồng';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => 'Gói cước & Bảo vệ Ngân hàng';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Theo dõi dung lượng gói cước và gạt 1 chạm ẩn gỡ lỗi khi mở ứng dụng ngân hàng';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Ngân hàng)';
 }

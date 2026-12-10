@@ -18,6 +18,8 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.intranetIp => const IntranetIpCard(),
     DashboardWidget.memoryInfo => const MemoryInfo(),
     DashboardWidget.usageToday => const UsageTodayCard(),
+    DashboardWidget.dailyTraffic => const DailyTrafficCard(),
+    DashboardWidget.carrierBank => const CarrierBankCard(),
   };
 
   Glyph get glyph => switch (this) {
@@ -33,6 +35,8 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.intranetIp => AppGlyphs.devices,
     DashboardWidget.memoryInfo => AppGlyphs.memory,
     DashboardWidget.usageToday => AppGlyphs.dataUsage,
+    DashboardWidget.dailyTraffic => AppGlyphs.dataUsage,
+    DashboardWidget.carrierBank => AppGlyphs.verified,
   };
 
   String label(BuildContext context) {
@@ -50,6 +54,8 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.intranetIp => appLocalizations.intranetIP,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfo,
       DashboardWidget.usageToday => appLocalizations.trafficUsage,
+      DashboardWidget.dailyTraffic => appLocalizations.dailyTraffic,
+      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankTitle,
     };
   }
 
@@ -59,6 +65,8 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.currentOutbound => appLocalizations.currentOutboundDesc,
       DashboardWidget.connectionStats => appLocalizations.connectionStatsDesc,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfoDesc,
+      DashboardWidget.dailyTraffic => appLocalizations.dailyTrafficDesc,
+      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankDesc,
       _ => null,
     };
   }

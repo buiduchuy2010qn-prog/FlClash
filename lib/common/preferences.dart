@@ -74,6 +74,8 @@ class Preferences {
   static const _portalSavedOriginKey = 'portal_saved_origin_v1';
   static const _portalSavedEmailKey = 'portal_saved_email_v1';
   static const _legacyPortalSavedPasswordKey = 'portal_saved_password_v1';
+  static const _dailyTrafficEnabledKey = 'daily_traffic_enabled_v1';
+  static const _dailyTrafficHistoryKey = 'daily_traffic_history_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -407,6 +409,18 @@ class Preferences {
 
   Future<void> setVersionGateCache(String? value) =>
       _setString(_versionGateCacheKey, value);
+
+  Future<bool> getDailyTrafficEnabled() =>
+      _getBool(_dailyTrafficEnabledKey, true);
+
+  Future<void> setDailyTrafficEnabled(bool value) =>
+      _setBool(_dailyTrafficEnabledKey, value);
+
+  Future<String?> getDailyTrafficHistory() =>
+      _getString(_dailyTrafficHistoryKey);
+
+  Future<void> setDailyTrafficHistory(String? value) =>
+      _setString(_dailyTrafficHistoryKey, value);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

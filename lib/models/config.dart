@@ -148,6 +148,8 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.profiles,
   DashboardWidget.proxyGroups,
   DashboardWidget.connectionStats,
+  DashboardWidget.dailyTraffic,
+  DashboardWidget.carrierBank,
 ];
 
 /// A phone starts without the VPN switch and the diagnostic cards, which stay
@@ -155,7 +157,9 @@ const List<DashboardWidget> defaultDashboardWidgets = [
 const List<DashboardWidget> androidDefaultDashboardWidgets = [
   DashboardWidget.currentOutbound,
   DashboardWidget.networkSpeed,
+  DashboardWidget.dailyTraffic,
   DashboardWidget.outboundMode,
+  DashboardWidget.carrierBank,
   DashboardWidget.profiles,
   DashboardWidget.proxyGroups,
 ];
@@ -200,6 +204,7 @@ const List<DashboardWidget> dashboardSlotWidgets = [
   DashboardWidget.serviceStatus,
   DashboardWidget.memoryInfo,
   DashboardWidget.usageToday,
+  DashboardWidget.dailyTraffic,
 ];
 
 const dashboardSlotCount = 4;

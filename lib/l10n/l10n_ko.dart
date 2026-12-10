@@ -5212,4 +5212,145 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tetherQrSameWifiNote =>
       '두 기기 모두 같은 Wi-Fi, LAN 또는 핫스팟 네트워크에 연결되어 있고 LAN 허용이 켜져 있어야 합니다.';
+
+  @override
+  String get quickControlCenter => 'Control Center';
+
+  @override
+  String get dailyTraffic => '일별 트래픽';
+
+  @override
+  String get dailyTrafficDesc => '최대 400일간 일일 업로드/다운로드 사용량을 로컬에 기록합니다';
+
+  @override
+  String get dailyTrafficToday => '오늘';
+
+  @override
+  String get dailyTraffic7Days => '7일';
+
+  @override
+  String get dailyTraffic30Days => '30일';
+
+  @override
+  String get dailyTrafficRange7d => '7D';
+
+  @override
+  String get dailyTrafficRange14d => '14D';
+
+  @override
+  String get dailyTrafficRange30d => '30D';
+
+  @override
+  String get dailyTrafficChartTitle => 'Daily Usage History';
+
+  @override
+  String get dailyTrafficEmptyChart => 'No usage recorded for this window yet';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '최근 $count일간 일별 트래픽 차트, 최대 $peak';
+  }
+
+  @override
+  String get dailyTrafficPeriodTotal => 'Period Total';
+
+  @override
+  String get dailyTrafficDailyAvg => 'Daily Average';
+
+  @override
+  String get dailyTrafficPeakDay => 'Peak Day';
+
+  @override
+  String get dailyTrafficMonthlyForecast => '30-Day Forecast';
+
+  @override
+  String get dailyTrafficRecord => '400일 일별 트래픽 기록';
+
+  @override
+  String get dailyTrafficRecordDesc => '대시보드 차트 표시를 위해 일일 사용량을 저장합니다';
+
+  @override
+  String get dailyTrafficClearHistory => 'Clear Traffic History';
+
+  @override
+  String get clearDailyTraffic => '트래픽 기록 초기화';
+
+  @override
+  String get clearDailyTrafficConfirm => '저장된 400일 일별 트래픽 기록을 모두 삭제할까요?';
+
+  @override
+  String get dailyTrafficClearedTip => 'Cleared daily traffic history';
+
+  @override
+  String get quotaExhaustedHint => '데이터 소진 또는 기간 만료';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '일평균 $avg · 만료까지 충분';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '일평균 $avg · 약 $days일 남음';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return '일평균 $avg';
+  }
+
+  @override
+  String get appTrafficTitle => '앱별 네트워크 사용량';
+
+  @override
+  String get appTrafficSubtitle => '앱 아이콘과 함께 실시간 속도 및 총 데이터 사용량 보기';
+
+  @override
+  String get appTrafficRefresh => '새로 고침';
+
+  @override
+  String get appTrafficReset => '세션 카운터 초기화';
+
+  @override
+  String get appTrafficResetDone => '이번 세션의 앱별 데이터 사용량을 초기화했습니다';
+
+  @override
+  String get appTrafficSystemTraffic => '시스템 / 기타';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count개 앱 실행 중';
+  }
+
+  @override
+  String get appTrafficSortSpeed => '실시간 속도순';
+
+  @override
+  String get appTrafficSortTotal => '총 데이터순';
+
+  @override
+  String get appTrafficListTitle => '앱별 상세 내역';
+
+  @override
+  String get appTrafficEmptyTitle => '기록된 앱 트래픽이 없습니다';
+
+  @override
+  String get appTrafficEmptyDesc => 'VPN을 켜고 네트워크를 사용하면 앱별 실시간 속도와 사용량이 표시됩니다.';
+
+  @override
+  String get appTrafficIdle => '유휴';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count개 연결';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => '데이터 플랜 및 뱅킹 보호';
+
+  @override
+  String get dashboardCarrierBankDesc => '실시간 데이터 플랜 상태 및 뱅킹 앱용 원탭 디버깅 보호';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => '디버깅 숨기기 (은행)';
 }

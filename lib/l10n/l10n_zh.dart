@@ -5076,4 +5076,145 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tetherQrSameWifiNote => '两台设备需连接至同一 Wi-Fi、局域网或热点网络，并已开启允许局域网连接。';
+
+  @override
+  String get quickControlCenter => '快捷控制中心';
+
+  @override
+  String get dailyTraffic => '每日流量统计';
+
+  @override
+  String get dailyTrafficDesc => '本地记录每日上传和下载流量，最长保留 400 天';
+
+  @override
+  String get dailyTrafficToday => '今天';
+
+  @override
+  String get dailyTraffic7Days => '7 天';
+
+  @override
+  String get dailyTraffic30Days => '30 天';
+
+  @override
+  String get dailyTrafficRange7d => '7天';
+
+  @override
+  String get dailyTrafficRange14d => '14天';
+
+  @override
+  String get dailyTrafficRange30d => '30天';
+
+  @override
+  String get dailyTrafficChartTitle => '每日流量趋势图';
+
+  @override
+  String get dailyTrafficEmptyChart => '该时间段暂无流量记录';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '最近 $count 天每日流量图表，峰值 $peak';
+  }
+
+  @override
+  String get dailyTrafficPeriodTotal => '周期总计';
+
+  @override
+  String get dailyTrafficDailyAvg => '日均用量';
+
+  @override
+  String get dailyTrafficPeakDay => '峰值日期';
+
+  @override
+  String get dailyTrafficMonthlyForecast => '30 天预测';
+
+  @override
+  String get dailyTrafficRecord => '记录 400 天每日流量';
+
+  @override
+  String get dailyTrafficRecordDesc => '持久化每日流量数据以便在仪表盘展示';
+
+  @override
+  String get dailyTrafficClearHistory => '清除流量历史';
+
+  @override
+  String get clearDailyTraffic => '清空流量记录';
+
+  @override
+  String get clearDailyTrafficConfirm => '确定清空已保存的 400 天每日流量数据吗？';
+
+  @override
+  String get dailyTrafficClearedTip => '已清除每日流量历史记录';
+
+  @override
+  String get quotaExhaustedHint => '套餐流量已耗尽或已到期';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '日均 $avg · 足够用到期';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '日均 $avg · 预计可用 $days 天';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return '日均 $avg';
+  }
+
+  @override
+  String get appTrafficTitle => '按应用查看网络用量';
+
+  @override
+  String get appTrafficSubtitle => '查看各应用的实时网速、已用流量与完整应用图标';
+
+  @override
+  String get appTrafficRefresh => '刷新';
+
+  @override
+  String get appTrafficReset => '重置本次统计';
+
+  @override
+  String get appTrafficResetDone => '已重置本次会话的应用流量统计';
+
+  @override
+  String get appTrafficSystemTraffic => '系统 / 其他';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count 个活跃应用';
+  }
+
+  @override
+  String get appTrafficSortSpeed => '实时网速';
+
+  @override
+  String get appTrafficSortTotal => '总流量';
+
+  @override
+  String get appTrafficListTitle => '应用流量明细';
+
+  @override
+  String get appTrafficEmptyTitle => '暂无应用流量记录';
+
+  @override
+  String get appTrafficEmptyDesc => '开启 VPN 并访问网络后，可在此查看每个应用的实时网速与流量。';
+
+  @override
+  String get appTrafficIdle => '空闲';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count 个连接';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => '流量套餐与银行隐私';
+
+  @override
+  String get dashboardCarrierBankDesc => '实时查看流量套餐状态，并一键为银行应用隐藏调试模式';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => '隐藏调试模式（银行）';
 }

@@ -1,0 +1,278 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/dashboard/layout.dart';
+import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod/misc.dart' show Override;
+
+import '../helpers/preferences.dart';
+import '../helpers/test_app.dart';
+import '../helpers/test_profiles.dart';
+
+const _appChannel = MethodChannel('$packageName/app');
+const _grantCmd =
+    'pm grant $packageName android.permission.WRITE_SECURE_SETTINGS';
+const _adbGrantCmd = 'adb shell $_grantCmd';
+
+Map<String, Object?> _bankStatusMap({required bool hidden}) {
+  return <String, Object?>{
+    'supported': true,
+    'sdkInt': 34,
+    'hasWriteSecureSettings': true,
+    'developerOptionsEnabled': true,
+    'usbDebuggingEnabled': !hidden,
+    'wirelessDebuggingEnabled': false,
+    'exposedCount': hidden ? 0 : 1,
+    'isBankSafe': hidden,
+    'debugOnlyHidden': hidden,
+    'stealthMode': 'debug_only',
+    'stealthActive': hidden,
+    'grantCommand': _grantCmd,
+    'adbGrantCommand': _adbGrantCmd,
+  };
+}
+
+Future<ProviderContainer> _pumpWidget(
+  WidgetTester tester, {
+  required Widget child,
+  Size size = const Size(412, 900),
+  List<Override> overrides = const [],
+}) async {
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1
+    ..padding = const FakeViewPadding(top: 24, bottom: 16);
+  addTearDown(tester.view.reset);
+
+  final container = ProviderContainer(
+    overrides: [
+      profilesProvider.overrideWith(TestProfiles.new),
+      ...overrides,
+    ],
+  );
+  addTearDown(container.dispose);
+  globalState.container = container;
+  container.read(viewSizeProvider.notifier).value = size;
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: TestApp(
+        locale: const Locale('en'),
+        child: SheetProvider(type: SheetType.bottomSheet, child: child),
+      ),
+    ),
+  );
+  await tester.pump();
+  return container;
+}
+
+void main() {
+  setUp(() async {
+    await mockPreferences();
+    loadAppLocalizations(const Locale('en'));
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_appChannel, null);
+  });
+
+  testWidgets('DailyTrafficSheet shows stats and range buttons', (
+    tester,
+  ) async {
+    final container = await _pumpWidget(
+      tester,
+      child: const DailyTrafficSheet(),
+    );
+    await tester.pump();
+
+    container.read(dailyTrafficProvider.notifier)
+      ..resetSessionBaseline()
+      ..recordTotalSample(up: 1024 * 1024, down: 3 * 1024 * 1024);
+    await tester.pump();
+
+    expect(find.text('Daily traffic'), findsOneWidget);
+    expect(find.text('7D'), findsOneWidget);
+    expect(find.text('14D'), findsOneWidget);
+    expect(find.text('30D'), findsOneWidget);
+    expect(find.text('Period Total'), findsOneWidget);
+
+    await tester.tap(find.text('14D'));
+    await tester.pump();
+    expect(find.text('30-Day Forecast'), findsOneWidget);
+
+    container.read(dailyTrafficProvider.notifier).discardPendingSave();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('AppTrafficSheet lists tracked apps and sort modes', (
+    tester,
+  ) async {
+    final container = await _pumpWidget(tester, child: const AppTrafficSheet());
+    container.read(requestsProvider.notifier).addRequests([
+      TrackerInfo(
+        id: 7,
+        upload: 2048,
+        download: 8192,
+        uploadSpeed: 512,
+        downloadSpeed: 1024,
+        start: DateTime.now(),
+        metadata: const Metadata(process: 'chrome.exe'),
+        chains: const ['PROXY'],
+        rule: 'MATCH',
+        rulePayload: '',
+      ),
+    ]);
+    container
+        .read(appTrafficLedgerProvider.notifier)
+        .ingestConnections(container.read(requestsProvider).list);
+    await tester.pump();
+
+    expect(find.text('App Network Usage'), findsOneWidget);
+    expect(find.text('Google Chrome'), findsOneWidget);
+    expect(find.text('Live Speed'), findsOneWidget);
+    expect(find.text('Total Data'), findsOneWidget);
+
+    await tester.tap(find.text('Total Data'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('DailyTrafficCard renders mobile and desktop compact', (
+    tester,
+  ) async {
+    await _pumpWidget(
+      tester,
+      child: const Scaffold(
+        title: 'Dashboard',
+        body: Padding(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            children: [
+              DashboardDensityScope(
+                density: DashboardDensity.mobile,
+                scale: 1,
+                child: DailyTrafficCard(),
+              ),
+              SizedBox(height: 12),
+              DashboardDensityScope(
+                density: DashboardDensity.compact,
+                scale: 1,
+                child: SizedBox(
+                  width: 280,
+                  height: 152,
+                  child: DailyTrafficCard(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(DailyTrafficCard), findsNWidgets(2));
+    expect(find.text('7 days'), findsOneWidget);
+    await tester.tap(find.text('7 days'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CarrierBankCard shows data plan and bank toggle', (
+    tester,
+  ) async {
+    var hidden = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_appChannel, (call) async {
+          switch (call.method) {
+            case 'getBankPrivacyStatus':
+              return _bankStatusMap(hidden: hidden);
+            case 'enableBankPrivacy':
+              hidden = true;
+              return <String, Object?>{
+                'ok': true,
+                'permissionRequired': false,
+                'grantCommand': _grantCmd,
+                'adbGrantCommand': _adbGrantCmd,
+                'message': 'Debugging hidden',
+                'error': '',
+                'status': _bankStatusMap(hidden: true),
+              };
+            case 'disableBankPrivacy':
+              hidden = false;
+              return <String, Object?>{
+                'ok': true,
+                'permissionRequired': false,
+                'grantCommand': _grantCmd,
+                'adbGrantCommand': _adbGrantCmd,
+                'message': 'Debugging restored',
+                'error': '',
+                'status': _bankStatusMap(hidden: false),
+              };
+            default:
+              return null;
+          }
+        });
+
+    const gib = 1024 * 1024 * 1024;
+    final expire =
+        DateTime.now().add(const Duration(days: 15)).millisecondsSinceEpoch ~/
+        1000;
+    final profile = Profile.normal(label: 'Main Plan').copyWith(
+      subscriptionInfo: SubscriptionInfo(
+        total: 100 * gib,
+        download: 20 * gib,
+        expire: expire,
+      ),
+    );
+
+    await _pumpWidget(
+      tester,
+      overrides: [
+        mobileAppPluginProvider.overrideWithValue(App()),
+        profilesProvider.overrideWith(() => TestProfiles([profile])),
+        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+      ],
+      child: const Scaffold(
+        title: 'Dashboard',
+        body: Padding(
+          padding: EdgeInsets.all(16),
+          child: DashboardDensityScope(
+            density: DashboardDensity.mobile,
+            scale: 1,
+            child: CarrierBankCard(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Data Plan & Bank Privacy'), findsOneWidget);
+    expect(find.text('Main Plan'), findsOneWidget);
+    expect(find.text('Hide Debugging (Bank)'), findsOneWidget);
+    expect(find.textContaining('Zero-Rated'), findsNothing);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(hidden, isTrue);
+    expect(find.text('Protected · Debugging hidden'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+}

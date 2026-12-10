@@ -93,10 +93,14 @@ class CommonAction extends _$CommonAction {
             ref
                 .read(trafficsProvider.notifier)
                 .addTraffic(trafficOf(sample.up, sample.down));
-            ref.read(totalTrafficProvider.notifier).value = trafficOf(
-              sample.totalUp,
-              sample.totalDown,
-            );
+            final total = trafficOf(sample.totalUp, sample.totalDown);
+            ref.read(totalTrafficProvider.notifier).value = total;
+            ref
+                .read(dailyTrafficProvider.notifier)
+                .recordTotalSample(
+                  up: total.up.toInt(),
+                  down: total.down.toInt(),
+                );
           },
           onError: (Object error) => commonPrint.log(
             'traffic feed error: ${compactError(error)}',

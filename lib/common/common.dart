@@ -9,6 +9,7 @@ export 'compute.dart';
 export 'constant.dart';
 export 'context.dart';
 export 'converter.dart';
+export 'daily_traffic_store.dart';
 export 'datetime.dart';
 export 'dialog.dart';
 export 'exception.dart';

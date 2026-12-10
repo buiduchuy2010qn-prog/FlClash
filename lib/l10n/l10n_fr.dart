@@ -5453,4 +5453,152 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tetherQrSameWifiNote =>
       'Les deux appareils doivent être connectés au même réseau Wi-Fi, LAN ou point d\'accès avec Autoriser le LAN activé.';
+
+  @override
+  String get quickControlCenter => 'Control Center';
+
+  @override
+  String get dailyTraffic => 'Trafic quotidien';
+
+  @override
+  String get dailyTrafficDesc =>
+      'Suivre le trafic quotidien avec 400 jours d’historique local';
+
+  @override
+  String get dailyTrafficToday => 'Aujourd’hui';
+
+  @override
+  String get dailyTraffic7Days => '7 jours';
+
+  @override
+  String get dailyTraffic30Days => '30 jours';
+
+  @override
+  String get dailyTrafficRange7d => '7D';
+
+  @override
+  String get dailyTrafficRange14d => '14D';
+
+  @override
+  String get dailyTrafficRange30d => '30D';
+
+  @override
+  String get dailyTrafficChartTitle => 'Daily Usage History';
+
+  @override
+  String get dailyTrafficEmptyChart => 'No usage recorded for this window yet';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Graphique du trafic quotidien des $count derniers jours, pic à $peak';
+  }
+
+  @override
+  String get dailyTrafficPeriodTotal => 'Period Total';
+
+  @override
+  String get dailyTrafficDailyAvg => 'Daily Average';
+
+  @override
+  String get dailyTrafficPeakDay => 'Peak Day';
+
+  @override
+  String get dailyTrafficMonthlyForecast => '30-Day Forecast';
+
+  @override
+  String get dailyTrafficRecord => 'Enregistrer le trafic sur 400 jours';
+
+  @override
+  String get dailyTrafficRecordDesc =>
+      'Conserver les totaux quotidiens pour le tableau de bord';
+
+  @override
+  String get dailyTrafficClearHistory => 'Clear Traffic History';
+
+  @override
+  String get clearDailyTraffic => 'Effacer l’historique';
+
+  @override
+  String get clearDailyTrafficConfirm =>
+      'Effacer tout l’historique quotidien de trafic enregistré ?';
+
+  @override
+  String get dailyTrafficClearedTip => 'Cleared daily traffic history';
+
+  @override
+  String get quotaExhaustedHint => 'Forfait épuisé ou expiré';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '$avg/j · Suffisant jusqu\'à échéance';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '$avg/j · ~$days j restants';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return 'Moy. $avg/j';
+  }
+
+  @override
+  String get appTrafficTitle => 'Consommation réseau par application';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Voir les données consommées et la vitesse en direct par application';
+
+  @override
+  String get appTrafficRefresh => 'Actualiser';
+
+  @override
+  String get appTrafficReset => 'Réinitialiser le compteur';
+
+  @override
+  String get appTrafficResetDone =>
+      'Compteurs de session par application réinitialisés';
+
+  @override
+  String get appTrafficSystemTraffic => 'Système / Autre';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count appli(s) active(s)';
+  }
+
+  @override
+  String get appTrafficSortSpeed => 'Débit en direct';
+
+  @override
+  String get appTrafficSortTotal => 'Total des données';
+
+  @override
+  String get appTrafficListTitle => 'Détail par application';
+
+  @override
+  String get appTrafficEmptyTitle => 'Aucun trafic enregistré';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Activez le VPN pour voir le débit et la consommation de chaque application.';
+
+  @override
+  String get appTrafficIdle => 'Inactif';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count flux';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => 'Forfait et confidentialité bancaire';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'État du forfait en direct et confidentialité de débogage en un geste pour les apps bancaires';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Masquer le débogage (Banque)';
 }

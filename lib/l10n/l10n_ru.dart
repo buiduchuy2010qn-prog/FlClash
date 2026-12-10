@@ -5402,4 +5402,152 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tetherQrSameWifiNote =>
       'Оба устройства должны быть в одной сети Wi-Fi, LAN или точке доступа при включённом доступе из LAN.';
+
+  @override
+  String get quickControlCenter => 'Control Center';
+
+  @override
+  String get dailyTraffic => 'Трафик по дням';
+
+  @override
+  String get dailyTrafficDesc =>
+      'Учёт суточного трафика с локальной историей до 400 дней';
+
+  @override
+  String get dailyTrafficToday => 'Сегодня';
+
+  @override
+  String get dailyTraffic7Days => '7 дней';
+
+  @override
+  String get dailyTraffic30Days => '30 дней';
+
+  @override
+  String get dailyTrafficRange7d => '7D';
+
+  @override
+  String get dailyTrafficRange14d => '14D';
+
+  @override
+  String get dailyTrafficRange30d => '30D';
+
+  @override
+  String get dailyTrafficChartTitle => 'Daily Usage History';
+
+  @override
+  String get dailyTrafficEmptyChart => 'No usage recorded for this window yet';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'График дневного трафика за последние $count дн., пик $peak';
+  }
+
+  @override
+  String get dailyTrafficPeriodTotal => 'Period Total';
+
+  @override
+  String get dailyTrafficDailyAvg => 'Daily Average';
+
+  @override
+  String get dailyTrafficPeakDay => 'Peak Day';
+
+  @override
+  String get dailyTrafficMonthlyForecast => '30-Day Forecast';
+
+  @override
+  String get dailyTrafficRecord => 'Хранить историю за 400 дней';
+
+  @override
+  String get dailyTrafficRecordDesc =>
+      'Сохранять ежедневные итоги для графика на главной панели';
+
+  @override
+  String get dailyTrafficClearHistory => 'Clear Traffic History';
+
+  @override
+  String get clearDailyTraffic => 'Сбросить историю';
+
+  @override
+  String get clearDailyTrafficConfirm =>
+      'Очистить всю сохранённую историю трафика за 400 дней?';
+
+  @override
+  String get dailyTrafficClearedTip => 'Cleared daily traffic history';
+
+  @override
+  String get quotaExhaustedHint => 'Лимит трафика исчерпан или истёк срок';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '$avg/день · Хватит до конца срока';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '$avg/день · Хватит на ~$days дн.';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return 'В среднем $avg/день';
+  }
+
+  @override
+  String get appTrafficTitle => 'Трафик по приложениям';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Скорость в реальном времени и объём данных каждого приложения с иконками';
+
+  @override
+  String get appTrafficRefresh => 'Обновить';
+
+  @override
+  String get appTrafficReset => 'Сбросить счётчик сессии';
+
+  @override
+  String get appTrafficResetDone =>
+      'Счётчики трафика приложений за сессию сброшены';
+
+  @override
+  String get appTrafficSystemTraffic => 'Система / Прочее';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return 'Активно приложений: $count';
+  }
+
+  @override
+  String get appTrafficSortSpeed => 'Текущая скорость';
+
+  @override
+  String get appTrafficSortTotal => 'Всего данных';
+
+  @override
+  String get appTrafficListTitle => 'Детализация по приложениям';
+
+  @override
+  String get appTrafficEmptyTitle => 'Данные приложений пока не записаны';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Включите VPN, чтобы увидеть скорость и расход трафика по каждому приложению.';
+
+  @override
+  String get appTrafficIdle => 'Ожидание';
+
+  @override
+  String appTrafficConns(Object count) {
+    return 'Потоков: $count';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => 'Тариф и банковская защита';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Статус тарифа в реальном времени и защита отладки в одно касание для банковских приложений';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Скрыть отладку (Банк)';
 }

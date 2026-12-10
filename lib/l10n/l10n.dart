@@ -9418,6 +9418,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled.'**
   String get tetherQrSameWifiNote;
+
+  /// No description provided for @quickControlCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Control Center'**
+  String get quickControlCenter;
+
+  /// No description provided for @dailyTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily traffic'**
+  String get dailyTraffic;
+
+  /// No description provided for @dailyTrafficDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Track daily upload and download usage with up to 400 days of local history'**
+  String get dailyTrafficDesc;
+
+  /// No description provided for @dailyTrafficToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dailyTrafficToday;
+
+  /// No description provided for @dailyTraffic7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get dailyTraffic7Days;
+
+  /// No description provided for @dailyTraffic30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get dailyTraffic30Days;
+
+  /// No description provided for @dailyTrafficRange7d.
+  ///
+  /// In en, this message translates to:
+  /// **'7D'**
+  String get dailyTrafficRange7d;
+
+  /// No description provided for @dailyTrafficRange14d.
+  ///
+  /// In en, this message translates to:
+  /// **'14D'**
+  String get dailyTrafficRange14d;
+
+  /// No description provided for @dailyTrafficRange30d.
+  ///
+  /// In en, this message translates to:
+  /// **'30D'**
+  String get dailyTrafficRange30d;
+
+  /// No description provided for @dailyTrafficChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Usage History'**
+  String get dailyTrafficChartTitle;
+
+  /// No description provided for @dailyTrafficEmptyChart.
+  ///
+  /// In en, this message translates to:
+  /// **'No usage recorded for this window yet'**
+  String get dailyTrafficEmptyChart;
+
+  /// No description provided for @dailyTrafficChartSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily traffic chart for the last {count} days, peak {peak}'**
+  String dailyTrafficChartSemantics(int count, String peak);
+
+  /// No description provided for @dailyTrafficPeriodTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Period Total'**
+  String get dailyTrafficPeriodTotal;
+
+  /// No description provided for @dailyTrafficDailyAvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Average'**
+  String get dailyTrafficDailyAvg;
+
+  /// No description provided for @dailyTrafficPeakDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak Day'**
+  String get dailyTrafficPeakDay;
+
+  /// No description provided for @dailyTrafficMonthlyForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'30-Day Forecast'**
+  String get dailyTrafficMonthlyForecast;
+
+  /// No description provided for @dailyTrafficRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record 400-day daily traffic'**
+  String get dailyTrafficRecord;
+
+  /// No description provided for @dailyTrafficRecordDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Persist daily traffic totals locally for dashboard charts'**
+  String get dailyTrafficRecordDesc;
+
+  /// No description provided for @dailyTrafficClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Traffic History'**
+  String get dailyTrafficClearHistory;
+
+  /// No description provided for @clearDailyTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset traffic history'**
+  String get clearDailyTraffic;
+
+  /// No description provided for @clearDailyTrafficConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all saved 400-day daily traffic records?'**
+  String get clearDailyTrafficConfirm;
+
+  /// No description provided for @dailyTrafficClearedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared daily traffic history'**
+  String get dailyTrafficClearedTip;
+
+  /// No description provided for @quotaExhaustedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription quota exhausted or expired'**
+  String get quotaExhaustedHint;
+
+  /// No description provided for @quotaSafeUntilExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'{avg}/day · Enough until expiry'**
+  String quotaSafeUntilExpiry(Object avg);
+
+  /// No description provided for @quotaDaysEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'{avg}/day · ~{days}d left'**
+  String quotaDaysEstimate(Object avg, Object days);
+
+  /// No description provided for @quotaAvgDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg {avg}/day'**
+  String quotaAvgDaily(Object avg);
+
+  /// No description provided for @appTrafficTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Network Usage'**
+  String get appTrafficTitle;
+
+  /// No description provided for @appTrafficSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View per-app data usage & live network speed with app icons'**
+  String get appTrafficSubtitle;
+
+  /// No description provided for @appTrafficRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get appTrafficRefresh;
+
+  /// No description provided for @appTrafficReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset session usage'**
+  String get appTrafficReset;
+
+  /// No description provided for @appTrafficResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset per-app session data counters'**
+  String get appTrafficResetDone;
+
+  /// No description provided for @appTrafficSystemTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'System / Other'**
+  String get appTrafficSystemTraffic;
+
+  /// No description provided for @appTrafficActiveApps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active app(s)'**
+  String appTrafficActiveApps(Object count);
+
+  /// No description provided for @appTrafficSortSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Speed'**
+  String get appTrafficSortSpeed;
+
+  /// No description provided for @appTrafficSortTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Data'**
+  String get appTrafficSortTotal;
+
+  /// No description provided for @appTrafficListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-App Breakdown'**
+  String get appTrafficListTitle;
+
+  /// No description provided for @appTrafficEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No app traffic recorded yet'**
+  String get appTrafficEmptyTitle;
+
+  /// No description provided for @appTrafficEmptyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on VPN and browse to see live speed and data usage per app.'**
+  String get appTrafficEmptyDesc;
+
+  /// No description provided for @appTrafficIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get appTrafficIdle;
+
+  /// No description provided for @appTrafficConns.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conn'**
+  String appTrafficConns(Object count);
+
+  /// No description provided for @dashboardCarrierBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Plan & Bank Privacy'**
+  String get dashboardCarrierBankTitle;
+
+  /// No description provided for @dashboardCarrierBankDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Live data plan status and one-tap debugging privacy for banking apps'**
+  String get dashboardCarrierBankDesc;
+
+  /// No description provided for @dashboardCarrierBankToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Debugging (Bank)'**
+  String get dashboardCarrierBankToggleTitle;
 }
 
 class _AppLocalizationsDelegate

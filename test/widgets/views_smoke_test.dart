@@ -206,7 +206,13 @@ void main() {
     debugOnRebuildDirtyWidget = null;
     expect(rebuilt, 0);
 
-    await tester.tap(find.text('Logs'));
+    final logsTarget = find.text('Logs');
+    await tester.scrollUntilVisible(
+      logsTarget,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(logsTarget);
     await tester.pumpAndSettle();
 
     expect(find.byType(LogsView), findsOneWidget);

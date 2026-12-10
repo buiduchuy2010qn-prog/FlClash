@@ -49,11 +49,50 @@ void main() {
 
       expect(builds, 0);
 
-      await tester.tap(find.text('Logs'));
+      final logs = find.text('Logs');
+      await tester.scrollUntilVisible(
+        logs,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(logs);
       await tester.pumpAndSettle();
 
       expect(builds, 1);
       expect(find.text('lazy-tool-target'), findsOneWidget);
     },
   );
+
+  testWidgets('ToolsView shows Quick Control Center shortcuts', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        moreToolsSelectorStateProvider.overrideWithValue(
+          const MoreToolsSelectorState(navigationItems: []),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    tester.view.physicalSize = const Size(420, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    container.read(viewSizeProvider.notifier).value = const Size(420, 1200);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: ToolsView()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Control Center'), findsOneWidget);
+    expect(find.text('Smart Hub'), findsOneWidget);
+    expect(find.text('LAN Proxy Sharing'), findsOneWidget);
+    expect(find.text('App Network Usage'), findsOneWidget);
+    expect(find.text('Daily traffic'), findsOneWidget);
+    expect(find.text('DNS & IP Leak Check'), findsOneWidget);
+    expect(find.text('Portal Account Sync'), findsOneWidget);
+  });
 }

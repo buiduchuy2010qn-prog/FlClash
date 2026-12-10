@@ -1867,5 +1867,84 @@
       "port": {}
     }
   },
-  "tetherQrSameWifiNote": "Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled."
+  "tetherQrSameWifiNote": "Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled.",
+  "quickControlCenter": "Control Center",
+  "dailyTraffic": "Daily traffic",
+  "dailyTrafficDesc": "Track daily upload and download usage with up to 400 days of local history",
+  "dailyTrafficToday": "Today",
+  "dailyTraffic7Days": "7 days",
+  "dailyTraffic30Days": "30 days",
+  "dailyTrafficRange7d": "7D",
+  "dailyTrafficRange14d": "14D",
+  "dailyTrafficRange30d": "30D",
+  "dailyTrafficChartTitle": "Daily Usage History",
+  "dailyTrafficEmptyChart": "No usage recorded for this window yet",
+  "dailyTrafficChartSemantics": "Daily traffic chart for the last {count} days, peak {peak}",
+  "@dailyTrafficChartSemantics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "String"
+      }
+    }
+  },
+  "dailyTrafficPeriodTotal": "Period Total",
+  "dailyTrafficDailyAvg": "Daily Average",
+  "dailyTrafficPeakDay": "Peak Day",
+  "dailyTrafficMonthlyForecast": "30-Day Forecast",
+  "dailyTrafficRecord": "Record 400-day daily traffic",
+  "dailyTrafficRecordDesc": "Persist daily traffic totals locally for dashboard charts",
+  "dailyTrafficClearHistory": "Clear Traffic History",
+  "clearDailyTraffic": "Reset traffic history",
+  "clearDailyTrafficConfirm": "Clear all saved 400-day daily traffic records?",
+  "dailyTrafficClearedTip": "Cleared daily traffic history",
+  "quotaExhaustedHint": "Subscription quota exhausted or expired",
+  "quotaSafeUntilExpiry": "{avg}/day · Enough until expiry",
+  "@quotaSafeUntilExpiry": {
+    "placeholders": {
+      "avg": {}
+    }
+  },
+  "quotaDaysEstimate": "{avg}/day · ~{days}d left",
+  "@quotaDaysEstimate": {
+    "placeholders": {
+      "avg": {},
+      "days": {}
+    }
+  },
+  "quotaAvgDaily": "Avg {avg}/day",
+  "@quotaAvgDaily": {
+    "placeholders": {
+      "avg": {}
+    }
+  },
+  "appTrafficTitle": "App Network Usage",
+  "appTrafficSubtitle": "View per-app data usage & live network speed with app icons",
+  "appTrafficRefresh": "Refresh",
+  "appTrafficReset": "Reset session usage",
+  "appTrafficResetDone": "Reset per-app session data counters",
+  "appTrafficSystemTraffic": "System / Other",
+  "appTrafficActiveApps": "{count} active app(s)",
+  "@appTrafficActiveApps": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "appTrafficSortSpeed": "Live Speed",
+  "appTrafficSortTotal": "Total Data",
+  "appTrafficListTitle": "Per-App Breakdown",
+  "appTrafficEmptyTitle": "No app traffic recorded yet",
+  "appTrafficEmptyDesc": "Turn on VPN and browse to see live speed and data usage per app.",
+  "appTrafficIdle": "Idle",
+  "appTrafficConns": "{count} conn",
+  "@appTrafficConns": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "dashboardCarrierBankTitle": "Data Plan & Bank Privacy",
+  "dashboardCarrierBankDesc": "Live data plan status and one-tap debugging privacy for banking apps",
+  "dashboardCarrierBankToggleTitle": "Hide Debugging (Bank)"
 }

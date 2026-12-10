@@ -6,6 +6,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
+import 'package:fl_clash/providers/app_traffic.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
@@ -412,9 +413,15 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
       ref
           .read(requestCountProvider.notifier)
           .update((count) => count + change.opened.length);
+      ref
+          .read(appTrafficLedgerProvider.notifier)
+          .ingestConnections(change.opened);
     }
     if (change.counters.isNotEmpty) {
       requests.updateTraffic(change.counters);
+      ref
+          .read(appTrafficLedgerProvider.notifier)
+          .ingestTrafficUpdate(change.counters, ref.read(requestsProvider));
     }
     if (change.closed.isNotEmpty) {
       requests.close(change.closed, ends: change.ended);
@@ -425,6 +432,9 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     final counters = ref.read(connectionBookProvider).countersOf(update);
     if (counters.isNotEmpty) {
       ref.read(requestsProvider.notifier).updateTraffic(counters);
+      ref
+          .read(appTrafficLedgerProvider.notifier)
+          .ingestTrafficUpdate(counters, ref.read(requestsProvider));
     }
   }
 
