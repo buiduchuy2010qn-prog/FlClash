@@ -215,9 +215,9 @@ void main() {
         return DelayResult(name: name, url: url, value: 25);
       });
 
-      await container
-          .read(proxiesActionProvider.notifier)
-          .delayTest(const [Proxy(name: 'JP-01', type: 'ss')], _generate204Url);
+      await container.read(proxiesActionProvider.notifier).delayTest(const [
+        Proxy(name: 'JP-01', type: 'ss'),
+      ], _generate204Url);
 
       expect(
         container.read(proxiesStyleSettingProvider).sortType,
@@ -254,9 +254,9 @@ void main() {
           value: name == 'Node-A' ? 0 : 40,
         );
       });
-      when(() => mocks.api.selectProxy(any(), any())).thenAnswer(
-        (_) async => (changed: true, seq: 1),
-      );
+      when(
+        () => mocks.api.selectProxy(any(), any()),
+      ).thenAnswer((_) async => (changed: true, seq: 1));
 
       final outcome = await container
           .read(smartFailoverControllerProvider.notifier)

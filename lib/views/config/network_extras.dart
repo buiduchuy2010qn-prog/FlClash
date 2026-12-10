@@ -211,38 +211,45 @@ class SecurityAndPrivacySection extends ConsumerWidget {
   }
 }
 
-class HotspotShareSection extends ConsumerWidget {
+class HotspotShareSection extends ConsumerStatefulWidget {
   const HotspotShareSection({super.key, this.showRootHotspot});
 
   final bool? showRootHotspot;
 
-  Future<void> _toggleRootShare(
-    BuildContext context,
-    WidgetRef ref,
-    bool enable,
-  ) async {
+  @override
+  ConsumerState<HotspotShareSection> createState() =>
+      _HotspotShareSectionState();
+}
+
+class _HotspotShareSectionState extends ConsumerState<HotspotShareSection> {
+  var _busyRoot = false;
+
+  Future<void> _toggleRootShare(bool enable) async {
+    if (_busyRoot) return;
     final l = context.appLocalizations;
     final actions = ref.read(systemActionProvider.notifier);
-    if (!enable) {
-      await actions.setRootHotspotShare(false);
-      if (context.mounted) {
-        ref.read(rootHotspotShareProvider.notifier).value = false;
+    final rootNotifier = ref.read(rootHotspotShareProvider.notifier);
+    setState(() => _busyRoot = true);
+    try {
+      if (!enable) {
+        await actions.setRootHotspotShare(false);
+        rootNotifier.value = false;
+        return;
       }
-      return;
-    }
-    ref.read(rootHotspotShareProvider.notifier).value = true;
-    final ok = await actions.setRootHotspotShare(true);
-    if (!context.mounted) return;
-    if (!ok) {
-      ref.read(rootHotspotShareProvider.notifier).value = false;
-      dialogs.showBanner(l.hotspotRootFailed, level: BannerLevel.error);
-    } else {
-      dialogs.showBanner(l.hotspotRootEnabledTip, level: BannerLevel.success);
+      final ok = await actions.setRootHotspotShare(true);
+      rootNotifier.value = ok;
+      if (!mounted) return;
+      dialogs.showBanner(
+        ok ? l.hotspotRootEnabledTip : l.hotspotRootFailed,
+        level: ok ? BannerLevel.success : BannerLevel.error,
+      );
+    } finally {
+      if (mounted) setState(() => _busyRoot = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final allowLan = ref.watch(
       patchClashConfigProvider.select((state) => state.allowLan),
@@ -255,7 +262,7 @@ class HotspotShareSection extends ConsumerWidget {
     );
     final localIp = ref.watch(localIpProvider);
     final rootShare = ref.watch(rootHotspotShareProvider);
-    final includeRootShare = showRootHotspot ?? system.isAndroid;
+    final includeRootShare = widget.showRootHotspot ?? system.isAndroid;
     final host = (localIp != null && localIp.isNotEmpty)
         ? localIp
         : (system.isWindows ? '192.168.137.1' : '192.168.43.1');
@@ -295,11 +302,13 @@ class HotspotShareSection extends ConsumerWidget {
           ),
         if (includeRootShare)
           ListItem.toggle(
+            leading: _busyRoot ? const ActivityIndicator(size: 18) : null,
             title: Text(l.hotspotRootShare),
             subtitle: Text(l.hotspotRootShareDesc),
             value: rootShare,
-            onChanged: (value) =>
-                unawaited(_toggleRootShare(context, ref, value)),
+            onChanged: _busyRoot
+                ? null
+                : (value) => unawaited(_toggleRootShare(value)),
           ),
       ],
       footer: l.hotspotSectionDesc,

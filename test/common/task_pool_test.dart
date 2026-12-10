@@ -60,4 +60,41 @@ void main() {
     expect(await pool.run(() async => 'next'), 'next');
     expect(pool.activeCount, 0);
   });
+
+  test('supports runtime concurrency increase and shrink', () async {
+    final pool = TaskPool(1);
+    final gates = List.generate(4, (_) => Completer<void>());
+    final started = <int>[];
+
+    final runs = List.generate(
+      4,
+      (i) => pool.run(() async {
+        started.add(i);
+        await gates[i].future;
+      }),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(started, [0]);
+
+    pool.concurrency = 3;
+    await Future<void>.delayed(Duration.zero);
+    expect(started, [0, 1, 2]);
+    expect(pool.activeCount, 3);
+
+    pool.concurrency = 1;
+    gates[0].complete();
+    await Future<void>.delayed(Duration.zero);
+    // 2 tasks remain active above limit 1, so task 3 stays queued.
+    expect(started, [0, 1, 2]);
+
+    gates[1].complete();
+    gates[2].complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(started, [0, 1, 2, 3]);
+
+    gates[3].complete();
+    await Future.wait(runs);
+    expect(pool.activeCount, 0);
+    expect(pool.pendingCount, 0);
+  });
 }

@@ -480,8 +480,8 @@ ClassifiedCarrierNode? _pickFirstUntested(
   Map<String, int?> delaysByProxyName,
 ) {
   for (final node in list) {
-    if (!delaysByProxyName.containsKey(node.proxyName) ||
-        delaysByProxyName[node.proxyName] == null) {
+    final ms = delaysByProxyName[node.proxyName];
+    if (ms == null || ms == 0) {
       return node;
     }
   }
@@ -495,6 +495,7 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   Map<String, int?> delaysByProxyName = const {},
   String activeCarrier = '',
   bool http80Open = false,
+  bool allowTimedOutFallback = true,
 }) {
   final candidates = listCandidateCarrierNodes(
     summary: summary,
@@ -505,11 +506,13 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   );
   if (candidates.primary.isEmpty && candidates.fallback.isEmpty) return null;
 
-  return _pickFastestAlive(candidates.primary, delaysByProxyName) ??
+  final best =
+      _pickFastestAlive(candidates.primary, delaysByProxyName) ??
       _pickFirstUntested(candidates.primary, delaysByProxyName) ??
       _pickFastestAlive(candidates.fallback, delaysByProxyName) ??
-      _pickFirstUntested(candidates.fallback, delaysByProxyName) ??
-      (candidates.primary.isNotEmpty
-          ? candidates.primary.first
-          : candidates.fallback.first);
+      _pickFirstUntested(candidates.fallback, delaysByProxyName);
+  if (best != null || !allowTimedOutFallback) return best;
+  return candidates.primary.isNotEmpty
+      ? candidates.primary.first
+      : candidates.fallback.first;
 }

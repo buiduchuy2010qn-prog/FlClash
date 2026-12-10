@@ -62,27 +62,24 @@ class _TetherHubAndroidSectionState
         .isRootHotspotActive();
     if (!mounted) return;
     setState(() => _liveRootActive = active);
-    if (active != ref.read(rootHotspotShareProvider)) {
-      ref.read(rootHotspotShareProvider.notifier).value = active;
-    }
   }
 
   Future<void> _toggleRootHotspot(bool enable) async {
     if (_busyRoot) return;
     final l = context.appLocalizations;
     final actions = ref.read(systemActionProvider.notifier);
+    final rootNotifier = ref.read(rootHotspotShareProvider.notifier);
     setState(() => _busyRoot = true);
     try {
       if (!enable) {
         await actions.setRootHotspotShare(false);
-        if (!mounted) return;
-        ref.read(rootHotspotShareProvider.notifier).value = false;
-        setState(() => _liveRootActive = false);
+        rootNotifier.value = false;
+        if (mounted) setState(() => _liveRootActive = false);
         return;
       }
       final ok = await actions.setRootHotspotShare(true);
+      rootNotifier.value = ok;
       if (!mounted) return;
-      ref.read(rootHotspotShareProvider.notifier).value = ok;
       setState(() => _liveRootActive = ok);
       dialogs.showBanner(
         ok ? l.hotspotRootEnabledTip : l.hotspotRootFailed,
@@ -151,6 +148,7 @@ class _TetherHubWindowsSectionState
   WindowsHotspotStatus _status = const WindowsHotspotStatus.unsupported();
   var _loading = false;
   var _toggling = false;
+  var _seq = 0;
 
   bool get _enabled =>
       widget.backend != null ||
@@ -168,32 +166,42 @@ class _TetherHubWindowsSectionState
   }
 
   Future<void> _refresh() async {
-    if (_loading) return;
+    if (_loading || _toggling) return;
+    final seq = ++_seq;
     setState(() => _loading = true);
     try {
       final next = await _backend.getStatus();
-      if (mounted) setState(() => _status = next);
+      if (mounted && seq == _seq) setState(() => _status = next);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _seq) setState(() => _loading = false);
     }
   }
 
   Future<void> _toggle(bool enable) async {
     if (_toggling) return;
     final l = context.appLocalizations;
-    setState(() => _toggling = true);
+    final seq = ++_seq;
+    setState(() {
+      _toggling = true;
+      _loading = false;
+    });
     try {
       if (!enable) {
         final stopped = await _backend.stopHotspot();
-        if (!mounted) return;
+        if (!mounted || seq != _seq) return;
         setState(() => _status = stopped);
         if (stopped.error.isNotEmpty) {
           dialogs.showBanner(stopped.error, level: BannerLevel.warning);
         }
         return;
       }
+      if (!ref.read(patchClashConfigProvider).tun.enable) {
+        ref
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith.tun(enable: true));
+      }
       final started = await _backend.startHotspot();
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       setState(() => _status = started);
       if (started.active) {
         dialogs.showBanner(
@@ -209,7 +217,7 @@ class _TetherHubWindowsSectionState
         );
       }
     } finally {
-      if (mounted) setState(() => _toggling = false);
+      if (mounted && seq == _seq) setState(() => _toggling = false);
     }
   }
 

@@ -84,11 +84,13 @@ object VpnWidgetController {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = AppWidgetManager.getInstance(context) ?: return false
         if (!manager.isRequestPinAppWidgetSupported) return false
-        return manager.requestPinAppWidget(
-            VpnWidgetProvider.componentName(context),
-            null,
-            null,
-        )
+        return runCatching {
+            manager.requestPinAppWidget(
+                VpnWidgetProvider.componentName(context),
+                null,
+                null,
+            )
+        }.getOrDefault(false)
     }
 
     private fun maybeDispatchExpiryAlert(context: Context) {

@@ -155,6 +155,16 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
     _saveTimer = null;
   }
 
+  Future<void> flush() async {
+    await ensureHydrated();
+    if (_disposed || _suppressWrites) return;
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    if (!_dirty) return;
+    _dirty = false;
+    await preferences.setDailyTrafficHistory(state.encode());
+  }
+
   void recordTotalSample({required int up, required int down, DateTime? now}) {
     if (_suppressWrites) return;
     if (!ref.read(dailyTrafficEnabledProvider)) return;

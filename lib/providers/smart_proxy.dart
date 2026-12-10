@@ -115,7 +115,21 @@ class SmartProxyController extends Notifier<SmartProxyState> {
   SmartProxyState build() {
     _savedWifiSelectionByGroup.clear();
     _transitionSeq = 0;
+    ref.listen(currentProfileIdProvider, (prev, next) {
+      if (prev != next) {
+        _savedWifiSelectionByGroup.clear();
+      }
+    });
     return const SmartProxyState();
+  }
+
+  bool _isTransitionValid(int seq, int profileId) {
+    return ref.mounted &&
+        seq == _transitionSeq &&
+        ref.read(isStartProvider) &&
+        ref.read(coreStatusProvider) == CoreStatus.connected &&
+        ref.read(autoSwitchNodeByNetworkProvider) &&
+        ref.read(currentProfileProvider)?.id == profileId;
   }
 
   Future<String?> handleNetworkTransition({required bool isWifi}) async {
@@ -138,15 +152,17 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     }
 
     final seq = ++_transitionSeq;
+    final profileId = profile.id;
     state = state.copyWith(isSwitching: true, lastNetworkWifi: isWifi);
     try {
       final rawYaml = await _loadProfileYaml(profile);
-      if (seq != _transitionSeq || !ref.mounted) return null;
-      final summary = classifyProfileCarrierNodes(rawYaml);
+      if (!_isTransitionValid(seq, profileId)) return null;
+      final summary = await compute(classifyProfileCarrierNodesTask, rawYaml);
+      if (!_isTransitionValid(seq, profileId)) return null;
       if (summary.carrierPlanCount == 0) return null;
       return isWifi
-          ? await _switchForWifi(seq, primary, summary)
-          : await _switchForCellular(seq, primary, summary);
+          ? await _switchForWifi(seq, profileId, primary, summary)
+          : await _switchForCellular(seq, profileId, primary, summary);
     } finally {
       if (ref.mounted && seq == _transitionSeq && state.isSwitching) {
         state = state.copyWith(isSwitching: false);
@@ -156,6 +172,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
 
   Future<String?> _switchForCellular(
     int seq,
+    int profileId,
     Group primary,
     ProfileCarrierPlanSummary summary,
   ) async {
@@ -165,7 +182,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       _savedWifiSelectionByGroup[primary.name] = currentName;
     }
     final probe = await _probeCarrierPlans();
-    if (seq != _transitionSeq || !ref.mounted) return null;
+    if (!_isTransitionValid(seq, profileId)) return null;
 
     final available = primary.all.map((p) => p.name).toSet();
     final activeIds = probe.reachablePlans.map((p) => p.id).toList();
@@ -182,7 +199,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     ];
     if (probeBatch.isNotEmpty) {
       await _delayTest(probeBatch, primary.testUrl);
-      if (seq != _transitionSeq || !ref.mounted) return null;
+      if (!_isTransitionValid(seq, profileId)) return null;
     }
     final best = pickBestMatchingCarrierNode(
       summary: summary,
@@ -191,15 +208,23 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       delaysByProxyName: _delaysForGroup(primary),
       activeCarrier: probe.effectiveCarrierFamily,
       http80Open: probe.http80Open,
+      allowTimedOutFallback: false,
     );
     if (best == null || best.proxyName == currentName) {
       return null;
     }
-    return _commitSwitch(primary.name, best.proxyName, isWifi: false);
+    return _commitSwitch(
+      seq,
+      profileId,
+      primary.name,
+      best.proxyName,
+      isWifi: false,
+    );
   }
 
   Future<String?> _switchForWifi(
     int seq,
+    int profileId,
     Group primary,
     ProfileCarrierPlanSummary summary,
   ) async {
@@ -218,17 +243,25 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     if (target == null || target == currentName) {
       return null;
     }
-    if (seq != _transitionSeq || !ref.mounted) return null;
-    return _commitSwitch(primary.name, target, isWifi: true);
+    if (!_isTransitionValid(seq, profileId)) return null;
+    return _commitSwitch(seq, profileId, primary.name, target, isWifi: true);
   }
 
   Future<String?> _commitSwitch(
+    int seq,
+    int profileId,
     String groupName,
     String proxyName, {
     required bool isWifi,
   }) async {
+    if (!_isTransitionValid(seq, profileId)) return null;
     await _switchProxy(groupName, proxyName);
-    if (!ref.mounted) return null;
+    if (!ref.mounted || seq != _transitionSeq) return null;
+    final updatedGroup = ref.read(groupsProvider).getGroup(groupName);
+    if (updatedGroup == null ||
+        _currentSelectedName(updatedGroup) != proxyName) {
+      return null;
+    }
     state = state.copyWith(
       isSwitching: false,
       lastNetworkWifi: isWifi,
@@ -278,16 +311,20 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     final selectedMap = ref.read(selectedMapProvider);
     final delayMap = ref.read(delayDataSourceProvider);
     final testUrl = ref.read(realTestUrlProvider(group.testUrl));
-    return {
-      for (final proxy in group.all)
-        proxy.name: computeProxyDelayState(
-          proxyName: proxy.name,
-          testUrl: testUrl,
-          groups: groups,
-          selectedMap: selectedMap,
-          delayMap: delayMap,
-        ).delay,
-    };
+    final result = <String, int?>{};
+    for (final proxy in group.all) {
+      final delay = computeProxyDelayState(
+        proxyName: proxy.name,
+        testUrl: testUrl,
+        groups: groups,
+        selectedMap: selectedMap,
+        delayMap: delayMap,
+      ).delay;
+      if (delay != null && delay != 0) {
+        result[proxy.name] = delay;
+      }
+    }
+    return result;
   }
 
   Future<String> _loadProfileYaml(Profile profile) async {
@@ -334,9 +371,8 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     if (_delayTester case final custom?) {
       return custom(proxies, testUrl);
     }
-    return ref
-        .read(proxiesActionProvider.notifier)
-        .delayTest(proxies, testUrl);
+    final actions = ref.read(proxiesActionProvider.notifier);
+    return actions.probeDelayOnly(proxies, testUrl);
   }
 
   Future<void> _switchProxy(String groupName, String proxyName) {

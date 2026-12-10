@@ -292,9 +292,14 @@ class ProxiesAction extends _$ProxiesAction {
     ], queued: false);
   }
 
+  Future<void> probeDelayOnly(List<Proxy> proxies, [String? testUrl]) {
+    return _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
+  }
+
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
     await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
     await _applyAutoDelaySortIfEnabled();
+    if (!ref.mounted) return;
     ref.read(sortNumProvider.notifier).add();
   }
 
@@ -303,6 +308,7 @@ class ProxiesAction extends _$ProxiesAction {
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
     ]);
     await _applyAutoDelaySortIfEnabled();
+    if (!ref.mounted) return;
     ref.read(sortNumProvider.notifier).add();
   }
 

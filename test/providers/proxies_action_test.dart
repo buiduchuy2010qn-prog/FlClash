@@ -576,7 +576,7 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
-    test('keeps the last measurement when the Core does not answer', () async {
+    test('marks timed out when the Core does not answer', () async {
       when(
         () => _delayCall(mocks.api, 'HK-01', _testUrl),
       ).thenThrow(TimeoutException('no answer'));
@@ -587,11 +587,14 @@ void main() {
 
       await actionOf(container).proxyDelayTest(_proxy);
 
-      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], 42);
+      expect(
+        container.read(delayDataSourceProvider)[_testUrl]?['HK-01'],
+        delayTimedOutValue,
+      );
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
-    test('falls back to untested when a throwing call had no value', () async {
+    test('marks timed out when a throwing call had no value', () async {
       when(
         () => _delayCall(mocks.api, 'HK-01', _testUrl),
       ).thenThrow(StateError('channel is gone'));
@@ -599,7 +602,10 @@ void main() {
 
       await actionOf(container).proxyDelayTest(_proxy);
 
-      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], null);
+      expect(
+        container.read(delayDataSourceProvider)[_testUrl]?['HK-01'],
+        delayTimedOutValue,
+      );
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 

@@ -82,6 +82,7 @@ class BackupAction extends _$BackupAction {
     final config = ref.read(configProvider);
     final configMap = config.copyWith.tailscale(authKey: '').toJson();
     configMap['version'] = await preferences.getVersion();
+    await ref.read(dailyTrafficProvider.notifier).flush();
     final plugin = ref.read(mobileAppPluginProvider);
     configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
       exportBankPrivacyState: plugin?.exportBankPrivacyState,
@@ -196,13 +197,19 @@ class BackupAction extends _$BackupAction {
     final plugin = ref.read(mobileAppPluginProvider);
     ref.read(dailyTrafficProvider.notifier).discardPendingSave();
     bool? restoredHideTimeout;
-    await SmartHubBackupCodec.restoreExtras(
-      rawExtras,
-      importBankPrivacyState: plugin == null
-          ? null
-          : (rawJson) => plugin.importBankPrivacyState(rawJson),
-      setHideTimeoutProxies: (value) => restoredHideTimeout = value,
-    );
+    try {
+      await SmartHubBackupCodec.restoreExtras(
+        rawExtras,
+        importBankPrivacyState: plugin == null
+            ? null
+            : (rawJson) => plugin.importBankPrivacyState(rawJson),
+        setHideTimeoutProxies: (value) => restoredHideTimeout = value,
+      );
+    } finally {
+      if (ref.mounted) {
+        ref.invalidate(dailyTrafficProvider);
+      }
+    }
     if (!ref.mounted) {
       return restoredHideTimeout;
     }
@@ -220,7 +227,6 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(autoVpnTrustedWifiOnlyProvider);
     ref.invalidate(autoVpnOnUntrustedWifiProvider);
     ref.invalidate(dailyTrafficEnabledProvider);
-    ref.invalidate(dailyTrafficProvider);
     ref.invalidate(autoTestAfterSubUpdateProvider);
     ref.invalidate(autoSortAfterDelayTestProvider);
     ref.invalidate(mobileDelayTestConcurrencyProvider);

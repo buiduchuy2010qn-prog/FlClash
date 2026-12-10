@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/manager/vpn_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -26,6 +27,7 @@ Future<ProviderContainer> _pumpWidget(
   required Widget child,
   bool wrapInSheet = true,
   bool withAndroidPlugin = false,
+  bool disablePrivateRouteBypass = false,
   Profile? profile,
 }) async {
   tester.view
@@ -41,6 +43,10 @@ Future<ProviderContainer> _pumpWidget(
       if (profile != null)
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
       if (withAndroidPlugin) mobileAppPluginProvider.overrideWithValue(App()),
+      if (disablePrivateRouteBypass)
+        networkSettingProvider.overrideWithBuild(
+          (_, _) => const NetworkProps(bypassPrivateRoute: false),
+        ),
     ],
   );
   container.listen(configProvider, (_, _) {});
@@ -409,7 +415,7 @@ void main() {
       openSettings: () async => true,
     );
 
-    await _pumpWidget(
+    final tetherContainer = await _pumpWidget(
       tester,
       child: TetherHubSheet(
         loadLanAddresses: () async => const ['192.168.137.1'],
@@ -427,6 +433,7 @@ void main() {
     await tester.tap(find.text(l.winHotspotToggleTitle));
     await tester.pumpAndSettle();
     expect(startCalls, 1);
+    expect(tetherContainer.read(patchClashConfigProvider).tun.enable, isTrue);
     expect(find.text('Pixel-9'), findsOneWidget);
 
     await _drainAndUnmount(tester);
@@ -442,5 +449,36 @@ void main() {
 
     expect(find.text('http://${IpQualityText.mask}:7890'), findsOneWidget);
     expect(find.text('http://192.168.43.1:7890'), findsNothing);
+  });
+
+  testWidgets('VpnManager autoShareOnVpn enables allowLan and root hotspot', (
+    tester,
+  ) async {
+    var rootShareCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_appChannel, (call) async {
+          if (call.method == 'setRootHotspotShare') {
+            rootShareCalls++;
+            return true;
+          }
+          return null;
+        });
+
+    await preferences.setAutoShareOnVpn(true);
+    await preferences.setRootHotspotShare(true);
+    final container = await _pumpWidget(
+      tester,
+      wrapInSheet: false,
+      withAndroidPlugin: true,
+      disablePrivateRouteBypass: true,
+      child: const VpnManager(child: SizedBox.shrink()),
+    );
+
+    expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+    container.read(runTimeProvider.notifier).value = 1;
+    await tester.pumpAndSettle();
+
+    expect(container.read(patchClashConfigProvider).allowLan, isTrue);
+    expect(rootShareCalls, 1);
   });
 }

@@ -297,6 +297,7 @@ class _SetupConfigApplier {
       await preferences.saveAppliedConfigMark(AppliedConfigMark.valid(md5));
     }
     await onUpdated?.call();
+    _consumePendingSubUpdateAutoTest(_ref);
   }
 
   Future<SetupResult> apply({
@@ -401,6 +402,7 @@ class _SetupConfigApplier {
       await preloadInvoke?.call();
       await _loadConfigWarnings();
       await _patchHostSettings(realPatchConfig, session);
+      _consumePendingSubUpdateAutoTest(_ref);
       return SetupResult.applied;
     }
     lastPushDuration = pushWatch.elapsed;
@@ -427,4 +429,20 @@ Future<void> _applyPresetAndSyncTunnel(SetupAction action, Ref ref) async {
   if (running != null && running != next) {
     await action.restartVpn();
   }
+}
+
+void _consumePendingSubUpdateAutoTest(Ref ref) {
+  if (!ref.mounted) return;
+  final currentId = ref.read(currentProfileIdProvider);
+  final matched = ref
+      .read(pendingSubUpdateAutoTestProvider.notifier)
+      .takeIfMatches(currentId);
+  if (matched == null) return;
+  if (!ref.read(isStartProvider) ||
+      ref.read(coreStatusProvider) != CoreStatus.connected) {
+    return;
+  }
+  final groups = ref.read(groupsProvider);
+  if (groups.isEmpty) return;
+  unawaited(ref.read(proxiesActionProvider.notifier).delayTestGroups(groups));
 }

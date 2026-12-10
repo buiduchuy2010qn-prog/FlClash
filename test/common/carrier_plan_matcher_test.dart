@@ -107,10 +107,9 @@ void main() {
         availableGroupProxyNames: available,
         activeCarrier: 'Viettel',
       );
-      expect(
-        candidates.primary.map((n) => n.proxyName),
-        ['VN Viettel TikTok Fast'],
-      );
+      expect(candidates.primary.map((n) => n.proxyName), [
+        'VN Viettel TikTok Fast',
+      ]);
       expect(
         candidates.fallback.map((n) => n.proxyName),
         contains('VN Vina TikTok Backup'),
@@ -244,6 +243,90 @@ WARNING: harmless banner
       expect(wifiPick, 'SG Standard');
       expect(switches.last, ('Proxy', 'SG Standard'));
       expect(container.read(smartProxyControllerProvider).switchCount, 2);
+    });
+
+    test('aborts switch when all carrier candidates are dead', () async {
+      final switches = <(String, String)>[];
+      final profile = Profile(
+        id: 8,
+        label: 'Dead Nodes',
+        autoUpdateDuration: Duration.zero,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          smartProxyControllerProvider.overrideWith(
+            () => SmartProxyController(
+              isAndroidOverride: true,
+              yamlLoader: (_) async => _sampleYaml,
+              carrierProber: () async => const CarrierPlanProbeResult(
+                ok: true,
+                state: 'plan_hosts_reachable',
+                carrier: 'Viettel',
+                hasGeneralData: false,
+                cellularValidated: false,
+                detectedPlans: [
+                  DetectedCarrierPlan(
+                    id: 'tiktok',
+                    host: 'm.tiktok.com',
+                    reachable: true,
+                    latencyMs: 30,
+                    protocol: 'TLS',
+                  ),
+                ],
+              ),
+              delayTester: (_, _) async {},
+              proxySwitcher: (g, p) async => switches.add((g, p)),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const testUrl = 'https://www.gstatic.com/generate_204';
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(testUrl: testUrl);
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+      container.read(groupsProvider.notifier).value = [
+        Group(
+          type: GroupType.Selector,
+          name: 'Proxy',
+          now: 'SG Standard',
+          all: const [
+            Proxy(name: 'SG Standard', type: 'vless'),
+            Proxy(name: 'VN Viettel TikTok Fast', type: 'vmess'),
+            Proxy(name: 'VN Vina TikTok Backup', type: 'vmess'),
+          ],
+        ),
+      ];
+      container
+          .read(delayDataSourceProvider.notifier)
+          .setDelay(
+            const Delay(
+              name: 'VN Viettel TikTok Fast',
+              url: testUrl,
+              value: delayTimedOutValue,
+            ),
+          );
+      container
+          .read(delayDataSourceProvider.notifier)
+          .setDelay(
+            const Delay(
+              name: 'VN Vina TikTok Backup',
+              url: testUrl,
+              value: delayTimedOutValue,
+            ),
+          );
+
+      final pick = await container
+          .read(smartProxyControllerProvider.notifier)
+          .handleNetworkTransition(isWifi: false);
+      expect(pick, isNull);
+      expect(switches, isEmpty);
+      expect(container.read(smartProxyControllerProvider).switchCount, 0);
     });
   });
 }

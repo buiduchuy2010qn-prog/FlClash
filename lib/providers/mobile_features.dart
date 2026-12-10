@@ -533,3 +533,24 @@ final rootHotspotShareProvider =
     NotifierProvider<RootHotspotShareNotifier, bool>(
       RootHotspotShareNotifier.new,
     );
+
+class PendingSubUpdateAutoTestNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void schedule(int profileId) => state = profileId;
+
+  int? takeIfMatches(int? profileId) {
+    if (profileId == null || state != profileId) return null;
+    final matched = state;
+    state = null;
+    return matched;
+  }
+
+  void clear() => state = null;
+}
+
+final pendingSubUpdateAutoTestProvider =
+    NotifierProvider<PendingSubUpdateAutoTestNotifier, int?>(
+      PendingSubUpdateAutoTestNotifier.new,
+    );

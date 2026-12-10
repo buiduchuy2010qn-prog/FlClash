@@ -276,6 +276,7 @@ void main() {
 
         await SmartHubBackupCodec.restoreExtras({
           'v': 2,
+          'mobileDelayTestConcurrency': double.nan,
           'trustedSecurityProfiles': '{not-json',
           'optimize4gSnapshot': '[1, 2]',
           'speedBoostSnapshot': '   ',
@@ -443,6 +444,16 @@ void main() {
         await preferences.setAdBlockShield(true);
         await preferences.setCustomSniOverride('sni.example.net');
         final source = buildContainer();
+        await source
+            .read(dailyTrafficEnabledProvider.notifier)
+            .ensureHydrated();
+        await source.read(dailyTrafficProvider.notifier).ensureHydrated();
+        source
+            .read(dailyTrafficProvider.notifier)
+            .recordTotalSample(up: 0, down: 0);
+        source
+            .read(dailyTrafficProvider.notifier)
+            .recordTotalSample(up: 400, down: 600);
         final kept = Directory.systemTemp.createTempSync('flclash-backup-v2-');
         addTearDown(() => kept.deleteSync(recursive: true));
         final archivePath = join(kept.path, 'v2.zip');
@@ -470,6 +481,12 @@ void main() {
         expect(extras!['v'], 2);
         expect(extras['adBlockShield'], isTrue);
         expect(extras['customSniOverride'], 'sni.example.net');
+        expect(
+          DailyTrafficLedger.decode(
+            extras['dailyTrafficHistory'] as String?,
+          ).today().total,
+          1000,
+        );
 
         await preferences.setAdBlockShield(false);
         final target = buildContainer();

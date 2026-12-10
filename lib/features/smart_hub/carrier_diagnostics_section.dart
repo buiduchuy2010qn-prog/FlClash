@@ -42,6 +42,7 @@ class _CarrierDiagnosticsSectionState
   var _probingCustomHost = false;
   var _applyingSni = false;
   var _matching = false;
+  var _loadSeq = 0;
 
   bool get _supportsProbe =>
       widget.showDiagnostics ??
@@ -104,17 +105,19 @@ class _CarrierDiagnosticsSectionState
   }
 
   Future<void> _loadProfileNodes() async {
+    final seq = ++_loadSeq;
     final profile = widget.profile;
     if (profile == null) {
-      if (mounted) {
+      if (mounted && seq == _loadSeq) {
         setState(() => _summary = const ProfileCarrierPlanSummary.empty());
       }
       return;
     }
     try {
       final rawYaml = await _readProfileYaml(profile);
+      if (!mounted || seq != _loadSeq) return;
       final parsed = await compute(classifyProfileCarrierNodesTask, rawYaml);
-      if (mounted) {
+      if (mounted && seq == _loadSeq) {
         setState(() => _summary = parsed);
       }
     } catch (_) {}
@@ -207,6 +210,27 @@ class _CarrierDiagnosticsSectionState
     return current;
   }
 
+  Map<String, int?> _delaysForGroup(Group group) {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(selectedMapProvider);
+    final delayMap = ref.read(delayDataSourceProvider);
+    final testUrl = ref.read(realTestUrlProvider(group.testUrl));
+    final result = <String, int?>{};
+    for (final proxy in group.all) {
+      final delay = computeProxyDelayState(
+        proxyName: proxy.name,
+        testUrl: testUrl,
+        groups: groups,
+        selectedMap: selectedMap,
+        delayMap: delayMap,
+      ).delay;
+      if (delay != null && delay != 0) {
+        result[proxy.name] = delay;
+      }
+    }
+    return result;
+  }
+
   Future<void> _autoSelectBestNode() async {
     if (_matching) return;
     final l = context.appLocalizations;
@@ -225,8 +249,10 @@ class _CarrierDiagnosticsSectionState
       summary: _summary,
       activePlanIds: activeIds,
       availableGroupProxyNames: available,
+      delaysByProxyName: _delaysForGroup(group),
       activeCarrier: _probe?.effectiveCarrierFamily ?? '',
       http80Open: _probe?.http80Open == true,
+      allowTimedOutFallback: false,
     );
     if (best == null) {
       dialogs.showBanner(
@@ -241,10 +267,17 @@ class _CarrierDiagnosticsSectionState
           .read(proxiesActionProvider.notifier)
           .changeProxy(groupName: group.name, proxyName: best.proxyName);
       if (!mounted) return;
-      dialogs.showBanner(
-        l.carrierProbeAutoMatchDone(best.proxyName),
-        level: BannerLevel.success,
+      final updated = ref.read(groupsProvider).getGroup(group.name);
+      final selectedMap = ref.read(selectedMapProvider);
+      final current = updated?.getCurrentSelectedName(
+        selectedMap[group.name] ?? '',
       );
+      if (current == best.proxyName) {
+        dialogs.showBanner(
+          l.carrierProbeAutoMatchDone(best.proxyName),
+          level: BannerLevel.success,
+        );
+      }
     } finally {
       if (mounted) setState(() => _matching = false);
     }
@@ -291,10 +324,8 @@ class _CarrierDiagnosticsSectionState
     final colors = context.colorScheme;
     final probe = _probe;
     final (stateText, stateColor) = switch (probe?.state) {
-      'plan_hosts_reachable' || 'zero_rated_detected' => (
-        l.carrierProbeStatusPlanHosts,
-        colors.success,
-      ),
+      'plan_hosts_reachable' ||
+      'zero_rated_detected' => (l.carrierProbeStatusPlanHosts, colors.success),
       'general_data_active' => (
         l.carrierProbeStatusGeneralData,
         colors.primary,

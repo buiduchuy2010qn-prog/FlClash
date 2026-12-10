@@ -120,7 +120,8 @@ abstract final class SmartHubBackupCodec {
     Map<String, dynamic> raw, {
     required int schemaV,
   }) async {
-    if (raw['mobileDelayTestConcurrency'] case final num value) {
+    if (raw['mobileDelayTestConcurrency'] case final num value
+        when value.isFinite) {
       await preferences.setMobileDelayTestConcurrency(value.toInt());
     }
     if (raw['wallpaperQuality'] case final String quality

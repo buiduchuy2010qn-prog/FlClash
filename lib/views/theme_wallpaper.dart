@@ -16,11 +16,12 @@ class ThemeWallpaperSection extends ConsumerWidget {
   final Future<Uint8List?> Function()? onPickImage;
 
   Future<void> _pickWallpaper(WidgetRef ref) async {
+    final notifier = ref.read(wallpaperProvider.notifier);
     final pick =
         onPickImage ?? () => globalState.safeRun(picker.pickWallpaperImage);
     final bytes = await pick();
     if (bytes == null) return;
-    await ref.read(wallpaperProvider.notifier).setWallpaperBytes(bytes);
+    await notifier.setWallpaperBytes(bytes);
   }
 
   Widget _buildQualitySelector(
