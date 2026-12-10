@@ -488,10 +488,7 @@ PortalSubscribeSnapshot? parsePortalSubscribeResponse(
           expire: expire,
         )
       : null;
-  final rawSubscribeUrl = data['subscribe_url']?.toString().trim();
-  final subscribeUrl = (rawSubscribeUrl != null && rawSubscribeUrl.isNotEmpty)
-      ? rawSubscribeUrl
-      : null;
+  final subscribeUrl = _normalizePortalUrl(data['subscribe_url']?.toString());
   final rawEmail = data['email']?.toString().trim();
   final email = (rawEmail != null && rawEmail.isNotEmpty) ? rawEmail : null;
   if (onlineDevices == null &&

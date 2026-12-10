@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,7 +23,7 @@ Future<HttpServer> _startLoopbackProxy(
 }
 
 void main() {
-  test('rejects invalid mixed ports before opening sockets', () async {
+  test('rejects invalid mixed ports and formats proxy credentials', () async {
     final zeroPort = await runActiveProxySpeedtest(mixedPort: 0);
     expect(zeroPort.ok, isFalse);
     expect(zeroPort.error, contains('VPN proxy port is unavailable'));
@@ -30,6 +31,12 @@ void main() {
     final highPort = await runActiveProxySpeedtest(mixedPort: 70000);
     expect(highPort.ok, isFalse);
     expect(highPort.error, contains('VPN proxy port is unavailable'));
+
+    expect(formatSpeedtestProxy(7890), 'PROXY 127.0.0.1:7890');
+    expect(
+      formatSpeedtestProxy(7890, proxyCredential: 'host:secret'),
+      'PROXY host:secret@127.0.0.1:7890',
+    );
   });
 
   test('measures real throughput and TTFB over local loopback proxy', () async {
@@ -46,6 +53,7 @@ void main() {
 
     final result = await runActiveProxySpeedtest(
       mixedPort: server.port,
+      proxyCredential: 'host:secret',
       endpoints: [Uri.parse('http://primary.speed.test/blob')],
       timeout: const Duration(seconds: 5),
     );
@@ -59,9 +67,7 @@ void main() {
     expect(Uri.parse(result.endpoint).host, 'primary.speed.test');
   });
 
-  test(
-    'falls back to secondary endpoint on HTTP error or short body',
-    () async {
+  test('falls back to secondary endpoint on error or short body', () async {
     final fallbackPayload = Uint8List.fromList(List<int>.filled(32 * 1024, 66));
     final visited = <String>[];
     final server = await _startLoopbackProxy((request) async {
@@ -119,6 +125,30 @@ void main() {
     expect(result.ok, isTrue);
     expect(result.bytesDownloaded, greaterThanOrEqualTo(32 * 1024));
     expect(result.bytesDownloaded, lessThan(256 * 1024));
+  });
+
+  test('reports Timeout on stalled zero-byte response stream', () async {
+    final hold = Completer<void>();
+    final server = await _startLoopbackProxy((request) async {
+      request.response.statusCode = HttpStatus.ok;
+      await request.response.flush();
+      await hold.future;
+      await request.response.close();
+    });
+    addTearDown(() async {
+      if (!hold.isCompleted) hold.complete();
+      await server.close(force: true);
+    });
+
+    final result = await runActiveProxySpeedtest(
+      mixedPort: server.port,
+      endpoints: [Uri.parse('http://stalled.test/hang')],
+      timeout: const Duration(milliseconds: 120),
+    );
+
+    expect(result.ok, isFalse);
+    expect(result.bytesDownloaded, 0);
+    expect(result.error, 'Timeout');
   });
 
   test('returns error when proxy port refuses connections', () async {

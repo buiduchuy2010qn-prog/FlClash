@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -8,7 +9,6 @@ import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
@@ -229,6 +229,11 @@ void main() {
     expect(snap.deviceMeta.planName, 'Pro Plan');
     expect(snap.deviceMeta.resetDay, 10);
 
+    final rejectedScheme = parsePortalSubscribeResponse({
+      'data': {'subscribe_url': 'file:///etc/passwd', 'email': 'a@b.com'},
+    }, origin: 'https://panel.example.com');
+    expect(rejectedScheme?.subscribeUrl, isNull);
+
     final sessions = parsePortalActiveSessionsResponse({
       'data': [
         {'id': '1', 'ua': 'Laptop', 'ip': '198.51.100.7'},
@@ -258,7 +263,13 @@ void main() {
 
   testWidgets('SmartHubSheet toggles presets, applies SNI, shows oversized '
       'warning, and opens native UsageView', (tester) async {
-    usageDatabase = UsageDatabase(NativeDatabase.memory());
+    final previousDb = usageDatabase;
+    final tempDb = UsageDatabase(NativeDatabase.memory());
+    usageDatabase = tempDb;
+    addTearDown(() async {
+      usageDatabase = previousDb;
+      await tempDb.close();
+    });
     final setupAction = _RecordingSetupAction();
     final container = await _pumpSheet(
       tester,
@@ -333,7 +344,6 @@ void main() {
     expect(find.byType(UsageView), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });
@@ -528,9 +538,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'PortalConnectSheet connects a profile without storing passwords',
-    (tester) async {
+  testWidgets('PortalConnectSheet connects without storing passwords', (
+    tester,
+  ) async {
     final portalClient = _FakePortalApiClient();
     final profile = _sampleProfile();
     final container = await _pumpSheet(

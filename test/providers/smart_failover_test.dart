@@ -63,8 +63,10 @@ class _FailoverHarness {
 
 Future<_FailoverHarness> _createHarness({
   required FailoverDelayProbe delayProbe,
+  FailoverProxySwitcher? customSwitcher,
   bool startVpn = true,
   bool enableFailover = true,
+  bool autoDispose = true,
   Duration cooldown = const Duration(seconds: 45),
   int stallThreshold = 3,
 }) async {
@@ -72,7 +74,8 @@ Future<_FailoverHarness> _createHarness({
   final switched = <(String, String)>[];
   final probed = <String>[];
 
-  final container = ProviderContainer(
+  late final ProviderContainer container;
+  container = ProviderContainer(
     overrides: [
       profilesProvider.overrideWith(TestProfiles.new),
       smartFailoverControllerProvider.overrideWith(
@@ -86,6 +89,10 @@ Future<_FailoverHarness> _createHarness({
           },
           proxySwitcher: (group, proxy) async {
             switched.add((group, proxy));
+            if (customSwitcher != null) {
+              await customSwitcher(group, proxy);
+              return;
+            }
             final current = container.read(currentProfileProvider);
             if (current != null) {
               final nextMap = Map<String, String>.from(current.selectedMap)
@@ -101,7 +108,9 @@ Future<_FailoverHarness> _createHarness({
   );
   container.listen(configProvider, (_, _) {});
   container.listen(smartFailoverControllerProvider, (_, _) {});
-  addTearDown(container.dispose);
+  if (autoDispose) {
+    addTearDown(container.dispose);
+  }
 
   final profile = _profile(1, selectedMap: const {'Proxy': 'Node-A'});
   container.read(profilesProvider.notifier).put(profile);
@@ -127,9 +136,7 @@ void main() {
     await mockPreferences();
   });
 
-  test(
-    'defaults OFF and stays disabled until opted in with VPN running',
-    () async {
+  test('defaults OFF and requires opt-in with VPN running', () async {
     final harness = await _createHarness(
       enableFailover: false,
       delayProbe: (_, _) async => -1,
@@ -256,9 +263,7 @@ void main() {
     expect(harness.switched, isEmpty);
   });
 
-  test(
-    'aborts in-flight probe on VPN stop/restart or failover toggle OFF',
-    () async {
+  test('aborts probe on VPN restart or failover toggle OFF', () async {
     final restartGate = Completer<int>();
     final harness = await _createHarness(
       stallThreshold: 1,
@@ -311,6 +316,79 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     harness.container.read(currentProfileIdProvider.notifier).value =
         profile2.id;
+    gate.complete(-1);
+
+    expect(await pending, SmartFailoverOutcome.aborted);
+    expect(harness.switched, isEmpty);
+  });
+
+  test('aborts without cooldown when switcher rolls back selection', () async {
+    final harness = await _createHarness(
+      stallThreshold: 1,
+      delayProbe: (name, _) async => name == 'Node-A' ? -1 : 45,
+      customSwitcher: (_, _) async {},
+    );
+
+    final outcome = await harness.controller.probeAndFailoverIfStalled();
+    expect(outcome, SmartFailoverOutcome.aborted);
+    expect(harness.state.switchCount, 0);
+    expect(harness.state.lastSwitchAt, isNull);
+
+    final retryOutcome = await harness.controller.probeAndFailoverIfStalled();
+    expect(retryOutcome, SmartFailoverOutcome.aborted);
+    expect(harness.switched.length, 2);
+  });
+
+  test('skips failover in Mode.direct and aborts on mode switch', () async {
+    final harness = await _createHarness(
+      stallThreshold: 1,
+      delayProbe: (name, _) async => name == 'Node-A' ? -1 : 35,
+    );
+    harness.container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.direct));
+    expect(
+      await harness.controller.probeAndFailoverIfStalled(),
+      SmartFailoverOutcome.noCandidates,
+    );
+    expect(harness.probed, isEmpty);
+
+    harness.container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.rule));
+    final gate = Completer<int>();
+    final harness2 = await _createHarness(
+      stallThreshold: 1,
+      delayProbe: (name, _) {
+        if (name == 'Node-A') return gate.future;
+        return Future.value(35);
+      },
+    );
+    final pending = harness2.controller.probeAndFailoverIfStalled();
+    await Future<void>.delayed(Duration.zero);
+    harness2.container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: Mode.direct));
+    gate.complete(-1);
+
+    expect(await pending, SmartFailoverOutcome.aborted);
+    expect(harness2.switched, isEmpty);
+  });
+
+  test('aborts cleanly if container is disposed during probe', () async {
+    final gate = Completer<int>();
+    final harness = await _createHarness(
+      stallThreshold: 1,
+      autoDispose: false,
+      delayProbe: (name, _) {
+        if (name == 'Node-A') return gate.future;
+        return Future.value(35);
+      },
+    );
+
+    final pending = harness.controller.probeAndFailoverIfStalled();
+    await Future<void>.delayed(Duration.zero);
+    harness.container.dispose();
     gate.complete(-1);
 
     expect(await pending, SmartFailoverOutcome.aborted);

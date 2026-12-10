@@ -168,6 +168,15 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
         _resetStallCounter();
       }
     });
+    ref.listen(patchClashConfigProvider.select((state) => state.mode), (
+      prev,
+      next,
+    ) {
+      if (prev != next) {
+        _routeEpoch++;
+        _resetStallCounter();
+      }
+    });
     ref.listen(autoFailoverProvider, (_, next) {
       if (!next) {
         _resetStallCounter();
@@ -326,6 +335,9 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     if (_disposed || !ref.mounted) {
       return SmartFailoverOutcome.aborted;
     }
+    if (_currentPickForGroup(snapshot.groupName) != nextProxy) {
+      return SmartFailoverOutcome.aborted;
+    }
     final switchedAt = _now();
     _lastSwitchAt = switchedAt;
     _consecutiveStallTicks = 0;
@@ -358,6 +370,10 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     if (!ref.read(isStartProvider)) {
       return false;
     }
+    if (ref.read(patchClashConfigProvider.select((s) => s.mode)) ==
+        Mode.direct) {
+      return false;
+    }
     if (_routeEpoch != snapshot.routeEpoch ||
         _manualSelectionSeq != snapshot.manualSelectionSeq) {
       return false;
@@ -379,6 +395,10 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
 
   ({Group group, String currentPick, List<Proxy> candidates, String testUrl})?
   _resolveTargetGroupAndCandidates() {
+    if (ref.read(patchClashConfigProvider.select((s) => s.mode)) ==
+        Mode.direct) {
+      return null;
+    }
     final allGroups = ref.read(groupsProvider);
     if (allGroups.isEmpty) {
       return null;

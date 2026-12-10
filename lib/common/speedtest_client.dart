@@ -55,8 +55,14 @@ class ActiveSpeedtestResult {
   );
 }
 
+String formatSpeedtestProxy(int mixedPort, {String proxyCredential = ''}) {
+  final userInfo = proxyCredential.isNotEmpty ? '$proxyCredential@' : '';
+  return 'PROXY ${userInfo}127.0.0.1:$mixedPort';
+}
+
 Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
   required int mixedPort,
+  String proxyCredential = '',
   int maxBytes = defaultSpeedtestMaxBytes,
   Duration timeout = defaultSpeedtestTimeout,
   List<Uri>? endpoints,
@@ -84,6 +90,7 @@ Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
     final attempt = await _probeSpeedtestEndpoint(
       endpoint: endpoint,
       mixedPort: mixedPort,
+      proxyCredential: proxyCredential,
       maxBytes: maxBytes,
       timeout: timeout,
       createClient: createClient,
@@ -101,6 +108,7 @@ Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
 Future<ActiveSpeedtestResult> _probeSpeedtestEndpoint({
   required Uri endpoint,
   required int mixedPort,
+  required String proxyCredential,
   required int maxBytes,
   required Duration timeout,
   required HttpClient Function() createClient,
@@ -110,7 +118,8 @@ Future<ActiveSpeedtestResult> _probeSpeedtestEndpoint({
   final deadline = DateTime.now().add(timeout);
   try {
     client.connectionTimeout = timeout;
-    client.findProxy = (_) => 'PROXY 127.0.0.1:$mixedPort';
+    client.findProxy = (_) =>
+        formatSpeedtestProxy(mixedPort, proxyCredential: proxyCredential);
     final request = await client
         .getUrl(endpoint)
         .timeout(_remainingUntil(deadline));
@@ -159,11 +168,13 @@ Future<ActiveSpeedtestResult> _measureResponseStream({
   required Stopwatch stopwatch,
 }) async {
   var bytes = 0;
+  var timedOut = false;
   int? ttfbMs;
   final completer = Completer<void>();
   late final StreamSubscription<List<int>> sub;
   final timer = Timer(_remainingUntil(deadline), () {
     if (!completer.isCompleted) {
+      timedOut = true;
       unawaited(sub.cancel());
       completer.complete();
     }
@@ -205,7 +216,7 @@ Future<ActiveSpeedtestResult> _measureResponseStream({
       ttfbMs: ttfbMs ?? 0,
       duration: stopwatch.elapsed,
       endpoint: endpoint.toString(),
-      error: 'Insufficient payload ($bytes bytes)',
+      error: timedOut ? 'Timeout' : 'Insufficient payload ($bytes bytes)',
     );
   }
   final elapsedMicros = math.max(1, stopwatch.elapsedMicroseconds);

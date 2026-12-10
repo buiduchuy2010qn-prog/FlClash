@@ -67,7 +67,7 @@ class _PortalConnectSheetState extends ConsumerState<PortalConnectSheet> {
       return;
     }
     if (password.isEmpty) {
-      setState(() => _error = l.portalPasswordLabel);
+      setState(() => _error = l.emptyTip(l.portalPasswordLabel));
       return;
     }
     setState(() {

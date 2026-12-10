@@ -28,7 +28,10 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   ActiveSpeedtestResult? _result;
 
   Future<ActiveSpeedtestResult> _defaultRunner({required int mixedPort}) {
-    return runActiveProxySpeedtest(mixedPort: mixedPort);
+    return runActiveProxySpeedtest(
+      mixedPort: mixedPort,
+      proxyCredential: ref.read(hostCredentialProvider),
+    );
   }
 
   Future<void> _runTest() async {

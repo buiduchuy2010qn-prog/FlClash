@@ -69,7 +69,12 @@ class ProfilesAction extends _$ProfilesAction {
               existingProfile)
         : null;
     final subUrl = snapshot.subscribeUrl?.trim() ?? '';
-    if (target == null && subUrl.isNotEmpty) {
+    final subUri = Uri.tryParse(subUrl);
+    final hasValidSubUrl =
+        subUri != null &&
+        subUri.host.isNotEmpty &&
+        (subUri.scheme == 'http' || subUri.scheme == 'https');
+    if (target == null && hasValidSubUrl) {
       target = await _findOrDownloadPortalProfile(
         subUrl: subUrl,
         email: email,
@@ -233,10 +238,12 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<void> deleteProfile(int id) async {
     await ref.read(profilesProvider.notifier).del(id);
+    if (!ref.mounted) return;
     ref.read(portalAccountsProvider.notifier).remove(id);
     ref.read(subscriptionInsightsProvider.notifier).remove(id);
     ref.read(profileSecurityProvider.notifier).remove(id);
     await clearEffect(id);
+    if (!ref.mounted) return;
     final currentProfileId = ref.read(currentProfileIdProvider);
     if (currentProfileId == id) {
       ref.read(currentProfileIdProvider.notifier).value = ref

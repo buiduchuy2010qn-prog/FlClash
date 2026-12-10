@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
 import 'package:fl_clash/models/models.dart';
@@ -120,8 +121,8 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       }
       _passwordController.clear();
     });
-    if (binding != null && !binding.authExpired) {
-      unawaited(_loadActiveSessions(binding));
+    if (target != null && binding != null && !binding.authExpired) {
+      unawaited(_loadActiveSessions(target.id, binding));
     }
   }
 
@@ -143,7 +144,10 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
     await preferences.clearLegacyPortalSavedPassword();
   }
 
-  Future<void> _loadActiveSessions(PortalAccountBinding binding) async {
+  Future<void> _loadActiveSessions(
+    int profileId,
+    PortalAccountBinding binding,
+  ) async {
     if (_loadingSessions) return;
     setState(() => _loadingSessions = true);
     try {
@@ -155,7 +159,17 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
           );
       if (!mounted) return;
       setState(() => _sessions = sessions);
-    } catch (_) {
+    } on PortalAuthExpiredException {
+      if (!mounted) return;
+      ref
+          .read(portalAccountsProvider.notifier)
+          .setBinding(profileId, binding.copyWith(authExpired: true));
+      setState(() => _sessions = const []);
+    } catch (error) {
+      commonPrint.log(
+        'loadActiveSessions failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
     } finally {
       if (mounted) {
         setState(() => _loadingSessions = false);
@@ -178,7 +192,7 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       return;
     }
     if (password.isEmpty) {
-      setState(() => _error = l.portalPasswordLabel);
+      setState(() => _error = l.emptyTip(l.portalPasswordLabel));
       return;
     }
     setState(() {
@@ -216,8 +230,8 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       final binding = synced == null
           ? null
           : ref.read(portalAccountsProvider)[synced.id];
-      if (binding != null && !binding.authExpired) {
-        unawaited(_loadActiveSessions(binding));
+      if (synced != null && binding != null && !binding.authExpired) {
+        unawaited(_loadActiveSessions(synced.id, binding));
       }
     } catch (error) {
       if (!mounted) return;
@@ -242,7 +256,7 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       if (!mounted) return;
       final updated = ref.read(portalAccountsProvider)[target.id];
       if (updated != null && !updated.authExpired) {
-        await _loadActiveSessions(updated);
+        await _loadActiveSessions(target.id, updated);
       }
     } finally {
       if (mounted) {

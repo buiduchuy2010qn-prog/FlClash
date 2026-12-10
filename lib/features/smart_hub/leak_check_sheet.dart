@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
@@ -110,7 +111,11 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
   void initState() {
     super.initState();
     if (widget.autoRun) {
-      unawaited(_runCheck());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_runCheck());
+        }
+      });
     }
   }
 
