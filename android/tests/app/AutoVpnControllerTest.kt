@@ -1,0 +1,155 @@
+package com.follow.clash
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AutoVpnControllerTest {
+    @Test
+    fun isUsableValidatedWifiRequiresValidatedNonCaptiveNonSuspended() {
+        assertTrue(isUsableValidatedWifi(validated = true, captivePortal = false, notSuspended = true))
+        assertFalse(isUsableValidatedWifi(validated = false, captivePortal = false, notSuspended = true))
+        assertFalse(isUsableValidatedWifi(validated = true, captivePortal = true, notSuspended = true))
+        assertFalse(isUsableValidatedWifi(validated = true, captivePortal = false, notSuspended = false))
+    }
+
+    @Test
+    fun captiveOrUnvalidatedWifiDoesNotStopVpnAndAllowsCellularStart() {
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = false,
+                hasCellular = true,
+                isRunRequested = false,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = false,
+                hasCellular = true,
+                isRunRequested = true,
+            ),
+        )
+    }
+
+    @Test
+    fun validatedCleanWifiStopsRunningVpn() {
+        assertEquals(
+            AutoVpnAction.STOP,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = false,
+            ),
+        )
+    }
+
+    @Test
+    fun normalizeSsidNameAndTrustedWifiControlDecisions() {
+        assertEquals("Home_5G", normalizeSsidName("  \"Home_5G\"  "))
+        assertNull(normalizeSsidName(""))
+        assertNull(normalizeSsidName("<unknown ssid>"))
+        assertNull(normalizeSsidName("0x"))
+
+        assertTrue(isSsidTrusted("\"Home_5G\"", setOf("home_5g", "Office")))
+        assertFalse(isSsidTrusted("<unknown ssid>", setOf("home_5g")))
+
+        assertEquals(
+            AutoVpnAction.STOP,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "home_5g",
+                onUntrustedWifi = true,
+            ),
+        )
+
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = false,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "Cafe_Public",
+                onUntrustedWifi = true,
+            ),
+        )
+
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "<unknown ssid>",
+                onUntrustedWifi = true,
+            ),
+        )
+    }
+
+    @Test
+    fun resolveAutoVpnBoolSupportsNativeVersionedV1AndLegacyFlutterKeys() {
+        val native = mutableMapOf<String, Boolean>()
+        val flutter = mutableMapOf<String, Boolean>()
+
+        // Empty falls back to false.
+        assertFalse(resolveAutoVpnBool(native::get, flutter::get, AutoVpnController.KEY_ON_CELLULAR))
+
+        // Legacy Flutter key without _v1 suffix.
+        flutter["flutter.${AutoVpnController.KEY_ON_CELLULAR}"] = true
+        assertTrue(resolveAutoVpnBool(native::get, flutter::get, AutoVpnController.KEY_ON_CELLULAR))
+
+        // Versioned _v1 Flutter key takes precedence over legacy Flutter key.
+        flutter["flutter.${AutoVpnController.KEY_TRUSTED_WIFI_ONLY}"] = false
+        flutter["flutter.${AutoVpnController.KEY_TRUSTED_WIFI_ONLY}_v1"] = true
+        assertTrue(
+            resolveAutoVpnBool(native::get, flutter::get, AutoVpnController.KEY_TRUSTED_WIFI_ONLY),
+        )
+
+        // Native synced preference takes precedence over both Flutter keys.
+        native[AutoVpnController.KEY_TRUSTED_WIFI_ONLY] = false
+        assertFalse(
+            resolveAutoVpnBool(native::get, flutter::get, AutoVpnController.KEY_TRUSTED_WIFI_ONLY),
+        )
+    }
+
+    @Test
+    fun trustedSsidJsonEncodingRoundTripsAndIgnoresInvalidValues() {
+        val encoded = encodeTrustedSsids(listOf(" \"Home_5G\" ", "<unknown ssid>", "Office", "Home_5G", "0x"))
+        assertEquals(setOf("Home_5G", "Office"), parseTrustedSsids(encoded))
+        assertEquals(emptySet<String>(), parseTrustedSsids(null))
+        assertEquals(emptySet<String>(), parseTrustedSsids("{invalid"))
+    }
+}

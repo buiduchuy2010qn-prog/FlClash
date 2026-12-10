@@ -5044,4 +5044,74 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get portalOpenTickets => '지원 티켓';
+
+
+  @override
+  String get bankPrivacyTitle => '뱅킹 개인정보 보호';
+
+  @override
+  String get bankPrivacySubtitle => '금융 앱을 열기 전에 디버깅 설정을 숨깁니다';
+
+  @override
+  String get bankPrivacyStatusSafe => '보호됨 · 디버깅 숨김';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return '노출됨 ($count개 활성)';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => '시스템 권한';
+
+  @override
+  String get bankPrivacyPermissionGranted => '허용됨';
+
+  @override
+  String get bankPrivacyPermissionMissing => '최초 1회 설정 필요';
+
+  @override
+  String get bankPrivacyToggleTitle => '금융용 디버깅 숨기기';
+
+  @override
+  String get bankPrivacyToggleDescOn => '디버깅이 숨겨져 있습니다. 금융 이용 후 끄면 복원됩니다';
+
+  @override
+  String get bankPrivacyToggleDescOff => '금융 앱 사용 전에 USB 및 무선 디버깅을 임시로 끕니다';
+
+  @override
+  String get bankPrivacySetupSection => '일회성 권한 설정';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'PC의 ADB 또는 승인된 셸에서 아래 명령을 한 번 실행하면 개발자 옵션을 자동으로 전환할 수 있습니다.';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'ADB 명령 복사';
+
+  @override
+  String get bankPrivacyCopyShellCommand => '셸 명령 복사';
+
+  @override
+  String get bankPrivacyRecheckPermission => '권한 다시 확인';
+
+  @override
+  String get bankPrivacyFlagsSection => '개발자 설정 상태';
+
+  @override
+  String get bankPrivacyFlagUsb => 'USB 디버깅';
+
+  @override
+  String get bankPrivacyFlagWifi => '무선 디버깅';
+
+  @override
+  String get bankPrivacyFlagDev => '개발자 옵션';
+
+  @override
+  String get bankPrivacyFlagOn => '켜짐';
+
+  @override
+  String get bankPrivacyFlagHidden => '숨김';
+
+  @override
+  String get bankPrivacyOpenDevSettings => '개발자 옵션 열기';
 }

@@ -10,6 +10,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'bank_privacy_sheet.dart';
 import 'carrier_plan_sheet.dart';
 import 'leak_check_sheet.dart';
 import 'portal_account_sheet.dart';
@@ -150,14 +151,20 @@ class _SmartHubSniOverrideSectionState
 }
 
 class SmartHubQuickActionsSection extends ConsumerWidget {
-  const SmartHubQuickActionsSection({super.key, required this.profile});
+  const SmartHubQuickActionsSection({
+    super.key,
+    required this.profile,
+    this.showBankPrivacy,
+  });
 
   final Profile? profile;
+  final bool? showBankPrivacy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final current = profile;
+    final includeBankPrivacy = showBankPrivacy ?? system.isAndroid;
     final securityReport = current == null
         ? null
         : ref.watch(profileSecurityProvider.select((s) => s[current.id]));
@@ -199,6 +206,14 @@ class SmartHubQuickActionsSection extends ConsumerWidget {
               trailing: const GlyphIcon(AppGlyphs.chevronForward),
               onTap: () => unawaited(showLeakCheckSheet(context)),
             ),
+            if (includeBankPrivacy)
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.lock),
+                title: Text(l.bankPrivacyTitle),
+                subtitle: Text(l.bankPrivacySubtitle),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(showBankPrivacySheet(context)),
+              ),
           ],
         ),
         generateSection(

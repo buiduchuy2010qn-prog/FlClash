@@ -5224,4 +5224,77 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get portalOpenTickets => 'Обращения в поддержку';
+
+
+  @override
+  String get bankPrivacyTitle => 'Банковская защита';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Скрывать отладку перед открытием банковских приложений';
+
+  @override
+  String get bankPrivacyStatusSafe => 'Защищено · Отладка скрыта';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return 'Открыто (активно: $count)';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => 'Системное разрешение';
+
+  @override
+  String get bankPrivacyPermissionGranted => 'Выдано';
+
+  @override
+  String get bankPrivacyPermissionMissing => 'Требуется разовая настройка';
+
+  @override
+  String get bankPrivacyToggleTitle => 'Скрыть отладку для банков';
+
+  @override
+  String get bankPrivacyToggleDescOn =>
+      'Отладка скрыта; выключите после работы с банком для восстановления';
+
+  @override
+  String get bankPrivacyToggleDescOff =>
+      'Временно отключить отладку по USB и Wi-Fi перед входом в банк';
+
+  @override
+  String get bankPrivacySetupSection => 'Разовая выдача разрешения';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'Выполните эту команду один раз через ADB с компьютера или в доверенной оболочке для автопереключения параметров разработчика:';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'Копировать команду ADB';
+
+  @override
+  String get bankPrivacyCopyShellCommand => 'Копировать команду shell';
+
+  @override
+  String get bankPrivacyRecheckPermission => 'Проверить разрешение';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Параметры разработчика';
+
+  @override
+  String get bankPrivacyFlagUsb => 'Отладка по USB';
+
+  @override
+  String get bankPrivacyFlagWifi => 'Отладка по Wi-Fi';
+
+  @override
+  String get bankPrivacyFlagDev => 'Для разработчиков';
+
+  @override
+  String get bankPrivacyFlagOn => 'Вкл.';
+
+  @override
+  String get bankPrivacyFlagHidden => 'Скрыто';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Открыть «Для разработчиков»';
 }

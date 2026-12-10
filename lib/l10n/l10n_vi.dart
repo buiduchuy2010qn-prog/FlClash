@@ -5221,4 +5221,77 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get portalOpenTickets => 'Yêu cầu hỗ trợ';
+
+
+  @override
+  String get bankPrivacyTitle => 'Bảo vệ Ngân hàng';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Ẩn cờ gỡ lỗi trước khi mở ứng dụng ngân hàng';
+
+  @override
+  String get bankPrivacyStatusSafe => 'An toàn · Đã ẩn gỡ lỗi';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return 'Đang bật ($count mục)';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => 'Quyền hệ thống';
+
+  @override
+  String get bankPrivacyPermissionGranted => 'Đã cấp quyền';
+
+  @override
+  String get bankPrivacyPermissionMissing => 'Cần cấp quyền 1 lần';
+
+  @override
+  String get bankPrivacyToggleTitle => 'Ẩn gỡ lỗi cho ngân hàng';
+
+  @override
+  String get bankPrivacyToggleDescOn =>
+      'Đang ẩn gỡ lỗi; tắt đi khi xong giao dịch để khôi phục';
+
+  @override
+  String get bankPrivacyToggleDescOff =>
+      'Tạm tắt gỡ lỗi USB và không dây trước khi vào app ngân hàng';
+
+  @override
+  String get bankPrivacySetupSection => 'Cấp quyền một lần';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'Chạy lệnh này 1 lần từ máy tính (ADB) hoặc shell được cấp quyền để bật/tắt tự động Tùy chọn nhà phát triển:';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'Sao chép lệnh ADB';
+
+  @override
+  String get bankPrivacyCopyShellCommand => 'Sao chép lệnh shell';
+
+  @override
+  String get bankPrivacyRecheckPermission => 'Kiểm tra lại quyền';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Trạng thái nhà phát triển';
+
+  @override
+  String get bankPrivacyFlagUsb => 'Gỡ lỗi USB';
+
+  @override
+  String get bankPrivacyFlagWifi => 'Gỡ lỗi không dây';
+
+  @override
+  String get bankPrivacyFlagDev => 'Tùy chọn nhà phát triển';
+
+  @override
+  String get bankPrivacyFlagOn => 'Đang bật';
+
+  @override
+  String get bankPrivacyFlagHidden => 'Đã ẩn';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển';
 }

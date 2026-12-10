@@ -9100,6 +9100,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Support Tickets'**
   String get portalOpenTickets;
+
+  /// No description provided for @bankPrivacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank Privacy'**
+  String get bankPrivacyTitle;
+
+  /// No description provided for @bankPrivacySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide debugging flags before opening banking apps'**
+  String get bankPrivacySubtitle;
+
+  /// No description provided for @bankPrivacyStatusSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected · Debugging hidden'**
+  String get bankPrivacyStatusSafe;
+
+  /// No description provided for @bankPrivacyStatusExposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Exposed ({count} active)'**
+  String bankPrivacyStatusExposed(Object count);
+
+  /// No description provided for @bankPrivacyPermissionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'System permission'**
+  String get bankPrivacyPermissionLabel;
+
+  /// No description provided for @bankPrivacyPermissionGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get bankPrivacyPermissionGranted;
+
+  /// No description provided for @bankPrivacyPermissionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time setup required'**
+  String get bankPrivacyPermissionMissing;
+
+  /// No description provided for @bankPrivacyToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide debugging for banking'**
+  String get bankPrivacyToggleTitle;
+
+  /// No description provided for @bankPrivacyToggleDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Debugging is hidden; turn off when done banking to restore'**
+  String get bankPrivacyToggleDescOn;
+
+  /// No description provided for @bankPrivacyToggleDescOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily turn off USB and wireless debugging before banking'**
+  String get bankPrivacyToggleDescOff;
+
+  /// No description provided for @bankPrivacySetupSection.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time permission setup'**
+  String get bankPrivacySetupSection;
+
+  /// No description provided for @bankPrivacySetupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Run this command once from a computer (ADB) or an authorized shell to allow automatic toggling of Developer Options:'**
+  String get bankPrivacySetupDesc;
+
+  /// No description provided for @bankPrivacyCopyAdbCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy ADB command'**
+  String get bankPrivacyCopyAdbCommand;
+
+  /// No description provided for @bankPrivacyCopyShellCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy shell command'**
+  String get bankPrivacyCopyShellCommand;
+
+  /// No description provided for @bankPrivacyRecheckPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Recheck permission'**
+  String get bankPrivacyRecheckPermission;
+
+  /// No description provided for @bankPrivacyFlagsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer flags'**
+  String get bankPrivacyFlagsSection;
+
+  /// No description provided for @bankPrivacyFlagUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'USB debugging'**
+  String get bankPrivacyFlagUsb;
+
+  /// No description provided for @bankPrivacyFlagWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless debugging'**
+  String get bankPrivacyFlagWifi;
+
+  /// No description provided for @bankPrivacyFlagDev.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer options'**
+  String get bankPrivacyFlagDev;
+
+  /// No description provided for @bankPrivacyFlagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get bankPrivacyFlagOn;
+
+  /// No description provided for @bankPrivacyFlagHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get bankPrivacyFlagHidden;
+
+  /// No description provided for @bankPrivacyOpenDevSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Developer Options'**
+  String get bankPrivacyOpenDevSettings;
 }
 
 class _AppLocalizationsDelegate

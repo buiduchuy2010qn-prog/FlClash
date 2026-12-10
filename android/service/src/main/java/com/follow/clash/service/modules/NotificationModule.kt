@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
 import com.follow.clash.common.ensureNotificationChannel
 import com.follow.clash.common.quickIntent
@@ -106,6 +107,7 @@ internal class NotificationModule(
     private val stopIntent by lazy { QuickAction.STOP.quickIntent.toPendingIntent }
 
     private fun update(params: ExtendedNotificationParams) {
+        LiveTelemetry.updateSpeedText(params.contentText)
         service.startForeground(
             with(notificationBuilder) {
                 setContentTitle(params.title)
@@ -121,6 +123,7 @@ internal class NotificationModule(
 
     @Suppress("DEPRECATION")
     override fun stop() {
+        LiveTelemetry.resetSpeedText()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             service.stopForeground(STOP_FOREGROUND_REMOVE)
         } else {

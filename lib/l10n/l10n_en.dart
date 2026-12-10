@@ -5225,4 +5225,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get portalOpenTickets => 'Support Tickets';
+
+
+  @override
+  String get bankPrivacyTitle => 'Bank Privacy';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Hide debugging flags before opening banking apps';
+
+  @override
+  String get bankPrivacyStatusSafe => 'Protected · Debugging hidden';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return 'Exposed ($count active)';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => 'System permission';
+
+  @override
+  String get bankPrivacyPermissionGranted => 'Granted';
+
+  @override
+  String get bankPrivacyPermissionMissing => 'One-time setup required';
+
+  @override
+  String get bankPrivacyToggleTitle => 'Hide debugging for banking';
+
+  @override
+  String get bankPrivacyToggleDescOn =>
+      'Debugging is hidden; turn off when done banking to restore';
+
+  @override
+  String get bankPrivacyToggleDescOff =>
+      'Temporarily turn off USB and wireless debugging before banking';
+
+  @override
+  String get bankPrivacySetupSection => 'One-time permission setup';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'Run this command once from a computer (ADB) or an authorized shell to allow automatic toggling of Developer Options:';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'Copy ADB command';
+
+  @override
+  String get bankPrivacyCopyShellCommand => 'Copy shell command';
+
+  @override
+  String get bankPrivacyRecheckPermission => 'Recheck permission';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Developer flags';
+
+  @override
+  String get bankPrivacyFlagUsb => 'USB debugging';
+
+  @override
+  String get bankPrivacyFlagWifi => 'Wireless debugging';
+
+  @override
+  String get bankPrivacyFlagDev => 'Developer options';
+
+  @override
+  String get bankPrivacyFlagOn => 'On';
+
+  @override
+  String get bankPrivacyFlagHidden => 'Hidden';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Open Developer Options';
 }

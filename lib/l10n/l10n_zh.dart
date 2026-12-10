@@ -4909,4 +4909,74 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get portalOpenTickets => '我的工单';
+
+
+  @override
+  String get bankPrivacyTitle => '银行隐私保护';
+
+  @override
+  String get bankPrivacySubtitle => '打开银行应用前临时隐藏调试开关';
+
+  @override
+  String get bankPrivacyStatusSafe => '已保护 · 调试已隐藏';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return '已暴露（$count 项开启）';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => '系统权限';
+
+  @override
+  String get bankPrivacyPermissionGranted => '已授予';
+
+  @override
+  String get bankPrivacyPermissionMissing => '需要一次性授权';
+
+  @override
+  String get bankPrivacyToggleTitle => '为银行应用隐藏调试';
+
+  @override
+  String get bankPrivacyToggleDescOn => '调试已隐藏；完成银行业务后关闭即可恢复';
+
+  @override
+  String get bankPrivacyToggleDescOff => '进入银行应用前临时关闭 USB 与无线调试';
+
+  @override
+  String get bankPrivacySetupSection => '一次性权限设置';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      '通过电脑 ADB 或已授权 Shell 运行一次以下命令，即可自动切换开发者选项：';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => '复制 ADB 命令';
+
+  @override
+  String get bankPrivacyCopyShellCommand => '复制 Shell 命令';
+
+  @override
+  String get bankPrivacyRecheckPermission => '重新检查权限';
+
+  @override
+  String get bankPrivacyFlagsSection => '开发者选项状态';
+
+  @override
+  String get bankPrivacyFlagUsb => 'USB 调试';
+
+  @override
+  String get bankPrivacyFlagWifi => '无线调试';
+
+  @override
+  String get bankPrivacyFlagDev => '开发者选项';
+
+  @override
+  String get bankPrivacyFlagOn => '已开启';
+
+  @override
+  String get bankPrivacyFlagHidden => '已隐藏';
+
+  @override
+  String get bankPrivacyOpenDevSettings => '打开开发者选项';
 }

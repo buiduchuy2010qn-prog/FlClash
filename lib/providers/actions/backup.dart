@@ -85,8 +85,10 @@ class BackupAction extends _$BackupAction {
         .tailscale(authKey: '')
         .toJson();
     configMap['version'] = await preferences.getVersion();
-    configMap[SmartHubBackupCodec.key] =
-        await SmartHubBackupCodec.exportExtras();
+    final plugin = ref.read(mobileAppPluginProvider);
+    configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
+      exportBankPrivacyState: plugin?.exportBankPrivacyState,
+    );
     final archivePath = join(workDir, 'backup.zip');
     try {
       await backupTask((
@@ -187,7 +189,13 @@ class BackupAction extends _$BackupAction {
   }
 
   Future<void> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
-    await SmartHubBackupCodec.restoreExtras(rawExtras);
+    final plugin = ref.read(mobileAppPluginProvider);
+    await SmartHubBackupCodec.restoreExtras(
+      rawExtras,
+      importBankPrivacyState: plugin == null
+          ? null
+          : (rawJson) => plugin.importBankPrivacyState(rawJson),
+    );
     if (!ref.mounted) {
       return;
     }

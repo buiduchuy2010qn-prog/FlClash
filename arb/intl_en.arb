@@ -1797,5 +1797,32 @@
   "portalOpenPlans": "Plans & Renewal",
   "portalOpenOrders": "Orders",
   "portalOpenInvite": "Referrals",
-  "portalOpenTickets": "Support Tickets"
+  "portalOpenTickets": "Support Tickets",
+  "bankPrivacyTitle": "Bank Privacy",
+  "bankPrivacySubtitle": "Hide debugging flags before opening banking apps",
+  "bankPrivacyStatusSafe": "Protected · Debugging hidden",
+  "bankPrivacyStatusExposed": "Exposed ({count} active)",
+  "@bankPrivacyStatusExposed": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "bankPrivacyPermissionLabel": "System permission",
+  "bankPrivacyPermissionGranted": "Granted",
+  "bankPrivacyPermissionMissing": "One-time setup required",
+  "bankPrivacyToggleTitle": "Hide debugging for banking",
+  "bankPrivacyToggleDescOn": "Debugging is hidden; turn off when done banking to restore",
+  "bankPrivacyToggleDescOff": "Temporarily turn off USB and wireless debugging before banking",
+  "bankPrivacySetupSection": "One-time permission setup",
+  "bankPrivacySetupDesc": "Run this command once from a computer (ADB) or an authorized shell to allow automatic toggling of Developer Options:",
+  "bankPrivacyCopyAdbCommand": "Copy ADB command",
+  "bankPrivacyCopyShellCommand": "Copy shell command",
+  "bankPrivacyRecheckPermission": "Recheck permission",
+  "bankPrivacyFlagsSection": "Developer flags",
+  "bankPrivacyFlagUsb": "USB debugging",
+  "bankPrivacyFlagWifi": "Wireless debugging",
+  "bankPrivacyFlagDev": "Developer options",
+  "bankPrivacyFlagOn": "On",
+  "bankPrivacyFlagHidden": "Hidden",
+  "bankPrivacyOpenDevSettings": "Open Developer Options"
 }

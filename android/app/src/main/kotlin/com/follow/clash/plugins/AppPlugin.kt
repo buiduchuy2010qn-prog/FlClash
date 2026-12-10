@@ -11,18 +11,25 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.follow.clash.AutoVpnController
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.SystemCaStore
+import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.VpnConsentRequest
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.registerReceiverCompat
+import com.follow.clash.common.saveAppLocale
 import com.follow.clash.getPackageIconPath
 import com.follow.clash.getPackageLabel
 import com.follow.clash.packages.PackageResolver
 import com.follow.clash.showToast
+import com.follow.clash.widget.VpnWidgetController
+import com.follow.clash.widget.VpnWidgetSnapshot
 import com.google.gson.Gson
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -37,6 +44,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
 
@@ -101,6 +109,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         }
 
     private var packageChangeContext: Context? = null
+
+    private var switchFastestContext: Context? = null
+
+    private val switchFastestReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == "${GlobalState.application.packageName}.action.SWITCH_FASTEST") {
+                onMainThread { channel.invokeMethod("switchFastestProxy", null) }
+            }
+        }
+    }
+
+    private var privacyScreenShieldEnabled = false
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -275,6 +295,102 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
+            "setPrivacyScreenShield" -> {
+                val enabled = call.argument<Boolean>("enabled") == true
+                onMainThread {
+                    privacyScreenShieldEnabled = enabled
+                    applyPrivacyScreenShield()
+                    result.success(true)
+                }
+            }
+
+            "syncAutoVpnSettings" -> reply(result) {
+                val trustedList = call.argument<List<Any?>>("trustedSsids")
+                    ?.mapNotNull { it?.toString() }
+                AutoVpnController.updateSettings(
+                    context = GlobalState.application,
+                    onCellular = call.argument<Boolean>("onCellular") == true,
+                    offWifi = call.argument<Boolean>("offWifi") == true,
+                    startOnBoot = call.argument<Boolean>("startOnBoot") == true,
+                    trustedWifiOnly = call.argument<Boolean>("trustedWifiOnly"),
+                    onUntrustedWifi = call.argument<Boolean>("onUntrustedWifi"),
+                    trustedSsids = trustedList,
+                )
+                true
+            }
+
+            "notifyManualVpnAction" -> {
+                AutoVpnController.notifyManualAction()
+                result.success(true)
+            }
+
+            "consumeCleanedUpdateBytes" -> reply(result) {
+                UpdateStorageCleaner.consumeCleanedBytes(GlobalState.application)
+            }
+
+            "getBankPrivacyStatus" -> reply(result) {
+                DeveloperPrivacyManager.getStatusMap(GlobalState.application)
+            }
+
+            "enableBankPrivacy" -> reply(result) {
+                DeveloperPrivacyManager.enableBankPrivacy(
+                    GlobalState.application,
+                    modeOverride = call.argument<String>("mode"),
+                )
+            }
+
+            "disableBankPrivacy" -> reply(result) {
+                DeveloperPrivacyManager.disableBankPrivacy(GlobalState.application)
+            }
+
+            "exportBankPrivacyState" -> reply(result) {
+                DeveloperPrivacyManager.exportPreferencesJson(GlobalState.application)
+            }
+
+            "importBankPrivacyState" -> reply(result) {
+                DeveloperPrivacyManager.importPreferencesJson(
+                    GlobalState.application,
+                    call.argument<String>("rawJson").orEmpty(),
+                )
+            }
+
+            "openDeveloperOptions" -> {
+                onMainThread { result.success(systemActions.openDeveloperOptions()) }
+            }
+
+            "updateWidgetState" -> reply(result) {
+                VpnWidgetController.updateSnapshot(
+                    GlobalState.application,
+                    VpnWidgetSnapshot(
+                        profileName = call.argument<String>("profileName").orEmpty(),
+                        activeNode = call.argument<String>("activeNode").orEmpty(),
+                        activeDelayMs = call.argument<Number>("activeDelayMs")?.toInt(),
+                        onlineDevices = call.argument<Number>("onlineDevices")?.toInt(),
+                        deviceLimit = call.argument<Number>("deviceLimit")?.toInt(),
+                        expireEpochSec = call.argument<Number>("expireEpochSec")?.toLong(),
+                        securityLevel = call.argument<String>("securityLevel") ?: "safe",
+                        securityScore = call.argument<Number>("securityScore")?.toInt() ?: 100,
+                        speedBoost = call.argument<Boolean>("speedBoost") == true,
+                        expiryAlertsEnabled = call.argument<Boolean>("expiryAlertsEnabled") != false,
+                    ),
+                )
+                true
+            }
+
+            "canPinHomeWidget" -> {
+                result.success(VpnWidgetController.canPinWidget(GlobalState.application))
+            }
+
+            "pinHomeWidget" -> {
+                result.success(VpnWidgetController.pinWidget(GlobalState.application))
+            }
+
+            "setAppLocale" -> {
+                GlobalState.application.saveAppLocale(call.argument<String>("locale"))
+                VpnWidgetController.refreshNow(GlobalState.application)
+                result.success(true)
+            }
+
             else -> result.notImplemented()
         }
     }
@@ -301,12 +417,14 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     internal fun prepareVpn(request: VpnConsentRequest) = permissions.prepareVpn(request)
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        attachedEngineCount.incrementAndGet()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         channel =
             MethodChannel(flutterPluginBinding.binaryMessenger, "${Components.PACKAGE_NAME}/app")
         channel.setMethodCallHandler(this)
         flutterAssets = flutterPluginBinding.flutterAssets
         watchPackageChanges(flutterPluginBinding.applicationContext)
+        watchSwitchFastest(flutterPluginBinding.applicationContext)
         networkWatcher = flutterPluginBinding.applicationContext
             .getSystemService(ConnectivityManager::class.java)
             ?.let { connectivity ->
@@ -315,6 +433,21 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
         installer.register(flutterPluginBinding.applicationContext)
+    }
+
+    private fun watchSwitchFastest(context: Context) {
+        val filter = IntentFilter("${GlobalState.application.packageName}.action.SWITCH_FASTEST")
+        context.registerReceiverCompat(switchFastestReceiver, filter, exported = false)
+        switchFastestContext = context
+    }
+
+    private fun applyPrivacyScreenShield() {
+        val window = activity?.window ?: return
+        if (privacyScreenShieldEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun watchPackageChanges(context: Context) {
@@ -329,10 +462,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        attachedEngineCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
         networkWatcher?.stop()
         networkWatcher = null
         packageChangeContext?.unregisterReceiver(packageChangeReceiver)
         packageChangeContext = null
+        switchFastestContext?.let { ctx ->
+            runCatching { ctx.unregisterReceiver(switchFastestReceiver) }
+        }
+        switchFastestContext = null
         installer.unregister(binding.applicationContext)
         channel.setMethodCallHandler(null)
         scope.cancel()
@@ -347,6 +485,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         detachFromActivity()
         activityBinding = binding
         activity = binding.activity
+        applyPrivacyScreenShield()
         binding.addActivityResultListener(activityResultListener)
         binding.addRequestPermissionsResultListener(permissionsResultListener)
         if (isTelevision) {
@@ -391,5 +530,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         channel.invokeMethod("exit", null)
         detachFromActivity()
         permissions.cancelAll()
+    }
+
+    companion object {
+        private val attachedEngineCount = AtomicInteger(0)
+
+        val hasAttachedEngine: Boolean
+            get() = attachedEngineCount.get() > 0
     }
 }

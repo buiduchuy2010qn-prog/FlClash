@@ -5277,4 +5277,77 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get portalOpenTickets => 'Tickets de soporte';
+
+
+  @override
+  String get bankPrivacyTitle => 'Privacidad bancaria';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Oculta las opciones de depuración antes de abrir apps bancarias';
+
+  @override
+  String get bankPrivacyStatusSafe => 'Protegido · Depuración oculta';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return 'Expuesto ($count activas)';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => 'Permiso del sistema';
+
+  @override
+  String get bankPrivacyPermissionGranted => 'Concedido';
+
+  @override
+  String get bankPrivacyPermissionMissing => 'Requiere configuración única';
+
+  @override
+  String get bankPrivacyToggleTitle => 'Ocultar depuración para banca';
+
+  @override
+  String get bankPrivacyToggleDescOn =>
+      'La depuración está oculta; desactívala al terminar para restaurar';
+
+  @override
+  String get bankPrivacyToggleDescOff =>
+      'Desactiva temporalmente la depuración USB e inalámbrica';
+
+  @override
+  String get bankPrivacySetupSection => 'Configuración única de permiso';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'Ejecuta este comando una vez desde ADB en tu equipo o desde una consola autorizada para alternar Opciones de desarrollador:';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'Copiar comando ADB';
+
+  @override
+  String get bankPrivacyCopyShellCommand => 'Copiar comando shell';
+
+  @override
+  String get bankPrivacyRecheckPermission => 'Comprobar permiso';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Opciones de desarrollador';
+
+  @override
+  String get bankPrivacyFlagUsb => 'Depuración USB';
+
+  @override
+  String get bankPrivacyFlagWifi => 'Depuración inalámbrica';
+
+  @override
+  String get bankPrivacyFlagDev => 'Opciones de desarrollador';
+
+  @override
+  String get bankPrivacyFlagOn => 'Activado';
+
+  @override
+  String get bankPrivacyFlagHidden => 'Oculto';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Abrir Opciones de desarrollador';
 }

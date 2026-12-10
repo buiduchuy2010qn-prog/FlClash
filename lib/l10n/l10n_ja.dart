@@ -4965,4 +4965,74 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get portalOpenTickets => 'サポートチケット';
+
+
+  @override
+  String get bankPrivacyTitle => 'バンキング保護';
+
+  @override
+  String get bankPrivacySubtitle => '銀行アプリを開く前にデバッグ設定を隠す';
+
+  @override
+  String get bankPrivacyStatusSafe => '保護中 · デバッグ非表示';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return '露出中（$count 件有効）';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => 'システム権限';
+
+  @override
+  String get bankPrivacyPermissionGranted => '許可済み';
+
+  @override
+  String get bankPrivacyPermissionMissing => '初回設定が必要';
+
+  @override
+  String get bankPrivacyToggleTitle => '銀行向けにデバッグを隠す';
+
+  @override
+  String get bankPrivacyToggleDescOn => 'デバッグを非表示にしています。完了後にオフにすると復元されます';
+
+  @override
+  String get bankPrivacyToggleDescOff => '銀行アプリ利用前に USB・ワイヤレスデバッグを一時オフにします';
+
+  @override
+  String get bankPrivacySetupSection => '初回権限セットアップ';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'PC の ADB または許可済みシェルから次のコマンドを 1 回実行すると、開発者向けオプションを自動切替できます。';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'ADB コマンドをコピー';
+
+  @override
+  String get bankPrivacyCopyShellCommand => 'シェルコマンドをコピー';
+
+  @override
+  String get bankPrivacyRecheckPermission => '権限を再確認';
+
+  @override
+  String get bankPrivacyFlagsSection => '開発者フラグ';
+
+  @override
+  String get bankPrivacyFlagUsb => 'USB デバッグ';
+
+  @override
+  String get bankPrivacyFlagWifi => 'ワイヤレスデバッグ';
+
+  @override
+  String get bankPrivacyFlagDev => '開発者向けオプション';
+
+  @override
+  String get bankPrivacyFlagOn => 'オン';
+
+  @override
+  String get bankPrivacyFlagHidden => '非表示';
+
+  @override
+  String get bankPrivacyOpenDevSettings => '開発者向けオプションを開く';
 }

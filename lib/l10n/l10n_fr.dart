@@ -5275,4 +5275,77 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get portalOpenTickets => 'Tickets d\'assistance';
+
+
+  @override
+  String get bankPrivacyTitle => 'Confidentialité bancaire';
+
+  @override
+  String get bankPrivacySubtitle =>
+      'Masquer le débogage avant d\'ouvrir les applis bancaires';
+
+  @override
+  String get bankPrivacyStatusSafe => 'Protégé · Débogage masqué';
+
+  @override
+  String bankPrivacyStatusExposed(Object count) {
+    return 'Exposé ($count actives)';
+  }
+
+  @override
+  String get bankPrivacyPermissionLabel => 'Autorisation système';
+
+  @override
+  String get bankPrivacyPermissionGranted => 'Accordée';
+
+  @override
+  String get bankPrivacyPermissionMissing => 'Configuration unique requise';
+
+  @override
+  String get bankPrivacyToggleTitle => 'Masquer le débogage bancaire';
+
+  @override
+  String get bankPrivacyToggleDescOn =>
+      'Débogage masqué ; désactivez après usage pour restaurer';
+
+  @override
+  String get bankPrivacyToggleDescOff =>
+      'Désactiver temporairement le débogage USB et sans fil';
+
+  @override
+  String get bankPrivacySetupSection => 'Configuration unique';
+
+  @override
+  String get bankPrivacySetupDesc =>
+      'Exécutez cette commande une fois via ADB ou un shell autorisé pour activer le basculement automatique :';
+
+  @override
+  String get bankPrivacyCopyAdbCommand => 'Copier la commande ADB';
+
+  @override
+  String get bankPrivacyCopyShellCommand => 'Copier la commande shell';
+
+  @override
+  String get bankPrivacyRecheckPermission => 'Vérifier l\'autorisation';
+
+  @override
+  String get bankPrivacyFlagsSection => 'Options développeur';
+
+  @override
+  String get bankPrivacyFlagUsb => 'Débogage USB';
+
+  @override
+  String get bankPrivacyFlagWifi => 'Débogage sans fil';
+
+  @override
+  String get bankPrivacyFlagDev => 'Options pour les développeurs';
+
+  @override
+  String get bankPrivacyFlagOn => 'Activé';
+
+  @override
+  String get bankPrivacyFlagHidden => 'Masqué';
+
+  @override
+  String get bankPrivacyOpenDevSettings => 'Ouvrir les options développeur';
 }

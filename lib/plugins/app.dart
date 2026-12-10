@@ -21,6 +21,123 @@ const _packageInstallAborted = 3;
 const _downloadSuccessful = 8;
 const _downloadFailed = 16;
 const _downloadPollInterval = Duration(milliseconds: 500);
+const _defaultBankGrantCommand =
+    'pm grant $packageName android.permission.WRITE_SECURE_SETTINGS';
+const _defaultBankAdbGrantCommand = 'adb shell $_defaultBankGrantCommand';
+
+@immutable
+class BankPrivacyStatus {
+  const BankPrivacyStatus({
+    required this.supported,
+    required this.sdkInt,
+    required this.hasWriteSecureSettings,
+    required this.developerOptionsEnabled,
+    required this.usbDebuggingEnabled,
+    required this.wirelessDebuggingEnabled,
+    required this.exposedCount,
+    required this.isBankSafe,
+    required this.debugOnlyHidden,
+    required this.stealthMode,
+    required this.stealthActive,
+    required this.grantCommand,
+    required this.adbGrantCommand,
+  });
+
+  const BankPrivacyStatus.unsupported()
+    : supported = false,
+      sdkInt = 0,
+      hasWriteSecureSettings = false,
+      developerOptionsEnabled = false,
+      usbDebuggingEnabled = false,
+      wirelessDebuggingEnabled = false,
+      exposedCount = 0,
+      isBankSafe = false,
+      debugOnlyHidden = false,
+      stealthMode = 'debug_only',
+      stealthActive = false,
+      grantCommand = _defaultBankGrantCommand,
+      adbGrantCommand = _defaultBankAdbGrantCommand;
+
+  factory BankPrivacyStatus.fromMap(Map<Object?, Object?> raw) {
+    return BankPrivacyStatus(
+      supported: raw['supported'] != false,
+      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
+      hasWriteSecureSettings: raw['hasWriteSecureSettings'] == true,
+      developerOptionsEnabled: raw['developerOptionsEnabled'] == true,
+      usbDebuggingEnabled: raw['usbDebuggingEnabled'] == true,
+      wirelessDebuggingEnabled: raw['wirelessDebuggingEnabled'] == true,
+      exposedCount: (raw['exposedCount'] as num?)?.toInt() ?? 0,
+      isBankSafe: raw['isBankSafe'] == true,
+      debugOnlyHidden: raw['debugOnlyHidden'] == true,
+      stealthMode: raw['stealthMode']?.toString() ?? 'debug_only',
+      stealthActive: raw['stealthActive'] == true,
+      grantCommand: raw['grantCommand']?.toString() ?? _defaultBankGrantCommand,
+      adbGrantCommand:
+          raw['adbGrantCommand']?.toString() ?? _defaultBankAdbGrantCommand,
+    );
+  }
+
+  final bool supported;
+  final int sdkInt;
+  final bool hasWriteSecureSettings;
+  final bool developerOptionsEnabled;
+  final bool usbDebuggingEnabled;
+  final bool wirelessDebuggingEnabled;
+  final int exposedCount;
+  final bool isBankSafe;
+  final bool debugOnlyHidden;
+  final String stealthMode;
+  final bool stealthActive;
+  final String grantCommand;
+  final String adbGrantCommand;
+
+  bool get isHiddenForCurrentMode =>
+      stealthMode == 'full' ? isBankSafe : debugOnlyHidden;
+}
+
+@immutable
+class BankPrivacyResult {
+  const BankPrivacyResult({
+    required this.ok,
+    required this.permissionRequired,
+    required this.grantCommand,
+    required this.adbGrantCommand,
+    this.message = '',
+    this.error = '',
+    this.status,
+  });
+
+  const BankPrivacyResult.unavailable()
+    : ok = false,
+      permissionRequired = false,
+      grantCommand = _defaultBankGrantCommand,
+      adbGrantCommand = _defaultBankAdbGrantCommand,
+      message = '',
+      error = '',
+      status = null;
+
+  factory BankPrivacyResult.fromMap(Map<Object?, Object?> raw) {
+    final rawStatus = raw['status'];
+    return BankPrivacyResult(
+      ok: raw['ok'] == true,
+      permissionRequired: raw['permissionRequired'] == true,
+      grantCommand: raw['grantCommand']?.toString() ?? _defaultBankGrantCommand,
+      adbGrantCommand:
+          raw['adbGrantCommand']?.toString() ?? _defaultBankAdbGrantCommand,
+      message: raw['message']?.toString() ?? '',
+      error: raw['error']?.toString() ?? '',
+      status: rawStatus is Map ? BankPrivacyStatus.fromMap(rawStatus) : null,
+    );
+  }
+
+  final bool ok;
+  final bool permissionRequired;
+  final String grantCommand;
+  final String adbGrantCommand;
+  final String message;
+  final String error;
+  final BankPrivacyStatus? status;
+}
 
 bool packageInstallFailed(int status) =>
     status != _packageInstallSucceeded && status != _packageInstallAborted;
@@ -30,6 +147,7 @@ class App extends AppIconSource {
   late MethodChannel methodChannel;
   Function()? onExit;
   Function()? onPackagesChanged;
+  Function()? onSwitchFastestProxy;
   final floatingKeyboard = ValueNotifier(false);
   late final _networkChanges = StreamController<NetworkState>.broadcast(
     onListen: () => methodChannel.invokeMethod<bool>('watchNetwork', true),
@@ -48,6 +166,8 @@ class App extends AppIconSource {
           }
         case 'packagesChanged':
           onPackagesChanged?.call();
+        case 'switchFastestProxy':
+          onSwitchFastestProxy?.call();
         case 'floatingImeChanged':
           floatingKeyboard.value = call.arguments as bool;
         case 'networkChanged':
@@ -375,6 +495,128 @@ class App extends AppIconSource {
       return 0;
     } on PlatformException {
       return 0;
+    }
+  }
+
+  Future<BankPrivacyStatus> getBankPrivacyStatus() async {
+    try {
+      final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
+        'getBankPrivacyStatus',
+      );
+      if (raw == null) {
+        return const BankPrivacyStatus.unsupported();
+      }
+      return BankPrivacyStatus.fromMap(raw);
+    } on MissingPluginException {
+      return const BankPrivacyStatus.unsupported();
+    } on PlatformException {
+      return const BankPrivacyStatus.unsupported();
+    }
+  }
+
+  Future<BankPrivacyResult> enableBankPrivacy({String? mode}) async {
+    try {
+      final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
+        'enableBankPrivacy',
+        {if (mode != null) 'mode': mode},
+      );
+      if (raw == null) {
+        return const BankPrivacyResult.unavailable();
+      }
+      return BankPrivacyResult.fromMap(raw);
+    } on MissingPluginException {
+      return const BankPrivacyResult.unavailable();
+    } on PlatformException {
+      return const BankPrivacyResult.unavailable();
+    }
+  }
+
+  Future<BankPrivacyResult> disableBankPrivacy() async {
+    try {
+      final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
+        'disableBankPrivacy',
+      );
+      if (raw == null) {
+        return const BankPrivacyResult.unavailable();
+      }
+      return BankPrivacyResult.fromMap(raw);
+    } on MissingPluginException {
+      return const BankPrivacyResult.unavailable();
+    } on PlatformException {
+      return const BankPrivacyResult.unavailable();
+    }
+  }
+
+  Future<String?> exportBankPrivacyState() async {
+    try {
+      return await methodChannel.invokeMethod<String>('exportBankPrivacyState');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<bool> importBankPrivacyState(String rawJson) async {
+    try {
+      final result = await methodChannel.invokeMethod<bool>(
+        'importBankPrivacyState',
+        {'rawJson': rawJson},
+      );
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> openDeveloperOptions() async {
+    try {
+      final result = await methodChannel.invokeMethod<bool>(
+        'openDeveloperOptions',
+      );
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> updateWidgetState({
+    required String profileName,
+    required String activeNode,
+    int? activeDelayMs,
+    int? onlineDevices,
+    int? deviceLimit,
+    int? expireEpochSec,
+    String securityLevel = 'safe',
+    int securityScore = 100,
+    bool speedBoost = false,
+    bool expiryAlertsEnabled = true,
+  }) async {
+    try {
+      final result = await methodChannel.invokeMethod<bool>(
+        'updateWidgetState',
+        {
+          'profileName': profileName,
+          'activeNode': activeNode,
+          'activeDelayMs': activeDelayMs,
+          'onlineDevices': onlineDevices,
+          'deviceLimit': deviceLimit,
+          'expireEpochSec': expireEpochSec,
+          'securityLevel': securityLevel,
+          'securityScore': securityScore,
+          'speedBoost': speedBoost,
+          'expiryAlertsEnabled': expiryAlertsEnabled,
+        },
+      );
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 }
