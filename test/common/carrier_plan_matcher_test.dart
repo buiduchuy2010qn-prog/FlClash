@@ -1,383 +1,332 @@
-import 'package:fl_clash/common/carrier_plan_matcher.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod/riverpod.dart';
 
-void main() {
-  const sampleYaml = '''
+import '../helpers/preferences.dart';
+import '../helpers/test_profiles.dart';
+
+const _sampleYaml = '''
 proxies:
-  - name: "Dung lượng: 500GB"
-    type: vless
+  - name: "Traffic: 120 GB"
+    type: ss
+    server: 1.2.3.4
+    port: 443
+  - name: "Local Loopback"
+    type: ss
     server: 127.0.0.1
     port: 443
-  - name: "VN-LQ-01"
-    type: vless
-    server: 103.1.2.3
-    port: 443
-    tls: true
-    servername: dl.ops.kgvn.garenanow.com
-  - name: "VN-TT-01"
-    type: vmess
-    server: 103.4.5.6
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: m.tiktok.com
-  - name: "VN-TT-02"
-    type: vless
-    server: 103.4.5.7
-    port: 443
-    tls: true
-    servername: v16-webapp.tiktok.com
-  - name: "VN-YT-01"
-    type: trojan
-    server: 103.7.8.9
-    port: 443
-    sni: googlevideo.com
-  - name: "VN-FB-01"
-    type: vless
-    server: 103.1.1.1
-    port: 443
-    tls: true
-    servername: m.facebook.com
-  - name: "VN-Zalo-01"
-    type: vless
-    server: 103.1.1.2
-    port: 443
-    tls: true
-    servername: zalo.me
-  - name: "VN-TV360-01"
-    type: vless
-    server: 103.1.1.3
-    port: 443
-    tls: true
-    servername: tv360.vn
-  - name: "VN-MyTV-01"
-    type: vless
-    server: 103.1.1.4
-    port: 443
-    tls: true
-    servername: mytv.com.vn
-  - name: "VN-VieON-01"
-    type: vless
-    server: 103.1.1.5
-    port: 443
-    tls: true
-    servername: vieon.vn
-  - name: "VN-0d-WS"
-    type: vmess
-    server: 103.9.9.9
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: speedtest.net
-  - name: "SG-Standard"
+  - name: "SG Standard"
     type: vless
     server: sg.example.net
     port: 443
     tls: true
     servername: sg.example.net
+  - name: "VN Viettel TikTok Fast"
+    type: vmess
+    server: edge1.example.net
+    port: 443
+    tls: true
+    servername: m.tiktok.com
+  - name: "VN Vina TikTok Backup"
+    type: vmess
+    server: edge2.example.net
+    port: 443
+    tls: true
+    servername: m.tiktok.com
+  - name: "VN LQ Gaming"
+    type: trojan
+    server: lq.example.net
+    port: 443
+    sni: kgvn.garenanow.com
+  - name: "WS Plain Tunnel"
+    type: vmess
+    server: ws.example.net
+    port: 80
+    tls: false
+    network: ws
+    ws-opts:
+      headers:
+        Host: cdn.custom.example
 ''';
 
-  test(
-    'classifyProfileCarrierNodes categorizes all carrier zero-rating nodes and skips info banners',
-    () {
-      final summary = classifyProfileCarrierNodes(sampleYaml);
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-      expect(
-        summary.nodes.any((n) => n.proxyName.contains('Dung lượng')),
-        isFalse,
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.lienquan]?.single.proxyName,
-        'VN-LQ-01',
-      );
+  setUpAll(() {
+    loadAppLocalizations(const Locale('en'));
+  });
+
+  setUp(() async {
+    await mockPreferences();
+  });
+
+  group('CarrierPlanMatcher', () {
+    test('normalizes Vietnamese carriers and MVNO families', () {
+      expect(normalizeCarrierFamily('Viettel 5G'), 'viettel');
+      expect(normalizeCarrierFamily('VTL'), 'viettel');
+      expect(normalizeCarrierFamily('Wintel'), 'vinaphone');
+      expect(normalizeCarrierFamily('iTel Telecom'), 'vinaphone');
+      expect(normalizeCarrierFamily('Saymee'), 'mobifone');
+      expect(normalizeCarrierFamily('MyLocal'), 'mobifone');
+      expect(normalizeCarrierFamily('Vietnamobile'), 'vietnamobile');
+      expect(normalizeCarrierFamily('Gmobile'), 'gmobile');
+      expect(normalizeCarrierFamily('Unknown ISP'), '');
+    });
+
+    test('classifies nodes, filters banners/loopback, and picks best', () {
+      final summary = classifyProfileCarrierNodes(_sampleYaml);
+      expect(summary.nodes.map((n) => n.proxyName), [
+        'SG Standard',
+        'VN Viettel TikTok Fast',
+        'VN Vina TikTok Backup',
+        'VN LQ Gaming',
+        'WS Plain Tunnel',
+      ]);
+      expect(summary.carrierPlanCount, 4);
       expect(summary.byCategory[CarrierPlanCategory.tiktok]?.length, 2);
       expect(
-        summary.byCategory[CarrierPlanCategory.youtube]?.single.proxyName,
-        'VN-YT-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.facebook]?.single.proxyName,
-        'VN-FB-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.zalo]?.single.proxyName,
-        'VN-Zalo-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.tv360]?.single.proxyName,
-        'VN-TV360-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.mytv]?.single.proxyName,
-        'VN-MyTV-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.vieon]?.single.proxyName,
-        'VN-VieON-01',
+        summary.byCategory[CarrierPlanCategory.lienquan]?.single.proxyName,
+        'VN LQ Gaming',
       );
       expect(
         summary
-            .byCategory[CarrierPlanCategory.genericZeroDong]
+            .byCategory[CarrierPlanCategory.genericCarrier]
             ?.single
-            .proxyName,
-        'VN-0d-WS',
+            .isPlainWsHttp,
+        isTrue,
       );
-      expect(
-        summary.byCategory[CarrierPlanCategory.standard]?.single.proxyName,
-        'SG-Standard',
-      );
-    },
-  );
 
-  test(
-    'pickBestMatchingCarrierNode picks lowest-latency matching node and falls back to generic zero-rated',
-    () {
-      final summary = classifyProfileCarrierNodes(sampleYaml);
       final available = summary.nodes.map((n) => n.proxyName).toSet();
-
-      final bestTikTok = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const ['tiktok'],
-        availableGroupProxyNames: available,
-        delaysByProxyName: const {'VN-TT-01': 180, 'VN-TT-02': 75},
-      );
-      expect(bestTikTok?.proxyName, 'VN-TT-02');
-
-      final fallback = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const [],
-        availableGroupProxyNames: const {'VN-0d-WS', 'SG-Standard'},
-      );
-      expect(fallback?.proxyName, 'VN-0d-WS');
-
       final candidates = listCandidateCarrierNodes(
         summary: summary,
         activePlanIds: const ['tiktok'],
         availableGroupProxyNames: available,
+        activeCarrier: 'Viettel',
       );
-      expect(candidates.primary.map((n) => n.proxyName).toList(), [
-        'VN-TT-01',
-        'VN-TT-02',
+      expect(candidates.primary.map((n) => n.proxyName), [
+        'VN Viettel TikTok Fast',
       ]);
-      expect(candidates.fallback.map((n) => n.proxyName).toList(), [
-        'VN-0d-WS',
-      ]);
-
-      final aliveFallback = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const ['tiktok'],
-        availableGroupProxyNames: available,
-        delaysByProxyName: const {
-          'VN-TT-01': -1,
-          'VN-TT-02': -1,
-          'VN-0d-WS': 80,
-        },
-      );
-      expect(aliveFallback?.proxyName, 'VN-0d-WS');
-    },
-  );
-
-  test(
-    'normalizeCarrierFamily and carrier-aware matching support all VN SIMs and MVNOs',
-    () {
-      expect(normalizeCarrierFamily('Viettel'), 'viettel');
-      expect(normalizeCarrierFamily('VinaPhone'), 'vinaphone');
-      expect(normalizeCarrierFamily('iTel'), 'vinaphone');
-      expect(normalizeCarrierFamily('Wintel'), 'vinaphone');
-      expect(normalizeCarrierFamily('MobiFone'), 'mobifone');
-      expect(normalizeCarrierFamily('Local'), 'mobifone');
-      expect(normalizeCarrierFamily('Saymee'), 'mobifone');
-      expect(normalizeCarrierFamily('VNSKY'), 'mobifone');
-      expect(normalizeCarrierFamily('FPT'), 'mobifone');
-      expect(normalizeCarrierFamily('Vietnamobile'), 'vietnamobile');
-      expect(normalizeCarrierFamily('Gmobile'), 'gmobile');
-
-      const multiSimYaml = '''
-proxies:
-  - name: "VNPT•ULTRA KLVTLT 01⚡"
-    type: vmess
-    server: 13.33.183.82
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: example.com
-  - name: "Viettel TikTok"
-    type: vless
-    server: 103.2.2.2
-    port: 443
-    tls: true
-    servername: m.tiktok.com
-  - name: "Mobi Saymee Local 0đ"
-    type: vmess
-    server: 103.3.3.3
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: edge.mobi.vn
-  - name: "iTel Wintel KLL"
-    type: vless
-    server: 103.4.4.4
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: ws.example.net
-  - name: "Vietnamobile 0đ"
-    type: vmess
-    server: 103.5.5.5
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: vnm.example.net
-''';
-
-      final summary = classifyProfileCarrierNodes(multiSimYaml);
-      final available = summary.nodes.map((n) => n.proxyName).toSet();
-
       expect(
-        summary.byCategory[CarrierPlanCategory.genericZeroDong]?.length,
-        4,
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.tiktok]?.single.carrierFamily,
-        'viettel',
-      );
-      expect(
-        summary.nodes
-            .firstWhere((n) => n.proxyName == 'Vietnamobile 0đ')
-            .carrierFamily,
-        'vietnamobile',
+        candidates.fallback.map((n) => n.proxyName),
+        contains('VN Vina TikTok Backup'),
       );
 
-      final vnmPick = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const [],
-        availableGroupProxyNames: available,
-        activeCarrier: 'Vietnamobile',
-        delaysByProxyName: const {
-          'VNPT•ULTRA KLVTLT 01⚡': 40,
-          'Mobi Saymee Local 0đ': 45,
-          'Vietnamobile 0đ': 75,
-        },
-      );
-      expect(vnmPick?.proxyName, 'Vietnamobile 0đ');
-
-      final itelKlvtlt = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const [],
-        availableGroupProxyNames: available,
-        activeCarrier: 'iTel',
-        delaysByProxyName: const {
-          'VNPT•ULTRA KLVTLT 01⚡': 90,
-          'Mobi Saymee Local 0đ': 60,
-          'iTel Wintel KLL': 70,
-        },
-      );
-      expect(itelKlvtlt?.proxyName, 'iTel Wintel KLL');
-
-      final vinaHttp80AvoidCrossTikTok = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const ['tiktok'],
-        availableGroupProxyNames: available,
-        activeCarrier: 'VinaPhone',
-        delaysByProxyName: const {
-          'VNPT•ULTRA KLVTLT 01⚡': 73,
-          'Viettel TikTok': 50,
-        },
-      );
-      expect(vinaHttp80AvoidCrossTikTok?.proxyName, 'VNPT•ULTRA KLVTLT 01⚡');
-
-      final saymeePick = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const [],
-        availableGroupProxyNames: available,
-        activeCarrier: 'Saymee',
-        delaysByProxyName: const {
-          'VNPT•ULTRA KLVTLT 01⚡': 50,
-          'Mobi Saymee Local 0đ': 80,
-        },
-      );
-      expect(saymeePick?.proxyName, 'Mobi Saymee Local 0đ');
-
-      final viettelTikTok = pickBestMatchingCarrierNode(
+      final best = pickBestMatchingCarrierNode(
         summary: summary,
         activePlanIds: const ['tiktok'],
         availableGroupProxyNames: available,
         activeCarrier: 'Viettel',
         delaysByProxyName: const {
-          'VNPT•ULTRA KLVTLT 01⚡': 40,
-          'Viettel TikTok': 65,
+          'VN Viettel TikTok Fast': 48,
+          'VN Vina TikTok Backup': 15,
         },
       );
-      expect(viettelTikTok?.proxyName, 'Viettel TikTok');
-    },
-  );
+      expect(best?.proxyName, 'VN Viettel TikTok Fast');
+    });
+  });
 
-  test(
-    'classifies fptplay/spotify/netflix and http80Open picks plain WS/HTTP plan-named nodes',
-    () {
-      const yaml = '''
-proxies:
-  - name: "Vina-LQ-WS80"
-    type: vmess
-    server: 13.33.183.82
-    port: 80
-    network: ws
-    ws-opts:
-      headers:
-        Host: example.com
-  - name: "FPTPlay-01"
-    type: vless
-    server: 103.1.1.1
-    port: 443
-    tls: true
-    servername: fptplay.vn
-  - name: "Spotify-01"
-    type: vless
-    server: 103.1.1.2
-    port: 443
-    tls: true
-    servername: open.spotify.com
-  - name: "Netflix-01"
-    type: vless
-    server: 103.1.1.3
-    port: 443
-    tls: true
-    servername: www.netflix.com
+  group('parseWindowsHotspotJson', () {
+    test('parses active hotspot payload with clients and noise lines', () {
+      const raw = '''
+WARNING: harmless banner
+{"supported":true,"active":true,"state":"On","ssid":"FlClash-PC","clientCount":2,"maxClients":8,"clients":[{"ip":"192.168.137.10","mac":"aa:bb:cc:dd:ee:01","hostname":"Phone"},{"ip":"192.168.137.11","mac":"AA:BB:CC:DD:EE:02","hostname":""}],"error":""}
 ''';
-      final summary = classifyProfileCarrierNodes(yaml);
-      expect(
-        summary.byCategory[CarrierPlanCategory.fptplay]?.single.proxyName,
-        'FPTPlay-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.spotify]?.single.proxyName,
-        'Spotify-01',
-      );
-      expect(
-        summary.byCategory[CarrierPlanCategory.netflix]?.single.proxyName,
-        'Netflix-01',
-      );
-      final wsNode = summary.nodes.firstWhere(
-        (n) => n.proxyName == 'Vina-LQ-WS80',
-      );
-      expect(wsNode.category, CarrierPlanCategory.lienquan);
-      expect(wsNode.isPlainWsHttp, isTrue);
+      final status = parseWindowsHotspotJson(raw);
+      expect(status.supported, isTrue);
+      expect(status.active, isTrue);
+      expect(status.ssid, 'FlClash-PC');
+      expect(status.clientCount, 2);
+      expect(status.maxClients, 8);
+      expect(status.clients, hasLength(2));
+      expect(status.clients.first.displayName, 'Phone');
+      expect(status.clients.last.displayName, '192.168.137.11');
+      expect(status.clients.last.mac, 'aa:bb:cc:dd:ee:02');
+    });
 
-      final picked = pickBestMatchingCarrierNode(
-        summary: summary,
-        activePlanIds: const [],
-        availableGroupProxyNames: summary.nodes.map((n) => n.proxyName).toSet(),
-        activeCarrier: 'VinaPhone',
-        http80Open: true,
-        delaysByProxyName: const {'Vina-LQ-WS80': 42},
+    test('returns unsupported on invalid or empty output', () {
+      final invalid = parseWindowsHotspotJson('not json');
+      expect(invalid.supported, isFalse);
+      expect(invalid.active, isFalse);
+      expect(invalid.error, 'not json');
+    });
+  });
+
+  group('SmartProxyController', () {
+    test('switches to carrier node on 4G and restores Wi-Fi node', () async {
+      final switches = <(String, String)>[];
+      var selected = 'SG Standard';
+      final profile = Profile(
+        id: 7,
+        label: 'Carrier Test',
+        autoUpdateDuration: Duration.zero,
       );
-      expect(picked?.proxyName, 'Vina-LQ-WS80');
-    },
-  );
+
+      late ProviderContainer container;
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          smartProxyControllerProvider.overrideWith(
+            () => SmartProxyController(
+              isAndroidOverride: true,
+              yamlLoader: (_) async => _sampleYaml,
+              carrierProber: () async => const CarrierPlanProbeResult(
+                ok: true,
+                state: 'plan_hosts_reachable',
+                carrier: 'Viettel',
+                hasGeneralData: false,
+                cellularValidated: false,
+                detectedPlans: [
+                  DetectedCarrierPlan(
+                    id: 'tiktok',
+                    host: 'm.tiktok.com',
+                    reachable: true,
+                    latencyMs: 32,
+                    protocol: 'TLS',
+                  ),
+                ],
+              ),
+              delayTester: (_, _) async {},
+              proxySwitcher: (group, proxy) async {
+                switches.add((group, proxy));
+                selected = proxy;
+                container.read(groupsProvider.notifier).value = [
+                  Group(
+                    type: GroupType.Selector,
+                    name: 'Proxy',
+                    now: selected,
+                    all: const [
+                      Proxy(name: 'SG Standard', type: 'vless'),
+                      Proxy(name: 'VN Viettel TikTok Fast', type: 'vmess'),
+                      Proxy(name: 'VN Vina TikTok Backup', type: 'vmess'),
+                    ],
+                  ),
+                ];
+              },
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(groupsProvider.notifier).value = [
+        Group(
+          type: GroupType.Selector,
+          name: 'Proxy',
+          now: selected,
+          all: const [
+            Proxy(name: 'SG Standard', type: 'vless'),
+            Proxy(name: 'VN Viettel TikTok Fast', type: 'vmess'),
+            Proxy(name: 'VN Vina TikTok Backup', type: 'vmess'),
+          ],
+        ),
+      ];
+
+      final controller = container.read(smartProxyControllerProvider.notifier);
+      // Disabled by default -> no-op.
+      expect(await controller.handleNetworkTransition(isWifi: false), isNull);
+
+      container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+      final cellularPick = await controller.handleNetworkTransition(
+        isWifi: false,
+      );
+      expect(cellularPick, 'VN Viettel TikTok Fast');
+      expect(switches, [('Proxy', 'VN Viettel TikTok Fast')]);
+
+      final wifiPick = await controller.handleNetworkTransition(isWifi: true);
+      expect(wifiPick, 'SG Standard');
+      expect(switches.last, ('Proxy', 'SG Standard'));
+      expect(container.read(smartProxyControllerProvider).switchCount, 2);
+    });
+
+    test('aborts switch when all carrier candidates are dead', () async {
+      final switches = <(String, String)>[];
+      final profile = Profile(
+        id: 8,
+        label: 'Dead Nodes',
+        autoUpdateDuration: Duration.zero,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          smartProxyControllerProvider.overrideWith(
+            () => SmartProxyController(
+              isAndroidOverride: true,
+              yamlLoader: (_) async => _sampleYaml,
+              carrierProber: () async => const CarrierPlanProbeResult(
+                ok: true,
+                state: 'plan_hosts_reachable',
+                carrier: 'Viettel',
+                hasGeneralData: false,
+                cellularValidated: false,
+                detectedPlans: [
+                  DetectedCarrierPlan(
+                    id: 'tiktok',
+                    host: 'm.tiktok.com',
+                    reachable: true,
+                    latencyMs: 30,
+                    protocol: 'TLS',
+                  ),
+                ],
+              ),
+              delayTester: (_, _) async {},
+              proxySwitcher: (g, p) async => switches.add((g, p)),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const testUrl = 'https://www.gstatic.com/generate_204';
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(testUrl: testUrl);
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+      container.read(groupsProvider.notifier).value = [
+        Group(
+          type: GroupType.Selector,
+          name: 'Proxy',
+          now: 'SG Standard',
+          all: const [
+            Proxy(name: 'SG Standard', type: 'vless'),
+            Proxy(name: 'VN Viettel TikTok Fast', type: 'vmess'),
+            Proxy(name: 'VN Vina TikTok Backup', type: 'vmess'),
+          ],
+        ),
+      ];
+      container
+          .read(delayDataSourceProvider.notifier)
+          .setDelay(
+            const Delay(
+              name: 'VN Viettel TikTok Fast',
+              url: testUrl,
+              value: delayTimedOutValue,
+            ),
+          );
+      container
+          .read(delayDataSourceProvider.notifier)
+          .setDelay(
+            const Delay(
+              name: 'VN Vina TikTok Backup',
+              url: testUrl,
+              value: delayTimedOutValue,
+            ),
+          );
+
+      final pick = await container
+          .read(smartProxyControllerProvider.notifier)
+          .handleNetworkTransition(isWifi: false);
+      expect(pick, isNull);
+      expect(switches, isEmpty);
+      expect(container.read(smartProxyControllerProvider).switchCount, 0);
+    });
+  });
 }

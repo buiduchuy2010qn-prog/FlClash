@@ -1,0 +1,378 @@
+import 'dart:async';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub.dart';
+import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/preferences.dart';
+import '../helpers/test_app.dart';
+
+class _StubSetupAction extends SetupAction {
+  var applyCalls = 0;
+  var nextResult = true;
+  Object? nextError;
+  Completer<bool>? pendingApply;
+
+  @override
+  Future<bool> applyProfile({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+  }) async {
+    applyCalls++;
+    final pending = pendingApply;
+    if (pending != null) {
+      return pending.future;
+    }
+    final error = nextError;
+    if (error != null) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
+    return nextResult;
+  }
+}
+
+Future<ProviderContainer> _pumpTetherSheet(
+  WidgetTester tester, {
+  required Widget child,
+  _StubSetupAction? setupAction,
+}) async {
+  tester.view
+    ..physicalSize = const Size(390, 844)
+    ..devicePixelRatio = 1
+    ..padding = const FakeViewPadding(top: 24, bottom: 16);
+  addTearDown(tester.view.reset);
+
+  final container = ProviderContainer(
+    overrides: [
+      if (setupAction != null)
+        setupActionProvider.overrideWith(() => setupAction),
+    ],
+  );
+  container.listen(configProvider, (_, _) {});
+  addTearDown(container.dispose);
+  globalState.container = container;
+  container.read(viewSizeProvider.notifier).value = const Size(390, 844);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: TestApp(
+        locale: const Locale('en'),
+        child: SheetProvider(type: SheetType.bottomSheet, child: child),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+void main() {
+  setUp(() async {
+    await mockPreferences();
+    loadAppLocalizations(const Locale('en'));
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  test('formatLanProxyEndpoint builds HTTP and SOCKS5 proxy URIs', () {
+    expect(
+      formatLanProxyEndpoint(' 192.168.43.1 ', 7890),
+      'http://192.168.43.1:7890',
+    );
+    expect(
+      formatLanProxyEndpoint(
+        '192.168.43.1',
+        7890,
+        scheme: LanProxyScheme.socks5,
+      ),
+      'socks5://192.168.43.1:7890',
+    );
+  });
+
+  testWidgets('TetherHubSheet toggles allowLan, checks insets and targets, '
+      'copies values, and opens QR sheet', (tester) async {
+    final copied = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            final args = call.arguments as Map<Object?, Object?>;
+            copied.add(args['text']?.toString() ?? '');
+          }
+          return null;
+        });
+
+    final setupAction = _StubSetupAction();
+    final container = await _pumpTetherSheet(
+      tester,
+      setupAction: setupAction,
+      child: TetherHubSheet(
+        loadLanAddresses: () async => const ['192.168.43.1'],
+      ),
+    );
+
+    final scrollFinder = find.byType(CustomScrollView);
+    final bodyContext = tester.element(scrollFinder);
+    final l10n = AppLocalizations.of(bodyContext);
+    final sliverPadding = tester.widget<SliverPadding>(
+      find.byType(SliverPadding),
+    );
+    expect(bodyContext.bottomInset, 16);
+    expect(sliverPadding.padding.resolve(TextDirection.ltr).bottom, 36);
+
+    expect(find.text('192.168.43.1'), findsOneWidget);
+    expect(find.text('7890'), findsOneWidget);
+    expect(find.text('http://192.168.43.1:7890'), findsOneWidget);
+
+    final allowLanTile = find.ancestor(
+      of: find.text(l10n.allowLan),
+      matching: find.byType(ListItem),
+    );
+    expect(tester.getSize(allowLanTile).height, greaterThanOrEqualTo(44));
+
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pumpAndSettle();
+    expect(container.read(patchClashConfigProvider).allowLan, isTrue);
+    expect(setupAction.applyCalls, 1);
+    expect(find.text(l10n.tetherStatusReady), findsOneWidget);
+
+    await tester.tap(find.text('192.168.43.1'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('192.168.43.1'));
+
+    await tester.tap(find.text('7890'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('7890'));
+
+    final copyButton = find.widgetWithText(
+      OutlinedButton,
+      l10n.tetherCopyEndpoint,
+    );
+    await tester.ensureVisible(copyButton);
+    expect(tester.getSize(copyButton).height, greaterThanOrEqualTo(44));
+    await tester.tap(copyButton);
+    await tester.pumpAndSettle();
+    expect(copied, contains('http://192.168.43.1:7890'));
+
+    await tester.scrollUntilVisible(
+      find.text(l10n.tetherPhase2InfoTitle),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(l10n.tetherPhase2InfoTitle), findsOneWidget);
+    expect(find.text(l10n.tetherPhase2InfoDesc), findsOneWidget);
+
+    final qrButton = find.widgetWithText(FilledButton, l10n.tetherShowQrButton);
+    await tester.ensureVisible(qrButton);
+    expect(tester.getSize(qrButton).height, greaterThanOrEqualTo(44));
+    await tester.tap(qrButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HotspotQrSheet), findsOneWidget);
+    final qrFinder = find.byType(QrCodeView);
+    expect(qrFinder, findsOneWidget);
+    expect(
+      tester.widget<QrCodeView>(qrFinder).data,
+      'http://192.168.43.1:7890',
+    );
+
+    final schemeBar = find.descendant(
+      of: find.byType(HotspotQrSheet),
+      matching: find.byType(ConnectedButtonBar<LanProxyScheme>),
+    );
+    expect(tester.getSize(schemeBar).height, greaterThanOrEqualTo(44));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(HotspotQrSheet),
+        matching: find.text('SOCKS5'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<QrCodeView>(qrFinder).data,
+      'socks5://192.168.43.1:7890',
+    );
+
+    final qrCopyButton = find.descendant(
+      of: find.byType(HotspotQrSheet),
+      matching: find.widgetWithText(FilledButton, l10n.tetherCopyEndpoint),
+    );
+    final qrScrollable = find
+        .descendant(
+          of: find.byType(HotspotQrSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      qrCopyButton,
+      200,
+      scrollable: qrScrollable,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(qrCopyButton),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(qrCopyButton).height, greaterThanOrEqualTo(44));
+    await tester.tap(qrCopyButton);
+    await tester.pumpAndSettle();
+    expect(copied, contains('socks5://192.168.43.1:7890'));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TetherHubSheet rolls back and shows inline error banner '
+      'when applying allowLan fails or throws', (tester) async {
+    final setupAction = _StubSetupAction()..nextResult = false;
+    final container = await _pumpTetherSheet(
+      tester,
+      setupAction: setupAction,
+      child: TetherHubSheet(
+        loadLanAddresses: () async => const ['192.168.1.25'],
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomScrollView)),
+    );
+
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pumpAndSettle();
+    expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+    expect(find.text(l10n.tetherAllowLanApplyErrorTitle), findsOneWidget);
+    expect(find.text(l10n.tetherAllowLanApplyError), findsOneWidget);
+
+    setupAction
+      ..nextResult = true
+      ..nextError = StateError('core apply refused');
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pumpAndSettle();
+    expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+    expect(find.textContaining('core apply refused'), findsOneWidget);
+
+    setupAction.nextError = null;
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pumpAndSettle();
+    expect(container.read(patchClashConfigProvider).allowLan, isTrue);
+    expect(find.text(l10n.tetherAllowLanApplyErrorTitle), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TetherHubSheet rolls back allowLan cleanly if unmounted while '
+      'applyProfile fails or throws', (tester) async {
+    final falseGate = Completer<bool>();
+    final falseAction = _StubSetupAction()..pendingApply = falseGate;
+    final falseContainer = await _pumpTetherSheet(
+      tester,
+      setupAction: falseAction,
+      child: TetherHubSheet(
+        loadLanAddresses: () async => const ['192.168.1.30'],
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomScrollView)),
+    );
+
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pump();
+    expect(falseContainer.read(patchClashConfigProvider).allowLan, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    falseGate.complete(false);
+    await tester.pumpAndSettle();
+    expect(falseContainer.read(patchClashConfigProvider).allowLan, isFalse);
+    expect(tester.takeException(), isNull);
+
+    final errorGate = Completer<bool>();
+    final errorAction = _StubSetupAction()..pendingApply = errorGate;
+    final errorContainer = await _pumpTetherSheet(
+      tester,
+      setupAction: errorAction,
+      child: TetherHubSheet(
+        loadLanAddresses: () async => const ['192.168.1.31'],
+      ),
+    );
+
+    await tester.tap(find.text(l10n.allowLan));
+    await tester.pump();
+    expect(errorContainer.read(patchClashConfigProvider).allowLan, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    errorGate.completeError(StateError('aborted apply'));
+    await tester.pumpAndSettle();
+    expect(errorContainer.read(patchClashConfigProvider).allowLan, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TetherHubSheet handles empty LAN interface list cleanly', (
+    tester,
+  ) async {
+    await _pumpTetherSheet(
+      tester,
+      child: TetherHubSheet(loadLanAddresses: () async => const []),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomScrollView)),
+    );
+
+    expect(find.text(l10n.tetherNoLanAddressTitle), findsOneWidget);
+    expect(find.text(l10n.tetherShowQrButton), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('SmartHubQuickActionsSection opens TetherHubSheet', (
+    tester,
+  ) async {
+    final previousLister = listNetworkInterfaces;
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => const [];
+    addTearDown(() => listNetworkInterfaces = previousLister);
+
+    await _pumpTetherSheet(
+      tester,
+      child: const Scaffold(
+        title: 'Smart Hub',
+        body: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: SmartHubQuickActionsSection(
+                profile: null,
+                showBankPrivacy: false,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(SmartHubQuickActionsSection)),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text(l10n.tetherHubTitle),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text(l10n.tetherHubTitle));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TetherHubSheet), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+}

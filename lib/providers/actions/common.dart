@@ -3,12 +3,20 @@ part of '../action.dart';
 @Riverpod(keepAlive: true)
 class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
-  bool _isUpdatingTraffic = false;
+  StreamSubscription<TrafficSample>? _trafficSubscription;
+  var _trafficFeed = TrafficFeed.off;
   bool _isUpdateDialogOpen = false;
   CancelToken? _updateCancelToken;
 
   @override
-  void build() {}
+  void build() {
+    ref.onDispose(() => _trafficSubscription?.cancel());
+    ref.listen(coreStatusProvider, (_, _) => _syncTrafficFeed());
+    ref.listen(
+      appSettingProvider.select((state) => state.onlyStatisticsProxy),
+      (_, _) => _syncTrafficFeed(),
+    );
+  }
 
   void toggleRunning() {
     final running = !ref.read(isStartProvider);
@@ -55,46 +63,51 @@ class CommonAction extends _$CommonAction {
     });
   }
 
-  Future<void> updateTraffic() async {
-    if (_isUpdatingTraffic) {
+  /// The subscription ends with [TrafficFeed.off], so a feed nobody shows
+  /// costs the Core nothing.
+  void setTrafficFeed(TrafficFeed feed) {
+    if (_trafficFeed == feed) {
       return;
     }
-    _isUpdatingTraffic = true;
-    try {
-      final onlyStatisticsProxy = ref.read(
-        appSettingProvider.select((state) => state.onlyStatisticsProxy),
-      );
-      final [traffic, totalTraffic] = await Future.wait([
-        _readTraffic(() => _core.getTraffic(onlyStatisticsProxy)),
-        _readTraffic(() => _core.getTotalTraffic(onlyStatisticsProxy)),
-      ]);
-      if (traffic != null) {
-        ref.read(trafficsProvider.notifier).addTraffic(traffic);
-      }
-      if (totalTraffic != null) {
-        ref.read(totalTrafficProvider.notifier).value = totalTraffic;
-        ref
-            .read(dailyTrafficProvider.notifier)
-            .recordTotalSample(
-              up: totalTraffic.up.toInt(),
-              down: totalTraffic.down.toInt(),
-            );
-      }
-    } finally {
-      _isUpdatingTraffic = false;
-    }
+    _trafficFeed = feed;
+    _syncTrafficFeed();
   }
 
-  Future<Traffic?> _readTraffic(Future<Traffic> Function() request) async {
-    try {
-      return await request();
-    } catch (error) {
-      commonPrint.log(
-        'updateTraffic error: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
-      return null;
+  void _syncTrafficFeed() {
+    unawaited(_trafficSubscription?.cancel());
+    _trafficSubscription = null;
+    if (_trafficFeed == TrafficFeed.off ||
+        ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
     }
+    final onlyProxy = ref.read(
+      appSettingProvider.select((state) => state.onlyStatisticsProxy),
+    );
+    _trafficSubscription = _core.api
+        .watchTraffic(
+          intervalMs: 1000,
+          onlyProxy: onlyProxy,
+          changesOnly: _trafficFeed == TrafficFeed.changesOnly,
+        )
+        .listen(
+          (sample) {
+            ref
+                .read(trafficsProvider.notifier)
+                .addTraffic(trafficOf(sample.up, sample.down));
+            final total = trafficOf(sample.totalUp, sample.totalDown);
+            ref.read(totalTrafficProvider.notifier).value = total;
+            ref
+                .read(dailyTrafficProvider.notifier)
+                .recordTotalSample(
+                  up: total.up.toInt(),
+                  down: total.down.toInt(),
+                );
+          },
+          onError: (Object error) => commonPrint.log(
+            'traffic feed error: ${compactError(error)}',
+            logLevel: coreFailureLogLevel(error),
+          ),
+        );
   }
 
   Future<bool> autoCheckUpdate() async {
@@ -195,7 +208,7 @@ class CommonAction extends _$CommonAction {
           title: currentAppLocalizations.discoverNewVersion,
           message: _releaseSpan(context, tag, data['body'] as String?),
           confirmText: asset == null
-              ? currentAppLocalizations.confirm
+              ? currentAppLocalizations.goDownload
               : currentAppLocalizations.update,
           cancelText: isUser ? null : currentAppLocalizations.noLongerRemind,
         );
@@ -253,6 +266,19 @@ class CommonAction extends _$CommonAction {
     await _downloadUpdate(tag, updateAssetName(tag, asset));
   }
 
+  Future<void> _prepareUpdateDir(String directory, String keepName) async {
+    final updateDir = Directory(directory);
+    if (await updateDir.exists()) {
+      await for (final entity in updateDir.list(followLinks: false)) {
+        if (basename(entity.path) != keepName) {
+          await safeDeletePath(entity.path);
+        }
+      }
+    } else {
+      await updateDir.create(recursive: true);
+    }
+  }
+
   Future<void> _downloadUpdate(String tag, String name) async {
     final download = ref.read(updateDownloadStateProvider.notifier);
     final existing = download.value;
@@ -274,16 +300,7 @@ class CommonAction extends _$CommonAction {
     dialogs.showBanner(currentAppLocalizations.updateDownloadStarted);
     try {
       final directory = await appPath.updateDirPath;
-      final updateDir = Directory(directory);
-      if (await updateDir.exists()) {
-        await for (final entity in updateDir.list(followLinks: false)) {
-          if (basename(entity.path) != name) {
-            await safeDeletePath(entity.path);
-          }
-        }
-      } else {
-        await updateDir.create(recursive: true);
-      }
+      await _prepareUpdateDir(directory, name);
       var shown = 0;
       var lastTotal = 0;
       var lastSampleAt = DateTime.now();
@@ -382,11 +399,11 @@ class CommonAction extends _$CommonAction {
   Future<void> installUpdate() async {
     final download = ref.read(updateDownloadStateProvider);
     if (download is! UpdateReady) return;
+    ref.read(updateDownloadStateProvider.notifier).value = UpdateInstalling(
+      download.tag,
+      download.path,
+    );
     if (system.isAndroid) {
-      ref.read(updateDownloadStateProvider.notifier).value = UpdateInstalling(
-        download.tag,
-        download.path,
-      );
       final status = await app?.installPackage(download.path);
       if (status != null && packageInstallAborted(status)) {
         ref.read(updateDownloadStateProvider.notifier).value = UpdateReady(
@@ -408,29 +425,28 @@ class CommonAction extends _$CommonAction {
       await clearUpdateDownloads();
       return;
     }
-    ref.read(updateDownloadStateProvider.notifier).value = UpdateInstalling(
-      download.tag,
-      download.path,
-    );
     if (macosAppUpdate case final macos?) {
       await _installMacosUpdate(macos, download);
       return;
     }
-    final started = launchWindowsUpdateInstaller(
-      download.path,
-      windowsUpdateArguments(pid),
-    );
-    if (started == true) {
-      await ref.read(systemActionProvider.notifier).handleExit();
-    } else {
-      ref.read(updateDownloadStateProvider.notifier).value =
-          File(download.path).existsSync() ? download : null;
-      if (started == false) {
+    if (windows case final win?) {
+      final exitCode = await win.runas(
+        download.path,
+        windowsUpdateArguments(pid),
+      );
+      if (exitCode != null) {
+        await ref.read(systemActionProvider.notifier).handleExit();
+      } else {
+        ref.read(updateDownloadStateProvider.notifier).value =
+            File(download.path).existsSync() ? download : null;
         await _showUpdateFailure(
           download.tag,
           currentAppLocalizations.updateInstallFailed,
         );
       }
+    } else {
+      ref.read(updateDownloadStateProvider.notifier).value =
+          File(download.path).existsSync() ? download : null;
     }
   }
 
@@ -444,7 +460,11 @@ class CommonAction extends _$CommonAction {
         tag: download.tag,
         marker: await macosInstallFailurePath,
       );
-      if (!started) return;
+      if (!started) {
+        ref.read(updateDownloadStateProvider.notifier).value =
+            File(download.path).existsSync() ? download : null;
+        return;
+      }
     } catch (error) {
       commonPrint.log(
         'Update install failed: ${compactError(error)}',
@@ -483,6 +503,7 @@ class CommonAction extends _$CommonAction {
     final res = await dialogs.showMessage(
       title: currentAppLocalizations.updateFailed,
       message: TextSpan(text: message),
+      confirmText: currentAppLocalizations.goDownload,
     );
     if (res == true) {
       _openReleasePage(tag);

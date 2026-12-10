@@ -273,7 +273,6 @@ class _DelayText extends ConsumerStatefulWidget {
 class _DelayTextState extends ConsumerState<_DelayText> {
   final FocusNode _focusNode = SkipTraversalFocusNode();
   bool _isFocused = false;
-  bool _pressed = false;
 
   @override
   void initState() {
@@ -343,99 +342,6 @@ class _DelayTextState extends ConsumerState<_DelayText> {
         testUrl: widget.testUrl,
       ),
     );
-    if (phase != null && _pressed) {
-      _pressed = false;
-    }
-    final l = context.appLocalizations;
-    final delayLabel = delay == null
-        ? l.delayTest
-        : (delay > 0 ? '$delay ms' : delayFailureText(delay, l));
-    final semanticLabel = '${widget.proxy.name}, $delayLabel, ${l.delayTest}';
-    final tapChild = phase != null || delay == null
-        ? Semantics(
-            button: true,
-            enabled: phase == null,
-            label: semanticLabel,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: phase == null
-                  ? (_) => setState(() => _pressed = true)
-                  : null,
-              onTapUp: (_) {
-                if (_pressed) setState(() => _pressed = false);
-              },
-              onTapCancel: () {
-                if (_pressed) setState(() => _pressed = false);
-              },
-              onTap: phase == null ? _handleTestCurrentDelay : () {},
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: 48, minHeight: slot),
-                child: Align(
-                  alignment: widget.alignment,
-                  widthFactor: 1,
-                  child: AnimatedOpacity(
-                    opacity: (_pressed && phase == null) ? 0.55 : 1.0,
-                    duration: context.disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 100),
-                    child: _withFocusRing(context, switch (phase) {
-                      DelayTestPhase.running => ActivityIndicator(size: slot),
-                      DelayTestPhase.queued => GlyphIcon(
-                        AppGlyphs.clock,
-                        size: slot,
-                        color: context.colorScheme.onSurfaceVariant.opacity38,
-                      ),
-                      null => HoverTooltip(
-                        message: l.delayTest,
-                        child: GlyphIcon(AppGlyphs.bolt, size: slot),
-                      ),
-                    }),
-                  ),
-                ),
-              ),
-            ),
-          )
-        : Semantics(
-            button: true,
-            enabled: true,
-            label: semanticLabel,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (_) => setState(() => _pressed = true),
-              onTapUp: (_) => setState(() => _pressed = false),
-              onTapCancel: () => setState(() => _pressed = false),
-              onTap: _handleTestCurrentDelay,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: 48, minHeight: slot),
-                child: Align(
-                  alignment: widget.alignment,
-                  widthFactor: 1,
-                  child: AnimatedOpacity(
-                    opacity: _pressed ? 0.55 : 1.0,
-                    duration: context.disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 100),
-                    child: _withFocusRing(
-                      context,
-                      Text(
-                        delayLabel,
-                        maxLines: 1,
-                        style: AppTextStyle.caption2
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              overflow: TextOverflow.ellipsis,
-                              color: context.colorScheme.delayColor(delay),
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
     return Actions(
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
@@ -449,7 +355,48 @@ class _DelayTextState extends ConsumerState<_DelayText> {
         focusNode: _focusNode,
         child: SizedBox(
           height: slot,
-          child: FadeBox(alignment: widget.alignment, child: tapChild),
+          child: FadeBox(
+            alignment: widget.alignment,
+            child: phase != null || delay == null
+                ? SizedBox(
+                    height: slot,
+                    width: slot,
+                    child: _withFocusRing(context, switch (phase) {
+                      DelayTestPhase.running => ActivityIndicator(size: slot),
+                      DelayTestPhase.queued => GlyphIcon(
+                        AppGlyphs.clock,
+                        size: slot,
+                        color: context.colorScheme.onSurfaceVariant.opacity38,
+                      ),
+                      null => HoverTooltip(
+                        message: context.appLocalizations.delayTest,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _handleTestCurrentDelay,
+                          child: GlyphIcon(AppGlyphs.bolt, size: slot),
+                        ),
+                      ),
+                    }),
+                  )
+                : GestureDetector(
+                    onTap: _handleTestCurrentDelay,
+                    child: _withFocusRing(
+                      context,
+                      Text(
+                        delay > 0
+                            ? '$delay ms'
+                            : delayFailureText(delay, context.appLocalizations),
+                        maxLines: 1,
+                        style: AppTextStyle.caption2
+                            .of(context, emphasized: true)
+                            .copyWith(
+                              overflow: TextOverflow.ellipsis,
+                              color: context.colorScheme.delayColor(delay),
+                            ),
+                      ),
+                    ),
+                  ),
+          ),
         ),
       ),
     );

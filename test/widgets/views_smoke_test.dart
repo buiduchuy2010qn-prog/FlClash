@@ -164,7 +164,7 @@ void main() {
   testWidgets('tools opens the logs without rebuilding for each log', (
     tester,
   ) async {
-    const window = Size(1400, 1000);
+    const window = Size(390, 844);
     tester.view.physicalSize = window;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -206,7 +206,15 @@ void main() {
     debugOnRebuildDirtyWidget = null;
     expect(rebuilt, 0);
 
-    await tester.tap(find.text('Logs'));
+    final logsTarget = find.text('Logs');
+    await tester.scrollUntilVisible(
+      logsTarget,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(tester.element(logsTarget), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(logsTarget);
     await tester.pumpAndSettle();
 
     expect(find.byType(LogsView), findsOneWidget);

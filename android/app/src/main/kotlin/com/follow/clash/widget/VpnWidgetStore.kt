@@ -31,6 +31,24 @@ data class ExpiryAlertDecision(
     val bucketKey: String,
 )
 
+internal interface WidgetPrefsStorage {
+    fun getString(key: String, defaultValue: String?): String?
+
+    fun getInt(key: String, defaultValue: Int): Int
+
+    fun getLong(key: String, defaultValue: Long): Long
+
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean
+
+    fun putString(key: String, value: String)
+
+    fun putInt(key: String, value: Int)
+
+    fun putLong(key: String, value: Long)
+
+    fun putBoolean(key: String, value: Boolean)
+}
+
 internal fun evaluateExpiryStatus(
     expireEpochSec: Long?,
     nowMillis: Long,
@@ -95,25 +113,63 @@ object VpnWidgetStore {
     private const val KEY_LAST_ALERT_BUCKET = "last_alert_bucket"
     private const val KEY_LAST_ALERT_MS = "last_alert_ms"
 
-    fun load(context: Context): VpnWidgetSnapshot {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val delay = prefs.getInt(KEY_ACTIVE_DELAY, -1).takeIf { it > 0 }
-        val online = prefs.getInt(KEY_ONLINE_DEVICES, -1).takeIf { it >= 0 }
-        val limit = prefs.getInt(KEY_DEVICE_LIMIT, -1).takeIf { it > 0 }
-        val expire = prefs.getLong(KEY_EXPIRE_EPOCH, 0L).takeIf { it > 0L }
+    internal fun loadFrom(storage: WidgetPrefsStorage): VpnWidgetSnapshot {
+        val delay = storage.getInt(KEY_ACTIVE_DELAY, -1).takeIf { it > 0 }
+        val online = storage.getInt(KEY_ONLINE_DEVICES, -1).takeIf { it >= 0 }
+        val limit = storage.getInt(KEY_DEVICE_LIMIT, -1).takeIf { it > 0 }
+        val expire = storage.getLong(KEY_EXPIRE_EPOCH, 0L).takeIf { it > 0L }
         return VpnWidgetSnapshot(
-            profileName = prefs.getString(KEY_PROFILE_NAME, "").orEmpty(),
-            activeNode = prefs.getString(KEY_ACTIVE_NODE, "").orEmpty(),
+            profileName = storage.getString(KEY_PROFILE_NAME, "").orEmpty(),
+            activeNode = storage.getString(KEY_ACTIVE_NODE, "").orEmpty(),
             activeDelayMs = delay,
             onlineDevices = online,
             deviceLimit = limit,
             expireEpochSec = expire,
-            securityLevel = prefs.getString(KEY_SECURITY_LEVEL, "safe").orEmpty(),
-            securityScore = prefs.getInt(KEY_SECURITY_SCORE, 100),
-            speedBoost = prefs.getBoolean(KEY_SPEED_BOOST, false),
-            expiryAlertsEnabled = prefs.getBoolean(KEY_EXPIRY_ALERTS, true),
+            securityLevel = storage.getString(KEY_SECURITY_LEVEL, "safe").orEmpty().ifBlank { "safe" },
+            securityScore = storage.getInt(KEY_SECURITY_SCORE, 100),
+            speedBoost = storage.getBoolean(KEY_SPEED_BOOST, false),
+            expiryAlertsEnabled = storage.getBoolean(KEY_EXPIRY_ALERTS, true),
         )
     }
+
+    internal fun saveTo(storage: WidgetPrefsStorage, snapshot: VpnWidgetSnapshot) {
+        storage.putString(KEY_PROFILE_NAME, snapshot.profileName)
+        storage.putString(KEY_ACTIVE_NODE, snapshot.activeNode)
+        storage.putInt(KEY_ACTIVE_DELAY, snapshot.activeDelayMs ?: -1)
+        storage.putInt(KEY_ONLINE_DEVICES, snapshot.onlineDevices ?: -1)
+        storage.putInt(KEY_DEVICE_LIMIT, snapshot.deviceLimit ?: -1)
+        storage.putLong(KEY_EXPIRE_EPOCH, snapshot.expireEpochSec ?: 0L)
+        storage.putString(KEY_SECURITY_LEVEL, snapshot.securityLevel.ifBlank { "safe" })
+        storage.putInt(KEY_SECURITY_SCORE, snapshot.securityScore)
+        storage.putBoolean(KEY_SPEED_BOOST, snapshot.speedBoost)
+        storage.putBoolean(KEY_EXPIRY_ALERTS, snapshot.expiryAlertsEnabled)
+    }
+
+    internal fun pendingExpiryAlertFrom(
+        storage: WidgetPrefsStorage,
+        nowMillis: Long,
+    ): ExpiryAlertDecision? {
+        val snapshot = loadFrom(storage)
+        val lastBucket = storage.getString(KEY_LAST_ALERT_BUCKET, null)
+        val lastAlertMs = storage.getLong(KEY_LAST_ALERT_MS, 0L)
+        return evaluateNativeExpiryAlert(
+            snapshot = snapshot,
+            lastBucket = lastBucket,
+            lastAlertMs = lastAlertMs,
+            nowMillis = nowMillis,
+        )
+    }
+
+    internal fun markExpiryAlertDispatchedTo(
+        storage: WidgetPrefsStorage,
+        bucketKey: String,
+        nowMillis: Long,
+    ) {
+        storage.putString(KEY_LAST_ALERT_BUCKET, bucketKey)
+        storage.putLong(KEY_LAST_ALERT_MS, nowMillis)
+    }
+
+    fun load(context: Context): VpnWidgetSnapshot = loadFrom(AndroidWidgetPrefsStorage(context))
 
     fun save(context: Context, snapshot: VpnWidgetSnapshot) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
@@ -123,25 +179,17 @@ object VpnWidgetStore {
             putInt(KEY_ONLINE_DEVICES, snapshot.onlineDevices ?: -1)
             putInt(KEY_DEVICE_LIMIT, snapshot.deviceLimit ?: -1)
             putLong(KEY_EXPIRE_EPOCH, snapshot.expireEpochSec ?: 0L)
-            putString(KEY_SECURITY_LEVEL, snapshot.securityLevel)
+            putString(KEY_SECURITY_LEVEL, snapshot.securityLevel.ifBlank { "safe" })
             putInt(KEY_SECURITY_SCORE, snapshot.securityScore)
             putBoolean(KEY_SPEED_BOOST, snapshot.speedBoost)
             putBoolean(KEY_EXPIRY_ALERTS, snapshot.expiryAlertsEnabled)
         }
     }
 
-    fun pendingExpiryAlert(context: Context, nowMillis: Long = System.currentTimeMillis()): ExpiryAlertDecision? {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val snapshot = load(context)
-        val lastBucket = prefs.getString(KEY_LAST_ALERT_BUCKET, null)
-        val lastAlertMs = prefs.getLong(KEY_LAST_ALERT_MS, 0L)
-        return evaluateNativeExpiryAlert(
-            snapshot = snapshot,
-            lastBucket = lastBucket,
-            lastAlertMs = lastAlertMs,
-            nowMillis = nowMillis,
-        )
-    }
+    fun pendingExpiryAlert(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): ExpiryAlertDecision? = pendingExpiryAlertFrom(AndroidWidgetPrefsStorage(context), nowMillis)
 
     fun markExpiryAlertDispatched(
         context: Context,
@@ -151,6 +199,38 @@ object VpnWidgetStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_LAST_ALERT_BUCKET, bucketKey)
             putLong(KEY_LAST_ALERT_MS, nowMillis)
+        }
+    }
+
+    private class AndroidWidgetPrefsStorage(context: Context) : WidgetPrefsStorage {
+        private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        override fun getString(key: String, defaultValue: String?): String? =
+            prefs.getString(key, defaultValue)
+
+        override fun getInt(key: String, defaultValue: Int): Int =
+            prefs.getInt(key, defaultValue)
+
+        override fun getLong(key: String, defaultValue: Long): Long =
+            prefs.getLong(key, defaultValue)
+
+        override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+            prefs.getBoolean(key, defaultValue)
+
+        override fun putString(key: String, value: String) {
+            prefs.edit { putString(key, value) }
+        }
+
+        override fun putInt(key: String, value: Int) {
+            prefs.edit { putInt(key, value) }
+        }
+
+        override fun putLong(key: String, value: Long) {
+            prefs.edit { putLong(key, value) }
+        }
+
+        override fun putBoolean(key: String, value: Boolean) {
+            prefs.edit { putBoolean(key, value) }
         }
     }
 }

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/ip_quality/leak_check_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -14,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 Future<void> showProfileSecuritySheet(BuildContext context, Profile profile) {
   return showNestedSheet<void>(
     context,
-    builder: (_) => _ProfileSecuritySheet(profile: profile),
+    builder: (_) => ProfileSecuritySheet(profile: profile),
   );
 }
 
@@ -26,7 +25,7 @@ Widget buildProfileSecurityAuditItem({
 }) {
   final l = context.appLocalizations;
   final colors = context.colorScheme;
-  final trustedMap = ref.watch(trustedProfileSecurityProvider);
+  final trustedMap = ref.watch(trustedSecurityProfilesProvider);
   final isTrusted =
       securityReport != null &&
       isProfileReportTrusted(trustedMap, profile.id, securityReport);
@@ -67,24 +66,35 @@ Widget buildProfileSecurityAuditItem({
   );
 }
 
-class _ProfileSecuritySheet extends ConsumerStatefulWidget {
-  const _ProfileSecuritySheet({required this.profile});
+class ProfileSecuritySheet extends ConsumerStatefulWidget {
+  const ProfileSecuritySheet({
+    super.key,
+    required this.profile,
+    this.autoScan = true,
+  });
 
   final Profile profile;
+  final bool autoScan;
 
   @override
-  ConsumerState<_ProfileSecuritySheet> createState() =>
+  ConsumerState<ProfileSecuritySheet> createState() =>
       _ProfileSecuritySheetState();
 }
 
-class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
+class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
   bool _scanning = false;
   bool _hardening = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_scan());
+    if (widget.autoScan) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_scan());
+        }
+      });
+    }
   }
 
   Future<void> _scan() async {
@@ -103,110 +113,98 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
     }
   }
 
+  void _applyHardeningConfig() {
+    final hardDns = system.isDesktop
+        ? const [
+            '1.1.1.1',
+            '8.8.8.8',
+            'https://1.1.1.1/dns-query',
+            'https://8.8.8.8/dns-query',
+          ]
+        : const [
+            'https://1.1.1.1/dns-query',
+            'https://8.8.8.8/dns-query',
+            'tcp://1.1.1.1:53',
+            'tcp://8.8.8.8:53',
+          ];
+    final bootstrapDns = system.isDesktop
+        ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
+        : const ['1.1.1.1', '8.8.8.8', 'system'];
+    const directDns = ['1.1.1.1', '8.8.8.8'];
+    ref.read(patchClashConfigProvider.notifier).update((state) {
+      return state.copyWith(
+        allowLan: false,
+        ipv6: false,
+        generalOverrideKeys: {
+          ...state.generalOverrideKeys,
+          GeneralOverrideKey.ipv6,
+        },
+        externalController: ExternalControllerStatus.close,
+        hosts: const {},
+        tunOverride: system.isDesktop
+            ? state.tunOverride.copyWith(strictRoute: true)
+            : state.tunOverride,
+        tunOverrideKeys: system.isDesktop
+            ? {...state.tunOverrideKeys, TunOverrideKey.strictRoute}
+            : state.tunOverrideKeys,
+        dns: state.dns.copyWith(
+          enable: true,
+          ipv6: false,
+          preferH3: false,
+          useHosts: true,
+          respectRules: false,
+          enhancedMode: DnsMode.fakeIp,
+          nameserver: hardDns,
+          defaultNameserver: bootstrapDns,
+          proxyServerNameserver: bootstrapDns,
+          directNameserver: directDns,
+        ),
+        dnsOverrideKeys: {
+          ...state.dnsOverrideKeys,
+          DnsOverrideKey.enable,
+          DnsOverrideKey.ipv6,
+          DnsOverrideKey.preferH3,
+          DnsOverrideKey.useHosts,
+          DnsOverrideKey.respectRules,
+          DnsOverrideKey.enhancedMode,
+          DnsOverrideKey.nameserver,
+          DnsOverrideKey.defaultNameserver,
+          DnsOverrideKey.proxyServerNameserver,
+          DnsOverrideKey.directNameserver,
+        },
+      );
+    });
+    ref
+        .read(networkSettingProvider.notifier)
+        .update(
+          (state) =>
+              state.copyWith(bypassPrivateRoute: true, appendSystemDns: false),
+        );
+    ref
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(hideIp: true));
+    if (system.isAndroid || system.isWindows) {
+      ref.read(privacyScreenShieldProvider.notifier).value = true;
+    }
+    if (system.isAndroid) {
+      ref
+          .read(vpnSettingProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              ipv6: false,
+              dnsHijacking: true,
+              allowBypass: false,
+            ),
+          );
+    }
+  }
+
   Future<void> _applyAutoHarden() async {
     if (_hardening) return;
     setState(() => _hardening = true);
     final l = context.appLocalizations;
     try {
-      final hardDns = system.isDesktop
-          ? const [
-              '1.1.1.1',
-              '8.8.8.8',
-              'https://1.1.1.1/dns-query',
-              'https://8.8.8.8/dns-query',
-            ]
-          : const [
-              'https://1.1.1.1/dns-query',
-              'https://8.8.8.8/dns-query',
-              'tcp://1.1.1.1:53',
-              'tcp://8.8.8.8:53',
-            ];
-      final bootstrapDns = system.isDesktop
-          ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-          : const ['1.1.1.1', '8.8.8.8', 'system'];
-      const directDns = ['1.1.1.1', '8.8.8.8'];
-      ref.read(patchClashConfigProvider.notifier).update((state) {
-        return state.copyWith(
-          allowLan: false,
-          ipv6: false,
-          generalOverrideKeys: {
-            ...state.generalOverrideKeys,
-            GeneralOverrideKey.ipv6,
-          },
-          externalController: ExternalControllerStatus.close,
-          hosts: const {},
-          tunOverride: system.isDesktop
-              ? state.tunOverride.copyWith(strictRoute: true)
-              : state.tunOverride,
-          tunOverrideKeys: system.isDesktop
-              ? {...state.tunOverrideKeys, TunOverrideKey.strictRoute}
-              : state.tunOverrideKeys,
-          dns: state.dns.copyWith(
-            enable: true,
-            ipv6: false,
-            preferH3: false,
-            useHosts: true,
-            respectRules: false,
-            enhancedMode: DnsMode.fakeIp,
-            nameserver: hardDns,
-            defaultNameserver: bootstrapDns,
-            proxyServerNameserver: bootstrapDns,
-            directNameserver: directDns,
-          ),
-          dnsOverrideKeys: {
-            ...state.dnsOverrideKeys,
-            DnsOverrideKey.enable,
-            DnsOverrideKey.ipv6,
-            DnsOverrideKey.preferH3,
-            DnsOverrideKey.useHosts,
-            DnsOverrideKey.respectRules,
-            DnsOverrideKey.enhancedMode,
-            DnsOverrideKey.nameserver,
-            DnsOverrideKey.defaultNameserver,
-            DnsOverrideKey.proxyServerNameserver,
-            DnsOverrideKey.directNameserver,
-          },
-        );
-      });
-      ref
-          .read(networkSettingProvider.notifier)
-          .update(
-            (state) => state.copyWith(
-              bypassPrivateRoute: true,
-              appendSystemDns: false,
-            ),
-          );
-      ref
-          .read(appSettingProvider.notifier)
-          .update((state) => state.copyWith(hideIp: true));
-      if (system.isAndroid || system.isWindows) {
-        ref.read(privacyScreenShieldProvider.notifier).value = true;
-      }
-      if (system.isAndroid) {
-        ref
-            .read(vpnSettingProvider.notifier)
-            .update(
-              (state) => state.copyWith(
-                ipv6: false,
-                dnsHijacking: true,
-                allowBypass: false,
-              ),
-            );
-        final packages = ref.read(packagesProvider);
-        if (packages.isNotEmpty) {
-          final currentAccess = ref.read(vpnSettingProvider).accessControlProps;
-          final bypass = applyEssentialAppsBypass(currentAccess, [
-            for (final pkg in packages) pkg.packageName,
-          ]);
-          if (bypass.matchedCount > 0) {
-            ref
-                .read(vpnSettingProvider.notifier)
-                .update(
-                  (state) => state.copyWith(accessControlProps: bypass.props),
-                );
-          }
-        }
-      }
+      _applyHardeningConfig();
       await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
       if (!mounted) return;
       await ref
@@ -221,6 +219,23 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
       if (mounted) {
         setState(() => _hardening = false);
       }
+    }
+  }
+
+  Future<void> _toggleTrust(
+    ProfileSecurityReport report, {
+    required bool isTrusted,
+  }) async {
+    final l = context.appLocalizations;
+    final notifier = ref.read(trustedSecurityProfilesProvider.notifier);
+    if (isTrusted) {
+      await notifier.untrustProfile(widget.profile.id);
+      if (!mounted) return;
+      dialogs.showBanner(l.securityUntrustApplied);
+    } else {
+      await notifier.trustProfile(widget.profile.id, report);
+      if (!mounted) return;
+      dialogs.showBanner(l.securityTrustApplied, level: BannerLevel.success);
     }
   }
 
@@ -244,6 +259,7 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
         l.securityFindingLanRouteTitle,
       SecurityFindingCode.unencryptedCustomDns =>
         l.securityFindingPlainDnsTitle,
+      SecurityFindingCode.unscannedYaml => l.securityFindingUnscannedTitle,
     };
   }
 
@@ -268,9 +284,122 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
       SecurityFindingCode.privateLanRoutedToProxy =>
         l.securityFindingLanRouteDesc(finding.affectedCount),
       SecurityFindingCode.unencryptedCustomDns => l.securityFindingPlainDnsDesc,
+      SecurityFindingCode.unscannedYaml => l.securityFindingUnscannedDesc,
     };
     if (finding.samples.isEmpty) return base;
     return '$base (${finding.samples.join(', ')})';
+  }
+
+  Widget _buildOverviewSection(
+    BuildContext context, {
+    required ProfileSecurityReport? report,
+    required bool isTrusted,
+    required String levelLabel,
+    required Color levelColor,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return generateSection(
+      title: widget.profile.realLabel,
+      items: [
+        DetailRow(
+          title: l.status,
+          value: _scanning && report == null
+              ? const SkeletonText(width: 96)
+              : Text(
+                  report != null ? '${report.score}/100 · $levelLabel' : '...',
+                  style: AppTextStyle.subheadline
+                      .of(context, emphasized: true)
+                      .copyWith(
+                        color: levelColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                ),
+        ),
+        if (report != null)
+          DetailRow(
+            title: l.securityScannedCounts,
+            value: Text(
+              l.securityScannedCountsValue(
+                report.scannedProxies,
+                report.scannedRules,
+              ),
+            ),
+          ),
+        ListItem(
+          leading: _hardening
+              ? const ActivityIndicator(size: 18)
+              : const GlyphIcon(AppGlyphs.verified),
+          title: Text(l.securityAutoHarden),
+          subtitle: Text(l.securityAutoHardenDesc),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: _hardening ? null : () => unawaited(_applyAutoHarden()),
+        ),
+        if (report != null && (report.findings.isNotEmpty || isTrusted))
+          ListItem(
+            leading: GlyphIcon(
+              isTrusted ? AppGlyphs.verified : AppGlyphs.checkCircle,
+              color: isTrusted ? colors.success : null,
+            ),
+            title: Text(
+              isTrusted
+                  ? l.securityTrustedProfileTitle
+                  : l.securityTrustProfile,
+            ),
+            subtitle: Text(
+              isTrusted
+                  ? l.securityTrustedProfileDesc
+                  : l.securityTrustProfileDesc,
+            ),
+            trailing: GlyphIcon(
+              isTrusted ? AppGlyphs.undo : AppGlyphs.chevronForward,
+            ),
+            onTap: () => unawaited(_toggleTrust(report, isTrusted: isTrusted)),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFindingsSection(
+    BuildContext context,
+    ProfileSecurityReport report,
+  ) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    if (report.findings.isEmpty) {
+      return generateSection(
+        title: l.securityFindingsTitle,
+        items: [
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.verified, color: colors.success),
+            title: Text(l.securityNoRisksTitle),
+            subtitle: Text(l.securityNoRisksDesc),
+          ),
+        ],
+      );
+    }
+    return generateSection(
+      title: l.securityFindingsTitle,
+      items: [
+        for (final finding in report.findings)
+          ListItem(
+            leading: GlyphIcon(
+              switch (finding.severity) {
+                SecurityFindingSeverity.critical => AppGlyphs.error,
+                SecurityFindingSeverity.warning => AppGlyphs.warning,
+                SecurityFindingSeverity.info => AppGlyphs.info,
+              },
+              color: switch (finding.severity) {
+                SecurityFindingSeverity.critical => colors.error,
+                SecurityFindingSeverity.warning => colors.warning,
+                SecurityFindingSeverity.info => colors.primary,
+              },
+            ),
+            title: Text(_findingTitle(l, finding.code)),
+            subtitle: Text(_findingDesc(l, finding)),
+          ),
+      ],
+    );
   }
 
   @override
@@ -280,7 +409,7 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
     final report = ref.watch(
       profileSecurityProvider.select((s) => s[widget.profile.id]),
     );
-    final trustedMap = ref.watch(trustedProfileSecurityProvider);
+    final trustedMap = ref.watch(trustedSecurityProfilesProvider);
     final isTrusted =
         report != null &&
         isProfileReportTrusted(trustedMap, widget.profile.id, report);
@@ -313,143 +442,14 @@ class _ProfileSecuritySheetState extends ConsumerState<_ProfileSecuritySheet> {
               ),
               sliver: SliverList.list(
                 children: [
-                  generateSection(
-                    title: widget.profile.realLabel,
-                    items: [
-                      DetailRow(
-                        title: l.status,
-                        value: _scanning && report == null
-                            ? const SkeletonText(width: 96)
-                            : Text(
-                                report != null
-                                    ? '${report.score}/100 · $levelLabel'
-                                    : '...',
-                                style: AppTextStyle.subheadline
-                                    .of(context, emphasized: true)
-                                    .copyWith(
-                                      color: levelColor,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                              ),
-                      ),
-                      if (report != null)
-                        DetailRow(
-                          title: l.securityScannedCounts,
-                          value: Text(
-                            l.securityScannedCountsValue(
-                              report.scannedProxies,
-                              report.scannedRules,
-                            ),
-                          ),
-                        ),
-                      ListItem(
-                        leading: _hardening
-                            ? const ActivityIndicator(size: 18)
-                            : const GlyphIcon(AppGlyphs.verified),
-                        title: Text(l.securityAutoHarden),
-                        subtitle: Text(l.securityAutoHardenDesc),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: _hardening
-                            ? null
-                            : () => unawaited(_applyAutoHarden()),
-                      ),
-                      if (report != null &&
-                          (report.findings.isNotEmpty || isTrusted))
-                        ListItem(
-                          leading: GlyphIcon(
-                            isTrusted
-                                ? AppGlyphs.verified
-                                : AppGlyphs.checkCircle,
-                            color: isTrusted ? colors.success : null,
-                          ),
-                          title: Text(
-                            isTrusted
-                                ? l.securityTrustedProfileTitle
-                                : l.securityTrustProfile,
-                          ),
-                          subtitle: Text(
-                            isTrusted
-                                ? l.securityTrustedProfileDesc
-                                : l.securityTrustProfileDesc,
-                          ),
-                          trailing: GlyphIcon(
-                            isTrusted
-                                ? AppGlyphs.undo
-                                : AppGlyphs.chevronForward,
-                          ),
-                          onTap: () => unawaited(() async {
-                            final notifier = ref.read(
-                              trustedProfileSecurityProvider.notifier,
-                            );
-                            if (isTrusted) {
-                              await notifier.untrustProfile(widget.profile.id);
-                              if (!mounted) return;
-                              dialogs.showBanner(l.securityUntrustApplied);
-                            } else {
-                              await notifier.trustProfile(
-                                widget.profile.id,
-                                report,
-                              );
-                              if (!mounted) return;
-                              dialogs.showBanner(
-                                l.securityTrustApplied,
-                                level: BannerLevel.success,
-                              );
-                            }
-                          }()),
-                        ),
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.radar),
-                        title: Text(l.leakCheckTitle),
-                        subtitle: Text(l.leakCheckDesc),
-                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                        onTap: () => unawaited(showLeakCheckSheet(context)),
-                      ),
-                    ],
+                  _buildOverviewSection(
+                    context,
+                    report: report,
+                    isTrusted: isTrusted,
+                    levelLabel: levelLabel,
+                    levelColor: levelColor,
                   ),
-                  if (report != null && report.findings.isEmpty)
-                    generateSection(
-                      title: l.securityFindingsTitle,
-                      items: [
-                        ListItem(
-                          leading: GlyphIcon(
-                            AppGlyphs.verified,
-                            color: colors.success,
-                          ),
-                          title: Text(l.securityNoRisksTitle),
-                          subtitle: Text(l.securityNoRisksDesc),
-                        ),
-                      ],
-                    ),
-                  if (report != null && report.findings.isNotEmpty)
-                    generateSection(
-                      title: l.securityFindingsTitle,
-                      items: [
-                        for (final finding in report.findings)
-                          ListItem(
-                            leading: GlyphIcon(
-                              switch (finding.severity) {
-                                SecurityFindingSeverity.critical =>
-                                  AppGlyphs.error,
-                                SecurityFindingSeverity.warning =>
-                                  AppGlyphs.warning,
-                                SecurityFindingSeverity.info => AppGlyphs.info,
-                              },
-                              color: switch (finding.severity) {
-                                SecurityFindingSeverity.critical =>
-                                  colors.error,
-                                SecurityFindingSeverity.warning =>
-                                  colors.warning,
-                                SecurityFindingSeverity.info => colors.primary,
-                              },
-                            ),
-                            title: Text(_findingTitle(l, finding.code)),
-                            subtitle: Text(_findingDesc(l, finding)),
-                          ),
-                      ],
-                    ),
+                  if (report != null) _buildFindingsSection(context, report),
                 ],
               ),
             ),

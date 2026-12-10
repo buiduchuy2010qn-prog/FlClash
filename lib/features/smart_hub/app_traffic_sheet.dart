@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -15,22 +14,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 Future<void> showAppTrafficSheet(BuildContext context) {
   return showNestedSheet<void>(
     context,
-    builder: (_) => const _AppTrafficSheet(),
+    builder: (_) => const AppTrafficSheet(),
   );
 }
 
-class _AppTrafficSheet extends ConsumerStatefulWidget {
-  const _AppTrafficSheet();
+class AppTrafficSheet extends ConsumerStatefulWidget {
+  const AppTrafficSheet({super.key});
 
   @override
-  ConsumerState<_AppTrafficSheet> createState() => _AppTrafficSheetState();
+  ConsumerState<AppTrafficSheet> createState() => _AppTrafficSheetState();
 }
 
-class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
-  final _poller = ConnectionPoller();
+class _AppTrafficSheetState extends ConsumerState<AppTrafficSheet>
+    with ConnectionCountersMixin<AppTrafficSheet> {
+  late final ScrollController _controller;
   Timer? _timer;
   bool _sortBySpeed = true;
-  bool _polling = false;
   FindProcessMode? _previousProcessMode;
   void Function(PatchClashConfig Function(PatchClashConfig))?
   _updateClashConfig;
@@ -38,41 +37,46 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
   @override
   void initState() {
     super.initState();
-    if (system.isAndroid) {
-      final configNotifier = ref.read(patchClashConfigProvider.notifier);
-      final currentMode = ref.read(patchClashConfigProvider).findProcessMode;
-      if (currentMode != FindProcessMode.always) {
-        _previousProcessMode = currentMode;
-        _updateClashConfig = configNotifier.update;
-        Future<void>.microtask(() {
-          if (!mounted) return;
-          configNotifier.update(
-            (state) => state.copyWith(findProcessMode: FindProcessMode.always),
-          );
-        });
-      }
-      if (ref.read(packagesProvider).isEmpty) {
-        unawaited(ref.read(systemActionProvider.notifier).getPackages());
-      }
-    }
-    unawaited(_pollNow());
+    _controller = sheetScrollController(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _bootstrapAndroidMetadata();
+      _pollNow();
+    });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted ||
           !ref.read(appVisibleProvider) ||
           ModalRoute.of(context)?.isCurrent == false) {
         return;
       }
-      unawaited(_pollNow());
+      _pollNow();
     });
+  }
+
+  void _bootstrapAndroidMetadata() {
+    if (!system.isAndroid) return;
+    final configNotifier = ref.read(patchClashConfigProvider.notifier);
+    final currentMode = ref.read(patchClashConfigProvider).findProcessMode;
+    if (currentMode != FindProcessMode.always) {
+      _previousProcessMode = currentMode;
+      _updateClashConfig = configNotifier.update;
+      configNotifier.update(
+        (state) => state.copyWith(findProcessMode: FindProcessMode.always),
+      );
+    }
+    if (ref.read(packagesProvider).isEmpty) {
+      unawaited(ref.read(systemActionProvider.notifier).getPackages());
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _controller.dispose();
     final restoreMode = _previousProcessMode;
     final updateFn = _updateClashConfig;
     if (restoreMode != null && updateFn != null) {
-      Future<void>.microtask(() {
+      scheduleMicrotask(() {
         try {
           updateFn((state) => state.copyWith(findProcessMode: restoreMode));
         } catch (_) {}
@@ -81,21 +85,13 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
     super.dispose();
   }
 
-  Future<void> _pollNow() async {
-    if (_polling || !mounted) return;
-    _polling = true;
-    try {
-      await _poller.read(ref, reader: null, mounted: () => mounted);
-      if (!mounted) return;
-      ref
-          .read(appTrafficLedgerProvider.notifier)
-          .ingestConnections(ref.read(requestsProvider).list);
-      if (mounted) {
-        setState(() {});
-      }
-    } finally {
-      _polling = false;
-    }
+  void _pollNow() {
+    if (!mounted) return;
+    pollConnections(ref);
+    ref
+        .read(appTrafficLedgerProvider.notifier)
+        .ingestConnections(ref.read(requestsProvider).list);
+    setState(() {});
   }
 
   void _handleReset() {
@@ -106,10 +102,113 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
     dialogs.showBanner(l.appTrafficResetDone);
   }
 
+  Widget _buildSummarySection(
+    BuildContext context, {
+    required int activeApps,
+    required int liveDown,
+    required int liveUp,
+    required int sumDown,
+    required int sumUp,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return generateSection(
+      items: [
+        DetailRow(
+          title: l.appTrafficActiveApps(activeApps),
+          value: Text(
+            '↓ ${liveDown.traffic.show}/s · ↑ ${liveUp.traffic.show}/s',
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .toTabular
+                .copyWith(
+                  color: (liveDown + liveUp) > 0
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                ),
+          ),
+        ),
+        DetailRow(
+          title: l.total,
+          value: Text(
+            '↓ ${sumDown.traffic.show} · ↑ ${sumUp.traffic.show}',
+            style: AppTextStyle.subheadline.of(context).toTabular,
+          ),
+        ),
+        GroupedSectionItem(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: ConnectedButtonGroup(
+            children: [
+              for (final (index, isSpeedSort, label) in [
+                (0, true, l.appTrafficSortSpeed),
+                (1, false, l.appTrafficSortTotal),
+              ])
+                Expanded(
+                  child: ConnectedButton(
+                    selected: _sortBySpeed == isSpeedSort,
+                    first: index == 0,
+                    last: index == 1,
+                    outer: 12,
+                    inner: 6,
+                    background: colors.surfaceContainerHighest,
+                    semanticLabel: label,
+                    onTap: () => setState(() => _sortBySpeed = isSpeedSort),
+                    builder: (foreground) => SizedBox(
+                      height: 44,
+                      child: Center(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.footnote
+                              .of(context, emphasized: true)
+                              .copyWith(color: foreground),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEntriesSliver(
+    BuildContext context, {
+    required List<AppTrafficEntry> entries,
+    required int maxBytes,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    if (entries.isEmpty) {
+      return SliverToBoxAdapter(
+        child: generateSection(
+          title: l.appTrafficListTitle,
+          items: [
+            ListItem(
+              leading: GlyphIcon(
+                AppGlyphs.info,
+                color: colors.onSurfaceVariant,
+              ),
+              title: Text(l.appTrafficEmptyTitle),
+              subtitle: Text(l.appTrafficEmptyDesc),
+            ),
+          ],
+        ),
+      );
+    }
+    return generateSliverSection<AppTrafficEntry>(
+      title: l.appTrafficListTitle,
+      items: entries,
+      itemBuilder: (entry) => _AppTrafficRow(entry: entry, maxBytes: maxBytes),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final colors = context.colorScheme;
     ref.watch(appTrafficLedgerProvider);
     final log = ref.read(requestsProvider);
     final packages = ref.watch(packagesProvider);
@@ -148,7 +247,7 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
         IconButtonData(
           glyph: AppGlyphs.refresh,
           tooltip: l.appTrafficRefresh,
-          onPressed: () => unawaited(_pollNow()),
+          onPressed: _pollNow,
         ),
         IconButtonData(
           glyph: AppGlyphs.reset,
@@ -158,6 +257,7 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
       ],
       body: Builder(
         builder: (context) => CustomScrollView(
+          controller: _controller,
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
@@ -167,104 +267,20 @@ class _AppTrafficSheetState extends ConsumerState<_AppTrafficSheet> {
               sliver: SliverMainAxisGroup(
                 slivers: [
                   SliverToBoxAdapter(
-                    child: generateSection(
-                      items: [
-                        DetailRow(
-                          title: l.appTrafficActiveApps(activeApps),
-                          value: Text(
-                            '↓ ${liveDown.traffic.show}/s · ↑ ${liveUp.traffic.show}/s',
-                            style: AppTextStyle.subheadline
-                                .of(context, emphasized: true)
-                                .copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                  color: (liveDown + liveUp) > 0
-                                      ? colors.primary
-                                      : colors.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                        DetailRow(
-                          title: l.total,
-                          value: Text(
-                            '↓ ${sumDown.traffic.show} · ↑ ${sumUp.traffic.show}',
-                            style: AppTextStyle.subheadline
-                                .of(context)
-                                .copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                          ),
-                        ),
-                        GroupedSectionItem(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          child: ConnectedButtonGroup(
-                            children: [
-                              for (final (index, isSpeedSort, label) in [
-                                (0, true, l.appTrafficSortSpeed),
-                                (1, false, l.appTrafficSortTotal),
-                              ])
-                                Expanded(
-                                  child: ConnectedButton(
-                                    selected: _sortBySpeed == isSpeedSort,
-                                    first: index == 0,
-                                    last: index == 1,
-                                    outer: 12,
-                                    inner: 6,
-                                    background: colors.surfaceContainerHighest,
-                                    semanticLabel: label,
-                                    onTap: () => setState(
-                                      () => _sortBySpeed = isSpeedSort,
-                                    ),
-                                    builder: (foreground) => SizedBox(
-                                      height: 44,
-                                      child: Center(
-                                        child: Text(
-                                          label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTextStyle.footnote
-                                              .of(context, emphasized: true)
-                                              .copyWith(color: foreground),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    child: _buildSummarySection(
+                      context,
+                      activeApps: activeApps,
+                      liveDown: liveDown,
+                      liveUp: liveUp,
+                      sumDown: sumDown,
+                      sumUp: sumUp,
                     ),
                   ),
-                  if (entries.isEmpty)
-                    SliverToBoxAdapter(
-                      child: generateSection(
-                        title: l.appTrafficListTitle,
-                        items: [
-                          ListItem(
-                            leading: GlyphIcon(
-                              AppGlyphs.info,
-                              color: colors.onSurfaceVariant,
-                            ),
-                            title: Text(l.appTrafficEmptyTitle),
-                            subtitle: Text(l.appTrafficEmptyDesc),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    generateSliverSection<AppTrafficEntry>(
-                      title: l.appTrafficListTitle,
-                      items: entries,
-                      itemBuilder: (entry) =>
-                          _AppTrafficRow(entry: entry, maxBytes: maxBytes),
-                    ),
+                  _buildEntriesSliver(
+                    context,
+                    entries: entries,
+                    maxBytes: maxBytes,
+                  ),
                 ],
               ),
             ),
@@ -298,7 +314,7 @@ class _AppTrafficRow extends StatelessWidget {
         ? (entry.totalBytes / maxBytes).clamp(0.02, 1.0)
         : 0.02;
 
-    return Padding(
+    return GroupedSectionItem(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -326,9 +342,7 @@ class _AppTrafficRow extends StatelessWidget {
                       maxLines: 1,
                       style: AppTextStyle.subheadline
                           .of(context, emphasized: true)
-                          .copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                          .toTabular,
                     ),
                   ],
                 ),
@@ -342,10 +356,8 @@ class _AppTrafficRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyle.caption1
                             .of(context)
+                            .toTabular
                             .copyWith(
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
                               color: hasSpeed
                                   ? colors.primary
                                   : colors.onSurfaceVariant,
@@ -360,12 +372,8 @@ class _AppTrafficRow extends StatelessWidget {
                         textAlign: TextAlign.end,
                         style: AppTextStyle.caption1
                             .of(context)
-                            .copyWith(
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: colors.onSurfaceVariant,
-                            ),
+                            .toTabular
+                            .copyWith(color: colors.onSurfaceVariant),
                       ),
                     ),
                   ],

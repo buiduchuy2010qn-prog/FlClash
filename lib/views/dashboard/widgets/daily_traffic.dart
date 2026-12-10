@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/daily_traffic_store.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +42,11 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
     };
   }
 
+  void _cycleWindow() {
+    final nextIndex = (_window.index + 1) % _TrafficWindow.values.length;
+    setState(() => _window = _TrafficWindow.values[nextIndex]);
+  }
+
   Future<void> _confirmClear() async {
     final l = context.appLocalizations;
     final confirmed = await dialogs.showMessage(
@@ -53,33 +60,183 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildWindowSelector(BuildContext context) {
+    final colors = DashboardColors.of(context);
+    return ConnectedButtonGroup(
+      children: [
+        for (final (index, item) in _TrafficWindow.values.indexed)
+          Expanded(
+            child: ConnectedButton(
+              selected: item == _window,
+              first: index == 0,
+              last: index == _TrafficWindow.values.length - 1,
+              outer: _outer,
+              inner: 8,
+              background: colors.tone,
+              semanticLabel: _windowLabel(context, item),
+              onTap: () => setState(() => _window = item),
+              builder: (foreground) => SizedBox(
+                height: 44,
+                child: Center(
+                  child: Text(
+                    _windowLabel(context, item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(color: foreground),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildChart(
+    BuildContext context, {
+    required List<DailyTrafficDay> chartDays,
+  }) {
     final l = context.appLocalizations;
-    final ledger = ref.watch(dailyTrafficProvider);
-    final forecast = ref.watch(currentQuotaForecastProvider);
+    final colors = DashboardColors.of(context);
+    final peak = chartDays.fold<int>(
+      0,
+      (prev, d) => d.total > prev ? d.total : prev,
+    );
+    return Semantics(
+      label: l.dailyTrafficChartSemantics(
+        chartDays.length,
+        dashboardTraffic(peak),
+      ),
+      child: CustomPaint(
+        painter: _DailyTrafficBarPainter(
+          days: chartDays,
+          highlightLast: _window == _TrafficWindow.today,
+          activeColor: context.colorScheme.primary,
+          mutedColor: colors.tone2,
+        ),
+      ),
+    );
+  }
+
+  Widget? _buildForecastText(BuildContext context, QuotaForecast? forecast) {
+    if (forecast == null ||
+        (forecast.avgDailyBytes <= 0 &&
+            forecast.status != QuotaBurnStatus.exhausted)) {
+      return null;
+    }
+    final l = context.appLocalizations;
     final colors = DashboardColors.of(context);
     final colorScheme = context.colorScheme;
-
-    final summary = switch (_window) {
-      _TrafficWindow.today => ledger.today(),
-      _ => null,
-    };
-    final windowSum = summary != null
-        ? (up: summary.up, down: summary.down, total: summary.total)
-        : ledger.sumDays(_window.days);
-    final chartDays = ledger.recentDays(
-      _window == _TrafficWindow.today ? 7 : _window.days,
+    final text = forecast.status == QuotaBurnStatus.exhausted
+        ? l.quotaExhaustedHint
+        : (forecast.daysUntilExpiry != null &&
+              forecast.estimatedDaysLeft != null &&
+              forecast.estimatedDaysLeft! >= forecast.daysUntilExpiry!)
+        ? l.quotaSafeUntilExpiry(dashboardTraffic(forecast.avgDailyBytes))
+        : forecast.estimatedDaysLeft != null
+        ? l.quotaDaysEstimate(
+            dashboardTraffic(forecast.avgDailyBytes),
+            forecast.estimatedDaysLeft!,
+          )
+        : l.quotaAvgDaily(dashboardTraffic(forecast.avgDailyBytes));
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyle.footnote
+          .of(context)
+          .copyWith(
+            color: forecast.status == QuotaBurnStatus.comfortable
+                ? colorScheme.onSurfaceVariant
+                : colors.warn,
+          ),
     );
+  }
 
+  Widget _buildDesktop(
+    BuildContext context, {
+    required ({int up, int down, int total}) windowSum,
+    required List<DailyTrafficDay> chartDays,
+  }) {
+    final l = context.appLocalizations;
+    final density = DashboardDensityScope.of(context);
     return DashboardCard(
       semanticLabel: l.dailyTraffic,
+      onTap: () => unawaited(showDailyTrafficSheet(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: density.isCompact ? 6 : 10,
+        children: [
+          DashboardCardHeader(
+            glyph: AppGlyphs.dataUsage,
+            title: l.dailyTraffic,
+            trailing: [
+              Semantics(
+                button: true,
+                excludeSemantics: true,
+                label: _windowLabel(context, _window),
+                child: GestureDetector(
+                  onTap: _cycleWindow,
+                  child: DashboardChip(label: _windowLabel(context, _window)),
+                ),
+              ),
+              DashboardIconButton(
+                glyph: AppGlyphs.delete,
+                tooltip: l.clearDailyTraffic,
+                onPressed: _confirmClear,
+              ),
+            ],
+          ),
+          DashboardCappedRow(
+            share: 0.52,
+            start: DashboardFitText(
+              dashboardTraffic(windowSum.total),
+              style: DashboardText.figure(
+                context,
+                density.isCompact ? AppTextStyle.title3 : AppTextStyle.title2,
+              ),
+            ),
+            end: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                _TrafficDirectionStat(
+                  glyph: AppGlyphs.arrowUp,
+                  label: dashboardTraffic(windowSum.up),
+                ),
+                _TrafficDirectionStat(
+                  glyph: AppGlyphs.arrowDown,
+                  label: dashboardTraffic(windowSum.down),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _buildChart(context, chartDays: chartDays)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobile(
+    BuildContext context, {
+    required ({int up, int down, int total}) windowSum,
+    required List<DailyTrafficDay> chartDays,
+    required QuotaForecast? forecast,
+  }) {
+    final l = context.appLocalizations;
+    final forecastWidget = _buildForecastText(context, forecast);
+    return DashboardCard(
+      semanticLabel: l.dailyTraffic,
+      onTap: () => unawaited(showDailyTrafficSheet(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.dataUsage,
             title: l.dailyTraffic,
+            chevron: true,
             trailing: [
               DashboardIconButton(
                 glyph: AppGlyphs.delete,
@@ -89,36 +246,7 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
             ],
           ),
           const SizedBox(height: 10),
-          ConnectedButtonGroup(
-            children: [
-              for (final (index, item) in _TrafficWindow.values.indexed)
-                Expanded(
-                  child: ConnectedButton(
-                    selected: item == _window,
-                    first: index == 0,
-                    last: index == _TrafficWindow.values.length - 1,
-                    outer: _outer,
-                    inner: 8,
-                    background: colors.tone,
-                    semanticLabel: _windowLabel(context, item),
-                    onTap: () => setState(() => _window = item),
-                    builder: (foreground) => SizedBox(
-                      height: 44,
-                      child: Center(
-                        child: Text(
-                          _windowLabel(context, item),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.footnote
-                              .of(context, emphasized: true)
-                              .copyWith(color: foreground),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          _buildWindowSelector(context),
           const SizedBox(height: 12),
           DashboardFitText(
             dashboardTraffic(windowSum.total),
@@ -143,61 +271,41 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
             ],
           ),
           const SizedBox(height: 10),
-          Semantics(
-            label: l.dailyTrafficChartSemantics(
-              chartDays.length,
-              dashboardTraffic(
-                chartDays.fold<int>(
-                  0,
-                  (prev, d) => d.total > prev ? d.total : prev,
-                ),
-              ),
-            ),
-            child: SizedBox(
-              height: 36,
-              child: CustomPaint(
-                painter: _DailyTrafficBarPainter(
-                  days: chartDays,
-                  highlightLast: _window == _TrafficWindow.today,
-                  activeColor: colorScheme.primary,
-                  mutedColor: colors.tone2,
-                ),
-              ),
-            ),
+          SizedBox(
+            height: 36,
+            child: _buildChart(context, chartDays: chartDays),
           ),
-          if (forecast != null &&
-              (forecast.avgDailyBytes > 0 ||
-                  forecast.status == QuotaBurnStatus.exhausted)) ...[
+          if (forecastWidget != null) ...[
             const SizedBox(height: 8),
-            Text(
-              forecast.status == QuotaBurnStatus.exhausted
-                  ? l.quotaExhaustedHint
-                  : (forecast.daysUntilExpiry != null &&
-                        forecast.estimatedDaysLeft != null &&
-                        forecast.estimatedDaysLeft! >=
-                            forecast.daysUntilExpiry!)
-                  ? l.quotaSafeUntilExpiry(
-                      dashboardTraffic(forecast.avgDailyBytes),
-                    )
-                  : forecast.estimatedDaysLeft != null
-                  ? l.quotaDaysEstimate(
-                      dashboardTraffic(forecast.avgDailyBytes),
-                      forecast.estimatedDaysLeft!,
-                    )
-                  : l.quotaAvgDaily(dashboardTraffic(forecast.avgDailyBytes)),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.footnote
-                  .of(context)
-                  .copyWith(
-                    color: forecast.status == QuotaBurnStatus.comfortable
-                        ? colorScheme.onSurfaceVariant
-                        : colors.warn,
-                  ),
-            ),
+            forecastWidget,
           ],
         ],
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ledger = ref.watch(dailyTrafficProvider);
+    final forecast = ref.watch(currentQuotaForecastProvider);
+    final summary = switch (_window) {
+      _TrafficWindow.today => ledger.today(),
+      _ => null,
+    };
+    final windowSum = summary != null
+        ? (up: summary.up, down: summary.down, total: summary.total)
+        : ledger.sumDays(_window.days);
+    final chartDays = ledger.recentDays(
+      _window == _TrafficWindow.today ? 7 : _window.days,
+    );
+    if (DashboardDensityScope.of(context).isDesktop) {
+      return _buildDesktop(context, windowSum: windowSum, chartDays: chartDays);
+    }
+    return _buildMobile(
+      context,
+      windowSum: windowSum,
+      chartDays: chartDays,
+      forecast: forecast,
     );
   }
 }
@@ -216,10 +324,16 @@ class _TrafficDirectionStat extends StatelessWidget {
       spacing: 4,
       children: [
         GlyphIcon(glyph, size: 14, color: color),
-        Text(
-          label,
-          maxLines: 1,
-          style: AppTextStyle.footnote.of(context).copyWith(color: color),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.footnote
+                .of(context)
+                .toTabular
+                .copyWith(color: color),
+          ),
         ),
       ],
     );

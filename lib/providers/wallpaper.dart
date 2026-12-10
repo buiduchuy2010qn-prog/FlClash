@@ -63,61 +63,104 @@ double clampWallpaperScrim(double value) {
 class WallpaperNotifier extends Notifier<WallpaperState> {
   static const _wallpaperFileName = 'custom_wallpaper.img';
   var _disposed = false;
+  var _epoch = 0;
+  Completer<WallpaperState>? _hydratedCompleter;
+
+  Future<WallpaperState> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
 
   @override
   WallpaperState build() {
     _disposed = false;
-    ref.onDispose(() => _disposed = true);
-    unawaited(_hydrate());
+    _epoch = 0;
+    final completer = Completer<WallpaperState>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(const WallpaperState());
+      }
+    });
+    unawaited(_hydrate(_epoch, completer));
     return const WallpaperState();
   }
 
-  Future<void> _hydrate() async {
-    final storedPath = await preferences.getWallpaperPath();
-    final qualityKey = await preferences.getWallpaperQuality();
-    final scrim = await preferences.getWallpaperScrimOpacity();
-    if (_disposed) return;
+  void _completeHydration(WallpaperState value) {
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(value);
+    }
+  }
 
-    var resolvedPath = storedPath;
-    if (resolvedPath != null && resolvedPath.isNotEmpty) {
-      final exists = await File(resolvedPath).exists();
-      if (!exists) {
-        resolvedPath = null;
-        await preferences.setWallpaperPath(null);
+  Future<void> _hydrate(
+    int expectedEpoch,
+    Completer<WallpaperState> completer,
+  ) async {
+    var result = const WallpaperState();
+    try {
+      final storedPath = await preferences.getWallpaperPath();
+      final qualityKey = await preferences.getWallpaperQuality();
+      final scrim = await preferences.getWallpaperScrimOpacity();
+      if (_disposed || _epoch != expectedEpoch) return;
+
+      var resolvedPath = storedPath;
+      if (resolvedPath != null && resolvedPath.isNotEmpty) {
+        final exists = await File(resolvedPath).exists();
+        if (!exists) {
+          resolvedPath = null;
+          await preferences.setWallpaperPath(null);
+        }
+      }
+      if (_disposed || _epoch != expectedEpoch) return;
+      result = WallpaperState(
+        path: resolvedPath,
+        quality: WallpaperQuality.fromKey(qualityKey),
+        scrimOpacity: clampWallpaperScrim(scrim),
+        revision: state.revision + 1,
+      );
+      state = result;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
       }
     }
-    if (_disposed) return;
-    state = WallpaperState(
-      path: resolvedPath,
-      quality: WallpaperQuality.fromKey(qualityKey),
-      scrimOpacity: clampWallpaperScrim(scrim),
-      revision: state.revision + 1,
-    );
   }
 
   Future<void> setWallpaperBytes(Uint8List bytes) async {
+    _epoch++;
     final homeDir = await appPath.homeDirPath;
     final targetPath = p.join(homeDir, _wallpaperFileName);
     await File(targetPath).safeWriteAsBytes(bytes);
     await preferences.setWallpaperPath(targetPath);
     if (_disposed) return;
     state = state.copyWith(path: targetPath, revision: state.revision + 1);
+    _completeHydration(state);
   }
 
   Future<void> setQuality(WallpaperQuality quality) async {
+    _epoch++;
     await preferences.setWallpaperQuality(quality.key);
     if (_disposed) return;
     state = state.copyWith(quality: quality, revision: state.revision + 1);
+    _completeHydration(state);
   }
 
   Future<void> setScrimOpacity(double value) async {
+    _epoch++;
     final clamped = clampWallpaperScrim(value);
     await preferences.setWallpaperScrimOpacity(clamped);
     if (_disposed) return;
     state = state.copyWith(scrimOpacity: clamped);
+    _completeHydration(state);
   }
 
   Future<void> clearWallpaper() async {
+    _epoch++;
     final currentPath = state.path;
     await preferences.setWallpaperPath(null);
     if (currentPath != null && currentPath.isNotEmpty) {
@@ -125,6 +168,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
     }
     if (_disposed) return;
     state = state.copyWith(clearPath: true, revision: state.revision + 1);
+    _completeHydration(state);
   }
 }
 

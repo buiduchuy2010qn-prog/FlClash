@@ -1,6 +1,7 @@
 export 'active_polling.dart';
 export 'chip_title.dart';
 export 'config_item.dart';
+export 'connection_counters.dart';
 export 'grouped_section_item.dart';
 export 'icon.dart';
 export 'input.dart';

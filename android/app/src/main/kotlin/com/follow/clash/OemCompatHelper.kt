@@ -12,6 +12,7 @@ import java.util.Locale
 
 object OemCompatHelper {
     private const val MILLET_NO_RESTRICT_APP = "MILLET_NO_RESTRICT_APP"
+    private val EXTRA_DEV_TOGGLE_OEMS = setOf("xiaomi", "oppo", "vivo", "huawei")
 
     internal fun classifyOem(
         manufacturer: String?,
@@ -73,6 +74,9 @@ object OemCompatHelper {
         }
         return "standard"
     }
+
+    internal fun needsExtraDeveloperToggle(oem: String): Boolean =
+        oem.trim().lowercase(Locale.ROOT) in EXTRA_DEV_TOGGLE_OEMS
 
     private val systemPropertiesGetMethod by lazy {
         runCatching {
@@ -301,15 +305,17 @@ object OemCompatHelper {
 
     fun getDeviceCompatStatus(context: Context): Map<String, Any?> {
         val oem = detectOem()
+        val apiRPlus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         return mapOf(
             "oem" to oem,
             "manufacturer" to (Build.MANUFACTURER ?: ""),
             "model" to (Build.MODEL ?: ""),
             "sdkInt" to Build.VERSION.SDK_INT,
-            "tetherSupported" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R),
+            "tetherSupported" to apiRPlus,
+            "wirelessAdbSupported" to apiRPlus,
             "batteryUnrestricted" to isBatteryUnrestricted(context),
             "usbDebuggingEnabled" to isUsbDebuggingEnabled(context),
-            "needsExtraDeveloperToggle" to (oem in setOf("xiaomi", "oppo", "vivo", "huawei")),
+            "needsExtraDeveloperToggle" to needsExtraDeveloperToggle(oem),
         )
     }
 

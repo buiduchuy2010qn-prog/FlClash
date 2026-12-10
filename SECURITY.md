@@ -1,20 +1,20 @@
 # Security Policy
 
 ## Scope & Supported Versions
-This repository provides an independent, GNU GPL-3.0-licensed fork of FlClash maintained for Vietnamese localization, mobile stability, push notification/widget reliability, and battery/thermal efficiency.
+This repository provides an independent, GNU GPL-3.0-licensed fork of FlClash maintained for Vietnamese localization, multi-platform verified OTA delivery, and Concord Rust core integration.
 
-- Latest supported release line: `Android v0.9.67+ (arm64 / armv7)`, `Windows v0.9.67+`
-- Built-in VPN profile security scanner (`lib/common/profile_security_audit.dart`) and runtime auto-hardening protect against untrusted MITM interception, exposed control APIs, sensitive host overrides, unencrypted proxies, and DNS leaks.
-- Only general-purpose open-source client code is distributed here; no external proxy servers, subscriptions, or user credentials are bundled.
+- Active pre-release line (Concord Rust Phase 1): `v0.9.68-pre.1` (`Android arm64 / armv7`, `Windows amd64`), isolated on the pre-release update channel (`pre`) alongside the stable `v0.9.67` line on `main`.
+- In-app OTA updates verify package integrity against release `SHA256SUMS` manifests prior to installation, and remote minimum-version checks fail open when offline.
+- Only general-purpose open-source client code is distributed here; no hosted proxy servers, commercial subscriptions, or user credentials are bundled.
 
 ## Reporting a Vulnerability
-If you discover a security issue in this fork's modifications (such as update signature checks, local service bindings, or configuration handling):
+If you discover a security issue in this fork's modifications (such as update verification, version gating, local service bindings, or configuration handling):
 
 1. Do **not** disclose exploitable details publicly before a fix is prepared.
-2. Open a private vulnerability report via GitHub Security Advisories (`Private vulnerability reporting`) on this repository (or contact `@buiduchuy2010qn-prog` directly with reproduction steps and affected versions).
-3. For vulnerabilities originating in the upstream **FlClash** client or **mihomo / Clash.Meta** core, please also follow upstream disclosure channels:
-   - https://github.com/chen08209/FlClash/security
-   - https://github.com/MetaCubeX/mihomo/security
+2. Open a private vulnerability report via GitHub Security Advisories (`Private vulnerability reporting`) on [buiduchuy2010qn-prog/FlClash](https://github.com/buiduchuy2010qn-prog/FlClash) (or contact `@buiduchuy2010qn-prog` directly with reproduction steps and affected versions).
+3. For vulnerabilities originating in the upstream **FlClash** client or **Concord** core, please also follow upstream disclosure channels:
+   - https://github.com/concord-net/FlClash/security
+   - https://github.com/concord-net/concord/security
 
 ## Copyright, License & Trademark Inquiries
 Upstream authors, contributors, or rights holders who have questions or requests regarding GNU GPL-3.0 compliance, attribution, trademarks, or repository notices are invited to contact the fork maintainer privately through GitHub Security Advisories (`Private vulnerability reporting`) on [buiduchuy2010qn-prog/FlClash](https://github.com/buiduchuy2010qn-prog/FlClash) so any concern can be verified and addressed promptly.

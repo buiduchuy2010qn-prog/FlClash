@@ -24,6 +24,10 @@ object VpnWidgetController {
     @Volatile
     private var lastSpeedRefreshElapsedMs = 0L
 
+    fun launch() {
+        start(GlobalState.application)
+    }
+
     fun start(context: Context) {
         val ctx = context.applicationContext
         synchronized(lock) {
@@ -42,22 +46,13 @@ object VpnWidgetController {
         }
         GlobalState.launch {
             LiveTelemetry.speedText.collectLatest {
+                if (!VpnWidgetProvider.hasWidgets(ctx)) return@collectLatest
                 val now = SystemClock.elapsedRealtime()
                 val remaining = SPEED_REFRESH_MIN_INTERVAL_MS - (now - lastSpeedRefreshElapsedMs)
                 if (remaining > 0L) {
                     delay(remaining)
                 }
                 lastSpeedRefreshElapsedMs = SystemClock.elapsedRealtime()
-                refreshNow(ctx)
-            }
-        }
-        GlobalState.launch {
-            LiveTelemetry.hotspotActive.collectLatest {
-                refreshNow(ctx)
-            }
-        }
-        GlobalState.launch {
-            LiveTelemetry.hotspotClientCount.collectLatest {
                 refreshNow(ctx)
             }
         }
@@ -89,11 +84,13 @@ object VpnWidgetController {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = AppWidgetManager.getInstance(context) ?: return false
         if (!manager.isRequestPinAppWidgetSupported) return false
-        return manager.requestPinAppWidget(
-            VpnWidgetProvider.componentName(context),
-            null,
-            null,
-        )
+        return runCatching {
+            manager.requestPinAppWidget(
+                VpnWidgetProvider.componentName(context),
+                null,
+                null,
+            )
+        }.getOrDefault(false)
     }
 
     private fun maybeDispatchExpiryAlert(context: Context) {

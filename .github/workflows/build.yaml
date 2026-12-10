@@ -1,4 +1,5 @@
 name: build
+run-name: ${{ github.ref_type == 'tag' && format('release {0}', github.ref_name) || '' }}
 
 on:
   push:
@@ -11,7 +12,7 @@ on:
         required: false
         default: 'all'
       release_tag:
-        description: 'Optional explicit tag (e.g. v0.9.41)'
+        description: 'Optional explicit tag (e.g. v0.9.68-pre.1)'
         required: false
         default: ''
       release_notes:
@@ -27,9 +28,11 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.50.1'
-  GO_VERSION: '1.27.1'
+  FLUTTER_VERSION: '3.50.2'
+  GO_VERSION: '1.27.3'
   NDK_VERSION: r28c
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
 
 jobs:
   version:
@@ -38,16 +41,15 @@ jobs:
     outputs:
       release_tag: ${{ steps.meta.outputs.release_tag }}
       app_version: ${{ steps.meta.outputs.app_version }}
-      core_changed: ${{ steps.meta.outputs.core_changed }}
       target_platform: ${{ steps.meta.outputs.target_platform }}
       is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Resolve version and core diff
+      - name: Resolve version and target scope
         id: meta
         shell: bash
         env:
@@ -70,17 +72,14 @@ jobs:
             base="${BASH_REMATCH[1]}"
             release_tag="$INPUT_TAG"
           else
-            latest_patch="$(git tag -l 'v0.9.*' | sed -n 's/^v0\.9\.\([0-9][0-9]*\)$/\1/p' | sort -n | tail -n 1)"
-            if [ -n "$latest_patch" ]; then
-              patch=$((latest_patch + 1))
-            else
-              patch=7
+            base="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)"
+            if [ -z "$base" ]; then
+              base="0.9.68"
             fi
-            base="0.9.${patch}"
-            release_tag="v${base}"
+            release_tag="v${base}-pre.1"
           fi
           committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
-          floor=2026115003
+          floor=2026121001
           if ((${committed:-0} > floor)); then
             floor="$committed"
           fi
@@ -98,13 +97,6 @@ jobs:
               ;;
           esac
 
-          latest_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | awk -v cur="$release_tag" '$0 != cur { print; exit }')"
-          if [ -z "$latest_tag" ] || ! git diff --quiet "$latest_tag"..HEAD -- core/; then
-            core_changed="true"
-          else
-            core_changed="false"
-          fi
-
           if [[ "$release_tag" == *-pre.* ]]; then
             is_prerelease="true"
           else
@@ -113,10 +105,9 @@ jobs:
 
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
           echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
-          echo "core_changed=$core_changed" >> "$GITHUB_OUTPUT"
           echo "target_platform=$target_platform" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
-          echo "Resolved: version=$app_version tag=$release_tag is_prerelease=$is_prerelease core_changed=$core_changed target_platform=$target_platform"
+          echo "Resolved: version=$app_version tag=$release_tag is_prerelease=$is_prerelease target_platform=$target_platform"
 
   dart:
     name: L10n & Verify
@@ -124,18 +115,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: true
+          submodules: recursive
 
       - name: Test git hooks
         run: bash tool/hooks/test.sh
 
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: plugins/rust_api/rust
+          workspaces: |
+            plugins/rust_api/rust
+            concord
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Flutter
@@ -165,46 +172,14 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
-      - name: Skip the Go core build hook
-        run: |
-          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+      - name: Skip the Core build hook
+        run: yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
 
-      - name: Run localization, packaging, OTA, 4G, and lint tests
-        run: >-
-          flutter test
-          test/l10n
-          test/lint
-          test/tool/package_test.dart
-          test/models/dns_override_test.dart
-          test/models/config_test.dart
-          test/common/task_test.dart
-          test/common/task_general_override_test.dart
-          test/common/protocol_test.dart
-          test/common/link_test.dart
-          test/common/v2ray_link_test.dart
-          test/common/daily_traffic_store_test.dart
-          test/common/version_gate_test.dart
-          test/common/app_localizations_test.dart
-          test/common/app_update_test.dart
-          test/common/request_test.dart
-          test/common/request_subscription_ua_test.dart
-          test/common/release_asset_test.dart
-          test/common/release_version_test.dart
-          test/common/preferences_test.dart
-          test/common/profile_security_audit_test.dart
-          test/common/adblock_and_speedtest_test.dart
-          test/common/helpers_test.dart
-          test/common/carrier_plan_matcher_test.dart
-          test/common/cloudflare_warp_generator_test.dart
-          test/common/windows_hotspot_helper_test.dart
-          test/providers/proxies_action_test.dart
-          test/providers/speed_boost_preset_test.dart
-          test/providers/backup_action_test.dart
-          test/features/smart_hub_sheets_test.dart
-          test/views/dashboard/proxy_groups_card_test.dart
-          test/widgets/update_dialog_test.dart
-          test/widgets/memory_info_test.dart
-          test/widgets/proxy_card_focus_test.dart
+      - name: Check the config the app sends
+        run: dart run tool/check_sent_config.dart
+
+      - name: Run tests
+        run: dart run tool/test.dart -- --reporter expanded
 
   build-android:
     name: Build Android APK (ARM64 + ARMv7)
@@ -213,7 +188,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: recursive
@@ -227,49 +202,46 @@ jobs:
           mv pubspec.yaml.tmp pubspec.yaml
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android Signing
         shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "${{ secrets.KEYSTORE }}" ]; then
-            echo "${{ secrets.KEYSTORE }}" | base64 --decode > android/app/keystore.jks
-            {
-              echo "keyAlias=${{ secrets.KEY_ALIAS }}"
-              echo "storePassword=${{ secrets.STORE_PASSWORD }}"
-              echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
-            } >> android/local.properties
-            keytool -list -keystore android/app/keystore.jks -storepass "${{ secrets.STORE_PASSWORD }}" >/dev/null
-          else
-            echo "::error::Missing KEYSTORE secret; refusing to generate random keystore" >&2
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+            echo "::error::Missing Android signing secrets; refusing to generate random keystore" >&2
             exit 1
           fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
+          chmod 600 android/app/keystore.jks
+          {
+            printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
+            printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
+          } >> android/local.properties
+          keytool -list -keystore android/app/keystore.jks -storepass "$SIGNING_STORE_PASSWORD" >/dev/null
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
-          cache-dependency-path: core/go.sum
-
-      - name: Verify Go Core
-        if: needs.version.outputs.core_changed == 'true'
-        working-directory: core
-        env:
-          CGO_ENABLED: 0
-        run: |
-          test -z "$(gofmt -l ./*.go)" || { gofmt -d ./*.go >&2; exit 1; }
-          go test -count=1 . ./tun
-          GOOS=android GOARCH=arm64 go vet -tags=with_gvisor . ./mobile ./tun ./platform
-          GOOS=linux GOARCH=arm GOARM=7 go vet -tags=with_gvisor . ./tun
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: plugins/rust_api/rust
+          workspaces: |
+            concord
+            plugins/rust_api/rust
+            android/core/jni
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Gradle
@@ -298,11 +270,8 @@ jobs:
 
       - name: Fetch CA certificates
         shell: bash
-        env:
-          CA_BUNDLE: cacert-2026-09-25.pem
-          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
         run: |
-          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
@@ -316,14 +285,23 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
         run: |
+          grep -q '^flutter\.sdk=' local.properties || echo "flutter.sdk=$FLUTTER_ROOT" >> local.properties
+          grep -q '^sdk\.dir=' local.properties || echo "sdk.dir=$ANDROID_HOME" >> local.properties
+          wrapper="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
+          test -d "$wrapper" || flutter precache
+          cp -R "$wrapper/." .
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :service:testDebugUnitTest :common:testDebugUnitTest --no-daemon -Ptarget-platform=android-arm64,android-arm
+          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest \
+            --no-daemon -Ptarget-platform=android-arm64 \
+            -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
 
       - name: Verify APK signing certificate
         shell: bash
         run: |
           apksigner_bin="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          aapt2_bin="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)"
           test -x "$apksigner_bin"
+          test -x "$aapt2_bin"
           mapfile -t apk_files < <(find dist -maxdepth 1 -name '*.apk' | sort)
           if [ "${#apk_files[@]}" -ne 2 ]; then
             echo "::error::Expected 2 APKs (arm64 + armv7), found ${#apk_files[@]}: ${apk_files[*]}" >&2
@@ -333,6 +311,7 @@ jobs:
           find dist -maxdepth 1 -name 'FlClash-*-android-armv7.apk' | grep -q .
           for apk_file in "${apk_files[@]}"; do
             echo "=== Verifying $apk_file ==="
+            "$aapt2_bin" dump badging "$apk_file" | grep -q "package: name='com.follow.clash'"
             cert_out="$("$apksigner_bin" verify --print-certs "$apk_file")"
             echo "$cert_out"
             echo "$cert_out" | grep -qi "598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce"
@@ -342,7 +321,7 @@ jobs:
         run: ls -lh dist
 
       - name: Upload Android Artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: artifact-android
           path: ./dist
@@ -358,8 +337,9 @@ jobs:
         run: git config --global core.longpaths true
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           submodules: recursive
 
       - name: Apply version
@@ -370,12 +350,19 @@ jobs:
           sed "s/^version: .*/version: $APP_VERSION/" pubspec.yaml > pubspec.yaml.tmp
           mv pubspec.yaml.tmp pubspec.yaml
 
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
-          cache-dependency-path: core/go.sum
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
@@ -384,6 +371,7 @@ jobs:
           workspaces: |
             services/helper
             plugins/rust_api/rust
+            concord
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Flutter
@@ -394,31 +382,33 @@ jobs:
           cache: true
 
       - name: Get Flutter Dependency
+        shell: bash
         run: |
           flutter --version
           flutter pub get
           flutter gen-l10n
 
-      # The core embeds this bundle and FlClashHttpOverrides.trustCoreRoots loads it for Dart.
-      # Pinned by hash, so a new bundle from https://curl.se/docs/caextract.html is a reviewed bump.
       - name: Fetch CA certificates
         shell: bash
-        env:
-          CA_BUNDLE: cacert-2026-09-25.pem
-          CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
         run: |
-          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
       - name: Build Windows Package
         run: dart tool/package.dart windows --tag "${{ needs.version.outputs.release_tag }}" --env "${{ needs.version.outputs.is_prerelease == 'true' && 'pre' || 'stable' }}" -v
 
-      - name: List dist artifacts
-        run: Get-ChildItem dist
+      - name: Verify Windows outputs
+        shell: bash
+        run: |
+          find dist -maxdepth 1 -name 'FlClash-*-windows-amd64-setup.exe' | grep -q .
+          find dist -maxdepth 1 -name 'FlClash-*-windows-amd64-portable.zip' | grep -q .
+          find dist -maxdepth 1 -name 'FlClash-*-SHA256SUMS' | grep -q .
+          test -s dist/manifest.json
+          ls -lh dist
 
       - name: Upload Windows Artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: artifact-windows
           path: ./dist
@@ -431,7 +421,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
@@ -522,6 +512,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
           name: FlClash ${{ needs.version.outputs.release_tag }}
           prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}
           make_latest: ${{ steps.merge.outputs.make_latest }}

@@ -17,8 +17,13 @@ class VersionGateNotifier extends Notifier<VersionGateState> {
     return const VersionGateState();
   }
 
-  int get _currentVersionCode =>
-      int.tryParse(globalState.packageInfo.buildNumber) ?? 0;
+  int get _currentVersionCode {
+    try {
+      return int.tryParse(globalState.packageInfo.buildNumber) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   Future<void> _hydrateAndCheck() async {
     final cachedRaw = await preferences.getVersionGateCache();

@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/yaml.dart';
 
 enum ProfileRiskLevel { safe, caution, danger }
+
+typedef ProfileSecurityLevel = ProfileRiskLevel;
 
 enum SecurityFindingSeverity { critical, warning, info }
 
@@ -18,7 +21,11 @@ enum SecurityFindingCode {
   allowLanForced,
   privateLanRoutedToProxy,
   unencryptedCustomDns,
+  unscannedYaml,
 }
+
+const defaultMaxAuditYamlBytes = 4 * 1024 * 1024;
+const _maxSamples = 4;
 
 bool isHardDangerFindingCode(SecurityFindingCode code) => switch (code) {
   SecurityFindingCode.mitmEnabled ||
@@ -87,9 +94,6 @@ class ProfileSecurityReport {
   );
 }
 
-const _maxAuditYamlBytes = 4 * 1024 * 1024;
-const _maxSamples = 4;
-
 const _loopbackHosts = {'127.0.0.1', 'localhost', '::1', '[::1]'};
 const _safeHijackIps = {'127.0.0.1', '::1', '0.0.0.0', 'localhost'};
 const _weakCiphers = {
@@ -142,6 +146,7 @@ const _sensitiveHostKeywords = [
   'telegram.org',
 ];
 const _directTargets = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
+final _ipv6UlaPattern = RegExp(r'^f[cd][0-9a-f]{2}:');
 
 bool _asBool(Object? value) {
   if (value is bool) return value;
@@ -191,7 +196,10 @@ bool _isCarrierWsTunnelProxy(Map<String, Object?> proxy) {
   if (type == 'vmess') {
     final cipher = _str(proxy['cipher']).toLowerCase();
     final security = _str(proxy['security']).toLowerCase();
-    if (cipher == 'none' || security == 'none') {
+    if (cipher == 'none' ||
+        cipher == 'zero' ||
+        security == 'none' ||
+        security == 'zero') {
       return false;
     }
   }
@@ -310,8 +318,7 @@ bool _isPrivateIpRuleTarget(String criterion) {
   if (lower.startsWith('192.168.') ||
       lower.startsWith('10.') ||
       lower.startsWith('127.') ||
-      lower.startsWith('fc') ||
-      lower.startsWith('fd') ||
+      _ipv6UlaPattern.hasMatch(lower) ||
       lower.startsWith('fe80:') ||
       lower == '::1' ||
       lower.startsWith('::1/')) {
@@ -359,55 +366,46 @@ bool _isEncryptedOrSystemResolver(String server) {
       lower == 'system';
 }
 
-ProfileSecurityReport auditProfileSecurityTask(
-  ({String rawYaml, String? subscriptionUrl}) input,
-) {
-  return auditProfileSecurity(
-    rawYaml: input.rawYaml,
-    subscriptionUrl: input.subscriptionUrl,
-  );
+bool _hasProxyAuthentication(Map<String, Object?> root) {
+  final auth = root['authentication'];
+  if (auth is! List) return false;
+  return auth.any((entry) {
+    final pair = _str(entry);
+    final sep = pair.indexOf(':');
+    return sep > 0 && sep < pair.length - 1;
+  });
 }
 
-ProfileSecurityReport auditProfileSecurity({
-  required String rawYaml,
-  String? subscriptionUrl,
-  DateTime? now,
+({Map<String, Object?> root, String? unscannedReason}) _parseAuditRoot(
+  String rawYaml, {
+  required int maxBytes,
+  required bool oversizedYaml,
 }) {
-  final refNow = now ?? DateTime.now();
-  final findings = <ProfileSecurityFinding>[];
-  var penalty = 0;
-
-  if (subscriptionUrl != null && _isHttpInsecureUrl(subscriptionUrl)) {
-    findings.add(
-      ProfileSecurityFinding(
-        code: SecurityFindingCode.insecureSubscriptionUrl,
-        severity: SecurityFindingSeverity.warning,
-        affectedCount: 1,
-        samples: [subscriptionUrl.trim()],
-      ),
-    );
-    penalty += 15;
+  if (oversizedYaml) {
+    return (root: const {}, unscannedReason: 'oversized');
   }
-
-  Map<String, Object?> root = const {};
-  var yamlUnscanned = false;
-  if (rawYaml.trim().isNotEmpty) {
-    if (rawYaml.length > _maxAuditYamlBytes) {
-      yamlUnscanned = true;
-    } else {
-      try {
-        final parsed = loadPlainYaml(rawYaml);
-        if (parsed is Map) {
-          root = _asStringMap(parsed);
-        } else {
-          yamlUnscanned = true;
-        }
-      } catch (_) {
-        yamlUnscanned = true;
-      }
+  if (rawYaml.trim().isEmpty) {
+    return (root: const {}, unscannedReason: null);
+  }
+  if (rawYaml.length > maxBytes || utf8.encode(rawYaml).length > maxBytes) {
+    return (root: const {}, unscannedReason: 'oversized');
+  }
+  try {
+    final parsed = loadPlainYaml(rawYaml);
+    if (parsed is Map) {
+      return (root: _asStringMap(parsed), unscannedReason: null);
     }
+    return (root: const {}, unscannedReason: 'malformed');
+  } catch (_) {
+    return (root: const {}, unscannedReason: 'malformed');
   }
+}
 
+int _auditCoreExposure(
+  Map<String, Object?> root,
+  List<ProfileSecurityFinding> findings,
+) {
+  var penalty = 0;
   final mitm = _asStringMap(root['mitm']);
   if (_asBool(mitm['enable']) ||
       _asBool(mitm['decrypt-untrusted']) ||
@@ -425,27 +423,23 @@ ProfileSecurityReport auditProfileSecurity({
   final controllerRaw = _str(root['external-controller']);
   final controllerUnix = _str(root['external-controller-unix']);
   final controllerPipe = _str(root['external-controller-pipe']);
-  final exposedControllers = <String>[];
+  final exposed = <String>[];
   if (controllerRaw.isNotEmpty) {
     final host = _extractHost(controllerRaw);
     final secret = _str(root['secret']);
     if ((host.isNotEmpty && !_loopbackHosts.contains(host)) || secret.isEmpty) {
-      exposedControllers.add(controllerRaw);
+      exposed.add(controllerRaw);
     }
   }
-  if (controllerUnix.isNotEmpty) {
-    exposedControllers.add(controllerUnix);
-  }
-  if (controllerPipe.isNotEmpty) {
-    exposedControllers.add(controllerPipe);
-  }
-  if (exposedControllers.isNotEmpty) {
+  if (controllerUnix.isNotEmpty) exposed.add(controllerUnix);
+  if (controllerPipe.isNotEmpty) exposed.add(controllerPipe);
+  if (exposed.isNotEmpty) {
     findings.add(
       ProfileSecurityFinding(
         code: SecurityFindingCode.externalControllerExposed,
         severity: SecurityFindingSeverity.critical,
-        affectedCount: exposedControllers.length,
-        samples: exposedControllers.take(_maxSamples).toList(),
+        affectedCount: exposed.length,
+        samples: exposed.take(_maxSamples).toList(),
       ),
     );
     penalty += 30;
@@ -464,9 +458,7 @@ ProfileSecurityReport auditProfileSecurity({
       final suspicious = targets.any(
         (ip) => ip.isNotEmpty && !_safeHijackIps.contains(ip.toLowerCase()),
       );
-      if (suspicious) {
-        hijacked.add(domain);
-      }
+      if (suspicious) hijacked.add(domain);
     }
     if (hijacked.isNotEmpty) {
       findings.add(
@@ -480,10 +472,16 @@ ProfileSecurityReport auditProfileSecurity({
       penalty += 35;
     }
   }
+  return penalty;
+}
 
+({int penalty, int scannedProxies}) _auditProxies(
+  Map<String, Object?> root,
+  List<ProfileSecurityFinding> findings,
+) {
   final rawProxies = root['proxies'];
   final proxies = rawProxies is List ? rawProxies : const [];
-  var scannedProxies = 0;
+  var scanned = 0;
   final plaintextSamples = <String>[];
   var plaintextCount = 0;
   final skipVerifySamples = <String>[];
@@ -494,7 +492,7 @@ ProfileSecurityReport auditProfileSecurity({
   for (final item in proxies) {
     if (item is! Map) continue;
     final proxy = _asStringMap(item);
-    scannedProxies++;
+    scanned++;
     final label = _str(proxy['name']).isNotEmpty
         ? _str(proxy['name'])
         : _str(proxy['server']);
@@ -520,10 +518,10 @@ ProfileSecurityReport auditProfileSecurity({
     }
   }
 
+  var penalty = 0;
   if (plaintextCount > 0) {
     final severe =
-        plaintextCount >= 3 ||
-        (scannedProxies > 0 && plaintextCount * 2 >= scannedProxies);
+        plaintextCount >= 3 || (scanned > 0 && plaintextCount * 2 >= scanned);
     findings.add(
       ProfileSecurityFinding(
         code: SecurityFindingCode.plaintextNodes,
@@ -536,9 +534,8 @@ ProfileSecurityReport auditProfileSecurity({
     );
     penalty += severe ? 25 : 12;
   }
-
   if (skipVerifyCount > 0) {
-    final severe = scannedProxies > 0 && skipVerifyCount * 2 >= scannedProxies;
+    final severe = scanned > 0 && skipVerifyCount * 2 >= scanned;
     findings.add(
       ProfileSecurityFinding(
         code: SecurityFindingCode.skipCertVerifyNodes,
@@ -551,7 +548,6 @@ ProfileSecurityReport auditProfileSecurity({
     );
     penalty += severe ? 25 : 15;
   }
-
   if (carrierSniCount > 0) {
     findings.add(
       ProfileSecurityFinding(
@@ -563,7 +559,14 @@ ProfileSecurityReport auditProfileSecurity({
     );
     penalty += 8;
   }
+  return (penalty: penalty, scannedProxies: scanned);
+}
 
+({int penalty, int scannedRules}) _auditNetworkAndRules(
+  Map<String, Object?> root,
+  List<ProfileSecurityFinding> findings,
+) {
+  var penalty = 0;
   final insecureProviders = <String>[];
   for (final section in const ['proxy-providers', 'rule-providers']) {
     final map = _asStringMap(root[section]);
@@ -587,7 +590,7 @@ ProfileSecurityReport auditProfileSecurity({
     penalty += 12;
   }
 
-  if (_asBool(root['allow-lan'])) {
+  if (_asBool(root['allow-lan']) && !_hasProxyAuthentication(root)) {
     findings.add(
       const ProfileSecurityFinding(
         code: SecurityFindingCode.allowLanForced,
@@ -637,32 +640,95 @@ ProfileSecurityReport auditProfileSecurity({
   if (_asBool(dns['enable']) &&
       rawNameservers is List &&
       rawNameservers.isNotEmpty) {
-    final resolvers = [
+    final customPlain = [
       for (final item in rawNameservers)
-        if (_str(item).isNotEmpty) _str(item),
+        if (_str(item).isNotEmpty &&
+            !_isEncryptedOrSystemResolver(_str(item)) &&
+            !_wellKnownPlainResolvers.contains(_bareDnsAddress(_str(item))))
+          _str(item),
     ];
-    if (resolvers.isNotEmpty) {
-      final customPlain = [
-        for (final ns in resolvers)
-          if (!_isEncryptedOrSystemResolver(ns) &&
-              !_wellKnownPlainResolvers.contains(_bareDnsAddress(ns)))
-            ns,
-      ];
-      if (customPlain.isNotEmpty) {
-        findings.add(
-          ProfileSecurityFinding(
-            code: SecurityFindingCode.unencryptedCustomDns,
-            severity: SecurityFindingSeverity.warning,
-            affectedCount: customPlain.length,
-            samples: customPlain.take(_maxSamples).toList(),
-          ),
-        );
-        penalty += 8;
-      }
+    if (customPlain.isNotEmpty) {
+      findings.add(
+        ProfileSecurityFinding(
+          code: SecurityFindingCode.unencryptedCustomDns,
+          severity: SecurityFindingSeverity.warning,
+          affectedCount: customPlain.length,
+          samples: customPlain.take(_maxSamples).toList(),
+        ),
+      );
+      penalty += 8;
     }
   }
+  return (penalty: penalty, scannedRules: scannedRules);
+}
 
+ProfileSecurityReport auditProfileSecurityTask(
+  ({String rawYaml, String? subscriptionUrl}) input,
+) {
+  return auditProfileSecurity(
+    rawYaml: input.rawYaml,
+    subscriptionUrl: input.subscriptionUrl,
+  );
+}
+
+ProfileSecurityReport auditProfileYaml(
+  String yaml, {
+  String? subscriptionUrl,
+  DateTime? now,
+  int maxBytes = defaultMaxAuditYamlBytes,
+}) {
+  return auditProfileSecurity(
+    rawYaml: yaml,
+    subscriptionUrl: subscriptionUrl,
+    now: now,
+    maxBytes: maxBytes,
+  );
+}
+
+ProfileSecurityReport auditProfileSecurity({
+  required String rawYaml,
+  String? subscriptionUrl,
+  DateTime? now,
+  int maxBytes = defaultMaxAuditYamlBytes,
+  bool oversizedYaml = false,
+}) {
+  final refNow = now ?? DateTime.now();
+  final findings = <ProfileSecurityFinding>[];
+  var penalty = 0;
+
+  if (subscriptionUrl != null && _isHttpInsecureUrl(subscriptionUrl)) {
+    findings.add(
+      ProfileSecurityFinding(
+        code: SecurityFindingCode.insecureSubscriptionUrl,
+        severity: SecurityFindingSeverity.warning,
+        affectedCount: 1,
+        samples: [subscriptionUrl.trim()],
+      ),
+    );
+    penalty += 15;
+  }
+
+  final (:root, :unscannedReason) = _parseAuditRoot(
+    rawYaml,
+    maxBytes: maxBytes,
+    oversizedYaml: oversizedYaml,
+  );
+  penalty += _auditCoreExposure(root, findings);
+  final proxyResult = _auditProxies(root, findings);
+  penalty += proxyResult.penalty;
+  final netResult = _auditNetworkAndRules(root, findings);
+  penalty += netResult.penalty;
+
+  final yamlUnscanned = unscannedReason != null;
   if (yamlUnscanned) {
+    findings.add(
+      ProfileSecurityFinding(
+        code: SecurityFindingCode.unscannedYaml,
+        severity: SecurityFindingSeverity.warning,
+        affectedCount: 1,
+        samples: [unscannedReason],
+      ),
+    );
     penalty = math.max(penalty, 45);
   }
 
@@ -679,8 +745,8 @@ ProfileSecurityReport auditProfileSecurity({
   return ProfileSecurityReport(
     score: score,
     level: level,
-    scannedProxies: scannedProxies,
-    scannedRules: scannedRules,
+    scannedProxies: proxyResult.scannedProxies,
+    scannedRules: netResult.scannedRules,
     findings: List.unmodifiable(findings),
     scannedAt: refNow,
   );

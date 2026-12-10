@@ -31,11 +31,7 @@ class BackupAction extends _$BackupAction {
           stagingDirPath: stagingDirPath,
         ));
       } on BackupException catch (e) {
-        throw MessageException(switch (e.failure) {
-          BackupFailure.invalid => currentAppLocalizations.invalidBackupFile,
-          BackupFailure.newerVersion =>
-            currentAppLocalizations.backupFromNewerVersion,
-        });
+        throw _backupError(e);
       }
       await applyRestore(data, option, stagingDirPath: stagingDirPath);
       return true;
@@ -61,6 +57,19 @@ class BackupAction extends _$BackupAction {
     await Directory(join(homeDirPath, 'restore')).safeDelete(recursive: true);
   }
 
+  MessageException _backupError(BackupException error) {
+    return MessageException(switch (error.failure) {
+      BackupFailure.invalid => currentAppLocalizations.invalidBackupFile,
+      BackupFailure.newerVersion =>
+        currentAppLocalizations.backupFromNewerVersion,
+      BackupFailure.tooManyEntries =>
+        currentAppLocalizations.backupTooManyFiles(maxBackupEntries),
+      BackupFailure.tooLarge => currentAppLocalizations.backupTooLarge(
+        maxBackupExtractedBytes ~/ (1024 * 1024),
+      ),
+    });
+  }
+
   Future<String> _createArchive(String workDir) async {
     final databaseSnapshotPath = join(workDir, backupDatabaseName);
     await database.customStatement('VACUUM INTO ?', [databaseSnapshotPath]);
@@ -70,29 +79,32 @@ class BackupAction extends _$BackupAction {
       database.clashProvidersDao.query().get(),
       database.mitmModulesDao.query().get(),
     ).wait;
-    final configMap = ref.read(configProvider).toJson();
+    final config = ref.read(configProvider);
+    final configMap = config.copyWith.tailscale(authKey: '').toJson();
     configMap['version'] = await preferences.getVersion();
+    await ref.read(dailyTrafficProvider.notifier).flush();
+    final plugin = ref.read(mobileAppPluginProvider);
     configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
-      exportHotspotState: system.isAndroid
-          ? () => app?.exportHotspotState() ?? Future.value(null)
-          : null,
-      exportBankPrivacyState: system.isAndroid
-          ? () => app?.exportBankPrivacyState() ?? Future.value(null)
-          : null,
+      exportBankPrivacyState: plugin?.exportBankPrivacyState,
+      hideTimeoutProxies: config.proxiesStyleProps.hideTimeoutProxies,
     );
     final archivePath = join(workDir, 'backup.zip');
-    await backupTask((
-      archivePath: archivePath,
-      configMap: configMap,
-      databaseSnapshotPath: databaseSnapshotPath,
-      homeDirPath: await appPath.homeDirPath,
-      entries: BackupEntries.of(
-        profileIds: profileIds,
-        scriptIds: scriptIds,
-        providers: providers,
-        mitmModules: mitmModules,
-      ),
-    ));
+    try {
+      await backupTask((
+        archivePath: archivePath,
+        configMap: configMap,
+        databaseSnapshotPath: databaseSnapshotPath,
+        homeDirPath: await appPath.homeDirPath,
+        entries: BackupEntries.of(
+          profileIds: profileIds,
+          scriptIds: scriptIds,
+          providers: providers,
+          mitmModules: mitmModules,
+        ),
+      ));
+    } on BackupException catch (e) {
+      throw _backupError(e);
+    }
     return archivePath;
   }
 
@@ -136,52 +148,13 @@ class BackupAction extends _$BackupAction {
       await _restoreMitmModules();
       return;
     }
-    final rawExtras = configMap?[SmartHubBackupCodec.key] is Map
-        ? Map<String, dynamic>.from(configMap![SmartHubBackupCodec.key] as Map)
-        : null;
+    final rawExtras = switch (configMap?[SmartHubBackupCodec.key]) {
+      final Map map => Map<String, dynamic>.from(map),
+      _ => null,
+    };
+    bool? restoredHideTimeout;
     if (rawExtras != null) {
-      if (ref.mounted) {
-        ref.read(dailyTrafficProvider.notifier).discardPendingSave();
-      }
-      await SmartHubBackupCodec.restoreExtras(
-        rawExtras,
-        importHotspotState: system.isAndroid
-            ? (rawJson) async {
-                await app?.importHotspotState(rawJson);
-              }
-            : null,
-        importBankPrivacyState: system.isAndroid
-            ? (rawJson) async {
-                await app?.importBankPrivacyState(rawJson);
-              }
-            : null,
-      );
-      if (ref.mounted) {
-        ref.read(dailyTrafficProvider.notifier).discardPendingSave();
-        ref.invalidate(adBlockShieldProvider);
-        ref.invalidate(optimize4gPresetProvider);
-        ref.invalidate(speedBoostPresetProvider);
-        ref.invalidate(autoFailoverProvider);
-        ref.invalidate(coreMemoryModeProvider);
-        ref.invalidate(mobileDelayTestConcurrencyProvider);
-        ref.invalidate(privacyScreenShieldProvider);
-        ref.invalidate(rootHotspotShareProvider);
-        ref.invalidate(autoTestAfterSubUpdateProvider);
-        ref.invalidate(autoSortAfterDelayTestProvider);
-        ref.invalidate(autoVpnOnCellularProvider);
-        ref.invalidate(autoVpnOffWifiProvider);
-        ref.invalidate(autoStartOnBootProvider);
-        ref.invalidate(autoVpnTrustedWifiOnlyProvider);
-        ref.invalidate(autoVpnOnUntrustedWifiProvider);
-        ref.invalidate(autoShareOnVpnProvider);
-        ref.invalidate(tetherIncludeUsbProvider);
-        ref.invalidate(autoSwitchNodeByNetworkProvider);
-        ref.invalidate(customSniOverrideProvider);
-        ref.invalidate(expiryAlertsEnabledProvider);
-        ref.invalidate(dailyTrafficEnabledProvider);
-        ref.invalidate(dailyTrafficProvider);
-        ref.invalidate(trustedProfileSecurityProvider);
-      }
+      restoredHideTimeout = await _restoreSmartHubExtras(rawExtras);
     }
     if (!ref.mounted) {
       return;
@@ -194,6 +167,15 @@ class BackupAction extends _$BackupAction {
       ref,
       config.copyWith(
         davProps: config.davProps ?? ref.read(davSettingProvider),
+        // A backup carries no auth key; the one entered here stays.
+        tailscale: config.tailscale.copyWith(
+          authKey: ref.read(tailscaleSettingProvider).authKey,
+        ),
+        proxiesStyleProps: restoredHideTimeout == null
+            ? config.proxiesStyleProps
+            : config.proxiesStyleProps.copyWith(
+                hideTimeoutProxies: restoredHideTimeout,
+              ),
         vpnProps: config.vpnProps.copyWith(
           accessControlProps: accessControlProps,
         ),
@@ -203,36 +185,98 @@ class BackupAction extends _$BackupAction {
       dialogs.showMixedPortReset(value, config.patchClashConfig.mixedPort);
     }
     if (rawExtras != null && ref.mounted) {
-      // Eagerly wake unwatched side-effect providers so native/Core state
-      // reflects restored preferences immediately, pushing Android Auto-VPN
-      // settings once after all 5 providers finish hydrating.
-      ref.read(privacyScreenShieldProvider);
-      ref.read(coreMemoryModeProvider);
-      ref.read(autoFailoverProvider);
-      ref.read(autoShareOnVpnProvider);
-      ref.read(tetherIncludeUsbProvider);
-      ref.read(adBlockShieldProvider);
-      ref.read(customSniOverrideProvider);
-      if (system.isAndroid) {
-        unawaited(() async {
-          await (
-            ref.read(autoVpnOnCellularProvider.notifier).ensureHydrated(),
-            ref.read(autoVpnOffWifiProvider.notifier).ensureHydrated(),
-            ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
-            ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
-            ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
-          ).wait;
-          if (!ref.mounted) return;
-          ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();
-        }());
-      }
-      if (ref.read(initProvider)) {
-        ref
-            .read(setupActionProvider.notifier)
-            .applyProfileDebounce(force: true, silence: true);
-      }
+      await _wakeRestoredSmartHubProviders();
+    }
+    if (!ref.mounted) {
+      return;
     }
     await _restoreMitmModules();
+  }
+
+  Future<bool?> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    ref.read(dailyTrafficProvider.notifier).discardPendingSave();
+    bool? restoredHideTimeout;
+    try {
+      await SmartHubBackupCodec.restoreExtras(
+        rawExtras,
+        importBankPrivacyState: plugin == null
+            ? null
+            : (rawJson) => plugin.importBankPrivacyState(rawJson),
+        setHideTimeoutProxies: (value) => restoredHideTimeout = value,
+      );
+    } finally {
+      if (ref.mounted) {
+        ref.invalidate(dailyTrafficProvider);
+      }
+    }
+    if (!ref.mounted) {
+      return restoredHideTimeout;
+    }
+    ref.invalidate(adBlockShieldProvider);
+    ref.invalidate(optimize4gPresetProvider);
+    ref.invalidate(speedBoostPresetProvider);
+    ref.invalidate(autoFailoverProvider);
+    ref.invalidate(privacyScreenShieldProvider);
+    ref.invalidate(customSniOverrideProvider);
+    ref.invalidate(expiryAlertsEnabledProvider);
+    ref.invalidate(trustedSecurityProfilesProvider);
+    ref.invalidate(autoVpnOnCellularProvider);
+    ref.invalidate(autoVpnOffWifiProvider);
+    ref.invalidate(autoStartOnBootProvider);
+    ref.invalidate(autoVpnTrustedWifiOnlyProvider);
+    ref.invalidate(autoVpnOnUntrustedWifiProvider);
+    ref.invalidate(dailyTrafficEnabledProvider);
+    ref.invalidate(autoTestAfterSubUpdateProvider);
+    ref.invalidate(autoSortAfterDelayTestProvider);
+    ref.invalidate(mobileDelayTestConcurrencyProvider);
+    ref.invalidate(autoShareOnVpnProvider);
+    ref.invalidate(autoSwitchNodeByNetworkProvider);
+    ref.invalidate(rootHotspotShareProvider);
+    ref.invalidate(wallpaperProvider);
+    return restoredHideTimeout;
+  }
+
+  Future<void> _wakeRestoredSmartHubProviders() async {
+    final cellular = ref.read(autoVpnOnCellularProvider.notifier);
+    await Future.wait<Object?>([
+      ref.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
+      ref.read(adBlockShieldProvider.notifier).ensureHydrated(),
+      ref.read(autoFailoverProvider.notifier).ensureHydrated(),
+      ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+      ref.read(expiryAlertsEnabledProvider.notifier).ensureHydrated(),
+      ref.read(optimize4gPresetProvider.notifier).ensureHydrated(),
+      ref.read(speedBoostPresetProvider.notifier).ensureHydrated(),
+      ref.read(trustedSecurityProfilesProvider.notifier).ensureHydrated(),
+      cellular.ensureHydrated(),
+      ref.read(autoVpnOffWifiProvider.notifier).ensureHydrated(),
+      ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+      ref.read(dailyTrafficEnabledProvider.notifier).ensureHydrated(),
+      ref.read(dailyTrafficProvider.notifier).ensureHydrated(),
+      ref.read(autoTestAfterSubUpdateProvider.notifier).ensureHydrated(),
+      ref.read(autoSortAfterDelayTestProvider.notifier).ensureHydrated(),
+      ref.read(mobileDelayTestConcurrencyProvider.notifier).ensureHydrated(),
+      ref.read(autoShareOnVpnProvider.notifier).ensureHydrated(),
+      ref.read(autoSwitchNodeByNetworkProvider.notifier).ensureHydrated(),
+      ref.read(rootHotspotShareProvider.notifier).ensureHydrated(),
+      ref.read(wallpaperProvider.notifier).ensureHydrated(),
+    ]);
+    if (!ref.mounted) {
+      return;
+    }
+    if (ref.read(mobileAppPluginProvider) != null) {
+      await cellular.pushAutoVpnSettings();
+      if (!ref.mounted) {
+        return;
+      }
+    }
+    if (ref.read(initProvider)) {
+      ref
+          .read(setupActionProvider.notifier)
+          .applyProfileDebounce(force: true, silence: true);
+    }
   }
 
   Future<void> _restoreMitmModules() async {

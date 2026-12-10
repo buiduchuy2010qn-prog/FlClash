@@ -42,6 +42,111 @@ class AppLocalizationsVi extends AppLocalizations {
   String get resources => 'Tài nguyên';
 
   @override
+  String get usageDay => 'Ngày';
+
+  @override
+  String get usageWeek => 'Tuần';
+
+  @override
+  String get usageMonth => 'Tháng';
+
+  @override
+  String get usageToday => 'Hôm nay';
+
+  @override
+  String get usageYesterday => 'Hôm qua';
+
+  @override
+  String get usageThisWeek => 'Tuần này';
+
+  @override
+  String get usageLastWeek => 'Tuần trước';
+
+  @override
+  String get usageThisMonth => 'Tháng này';
+
+  @override
+  String get usageLastMonth => 'Tháng trước';
+
+  @override
+  String get usagePrevious => 'Trước';
+
+  @override
+  String get usageNext => 'Tiếp';
+
+  @override
+  String get usageProxy => 'Proxy';
+
+  @override
+  String get usageApps => 'Ứng dụng';
+
+  @override
+  String get usageDomains => 'Tên miền';
+
+  @override
+  String get usageNodes => 'Nút';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, cả ngày';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '$percent% qua proxy';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Chỉ hiển thị $count mục lớn nhất';
+  }
+
+  @override
+  String get usageAllApps => 'Tất cả ứng dụng';
+
+  @override
+  String get usageAllDomains => 'Tất cả tên miền';
+
+  @override
+  String get usageAllNodes => 'Tất cả nút';
+
+  @override
+  String get usageAppDetail => 'Chi tiết ứng dụng';
+
+  @override
+  String get usageDomainDetail => 'Chi tiết tên miền';
+
+  @override
+  String get usageNodeDetail => 'Chi tiết nút';
+
+  @override
+  String get usageHosts => 'Tên máy chủ';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent% tổng lưu lượng';
+  }
+
+  @override
+  String get usageOff => 'Thống kê lưu lượng đang tắt';
+
+  @override
+  String get usageOffNotice => 'Lưu lượng mới sẽ không được ghi nhận';
+
+  @override
+  String get usageOffDesc =>
+      'Bật để ghi lại mức sử dụng theo ứng dụng, tên miền và nút. Dữ liệu chỉ lưu trên thiết bị này.';
+
+  @override
+  String get usageNotRecording => 'Không ghi nhận';
+
+  @override
+  String get usageNoTraffic => 'Chưa có lưu lượng';
+
+  @override
+  String get usageTodayNarrow => 'Nay';
+
+  @override
   String get trafficUsage => 'Lưu lượng sử dụng';
 
   @override
@@ -49,6 +154,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get outboundMode => 'Chế độ định tuyến';
+
+  @override
+  String get noProfileDirect => 'Không có hồ sơ, mọi lưu lượng đi trực tiếp';
 
   @override
   String get serviceStatus => 'Trạng thái dịch vụ';
@@ -144,6 +252,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ru => 'Tiếng Nga';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => 'Tiếng Trung giản thể';
 
   @override
@@ -160,6 +271,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tun => 'TUN';
+
+  @override
+  String get tailscale => 'Tailscale';
 
   @override
   String get tunDesc => 'TUN chỉ hoạt động ở chế độ quản trị viên.';
@@ -412,21 +526,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get core => 'Nhân';
 
   @override
+  String get ui => 'Giao diện';
+
+  @override
   String get tabAnimation => 'Hiệu ứng chuyển tab';
 
   @override
   String get desc =>
-      'Ứng dụng proxy đa nền tảng dựa trên ClashMeta, đơn giản dễ dùng, mã nguồn mở và không quảng cáo.';
+      'Ứng dụng proxy đa nền tảng dựa trên nhân Concord, đơn giản dễ dùng, mã nguồn mở và không quảng cáo.';
 
   @override
   String get startVpn => 'Đang khởi động VPN…';
 
   @override
   String get stopVpn => 'Đang dừng VPN…';
-
-  @override
-  String get localNetworkDeniedTip =>
-      'Quyền mạng cục bộ bị từ chối: đang dùng ngăn xếp gvisor, không thể truy cập LAN.';
 
   @override
   String get compatible => 'Chế độ tương thích';
@@ -519,6 +632,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get externalControllerSecret => 'Khóa bộ điều khiển ngoài';
 
   @override
+  String get externalControllerCors => 'Cho phép truy cập liên miền (CORS)';
+
+  @override
+  String get externalControllerCorsDesc =>
+      'Cho phép bảng điều khiển web kết nối từ các trang khác.';
+
+  @override
   String get ipv6Desc => 'Chỉ nhận lưu lượng IPv6 khi đã bật IPv6.';
 
   @override
@@ -541,9 +661,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tcpConcurrent => 'TCP đồng thời';
-
-  @override
-  String get geodataLoader => 'Chế độ Geo tiết kiệm bộ nhớ';
 
   @override
   String get requests => 'Yêu cầu';
@@ -1189,7 +1306,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get disclaimerSoftwareContent =>
-      'Phần mềm là ứng dụng khách proxy mạng mã nguồn mở được xây dựng trên nhân Clash.Meta (mihomo). Phần mềm chỉ cung cấp các công cụ cục bộ như quản lý cấu hình, định tuyến theo quy tắc và chuyển tiếp lưu lượng.';
+      'Phần mềm là ứng dụng khách proxy mạng mã nguồn mở được xây dựng trên nhân Concord. Phần mềm chỉ cung cấp các công cụ cục bộ như quản lý cấu hình, định tuyến theo quy tắc và chuyển tiếp lưu lượng.';
 
   @override
   String get disclaimerNoServiceStatement =>
@@ -1242,7 +1359,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get disclaimerLicenseContent =>
-      'Phần mềm là mã nguồn mở theo giấy phép GPL-3.0. Theo giấy phép này, bạn có thể chạy, nghiên cứu, chỉnh sửa và phân phối Phần mềm; khi phân phối Phần mềm hoặc phiên bản đã chỉnh sửa, bạn cũng phải cung cấp mã nguồn theo GPL-3.0 và giữ nguyên các thông báo bản quyền gốc.\n\nCác thành phần bên thứ ba trong Phần mềm, bao gồm nhân Clash.Meta, tuân theo giấy phép riêng của chúng. Tác giả gốc không chịu trách nhiệm về bất kỳ sự cố nào phát sinh từ các phiên bản do người khác chỉnh sửa hoặc phân phối.';
+      'Phần mềm là mã nguồn mở theo giấy phép GPL-3.0. Theo giấy phép này, bạn có thể chạy, nghiên cứu, chỉnh sửa và phân phối Phần mềm; khi phân phối Phần mềm hoặc phiên bản đã chỉnh sửa, bạn cũng phải cung cấp mã nguồn theo GPL-3.0 và giữ nguyên các thông báo bản quyền gốc.\n\nCác thành phần bên thứ ba trong Phần mềm, bao gồm nhân Concord, tuân theo giấy phép riêng của chúng. Tác giả gốc không chịu trách nhiệm về bất kỳ sự cố nào phát sinh từ các phiên bản do người khác chỉnh sửa hoặc phân phối.';
 
   @override
   String get disclaimerChangesTitle => 'Thay đổi đối với tuyên bố này';
@@ -1340,9 +1457,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get hideTimeoutProxies => 'Ẩn proxy hết thời gian chờ';
-
-  @override
-  String get stackMode => 'Chế độ Stack';
 
   @override
   String get network => 'Mạng';
@@ -1525,9 +1639,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scriptFailed => 'Chạy script thất bại';
-
-  @override
-  String get sourceIp => 'IP nguồn';
 
   @override
   String get noResolve => 'Không phân giải IP';
@@ -1845,13 +1956,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get connecting => 'Đang kết nối…';
 
   @override
-  String get restartCoreTip => 'Bạn có chắc muốn khởi động lại nhân không?';
-
-  @override
-  String get forceRestartCoreTip =>
-      'Bạn có chắc muốn buộc khởi động lại nhân không?';
-
-  @override
   String get dnsHijacking => 'Chiếm quyền DNS';
 
   @override
@@ -2114,6 +2218,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get invalidBackupFile => 'Tệp sao lưu không hợp lệ';
 
   @override
+  String backupTooManyFiles(Object count) {
+    return 'Bản sao lưu vượt quá giới hạn $count tệp';
+  }
+
+  @override
+  String backupTooLarge(Object size) {
+    return 'Bản sao lưu vượt quá giới hạn dung lượng giải nén $size MB';
+  }
+
+  @override
   String get pruneCache => 'Dọn gọn bộ nhớ đệm';
 
   @override
@@ -2173,8 +2287,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dịch vụ Helper không khả dụng; không thể bật chế độ TUN. Vui lòng cài đặt lại FlClash để khôi phục.';
 
   @override
+  String get helperInsecureDirTip =>
+      'Thư mục sao chép Helper (FlClashHelperService trong Program Files) có thể bị tài khoản khác chỉnh sửa nên không thể đăng ký dịch vụ Helper. Hãy kiểm tra quyền thư mục đó rồi thử lại.';
+
+  @override
   String get tunAuthorizationFailed =>
-      'Không thể cấp quyền cho TUN nên đã tắt.';
+      'Không thể cấp quyền cho TUN nên sẽ không dùng trong lần chạy này.';
 
   @override
   String get sudoPasswordTitle => 'Nhập mật khẩu sudo';
@@ -2613,6 +2731,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scrollToSelected => 'Cuộn tới mục đã chọn';
 
   @override
+  String viewAllInApp(Object count) {
+    return 'Xem tất cả trong ứng dụng (tổng $count)';
+  }
+
+  @override
   String get showMore => 'Mở rộng';
 
   @override
@@ -2676,9 +2799,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ipAddress => 'Địa chỉ IP';
 
   @override
-  String get ipQualityLevel => 'Mức độ';
-
-  @override
   String get ipQualityGood => 'Tốt';
 
   @override
@@ -2703,9 +2823,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ipTypeHosting => 'Trung tâm dữ liệu';
 
   @override
-  String get ipFlags => 'Cờ đánh dấu';
-
-  @override
   String get ipFlagProxy => 'Proxy';
 
   @override
@@ -2724,9 +2841,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ipAsn => 'ASN';
 
   @override
-  String get ipQualitySource => 'Nguồn áp dụng';
-
-  @override
   String get ipQualitySources => 'Các nguồn';
 
   @override
@@ -2743,6 +2857,26 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ipSourceIpMismatch => 'IP đầu ra không khớp';
+
+  @override
+  String get ipScore => 'Độ sạch IP';
+
+  @override
+  String get ipScoreBreakdown => 'Chi tiết điểm';
+
+  @override
+  String get ipScoreClear => 'Không có';
+
+  @override
+  String ipScoreHits(Object hits, Object total) {
+    return '$hits/$total nguồn';
+  }
+
+  @override
+  String get ipScoreUnavailable => 'Chưa có điểm';
+
+  @override
+  String get ipScoreNoDeductions => 'Không bị trừ điểm';
 
   @override
   String get hideIp => 'Ẩn IP';
@@ -2920,6 +3054,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String scriptNotification(Object script, Object text) {
+    return 'Script $script\n$text';
+  }
+
+  @override
   String customIssuesSummary(Object count) {
     return '$count mục gặp sự cố, việc áp dụng hồ sơ này có thể thất bại';
   }
@@ -2997,10 +3136,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get congestionController => 'Kiểm soát tắc nghẽn TCP';
 
   @override
-  String get congestionControllerDesc =>
-      'Kiểm soát tắc nghẽn TCP chỉ hoạt động với ngăn xếp mips.';
-
-  @override
   String get routeExcludeAddress => 'Địa chỉ loại trừ định tuyến';
 
   @override
@@ -3074,8 +3209,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get udpTimeout => 'Thời gian chờ UDP';
 
   @override
-  String get udpTimeoutDesc =>
-      'Thời gian chờ UDP tính bằng giây và chỉ hoạt động với các ngăn xếp gvisor, system và mixed.';
+  String get udpTimeoutDesc => 'Thời gian chờ UDP tính bằng giây.';
 
   @override
   String get dnsHijackDesc =>
@@ -3306,9 +3440,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get ipQualityShort => 'Chất lượng';
-
-  @override
   String get ipTypeUnknown => 'Không rõ loại';
 
   @override
@@ -3401,12 +3532,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get traffic => 'Lưu lượng';
 
   @override
-  String get totalDownload => 'Đã tải xuống';
-
-  @override
-  String get totalUpload => 'Đã tải lên';
-
-  @override
   String get initiatorShort => 'Nguồn';
 
   @override
@@ -3426,13 +3551,31 @@ class AppLocalizationsVi extends AppLocalizations {
   String get memoryInfoDesc => 'Bộ nhớ mà ứng dụng và nhân đang dùng';
 
   @override
-  String get editDashboard => 'Chỉnh sửa bảng điều khiển';
-
-  @override
   String get done => 'Xong';
 
   @override
   String get dashboardAddableSection => 'Có thể thêm';
+
+  @override
+  String get statusCardSettings => 'Cài đặt thẻ trạng thái';
+
+  @override
+  String get statusExitAddress => 'Kiểm tra IP đầu ra';
+
+  @override
+  String get statusExitAddressDesc =>
+      'Khi tắt, thẻ sẽ hiển thị thời gian chạy, hồ sơ và chế độ định tuyến';
+
+  @override
+  String get statusStyleClassic => 'Cổ điển';
+
+  @override
+  String get statusStyleBloom => 'Rực rỡ';
+
+  @override
+  String dashboardReplaceCard(Object name) {
+    return 'Thay thế $name';
+  }
 
   @override
   String customImportDroppedSubRules(num count, Object label) {
@@ -3860,6 +4003,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các quy tắc URL-REGEX và USER-AGENT chạy như viết lại URL, với HTTPS chỉ áp dụng cho máy chủ trong danh sách.';
 
   @override
+  String mitmActionModule(Object module) {
+    return 'Từ $module';
+  }
+
+  @override
   String mitmModuleSystemTip(Object system) {
     return 'Được viết cho $system; một số dòng có thể không phù hợp với ứng dụng trên thiết bị này.';
   }
@@ -3936,10 +4084,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get mitmSkipRule => 'Không hỗ trợ loại quy tắc này';
 
   @override
-  String get mitmSkipHttpRulePolicy =>
-      'Quy tắc URL-REGEX và USER-AGENT chỉ nhận chính sách REJECT';
-
-  @override
   String get mitmSkipFinalRule =>
       'Quy tắc của mô-đun được ưu tiên trước, nên quy tắc cuối cùng sẽ che khuất mọi quy tắc phía sau';
 
@@ -3968,9 +4112,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'FlClash không thể gửi trả gói tin về lại người gửi';
 
   @override
-  String get mitmSkipConditional => 'Không hỗ trợ viết lại có điều kiện';
-
-  @override
   String get mitmSkipSkipVerifyAll =>
       'Không tắt kiểm tra chứng chỉ cho toàn bộ máy chủ';
 
@@ -3979,10 +4120,66 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tệp được dòng này nhắc đến chưa được đính kèm; hãy dùng URL hoặc đính kèm tệp đó';
 
   @override
-  String get mitmSkipNotDownloaded => 'Tệp của mục này chưa được tải xuống';
+  String get mitmSkipUnreadable => 'Không thể đọc dòng này';
 
   @override
-  String get mitmSkipUnreadable => 'Không thể đọc dòng này';
+  String get mitmSkipNoSection => 'Dòng này nằm ngoài mọi mục';
+
+  @override
+  String get mitmSkipRequirementUnreadable =>
+      'Không thể đọc điều kiện áp dụng của dòng này';
+
+  @override
+  String get mitmSkipPolicy =>
+      'Chính sách của quy tắc này không chỉ định mục tiêu nào';
+
+  @override
+  String get mitmSkipNestedRuleSet =>
+      'Một bộ quy tắc không thể lồng bộ quy tắc khác';
+
+  @override
+  String get mitmSkipCondition => 'Không thể kiểm tra điều kiện này';
+
+  @override
+  String get mitmSkipRuntimeValue =>
+      'Dòng này cần giá trị chỉ có khi xử lý yêu cầu thực tế';
+
+  @override
+  String get mitmResources => 'Tệp từ xa';
+
+  @override
+  String get mitmResourceOk => 'Đã tải xuống';
+
+  @override
+  String get mitmResourceFetching => 'Đang tải xuống';
+
+  @override
+  String get mitmResourceMissing => 'Chưa tải xuống';
+
+  @override
+  String get mitmFetchDns =>
+      'Tải xuống thất bại: không thể phân giải tên máy chủ';
+
+  @override
+  String get mitmFetchTls =>
+      'Tải xuống thất bại: không thể thiết lập kết nối bảo mật';
+
+  @override
+  String get mitmFetchTimeout => 'Tải xuống thất bại: máy chủ phản hồi quá lâu';
+
+  @override
+  String get mitmFetchConnection => 'Tải xuống thất bại: đã mất kết nối';
+
+  @override
+  String get mitmFetchOther => 'Tải xuống thất bại';
+
+  @override
+  String get mitmResourcesFetch => 'Tải lại';
+
+  @override
+  String mitmFetchHttp(int status) {
+    return 'Tải xuống thất bại: máy chủ phản hồi mã $status';
+  }
 
   @override
   String get mitmAddLocalFile => 'Thêm tệp cục bộ';
@@ -4021,6 +4218,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get mitmScriptGeneric => 'Chung';
 
   @override
+  String get mitmScriptDns => 'DNS';
+
+  @override
   String get mitmExcluded => 'Đã loại trừ';
 
   @override
@@ -4057,6 +4257,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể đọc tệp mô-đun nên không rõ nó sẽ thay đổi những gì. Chỉ bật nếu bạn tin tưởng nguồn gốc của mô-đun.';
 
   @override
+  String get mitmModuleHostsUnread =>
+      'Không thể đọc danh sách máy chủ của mô-đun này';
+
+  @override
   String get skipServerCertVerify => 'Bỏ qua xác minh chứng chỉ máy chủ';
 
   @override
@@ -4072,9 +4276,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String invalidOfCount(Object invalid, Object total) {
     return '$invalid/$total mục không hợp lệ';
   }
-
-  @override
-  String get batchLineInputTip => 'Mỗi dòng một mục';
 
   @override
   String get downloadingUpdate => 'Đang tải bản cập nhật';
@@ -4191,6 +4392,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get coreUnavailableTip =>
+      'Nhân chưa chạy. Hãy thử lại sau khi nhân đã khởi động.';
+
+  @override
   String mixedPortReset(Object value, Object port) {
     return 'Cổng hỗn hợp không thể là $value, nên đã được đặt lại thành $port';
   }
@@ -4222,6 +4427,42 @@ class AppLocalizationsVi extends AppLocalizations {
   String get forceRestartCore => 'Buộc khởi động lại';
 
   @override
+  String get configWarnings => 'Cảnh báo cấu hình';
+
+  @override
+  String configWarningsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Có $count cảnh báo khi tải cấu hình',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get httpPort => 'Cổng HTTP';
+
+  @override
+  String get dnsServer => 'Máy chủ DNS';
+
+  @override
+  String get serviceFaults => 'Dịch vụ chưa khởi động';
+
+  @override
+  String get faultAddressInUse => 'Địa chỉ đã được sử dụng.';
+
+  @override
+  String get faultAddressNotAvailable =>
+      'Địa chỉ không khả dụng trên thiết bị này.';
+
+  @override
+  String get faultPermissionDenied => 'Không có quyền truy cập.';
+
+  @override
+  String get tunStartFailed =>
+      'Không thể khởi động TUN và sẽ không thử lại trong lần chạy này.';
+
+  @override
   String get vpnPermissionNotGranted =>
       'Chưa được cấp quyền VPN nên VPN không thể khởi động. Nếu một ứng dụng khác đang đặt VPN luôn bật, điều này cũng xảy ra.';
 
@@ -4247,7 +4488,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get httpAnswerRedirect => 'Đã chuyển hướng';
 
   @override
-  String get httpAnswerScript => 'Phản hồi từ tập lệnh';
+  String get httpAnswerScript => 'Phản hồi từ script';
 
   @override
   String get httpBodyText => 'Văn bản';
@@ -4283,477 +4524,179 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các điều kiện trên cùng một trường khớp bất kỳ điều kiện nào; trên các trường khác nhau phải khớp tất cả.';
 
   @override
-  String get vi => 'Tiếng Việt';
+  String get meshNetworks => 'Mạng lưới (Mesh)';
 
   @override
-  String get updateVerifying => 'Đang xác minh bản cập nhật';
+  String get enableTailscale => 'Bật Tailscale';
 
   @override
-  String get updateVerifyingDesc => 'Đang kiểm tra chữ ký bảo mật SHA-256...';
+  String get tailnetOff => 'Đã tắt';
 
   @override
-  String get updateInstalling => 'Đang cài đặt bản cập nhật';
+  String get tailnetIdle => 'Kết nối khi khởi động';
 
   @override
-  String get updateInstallingDesc =>
-      'Chọn Cập nhật trên hộp thoại hệ thống để hoàn tất. Tệp APK sẽ tự động xóa sau khi cài xong.';
+  String get needsSignIn => 'Cần đăng nhập';
 
   @override
-  String get updateReadyAutoCleanDesc =>
-      'Đã xác minh an toàn. Tệp APK sẽ tự động xóa sau khi cập nhật xong.';
+  String get needsApproval => 'Đang chờ phê duyệt';
 
   @override
-  String updateCleanedTip(Object version, Object size) {
-    return 'Đã cập nhật lên v$version và tự động xóa tệp APK ($size).';
+  String get tailnetFailed => 'Lỗi';
+
+  @override
+  String get localAddress => 'Địa chỉ thiết bị này';
+
+  @override
+  String get meshTunOffNote =>
+      'Khi tắt TUN, chỉ các ứng dụng sử dụng proxy mới truy cập được mạng này.';
+
+  @override
+  String get signIn => 'Đăng nhập';
+
+  @override
+  String get exitNode => 'Nút thoát';
+
+  @override
+  String get acceptSubnetRoutes => 'Chấp nhận tuyến mạng con';
+
+  @override
+  String get meshDevices => 'Thiết bị';
+
+  @override
+  String onlineOfTotal(Object online, Object total) {
+    return '$online/$total trực tuyến';
   }
 
   @override
-  String get updateDeleteFile => 'Xóa tệp APK';
+  String get meshExitNodeNote =>
+      'Nút thoát chỉ xử lý lưu lượng được quy tắc hoặc nhóm proxy chuyển tới TAILSCALE.';
 
   @override
-  String get updateInstallNow => 'Cài đặt ngay';
+  String get meshSubnetBypassNote =>
+      'Khi bật bỏ qua địa chỉ riêng tư, các tuyến mạng con trong 10.0.0.0/8 và 192.168.0.0/16 sẽ không đi qua FlClash.';
 
   @override
-  String get selectFastestProxy => 'Chọn node mượt nhất';
+  String get deviceName => 'Tên thiết bị';
 
   @override
-  String get autoFailover => 'Tự đổi node khi rớt mạng';
+  String get controlServer => 'Máy chủ điều khiển';
 
   @override
-  String fastestProxySelectedTip(Object proxy, Object delay) {
-    return 'Đã chọn node mượt nhất: $proxy ($delay)';
+  String get authKey => 'Khóa xác thực';
+
+  @override
+  String optionalUsesNamed(Object name) {
+    return 'Tùy chọn, để trống sẽ dùng $name';
   }
 
   @override
-  String autoFailoverSwitchedTip(Object proxy, Object delay) {
-    return 'Mạng yếu/lỗi — đã tự chuyển sang $proxy ($delay)';
+  String get optionalUsesOfficialControl =>
+      'Tùy chọn, để trống sẽ dùng máy chủ Tailscale chính thức';
+
+  @override
+  String get authKeyEmptyTip =>
+      'Tùy chọn, để trống để đăng nhập qua trình duyệt';
+
+  @override
+  String get advancedOptions => 'Nâng cao';
+
+  @override
+  String get ephemeralDevice => 'Thiết bị tạm thời';
+
+  @override
+  String get exitNodeLanAccess => 'Cho phép truy cập LAN khi dùng nút thoát';
+
+  @override
+  String get signOut => 'Đăng xuất';
+
+  @override
+  String get signOutTailscaleTip =>
+      'Thiết bị này sẽ rời khỏi tailnet cho đến khi bạn đăng nhập lại.';
+
+  @override
+  String onlineDevices(Object count) {
+    return 'Trực tuyến $count';
   }
 
   @override
-  String get noAvailableProxyTip => 'Không tìm thấy node nào phản hồi';
-
-  @override
-  String get autoVpnSectionTitle => 'Tự động VPN & Khởi động';
-
-  @override
-  String get autoVpnOnCellular => 'Tự bật VPN khi dùng 4G/5G';
-
-  @override
-  String get autoVpnOnCellularDesc =>
-      'Tự động kết nối VPN khi chuyển sang dữ liệu di động';
-
-  @override
-  String get autoVpnOffWifi => 'Tự tắt VPN khi có Wi-Fi';
-
-  @override
-  String get autoVpnOffWifiDesc =>
-      'Tự động ngắt VPN khi thiết bị kết nối vào Wi-Fi';
-
-  @override
-  String get autoStartOnBoot => 'Tự chạy khi bật máy';
-
-  @override
-  String get autoStartOnBootDesc =>
-      'Khởi động lại VPN tự động sau khi thiết bị khởi động xong';
-
-  @override
-  String get autoVpnSectionDesc =>
-      'Theo dõi mạng qua ConnectivityManager mà không cần quyền Vị trí. Bật/tắt thủ công sẽ tạm hoãn tự động trong 45 giây.';
-
-  @override
-  String get dailyTraffic => 'Thống kê lưu lượng ngày';
-
-  @override
-  String get dailyTrafficDesc =>
-      'Theo dõi dung lượng tải lên/tải xuống hằng ngày và lưu cục bộ tối đa 400 ngày';
-
-  @override
-  String get dailyTrafficToday => 'Hôm nay';
-
-  @override
-  String get dailyTraffic7Days => '7 ngày';
-
-  @override
-  String get dailyTraffic30Days => '30 ngày';
-
-  @override
-  String get dailyTrafficRecord => 'Lưu thống kê theo ngày (400 ngày)';
-
-  @override
-  String get dailyTrafficRecordDesc =>
-      'Lưu tổng dung lượng mỗi ngày để hiển thị trên thẻ Bảng điều khiển';
-
-  @override
-  String get clearDailyTraffic => 'Xóa lịch sử dung lượng';
-
-  @override
-  String get clearDailyTrafficConfirm =>
-      'Xóa toàn bộ dữ liệu thống kê lưu lượng 400 ngày đã lưu?';
-
-  @override
-  String get optimize4gTitle => 'Tối ưu 4G & Global';
-
-  @override
-  String get optimize4gPreset =>
-      'Chế độ 0đ / 4G Mượt (Global · TUN · MTU 1400)';
-
-  @override
-  String get optimize4gPresetDesc =>
-      'Định tuyến toàn bộ qua VPN, DNS qua VPN, thuần TUN MTU 1400 và tự rơi QUIC về TCP mượt';
-
-  @override
-  String get optimize4gPresetFooter =>
-      'Định tuyến DNS qua đường hầm VPN, dùng thuần TUN MTU 1400 và chặn UDP 443/853 giúp mạng 0đ mượt ổn định.';
-
-  @override
-  String get optimize4gAppliedTip => 'Đã bật chế độ 0đ / 4G Mượt';
-
-  @override
-  String get hotspotSectionTitle => 'Chia sẻ VPN qua Hotspot';
-
-  @override
-  String get hotspotLanProxy => 'Chia sẻ Proxy cho điểm phát Wi-Fi (LAN)';
-
-  @override
-  String get hotspotLanProxyDesc =>
-      'Mở cổng proxy nội bộ để máy kết nối Hotspot nhập IP:Port (không cần Root)';
-
-  @override
-  String get hotspotProxyAddress => 'Địa chỉ Proxy Hotspot (chạm để sao chép)';
-
-  @override
-  String hotspotCopiedTip(Object address) {
-    return 'Đã sao chép địa chỉ proxy: $address';
+  String offlineDevices(Object count) {
+    return 'Ngoại tuyến $count';
   }
 
   @override
-  String get hotspotRootShare => 'Chia sẻ xuyên suốt qua TUN (Root)';
-
-  @override
-  String get hotspotRootShareDesc =>
-      'Định tuyến toàn bộ lưu lượng Hotspot qua TUN bằng iptables và quyền su';
-
-  @override
-  String get hotspotRootEnabledTip =>
-      'Đã bật chia sẻ Hotspot xuyên suốt (Root)';
-
-  @override
-  String get hotspotRootFailed =>
-      'Không thể bật chia sẻ Root. Hãy đảm bảo TUN đang chạy và đã cấp quyền su.';
-
-  @override
-  String get hotspotSectionDesc =>
-      'Chế độ không Root chia sẻ qua Proxy LAN cho máy bắt Wi-Fi. Chế độ Root chia sẻ tự động toàn bộ kết nối qua TUN.';
-
-  @override
-  String get versionGateTitle => 'Cần cập nhật phiên bản';
-
-  @override
-  String get versionGateDefaultDesc =>
-      'Phiên bản hiện tại không còn được hỗ trợ. Vui lòng cập nhật FlClash để tiếp tục sử dụng.';
-
-  @override
-  String get versionGateDownload => 'Tải bản cập nhật';
-
-  @override
-  String get versionGateRetry => 'Kiểm tra lại';
-
-  @override
-  String get securitySectionTitle => 'Bảo mật & Quyền riêng tư';
-
-  @override
-  String get securitySectionFooter =>
-      'Cổng điều khiển chỉ lắng nghe nội bộ kèm khóa ngẫu nhiên. Chống chụp màn hình giúp ẩn nội dung nhạy cảm trong đa nhiệm Android.';
-
-  @override
-  String get privacyScreenShield => 'Chống chụp màn hình & Đa nhiệm';
-
-  @override
-  String get privacyScreenShieldDesc =>
-      'Chặn chụp ảnh màn hình và che xem trước ứng dụng trong đa nhiệm (FLAG_SECURE)';
-
-  @override
-  String get systemKillSwitch => 'Khóa chống rò rỉ VPN hệ thống';
-
-  @override
-  String get systemKillSwitchDesc =>
-      'Mở cài đặt VPN Android để bật Luôn bật VPN & Chặn kết nối không qua VPN';
-
-  @override
-  String get leakCheckTitle => 'Kiểm tra độ kín & Rò rỉ mạng';
-
-  @override
-  String get leakCheckDesc =>
-      'Đối chiếu IP gốc, IP qua VPN, DNS mã hóa và rò rỉ IPv6';
-
-  @override
-  String get leakCheckProtected => 'Đã bảo vệ (Đang qua VPN)';
-
-  @override
-  String get leakCheckExposed => 'Chưa cách ly / Đang đi trực tiếp';
-
-  @override
-  String get leakCheckDirectIp => 'IP trực tiếp (Chưa qua VPN)';
-
-  @override
-  String get leakCheckTunnelIp => 'IP qua đường hầm VPN';
-
-  @override
-  String get leakCheckDnsStatus => 'DNS mã hóa / Fake-IP';
-
-  @override
-  String get leakCheckDnsSafe => 'Đang bật (An toàn)';
-
-  @override
-  String get leakCheckDnsWarn => 'Chưa bật DNS mã hóa';
-
-  @override
-  String get leakCheckIpv6Safe => 'Không phát hiện rò rỉ IPv6';
-
-  @override
-  String get leakCheckIpv6Warn => 'Cảnh báo: IPv6 trùng với IP gốc';
-
-  @override
-  String get bypassEssentialApps => 'Bỏ qua app Ngân hàng & Dịch vụ công';
-
-  @override
-  String bypassEssentialAppsTip(Object count) {
-    return 'Đã tách $count ứng dụng ngân hàng/dịch vụ công đi trực tiếp không qua VPN';
+  String lastSeenAt(Object time) {
+    return 'Hoạt động lần cuối $time';
   }
 
   @override
-  String subQuotaLowWarning(Object percent) {
-    return 'Dung lượng gói đăng ký sắp hết (còn khoảng $percent%)';
+  String get subnetRoutes => 'Tuyến mạng con';
+
+  @override
+  String get keyExpiry => 'Hết hạn khóa';
+
+  @override
+  String get ping => 'Ping';
+
+  @override
+  String pingRelayed(Object via) {
+    return 'Chuyển tiếp qua $via';
   }
 
   @override
-  String subExpiringSoonWarning(Object days) {
-    return 'Gói đăng ký hiện tại sắp hết hạn (còn khoảng $days ngày)';
+  String pingViaPeer(Object via) {
+    return 'Chuyển tiếp qua nút $via';
   }
 
   @override
-  String get subExpiredOrExhaustedWarning =>
-      'Gói đăng ký hiện tại đã hết hạn hoặc hết dung lượng';
+  String get tailnetConnectedTitle => 'Đã kết nối Tailscale';
 
   @override
-  String get activeDevices => 'Thiết bị đang hoạt động';
+  String get tailnetConnectingTitle => 'Đang kết nối Tailscale';
 
   @override
-  String devicesShort(Object value) {
-    return '$value thiết bị';
+  String get tailnetConnectingDesc =>
+      'Đang lấy thông tin mạng từ máy chủ điều khiển.';
+
+  @override
+  String get tailnetSignInTitle => 'Đăng nhập Tailscale';
+
+  @override
+  String get tailnetSignInDesc =>
+      'Sẽ tự động kết nối sau khi bạn hoàn tất đăng nhập trên trình duyệt.';
+
+  @override
+  String get tailnetApprovalTitle => 'Đang chờ quản trị viên phê duyệt';
+
+  @override
+  String get tailnetApprovalDesc =>
+      'Bạn đã đăng nhập. Sẽ tự động kết nối khi quản trị viên phê duyệt thiết bị này.';
+
+  @override
+  String get tailnetFailedTitle => 'Không thể kết nối Tailscale';
+
+  @override
+  String get manage => 'Quản lý';
+
+  @override
+  String get notSignedIn => 'Chưa đăng nhập';
+
+  @override
+  String thisDeviceAddress(Object address) {
+    return 'Thiết bị này $address';
   }
 
   @override
-  String get devicesNotReported => 'Gói chưa trả về số thiết bị';
-
-  @override
-  String get openPlanPortal => 'Mở trang quản lý gói VPN';
-
-  @override
-  String subDeviceLimitExceededWarning(Object online, Object limit) {
-    return 'Số thiết bị hoạt động ($online/$limit) đang vượt giới hạn gói';
+  String exitNodeNamed(Object name) {
+    return 'Nút thoát: $name';
   }
 
   @override
-  String get quotaForecast => 'Dự báo dung lượng';
+  String get updateRequiredTitle => 'Yêu cầu cập nhật';
 
   @override
-  String quotaAvgDaily(Object avg) {
-    return 'TB $avg/ngày';
-  }
-
-  @override
-  String quotaDaysEstimate(Object avg, Object days) {
-    return '$avg/ngày · Còn ~$days ngày';
-  }
-
-  @override
-  String quotaSafeUntilExpiry(Object avg) {
-    return '$avg/ngày · Đủ dùng đến hết hạn';
-  }
-
-  @override
-  String quotaDailyBudget(Object budget) {
-    return 'Mức an toàn ~$budget/ngày';
-  }
-
-  @override
-  String get quotaExhaustedHint => 'Gói đã hết dung lượng hoặc hết hạn';
-
-  @override
-  String get smartHubTitle => 'Trung tâm thông minh';
-
-  @override
-  String get smartHubSubtitle =>
-      'Điểm ổn định, tự sửa mạng 1 chạm, giám sát thiết bị & chế độ nhanh';
-
-  @override
-  String get smartHealthTitle => 'Sức khỏe kết nối';
-
-  @override
-  String get smartHealthExcellent => 'Tuyệt vời';
-
-  @override
-  String get smartHealthStable => 'Ổn định';
-
-  @override
-  String get smartHealthAttention => 'Cần kiểm tra';
-
-  @override
-  String get smartHealthStopped => 'VPN đang tắt';
-
-  @override
-  String get smartSelfHealTitle => 'Tự sửa lỗi mạng 1 chạm';
-
-  @override
-  String get smartSelfHealDesc =>
-      'Xóa DNS cũ, kiểm tra đúng 1 node đang dùng và chuyển nếu mất kết nối';
-
-  @override
-  String get smartSelfHealRun => 'Chạy tự sửa mạng';
-
-  @override
-  String get smartSelfHealRunning => 'Đang xử lý...';
-
-  @override
-  String get smartHealStartVpnFirst => 'Hãy bật VPN trước khi chạy tự sửa mạng';
-
-  @override
-  String get smartHealStepClean =>
-      'Bước 1/4: Đang làm mới DNS & đóng luồng treo...';
-
-  @override
-  String get smartHealStepProbe => 'Bước 2/4: Đang kiểm tra node hiện tại...';
-
-  @override
-  String get smartHealStepFallback =>
-      'Bước 3/4: Đang tìm node dự phòng phản hồi đầu tiên...';
-
-  @override
-  String get smartHealStepVerify =>
-      'Bước 4/4: Đang xác minh trạng thái 1 thiết bị...';
-
-  @override
-  String smartHealDoneHealthy(Object node, Object delay) {
-    return 'Node $node đang hoạt động tốt ($delay)';
-  }
-
-  @override
-  String smartHealDoneSwitched(Object node) {
-    return 'Đã chuyển sang node ổn định $node';
-  }
-
-  @override
-  String get smartHealDoneFailed =>
-      'Chưa xác minh được node đang dùng. Hãy thử đồng bộ lại gói.';
-
-  @override
-  String get smartFootprintTitle => 'Phiên của máy này';
-
-  @override
-  String get smartFootprintIdle => 'Đang nghỉ (VPN tắt)';
-
-  @override
-  String smartFootprintSingle(Object node, Object count) {
-    return '1 node ($node) · $count luồng';
-  }
-
-  @override
-  String smartFootprintMultiWarn(Object nodes, Object count) {
-    return '$nodes node chạy song song ($count luồng)';
-  }
-
-  @override
-  String get smartFootprintCleanup => 'Thu gọn kết nối về 1 node duy nhất';
-
-  @override
-  String get smartFootprintCleanedTip => 'Đã đóng gọn các kết nối cũ';
-
-  @override
-  String get smartModesSection => 'Chế độ thông minh 1 chạm';
-
-  @override
-  String get smartModeSingleDevice => 'Khóa chuẩn 1 thiết bị';
-
-  @override
-  String get smartModeSingleDeviceDesc =>
-      'Giữ 1 node duy nhất, đóng luồng cũ khi đổi node và tắt đua IPv6';
-
-  @override
-  String get smartModeSingleDeviceApplied =>
-      'Đã kích hoạt chế độ chuẩn 1 thiết bị';
-
-  @override
-  String get smartModePrivacyMax => 'Khiên bảo mật tối đa';
-
-  @override
-  String get smartModePrivacyMaxDesc =>
-      'Ẩn địa chỉ IP hiển thị và chặn chụp màn hình đa nhiệm';
-
-  @override
-  String get smartModePrivacyMaxApplied => 'Đã bật Khiên bảo mật tối đa';
-
-  @override
-  String get smartTopConsumers => 'Ứng dụng / Tên miền dùng nhiều nhất';
-
-  @override
-  String get smartTopConsumersEmpty => 'Chưa ghi nhận lưu lượng phiên hiện tại';
-
-  @override
-  String get portalAccountSync => 'Đồng bộ tài khoản cổng gói';
-
-  @override
-  String get portalConnectSubtitle =>
-      'Đăng nhập để lấy số thiết bị chuẩn 100% như web';
-
-  @override
-  String portalConnectedAs(Object email) {
-    return 'Đã đồng bộ: $email';
-  }
-
-  @override
-  String get portalSessionExpired => 'Phiên hết hạn — chạm để đăng nhập lại';
-
-  @override
-  String get portalOriginLabel => 'Địa chỉ web gói VPN';
-
-  @override
-  String get portalEmailLabel => 'Email tài khoản';
-
-  @override
-  String get portalPasswordLabel => 'Mật khẩu';
-
-  @override
-  String get portalSecurityFooter =>
-      'Ứng dụng chỉ lưu token phiên cục bộ trên máy; tuyệt đối không lưu mật khẩu.';
-
-  @override
-  String get portalConnectedTip => 'Đã liên kết tài khoản cổng gói';
-
-  @override
-  String get portalDisconnect => 'Hủy liên kết tài khoản';
-
-  @override
-  String get portalDisconnectedTip => 'Đã gỡ liên kết tài khoản cổng gói';
-
-  @override
-  String get portalInvalidUrl => 'Vui lòng nhập địa chỉ web http/https hợp lệ';
-
-  @override
-  String get portalInvalidEmail => 'Vui lòng nhập email hợp lệ';
-
-  @override
-  String get planName => 'Tên gói cước';
-
-  @override
-  String subExpiringHoursWarning(Object hours) {
-    return 'Gói VPN chỉ còn khoảng $hours giờ là hết hạn. Hãy gia hạn sớm.';
-  }
-
-  @override
-  String subAlertNotificationTitle(Object profile) {
-    return '$profile · Cảnh báo gói VPN';
-  }
+  String get updateRequiredDesc =>
+      'Phiên bản này không còn được hỗ trợ. Vui lòng cập nhật FlClash để tiếp tục.';
 
   @override
   String securityAlertTitle(Object profile) {
@@ -4787,6 +4730,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get securityLevelDanger => 'Nguy hiểm';
 
   @override
+  String get securityLevelTrusted => 'Đã tin cậy';
+
+  @override
   String get securityRescan => 'Quét lại gói';
 
   @override
@@ -4802,11 +4748,34 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get securityAutoHardenDesc =>
-      'Khóa LAN/cổng điều khiển, ép DNS DoH mã hóa, bật bảo mật tối đa & né app ngân hàng';
+      'Khóa LAN/cổng điều khiển, ép DNS DoH mã hóa và bật khiên riêng tư';
 
   @override
   String get securityAutoHardenApplied =>
       'Đã áp dụng lớp bảo vệ & khắc phục an toàn cho cấu hình hiện tại';
+
+  @override
+  String get securityTrustProfile => 'Tin cậy gói này & không nhắc lại';
+
+  @override
+  String get securityTrustProfileDesc =>
+      'Tắt cảnh báo lặp lại cho gói này (vẫn tự báo động nếu phát hiện nghe lén MITM hoặc giả mạo ngân hàng)';
+
+  @override
+  String get securityTrustedProfileTitle =>
+      'Đã tin cậy gói này (Đang tắt nhắc lại)';
+
+  @override
+  String get securityTrustedProfileDesc =>
+      'Bấm để bật lại cảnh báo bảo mật mặc định cho gói này';
+
+  @override
+  String get securityTrustApplied =>
+      'Đã đánh dấu tin cậy và tắt cảnh báo lặp lại cho gói này';
+
+  @override
+  String get securityUntrustApplied =>
+      'Đã bật lại cảnh báo bảo mật mặc định cho gói này';
 
   @override
   String get securityFindingsTitle => 'Chi tiết phân tích bảo mật';
@@ -4860,6 +4829,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get securityFindingCarrierSniTitle =>
+      'Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc SNI tùy chỉnh)';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count máy chủ dùng cấu hình đường hầm 4G/SNI. Nên ưu tiên chọn máy chủ cổng 443 TLS khi dùng tác vụ nhạy cảm.';
+  }
+
+  @override
   String get securityFindingHttpSubTitle =>
       'Link đăng ký dùng HTTP không mã hóa';
 
@@ -4902,198 +4880,338 @@ class AppLocalizationsVi extends AppLocalizations {
       'DNS không dùng DoH/DoT mã hóa, tên miền truy cập có thể bị theo dõi.';
 
   @override
-  String get speedBoostPreset => 'Tăng tốc mạng tối đa';
+  String get securityFindingUnscannedTitle =>
+      'Không thể quét đầy đủ gói cấu hình';
+
+  @override
+  String get securityFindingUnscannedDesc =>
+      'Tệp YAML bị lỗi cú pháp hoặc vượt giới hạn quét ngoại tuyến 4 MB; hãy kiểm tra thủ công trước khi tin cậy.';
+
+  @override
+  String get smartHubTitle => 'Trung tâm thông minh';
+
+  @override
+  String get smartHubSubtitle =>
+      'Chế độ nhanh, chẩn đoán, đo tốc độ, gói cước và đồng bộ cổng';
+
+  @override
+  String get smartPresetsSection => 'Chế độ nhanh & Bảo vệ';
+
+  @override
+  String get smartDiagnosticsSection => 'Chẩn đoán & Công cụ';
+
+  @override
+  String get smartAccountSection => 'Gói cước & Tài khoản';
+
+  @override
+  String get optimize4gPreset => 'Tối ưu mạng di động 4G/5G';
+
+  @override
+  String get optimize4gPresetDesc =>
+      'Tinh chỉnh TUN MTU 1400, định tuyến DNS và độ ổn định IPv4';
+
+  @override
+  String get optimize4gAppliedTip => 'Đã áp dụng Tối ưu mạng di động 4G/5G';
+
+  @override
+  String get speedBoostPreset => 'Tăng tốc kết nối';
 
   @override
   String get speedBoostPresetDesc =>
-      'Luồng Mixed Kernel TCP, MTU 9000, System Proxy trực tiếp & mở rộng cửa sổ QUIC (vẫn an toàn 1 thiết bị)';
+      'Bật kết nối TCP song song, đo trễ thống nhất và điều khiển BBR';
 
   @override
-  String get speedBoostAppliedTip =>
-      'Đã bật Tăng tốc mạng tối đa (Mixed Kernel + MTU 9000)';
+  String get speedBoostAppliedTip => 'Đã áp dụng chế độ Tăng tốc kết nối';
 
   @override
-  String get expiryAlertsToggle => 'Thông báo sắp hết hạn & bảo mật';
+  String get adBlockShieldTitle => 'Lá chắn quảng cáo & theo dõi';
+
+  @override
+  String get adBlockShieldDesc =>
+      'Chặn tên miền quảng cáo và theo dõi bằng quy tắc an toàn';
+
+  @override
+  String get adBlockShieldAppliedTip => 'Đã bật Lá chắn quảng cáo & theo dõi';
+
+  @override
+  String get adBlockShieldDisabledTip => 'Đã tắt Lá chắn quảng cáo & theo dõi';
+
+  @override
+  String get smartFailoverTitle => 'Chuyển nút dự phòng thông minh';
+
+  @override
+  String get smartFailoverDesc =>
+      'Phát hiện thụ động khi nghẽn lưu lượng và chuyển sang nút dự phòng nhanh nhất';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return 'Lần chuyển gần nhất: $from -> $to';
+  }
+
+  @override
+  String get privacyScreenShield => 'Lá chắn chống chụp màn hình';
+
+  @override
+  String get privacyScreenShieldDesc =>
+      'Ẩn nội dung ứng dụng khi chụp màn hình và trong đa nhiệm';
+
+  @override
+  String get customSniSection => 'Ghi đè SNI tùy chỉnh';
+
+  @override
+  String get customSniHostLabel => 'Tên miền SNI';
+
+  @override
+  String get customSniApply => 'Áp dụng ghi đè SNI';
+
+  @override
+  String get customSniClear => 'Xóa ghi đè SNI';
+
+  @override
+  String customSniAppliedTip(Object host) {
+    return 'Đã đặt SNI tùy chỉnh thành $host';
+  }
+
+  @override
+  String get customSniClearedTip => 'Đã xóa ghi đè SNI tùy chỉnh';
+
+  @override
+  String get customSniInvalidTip =>
+      'Nhập tên miền hợp lệ (không chấp nhận địa chỉ IP)';
+
+  @override
+  String get customSniOversizedWarning =>
+      'Hồ sơ vượt quá 4 MB; đã bỏ qua ghi đè SNI để đảm bảo an toàn.';
+
+  @override
+  String get speedtestTitle => 'Đo tốc độ nút đang dùng';
+
+  @override
+  String get speedtestSubtitle =>
+      'Đo tốc độ tải thực tế và TTFB qua proxy đang kết nối';
+
+  @override
+  String get speedtestRun => 'Chạy đo tốc độ';
+
+  @override
+  String get speedtestRunning => 'Đang đo tốc độ kết nối hiện tại...';
+
+  @override
+  String get speedtestVpnRequired => 'Hãy bật VPN trước khi chạy đo tốc độ';
+
+  @override
+  String get speedtestThroughputLabel => 'Tốc độ tải xuống';
+
+  @override
+  String get speedtestTtfbLabel => 'Phản hồi đầu tiên (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => 'Dữ liệu đã tải';
+
+  @override
+  String get speedtestEndpointLabel => 'Máy chủ kiểm tra';
+
+  @override
+  String get speedtestFailedLabel => 'Đo tốc độ thất bại';
+
+  @override
+  String get speedtestActiveNote =>
+      'Đo băng thông qua kết nối hiện tại mà không thay đổi nút bạn đang chọn. Đo nhiều nút chạy nền sẽ được bổ sung ở phiên bản tiếp theo.';
+
+  @override
+  String get leakCheckTitle => 'Kiểm tra rò rỉ DNS & IP';
+
+  @override
+  String get leakCheckDesc =>
+      'So sánh IP đường hầm và IP trực tiếp, mã hóa DNS và cách ly IPv6';
+
+  @override
+  String get leakCheckProtected => 'Đã bảo vệ (Đường hầm đang bật)';
+
+  @override
+  String get leakCheckExposed => 'Chưa cách ly / Đi thẳng';
+
+  @override
+  String get leakCheckTunnelIp => 'IP thoát đường hầm';
+
+  @override
+  String get leakCheckDirectIp => 'IP trực tiếp nhà mạng';
+
+  @override
+  String get leakCheckDnsStatus => 'DNS mã hóa / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => 'Đang bật (An toàn)';
+
+  @override
+  String get leakCheckDnsWarn => 'Chưa mã hóa hoặc đang tắt';
+
+  @override
+  String get leakCheckIpv6Safe => 'Không phát hiện rò rỉ IPv6';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 trùng với kết nối trực tiếp';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'Hãy bật quyền riêng tư IP WebRTC trên trình duyệt cùng với DNS mã hóa để tránh lộ giao diện cục bộ.';
+
+  @override
+  String get dataPlanTitle => 'Gói cước & Dung lượng';
+
+  @override
+  String get dataPlanSubtitle =>
+      'Theo dõi dung lượng gói, đếm ngược hết hạn và cảnh báo';
+
+  @override
+  String get dataPlanNoSubscription =>
+      'Hồ sơ hiện tại chưa có thông tin dung lượng gói cước';
+
+  @override
+  String get dataPlanRemainingLabel => 'Dung lượng còn lại';
+
+  @override
+  String get dataPlanCountdownLabel => 'Thời gian còn lại';
+
+  @override
+  String get dataPlanDailyBudgetLabel => 'Định mức mỗi ngày';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / ngày';
+  }
+
+  @override
+  String dataPlanDaysLeft(Object days) {
+    return 'Còn $days ngày';
+  }
+
+  @override
+  String dataPlanHoursLeft(Object hours) {
+    return 'Còn $hours giờ';
+  }
+
+  @override
+  String get dataPlanExpired => 'Đã hết hạn';
+
+  @override
+  String get expiryAlertsToggle => 'Cảnh báo hết hạn & dung lượng';
 
   @override
   String get expiryAlertsToggleDesc =>
-      'Báo qua thanh thông báo khi gói sắp hết hạn, vượt thiết bị hoặc phát hiện rủi ro';
+      'Thông báo trước khi gói sắp hết hạn hoặc sắp hết dung lượng';
 
   @override
-  String get homeWidgetAddTitle => 'Thêm Widget màn hình chính';
+  String get dataPlanOpenUsage => 'Xem thống kê lưu lượng chi tiết';
 
   @override
-  String get homeWidgetAddDesc =>
-      'Xem tốc độ, bật/tắt 1 chạm, thiết bị, hạn dùng & khiên bảo mật ngay ngoài màn hình';
+  String get dataPlanOpenUsageDesc =>
+      'Xem thống kê lưu lượng theo ứng dụng, tên miền và máy chủ';
 
   @override
-  String get homeWidgetPinRequested =>
-      'Hãy xác nhận thêm widget FlClash trên màn hình chính của bạn';
-
-  @override
-  String get homeWidgetPinFallback =>
-      'Nhấn giữ màn hình chính → chọn Tiện ích (Widgets) → kéo FlClash ra màn hình';
-
-  @override
-  String get smartMultiWebTitle => 'Kiểm tra đa trang web & ping';
-
-  @override
-  String get smartMultiWebRunning => 'Đang đo tốc độ nhiều trang web...';
-
-  @override
-  String get smartMultiWebDesc =>
-      'Kiểm tra đồng thời Google, YouTube, TikTok, ChatGPT, GitHub & Discord';
-
-  @override
-  String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
-    return '$ok/$total trang web mượt · Ping TB ${avgMs}ms';
-  }
-
-  @override
-  String get securityLevelTrusted => 'Đã tin cậy';
-
-  @override
-  String get securityTrustProfile => 'Tin cậy gói này & không nhắc lại';
-
-  @override
-  String get securityTrustProfileDesc =>
-      'Tắt cảnh báo lặp lại cho gói này (vẫn tự báo động nếu phát hiện nghe lén MITM hoặc giả mạo ngân hàng)';
-
-  @override
-  String get securityTrustedProfileTitle =>
-      'Đã tin cậy gói này (Đang tắt nhắc lại)';
-
-  @override
-  String get securityTrustedProfileDesc =>
-      'Bấm để bật lại cảnh báo bảo mật mặc định cho gói này';
-
-  @override
-  String get securityTrustApplied =>
-      'Đã đánh dấu tin cậy và tắt cảnh báo lặp lại cho gói này';
-
-  @override
-  String get securityUntrustApplied =>
-      'Đã bật lại cảnh báo bảo mật mặc định cho gói này';
-
-  @override
-  String get securityFindingCarrierSniTitle =>
-      'Máy chủ đường hầm 4G / SNI (cổng 80 WS hoặc bug-host)';
-
-  @override
-  String securityFindingCarrierSniDesc(Object count) {
-    return '$count máy chủ dùng cấu hình lách nền 4G/SNI. Nên ưu tiên chọn máy chủ cổng 443 TLS khi dùng tác vụ nhạy cảm.';
-  }
-
-  @override
-  String get appTrafficTitle => 'Mức dùng mạng theo ứng dụng';
-
-  @override
-  String get appTrafficSubtitle =>
-      'Xem từng ứng dụng đã dùng bao nhiêu dung lượng & tốc độ đang chạy trực tiếp';
-
-  @override
-  String get appTrafficListTitle => 'Chi tiết từng ứng dụng';
-
-  @override
-  String get appTrafficSortSpeed => 'Đang chạy nhanh';
-
-  @override
-  String get appTrafficSortTotal => 'Tổng dung lượng';
-
-  @override
-  String get appTrafficReset => 'Đặt lại bộ đếm phiên';
-
-  @override
-  String get appTrafficResetDone =>
-      'Đã đặt lại bộ đếm dung lượng ứng dụng trong phiên này';
-
-  @override
-  String get appTrafficRefresh => 'Làm mới';
-
-  @override
-  String appTrafficActiveApps(Object count) {
-    return '$count ứng dụng đang chạy';
-  }
-
-  @override
-  String get appTrafficIdle => 'Đang nghỉ';
-
-  @override
-  String get appTrafficEmptyTitle => 'Chưa có dữ liệu ứng dụng';
-
-  @override
-  String get appTrafficEmptyDesc =>
-      'Hãy bật VPN và sử dụng mạng để xem tốc độ và dung lượng trực tiếp của từng ứng dụng.';
-
-  @override
-  String get appTrafficSystemTraffic => 'Hệ thống / Khác';
-
-  @override
-  String appTrafficConns(Object count) {
-    return '$count luồng';
-  }
-
-  @override
-  String get portalAccountTitle => 'Trung tâm tài khoản Web';
+  String get portalAccountTitle => 'Đồng bộ tài khoản cổng dịch vụ';
 
   @override
   String get portalAccountSubtitle =>
-      'Đăng nhập cổng web để nhập gói, xem hạn mức & phiên đang chạy';
+      'Đăng nhập để đồng bộ dung lượng, số thiết bị và phiên hoạt động';
 
   @override
-  String get portalRememberLogin => 'Nhớ thông tin đăng nhập web';
+  String get portalAccountSync => 'Liên kết tài khoản cổng';
+
+  @override
+  String get portalConnectSubtitle =>
+      'Liên kết bảng điều khiển để cập nhật thông tin gói cước';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return 'Đã kết nối với $email';
+  }
+
+  @override
+  String get portalOriginLabel => 'Địa chỉ cổng (URL)';
+
+  @override
+  String get portalEmailLabel => 'Email';
+
+  @override
+  String get portalPasswordLabel => 'Mật khẩu';
+
+  @override
+  String get portalRememberLogin => 'Ghi nhớ URL & Email';
 
   @override
   String get portalRememberLoginDesc =>
-      'Lưu địa chỉ web và tài khoản trên máy để đồng bộ lại nhanh';
+      'Chỉ lưu địa chỉ cổng và email (không bao giờ lưu mật khẩu)';
 
   @override
-  String get portalSignInSync => 'Đăng nhập & Đồng bộ gói';
+  String get portalSecurityFooter =>
+      'Mật khẩu chỉ dùng để đăng nhập và không bao giờ lưu xuống thiết bị. Chỉ mã phiên làm việc được lưu cục bộ.';
+
+  @override
+  String get portalSignInSync => 'Đăng nhập & Đồng bộ';
 
   @override
   String get portalSigningIn => 'Đang đăng nhập...';
 
   @override
+  String get portalRefreshSync => 'Làm mới gói & phiên';
+
+  @override
+  String get portalDisconnect => 'Ngắt kết nối tài khoản cổng';
+
+  @override
+  String get portalConnectedTip => 'Đã kết nối và đồng bộ tài khoản cổng';
+
+  @override
+  String get portalDisconnectedTip =>
+      'Đã ngắt kết nối tài khoản và xóa thông tin đã lưu';
+
+  @override
+  String get portalSessionExpired =>
+      'Phiên đăng nhập cổng đã hết hạn; vui lòng đăng nhập lại';
+
+  @override
+  String get portalInvalidUrl =>
+      'Nhập địa chỉ cổng http:// hoặc https:// hợp lệ';
+
+  @override
+  String get portalInvalidEmail => 'Nhập địa chỉ email hợp lệ';
+
+  @override
   String get portalNoUrlReturned =>
-      'Đã đăng nhập, nhưng cổng web không trả về link gói';
+      'Đã đăng nhập nhưng cổng không trả về liên kết gói cước';
 
   @override
-  String get portalQuotaUsed => 'Đã dùng';
+  String get portalPlanName => 'Gói dịch vụ';
 
   @override
-  String get portalQuotaRemaining => 'Còn lại';
+  String get portalDevicesLabel => 'Thiết bị';
 
   @override
-  String get portalQuotaResetDay => 'Đặt lại gói';
+  String get portalResetDayLabel => 'Ngày đặt lại dung lượng';
 
   @override
   String portalResetDayValue(Object day) {
-    return 'Ngày $day';
+    return 'Ngày $day hàng tháng';
   }
 
   @override
-  String get portalCopySubLink => 'Sao chép link gói cước';
-
-  @override
-  String get portalSubLinkCopied => 'Đã chép link gói cước vào bộ nhớ tạm';
-
-  @override
-  String get portalRefreshSync => 'Làm mới gói & thiết bị';
+  String get portalCopySubLink => 'Sao chép liên kết đăng ký';
 
   @override
   String portalActiveSessionsTitle(Object count) {
-    return 'Phiên đăng nhập ($count)';
+    return 'Phiên đang hoạt động ($count)';
   }
 
   @override
   String get portalNoActiveSessions =>
-      'Cổng web chưa trả về danh sách phiên đăng nhập';
+      'Cổng này không cung cấp thông tin phiên đang hoạt động';
 
   @override
-  String get portalQuickActions => 'Truy cập nhanh cổng web';
+  String get portalQuickActions => 'Lối tắt cổng dịch vụ';
 
   @override
-  String get portalOpenPlans => 'Mua / Gia hạn gói';
+  String get portalOpenPlans => 'Gói cước & Gia hạn';
 
   @override
   String get portalOpenOrders => 'Đơn hàng';
@@ -5102,135 +5220,202 @@ class AppLocalizationsVi extends AppLocalizations {
   String get portalOpenInvite => 'Giới thiệu';
 
   @override
-  String get portalOpenTickets => 'Hỗ trợ';
+  String get portalOpenTickets => 'Yêu cầu hỗ trợ';
 
   @override
-  String get tetherHubTitle => 'Phát Wi-Fi VPN (ADB / Shizuku)';
+  String get bankPrivacyTitle => 'Bảo vệ Ngân hàng';
 
   @override
-  String get tetherHubSubtitle =>
-      'Phát mạng VPN qua Gỡ lỗi không dây (không cần Shizuku) hoặc Shizuku';
+  String get bankPrivacySubtitle =>
+      'Ẩn cờ gỡ lỗi trước khi mở ứng dụng ngân hàng';
 
   @override
-  String get shizukuStatusTitle => 'Quyền hệ thống (ADB / Shizuku)';
+  String get bankPrivacyStatusSafe => 'An toàn · Đã ẩn gỡ lỗi';
 
   @override
-  String get shizukuStateNotInstalled => 'Chưa cài Shizuku';
-
-  @override
-  String get shizukuStateNotRunning => 'Đã cài Shizuku nhưng chưa chạy';
-
-  @override
-  String get shizukuStateNoPermission => 'Cần cấp quyền Shizuku cho FlClash';
-
-  @override
-  String get shizukuStateReady => 'Sẵn sàng';
-
-  @override
-  String get shizukuStateActive => 'Đang phát Wi-Fi VPN';
-
-  @override
-  String get shizukuRequestPermission => 'Cấp quyền Shizuku';
-
-  @override
-  String get shizukuOpenApp => 'Mở ứng dụng Shizuku';
-
-  @override
-  String get adbPairTitle => 'Gỡ lỗi không dây (Không cần Shizuku)';
-
-  @override
-  String get adbPairSubtitle =>
-      'Ghép nối 1 lần trên Android 11+ để tự phát Wi-Fi VPN ngay trên máy không cần cài Shizuku';
-
-  @override
-  String get adbPairShowNotification => 'Bật thông báo tự dò mã 6 số';
-
-  @override
-  String get adbPairNotificationShown =>
-      'Đang tự dò trên thanh thông báo — hãy mở Gỡ lỗi không dây → chọn Ghép nối thiết bị bằng mã ghép nối';
-
-  @override
-  String adbPairNotificationDetected(Object host, Object port) {
-    return 'Đã tìm thấy $host:$port — kéo thanh thông báo để nhập mã 6 số';
+  String bankPrivacyStatusExposed(Object count) {
+    return 'Đang bật ($count mục)';
   }
 
   @override
-  String get adbPairOpenSettings => 'Mở Cài đặt Gỡ lỗi không dây';
+  String get bankPrivacyPermissionLabel => 'Quyền hệ thống';
 
   @override
-  String get adbPairHostLabel => 'IP / Host (tùy chọn)';
+  String get bankPrivacyPermissionGranted => 'Đã cấp quyền';
 
   @override
-  String get adbPairPortLabel => 'Cổng ghép nối (tùy chọn)';
+  String get bankPrivacyPermissionMissing => 'Cần cấp quyền 1 lần';
 
   @override
-  String get adbPairCodeLabel => 'Mã ghép nối 6 số';
+  String get bankPrivacyToggleTitle => 'Ẩn gỡ lỗi cho ngân hàng';
 
   @override
-  String get adbPairSubmit => 'Ghép nối ngay';
+  String get bankPrivacyToggleDescOn =>
+      'Đang ẩn gỡ lỗi; tắt đi khi xong giao dịch để khôi phục';
 
   @override
-  String get adbPairInvalidCode => 'Vui lòng nhập đủ 6 chữ số mã ghép nối';
+  String get bankPrivacyToggleDescOff =>
+      'Tạm tắt gỡ lỗi USB và không dây trước khi vào app ngân hàng';
 
   @override
-  String get tetherHotspotSection => 'Phát Wi-Fi trong suốt (Chống rò IP)';
+  String get bankPrivacySetupSection => 'Cấp quyền một lần';
 
   @override
-  String get tetherHotspotToggle => 'Bật phát Wi-Fi VPN';
+  String get bankPrivacySetupDesc =>
+      'Chạy lệnh này 1 lần từ máy tính (ADB) hoặc shell được cấp quyền để bật/tắt tự động Tùy chọn nhà phát triển:';
 
   @override
-  String get tetherHotspotToggleDesc =>
-      'Tự động bật VPN nếu đang tắt, chuyển toàn bộ điểm phát qua VPN & tự tắt nếu rớt mạng';
+  String get bankPrivacyCopyAdbCommand => 'Sao chép lệnh ADB';
 
   @override
-  String get tetherVpnRequired => 'Không thể tự bật VPN trước khi phát Wi-Fi';
+  String get bankPrivacyCopyShellCommand => 'Sao chép lệnh shell';
 
   @override
-  String get tetherAutoShareOnVpn => 'Tự phát Wi-Fi khi bật VPN';
+  String get bankPrivacyRecheckPermission => 'Kiểm tra lại quyền';
 
   @override
-  String get tetherAutoShareOnVpnDesc =>
-      'Tự động kích hoạt phát Wi-Fi VPN trong suốt ngay sau khi bật VPN';
+  String get bankPrivacyFlagsSection => 'Trạng thái nhà phát triển';
 
   @override
-  String get tetherIncludeUsb => 'Chia sẻ kèm USB & Ethernet';
+  String get bankPrivacyFlagUsb => 'Gỡ lỗi USB';
 
   @override
-  String get tetherIncludeUsbDesc =>
-      'Chia sẻ thêm mạng VPN qua dây USB hoặc cáp LAN USB-C cho máy tính và thiết bị khác';
+  String get bankPrivacyFlagWifi => 'Gỡ lỗi không dây';
 
   @override
-  String get tetherBackendLabel => 'Chế độ quyền';
+  String get bankPrivacyFlagDev => 'Tùy chọn nhà phát triển';
 
   @override
-  String get tetherBackendAdb => 'ADB nội bộ (Không cần Shizuku)';
+  String get bankPrivacyFlagOn => 'Đang bật';
 
   @override
-  String get tetherBackendShizuku => 'Shizuku';
+  String get bankPrivacyFlagHidden => 'Đã ẩn';
 
   @override
-  String get tetherBackendNone => 'Ghép ADB hoặc bật Shizuku';
+  String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển';
 
   @override
-  String get adbPairedStatus => 'Đã ghép nối';
+  String get tetherHubTitle => 'Chia sẻ Proxy LAN';
 
   @override
-  String get adbNotPairedStatus => 'Chưa ghép nối';
+  String get tetherHubSubtitle => 'Chia sẻ VPN qua proxy Wi-Fi/LAN & mã QR';
 
   @override
-  String get adbTcpModeTitle => 'Giữ cổng TCP 5555 (Phát 4G khi tắt Wi-Fi)';
+  String get tetherRefreshIp => 'Làm mới IP LAN';
 
   @override
-  String get adbTcpModeDesc =>
-      'Tự giữ cổng nội bộ sau lần chạy đầu khi có Wi-Fi (cần giữ Gỡ lỗi USB bật để tắt Wi-Fi vẫn phát 4G ngay)';
+  String get tetherStatusReady => 'Sẵn sàng cho thiết bị LAN';
 
   @override
-  String adbTcpActiveBadge(Object port) {
-    return 'TCP $port sẵn sàng (Tắt Wi-Fi phát 4G OK)';
+  String get tetherStatusLanOff => 'Chưa bật Cho phép LAN';
+
+  @override
+  String get tetherStatusNoIp => 'Không tìm thấy IPv4 LAN';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'Chấp nhận kết nối proxy HTTP và SOCKS5 từ các thiết bị cùng mạng nội bộ';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'Đã bật chia sẻ proxy LAN';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'Đã tắt chia sẻ proxy LAN';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'Không thể áp dụng Cho phép LAN';
+
+  @override
+  String get tetherAllowLanApplyError =>
+      'Không thể áp dụng cấu hình vào lõi. Đã khôi phục cài đặt trước đó.';
+
+  @override
+  String get tetherEndpointSection => 'Địa chỉ Proxy LAN';
+
+  @override
+  String get tetherInterfaceIpLabel => 'IP giao diện LAN';
+
+  @override
+  String get tetherHostIpLabel => 'IP máy chủ';
+
+  @override
+  String get tetherPortLabel => 'Cổng';
+
+  @override
+  String get tetherProxyUrlLabel => 'URL proxy HTTP';
+
+  @override
+  String get tetherNoLanAddressTitle => 'Không phát hiện địa chỉ IPv4 LAN';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Hãy kết nối Wi-Fi, Ethernet hoặc bật điểm phát sóng trên thiết bị rồi chạm Làm mới.';
+
+  @override
+  String get tetherShowQrButton => 'Hiện mã QR';
+
+  @override
+  String get tetherCopyEndpoint => 'Sao chép địa chỉ';
+
+  @override
+  String get tetherRoadmapSection => 'Lộ trình Giai đoạn 2';
+
+  @override
+  String get tetherPhase2InfoTitle =>
+      'Điểm phát sóng TUN không cần proxy sẽ có ở Giai đoạn 2';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'Chia sẻ proxy HTTP và SOCKS5 qua LAN hoạt động ngay trên mọi thiết bị. Chia sẻ điểm phát sóng TUN trong suốt không cần proxy dự kiến ra mắt ở Giai đoạn 2 cùng lõi Rust tùy chỉnh.';
+
+  @override
+  String get tetherQrTitle => 'Mã QR Proxy LAN';
+
+  @override
+  String get tetherQrScanHint =>
+      'Quét hoặc sao chép địa chỉ proxy này trên thiết bị khác cùng mạng';
+
+  @override
+  String get tetherGuideSection => 'Cài đặt thiết bị khách';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS & Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Cài đặt Wi-Fi -> Proxy thủ công -> Máy chủ $host, Cổng $port';
   }
 
   @override
-  String get tetherFallbackSection => 'Dự phòng LAN Proxy & Root';
+  String get tetherGuideDesktopTitle => 'Windows & macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'Cài đặt Proxy mạng -> Thủ công HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      'Cả hai thiết bị cần kết nối cùng mạng Wi-Fi, LAN hoặc điểm phát sóng và đã bật Cho phép LAN.';
+
+  @override
+  String get quickControlCenter => 'Trung tâm điều khiển nhanh';
+
+  @override
+  String get dailyTraffic => 'Thống kê lưu lượng ngày';
+
+  @override
+  String get dailyTrafficDesc =>
+      'Theo dõi dung lượng tải lên/tải xuống hằng ngày và lưu cục bộ tối đa 400 ngày';
+
+  @override
+  String get dailyTrafficToday => 'Hôm nay';
+
+  @override
+  String get dailyTraffic7Days => '7 ngày';
+
+  @override
+  String get dailyTraffic30Days => '30 ngày';
 
   @override
   String get dailyTrafficRange7d => '7 ngày';
@@ -5240,6 +5425,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dailyTrafficRange30d => '30 ngày';
+
+  @override
+  String get dailyTrafficChartTitle => 'Biểu đồ dung lượng theo ngày';
+
+  @override
+  String get dailyTrafficEmptyChart =>
+      'Chưa có dữ liệu dung lượng trong khoảng ngày này';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return 'Biểu đồ lưu lượng $count ngày gần nhất, cao nhất $peak';
+  }
 
   @override
   String get dailyTrafficPeriodTotal => 'Tổng chu kỳ';
@@ -5254,17 +5451,101 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dailyTrafficMonthlyForecast => 'Dự báo 30 ngày';
 
   @override
-  String get dailyTrafficChartTitle => 'Biểu đồ dung lượng theo ngày';
+  String get dailyTrafficRecord => 'Lưu thống kê theo ngày (400 ngày)';
+
+  @override
+  String get dailyTrafficRecordDesc =>
+      'Lưu tổng dung lượng mỗi ngày để hiển thị trên thẻ Bảng điều khiển';
 
   @override
   String get dailyTrafficClearHistory => 'Xóa lịch sử lưu lượng';
 
   @override
+  String get clearDailyTraffic => 'Xóa lịch sử dung lượng';
+
+  @override
+  String get clearDailyTrafficConfirm =>
+      'Xóa toàn bộ dữ liệu thống kê lưu lượng 400 ngày đã lưu?';
+
+  @override
   String get dailyTrafficClearedTip => 'Đã xóa lịch sử dung lượng hàng ngày';
 
   @override
-  String get dailyTrafficEmptyChart =>
-      'Chưa có dữ liệu dung lượng trong khoảng ngày này';
+  String get quotaExhaustedHint => 'Gói đã hết dung lượng hoặc hết hạn';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '$avg/ngày · Đủ dùng đến hết hạn';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '$avg/ngày · Còn ~$days ngày';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return 'TB $avg/ngày';
+  }
+
+  @override
+  String get appTrafficTitle => 'Mức dùng mạng theo ứng dụng';
+
+  @override
+  String get appTrafficSubtitle =>
+      'Xem từng ứng dụng đã dùng bao nhiêu dung lượng & tốc độ đang chạy trực tiếp';
+
+  @override
+  String get appTrafficRefresh => 'Làm mới';
+
+  @override
+  String get appTrafficReset => 'Đặt lại bộ đếm phiên';
+
+  @override
+  String get appTrafficResetDone =>
+      'Đã đặt lại bộ đếm dung lượng ứng dụng trong phiên này';
+
+  @override
+  String get appTrafficSystemTraffic => 'Hệ thống / Khác';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count ứng dụng đang chạy';
+  }
+
+  @override
+  String get appTrafficSortSpeed => 'Đang chạy nhanh';
+
+  @override
+  String get appTrafficSortTotal => 'Tổng dung lượng';
+
+  @override
+  String get appTrafficListTitle => 'Chi tiết từng ứng dụng';
+
+  @override
+  String get appTrafficEmptyTitle => 'Chưa có dữ liệu ứng dụng';
+
+  @override
+  String get appTrafficEmptyDesc =>
+      'Hãy bật VPN và sử dụng mạng để xem tốc độ và dung lượng trực tiếp của từng ứng dụng.';
+
+  @override
+  String get appTrafficIdle => 'Đang nghỉ';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count luồng';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => 'Gói cước & Bảo vệ Ngân hàng';
+
+  @override
+  String get dashboardCarrierBankDesc =>
+      'Theo dõi dung lượng gói cước và gạt 1 chạm ẩn gỡ lỗi khi mở ứng dụng ngân hàng';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Ngân hàng)';
 
   @override
   String get wallpaperSectionTitle => 'Ảnh nền ứng dụng tùy chỉnh';
@@ -5291,184 +5572,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wallpaperScrimTitle => 'Độ mờ nền đọc chữ';
 
   @override
-  String get quickControlCenter => 'Trung tâm điều khiển nhanh';
-
-  @override
-  String get automationSectionTitle => 'Tự động hóa & Mặc định thông minh';
-
-  @override
-  String get autoTestAfterSubUpdate =>
-      'Tự đo ping máy chủ sau khi cập nhật gói';
-
-  @override
-  String get autoTestAfterSubUpdateDesc =>
-      'Chờ 2 giây sau khi làm mới gói rồi tự đo độ trễ toàn bộ máy chủ nếu đang bật VPN';
-
-  @override
-  String get autoSortAfterDelayTest => 'Tự sắp xếp theo ping nhanh nhất';
-
-  @override
-  String get autoSortAfterDelayTestDesc =>
-      'Tự động xếp máy chủ ping thấp lên đầu sau mỗi lần đo độ trễ';
-
-  @override
-  String get hideTimeoutProxiesLabel => 'Ẩn máy chủ quá thời gian (Timeout)';
-
-  @override
-  String get hideTimeoutProxiesDesc =>
-      'Ẩn các máy chủ không phản hồi để danh sách gọn gàng hơn';
-
-  @override
-  String get portalDevicesLabel => 'Thiết bị';
-
-  @override
-  String get adbPairManualToggle => 'Nhập mã thủ công (Dự phòng)';
-
-  @override
-  String get shizukuOptionalNote =>
-      'Chưa cài Shizuku — không bắt buộc vì đã có chế độ ADB';
-
-  @override
-  String get smartSharingTrafficSection => 'Chia sẻ mạng & Lưu lượng';
-
-  @override
-  String get smartDiagnosticsSection => 'Chẩn đoán & Sửa lỗi';
-
-  @override
-  String get tetherBackendRoot => 'Root tự động (su)';
-
-  @override
-  String get quotaDailyBudgetLabel => 'Ngân sách ngày';
-
-  @override
-  String get adbDaemonReadyBadge =>
-      'Chế độ ngầm sẵn sàng (Tắt Wi-Fi phát 4G xuyên suốt)';
-
-  @override
-  String get tetherLegacyAndroidTitle => 'Thiết bị Android 8–10';
-
-  @override
-  String get tetherLegacyAndroidDesc =>
-      'Phát Wi-Fi qua Gỡ lỗi không dây yêu cầu Android 11+. Hãy dùng chế độ Root hoặc Chia sẻ Proxy LAN bên dưới.';
-
-  @override
-  String get oemCompatSectionTitle => 'Tương thích theo hãng máy';
-
-  @override
-  String get oemXiaomiGuideTitle => 'Lưu ý riêng cho Xiaomi / Redmi / POCO';
-
-  @override
-  String get oemXiaomiGuideDesc =>
-      'Cần bật thêm \"Gỡ lỗi USB (Cài đặt bảo mật)\" trong Tùy chọn nhà phát triển để MIUI/HyperOS không chặn quyền phát Wi-Fi.';
-
-  @override
-  String get oemOppoVivoGuideTitle => 'Lưu ý riêng cho OPPO / Realme / Vivo';
-
-  @override
-  String get oemOppoVivoGuideDesc =>
-      'Hãy bật \"Tắt giám sát quyền\" ở cuối Tùy chọn nhà phát triển và không chạm vào thanh nhắc màu vàng trên đỉnh màn hình.';
-
-  @override
-  String get oemOpenDeveloperOptions => 'Mở Tùy chọn nhà phát triển';
-
-  @override
-  String get batteryUnrestrictedTitle =>
-      'Giữ chạy ngầm không bị ngắt (Tắt giới hạn pin)';
-
-  @override
-  String get batteryUnrestrictedDesc =>
-      'Ngăn hệ thống tự tắt VPN và Điểm phát Wi-Fi khi khóa màn hình lâu';
-
-  @override
-  String get carrierProbeTitle => 'Dò gói nền SIM & Chọn máy chủ';
-
-  @override
-  String get carrierProbeSubtitle =>
-      'Tự dò SIM 4G đang có gói nền nào (Liên Quân, TikTok, YouTube, TV360…) và chọn đúng máy chủ';
-
-  @override
-  String get carrierProbeRun => 'Quét gói nền SIM trên 4G ngay';
-
-  @override
-  String get carrierProbeRunning => 'Đang dò gói nền trực tiếp qua 4G...';
-
-  @override
-  String get carrierProbeCarrierLabel => 'Nhà mạng SIM';
-
-  @override
-  String get carrierProbeStatusZeroRated =>
-      'SIM 0đ — Phát hiện gói nền đang hoạt động!';
-
-  @override
-  String get carrierProbeStatusGeneralData =>
-      'SIM đang còn data tốc độ cao (mọi cổng đều thông)';
-
-  @override
-  String get carrierProbeStatusAllBlocked =>
-      'Chưa phát hiện gói nền mở trên cả cổng 443 lẫn cổng 80';
-
-  @override
-  String get carrierProbeStatusNoCellular =>
-      'Chưa bật dữ liệu di động 4G/5G — hãy bật 4G để quét';
-
-  @override
-  String get carrierProbeAutoMatch => 'Tự chọn máy chủ khớp gói nền';
-
-  @override
-  String carrierProbeAutoMatchDone(Object node) {
-    return 'Đã chọn máy chủ khớp nền: $node';
-  }
-
-  @override
-  String get carrierProbeNoMatchingNode =>
-      'Không tìm thấy máy chủ khớp gói nền trong hồ sơ hiện tại';
-
-  @override
-  String get carrierProbeNodesSection => 'Phân loại máy chủ theo gói nền';
-
-  @override
-  String get carrierProbeEmptyNodes =>
-      'Chưa có máy chủ trong hồ sơ hiện tại để phân loại';
-
-  @override
-  String get carrierPlanLienQuan => 'Liên Quân (Garena)';
-
-  @override
-  String get carrierPlanTikTok => 'TikTok';
-
-  @override
-  String get carrierPlanYouTube => 'YouTube';
-
-  @override
-  String get carrierPlanFacebook => 'Facebook / Instagram';
-
-  @override
-  String get carrierPlanZalo => 'Zalo';
-
-  @override
-  String get carrierPlanTv360 => 'TV360 (Viettel)';
-
-  @override
-  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
-
-  @override
-  String get carrierPlanVieOn => 'VieON / ClipTV';
-
-  @override
-  String get carrierPlanGenericZero => '0đ / Bug-host khác';
-
-  @override
-  String get carrierPlanStandard => 'Máy chủ mạng thường';
-
-  @override
-  String carrierProbeReachableMs(Object ms) {
-    return 'Thông · ${ms}ms';
-  }
-
-  @override
-  String get carrierProbeBlocked => 'Chặn';
-
-  @override
   String get warpBackupTitle => 'Tạo gói Cloudflare WARP Free dự phòng';
 
   @override
@@ -5489,555 +5592,109 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get networkAutoSwitchTitle =>
-      'Tự đổi máy chủ theo mạng (Wi-Fi ↔ 4G 0đ)';
+  String get updateVerifying => 'Đang xác minh bản cập nhật';
 
   @override
-  String get networkAutoSwitchDesc =>
-      'Ra ngoài dùng 4G tự chọn node gói nền 0đ nhanh nhất; về Wi-Fi tự khôi phục node thường';
+  String get updateVerifyingDesc => 'Đang kiểm tra chữ ký bảo mật SHA-256...';
 
   @override
-  String networkAutoSwitched4gTip(String node, String delay) {
-    return 'Đã sang 4G, tự chọn máy chủ 0đ: $node ($delay)';
+  String get updateInstalling => 'Đang cài đặt bản cập nhật';
+
+  @override
+  String get updateInstallingDesc =>
+      'Chọn Cập nhật trên hộp thoại hệ thống để hoàn tất. Tệp APK sẽ tự động xóa sau khi cài xong.';
+
+  @override
+  String get updateReadyAutoCleanDesc =>
+      'Đã xác minh an toàn. Tệp APK sẽ tự động xóa sau khi cập nhật xong.';
+
+  @override
+  String get updateDeleteFile => 'Xóa tệp APK';
+
+  @override
+  String get updateInstallNow => 'Cài đặt ngay';
+
+  @override
+  String get adbNotPairedStatus => 'Chưa ghép nối';
+
+  @override
+  String get adbPairCodeLabel => 'Mã ghép nối 6 số';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (tùy chọn)';
+
+  @override
+  String get adbPairInvalidCode => 'Vui lòng nhập đủ 6 chữ số mã ghép nối';
+
+  @override
+  String get adbPairManualToggle => 'Nhập mã thủ công (Dự phòng)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Đã tìm thấy $host:$port — kéo thanh thông báo để nhập mã 6 số';
   }
 
   @override
-  String networkAutoSwitchedWifiTip(String node, String delay) {
-    return 'Đã về Wi-Fi, khôi phục máy chủ: $node ($delay)';
-  }
+  String get adbPairNotificationShown =>
+      'Đang tự dò trên thanh thông báo — hãy mở Gỡ lỗi không dây → chọn Ghép nối thiết bị bằng mã ghép nối';
 
   @override
-  String tetherConnectedClientsTitle(int count) {
-    return 'Thiết bị đang kết nối ($count)';
-  }
+  String get adbPairOpenSettings => 'Mở Cài đặt Gỡ lỗi không dây';
 
   @override
-  String get tetherConnectedClientsEmpty =>
-      'Chưa có thiết bị nào kết nối vào điểm phát';
+  String get adbPairPortLabel => 'Cổng ghép nối (tùy chọn)';
 
   @override
-  String get winHotspotSectionTitle =>
-      'Phát Wi-Fi VPN trên Máy tính (Windows Hotspot)';
+  String get adbPairShowNotification => 'Bật thông báo tự dò mã 6 số';
 
   @override
-  String get winHotspotToggleTitle => 'Bật phát Wi-Fi VPN từ máy tính';
+  String get adbPairSubmit => 'Ghép nối ngay';
 
   @override
-  String get winHotspotToggleDesc =>
-      'Tự bật FlClash TUN (chống chặn NAT) và bật Mobile Hotspot Windows chỉ với 1 chạm';
+  String get adbPairSubtitle =>
+      'Ghép nối 1 lần trên Android 11+ để tự phát Wi-Fi VPN ngay trên máy không cần cài Shizuku';
 
   @override
-  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
-    return 'Đang phát $ssid · $clients/$maxClients máy kết nối';
-  }
+  String get adbPairTitle => 'Gỡ lỗi không dây (Không cần Shizuku)';
 
   @override
-  String get winHotspotSsidLabel => 'Tên mạng Wi-Fi (SSID)';
+  String get adbPairedStatus => 'Đã ghép nối';
 
   @override
-  String get winHotspotOpenSettings => 'Mở cài đặt Mobile Hotspot Windows';
+  String get autoSortAfterDelayTest => 'Tự sắp xếp theo ping nhanh nhất';
 
   @override
-  String winHotspotStartedTip(String ssid) {
-    return 'Đã bật phát Wi-Fi VPN trên Windows ($ssid)';
-  }
+  String get autoSortAfterDelayTestDesc =>
+      'Tự động xếp máy chủ ping thấp lên đầu sau mỗi lần đo độ trễ';
 
   @override
-  String get winHotspotFailedTip =>
-      'Không bật được Mobile Hotspot Windows. Hãy đảm bảo Wi-Fi trên PC đang bật.';
+  String get autoStartOnBoot => 'Tự chạy khi bật máy';
 
   @override
-  String get carrierDoctorSectionTitle => 'Bắt bệnh SIM & Gói 0đ (7 hạng mục)';
+  String get autoStartOnBootDesc =>
+      'Khởi động lại VPN tự động sau khi thiết bị khởi động xong';
 
   @override
-  String get carrierDoctorSimTitle => '1. Sóng di động 4G/5G & Dữ liệu SIM';
+  String get autoTestAfterSubUpdate =>
+      'Tự đo ping máy chủ sau khi cập nhật gói';
 
   @override
-  String carrierDoctorSimOk(String carrier) {
-    return 'Sóng di động $carrier đang hoạt động';
-  }
+  String get autoTestAfterSubUpdateDesc =>
+      'Chờ 2 giây sau khi làm mới gói rồi tự đo độ trễ toàn bộ máy chủ nếu đang bật VPN';
 
   @override
-  String get carrierDoctorSimFail =>
-      'Không thấy kết nối 4G/5G. Hãy bật Dữ liệu di động trên điện thoại.';
+  String get autoVpnOffWifi => 'Tự tắt VPN khi có Wi-Fi';
 
   @override
-  String get carrierDoctorDataTitle => '2. Data nền tổng hợp & Cổng gói 0đ';
+  String get autoVpnOffWifiDesc =>
+      'Tự động ngắt VPN khi thiết bị kết nối vào Wi-Fi';
 
   @override
-  String get carrierDoctorDataGeneral =>
-      'SIM vẫn còn dung lượng tốc độ cao — dùng node thường hay 0đ đều mượt';
+  String get autoVpnOnCellular => 'Tự bật VPN khi dùng 4G/5G';
 
   @override
-  String carrierDoctorDataZeroRated(int count) {
-    return 'SIM hết Data chính nhưng thông $count cổng gói nền 0đ — hãy chọn node khớp SNI';
-  }
-
-  @override
-  String get carrierDoctorDataBlocked =>
-      'Chặn toàn bộ cổng dò — kiểm tra gia hạn gói nền hoặc bật tắt Máy bay lấy IP mới';
-
-  @override
-  String get carrierDoctorDnsTitle => '3. DNS nhà mạng trên sóng 4G';
-
-  @override
-  String carrierDoctorDnsOk(int count) {
-    return 'DNS 4G phân giải bình thường ($count máy chủ)';
-  }
-
-  @override
-  String get carrierDoctorDnsFail =>
-      'DNS trên sóng 4G bị chặn/lỗi — FlClash sẽ tự bọc DoH/Fake-IP để vượt qua';
-
-  @override
-  String get carrierDoctorPortsTitle =>
-      '4. Cổng TLS 443 / HTTP 80 & Trang chặn nạp tiền';
-
-  @override
-  String get carrierDoctorPortsCaptive =>
-      'Phát hiện nhà mạng chuyển hướng trang nạp tiền (Captive Portal) — kiểm tra lại gói nền';
-
-  @override
-  String carrierDoctorPortsTlsOk(int count) {
-    return 'Thông cổng TLS 443 chuẩn xác ($count gói nền mở)';
-  }
-
-  @override
-  String carrierDoctorPortsHttpOnly(int count) {
-    return 'Chỉ thông cổng HTTP 80 ($count gói nền) — ưu tiên dùng node WebSocket cổng 80';
-  }
-
-  @override
-  String get carrierDoctorPortsBlocked =>
-      'Cả cổng TLS 443 và HTTP 80 đều không phản hồi trên sóng 4G';
-
-  @override
-  String get carrierDoctorSmoothTitle => '5. Chế độ mượt gói 0đ & MTU sóng 4G';
-
-  @override
-  String carrierDoctorSmoothOn(int mtu) {
-    return 'Đang bật (chặn QUIC ép TCP/TLS ổn định · MTU $mtu)';
-  }
-
-  @override
-  String get carrierDoctorSmoothOff =>
-      'Đang tắt — chạm để bật Chế độ mượt 0đ (chặn QUIC tránh đứng mạng 4G)';
-
-  @override
-  String get carrierDoctorApnTitle => '6. APN Proxy & Đường dịch IPv4 (clatd)';
-
-  @override
-  String carrierDoctorApnProxyWarn(String proxy) {
-    return 'Phát hiện dính HTTP Proxy trong APN cũ ($proxy) — chạm để đặt lại APN mặc định (v-internet / m3-world / m-wap)';
-  }
-
-  @override
-  String get carrierDoctorApnClatWarn =>
-      'SIM chỉ có IPv6, thiếu đường dịch IPv4 (clatd) khiến không vào được máy chủ VPN IPv4 — chạm đặt lại APN (v-internet / m3-world / m-wap)';
-
-  @override
-  String get carrierDoctorApnOk =>
-      'APN chuẩn (có IPv4, không dính HTTP Proxy cũ)';
-
-  @override
-  String get carrierDoctorClockTitle =>
-      '7. Lệch giờ điện thoại (VMess / Trojan / TLS)';
-
-  @override
-  String carrierDoctorClockSkewWarn(int seconds) {
-    return 'Đồng hồ máy lệch $seconds giây (> 90s) — node VMess/Trojan/TLS sẽ từ chối kết nối! Chạm để chỉnh Ngày & Giờ tự động';
-  }
-
-  @override
-  String carrierDoctorClockOk(int seconds) {
-    return 'Đồng hồ chuẩn xác (lệch $seconds giây · trong ngưỡng 90s)';
-  }
-
-  @override
-  String get carrierDoctorClockUnknown =>
-      'Chưa đọc được mốc giờ HTTP Date trên sóng 4G';
-
-  @override
-  String get tetherStrictKillSwitch => 'Tự tắt điểm phát nếu rớt VPN';
-
-  @override
-  String get tetherStrictKillSwitchDesc =>
-      'Tắt mục này để giữ điểm phát Wi-Fi và khóa rò 4G gốc, tự nối lại ngay khi VPN hồi phục';
-
-  @override
-  String get tetherClientControlTitle => 'Dung lượng & Giới hạn thiết bị';
-
-  @override
-  String get tetherClientNicknameLabel => 'Tên gợi nhớ';
-
-  @override
-  String get tetherClientNicknameHint => 'VD: Máy của bạn...';
-
-  @override
-  String get tetherClientUsageToday => 'Dung lượng hôm nay';
-
-  @override
-  String get tetherClientOnlineTime => 'Thời gian kết nối hôm nay';
-
-  @override
-  String get tetherClientTimeLimit => 'Giới hạn thời gian/ngày (phút)';
-
-  @override
-  String get tetherClientTimeLimitHint => '0 = không giới hạn';
-
-  @override
-  String get tetherClientDataLimit => 'Giới hạn dung lượng/ngày (MB)';
-
-  @override
-  String get tetherClientDataLimitHint => '0 = không giới hạn';
-
-  @override
-  String get tetherClientUnlimited => 'Không giới hạn';
-
-  @override
-  String tetherClientMinutesShort(int minutes) {
-    return '${minutes}p';
-  }
-
-  @override
-  String get tetherClientBlockToggle => 'Chặn thiết bị này';
-
-  @override
-  String get tetherClientBlockDesc =>
-      'Ngắt kết nối và chặn địa chỉ MAC khỏi điểm phát Wi-Fi';
-
-  @override
-  String get tetherClientUnblockAndReset => 'Gỡ chặn & Đặt lại bộ đếm hôm nay';
-
-  @override
-  String get tetherClientBlockedBadge => 'Đang chặn';
-
-  @override
-  String get tetherClientReasonTime => 'Hết thời gian cho phép hôm nay';
-
-  @override
-  String get tetherClientReasonData => 'Hết dung lượng cho phép hôm nay';
-
-  @override
-  String get tetherClientReasonManual => 'Đã chặn thủ công';
-
-  @override
-  String get tetherClientSaveLimits => 'Lưu giới hạn thiết bị';
-
-  @override
-  String get tetherClientSavedTip => 'Đã cập nhật giới hạn thiết bị phát Wi-Fi';
-
-  @override
-  String get tetherClientLimitNotice =>
-      'Chặn thiết bị hoạt động trên Android 11+ (SoftAP) hoặc Root. Dung lượng từng máy đọc từ Wi-Fi AP nếu hỗ trợ, hoặc từ tổng cầu mạng phát.';
-
-  @override
-  String tetherClientBlockedSection(int count) {
-    return 'Thiết bị đang bị chặn ($count)';
-  }
-
-  @override
-  String get tetherClientHistorySection => 'Lịch sử thiết bị theo ngày';
-
-  @override
-  String get tetherClientHistoryTitle => 'Lịch sử kết nối điểm phát';
-
-  @override
-  String get tetherClientHistoryEmpty =>
-      'Chưa ghi nhận thiết bị nào kết nối vào điểm phát';
-
-  @override
-  String tetherClientHistoryViewAll(int days) {
-    return 'Xem lịch sử chi tiết theo ngày ($days ngày)';
-  }
-
-  @override
-  String get tetherClientHistoryClear => 'Xóa lịch sử';
-
-  @override
-  String get tetherClientHistoryCleared => 'Đã xóa lịch sử kết nối điểm phát';
-
-  @override
-  String get tetherClientTodayLabel => 'Hôm nay';
-
-  @override
-  String get tetherClientYesterdayLabel => 'Hôm qua';
-
-  @override
-  String tetherClientDaySummary(String label, int devices, String data) {
-    return '$label · $devices máy · $data';
-  }
-
-  @override
-  String tetherClientSessionsCount(int count) {
-    return '$count lượt';
-  }
-
-  @override
-  String get adBlockShieldTitle => 'Chặn quảng cáo & theo dõi 1 chạm';
-
-  @override
-  String get adBlockShieldDesc =>
-      'Chặn tên miền quảng cáo/tracking cho cả máy và điểm phát Wi-Fi mà không làm lỗi Zalo, YouTube hay app ngân hàng';
-
-  @override
-  String get adBlockShieldAppliedTip =>
-      'Đã bật & áp dụng lá chắn chặn quảng cáo';
-
-  @override
-  String get adBlockShieldDisabledTip => 'Đã tắt lá chắn chặn quảng cáo';
-
-  @override
-  String get speedtestTitle => 'Đo tốc độ tải thực (Speedtest)';
-
-  @override
-  String get speedtestSubtitle =>
-      'Tải thử 1 MB qua 5 node ping thấp nhất để đo Mbps thật và chuyển 1 chạm';
-
-  @override
-  String get speedtestRun => 'Đo Top 5 Node';
-
-  @override
-  String speedtestRunning(int current, int total) {
-    return 'Đang đo node $current/$total...';
-  }
-
-  @override
-  String get speedtestVpnRequired => 'Hãy bật VPN trước khi đo tốc độ tải thực';
-
-  @override
-  String get speedtestNoNodes => 'Không có node phù hợp trong nhóm hiện tại';
-
-  @override
-  String speedtestBestBanner(String node, String mbps) {
-    return 'Nhanh nhất: $node ($mbps Mbps)';
-  }
-
-  @override
-  String get speedtestSwitchAction => 'Dùng';
-
-  @override
-  String speedtestSwitchedTip(String node, String mbps) {
-    return 'Đã chuyển sang $node ($mbps Mbps)';
-  }
-
-  @override
-  String get speedtestQuarantinedTag => 'Đang cách ly';
-
-  @override
-  String get speedtestFailedLabel => 'Lỗi đo';
-
-  @override
-  String get speedtestCurrentBadge => 'Đang dùng';
-
-  @override
-  String get hotspotQrTitle => 'Mã QR & Cấu hình Wi-Fi phát';
-
-  @override
-  String get hotspotQrDesc =>
-      'Quét mã QR để máy khác bắt Wi-Fi nhanh hoặc đổi tên Wi-Fi / mật khẩu phát';
-
-  @override
-  String get hotspotQrScanHint =>
-      'Dùng camera máy khác quét để kết nối vào điểm phát VPN';
-
-  @override
-  String get hotspotCopyPassword => 'Chép mật khẩu';
-
-  @override
-  String get hotspotPasswordCopied => 'Đã sao chép mật khẩu điểm phát';
-
-  @override
-  String get hotspotSsidLabel => 'Tên Wi-Fi phát (SSID)';
-
-  @override
-  String get hotspotPasswordLabel =>
-      'Mật khẩu (ít nhất 8 ký tự, bỏ trống = mở)';
-
-  @override
-  String get hotspotHiddenSsidToggle => 'Ẩn tên Wi-Fi (Hidden SSID)';
-
-  @override
-  String get hotspotSaveWifiConfig => 'Lưu cấu hình Wi-Fi';
-
-  @override
-  String get hotspotWifiSavedTip => 'Đã lưu tên & mật khẩu điểm phát Wi-Fi';
-
-  @override
-  String get hotspotSsidEmptyError => 'Tên Wi-Fi không được để trống';
-
-  @override
-  String get hotspotPasswordMinLenError =>
-      'Mật khẩu phải bỏ trống hoặc dài 8–63 ký tự';
-
-  @override
-  String get hotspotSoftApUnsupported =>
-      'ROM hoặc trạng thái quyền hiện tại chưa hỗ trợ đọc/sửa SoftAP';
-
-  @override
-  String get hotspotAutoTitle => 'Tự động hóa Hotspot & Giới hạn khách';
-
-  @override
-  String get hotspotAutoDesc =>
-      'Báo máy lạ kèm nút Chặn, giới hạn khách mặc định, cảnh báo 80%, giữ pin & hẹn giờ tắt';
-
-  @override
-  String get hotspotAutoNotifyNewClient => 'Cảnh báo khi có máy mới kết nối';
-
-  @override
-  String get hotspotAutoNotifyNewClientDesc =>
-      'Hiện thông báo tức thì kèm nút Chặn ngay cho thiết bị mới';
-
-  @override
-  String get hotspotAutoWarn80 => 'Cảnh báo trước khi chạm mức 80%';
-
-  @override
-  String get hotspotAutoWarn80Desc =>
-      'Thông báo sớm trước khi tự ngắt kết nối máy đạt giới hạn ngày';
-
-  @override
-  String get hotspotAutoGuestTimeLabel => 'Thời gian tối đa cho khách lạ';
-
-  @override
-  String get hotspotAutoGuestDataLabel => 'Dung lượng tối đa cho khách lạ';
-
-  @override
-  String get hotspotAutoBatteryGuardLabel => 'Tự tắt phát nếu pin dưới mức';
-
-  @override
-  String get hotspotAutoSleepTimerLabel => 'Hẹn giờ tự tắt điểm phát';
-
-  @override
-  String get hotspotAutoIdleStopLabel =>
-      'Tự tắt khi không có thiết bị (nhàn rỗi)';
-
-  @override
-  String get hotspotAutoOff => 'Tắt';
-
-  @override
-  String hotspotAutoBatteryOption(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String hotspotAutoMbOption(int mb) {
-    return '$mb MB';
-  }
-
-  @override
-  String hotspotAutoMinOption(int minutes) {
-    return '${minutes}p';
-  }
-
-  @override
-  String hotspotAutoSleepActiveUntil(String time) {
-    return 'Đang hẹn tắt lúc $time';
-  }
-
-  @override
-  String get hotspotAutoSavedTip => 'Đã lưu cấu hình tự động hóa Hotspot';
-
-  @override
-  String get adbDiagTitle => 'Chẩn đoán ADB & Shizuku 1 chạm';
-
-  @override
-  String get adbDiagDesc =>
-      'Kiểm tra nhanh ghép nối Gỡ lỗi không dây, TCP 5555, contract & quyền Shizuku';
-
-  @override
-  String get adbDiagRun => 'Chạy chẩn đoán lại';
-
-  @override
-  String get adbDiagSdkRow => 'Phiên bản Android SDK';
-
-  @override
-  String get adbDiagWifiRow => 'Kết nối Wi-Fi Internet';
-
-  @override
-  String get adbDiagPairedRow => 'Đã ghép nối Gỡ lỗi không dây';
-
-  @override
-  String get adbDiagDaemonRow => 'Tiến trình nền Hotspot';
-
-  @override
-  String get adbDiagContractRow => 'Phiên bản giao thức helper';
-
-  @override
-  String get adbDiagTcpRow => 'Cổng nội bộ TCP 5555';
-
-  @override
-  String get adbDiagWirelessPortRow => 'Cổng mDNS Gỡ lỗi không dây';
-
-  @override
-  String get adbDiagShizukuRow => 'Dịch vụ & quyền Shizuku';
-
-  @override
-  String get adbDiagRootRow => 'Quyền Root (su)';
-
-  @override
-  String get adbDiagRecReadyOffline =>
-      'Sẵn sàng — cổng nền/TCP 5555 đang hoạt động, có thể tắt Wi-Fi phát 4G ngay.';
-
-  @override
-  String get adbDiagRecReadyWifi =>
-      'Đã sẵn sàng trên Wi-Fi — có thể bật phát Wi-Fi VPN ngay.';
-
-  @override
-  String get adbDiagRecReadyShizuku => 'Shizuku đã cấp quyền và sẵn sàng.';
-
-  @override
-  String get adbDiagRecReadyRoot => 'Có quyền Root dự phòng.';
-
-  @override
-  String get adbDiagRecNeedAndroid11 =>
-      'Gỡ lỗi không dây cần Android 11+; hãy dùng Root hoặc Proxy LAN.';
-
-  @override
-  String get adbDiagRecNeedPair =>
-      'Bật thông báo dò mã rồi ghép nối 1 lần trong Cài đặt Gỡ lỗi không dây.';
-
-  @override
-  String get adbDiagRecNeedWifiOrTcp =>
-      'Sau khi khởi động lại máy, hãy bật Wi-Fi + Gỡ lỗi không dây vài giây để giữ TCP 5555 rồi mới phát 4G.';
-
-  @override
-  String get adbDiagRecNeedToggle =>
-      'Hãy tắt rồi bật lại công tắc Gỡ lỗi không dây khi đang nối Wi-Fi để dò cổng.';
-
-  @override
-  String get tetherHistoryChart7dTitle => 'Lưu lượng phát Wi-Fi 7 ngày qua';
-
-  @override
-  String get tetherHistoryTopDevicesTitle =>
-      'Thiết bị dùng nhiều nhất (7 ngày)';
-
-  @override
-  String get tetherHistoryExportJson => 'Xuất JSON';
-
-  @override
-  String get tetherHistoryImportJson => 'Nhập JSON';
-
-  @override
-  String get tetherHistoryExportCopied =>
-      'Đã sao chép JSON quy tắc & lịch sử Hotspot';
-
-  @override
-  String get tetherHistoryImportHint =>
-      'Dán chuỗi JSON Hotspot đã xuất vào đây';
-
-  @override
-  String get tetherHistoryImportSuccess =>
-      'Đã khôi phục quy tắc & lịch sử Hotspot';
-
-  @override
-  String get tetherHistoryImportFailed => 'JSON Hotspot không hợp lệ';
-
-  @override
-  String get autoVpnTrustedWifiOnly => 'Chỉ tự tắt VPN khi nối Wi-Fi tin cậy';
-
-  @override
-  String get autoVpnTrustedWifiOnlyDesc =>
-      'Giữ VPN khi dùng Wi-Fi công cộng; chỉ tự tắt nếu khớp danh sách SSID tin cậy bên dưới';
+  String get autoVpnOnCellularDesc =>
+      'Tự động kết nối VPN khi chuyển sang dữ liệu di động';
 
   @override
   String get autoVpnOnUntrustedWifi =>
@@ -6048,429 +5705,68 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tự động kích hoạt VPN ngay khi kết nối Wi-Fi ngoài danh sách tin cậy';
 
   @override
-  String get addCurrentWifiSsid => 'Thêm Wi-Fi đang kết nối';
+  String get autoVpnSectionDesc =>
+      'Theo dõi mạng qua ConnectivityManager mà không cần quyền Vị trí. Bật/tắt thủ công sẽ tạm hoãn tự động trong 45 giây.';
 
   @override
-  String addedCurrentWifiSsidTip(String ssid) {
-    return 'Đã thêm Wi-Fi tin cậy: $ssid';
-  }
+  String get autoVpnSectionTitle => 'Tự động VPN & Khởi động';
 
   @override
-  String get currentWifiSsidUnavailable =>
-      'Không đọc được tên Wi-Fi hiện tại (hãy bật Wi-Fi và cấp quyền Vị trí)';
+  String get autoVpnTrustedWifiOnly => 'Chỉ tự tắt VPN khi nối Wi-Fi tin cậy';
 
   @override
-  String get adbUsbDebugOfflineWarnTitle =>
-      'Giữ Gỡ lỗi USB bật để phát 4G khi tắt Wi-Fi';
+  String get autoVpnTrustedWifiOnlyDesc =>
+      'Giữ VPN khi dùng Wi-Fi công cộng; chỉ tự tắt nếu khớp danh sách SSID tin cậy bên dưới';
 
   @override
-  String get adbUsbDebugOfflineWarnDesc =>
-      'Android 11+ sẽ tự đóng cổng TCP 5555 khi tắt Wi-Fi nếu Gỡ lỗi USB đang tắt. Chạm để mở Tùy chọn nhà phát triển và giữ Gỡ lỗi USB bật (không cần cắm cáp).';
-
-  @override
-  String get adbDiagUsbDebugRow => 'Gỡ lỗi USB (Giữ TCP 5555 khi tắt Wi-Fi)';
-
-  @override
-  String get adbDiagRecReadyNeedUsbDebug =>
-      'Hiện đang chạy tốt, nhưng Gỡ lỗi USB đang TẮT — khi tắt Wi-Fi, Android 11+ sẽ đóng TCP 5555. Hãy giữ Gỡ lỗi USB bật để phát 4G không cần Wi-Fi.';
-
-  @override
-  String get adbDiagRecNeedUsbDebugOffline =>
-      'Cả Wi-Fi và Gỡ lỗi USB đều đang TẮT nên Android đã dừng ADB/TCP 5555. Hãy bật Gỡ lỗi USB trong Tùy chọn nhà phát triển, rồi bật Wi-Fi + Gỡ lỗi không dây 1 lần để mở lại TCP 5555.';
-
-  @override
-  String get tetherHotspotStarting => 'Đang bật phát Wi-Fi VPN...';
-
-  @override
-  String get tetherHotspotStopping => 'Đang tắt phát Wi-Fi VPN...';
-
-  @override
-  String get tetherSystemHotspotOnWarnTitle =>
-      'Điểm phát hệ thống đang BẬT (chưa đi qua VPN)';
-
-  @override
-  String get tetherSystemHotspotOnWarnDesc =>
-      'Chạm để chuyển điểm phát hiện tại sang luồng VPN & đếm thiết bị trực tiếp.';
-
-  @override
-  String get tetherUpstreamRouteLabel => 'Chống rò IP 4G gốc';
-
-  @override
-  String tetherUpstreamVpnLocked(String iface) {
-    return 'Đang khóa qua VPN ($iface)';
-  }
-
-  @override
-  String get tetherUpstreamHealing => 'Đang tự khôi phục cầu VPN...';
-
-  @override
-  String get tetherUpstreamVerifying => 'Đang xác minh luồng VPN...';
-
-  @override
-  String get oemHuaweiGuideTitle =>
-      'Lưu ý riêng cho Huawei / Honor (EMUI & MagicOS)';
-
-  @override
-  String get oemHuaweiGuideDesc =>
-      'Bật thêm \"Cho phép gỡ lỗi ADB ở chế độ chỉ sạc\" trong Tùy chọn nhà phát triển và tắt tự quản lý pin cho FlClash.';
-
-  @override
-  String get oemSamsungGuideTitle => 'Lưu ý riêng cho Samsung Galaxy (One UI)';
-
-  @override
-  String get oemSamsungGuideDesc =>
-      'Đặt pin FlClash sang \"Không hạn chế\" và thêm vào mục \"Ứng dụng không bao giờ nghỉ\" để phát Wi-Fi xuyên đêm không bị ngắt.';
-
-  @override
-  String get oemTranssionGuideTitle =>
-      'Lưu ý riêng cho Tecno / Infinix / itel (HiOS & XOS)';
-
-  @override
-  String get oemTranssionGuideDesc =>
-      'Bật Tự khởi chạy trong Phone Master và giữ chế độ chạy nền để hệ thống không đóng dịch vụ phát Wi-Fi.';
-
-  @override
-  String get oemOpenBackgroundSettings => 'Mở cài đặt chạy nền / pin của hãng';
-
-  @override
-  String get bankPrivacyTitle => 'Ẩn Gỡ lỗi & Dùng Bank';
-
-  @override
-  String get bankPrivacySubtitle =>
-      'Ẩn nhanh Gỡ lỗi USB & Không dây 1 chạm để mở Bank (không cần bật VPN)';
-
-  @override
-  String get bankPrivacyHeroSafeTitle => 'An toàn mở App Ngân hàng';
-
-  @override
-  String get bankPrivacyHeroSafeDesc =>
-      'Tùy chọn nhà phát triển, Gỡ lỗi USB và Gỡ lỗi không dây đều đã tắt sạch. Bạn có thể mở app Bank / VNeID bình thường.';
-
-  @override
-  String bankPrivacyHeroExposedTitle(int count) {
-    return 'Còn $count mục Gỡ lỗi đang bật';
-  }
-
-  @override
-  String get bankPrivacyHeroExposedDesc =>
-      'Một số app ngân hàng & ví điện tử (VCB, MB, Techcombank, VNeID...) có thể chặn khi Tùy chọn nhà phát triển hoặc Gỡ lỗi đang bật.';
-
-  @override
-  String get bankPrivacyChipDev => 'Nhà phát triển';
-
-  @override
-  String get bankPrivacyChipUsb => 'Gỡ lỗi USB';
-
-  @override
-  String get bankPrivacyChipWifi => 'Gỡ lỗi KĐ';
-
-  @override
-  String get bankPrivacyChipHidden => 'Đã ẩn';
-
-  @override
-  String get bankPrivacyChipOn => 'Đang bật';
-
-  @override
-  String get bankPrivacyControlSection => 'Chế độ Ẩn & Quyền';
-
-  @override
-  String get bankPrivacyMasterToggleTitle => 'Ẩn Gỡ lỗi cho App Ngân hàng';
-
-  @override
-  String get bankPrivacyMasterToggleDescOff =>
-      'Gạt bật để ẩn theo chế độ đã chọn bên dưới (tự lưu cấu hình cũ để khôi phục)';
-
-  @override
-  String get bankPrivacyMasterToggleDescOn =>
-      'Đã ẩn sạch Gỡ lỗi & Nhà phát triển — gạt tắt bất cứ lúc nào để khôi phục lại';
-
-  @override
-  String get bankPrivacyGrantAutoTitle =>
-      'Cấp quyền tự động 1 lần (Dùng mãi mãi)';
-
-  @override
-  String get bankPrivacyGrantAutoDescReady =>
-      'Ấn 1 chạm để cấp quyền cho FlClash — từ sau bật/tắt không cần VPN hay ADB nữa';
+  String get automationSectionTitle => 'Tự động hóa & Mặc định thông minh';
 
   @override
   String get bankPrivacyGrantAutoDescPairFirst =>
       'Cần ghép nối Gỡ lỗi không dây 1 lần (hoặc mở Shizuku/Root) — ấn để thiết lập';
 
   @override
-  String get bankPrivacyCopyAdbTitle =>
-      'Sao chép lệnh ADB cấp quyền qua máy tính';
+  String get bankPrivacyGrantAutoDescReady =>
+      'Ấn 1 chạm để cấp quyền cho FlClash — từ sau bật/tắt không cần VPN hay ADB nữa';
 
   @override
-  String get bankPrivacyCopyAdbCopied =>
-      'Đã chép lệnh ADB cấp quyền vào bộ nhớ tạm';
+  String get bankPrivacyGrantAutoTitle =>
+      'Cấp quyền tự động 1 lần (Dùng mãi mãi)';
 
   @override
-  String get bankPrivacyHotspotWarnTitle => 'Đang phát Wi-Fi VPN';
+  String get batteryUnrestrictedDesc =>
+      'Ngăn hệ thống tự tắt VPN và Điểm phát Wi-Fi khi khóa màn hình lâu';
 
   @override
-  String get bankPrivacyHotspotWarnDesc =>
-      'Ẩn Gỡ lỗi USB sẽ dừng dịch vụ nền ADB trên Android 11+, có thể tạm ngắt phát Wi-Fi VPN cho đến khi bạn tắt chế độ Ẩn.';
+  String get batteryUnrestrictedTitle =>
+      'Giữ chạy ngầm không bị ngắt (Tắt giới hạn pin)';
 
   @override
-  String get bankPrivacyFlagsSection => 'Chi tiết từng mục trên máy';
-
-  @override
-  String get bankPrivacyFlagDevTitle => 'Tùy chọn nhà phát triển';
-
-  @override
-  String get bankPrivacyFlagUsbTitle => 'Gỡ lỗi USB';
-
-  @override
-  String get bankPrivacyFlagWifiTitle => 'Gỡ lỗi không dây';
-
-  @override
-  String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển của máy';
-
-  @override
-  String get bankPrivacyBankToolsSection =>
-      'Tiện ích Ngân hàng & Phím tắt nhanh';
-
-  @override
-  String get bankPrivacyBypassBankTitle =>
-      'Tách app Bank & VNeID đi thẳng (Bypass VPN)';
-
-  @override
-  String get bankPrivacyBypassBankDesc =>
-      'Cho VCB, MB, TCB, MoMo, VNeID... dùng mạng 4G gốc khi bật VPN phát Wi-Fi cho bạn bè';
-
-  @override
-  String get bankPrivacyManageAccessTitle =>
-      'Tùy chỉnh danh sách app đi qua / bỏ qua VPN';
-
-  @override
-  String get bankPrivacyTileTipTitle =>
-      'Nút bật/tắt nhanh trên thanh Trạng thái';
-
-  @override
-  String get bankPrivacyTileTipDesc =>
-      'Vuốt thanh thông báo xuống → Sửa nút → kéo nút \"Ẩn Nhà phát triển\" ra để ẩn/hiện 1 chạm ở mọi màn hình';
-
-  @override
-  String get bankPrivacyHotspotShortcutTitle =>
-      'Ẩn Nhà phát triển để mở App Ngân hàng';
-
-  @override
-  String get bankPrivacyHotspotShortcutDescSafe =>
-      'Đã ẩn toàn bộ Gỡ lỗi — an toàn vào Bank ngay lúc này';
-
-  @override
-  String bankPrivacyHotspotShortcutDescExposed(int count) {
-    return 'Còn $count mục Gỡ lỗi đang bật — ấn để ẩn nhanh khi cần chuyển khoản';
+  String carrierCustomHostAppliedTip(String host) {
+    return 'Đã áp dụng SNI $host vào Hồ sơ (giữ nguyên node Reality).';
   }
 
   @override
-  String get carrierProbeSupportedSimsLabel => 'SIM hỗ trợ';
-
-  @override
-  String get carrierProbeSupportedSimsValue =>
-      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
-
-  @override
-  String get carrierPlanHttp80Open => 'Cổng HTTP 80 (KLVTLT / WebSocket)';
-
-  @override
-  String get carrierDoctorDataHttp80Only =>
-      'SIM hết Data chính nhưng thông cổng HTTP 80 (KLVTLT) — ưu tiên chọn node WebSocket 80 / KLVTLT';
-
-  @override
-  String get carrierDoctorPortsHttp80Klvtlt =>
-      'Thông cổng HTTP 80 (KLVTLT), chưa có gói TLS 443 — hãy dùng node KLVTLT / WebSocket cổng 80';
-
-  @override
-  String get bankPrivacyHeroHotspotSafeTitle =>
-      'Đã ẩn Nhà phát triển · Giữ Gỡ lỗi USB';
-
-  @override
-  String get bankPrivacyHeroHotspotSafeDesc =>
-      'Đã ẩn Tùy chọn nhà phát triển & Gỡ lỗi không dây, giữ nguyên Gỡ lỗi USB để Phát Wi-Fi VPN không bị tắt ngang (chạy cả 4G/5G).';
-
-  @override
-  String get bankPrivacyMasterToggleDescKeepHotspot =>
-      'Đã ẩn Nhà phát triển · Gỡ lỗi USB vẫn BẬT để phát Wi-Fi VPN (Bank gắt vẫn có thể chặn)';
-
-  @override
-  String get bankPrivacyModeKeepHotspotTitle =>
-      'Giữ Gỡ lỗi USB · Phát Wi-Fi VPN';
-
-  @override
-  String get bankPrivacyModeKeepHotspotDesc =>
-      'Chỉ ẩn Nhà phát triển & Gỡ lỗi không dây để giữ Phát Wi-Fi VPN chạy trên 4G/5G. Lưu ý: VCB/MB/TCB/VNeID vẫn kiểm tra Gỡ lỗi USB.';
-
-  @override
-  String get bankPrivacyModeFullTitle => 'Ẩn toàn bộ · Bank cực gắt';
-
-  @override
-  String get bankPrivacyModeFullDesc =>
-      'Tắt hết Nhà phát triển, Gỡ lỗi USB và Gỡ lỗi không dây. Tạm dừng Phát Wi-Fi VPN ADB cho tới khi gạt khôi phục.';
-
-  @override
-  String get bankPrivacyOfflineFullWarnTitle =>
-      'Đang dùng 4G/5G không có Wi-Fi';
-
-  @override
-  String get bankPrivacyOfflineFullWarnDesc =>
-      'Tắt Gỡ lỗi USB sẽ đóng TCP 5555 trên Android 11+. Nếu cần phát Wi-Fi ADB lại, hãy bật lại Wi-Fi rồi khôi phục (hoặc dùng Proxy LAN :7890).';
-
-  @override
-  String bankPrivacyBypassBankActiveDesc(int count) {
-    return 'Đang tách thẳng $count app Ngân hàng, Ví điện tử & VNeID (đã áp dụng)';
+  String carrierCustomHostApplyTitle(String host) {
+    return 'Áp dụng SNI \"$host\" vào Profile';
   }
 
   @override
-  String bankPrivacyBypassBankRemovedTip(int count) {
-    return 'Đã tắt tách VPN cho $count app Ngân hàng & Ví';
-  }
+  String get carrierCustomHostDnsRow => 'Phân giải DNS 4G';
 
   @override
-  String get bankPrivacyBypassBankZeroDongNote =>
-      'Lưu ý SIM 0đ / gói nền: TẮT tách app và chọn server Việt Nam để Bank có mạng.';
+  String get carrierCustomHostHttpRow => 'Cổng HTTP 80';
 
   @override
-  String get carrierPlanFptPlay => 'FPT Play';
-
-  @override
-  String get carrierPlanSpotify => 'Spotify';
-
-  @override
-  String get carrierPlanNetflix => 'Netflix';
-
-  @override
-  String get bankPrivacyHeroDebugOnlyTitle =>
-      'Đã ẩn 2 mục Gỡ lỗi · An toàn Bank';
-
-  @override
-  String get bankPrivacyMasterToggleDescDebugOnly =>
-      'Đã tắt Gỡ lỗi USB & Không dây (giữ nguyên Nhà phát triển) — gạt tắt để bật lại';
-
-  @override
-  String get bankPrivacyModeDebugOnlyTitle =>
-      'Ẩn 2 Gỡ lỗi · Giữ Nhà phát triển (Mặc định)';
-
-  @override
-  String get bankPrivacyModeDebugOnlyDesc =>
-      'Tắt Gỡ lỗi USB & Gỡ lỗi không dây để qua app Bank mà không cần ẩn Tùy chọn nhà phát triển. Tạm dừng Phát Wi-Fi ADB cho tới khi bật lại.';
-
-  @override
-  String get bankPrivacyHotspotCompatLabel => 'Phát Wi-Fi VPN (ADB)';
-
-  @override
-  String get bankPrivacyHotspotCompatReady => 'Sẵn sàng (đang giữ Gỡ lỗi USB)';
-
-  @override
-  String get bankPrivacyHotspotCompatPaused => 'Tạm dừng (đang tắt Gỡ lỗi USB)';
-
-  @override
-  String get bankPrivacyFlagUsbDescOn =>
-      'Đang bật (giữ để Phát Wi-Fi VPN · gạt tắt khi mở Bank)';
-
-  @override
-  String get bankPrivacyFlagWifiDescOn =>
-      'Đang bật (gạt tắt để ẩn khỏi app Bank)';
-
-  @override
-  String get bankPrivacyFlagDevDescOn =>
-      'Đang bật (đa số Bank chỉ kiểm tra 2 mục Gỡ lỗi ở trên)';
-
-  @override
-  String get bankPrivacyFlagHiddenDesc => 'Đã tắt · Đã ẩn khỏi app Ngân hàng';
-
-  @override
-  String bankPrivacyFlagToggledOffTip(String flag) {
-    return 'Đã tắt & ẩn: $flag';
-  }
-
-  @override
-  String bankPrivacyFlagToggledOnTip(String flag) {
-    return 'Đã bật lại: $flag';
-  }
-
-  @override
-  String get bankPrivacyQuickLaunchSection => 'Mở nhanh App Ngân hàng 1 chạm';
-
-  @override
-  String get bankPrivacyQuickLaunchEmpty =>
-      'Chưa tìm thấy app Ngân hàng / Ví Việt Nam trên máy';
-
-  @override
-  String get bankPrivacyQuickLaunchHint =>
-      'Chạm để tự ẩn Gỡ lỗi rồi mở thẳng app này';
-
-  @override
-  String bankPrivacyQuickLaunchMore(int count) {
-    return 'Hiện thêm $count app Ngân hàng';
-  }
-
-  @override
-  String get bankPrivacyQuickLaunchLess => 'Thu gọn danh sách Ngân hàng';
-
-  @override
-  String bankPrivacyLaunchedTip(String app) {
-    return 'Đã ẩn Gỡ lỗi · Đang mở $app';
-  }
-
-  @override
-  String get bankPrivacyAutoRestoreTitle => 'Hẹn giờ tự bật lại Gỡ lỗi';
-
-  @override
-  String get bankPrivacyAutoRestoreOff => 'Tắt';
-
-  @override
-  String bankPrivacyAutoRestoreMinutes(int minutes) {
-    return '$minutes phút';
-  }
-
-  @override
-  String get bankPrivacyAutoRestoreDesc =>
-      'Tự khôi phục Gỡ lỗi sau khi dùng Bank xong để khỏi quên kẹt phát Wi-Fi';
-
-  @override
-  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
-    return 'Sẽ tự bật lại sau ~$minutes phút (hoặc bấm Xong ngay trên thông báo)';
-  }
-
-  @override
-  String bankPrivacyAutoRestoreSetTip(String value) {
-    return 'Hẹn giờ tự bật lại: $value';
-  }
-
-  @override
-  String get tetherBankProxySection =>
-      'Phát Wi-Fi An toàn Bank (Proxy LAN · Không cần ADB)';
-
-  @override
-  String get tetherBankProxyToggleTitle =>
-      'Phát mạng VPN qua Proxy HTTP (Allow LAN)';
-
-  @override
-  String get tetherBankProxyToggleDesc =>
-      'Chia sẻ 0đ/VPN không cần giữ Gỡ lỗi USB — vừa phát mạng vừa mở Bank gắt bình thường';
-
-  @override
-  String get tetherBankProxyOpenSystemHotspot =>
-      'Mở cài đặt Điểm phát Wi-Fi hệ thống';
-
-  @override
-  String get tetherBankProxyHideDebugNow =>
-      'Ẩn 2 Gỡ lỗi ngay (vẫn giữ phát Proxy LAN)';
-
-  @override
-  String get tetherBankProxyGuideTitle => 'Hướng dẫn 2 bước cho máy nhận';
-
-  @override
-  String tetherBankProxyGuideDesc(String address) {
-    return 'Bật Điểm phát Wi-Fi hệ thống -> Máy kia vào cài đặt Wi-Fi chọn Proxy Thủ công: $address';
-  }
-
-  @override
-  String get carrierCustomHostSection => 'Thử nhanh Host / SNI 0đ qua 4G gốc';
+  String get carrierCustomHostInvalid =>
+      'Nhập tên miền hợp lệ (vd: m.tiktok.com)';
 
   @override
   String get carrierCustomHostLabel => 'Tên miền / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'Chưa có sóng dữ liệu di động 4G/5G. Hãy bật Dữ liệu di động.';
 
   @override
   String get carrierCustomHostRun => 'Bắn thử qua SIM 4G gốc';
@@ -6479,196 +5775,104 @@ class AppLocalizationsVi extends AppLocalizations {
   String get carrierCustomHostRunning => 'Đang thử qua 4G gốc...';
 
   @override
-  String get carrierCustomHostInvalid =>
-      'Nhập tên miền hợp lệ (vd: m.tiktok.com)';
-
-  @override
-  String get carrierCustomHostNoCellular =>
-      'Chưa có sóng dữ liệu di động 4G/5G. Hãy bật Dữ liệu di động.';
-
-  @override
-  String get carrierCustomHostDnsRow => 'Phân giải DNS 4G';
+  String get carrierCustomHostSection => 'Kiểm tra nhanh Host / SNI qua 4G';
 
   @override
   String get carrierCustomHostTlsRow => 'Bắt tay TLS cổng 443';
 
   @override
-  String get carrierCustomHostHttpRow => 'Cổng HTTP 80';
+  String get carrierPlanFacebook => 'Facebook / Instagram';
 
   @override
-  String get carrierCustomHostCaptiveWarn =>
-      'Phát hiện nhà mạng chuyển hướng trang nạp tiền ở cổng HTTP 80';
+  String get carrierPlanFptPlay => 'FPT Play';
 
   @override
-  String get dashboardCarrierBankTitle => 'SIM 4G & Ẩn Gỡ lỗi Bank';
+  String get carrierPlanGenericCarrier => 'Gói dữ liệu nhà mạng';
 
   @override
-  String get dashboardCarrierBankDesc =>
-      'Theo dõi gói nền SIM và gạt 1 chạm ẩn Gỡ lỗi mở app Ngân hàng';
+  String get carrierPlanLienQuan => 'Liên Quân (Garena)';
 
   @override
-  String get dashboardCarrierBankTapProbe =>
-      'Chạm để soi gói nền SIM & thử host SNI';
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
 
   @override
-  String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Bank)';
+  String get carrierPlanNetflix => 'Netflix';
 
   @override
-  String get bankPrivacyAuditSection => 'Kiểm tra an toàn trước khi mở Bank';
+  String get carrierPlanSpotify => 'Spotify';
 
   @override
-  String get bankPrivacyAuditFlagsTitle => 'Gỡ lỗi USB & Không dây';
+  String get carrierPlanStandard => 'Máy chủ mạng thường';
 
   @override
-  String get bankPrivacyAuditFlagsOk => 'Đã ẩn · an toàn cho app ngân hàng';
+  String get carrierPlanTikTok => 'TikTok';
 
   @override
-  String bankPrivacyAuditFlagsWarn(int count) {
-    return 'Đang bật $count mục · Chạm để ẩn';
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => 'Tự chọn máy chủ phù hợp gói cước';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return 'Đã chọn máy chủ khớp nền: $node';
   }
 
   @override
-  String get bankPrivacyAuditBypassTitle => 'Bỏ qua VPN cho app ngân hàng';
+  String get carrierProbeBlocked => 'Chặn';
 
   @override
-  String get bankPrivacyAuditBypassNone => 'Chưa phát hiện app ngân hàng nào';
+  String get carrierProbeCarrierLabel => 'Nhà mạng SIM';
 
   @override
-  String bankPrivacyAuditBypassOk(int bypassed) {
-    return 'Đã cho $bypassed app ngân hàng đi thẳng';
+  String get carrierProbeNoMatchingNode =>
+      'Không tìm thấy máy chủ phù hợp gói cước trong hồ sơ hiện tại';
+
+  @override
+  String get carrierProbeNodesSection => 'Phân loại máy chủ theo gói cước';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return 'Thông · ${ms}ms';
   }
 
   @override
-  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
-    return 'Mới bỏ qua $bypassed/$total app · Chạm để thêm';
-  }
+  String get carrierProbeRun => 'Quét gói cước SIM trên 4G ngay';
 
   @override
-  String get bankPrivacyAuditA11yTitle => 'Dịch vụ Trợ năng (Accessibility)';
+  String get carrierProbeRunning => 'Đang kiểm tra gói cước qua 4G...';
 
   @override
-  String get bankPrivacyAuditA11yOk => '0 dịch vụ đang bật · An toàn';
+  String get carrierProbeStatusAllBlocked =>
+      'Chưa phát hiện máy chủ gói cước khả dụng trên cổng 443 hoặc 80';
 
   @override
-  String bankPrivacyAuditA11yWarn(int count, String names) {
-    return '$count đang bật ($names) · Bank gắt có thể cảnh báo';
-  }
+  String get carrierProbeStatusGeneralData =>
+      'SIM đang còn data tốc độ cao (mọi cổng đều thông)';
 
   @override
-  String get bankPrivacyPinShortcutTooltip =>
-      'Ghim lối tắt an toàn ra màn hình chính';
+  String get carrierProbeStatusNoCellular =>
+      'Chưa bật dữ liệu di động 4G/5G — hãy bật 4G để quét';
 
   @override
-  String get bankPrivacyManageCustomAppsTitle =>
-      'Thêm / quản lý app mở an toàn';
+  String get carrierProbeStatusPlanHosts =>
+      'Đã phát hiện máy chủ dịch vụ gói cước khả dụng trên 4G/5G';
 
   @override
-  String get bankPrivacyManageCustomAppsDesc =>
-      'Thêm app ngoài danh sách mặc định để mở kèm ẩn gỡ lỗi';
+  String get carrierProbeSubtitle =>
+      'Kiểm tra gói dữ liệu SIM 4G (Liên Quân, TikTok, YouTube, TV360…) và tự khớp máy chủ';
 
   @override
-  String get bankPrivacyManageCustomAppsSearchHint =>
-      'Tên app hoặc gói cài đặt';
-
-  @override
-  String get bankPrivacyManageCustomAppsEmpty =>
-      'Không tìm thấy ứng dụng phù hợp.';
-
-  @override
-  String get tetherBankProxyPacTitle => 'URL cấu hình tự động (proxy.pac)';
-
-  @override
-  String tetherBankProxyPacCopied(String url) {
-    return 'Đã sao chép PAC URL: $url';
-  }
-
-  @override
-  String get tetherBankProxyPacQrTitle => 'Mã QR cấu hình tự động PAC';
-
-  @override
-  String get tetherBankProxyPacQrSubtitle =>
-      'Máy khách tự đi thẳng cho app Ngân hàng VN & mạng nội bộ';
-
-  @override
-  String get tetherBankProxyPacQrDesc =>
-      'Trên iPhone/iPad (Wi-Fi → Định cấu hình proxy → Tự động) hoặc laptop, dán URL này. Mạng nội bộ và app ngân hàng VN sẽ tự đi thẳng.';
-
-  @override
-  String carrierCustomHostActiveTitle(String host) {
-    return 'Đang ghi đè SNI 0đ: $host';
-  }
-
-  @override
-  String get carrierCustomHostActiveDesc =>
-      'Chạm để hoàn tác về SNI / Host gốc của gói cước';
-
-  @override
-  String carrierCustomHostApplyTitle(String host) {
-    return 'Áp dụng SNI \"$host\" vào Profile';
-  }
-
-  @override
-  String get carrierCustomHostApplyDesc =>
-      'Ghi đè SNI & WS Host an toàn, giữ nguyên node Reality';
-
-  @override
-  String carrierCustomHostAppliedTip(String host) {
-    return 'Đã áp dụng SNI 0đ $host vào Profile (giữ nguyên node Reality).';
-  }
-
-  @override
-  String get carrierCustomHostRevertedTip =>
-      'Đã hoàn tác về cấu hình SNI / Host gốc.';
-
-  @override
-  String get bankPrivacyGuardSection =>
-      'Thông báo ghim liên tục & Cảnh báo Bank';
-
-  @override
-  String get bankPrivacyGuardTitle =>
-      'Ghim thông báo liên tục trên thanh trạng thái';
-
-  @override
-  String get bankPrivacyGuardDesc =>
-      'Luôn hiện trạng thái Gỡ lỗi USB (chạm 1 phát để tắt/bật) và báo nổi khi vừa mở app Ngân hàng';
-
-  @override
-  String get bankPrivacyGuardUsageTitle => 'Tự cảnh báo khi mở app Ngân hàng';
-
-  @override
-  String get bankPrivacyGuardUsageReady =>
-      'Đang bật · Tự hiện thông báo nổi 1 chạm tắt Gỡ lỗi khi vào app Bank/Ví/VNeID';
-
-  @override
-  String get bankPrivacyGuardUsageNeed =>
-      'Chạm để cấp quyền Truy cập dữ liệu sử dụng (tự cấp qua ADB hoặc mở Cài đặt)';
-
-  @override
-  String get bankPrivacyGuardNotifPermTitle => 'Cần cấp quyền Thông báo';
-
-  @override
-  String get bankPrivacyGuardNotifPermDesc =>
-      'Chạm để mở Cài đặt ứng dụng và bật Thông báo cho FlClash';
-
-  @override
-  String get bankPrivacyGuardNeedSecureDesc =>
-      'Nên cấp thêm quyền 1 lần để bấm thông báo là tự tắt Gỡ lỗi ngay tức thì';
-
-  @override
-  String get coreMemoryMode => 'Giới hạn RAM lõi mạng';
-
-  @override
-  String get coreMemoryModeDesc =>
-      'Giới hạn bộ nhớ mềm giúp Android không tự tắt VPN khi chạy nền hoặc phát Wi-Fi';
-
-  @override
-  String get coreMemoryModeLow => 'Tiết kiệm RAM (96 MB)';
-
-  @override
-  String get coreMemoryModeBalanced => 'Cân bằng (160 MB)';
-
-  @override
-  String get coreMemoryModeMaximum => 'Tối đa (Không giới hạn)';
+  String get carrierProbeTitle => 'Kiểm tra gói cước SIM & Chọn máy chủ';
 
   @override
   String get delayTestConcurrency => 'Số luồng quét ping';
@@ -6679,51 +5883,184 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get hideTimeoutProxiesDesc =>
+      'Ẩn các máy chủ không phản hồi để danh sách gọn gàng hơn';
+
+  @override
+  String get homeWidgetAddDesc =>
+      'Xem tốc độ, bật/tắt 1 chạm, thiết bị, hạn dùng & khiên bảo mật ngay ngoài màn hình';
+
+  @override
+  String get homeWidgetAddTitle => 'Thêm Widget màn hình chính';
+
+  @override
+  String get homeWidgetPinFallback =>
+      'Nhấn giữ màn hình chính → chọn Tiện ích (Widgets) → kéo FlClash ra màn hình';
+
+  @override
+  String get homeWidgetPinRequested =>
+      'Hãy xác nhận thêm widget FlClash trên màn hình chính của bạn';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return 'Đã sao chép địa chỉ proxy: $address';
+  }
+
+  @override
+  String get hotspotLanProxy => 'Chia sẻ Proxy cho điểm phát Wi-Fi (LAN)';
+
+  @override
+  String get hotspotLanProxyDesc =>
+      'Mở cổng proxy nội bộ để máy kết nối Hotspot nhập IP:Port (không cần Root)';
+
+  @override
+  String get hotspotProxyAddress => 'Địa chỉ Proxy Hotspot (chạm để sao chép)';
+
+  @override
+  String get hotspotRootEnabledTip =>
+      'Đã bật chia sẻ Hotspot xuyên suốt (Root)';
+
+  @override
+  String get hotspotRootFailed =>
+      'Không thể bật chia sẻ Root. Hãy đảm bảo TUN đang chạy và đã cấp quyền su.';
+
+  @override
+  String get hotspotRootShare => 'Chia sẻ xuyên suốt qua TUN (Root)';
+
+  @override
+  String get hotspotRootShareDesc =>
+      'Định tuyến toàn bộ lưu lượng Hotspot qua TUN bằng iptables và quyền su';
+
+  @override
+  String get hotspotSectionDesc =>
+      'Chế độ không Root chia sẻ qua Proxy LAN cho máy bắt Wi-Fi. Chế độ Root chia sẻ tự động toàn bộ kết nối qua TUN.';
+
+  @override
+  String get hotspotSectionTitle => 'Chia sẻ VPN qua Hotspot';
+
+  @override
   String get mtuPreset4gVn => '1400 · 4G/5G VN (Khuyên dùng)';
-
-  @override
-  String get mtuPresetStandard => '1500 · Chuẩn Wi-Fi / LAN';
-
-  @override
-  String get mtuPresetJumbo => '9000 · Mặc định Jumbo';
 
   @override
   String get mtuPresetCustom => 'Tùy chỉnh số...';
 
   @override
-  String get resetCellularIpTitle => 'Đổi IP 4G/5G nhanh';
+  String get mtuPresetIpv6Min => '1280 · Tối thiểu IPv6 (tương thích cao)';
 
   @override
-  String get resetCellularIpDesc =>
-      'Tắt/bật lại dữ liệu di động ~2 giây qua Shizuku / Root để xin IP mới và làm mới kết nối';
+  String get mtuPresetJumbo => '9000 · Mặc định Jumbo';
 
   @override
-  String get resetCellularIpRunning => 'Đang đổi IP 4G/5G...';
+  String get mtuPresetStandard => '1500 · Chuẩn Wi-Fi / LAN';
 
   @override
-  String get resetCellularIpDone =>
-      'Đã bật lại dữ liệu di động và làm mới kết nối cho IP mới.';
+  String get networkAutoSwitchDesc =>
+      'Khi chuyển sang 4G tự chọn máy chủ khớp gói cước nhanh nhất; về Wi-Fi tự khôi phục máy chủ thường';
 
   @override
-  String get resetCellularIpNeedPrivilege =>
-      'Hãy bật Shizuku hoặc ghép Gỡ lỗi không dây trong Phát Wi-Fi để dùng tính năng này.';
+  String get networkAutoSwitchTitle =>
+      'Tự đổi máy chủ theo mạng (Wi-Fi ↔ 4G/5G)';
 
   @override
-  String get resetCellularIpFailed =>
-      'Không thể tự tắt/bật dữ liệu di động trên thiết bị này.';
+  String get oemCompatSectionTitle => 'Tương thích theo hãng máy';
 
   @override
-  String get resetCellularIpConfirmDesc =>
-      'Tạm ngắt dữ liệu di động trong khoảng 2 giây để nhận IP nhà mạng mới và làm mới các kết nối đang mở.';
+  String get oemHuaweiGuideDesc =>
+      'Bật thêm \"Cho phép gỡ lỗi ADB ở chế độ chỉ sạc\" trong Tùy chọn nhà phát triển và tắt tự quản lý pin cho FlClash.';
 
   @override
-  String dailyTrafficChartSemantics(int count, String peak) {
-    return 'Biểu đồ lưu lượng $count ngày gần nhất, cao nhất $peak';
+  String get oemHuaweiGuideTitle =>
+      'Lưu ý riêng cho Huawei / Honor (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings => 'Mở cài đặt chạy nền / pin của hãng';
+
+  @override
+  String get oemOppoVivoGuideDesc =>
+      'Hãy bật \"Tắt giám sát quyền\" ở cuối Tùy chọn nhà phát triển và không chạm vào thanh nhắc màu vàng trên đỉnh màn hình.';
+
+  @override
+  String get oemOppoVivoGuideTitle => 'Lưu ý riêng cho OPPO / Realme / Vivo';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      'Đặt pin FlClash sang \"Không hạn chế\" và thêm vào mục \"Ứng dụng không bao giờ nghỉ\" để phát Wi-Fi xuyên đêm không bị ngắt.';
+
+  @override
+  String get oemSamsungGuideTitle => 'Lưu ý riêng cho Samsung Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      'Bật Tự khởi chạy trong Phone Master và giữ chế độ chạy nền để hệ thống không đóng dịch vụ phát Wi-Fi.';
+
+  @override
+  String get oemTranssionGuideTitle =>
+      'Lưu ý riêng cho Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc =>
+      'Cần bật thêm \"Gỡ lỗi USB (Cài đặt bảo mật)\" trong Tùy chọn nhà phát triển để MIUI/HyperOS không chặn quyền phát Wi-Fi.';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Lưu ý riêng cho Xiaomi / Redmi / POCO';
+
+  @override
+  String get securitySectionFooter =>
+      'Cổng điều khiển chỉ lắng nghe nội bộ kèm khóa ngẫu nhiên. Chống chụp màn hình giúp ẩn nội dung nhạy cảm trong đa nhiệm Android.';
+
+  @override
+  String get securitySectionTitle => 'Bảo mật & Quyền riêng tư';
+
+  @override
+  String get systemKillSwitch => 'Khóa chống rò rỉ VPN hệ thống';
+
+  @override
+  String get systemKillSwitchDesc =>
+      'Mở cài đặt VPN Android để bật Luôn bật VPN & Chặn kết nối không qua VPN';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Tự phát Wi-Fi khi bật VPN';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Tự động kích hoạt phát Wi-Fi VPN trong suốt ngay sau khi bật VPN';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Thiết bị đang kết nối ($count)';
   }
 
   @override
-  String get dashboardMoveUp => 'Chuyển lên';
+  String get tetherHotspotSection => 'Phát Wi-Fi trong suốt (Chống rò IP)';
 
   @override
-  String get dashboardMoveDown => 'Chuyển xuống';
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Đang phát $ssid · $clients/$maxClients máy kết nối';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Không bật được Mobile Hotspot Windows. Hãy đảm bảo Wi-Fi trên PC đang bật.';
+
+  @override
+  String get winHotspotOpenSettings => 'Mở cài đặt Mobile Hotspot Windows';
+
+  @override
+  String get winHotspotSectionTitle =>
+      'Phát Wi-Fi VPN trên Máy tính (Windows Hotspot)';
+
+  @override
+  String get winHotspotSsidLabel => 'Tên mạng Wi-Fi (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Đã bật phát Wi-Fi VPN trên Windows ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Tự bật FlClash TUN (chống chặn NAT) và bật Mobile Hotspot Windows chỉ với 1 chạm';
+
+  @override
+  String get winHotspotToggleTitle => 'Bật phát Wi-Fi VPN từ máy tính';
 }

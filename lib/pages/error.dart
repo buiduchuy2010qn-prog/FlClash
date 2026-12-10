@@ -243,9 +243,9 @@ class _InitErrorScreenState extends State<InitErrorScreen> {
                                     .colorOf(colorScheme),
                                 style: AppTextStyle.footnote
                                     .of(context)
-                                    .toJetBrainsMono
                                     .copyWith(
                                       color: colorScheme.onSurfaceVariant,
+                                      fontFamily: 'monospace',
                                       height: 1.5,
                                     ),
                               ),

@@ -6,14 +6,17 @@ import 'package:fl_clash/common/request.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const testFallbackUa = 'FlClash/v0.9.36 clash-verge';
+  const testFallbackUa = 'FlClash/v0.9.68 clash-verge';
 
   group('Request.getSubscriptionResponseForUrl v2rayNG UA parity', () {
     late HttpServer server;
     late List<String> seenUserAgents;
     late void Function(HttpRequest req) handler;
+    HttpOverrides? bindingOverrides;
 
     setUp(() async {
+      bindingOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
       seenUserAgents = [];
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((req) {
@@ -25,6 +28,7 @@ void main() {
     });
 
     tearDown(() async {
+      HttpOverrides.global = bindingOverrides;
       await server.close(force: true);
     });
 
@@ -123,7 +127,38 @@ void main() {
     );
 
     test(
-      'looksLikeValidSubscriptionPayload rejects HTML and accepts Clash/v2ray',
+      'accepts unlabeled gzip and zlib payloads in one call and decodes them',
+      () async {
+        const clashYaml =
+            'proxies:\n  - {name: gz, type: socks5, server: 1.2.3.4, port: 1080}\n';
+        for (final codec in [gzip, zlib]) {
+          seenUserAgents.clear();
+          final encoded = Uint8List.fromList(
+            codec.encode(utf8.encode(clashYaml)),
+          );
+          handler = (req) {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..add(encoded)
+              ..close();
+          };
+
+          final client = Request();
+          final url = 'http://127.0.0.1:${server.port}/sub';
+          final response = await client.getSubscriptionResponseForUrl(
+            url,
+            hwid: '0123456789abcdef0123456789abcdef',
+          );
+
+          expect(seenUserAgents, [Request.v2raySubscriptionUa]);
+          expect(utf8.decode(decompressUnlabeled(response.data!)), clashYaml);
+        }
+      },
+    );
+
+    test(
+      'looksLikeValidSubscriptionPayload rejects HTML and accepts Clash/v2ray '
+      'and compressed payloads',
       () {
         expect(
           Request.looksLikeValidSubscriptionPayload(
@@ -142,6 +177,26 @@ void main() {
             Uint8List.fromList(
               utf8.encode(
                 base64.encode(utf8.encode('trojan://pass@1.2.3.4:443#t1')),
+              ),
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          Request.looksLikeValidSubscriptionPayload(
+            Uint8List.fromList(
+              gzip.encode(utf8.encode('vless://id@1.2.3.4:443#v1')),
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          Request.looksLikeValidSubscriptionPayload(
+            Uint8List.fromList(
+              zlib.encode(
+                utf8.encode(
+                  base64.encode(utf8.encode('trojan://pass@1.2.3.4:443#t2')),
+                ),
               ),
             ),
           ),

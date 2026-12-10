@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -67,9 +65,8 @@ class _AccessViewState extends ConsumerState<AccessView>
 
   Future<void> _handleGrantInstalledAppsPermission() async {
     final appLocalizations = context.appLocalizations;
-    final granted = await ref
-        .read(systemActionProvider.notifier)
-        .requestInstalledAppsPermission();
+    final systemAction = ref.read(systemActionProvider.notifier);
+    final granted = await systemAction.requestInstalledAppsPermission();
     if (!mounted) {
       return;
     }
@@ -81,7 +78,7 @@ class _AccessViewState extends ConsumerState<AccessView>
         confirmText: appLocalizations.settings,
       );
       if (res == true) {
-        await app?.openAppSettings();
+        await systemAction.openAppSettings();
       }
       return;
     }
@@ -164,30 +161,6 @@ class _AccessViewState extends ConsumerState<AccessView>
         rejectList: withVisible(state.rejectList, china.contains),
       );
     });
-  }
-
-  Future<void> _bypassEssentialApps() async {
-    var packages = ref.read(packagesProvider);
-    if (packages.isEmpty) {
-      packages =
-          await globalState.loadingRun<List<Package>>(
-            ref.read(systemActionProvider.notifier).getPackages,
-            tag: LoadingTag.access,
-          ) ??
-          const [];
-    }
-    if (!mounted) return;
-    final res = applyEssentialAppsBypass(
-      ref.read(accessControlStateProvider),
-      packages.map((item) => item.packageName),
-    );
-    if (res.matchedCount > 0) {
-      _update((_) => res.props);
-    }
-    dialogs.showBanner(
-      context.appLocalizations.bypassEssentialAppsTip(res.matchedCount),
-      level: res.matchedCount > 0 ? BannerLevel.success : BannerLevel.info,
-    );
   }
 
   void _handleSelected(String packageName) {
@@ -333,11 +306,6 @@ class _AccessViewState extends ConsumerState<AccessView>
             glyph: AppGlyphs.sparkle,
             label: appLocalizations.intelligentSelected,
             onPressed: _intelligentSelected,
-          ),
-          PopupMenuItem(
-            glyph: AppGlyphs.verified,
-            label: appLocalizations.bypassEssentialApps,
-            onPressed: _bypassEssentialApps,
           ),
           PopupMenuItem(
             glyph: AppGlyphs.copy,
@@ -538,12 +506,7 @@ class _PackageListState extends ConsumerState<_PackageList>
         ),
         scrollCacheExtent: arrivalCacheExtent,
         itemCount: packages.length,
-        itemExtent: math.max(
-          72.0,
-          globalState.measure.textHeight(AppTextStyle.body) +
-              globalState.measure.textHeight(AppTextStyle.footnote) +
-              28,
-        ),
+        itemExtent: 72,
         itemBuilder: (_, index) {
           final package = packages[index];
           final value = selected.contains(package.packageName);

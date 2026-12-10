@@ -1,8 +1,6 @@
-import 'dart:async';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/features.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -47,7 +45,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return ListItem.open(
       leading: GlyphIcon(navigationItem.glyph),
       title: Text(navigationItem.label.label),
-      widget: navigationItem.builder(context),
+      builder: navigationItem.builder,
       forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
     );
   }
@@ -63,78 +61,80 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
+  Widget _getQuickControlCenterList(BuildContext context) {
+    final l = context.appLocalizations;
+    return generateSection(
+      title: l.quickControlCenter,
+      items: [
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.sparkle),
+          title: Text(l.smartHubTitle),
+          subtitle: Text(l.smartHubSubtitle),
+          widget: const SmartHubSheet(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.wifi),
+          title: Text(l.tetherHubTitle),
+          subtitle: Text(l.tetherHubSubtitle),
+          widget: const TetherHubSheet(),
+        ),
+        if (system.isAndroid)
+          ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.lock),
+            title: Text(l.bankPrivacyTitle),
+            subtitle: Text(l.bankPrivacySubtitle),
+            widget: const BankPrivacySheet(),
+          ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.appsList),
+          title: Text(l.appTrafficTitle),
+          subtitle: Text(l.appTrafficSubtitle),
+          widget: const AppTrafficSheet(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.dataUsage),
+          title: Text(l.dailyTraffic),
+          subtitle: Text(l.dailyTrafficDesc),
+          widget: const DailyTrafficSheet(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.radar),
+          title: Text(l.leakCheckTitle),
+          subtitle: Text(l.leakCheckDesc),
+          widget: const LeakCheckSheet(),
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.account),
+          title: Text(l.portalAccountTitle),
+          subtitle: Text(l.portalAccountSubtitle),
+          widget: const PortalAccountSheet(),
+        ),
+      ],
+    );
+  }
+
   Widget _getSettingList() {
     return generateSection(
       title: context.appLocalizations.settings,
       items: [
-        const _GeneralItem(),
-        if (system.isAndroid) const _AccessItem(),
-        const _AdvancedConfigItem(),
-        const _ThemeItem(),
         const _LocaleItem(),
+        const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
+        if (system.isAndroid) const _AccessItem(),
         const _BackupItem(),
+        const _AdvancedConfigItem(),
+        const _GeneralItem(),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = context.appLocalizations;
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
     final items = [
-      generateSection(
-        title: l.quickControlCenter,
-        items: [
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.sparkle),
-            title: Text(l.smartHubTitle),
-            subtitle: Text(l.smartHubSubtitle),
-            widget: const SmartHubSheet(),
-          ),
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.wifi),
-            title: Text(l.tetherHubTitle),
-            subtitle: Text(l.tetherHubSubtitle),
-            widget: const TetherHubSheet(),
-          ),
-          if (system.isAndroid)
-            ListItem.open(
-              leading: const GlyphIcon(AppGlyphs.lock),
-              title: Text(l.bankPrivacyTitle),
-              subtitle: Text(l.bankPrivacySubtitle),
-              widget: const BankPrivacySheet(),
-            ),
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.appsList),
-            title: Text(l.appTrafficTitle),
-            subtitle: Text(l.appTrafficSubtitle),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => unawaited(showAppTrafficSheet(context)),
-          ),
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.dataUsage),
-            title: Text(l.dailyTraffic),
-            subtitle: Text(l.dailyTrafficDesc),
-            widget: const DailyTrafficSheet(),
-          ),
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.radar),
-            title: Text(l.leakCheckTitle),
-            subtitle: Text(l.leakCheckDesc),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => unawaited(showLeakCheckSheet(context)),
-          ),
-          ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.account),
-            title: Text(l.portalAccountTitle),
-            subtitle: Text(l.portalAccountSubtitle),
-            widget: const PortalAccountSheet(),
-          ),
-        ],
-      ),
+      _getQuickControlCenterList(context),
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);

@@ -72,7 +72,6 @@ object AdbPairClient {
     private const val KEY_TCP_PORT = "adb_tcp_port"
     private const val KEY_TCP_ACTIVE_PORT = "adb_tcp_active_port"
     private const val KEY_TCP_BOOT_COUNT = "adb_tcp_boot_count"
-    private const val KEY_LAUNCH_BOOT_COUNT = "adb_launch_boot_count"
     const val DEFAULT_TCP_PORT = 5555
 
     private val CLIENT_NAME = "adb pair client\u0000".toByteArray(StandardCharsets.US_ASCII)
@@ -87,7 +86,7 @@ object AdbPairClient {
         private set
 
     fun setDiscoveredPairingEndpoint(host: String, port: Int) {
-        if (port in 1..65535) {
+        if (AdbPorts.isValidPort(port)) {
             latestDiscoveredPairingHost = host.ifBlank { "127.0.0.1" }
             latestDiscoveredPairingPort = port
         }
@@ -139,16 +138,6 @@ object AdbPairClient {
             .apply()
     }
 
-    fun wasHelperLaunchedThisBoot(context: Context): Boolean {
-        val saved = prefs(context).getInt(KEY_LAUNCH_BOOT_COUNT, -1)
-        val current = bootCount(context)
-        return saved >= 0 && saved == current
-    }
-
-    fun markHelperLaunchedThisBoot(context: Context) {
-        prefs(context).edit().putInt(KEY_LAUNCH_BOOT_COUNT, bootCount(context)).apply()
-    }
-
     private fun bootCount(context: Context): Int {
         return runCatching {
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -161,6 +150,7 @@ object AdbPairClient {
     fun openWirelessDebuggingSettings(context: Context): Boolean {
         val candidates = listOf(
             Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent("com.android.settings.APPLICATION_DEVELOPMENT_SETTINGS"),
             Intent(Settings.ACTION_SETTINGS),
         )
         for (intent in candidates) {
@@ -200,7 +190,7 @@ object AdbPairClient {
     ): DiscoveredAdbService? {
         val cached = latestDiscoveredPairingPort
         val cachedHost = latestDiscoveredPairingHost
-        if (cached in 1..65535) {
+        if (AdbPorts.isValidPort(cached)) {
             val host = orderedPairHosts(cachedHost).firstOrNull {
                 AdbPorts.isEndpointListening(it, cached, 250)
             }
@@ -232,7 +222,7 @@ object AdbPairClient {
         var stopped = false
 
         fun recordDiscovered(hostAddr: String, port: Int, serviceName: String) {
-            if (port !in 1..65535) return
+            if (!AdbPorts.isValidPort(port)) return
             val cleanHost = hostAddr.substringBefore('%').trim().ifEmpty { "127.0.0.1" }
             setDiscoveredPairingEndpoint(cleanHost, port)
             discovered.compareAndSet(
@@ -263,7 +253,8 @@ object AdbPairClient {
                         }
 
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
-                            val hostAddr = resolved.host?.let { AdbPorts.preferIpv4Address(listOf(it)) } ?: "127.0.0.1"
+                            val hostAddr = resolved.host?.let { AdbPorts.preferIpv4Address(listOf(it)) }
+                                ?: "127.0.0.1"
                             recordDiscovered(hostAddr, resolved.port, resolved.serviceName.orEmpty())
                             synchronized(queueLock) { resolving = false }
                             resolveNext()
@@ -347,7 +338,7 @@ object AdbPairClient {
         }
         val cachedPort = latestDiscoveredPairingPort
         val cachedHost = latestDiscoveredPairingHost
-        if (cachedPort in 1..65535) {
+        if (AdbPorts.isValidPort(cachedPort)) {
             val reachableCachedHost = orderedPairHosts(cachedHost).firstOrNull {
                 AdbPorts.isEndpointListening(it, cachedPort, 250)
             }
@@ -396,7 +387,7 @@ object AdbPairClient {
                 message = context.localizedString(CommonR.string.adb_err_invalid_code, "Pairing code must be 6 digits"),
             )
         }
-        if (host.isBlank() || port !in 1..65535) {
+        if (host.isBlank() || !AdbPorts.isValidPort(port)) {
             return AdbPairResult(
                 ok = false,
                 message = context.localizedString(CommonR.string.adb_err_invalid_endpoint, "Invalid host or pairing port"),
@@ -431,11 +422,10 @@ object AdbPairClient {
             sslSocket.soTimeout = 8000
             sslSocket.startHandshake()
 
-            val exportedKey = SSLSockets.exportKeyingMaterial(
-                sslSocket,
-                "adb-label\u0000",
-                null,
-                64,
+            val exportedKey = exportKeyingMaterial(
+                sslSocket = sslSocket,
+                label = "adb-label\u0000",
+                length = 64,
             )
             if (exportedKey == null || exportedKey.size != 64) {
                 return AdbPairResult(
@@ -536,6 +526,40 @@ object AdbPairClient {
         }
     }
 
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun exportKeyingMaterial(
+        sslSocket: SSLSocket,
+        label: String,
+        length: Int,
+    ): ByteArray? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return runCatching {
+                SSLSockets.exportKeyingMaterial(sslSocket, label, null, length)
+            }.getOrNull()
+        }
+        val fromConscrypt = runCatching {
+            val conscrypt = Class.forName("com.android.org.conscrypt.Conscrypt")
+            val method = conscrypt.getMethod(
+                "exportKeyingMaterial",
+                SSLSocket::class.java,
+                String::class.java,
+                ByteArray::class.java,
+                Int::class.javaPrimitiveType,
+            )
+            method.invoke(null, sslSocket, label, null, length) as? ByteArray
+        }.getOrNull()
+        if (fromConscrypt != null) return fromConscrypt
+        return runCatching {
+            val method = sslSocket.javaClass.getMethod(
+                "exportKeyingMaterial",
+                String::class.java,
+                ByteArray::class.java,
+                Int::class.javaPrimitiveType,
+            )
+            method.invoke(sslSocket, label, null, length) as? ByteArray
+        }.getOrNull()
+    }
+
     internal fun buildTlsContext(
         privateKey: PrivateKey,
         certificate: X509Certificate,
@@ -598,8 +622,10 @@ object AdbPairClient {
         }.getOrNull()
     }
 
-    private fun buildSelfSignedX509Der(keyPair: KeyPair): ByteArray {
-        val sha256WithRsaOid = derOid(byteArrayOf(0x2A, 0x86.toByte(), 0x48, 0x86.toByte(), 0xF7.toByte(), 0x0D, 0x01, 0x01, 0x0B))
+    internal fun buildSelfSignedX509Der(keyPair: KeyPair): ByteArray {
+        val sha256WithRsaOid = derOid(
+            byteArrayOf(0x2A, 0x86.toByte(), 0x48, 0x86.toByte(), 0xF7.toByte(), 0x0D, 0x01, 0x01, 0x0B),
+        )
         val algId = derSequence(sha256WithRsaOid, byteArrayOf(0x05, 0x00))
         val cnOid = derOid(byteArrayOf(0x55, 0x04, 0x03))
         val cnUtf8 = derTlv(0x0C, "FlClash".toByteArray(StandardCharsets.UTF_8))

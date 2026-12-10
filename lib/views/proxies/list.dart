@@ -80,49 +80,11 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     return _getGroupOffsets().offsetOf(groupName);
   }
 
-  void _scrollToMakeVisibleWithPadding({
-    required double containerHeight,
-    required double pixels,
-    required double start,
-    required double end,
-    double padding = 24,
-  }) {
-    final visibleStart = pixels;
-    final visibleEnd = pixels + containerHeight;
-
-    final isElementVisible = start >= visibleStart && end <= visibleEnd;
-    if (isElementVisible) {
-      return;
-    }
-
-    double targetScrollOffset;
-
-    if (end <= visibleStart) {
-      targetScrollOffset = start;
-    } else if (start >= visibleEnd) {
-      targetScrollOffset = end - containerHeight + padding;
-    } else {
-      final visibleTopPart = end - visibleStart;
-      final visibleBottomPart = visibleEnd - start;
-      if (visibleTopPart.abs() >= visibleBottomPart.abs()) {
-        targetScrollOffset = end - containerHeight + padding;
-      } else {
-        targetScrollOffset = start;
-      }
-    }
-
-    targetScrollOffset = targetScrollOffset.clamp(
-      _controller.position.minScrollExtent,
-      _controller.position.maxScrollExtent,
-    );
-
-    _controller.jumpTo(targetScrollOffset);
-  }
-
   void _autoScrollToGroup(String groupName) {
     final pixels = _controller.position.pixels;
     final offset = _getGroupOffset(groupName);
-    _scrollToMakeVisibleWithPadding(
+    scrollToMakeVisible(
+      _controller,
       containerHeight: max(
         _controller.position.viewportDimension - context.contentTopPadding,
         0,
@@ -134,12 +96,8 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   }
 
   void _scrollToGroupSelected(String groupName) {
-    final cardType = ref.read(proxiesListStateProvider).proxyCardType;
-    final proxies = ref
-        .read(proxiesListStateProvider)
-        .groups
-        .getGroup(groupName)
-        ?.all;
+    final state = ref.read(proxiesListStateProvider);
+    final proxies = state.groups.getGroup(groupName)?.all;
     if (proxies == null) {
       return;
     }
@@ -147,7 +105,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
       proxies: proxies,
       selectedProxyName: ref.read(selectedProxyNameProvider(groupName)),
       columns: _columns,
-      rowExtent: getRowExtent(cardType),
+      rowExtent: getRowExtent(state.proxyCardType),
     );
     if (rowOffset == null) {
       return;
@@ -617,13 +575,6 @@ class ListHeader extends ConsumerWidget {
               onScrollToSelected: () {
                 onScrollToSelected(groupName);
               },
-              onSelectFastest: group.type == GroupType.Selector
-                  ? () {
-                      ref
-                          .read(proxiesActionProvider.notifier)
-                          .selectFastestProxy(groupName);
-                    }
-                  : null,
               onDelayTest: () {
                 ref
                     .read(proxiesActionProvider.notifier)
@@ -796,7 +747,6 @@ class _GroupActions extends StatelessWidget {
     required this.isDelayTesting,
     required this.groupType,
     required this.onScrollToSelected,
-    required this.onSelectFastest,
     required this.onDelayTest,
     required this.onToggle,
   });
@@ -806,7 +756,6 @@ class _GroupActions extends StatelessWidget {
   final bool isDelayTesting;
   final String groupType;
   final VoidCallback onScrollToSelected;
-  final VoidCallback? onSelectFastest;
   final VoidCallback onDelayTest;
   final VoidCallback onToggle;
 
@@ -820,13 +769,6 @@ class _GroupActions extends StatelessWidget {
             TonalButtonGroup(
               size: TonalButtonSize.compact,
               children: [
-                if (onSelectFastest != null)
-                  IconButton(
-                    tooltip: context.appLocalizations.selectFastestProxy,
-                    onPressed: isDelayTesting ? null : onSelectFastest,
-                    iconSize: 19,
-                    icon: const GlyphIcon(AppGlyphs.sparkle),
-                  ),
                 IconButton(
                   tooltip: context.appLocalizations.scrollToSelected,
                   onPressed: onScrollToSelected,

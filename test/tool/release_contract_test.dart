@@ -39,7 +39,6 @@ Future<void> _writeRelease(String directory) async {
       root: Directory.current.path,
       os: os,
       arch: row.arch,
-      line: ReleaseLine.dev,
       version: _version,
       channel: 'stable',
       commit: 'c' * 40,

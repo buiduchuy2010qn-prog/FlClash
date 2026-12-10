@@ -5,7 +5,7 @@ import 'package:rust_api/rust_api.dart' as rust_api;
 import 'constant.dart';
 import 'print.dart';
 
-const protocolSchemes = ['clash', 'clashmeta', 'flclash', 'v2rayng'];
+const protocolSchemes = ['clash', 'clashmeta', 'flclash'];
 
 /// A user-level desktop entry that claims the schemes for the running binary,
 /// so an AppImage or a development build is reachable without a packaged
@@ -21,7 +21,7 @@ class LinuxProtocolRegistrationPlan {
     required this.applicationsDir,
   });
 
-  String get desktopId => 'flclash-url-handler.desktop';
+  String get desktopId => linuxUrlHandlerDesktopId;
 
   String get desktopPath => '$applicationsDir/$desktopId';
 
@@ -87,6 +87,12 @@ class Protocol {
       applicationsDir:
           '${dataHome?.isNotEmpty == true ? dataHome : '$home/.local/share'}/applications',
     );
+    final lineBreak = RegExp(r'[\r\n\x00]');
+    if (lineBreak.hasMatch(plan.executable) ||
+        lineBreak.hasMatch(plan.applicationsDir)) {
+      commonPrint.log('linux protocol registration skipped: invalid path');
+      return;
+    }
     try {
       final file = File(plan.desktopPath);
       await file.parent.create(recursive: true);

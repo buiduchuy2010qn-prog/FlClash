@@ -1,14 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/common/network_error.dart';
 import 'package:fl_clash/common/webdav.dart';
 import 'package:fl_clash/core/desktop/helper_client.dart';
 import 'package:fl_clash/core/desktop/launch_policy.dart';
-import 'package:fl_clash/core/desktop/model.dart';
-import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -187,6 +188,67 @@ void main() {
     );
   });
 
+  test('says the Core is not running when it cannot be reached', () {
+    for (final code in const [
+      'core_unavailable',
+      'transport_disconnected',
+      'transport_error',
+    ]) {
+      expect(
+        userFacingErrorMessage(
+          CoreMethodException(code: code, message: 'Core is not connected'),
+          appLocalizations,
+        ),
+        'The core is not running. Try again once it has started.',
+        reason: code,
+      );
+    }
+    expect(
+      userFacingErrorMessage(
+        const CoreMethodException(code: 'core_unavailable', message: ''),
+        lookupAppLocalizations(const Locale('zh')),
+      ),
+      '核心未运行，请在核心启动后重试',
+    );
+  });
+
+  group('a Core start that fails', () {
+    DesktopCoreFailure wrapped(Object cause) => DesktopCoreFailure(
+      code: 'start_failed',
+      phase: DesktopCorePhase.starting,
+      revision: 1,
+      cause: cause,
+    );
+
+    test('says what its cause would say', () {
+      const unavailable = CoreMethodException(
+        code: 'core_unavailable',
+        message: 'Core is not connected',
+      );
+      const refused = CoreMethodException(code: 'io', message: 'pipe reset');
+
+      for (final cause in [unavailable, refused]) {
+        expect(
+          userFacingErrorMessage(wrapped(cause), appLocalizations),
+          userFacingErrorMessage(cause, appLocalizations),
+        );
+      }
+    });
+
+    test('calls a Core that never answers unavailable', () {
+      final silent = TimeoutException('Core method core.hello timed out');
+
+      expect(
+        userFacingErrorMessage(silent, appLocalizations),
+        appLocalizations.coreUnavailableTip,
+      );
+      expect(
+        userFacingErrorMessage(wrapped(silent), appLocalizations),
+        appLocalizations.coreUnavailableTip,
+      );
+    });
+  });
+
   group('a lost Core session', () {
     test('says the connection is gone when it has no cause', () {
       expect(
@@ -265,4 +327,132 @@ void main() {
       );
     });
   });
+
+  group('Vietnamese localization', () {
+    tearDown(() {
+      loadAppLocalizations(const Locale('en'));
+    });
+
+    test('intl_vi.arb covers every intl_en.arb key and ICU placeholder', () {
+      final enFile = File('arb/intl_en.arb');
+      final viFile = File('arb/intl_vi.arb');
+      expect(viFile.existsSync(), isTrue);
+
+      final enJson = jsonDecode(enFile.readAsStringSync());
+      final viJson = jsonDecode(viFile.readAsStringSync());
+      final enMap = enJson as Map<String, Object?>;
+      final viMap = viJson as Map<String, Object?>;
+      expect(viMap['@@locale'], 'vi');
+
+      final enKeys = enMap.keys.where((k) => !k.startsWith('@')).toSet();
+      final viKeys = viMap.keys.where((k) => !k.startsWith('@')).toSet();
+      expect(viKeys, enKeys);
+
+      final emptyValues = <String>[];
+      final placeholderMismatches = <String>[];
+      final pluralMismatches = <String>[];
+      for (final key in enKeys) {
+        final enValue = enMap[key] as String;
+        final viValue = viMap[key];
+        if (viValue is! String || viValue.trim().isEmpty) {
+          emptyValues.add(key);
+          continue;
+        }
+        final enPh = _icuPlaceholders(enValue);
+        final viPh = _icuPlaceholders(viValue);
+        if (enPh.length != viPh.length || !enPh.containsAll(viPh)) {
+          placeholderMismatches.add('$key: expected $enPh, got $viPh');
+        }
+        final enPlural = enValue.contains(', plural,');
+        final viPlural = viValue.contains(', plural,');
+        if (enPlural != viPlural) {
+          pluralMismatches.add(key);
+        }
+      }
+
+      expect(emptyValues, isEmpty);
+      expect(placeholderMismatches, isEmpty);
+      expect(pluralMismatches, isEmpty);
+    });
+
+    test('registers Locale(vi) with Tiếng Việt display label', () {
+      expect(AppLocalizations.supportedLocales, contains(const Locale('vi')));
+
+      final vi = lookupAppLocalizations(const Locale('vi'));
+      expect(vi.vi, 'Tiếng Việt');
+
+      loadAppLocalizations(const Locale('vi'));
+      expect(const Locale('vi').label, 'Tiếng Việt');
+
+      loadAppLocalizations(const Locale('en'));
+      expect(const Locale('vi').label, 'Tiếng Việt');
+    });
+
+    test('provides Vietnamese VersionGateOverlay strings', () {
+      final vi = lookupAppLocalizations(const Locale('vi'));
+      expect(vi.updateRequiredTitle.trim(), isNotEmpty);
+      expect(vi.updateRequiredDesc.trim(), isNotEmpty);
+      expect(vi.updateRequiredTitle, isNot('Update Required'));
+      expect(vi.updateRequiredDesc, contains('FlClash'));
+    });
+  });
+}
+
+Set<String> _icuPlaceholders(String message) {
+  final result = <String>{};
+  final len = message.length;
+  var i = 0;
+
+  void scan({required bool stopAtBrace}) {
+    while (i < len) {
+      final ch = message[i];
+      if (stopAtBrace && ch == '}') {
+        return;
+      }
+      if (ch != '{') {
+        i++;
+        continue;
+      }
+      i++;
+      final start = i;
+      while (i < len && message[i] != ',' && message[i] != '}') {
+        i++;
+      }
+      final name = message.substring(start, i).trim();
+      if (name.isNotEmpty) {
+        result.add(name);
+      }
+      if (i < len && message[i] == '}') {
+        i++;
+        continue;
+      }
+      if (i < len && message[i] == ',') {
+        i++;
+        while (i < len && message[i] != ',') {
+          i++;
+        }
+        if (i < len && message[i] == ',') {
+          i++;
+        }
+        while (i < len && message[i] != '}') {
+          while (i < len && message[i] != '{' && message[i] != '}') {
+            i++;
+          }
+          if (i < len && message[i] == '{') {
+            i++;
+            scan(stopAtBrace: true);
+            if (i < len && message[i] == '}') {
+              i++;
+            }
+          }
+        }
+        if (i < len && message[i] == '}') {
+          i++;
+        }
+      }
+    }
+  }
+
+  scan(stopAtBrace: false);
+  return result;
 }

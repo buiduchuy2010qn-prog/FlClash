@@ -171,22 +171,22 @@ List<int> decodeWarpReservedBytes(String clientIdBase64) {
 
 const List<WarpEndpointSpec> defaultWarpEndpoints = [
   WarpEndpointSpec(
-    name: 'WARP Tối ưu (162.159.192.1)',
+    name: 'WARP Optimal (162.159.192.1)',
     server: '162.159.192.1',
     port: 2408,
   ),
   WarpEndpointSpec(
-    name: 'WARP Dự phòng 1 (162.159.193.1)',
+    name: 'WARP Backup 1 (162.159.193.1)',
     server: '162.159.193.1',
     port: 1701,
   ),
   WarpEndpointSpec(
-    name: 'WARP Cổng 500 (162.159.192.1)',
+    name: 'WARP Port 500 (162.159.192.1)',
     server: '162.159.192.1',
     port: 500,
   ),
   WarpEndpointSpec(
-    name: 'WARP Đa mạng (Domain)',
+    name: 'WARP Multi-Network (Domain)',
     server: 'engage.cloudflareclient.com',
     port: 2408,
   ),
@@ -213,7 +213,7 @@ String buildWarpClashYaml({
 
   final sb = StringBuffer()
     ..writeln('mixed-port: 7890')
-    ..writeln('allow-lan: true')
+    ..writeln('allow-lan: false')
     ..writeln('mode: rule')
     ..writeln('ipv6: true')
     ..writeln('log-level: warning')
@@ -256,12 +256,12 @@ String buildWarpClashYaml({
     ..writeln('  - name: "Cloudflare WARP"')
     ..writeln('    type: select')
     ..writeln('    proxies:')
-    ..writeln('      - "Tự động nhanh nhất"');
+    ..writeln('      - "Auto Fastest"');
   for (final ep in endpoints) {
     sb.writeln('      - ${_yamlQuote(ep.name)}');
   }
   sb
-    ..writeln('  - name: "Tự động nhanh nhất"')
+    ..writeln('  - name: "Auto Fastest"')
     ..writeln('    type: url-test')
     ..writeln('    url: "https://www.gstatic.com/generate_204"')
     ..writeln('    interval: 180')
@@ -278,37 +278,15 @@ String buildWarpClashYaml({
   return sb.toString();
 }
 
-Future<WarpGeneratedProfile> registerCloudflareWarpProfile({
-  Dio? client,
-}) async {
-  final keyPair = generateX25519KeyPair();
-  final dio =
-      client ??
-      Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 12),
-          receiveTimeout: const Duration(seconds: 12),
-          sendTimeout: const Duration(seconds: 10),
-        ),
-      );
-
-  final payload = <String, Object?>{
-    'key': keyPair.publicKeyBase64,
-    'install_id': '',
-    'fcm_token': '',
-    'tos': DateTime.now().toUtc().toIso8601String(),
-    'model': 'PC',
-    'type': 'Android',
-    'locale': 'en_US',
-  };
-
+Future<Map<String, dynamic>> _requestWarpRegistration(
+  Dio dio,
+  Map<String, Object?> payload,
+) async {
   const urls = [
     'https://api.cloudflareclient.com/v0a884/reg',
     'https://api.cloudflareclient.com/v0a1922/reg',
   ];
-
   Object? lastError;
-  Map<String, dynamic>? responseMap;
   for (final url in urls) {
     try {
       final resp = await dio.post<Object?>(
@@ -325,22 +303,22 @@ Future<WarpGeneratedProfile> registerCloudflareWarpProfile({
       );
       final raw = resp.data;
       if (raw is Map) {
-        responseMap = Map<String, dynamic>.from(raw);
-        break;
+        return Map<String, dynamic>.from(raw);
       }
       if (raw is String && raw.trim().startsWith('{')) {
-        responseMap = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-        break;
+        return Map<String, dynamic>.from(jsonDecode(raw) as Map);
       }
     } catch (e) {
       lastError = e;
     }
   }
+  throw Exception('Cloudflare WARP registration failed: $lastError');
+}
 
-  if (responseMap == null) {
-    throw Exception('Cloudflare WARP registration failed: $lastError');
-  }
-
+WarpGeneratedProfile _parseWarpRegistration(
+  Map<String, dynamic> responseMap,
+  X25519KeyPair keyPair,
+) {
   final config = responseMap['config'];
   if (config is! Map) {
     throw Exception('Cloudflare WARP response missing config');
@@ -380,4 +358,37 @@ Future<WarpGeneratedProfile> registerCloudflareWarpProfile({
     ipv6: ipv6.split('/').first.trim(),
     reserved: reserved,
   );
+}
+
+Future<WarpGeneratedProfile> registerCloudflareWarpProfile({
+  Dio? client,
+  Random? rng,
+}) async {
+  final keyPair = generateX25519KeyPair(rng);
+  final dio =
+      client ??
+      Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 12),
+          receiveTimeout: const Duration(seconds: 12),
+          sendTimeout: const Duration(seconds: 10),
+        ),
+      );
+  final payload = <String, Object?>{
+    'key': keyPair.publicKeyBase64,
+    'install_id': '',
+    'fcm_token': '',
+    'tos': DateTime.now().toUtc().toIso8601String(),
+    'model': 'PC',
+    'type': 'Android',
+    'locale': 'en_US',
+  };
+  try {
+    final responseMap = await _requestWarpRegistration(dio, payload);
+    return _parseWarpRegistration(responseMap, keyPair);
+  } finally {
+    if (client == null) {
+      dio.close();
+    }
+  }
 }

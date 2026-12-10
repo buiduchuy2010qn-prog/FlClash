@@ -1,8 +1,6 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -125,7 +123,6 @@ class SpeedCard extends ConsumerWidget {
       padding: EdgeInsets.zero,
       semanticLabel: direction.labelOf(context),
       clipBehavior: Clip.antiAlias,
-      onTap: () => unawaited(showAppTrafficSheet(context)),
       child: Stack(
         children: [
           Positioned(
@@ -133,7 +130,9 @@ class SpeedCard extends ConsumerWidget {
             right: -_chartBleed,
             bottom: -_chartBleed,
             height: compact ? 62 : 88,
-            child: _SpeedChart(direction: direction, traffics: traffics),
+            child: RepaintBoundary(
+              child: _SpeedChart(direction: direction, traffics: traffics),
+            ),
           ),
           Padding(
             padding: padding,
@@ -204,13 +203,11 @@ class NetworkSpeedCard extends ConsumerWidget {
     final latest = traffics.list.safeLast(const Traffic());
     return DashboardCard(
       semanticLabel: context.appLocalizations.networkSpeed,
-      onTap: () => unawaited(showAppTrafficSheet(context)),
       child: Column(
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.speed,
             title: context.appLocalizations.networkSpeed,
-            chevron: true,
           ),
           const SizedBox(height: 12),
           Row(
@@ -278,7 +275,9 @@ class _SpeedTile extends StatelessWidget {
                 right: -_bleed,
                 top: chartTop,
                 bottom: -_bleed,
-                child: _SpeedChart(direction: direction, traffics: traffics),
+                child: RepaintBoundary(
+                  child: _SpeedChart(direction: direction, traffics: traffics),
+                ),
               ),
               Padding(
                 padding: _padding,

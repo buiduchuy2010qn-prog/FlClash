@@ -22,11 +22,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import com.follow.clash.BankModeTileService
 import com.follow.clash.common.Components
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
-import com.follow.clash.tether.AdbTetherLauncher
+import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,28 +73,38 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SUBMIT_CODE -> {
+                isRunning = true
                 val code = intent.getStringExtra(EXTRA_CODE).orEmpty().trim()
                 val port = intent.getIntExtra(EXTRA_PORT, detectedPort)
                 val host = intent.getStringExtra(EXTRA_HOST)?.takeIf { it.isNotBlank() } ?: detectedHost
                 ensureChannel(this)
-                startForegroundCompat(buildWorkingNotification())
+                if (!startForegroundCompat(buildWorkingNotification())) {
+                    stopAndDismiss()
+                    return START_NOT_STICKY
+                }
                 handleSubmittedCode(code, host, port)
                 return START_NOT_STICKY
             }
             else -> {
+                isRunning = true
+                isVerifyingCode = false
+                lastError = ""
                 ensureChannel(this)
                 detectedPort = -1
-                startForegroundCompat(buildSearchingNotification())
+                if (!startForegroundCompat(buildSearchingNotification())) {
+                    stopAndDismiss()
+                    return START_NOT_STICKY
+                }
                 val cachedPort = AdbPairClient.latestDiscoveredPairingPort
-                if (cachedPort in 1..65535) {
+                if (AdbPorts.isValidPort(cachedPort)) {
+                    val cachedHost = AdbPairClient.latestDiscoveredPairingHost
                     serviceScope.launch {
-                        if (!destroyed && detectedPort !in 1..65535 && AdbPorts.isPortListening(cachedPort)) {
+                        val listening = AdbPorts.isEndpointListening(cachedHost, cachedPort, 250) ||
+                            AdbPorts.isPortListening(cachedPort, 250)
+                        if (!destroyed && !AdbPorts.isValidPort(detectedPort) && listening) {
                             detectedPort = cachedPort
-                            detectedHost = AdbPairClient.latestDiscoveredPairingHost
-                            NotificationManagerCompat.from(this@AdbPairingService).notify(
-                                NOTIFICATION_ID,
-                                buildFoundNotification(cachedPort, detectedHost, null, alert = false),
-                            )
+                            detectedHost = cachedHost
+                            notifyForeground(buildFoundNotification(cachedPort, detectedHost, null, alert = false))
                         }
                     }
                 }
@@ -106,6 +117,8 @@ class AdbPairingService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        isRunning = false
+        isVerifyingCode = false
         cleanupDiscovery()
         timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         timeoutRunnable = null
@@ -113,19 +126,18 @@ class AdbPairingService : Service() {
         super.onDestroy()
     }
 
-    private fun startForegroundCompat(notification: Notification) {
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
+    private fun startForegroundCompat(notification: Notification): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
-    }
+        true
+    }.getOrDefault(false)
 
     private fun scheduleAutoTimeout() {
         timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -135,12 +147,16 @@ class AdbPairingService : Service() {
     }
 
     private fun stopAndDismiss() {
+        isRunning = false
+        isVerifyingCode = false
         cleanupDiscovery()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
         }
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         stopSelf()
@@ -182,7 +198,7 @@ class AdbPairingService : Service() {
                 val snapPort = detectedPort
                 val snapHost = detectedHost
                 serviceScope.launch {
-                    val stillUp = snapPort in 1..65535 &&
+                    val stillUp = AdbPorts.isValidPort(snapPort) &&
                         (AdbPorts.isEndpointListening(snapHost, snapPort, 200) ||
                             AdbPorts.isPortListening(snapPort, 200))
                     if (!stillUp && detectedPort == snapPort) {
@@ -217,7 +233,7 @@ class AdbPairingService : Service() {
                     val snapPort = detectedPort
                     val snapHost = detectedHost
                     serviceScope.launch {
-                        val stillUp = snapPort in 1..65535 &&
+                        val stillUp = AdbPorts.isValidPort(snapPort) &&
                             (AdbPorts.isEndpointListening(snapHost, snapPort, 200) ||
                                 AdbPorts.isPortListening(snapPort, 200))
                         if (!stillUp && detectedPort == snapPort) {
@@ -234,7 +250,7 @@ class AdbPairingService : Service() {
                     if (destroyed) return
                     val port = updated.port
                     val host = AdbPorts.preferIpv4Address(updated.hostAddresses) ?: "127.0.0.1"
-                    if (port in 1..65535) {
+                    if (AdbPorts.isValidPort(port)) {
                         onPairingPortDetected(host, port)
                     }
                 }
@@ -272,8 +288,8 @@ class AdbPairingService : Service() {
 
                     override fun onServiceResolved(resolved: NsdServiceInfo) {
                         val port = resolved.port
-                        val host = resolved.host?.hostAddress ?: "127.0.0.1"
-                        if (port in 1..65535) {
+                        val host = AdbPorts.preferIpv4Address(listOfNotNull(resolved.host)) ?: "127.0.0.1"
+                        if (AdbPorts.isValidPort(port)) {
                             onPairingPortDetected(host, port)
                         }
                         synchronized(queueLock) { resolving = false }
@@ -298,14 +314,15 @@ class AdbPairingService : Service() {
 
     private fun handleSubmittedCode(code: String, host: String, port: Int) {
         isVerifying = true
+        isVerifyingCode = true
         serviceScope.launch {
             try {
                 val effectivePort = when {
-                    detectedPort in 1..65535 -> detectedPort
-                    port in 1..65535 -> port
+                    AdbPorts.isValidPort(detectedPort) -> detectedPort
+                    AdbPorts.isValidPort(port) -> port
                     else -> AdbPairClient.latestDiscoveredPairingPort
                 }
-                val res = if (effectivePort in 1..65535) {
+                val res = if (AdbPorts.isValidPort(effectivePort)) {
                     val primaryHost = AdbPairClient.pickReachablePairHost(host, effectivePort)
                     val firstTry = AdbPairClient.pair(applicationContext, primaryHost, effectivePort, code)
                     val altHost = AdbPairClient.orderedPairHosts(host).firstOrNull { it != primaryHost }
@@ -320,14 +337,24 @@ class AdbPairingService : Service() {
 
                 if (res.ok) {
                     isVerifying = false
-                    AdbTetherLauncher.resetWarmCooldown()
-                    AdbTetherLauncher.ensureDaemonWarmAsync(applicationContext)
-                    postSuccessNotification()
+                    isVerifyingCode = false
+                    recordOutcome(ok = true, message = res.message)
+                    val grantRes = runCatching {
+                        AdbShellGrant.grantWriteSecureSettingsViaAdb(
+                            applicationContext,
+                            postPairDelayMs = 400L,
+                        )
+                    }.getOrNull()
+                    BankModeTileService.requestSync(applicationContext)
+                    VpnWidgetController.refreshNow(applicationContext)
+                    postSuccessNotification(permissionGranted = grantRes?.granted == true)
                     mainHandler.post { stopAndDismiss() }
                 } else {
                     isVerifying = false
-                    val retryPort = detectedPort.takeIf { it in 1..65535 }
-                        ?: effectivePort.takeIf { it in 1..65535 }
+                    isVerifyingCode = false
+                    recordOutcome(ok = false, message = res.message)
+                    val retryPort = detectedPort.takeIf(AdbPorts::isValidPort)
+                        ?: effectivePort.takeIf(AdbPorts::isValidPort)
                     val notif = if (retryPort != null) {
                         buildFoundNotification(retryPort, detectedHost, errorMessage = res.message, alert = true)
                     } else {
@@ -338,6 +365,7 @@ class AdbPairingService : Service() {
                 }
             } finally {
                 isVerifying = false
+                isVerifyingCode = false
             }
         }
     }
@@ -376,14 +404,21 @@ class AdbPairingService : Service() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun postSuccessNotification() {
+    private fun postSuccessNotification(permissionGranted: Boolean) {
         if (!hasNotificationPermission(this)) return
         ensureChannel(this)
         val title = localizedString(CommonR.string.adb_pair_success_title, "Wireless ADB paired!")
-        val body = localizedString(
-            CommonR.string.adb_pair_success_body,
-            "Ready to share VPN Wi-Fi hotspot directly without Shizuku.",
-        )
+        val body = if (permissionGranted) {
+            localizedString(
+                CommonR.string.adb_pair_success_granted_body,
+                "Paired and granted Bank Privacy permission automatically.",
+            )
+        } else {
+            localizedString(
+                CommonR.string.adb_pair_success_body,
+                "Ready for 1-tap Bank Privacy permission grant on this device.",
+            )
+        }
         val notif = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(CommonR.drawable.ic_alert_shield)
             .setContentTitle(title)
@@ -577,6 +612,31 @@ class AdbPairingService : Service() {
         const val EXTRA_HOST = "extra_host"
         const val EXTRA_PORT = "extra_port"
 
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
+        @Volatile
+        var isVerifyingCode: Boolean = false
+            private set
+
+        @Volatile
+        var lastMessage: String = ""
+            private set
+
+        @Volatile
+        var lastError: String = ""
+            private set
+
+        internal fun recordOutcome(ok: Boolean, message: String) {
+            if (ok) {
+                lastMessage = message
+                lastError = ""
+            } else {
+                lastError = message
+            }
+        }
+
         fun hasNotificationPermission(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
             return ContextCompat.checkSelfPermission(
@@ -594,8 +654,14 @@ class AdbPairingService : Service() {
             }
             return runCatching {
                 ContextCompat.startForegroundService(app, intent)
+                isRunning = true
+                isVerifyingCode = false
+                lastError = ""
                 true
-            }.getOrDefault(false)
+            }.getOrElse {
+                isRunning = false
+                false
+            }
         }
 
         fun submitCode(context: Context, code: String, host: String?, port: Int) {
@@ -604,7 +670,7 @@ class AdbPairingService : Service() {
                 action = ACTION_SUBMIT_CODE
                 putExtra(EXTRA_CODE, code)
                 if (!host.isNullOrBlank()) putExtra(EXTRA_HOST, host)
-                if (port in 1..65535) putExtra(EXTRA_PORT, port)
+                if (AdbPorts.isValidPort(port)) putExtra(EXTRA_PORT, port)
             }
             runCatching {
                 ContextCompat.startForegroundService(app, intent)
@@ -613,6 +679,8 @@ class AdbPairingService : Service() {
 
         fun stop(context: Context) {
             val app = context.applicationContext
+            isRunning = false
+            isVerifyingCode = false
             runCatching { NotificationManagerCompat.from(app).cancel(NOTIFICATION_ID) }
             runCatching { app.stopService(Intent(app, AdbPairingService::class.java)) }
         }

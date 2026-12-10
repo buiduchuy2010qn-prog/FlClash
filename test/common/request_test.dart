@@ -8,7 +8,6 @@ import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_update.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/exception.dart';
-import 'package:fl_clash/common/package.dart';
 import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/common/request.dart';
@@ -16,6 +15,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../helpers/preferences.dart';
 
@@ -206,6 +206,24 @@ void main() {
       },
     );
 
+    test('reads the tag from the first of repeated Location headers', () async {
+      final request = requestAnswering({
+        'api.github.com': () => ResponseBody.fromString('{}', 403),
+        'github.com': () => ResponseBody.fromString(
+          '',
+          302,
+          headers: {
+            HttpHeaders.locationHeader: [
+              'https://github.com/owner/repo/releases/tag/v1.2.4',
+              'https://github.com/owner/repo/releases/tag/v1.2.5',
+            ],
+          },
+        ),
+      });
+
+      expect(await request.latestRelease(), {'tag_name': 'v1.2.4'});
+    });
+
     test('fails instead of answering when neither endpoint does', () async {
       final request = requestAnswering({
         'api.github.com': () => ResponseBody.fromString('{}', 403),
@@ -264,7 +282,7 @@ void main() {
       });
     });
 
-    test('pre takes the newest dev release from the list', () async {
+    test('pre takes the newest published release from the list', () async {
       final request = requestAnswering({
         api: () => json([
           listed('v1.3.0-rs.4', body: 'rs'),
@@ -281,6 +299,22 @@ void main() {
       expect(release['body'], 'pre 10');
     });
 
+    test('pre passes over the -rs.N tags of the Concord preview', () async {
+      final request = requestAnswering({
+        api: () => json([
+          listed('v0.9.5-rs.3'),
+          listed('v0.9.6-pre.1', body: 'pre 1'),
+          listed('v0.9.5-rs.1'),
+          listed('v0.9.5'),
+        ]),
+      });
+
+      final release = await request.newestRelease(UpdateChannel.pre);
+
+      expect(release['tag_name'], 'v0.9.6-pre.1');
+      expect(release['body'], 'pre 1');
+    });
+
     test('pre answers a stable release newer than every prerelease', () async {
       final request = requestAnswering({
         api: () => json([listed('v1.3.0-pre.2'), listed('v1.3.0')]),
@@ -292,19 +326,22 @@ void main() {
       );
     });
 
-    test('pre looks past a full page with no dev release on it', () async {
-      final request = Request()
-        ..dio.httpClientAdapter = _PageAdapter({
-          '1': () =>
-              json([for (var i = 1; i <= 100; i++) listed('v1.3.0-rs.$i')]),
-          '2': () => json([listed('v1.3.0-pre.2')]),
-        });
+    test(
+      'pre looks past a full page with no published release on it',
+      () async {
+        final request = Request()
+          ..dio.httpClientAdapter = _PageAdapter({
+            '1': () =>
+                json([for (var i = 1; i <= 100; i++) listed('v1.3.0-rs.$i')]),
+            '2': () => json([listed('v1.3.0-pre.2')]),
+          });
 
-      expect(
-        (await request.newestRelease(UpdateChannel.pre))['tag_name'],
-        'v1.3.0-pre.2',
-      );
-    });
+        expect(
+          (await request.newestRelease(UpdateChannel.pre))['tag_name'],
+          'v1.3.0-pre.2',
+        );
+      },
+    );
 
     test('pre skips a release still uploading its files', () async {
       final request = requestAnswering({
@@ -441,151 +478,6 @@ void main() {
     ]);
   });
 
-  group('latestPlatformRelease and checkForUpdate', () {
-    const windowsSetup = (
-      os: ReleaseOs.windows,
-      arch: ReleaseArch.amd64,
-      form: ReleaseForm.setup,
-      extension: 'exe',
-    );
-    const androidArm64 = (
-      os: ReleaseOs.android,
-      arch: ReleaseArch.arm64,
-      form: null,
-      extension: 'apk',
-    );
-
-    final releasesPayload = json.encode([
-      {
-        'tag_name': 'v0.9.26',
-        'draft': false,
-        'prerelease': false,
-        'assets': [
-          {'name': 'FlClash-0.9.26-android-arm64.apk'},
-          {'name': 'FlClash-0.9.26-SHA256SUMS'},
-        ],
-      },
-      {
-        'tag_name': 'v0.9.10',
-        'draft': false,
-        'prerelease': false,
-        'assets': [
-          {'name': 'FlClash-0.9.10-android-arm64.apk'},
-          {'name': 'FlClash-0.9.10-windows-amd64-setup.exe'},
-          {'name': 'FlClash-0.9.10-windows-amd64-portable.zip'},
-          {'name': 'FlClash-0.9.10-SHA256SUMS'},
-        ],
-      },
-    ]);
-
-    test(
-      'selects the latest matching platform release and ignores APK-only builds on Windows',
-      () async {
-        final savedAsset = resolveSelfUpdateAsset;
-        final savedOs = resolveCurrentReleaseOs;
-        addTearDown(() {
-          resolveSelfUpdateAsset = savedAsset;
-          resolveCurrentReleaseOs = savedOs;
-        });
-
-        final req = Request()
-          ..dio.httpClientAdapter = _CaptureAdapter((options) {
-            if (options.uri.path == '/repos/$repository/releases') {
-              return ResponseBody.fromString(
-                releasesPayload,
-                200,
-                headers: {
-                  Headers.contentTypeHeader: [Headers.jsonContentType],
-                },
-              );
-            }
-            return ResponseBody.fromString('{}', 404);
-          });
-
-        resolveSelfUpdateAsset = () => windowsSetup;
-        resolveCurrentReleaseOs = () => ReleaseOs.windows;
-
-        globalState.packageInfo = PackageInfo(
-          appName: appName,
-          packageName: packageName,
-          version: '0.9.10',
-          buildNumber: '1',
-        );
-        expect(await req.checkForUpdate(), isNull);
-
-        globalState.packageInfo = PackageInfo(
-          appName: appName,
-          packageName: packageName,
-          version: '0.9.9',
-          buildNumber: '1',
-        );
-        final windowsUpdate = await req.checkForUpdate();
-        expect(windowsUpdate?['tag_name'], 'v0.9.10');
-
-        resolveSelfUpdateAsset = () => null;
-        final portableWindows = await req.latestPlatformRelease(
-          os: ReleaseOs.windows,
-        );
-        expect(portableWindows?['tag_name'], 'v0.9.10');
-
-        resolveSelfUpdateAsset = () => androidArm64;
-        resolveCurrentReleaseOs = () => ReleaseOs.android;
-        final androidUpdate = await req.checkForUpdate();
-        expect(androidUpdate?['tag_name'], 'v0.9.26');
-      },
-    );
-
-    test(
-      'verifies SHA256SUMS when API rate-limit triggers redirect fallback',
-      () async {
-        final savedAsset = resolveSelfUpdateAsset;
-        final savedOs = resolveCurrentReleaseOs;
-        addTearDown(() {
-          resolveSelfUpdateAsset = savedAsset;
-          resolveCurrentReleaseOs = savedOs;
-        });
-
-        const sumsBody =
-            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  FlClash-0.9.26-android-arm64.apk\n';
-
-        final req = Request()
-          ..dio.httpClientAdapter = _CaptureAdapter((options) {
-            if (options.uri.host == 'api.github.com') {
-              return ResponseBody.fromString('{}', 403);
-            }
-            return ResponseBody.fromString(
-              '',
-              302,
-              headers: {
-                HttpHeaders.locationHeader: [
-                  'https://github.com/$repository/releases/tag/v0.9.26',
-                ],
-              },
-            );
-          })
-          ..releaseDio.httpClientAdapter = _CaptureAdapter((options) {
-            if (options.uri.path ==
-                '/$repository/releases/download/v0.9.26/FlClash-0.9.26-SHA256SUMS') {
-              return ResponseBody.fromString(sumsBody, 200);
-            }
-            return ResponseBody.fromString('', 404);
-          });
-
-        resolveSelfUpdateAsset = () => windowsSetup;
-        resolveCurrentReleaseOs = () => ReleaseOs.windows;
-        expect(await req.latestPlatformRelease(), isNull);
-
-        resolveSelfUpdateAsset = () => null;
-        expect(await req.latestPlatformRelease(os: ReleaseOs.windows), isNull);
-
-        resolveSelfUpdateAsset = () => androidArm64;
-        resolveCurrentReleaseOs = () => ReleaseOs.android;
-        final androidFallback = await req.latestPlatformRelease();
-        expect(androidFallback?['tag_name'], 'v0.9.26');
-      },
-    );
-  });
-
   group('downloadVerifiedRelease', () {
     final name = releaseAssetName(
       version: '1.2.3',
@@ -685,23 +577,6 @@ void main() {
 
       await expectLater(download(request), throwsA(isA<DioException>()));
     });
-
-    test('reuses verified installer already on disk', () async {
-      await File('${directory.path}/$name').writeAsBytes(package);
-      var downloaded = false;
-      final request = requestAt({
-        sumsPath: () => ResponseBody.fromString('$digest  $name\n', 200),
-        '$release/$name': () {
-          downloaded = true;
-          return ResponseBody.fromBytes(package, 200);
-        },
-      });
-
-      final path = await download(request);
-
-      expect(downloaded, isFalse);
-      expect(await File(path).readAsBytes(), package);
-    });
   });
 
   group('downloadTarget', () {
@@ -723,6 +598,17 @@ void main() {
         expect(
           target.headers[HttpHeaders.authorizationHeader],
           'Basic ${base64.encode(utf8.encode('me@mail.com:p:w'))}',
+        );
+      }
+    });
+
+    test('keeps credentials whose escapes do not decode as they are', () {
+      for (final userInfo in ['me:p%', 'me:p%FF']) {
+        final target = downloadTarget('https://$userInfo@dav.example.com/a');
+
+        expect(
+          target.headers[HttpHeaders.authorizationHeader],
+          'Basic ${base64.encode(utf8.encode(userInfo))}',
         );
       }
     });
@@ -749,6 +635,24 @@ void main() {
       final body = Uint8List.fromList([0x1f, 0x8b, 1, 2, 3]);
 
       expect(decompressUnlabeled(body), same(body));
+    });
+
+    Uint8List compressedZeros(int length) =>
+        Uint8List.fromList(gzip.encode(Uint8List(length)));
+
+    test('inflates a payload as large as a download may be', () {
+      final body = compressedZeros(maxSubscriptionDownloadBytes);
+
+      expect(
+        decompressUnlabeled(body),
+        hasLength(maxSubscriptionDownloadBytes),
+      );
+    });
+
+    test('rejects a payload that inflates past the limit', () {
+      final body = compressedZeros(maxSubscriptionDownloadBytes + 1);
+
+      expect(() => decompressUnlabeled(body), throwsFormatException);
     });
   });
 
@@ -777,141 +681,270 @@ void main() {
     await outcome;
   });
 
-  group('subscription device identity and routing', () {
-    test(
-      'getOrCreateDeviceHwid returns stable 32-hex ID across reloads',
-      () async {
-        await mockPreferences();
-        final first = await preferences.getOrCreateDeviceHwid();
-        expect(first, matches(RegExp(r'^[0-9a-f]{32}$')));
+  test('recreates the cached HTTP client when HttpOverrides changes', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    PackageInfo? savedInfo;
+    try {
+      savedInfo = globalState.packageInfo;
+    } catch (_) {}
+    addTearDown(() {
+      if (savedInfo != null) {
+        globalState.packageInfo = savedInfo;
+      }
+    });
+    globalState.container = container;
+    globalState.packageInfo = PackageInfo(
+      appName: 'FlClash',
+      packageName: 'com.follow.clash',
+      version: '1.0.0',
+      buildNumber: '1',
+    );
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      req.response.write('ok');
+      await req.response.close();
+    });
+    final url = 'http://127.0.0.1:${server.port}/ping';
+    final client = Request();
 
-        await preferences.rebind();
-        final second = await preferences.getOrCreateDeviceHwid();
-        expect(second, first);
-      },
+    await expectLater(
+      client.getTextResponseForUrl(url),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'statusCode',
+          HttpStatus.badRequest,
+        ),
+      ),
     );
 
-    test('PackageInfoExtension.ua stays stable across patch releases', () {
-      PackageInfo buildInfo(String ver) => PackageInfo(
+    final bindingOverrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = bindingOverrides);
+    expect((await client.getTextResponseForUrl(url)).data, 'ok');
+
+    HttpOverrides.global = bindingOverrides;
+    await expectLater(
+      client.getTextResponseForUrl(url),
+      throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'statusCode',
+          HttpStatus.badRequest,
+        ),
+      ),
+    );
+  });
+
+  group('latestPlatformRelease and checkForUpdate', () {
+    const windowsSetup = (
+      os: ReleaseOs.windows,
+      arch: ReleaseArch.amd64,
+      form: ReleaseForm.setup,
+      extension: 'exe',
+    );
+    const androidArm64 = (
+      os: ReleaseOs.android,
+      arch: ReleaseArch.arm64,
+      form: null,
+      extension: 'apk',
+    );
+
+    final releasesPayload = json.encode([
+      {
+        'tag_name': 'v0.9.68-pre.1',
+        'draft': false,
+        'prerelease': true,
+        'assets': [
+          {'name': 'FlClash-0.9.68-pre.1-windows-amd64-setup.exe'},
+          {'name': 'FlClash-0.9.68-pre.1-android-arm64.apk'},
+          {'name': 'FlClash-0.9.68-pre.1-SHA256SUMS'},
+        ],
+      },
+      {
+        'tag_name': 'v0.9.26',
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          {'name': 'FlClash-0.9.26-android-arm64.apk'},
+          {'name': 'FlClash-0.9.26-SHA256SUMS'},
+        ],
+      },
+      {
+        'tag_name': 'v0.9.10',
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          {'name': 'FlClash-0.9.10-android-arm64.apk'},
+          {'name': 'FlClash-0.9.10-windows-amd64-setup.exe'},
+          {'name': 'FlClash-0.9.10-windows-amd64-portable.zip'},
+          {'name': 'FlClash-0.9.10-SHA256SUMS'},
+        ],
+      },
+    ]);
+
+    test('selects the latest matching platform release and skips APK-only and '
+        'prerelease tags', () async {
+      final savedAsset = resolveSelfUpdateAsset;
+      final savedOs = resolveCurrentReleaseOs;
+      PackageInfo? savedInfo;
+      try {
+        savedInfo = globalState.packageInfo;
+      } catch (_) {}
+      addTearDown(() {
+        resolveSelfUpdateAsset = savedAsset;
+        resolveCurrentReleaseOs = savedOs;
+        if (savedInfo != null) {
+          globalState.packageInfo = savedInfo;
+        }
+      });
+
+      final req = Request()
+        ..dio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.path == '/repos/$repository/releases') {
+            return ResponseBody.fromString(
+              releasesPayload,
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString('{}', 404);
+        });
+
+      resolveSelfUpdateAsset = () => windowsSetup;
+      resolveCurrentReleaseOs = () => ReleaseOs.windows;
+
+      globalState.packageInfo = PackageInfo(
         appName: appName,
         packageName: packageName,
-        version: ver,
+        version: '0.9.10',
         buildNumber: '1',
       );
-      final ua17 = buildInfo('0.9.17').ua;
-      final ua18 = buildInfo('0.9.18').ua;
-      final ua19 = buildInfo('0.9.19').ua;
-      expect(
-        ua17,
-        '$appName/v0.9 clash-verge Platform/${Platform.operatingSystem}',
+      expect(await req.checkForUpdate(), isNull);
+
+      globalState.packageInfo = PackageInfo(
+        appName: appName,
+        packageName: packageName,
+        version: '0.9.9',
+        buildNumber: '1',
       );
-      expect(ua18, ua17);
-      expect(ua19, ua17);
+      final windowsUpdate = await req.checkForUpdate();
+      expect(windowsUpdate?['tag_name'], 'v0.9.10');
+
+      resolveSelfUpdateAsset = () => null;
+      final portableWindows = await req.latestPlatformRelease(
+        os: ReleaseOs.windows,
+      );
+      expect(portableWindows?['tag_name'], 'v0.9.10');
+
+      resolveSelfUpdateAsset = () => androidArm64;
+      resolveCurrentReleaseOs = () => ReleaseOs.android;
+      final androidUpdate = await req.checkForUpdate();
+      expect(androidUpdate?['tag_name'], 'v0.9.26');
+    });
+
+    test('verifies SHA256SUMS on redirect fallback and falls back to Atom when '
+        'latest lacks checksums', () async {
+      final savedAsset = resolveSelfUpdateAsset;
+      final savedOs = resolveCurrentReleaseOs;
+      PackageInfo? savedInfo;
+      try {
+        savedInfo = globalState.packageInfo;
+      } catch (_) {}
+      addTearDown(() {
+        resolveSelfUpdateAsset = savedAsset;
+        resolveCurrentReleaseOs = savedOs;
+        if (savedInfo != null) {
+          globalState.packageInfo = savedInfo;
+        }
+      });
+
+      const sumsAndroid =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  '
+          'FlClash-0.9.26-android-arm64.apk\n';
+      const sumsWindows =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  '
+          'FlClash-0.9.10-windows-amd64-setup.exe\n';
+      const atomFeed =
+          '<feed xmlns="http://www.w3.org/2005/Atom">'
+          '<entry><link rel="alternate" type="text/html" '
+          'href="https://github.com/$repository/releases/tag/v0.9.26"/></entry>'
+          '<entry><link rel="alternate" type="text/html" '
+          'href="https://github.com/$repository/releases/tag/v0.9.10"/></entry>'
+          '</feed>';
+
+      final req = Request()
+        ..dio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.host == 'api.github.com') {
+            return ResponseBody.fromString('{}', 403);
+          }
+          if (options.uri.path.endsWith('/releases.atom')) {
+            return ResponseBody.fromString(atomFeed, 200);
+          }
+          return ResponseBody.fromString(
+            '',
+            302,
+            headers: {
+              HttpHeaders.locationHeader: [
+                'https://github.com/$repository/releases/tag/v0.9.26',
+              ],
+            },
+          );
+        })
+        ..releaseDio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.path ==
+              '/$repository/releases/download/v0.9.10/'
+                  'FlClash-0.9.10-SHA256SUMS') {
+            return ResponseBody.fromString(sumsWindows, 200);
+          }
+          return ResponseBody.fromString('', 404);
+        });
+
+      resolveSelfUpdateAsset = () => windowsSetup;
+      resolveCurrentReleaseOs = () => ReleaseOs.windows;
+      final atomFallback = await req.latestPlatformRelease();
+      expect(atomFallback?['tag_name'], 'v0.9.10');
+
+      final redirectReq = Request()
+        ..dio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.host == 'api.github.com') {
+            return ResponseBody.fromString('{}', 403);
+          }
+          if (options.uri.path.endsWith('/releases.atom')) {
+            return ResponseBody.fromString('', 404);
+          }
+          return ResponseBody.fromString(
+            '',
+            302,
+            headers: {
+              HttpHeaders.locationHeader: [
+                'https://github.com/$repository/releases/tag/v0.9.26',
+              ],
+            },
+          );
+        })
+        ..releaseDio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.path ==
+              '/$repository/releases/download/v0.9.26/'
+                  'FlClash-0.9.26-SHA256SUMS') {
+            return ResponseBody.fromString(sumsAndroid, 200);
+          }
+          return ResponseBody.fromString('', 404);
+        });
+
+      expect(await redirectReq.latestPlatformRelease(), isNull);
+      resolveSelfUpdateAsset = () => androidArm64;
+      resolveCurrentReleaseOs = () => ReleaseOs.android;
+      final androidFallback = await redirectReq.latestPlatformRelease();
+      expect(androidFallback?['tag_name'], 'v0.9.26');
     });
 
     test(
-      'getSubscriptionResponseForUrl uses directDio first and falls back to clashDio on network failure',
-      () async {
-        await mockPreferences();
-        final req = Request();
-        final capturedDirect = <Map<String, dynamic>>[];
-        final capturedClash = <Map<String, dynamic>>[];
-
-        req.directDio.httpClientAdapter = _CaptureAdapter((options) {
-          capturedDirect.add(Map<String, dynamic>.from(options.headers));
-          return ResponseBody.fromString('proxies: []', 200);
-        });
-        req.clashDio.httpClientAdapter = _CaptureAdapter((options) {
-          capturedClash.add(Map<String, dynamic>.from(options.headers));
-          return ResponseBody.fromString('proxies: []', 200);
-        });
-
-        final directRes = await req.getSubscriptionResponseForUrl(
-          'https://sub.example.com/profile',
-          hwid: '0123456789abcdef0123456789abcdef',
-        );
-        expect(utf8.decode(directRes.data!), 'proxies: []');
-        expect(capturedDirect, hasLength(1));
-        expect(capturedClash, isEmpty);
-        expect(
-          capturedDirect.single['x-hwid'],
-          '0123456789abcdef0123456789abcdef',
-        );
-        expect(capturedDirect.single['x-device-os'], Platform.operatingSystem);
-
-        req.allowProxyFallbackForTesting = true;
-        req.directDio.httpClientAdapter = _FailingAdapter(
-          DioExceptionType.connectionTimeout,
-        );
-        final fallbackRes = await req.getSubscriptionResponseForUrl(
-          'https://sub.example.com/profile',
-          hwid: '0123456789abcdef0123456789abcdef',
-        );
-        expect(utf8.decode(fallbackRes.data!), 'proxies: []');
-        expect(capturedClash, hasLength(1));
-        expect(
-          capturedClash.single['x-hwid'],
-          '0123456789abcdef0123456789abcdef',
-        );
-        expect(capturedClash.single['x-device-os'], Platform.operatingSystem);
-
-        final releaseHeaders = <Map<String, dynamic>>[];
-        req.dio.httpClientAdapter = _CaptureAdapter((options) {
-          releaseHeaders.add(Map<String, dynamic>.from(options.headers));
-          return ResponseBody.fromString(
-            '{"tag_name":"v1.0.0"}',
-            200,
-            headers: {
-              Headers.contentTypeHeader: [Headers.jsonContentType],
-            },
-          );
-        });
-        await req.latestRelease();
-        expect(releaseHeaders.single.containsKey('x-hwid'), isFalse);
-        expect(releaseHeaders.single.containsKey('x-device-os'), isFalse);
-      },
-    );
-
-    test(
-      'getSubscriptionResponseForUrl falls back to clashDio on captive portal HTML or badResponse',
-      () async {
-        await mockPreferences();
-        final req = Request();
-        req.allowProxyFallbackForTesting = true;
-        var clashCalls = 0;
-
-        req.directDio.httpClientAdapter = _CaptureAdapter(
-          (_) => ResponseBody.fromString(
-            '<html><body>Nap tien 4G</body></html>',
-            200,
-          ),
-        );
-        req.clashDio.httpClientAdapter = _CaptureAdapter((_) {
-          clashCalls++;
-          return ResponseBody.fromString('proxies: []', 200);
-        });
-
-        final htmlFallback = await req.getSubscriptionResponseForUrl(
-          'https://sub.example.com/profile',
-          hwid: '0123456789abcdef0123456789abcdef',
-        );
-        expect(utf8.decode(htmlFallback.data!), 'proxies: []');
-        expect(clashCalls, 1);
-
-        req.directDio.httpClientAdapter = _FailingAdapter(
-          DioExceptionType.badResponse,
-        );
-        final badRespFallback = await req.getSubscriptionResponseForUrl(
-          'https://sub.example.com/profile',
-          hwid: '0123456789abcdef0123456789abcdef',
-        );
-        expect(utf8.decode(badRespFallback.data!), 'proxies: []');
-        expect(clashCalls, 2);
-      },
-    );
-
-    test(
-      'latestPlatformRelease paginates past Android-only releases to find Windows updates',
+      'paginates past Android-only releases and skips v0.9.68-pre.1',
       () async {
         final req = Request();
         final requestedPages = <int>[];
@@ -929,6 +962,7 @@ void main() {
                   'prerelease': false,
                   'assets': [
                     {'name': 'FlClash-0.9.${160 - i}-android-arm64.apk'},
+                    {'name': updateChecksumsName('v0.9.${160 - i}')},
                   ],
                 },
             ]),
@@ -942,12 +976,12 @@ void main() {
                 ],
               },
               {
-                'tag_name': 'v0.9.40-pre.1',
+                'tag_name': 'v0.9.68-pre.1',
                 'draft': false,
                 'prerelease': true,
                 'assets': [
-                  {'name': updateChecksumsName('v0.9.40-pre.1')},
-                  {'name': 'FlClash-0.9.40-pre.1-windows-amd64-setup.exe'},
+                  {'name': updateChecksumsName('v0.9.68-pre.1')},
+                  {'name': 'FlClash-0.9.68-pre.1-windows-amd64-setup.exe'},
                 ],
               },
               {
@@ -978,7 +1012,7 @@ void main() {
     );
 
     test(
-      'newestOfAllReleases skips prereleases that lack assets for target OS',
+      'newestOfAllReleases skips prereleases missing assets for target OS',
       () async {
         final req = Request();
         req.dio.httpClientAdapter = _CaptureAdapter((options) {
@@ -1015,6 +1049,140 @@ void main() {
         expect(release['tag_name'], 'v1.3.0-pre.2');
       },
     );
+
+    test('throws DioException when every GitHub endpoint fails', () async {
+      final savedAsset = resolveSelfUpdateAsset;
+      final savedOs = resolveCurrentReleaseOs;
+      addTearDown(() {
+        resolveSelfUpdateAsset = savedAsset;
+        resolveCurrentReleaseOs = savedOs;
+      });
+      resolveSelfUpdateAsset = () => windowsSetup;
+      resolveCurrentReleaseOs = () => ReleaseOs.windows;
+
+      final req = Request()
+        ..dio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.host == 'api.github.com') {
+            return ResponseBody.fromString('{}', 403);
+          }
+          return ResponseBody.fromString('', 503);
+        });
+
+      await expectLater(
+        req.latestPlatformRelease(),
+        throwsA(isA<DioException>()),
+      );
+      await expectLater(req.checkForUpdate(), throwsA(isA<DioException>()));
+    });
+  });
+
+  group('subscription device identity and routing', () {
+    test(
+      'getOrCreateDeviceHwid returns stable 32-hex ID across reloads',
+      () async {
+        await mockPreferences();
+        final first = await preferences.getOrCreateDeviceHwid();
+        expect(first, matches(RegExp(r'^[0-9a-f]{32}$')));
+
+        await preferences.rebind();
+        final second = await preferences.getOrCreateDeviceHwid();
+        expect(second, first);
+      },
+    );
+
+    test('getSubscriptionResponseForUrl uses directDio first and falls back to '
+        'clashDio on network failure', () async {
+      await mockPreferences();
+      final req = Request();
+      final capturedDirect = <Map<String, dynamic>>[];
+      final capturedClash = <Map<String, dynamic>>[];
+
+      req.directDio.httpClientAdapter = _CaptureAdapter((options) {
+        capturedDirect.add(Map<String, dynamic>.from(options.headers));
+        return ResponseBody.fromString('proxies: []', 200);
+      });
+      req.clashDio.httpClientAdapter = _CaptureAdapter((options) {
+        capturedClash.add(Map<String, dynamic>.from(options.headers));
+        return ResponseBody.fromString('proxies: []', 200);
+      });
+
+      final directRes = await req.getSubscriptionResponseForUrl(
+        'https://sub.example.com/profile',
+        hwid: '0123456789abcdef0123456789abcdef',
+      );
+      expect(utf8.decode(directRes.data!), 'proxies: []');
+      expect(capturedDirect, hasLength(1));
+      expect(capturedClash, isEmpty);
+      expect(
+        capturedDirect.single['x-hwid'],
+        '0123456789abcdef0123456789abcdef',
+      );
+      expect(capturedDirect.single['x-device-os'], Platform.operatingSystem);
+
+      req.allowProxyFallbackForTesting = true;
+      req.directDio.httpClientAdapter = _FailingAdapter(
+        DioExceptionType.connectionTimeout,
+      );
+      final fallbackRes = await req.getSubscriptionResponseForUrl(
+        'https://sub.example.com/profile',
+        hwid: '0123456789abcdef0123456789abcdef',
+      );
+      expect(utf8.decode(fallbackRes.data!), 'proxies: []');
+      expect(capturedClash, hasLength(1));
+      expect(
+        capturedClash.single['x-hwid'],
+        '0123456789abcdef0123456789abcdef',
+      );
+      expect(capturedClash.single['x-device-os'], Platform.operatingSystem);
+
+      final releaseHeaders = <Map<String, dynamic>>[];
+      req.dio.httpClientAdapter = _CaptureAdapter((options) {
+        releaseHeaders.add(Map<String, dynamic>.from(options.headers));
+        return ResponseBody.fromString(
+          '{"tag_name":"v1.0.0"}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+      await req.latestRelease();
+      expect(releaseHeaders.single.containsKey('x-hwid'), isFalse);
+      expect(releaseHeaders.single.containsKey('x-device-os'), isFalse);
+    });
+
+    test('getSubscriptionResponseForUrl falls back to clashDio on HTML or '
+        'badResponse', () async {
+      await mockPreferences();
+      final req = Request()..allowProxyFallbackForTesting = true;
+      var clashCalls = 0;
+
+      const portalHtml = '<html><body>Portal</body></html>';
+      req.directDio.httpClientAdapter = _CaptureAdapter(
+        (_) => ResponseBody.fromString(portalHtml, 200),
+      );
+      req.clashDio.httpClientAdapter = _CaptureAdapter((_) {
+        clashCalls++;
+        return ResponseBody.fromString('proxies: []', 200);
+      });
+
+      final htmlFallback = await req.getSubscriptionResponseForUrl(
+        'https://sub.example.com/profile',
+        hwid: '0123456789abcdef0123456789abcdef',
+      );
+      expect(utf8.decode(htmlFallback.data!), 'proxies: []');
+      expect(clashCalls, 1);
+
+      req.directDio.httpClientAdapter = _FailingAdapter(
+        DioExceptionType.badResponse,
+      );
+      final badRespFallback = await req.getSubscriptionResponseForUrl(
+        'https://sub.example.com/profile',
+        hwid: '0123456789abcdef0123456789abcdef',
+      );
+      expect(utf8.decode(badRespFallback.data!), 'proxies: []');
+      expect(clashCalls, 2);
+    });
   });
 }
 

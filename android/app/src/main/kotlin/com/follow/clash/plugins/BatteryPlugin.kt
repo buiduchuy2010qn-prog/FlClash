@@ -9,12 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
-import com.follow.clash.OemCompatHelper
 import com.follow.clash.common.Components
 import com.follow.clash.common.PendingCallback
 import com.follow.clash.common.registerReceiverCompat
@@ -96,15 +96,11 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
             allowlistReceiver,
             IntentFilter(ACTION_POWER_SAVE_WHITELIST_CHANGED),
         )
-        if (isXiaomi) {
-            runCatching {
-                context.contentResolver.registerContentObserver(
-                    Settings.System.getUriFor(MILLET_NO_RESTRICT_APP),
-                    false,
-                    saverObserver,
-                )
-            }
-        }
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(MILLET_NO_RESTRICT_APP),
+            false,
+            saverObserver,
+        )
         events = sink
         lastPublished = ignoring
     }
@@ -112,10 +108,8 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     override fun onCancel(arguments: Any?) {
         events ?: return
         events = null
-        runCatching { context.unregisterReceiver(allowlistReceiver) }
-        if (isXiaomi) {
-            runCatching { context.contentResolver.unregisterContentObserver(saverObserver) }
-        }
+        context.unregisterReceiver(allowlistReceiver)
+        context.contentResolver.unregisterContentObserver(saverObserver)
     }
 
     private fun publish() {
@@ -183,7 +177,16 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
         false
     }
 
-    private fun isIgnoringOptimizations(): Boolean = OemCompatHelper.isBatteryUnrestricted(context)
+    // On Xiaomi the battery saver is what counts: "No restrictions" also allowlists the
+    // app, the allowlist alone does not stop PowerKeeper freezing it, and PowerKeeper
+    // drops a running VPN from the allowlist while the list follows the user's policy.
+    private fun isIgnoringOptimizations(): Boolean {
+        if (isXiaomi) {
+            return context.packageName in noRestrictionApps()
+        }
+        return context.getSystemService(PowerManager::class.java)
+            ?.isIgnoringBatteryOptimizations(context.packageName) ?: false
+    }
 
     // PowerKeeper's comma-separated "No restrictions" packages, kept for user 0 only.
     private fun noRestrictionApps(): List<String> {
@@ -219,11 +222,10 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     }
 
     private companion object {
-        val isXiaomi: Boolean
-            get() = OemCompatHelper.detectOem() == "xiaomi"
+        val isXiaomi = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true)
 
-        // Distinct from AppPlugin request codes (1001-1099).
-        const val REQUEST_CODE = 2005
+        // Every plugin on the activity sees every result; AppPlugin holds 1001-1004.
+        const val REQUEST_CODE = 1005
 
         // PowerManager keeps this action @hide, yet the system broadcasts it to
         // registered receivers of the system user whenever the allowlist changes.

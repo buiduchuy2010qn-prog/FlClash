@@ -20,10 +20,10 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.gson.JsonParser
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import org.json.JSONObject
 import java.util.Locale
 import kotlin.reflect.KClass
 
@@ -50,10 +50,26 @@ val QuickAction.quickIntent: Intent
 val BroadcastAction.action: String
     get() = "${GlobalState.application.packageName}.intent.action.${this.name}"
 
-fun BroadcastAction.sendBroadcast() {
+private const val EXTRA_RUN_GENERATION = "run_generation"
+private const val EXTRA_RUN_SERIAL = "run_serial"
+
+fun RunId.extras(): Map<String, Long> =
+    mapOf(EXTRA_RUN_GENERATION to generation, EXTRA_RUN_SERIAL to serial)
+
+fun runIdOf(extra: (String) -> Long?): RunId? =
+    RunId(extra(EXTRA_RUN_GENERATION) ?: return null, extra(EXTRA_RUN_SERIAL) ?: return null)
+
+fun Intent.putRunId(run: RunId): Intent = apply {
+    run.extras().forEach { (key, value) -> putExtra(key, value) }
+}
+
+fun Intent.longExtra(key: String): Long? = if (hasExtra(key)) getLongExtra(key, 0L) else null
+
+fun BroadcastAction.sendBroadcast(extras: Intent.() -> Unit = {}) {
     val broadcastAction = action
     val intent = Intent(broadcastAction).apply {
         component = Components.serviceBroadcastReceiver
+        extras()
     }
     GlobalState.application.sendBroadcast(
         intent,
@@ -108,24 +124,6 @@ fun Context.postAlertNotification(
     id: Int,
     title: String,
     body: String,
-): Boolean = postAlertNotificationInternal(id, title, body, null, null)
-
-@SuppressLint("MissingPermission")
-fun Context.postActionAlertNotification(
-    id: Int,
-    title: String,
-    body: String,
-    actionLabel: String,
-    actionIntent: PendingIntent,
-): Boolean = postAlertNotificationInternal(id, title, body, actionLabel, actionIntent)
-
-@SuppressLint("MissingPermission")
-private fun Context.postAlertNotificationInternal(
-    id: Int,
-    title: String,
-    body: String,
-    actionLabel: String?,
-    actionIntent: PendingIntent?,
 ): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val granted = ContextCompat.checkSelfPermission(
@@ -157,9 +155,6 @@ private fun Context.postAlertNotificationInternal(
         setCategory(NotificationCompat.CATEGORY_STATUS)
         setAutoCancel(true)
         setContentIntent(contentIntent)
-        if (!actionLabel.isNullOrBlank() && actionIntent != null) {
-            addAction(0, actionLabel, actionIntent)
-        }
     }.build()
     manager.notify(id, notification)
     return true
@@ -188,8 +183,15 @@ fun Context.registerReceiverCompat(
         filter,
         if (exported) RECEIVER_EXPORTED else RECEIVER_NOT_EXPORTED,
     )
-} else {
+} else if (exported) {
     registerReceiver(receiver, filter)
+} else {
+    registerReceiver(
+        receiver,
+        filter,
+        GlobalState.receiveBroadcastPermission,
+        null,
+    )
 }
 
 fun Context.receiveBroadcastFlow(
@@ -237,10 +239,18 @@ fun Context.localizedContext(): Context {
         savedTag
     } else {
         runCatching {
-            val raw = applicationContext.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val raw = applicationContext
+                .getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                 .getString("flutter.config", null)
                 .orEmpty()
-            if (raw.isEmpty()) "" else JSONObject(raw).optJSONObject("appSetting")?.optString("locale").orEmpty()
+            if (raw.isEmpty()) {
+                ""
+            } else {
+                val root = JsonParser.parseString(raw).asJsonObject
+                val props = root.getAsJsonObject("appSettingProps")
+                    ?: root.getAsJsonObject("appSetting")
+                props?.get("locale")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
+            }
         }.getOrDefault("")
     }
     val resolvedTag = configTag.replace('_', '-').trim()
@@ -259,6 +269,10 @@ fun Context.localizedString(resId: Int, fallback: String, vararg args: Any): Str
         val ctx = localizedContext()
         if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
     }.getOrElse {
-        if (args.isEmpty()) fallback else runCatching { String.format(Locale.US, fallback, *args) }.getOrDefault(fallback)
+        if (args.isEmpty()) {
+            fallback
+        } else {
+            runCatching { String.format(Locale.US, fallback, *args) }.getOrDefault(fallback)
+        }
     }
 }

@@ -1,13 +1,6 @@
-const FONT_FALLBACK_XML: &str = "/system/etc/font_fallback.xml";
 const FONTS_XML: &str = "/system/etc/fonts.xml";
 
 pub fn families() -> Result<Vec<String>, String> {
-    if let Ok(xml) = std::fs::read_to_string(FONT_FALLBACK_XML) {
-        let names = named_families(&xml);
-        if !names.is_empty() {
-            return Ok(names);
-        }
-    }
     let xml =
         std::fs::read_to_string(FONTS_XML).map_err(|error| format!("{FONTS_XML}: {error}"))?;
     Ok(named_families(&xml))

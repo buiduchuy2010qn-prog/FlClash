@@ -7,43 +7,35 @@ import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
-import androidx.core.content.ContextCompat
+import android.os.ParcelFileDescriptor
 import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.RunId
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.core.Core
+import com.follow.clash.core.TunOptions
 import com.follow.clash.service.models.CIDR
 import com.follow.clash.service.models.VpnOptions
 import com.follow.clash.service.models.getIpv4RouteAddress
 import com.follow.clash.service.models.getIpv6RouteAddress
 import com.follow.clash.service.models.toCIDR
 import com.follow.clash.service.models.tunMtu
-import com.follow.clash.service.models.tunOptions
 import com.follow.clash.service.modules.ServiceModules
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
 
-class VpnService : SystemVpnService(), ManagedService {
+class VpnService : SystemVpnService(), ManagedService, RunResources {
     private val modules = ServiceModules(this)
+    private val runs = ManagedRuns(this)
     private val binder = LocalBinder()
-    private val tunLock = Any()
-    private var tunRunning = false
-
-    override fun onCreate() {
-        super.onCreate()
-        currentInstance = this
-    }
 
     override fun onDestroy() {
         try {
-            cleanup()
+            runs.end()
         } finally {
-            if (currentInstance === this) {
-                currentInstance = null
-            }
             if (activeInstance === this) {
                 activeInstance = null
             }
@@ -79,25 +71,19 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private val VpnOptions.tunAddress
-        get(): String = buildString {
-            append(IPV4_ADDRESS)
-            if (ipv6) {
-                append(",")
-                append(IPV6_ADDRESS)
-            }
+        get(): List<String> = buildList {
+            add(IPV4_ADDRESS)
+            if (ipv6) add(IPV6_ADDRESS)
         }
 
     private val VpnOptions.tunDns
-        get(): String {
-            if (dnsHijacking || !ipv6 || NetworkObserver.isActiveNetworkUnvalidatedCellular()) {
-                return if (ipv6) "$NET_ANY,$NET_ANY6" else NET_ANY
+        get(): List<String> {
+            if (dnsHijacking) {
+                return listOf(NET_ANY)
             }
-            return buildString {
-                append(DNS)
-                if (ipv6) {
-                    append(",")
-                    append(DNS6)
-                }
+            return buildList {
+                add(DNS)
+                if (ipv6) add(DNS6)
             }
         }
 
@@ -124,34 +110,22 @@ class VpnService : SystemVpnService(), ManagedService {
         }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val isActive = modules.isStarted || synchronized(tunLock) { tunRunning }
-        val plan = resolveVpnStartCommand(
-            hasIntent = intent != null,
-            action = intent?.action,
-            isActive = isActive,
-        )
-        if (plan.promotePlaceholder) {
-            ensureForegroundPlaceholder()
-        }
-        if (plan.notifyStartRequested) {
-            notifyVpnStartRequested()
-        }
-        if (plan.stopSelf) {
-            stopSelf(startId)
-        }
-        return plan.startMode
+        // Android starts always-on VPN through this callback instead of FlClash's bound-service
+        // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
+        notifyVpnStartRequested()
+        return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onRevoke() {
-        stop()
-        notifyVpnRevoked()
+        val revoked = try {
+            runs.end()
+        } finally {
+            stopSelf()
+        }
+        revoked?.let(::notifyVpnRevoked)
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        super.onTaskRemoved(rootIntent)
-    }
-
-    private fun handleStart(options: VpnOptions) {
+    override fun openTunnel(options: VpnOptions): Tunnel {
         val fd = with(Builder()) {
             addAddressAndRoutes(options)
             addDnsServers(options)
@@ -159,7 +133,10 @@ class VpnService : SystemVpnService(), ManagedService {
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
             setBlocking(false)
-            if (options.allowBypass && options.ipv6 && !NetworkObserver.isActiveNetworkUnvalidatedCellular()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setMetered(false)
+            }
+            if (options.allowBypass) {
                 allowBypass()
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
@@ -174,36 +151,41 @@ class VpnService : SystemVpnService(), ManagedService {
             }
             activeInstance = this@VpnService
             establish()?.detachFd()
-                ?: error("VPN establishment was rejected by the system")
+                ?: run {
+                    if (activeInstance === this@VpnService) {
+                        activeInstance = null
+                    }
+                    error("VPN establishment was rejected by the system")
+                }
         }
-        synchronized(tunLock) {
-            tunRunning = true
-            try {
-                // A Core that fails to take the descriptor leaves the system
-                // routes pointing at an interface nothing reads, and it no
-                // longer keeps its own sockets out of them: every connection
-                // then hangs until it times out. Tear the VPN down instead of
-                // reporting a start that only looks successful.
-                check(
-                    Core.startTun(
-                        fd = fd,
-                        protect = this::protect,
-                        resolveUid = this::resolveUid,
-                        resolvePackage = this::resolvePackage,
-                        stack = options.stack,
+        return object : Tunnel {
+            override fun attach() {
+                Core.startTun(
+                    fd = fd,
+                    protect = this@VpnService::protect,
+                    resolveUid = this@VpnService::resolveUid,
+                    resolvePackage = this@VpnService::resolvePackage,
+                    options = TunOptions(
+                        mtu = options.tunMtu,
                         address = options.tunAddress,
                         dns = options.tunDns,
-                        options = options.tunOptions,
+                        congestionController = options.congestionController,
                     ),
-                ) { "Core rejected the tun file descriptor" }
-                NetworkObserver.setUnderlyingNetworkListener { network ->
-                    runCatching {
-                        setUnderlyingNetworks(network?.let { arrayOf(it) })
-                    }
+                )
+            }
+
+            override fun discard() {
+                if (activeInstance === this@VpnService) {
+                    activeInstance = null
                 }
-            } catch (error: Exception) {
-                stopTunLocked()
-                throw error
+                ParcelFileDescriptor.adoptFd(fd).close()
+            }
+
+            override fun detach() {
+                if (activeInstance === this@VpnService) {
+                    activeInstance = null
+                }
+                Core.stopTun()
             }
         }
     }
@@ -287,72 +269,32 @@ class VpnService : SystemVpnService(), ManagedService {
         }
     }
 
-    override fun start() {
-        try {
-            modules.start()
-            handleStart(requireNotNull(ServiceConfig.vpnOptions) { "VPN options are missing" })
-        } catch (error: Exception) {
-            stop()
-            throw error
-        }
-    }
+    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
+        runs.start(run, options, admitted)
+
+    override fun holds(run: RunId): Boolean = runs.holds(run)
 
     override fun stop() {
         try {
-            cleanup()
+            runs.end()
         } finally {
             stopSelf()
         }
     }
 
-    private fun cleanup() {
-        try {
-            stopTun()
-        } finally {
-            try {
-                modules.stop()
-            } finally {
-                clearForegroundPlaceholder()
-            }
-        }
-    }
+    override fun startModules() = modules.start()
 
-    private fun stopTun() = synchronized(tunLock) {
-        stopTunLocked()
-    }
-
-    private fun stopTunLocked() {
-        if (activeInstance === this) {
-            activeInstance = null
-        }
-        NetworkObserver.setUnderlyingNetworkListener(null)
-        runCatching { setUnderlyingNetworks(null) }
-        if (tunRunning) {
-            Core.stopTun()
-            tunRunning = false
-        }
-    }
+    override fun stopModules() = modules.stop()
 
     companion object {
         @Volatile
-        private var currentInstance: VpnService? = null
-
-        @Volatile
         private var activeInstance: VpnService? = null
-
-        fun stopActive() {
-            val current = currentInstance
-            val active = activeInstance
-            current?.stop()
-            if (active != null && active !== current) {
-                active.stop()
-            }
-        }
 
         fun protectSocket(socket: Socket): Boolean {
             val svc = activeInstance ?: return false
             return runCatching { svc.protect(socket) }.getOrDefault(false)
         }
+
         // mihomo's own TUN default: 198.18.0.0/15 is benchmarking space no LAN
         // uses, and its fake-ip pool starts at .4, past this /30.
         private const val IPV4_ADDRESS = "198.18.0.1/30"

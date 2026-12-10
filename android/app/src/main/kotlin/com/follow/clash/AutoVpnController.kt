@@ -13,19 +13,22 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.core.content.ContextCompat
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.follow.clash.common.GlobalState
+import com.google.gson.JsonArray
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import java.util.Locale
 
 internal enum class AutoVpnAction {
     NONE,
     START,
     STOP,
 }
+
+private const val UNKNOWN_SSID_SENTINEL = "<unknown ssid>"
 
 internal fun isUsableValidatedWifi(
     validated: Boolean,
@@ -35,7 +38,7 @@ internal fun isUsableValidatedWifi(
 
 internal fun normalizeSsidName(raw: String?): String? {
     val clean = raw?.trim()?.removeSurrounding("\"")?.trim().orEmpty()
-    if (clean.isEmpty() || clean == WifiManager.UNKNOWN_SSID || clean == "0x") {
+    if (clean.isEmpty() || clean == UNKNOWN_SSID_SENTINEL || clean == "0x") {
         return null
     }
     return clean
@@ -49,13 +52,50 @@ internal fun isSsidTrusted(currentSsid: String?, trustedSsids: Set<String>): Boo
     }
 }
 
+internal fun resolveAutoVpnBool(
+    nativeLookup: (String) -> Boolean?,
+    flutterLookup: (String) -> Boolean?,
+    key: String,
+): Boolean {
+    nativeLookup(key)?.let { return it }
+    flutterLookup("flutter.${key}_v1")?.let { return it }
+    flutterLookup("flutter.$key")?.let { return it }
+    return false
+}
+
+internal fun encodeTrustedSsids(ssids: List<String>): String {
+    val array = JsonArray()
+    val seen = linkedSetOf<String>()
+    for (item in ssids) {
+        val clean = normalizeSsidName(item) ?: continue
+        if (seen.add(clean)) {
+            array.add(clean)
+        }
+    }
+    return array.toString()
+}
+
+internal fun parseTrustedSsids(raw: String?): Set<String> {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isEmpty()) return emptySet()
+    return runCatching {
+        val element = JsonParser.parseString(trimmed)
+        if (!element.isJsonArray) return emptySet()
+        val set = linkedSetOf<String>()
+        for (item in element.asJsonArray) {
+            if (!item.isJsonPrimitive) continue
+            normalizeSsidName(item.asString)?.let(set::add)
+        }
+        set
+    }.getOrDefault(emptySet())
+}
+
 internal fun decideAutoVpnAction(
     onCellular: Boolean,
     offWifi: Boolean,
     hasValidatedWifi: Boolean,
     hasCellular: Boolean,
     isRunRequested: Boolean,
-    hotspotActive: Boolean = false,
     trustedWifiOnly: Boolean = false,
     trustedSsids: Set<String> = emptySet(),
     currentWifiSsid: String? = null,
@@ -66,7 +106,7 @@ internal fun decideAutoVpnAction(
         val trusted = isSsidTrusted(currentWifiSsid, trustedSsids)
         if (trustedWifiOnly && trustedSsids.isNotEmpty()) {
             if (trusted) {
-                if (offWifi && isRunRequested && !hotspotActive) {
+                if (offWifi && isRunRequested) {
                     return AutoVpnAction.STOP
                 }
                 return AutoVpnAction.NONE
@@ -77,7 +117,7 @@ internal fun decideAutoVpnAction(
             return AutoVpnAction.NONE
         }
         if (offWifi) {
-            return if (isRunRequested && !hotspotActive) AutoVpnAction.STOP else AutoVpnAction.NONE
+            return if (isRunRequested) AutoVpnAction.STOP else AutoVpnAction.NONE
         }
         if (onUntrustedWifi && knownSsid && !trusted && !isRunRequested) {
             return AutoVpnAction.START
@@ -93,11 +133,11 @@ internal fun decideAutoVpnAction(
 object AutoVpnController {
     private const val NATIVE_PREFS = "flclash_auto_vpn"
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
-    private const val KEY_ON_CELLULAR = "auto_vpn_on_cellular"
-    private const val KEY_OFF_WIFI = "auto_vpn_off_wifi"
-    private const val KEY_START_ON_BOOT = "auto_start_on_boot"
-    private const val KEY_TRUSTED_WIFI_ONLY = "auto_vpn_trusted_wifi_only"
-    private const val KEY_ON_UNTRUSTED_WIFI = "auto_vpn_on_untrusted_wifi"
+    internal const val KEY_ON_CELLULAR = "auto_vpn_on_cellular"
+    internal const val KEY_OFF_WIFI = "auto_vpn_off_wifi"
+    internal const val KEY_START_ON_BOOT = "auto_start_on_boot"
+    internal const val KEY_TRUSTED_WIFI_ONLY = "auto_vpn_trusted_wifi_only"
+    internal const val KEY_ON_UNTRUSTED_WIFI = "auto_vpn_on_untrusted_wifi"
     private const val KEY_TRUSTED_SSIDS = "auto_vpn_trusted_ssids"
     private const val DEBOUNCE_MS = 1_000L
     private const val MANUAL_COOLDOWN_MS = 45_000L
@@ -108,7 +148,7 @@ object AutoVpnController {
     private val cellularNetworks = mutableSetOf<Network>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val evaluateRunnable = Runnable {
-        GlobalState.launch(kotlinx.coroutines.Dispatchers.IO) {
+        GlobalState.launch(Dispatchers.IO) {
             runCatching { evaluateTransition() }
         }
     }
@@ -121,6 +161,10 @@ object AutoVpnController {
 
     @Volatile
     private var lastManualActionElapsedMs = 0L
+
+    fun launch() {
+        start(GlobalState.application)
+    }
 
     fun start(context: Context) {
         val ctx = context.applicationContext
@@ -156,8 +200,12 @@ object AutoVpnController {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
                 override fun onAvailable(network: Network) = handleWifiAvailable(network)
-                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) =
-                    handleWifiCapsChanged(network, networkCapabilities)
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities,
+                ) = handleWifiCapsChanged(network, networkCapabilities)
+
                 override fun onLost(network: Network) = handleWifiLost(network)
             }
         }
@@ -185,12 +233,7 @@ object AutoVpnController {
                 putBoolean(KEY_ON_UNTRUSTED_WIFI, onUntrustedWifi)
             }
             if (trustedSsids != null) {
-                val arr = JSONArray()
-                for (item in trustedSsids) {
-                    val clean = normalizeSsidName(item)
-                    if (clean != null) arr.put(clean)
-                }
-                putString(KEY_TRUSTED_SSIDS, arr.toString())
+                putString(KEY_TRUSTED_SSIDS, encodeTrustedSsids(trustedSsids))
             }
         }
         if (started) {
@@ -207,29 +250,17 @@ object AutoVpnController {
 
     private fun readBool(context: Context, key: String): Boolean {
         val nativePrefs = context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
-        if (nativePrefs.contains(key)) {
-            return nativePrefs.getBoolean(key, false)
-        }
         val flutterPrefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
-        val versionedKey = "flutter.${key}_v1"
-        if (flutterPrefs.contains(versionedKey)) {
-            return flutterPrefs.getBoolean(versionedKey, false)
-        }
-        return flutterPrefs.getBoolean("flutter.$key", false)
+        return resolveAutoVpnBool(
+            nativeLookup = { k -> if (nativePrefs.contains(k)) nativePrefs.getBoolean(k, false) else null },
+            flutterLookup = { k -> if (flutterPrefs.contains(k)) flutterPrefs.getBoolean(k, false) else null },
+            key = key,
+        )
     }
 
     private fun readTrustedSsids(context: Context): Set<String> {
         val nativePrefs = context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
-        val raw = nativePrefs.getString(KEY_TRUSTED_SSIDS, null).orEmpty()
-        if (raw.isEmpty()) return emptySet()
-        return runCatching {
-            val arr = JSONArray(raw)
-            val set = linkedSetOf<String>()
-            for (i in 0 until arr.length()) {
-                normalizeSsidName(arr.optString(i))?.let { set.add(it) }
-            }
-            set
-        }.getOrDefault(emptySet())
+        return parseTrustedSsids(nativePrefs.getString(KEY_TRUSTED_SSIDS, null))
     }
 
     private fun isValidatedWifiCapabilities(caps: NetworkCapabilities?): Boolean {
@@ -276,7 +307,6 @@ object AutoVpnController {
                 wifiSsids[network] = ssid
             }
         }
-        appContext?.let { com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(it) }
         scheduleEvaluate()
     }
 
@@ -377,8 +407,6 @@ object AutoVpnController {
                 hasValidatedWifi = hasValidatedWifi,
                 hasCellular = hasCellular,
                 isRunRequested = ServiceState.isRunRequested,
-                hotspotActive = com.follow.clash.tether.ShizukuTetherManager.isActive() ||
-                    RootHotspotManager.isActive,
                 trustedWifiOnly = trustedWifiOnly,
                 trustedSsids = trustedSsids,
                 currentWifiSsid = currentSsid,
@@ -395,7 +423,8 @@ object AutoVpnController {
             }
             AutoVpnAction.STOP -> {
                 GlobalState.launch {
-                    ServiceState.handleStopAction()
+                    runCatching { ServiceState.handleStopAction() }
+                        .onFailure { GlobalState.log("AutoVpn stop failed: $it") }
                 }
             }
             AutoVpnAction.NONE -> Unit

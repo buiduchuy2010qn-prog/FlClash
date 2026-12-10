@@ -39,9 +39,39 @@ object AdbPorts {
 
     internal val safeNsdExecutor: Executor = createSafeCallbackExecutor(sharedNsdThreadPool)
 
+    internal fun isValidPort(port: Int): Boolean = port in 1..65535
+
+    internal fun parsePort(raw: String?): Int? {
+        val parsed = raw?.trim()?.toIntOrNull() ?: return null
+        return parsed.takeIf(::isValidPort)
+    }
+
+    internal fun parseHostPort(raw: String?): AdbEndpoint? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) return null
+        val hostPart: String
+        val portPart: String
+        if (trimmed.startsWith("[")) {
+            val closeBracket = trimmed.indexOf(']')
+            if (closeBracket <= 1 || closeBracket + 2 > trimmed.length || trimmed[closeBracket + 1] != ':') {
+                return null
+            }
+            hostPart = trimmed.substring(1, closeBracket).substringBefore('%').trim()
+            portPart = trimmed.substring(closeBracket + 2)
+        } else {
+            val colonIdx = trimmed.lastIndexOf(':')
+            if (colonIdx <= 0 || trimmed.indexOf(':') != colonIdx) return null
+            hostPart = trimmed.substring(0, colonIdx).substringBefore('%').trim()
+            portPart = trimmed.substring(colonIdx + 1)
+        }
+        val port = parsePort(portPart) ?: return null
+        if (hostPart.isEmpty()) return null
+        return AdbEndpoint(host = hostPart, port = port)
+    }
+
     fun isEndpointListening(host: String, port: Int, timeoutMs: Int = 400): Boolean {
         val targetHost = host.trim().ifEmpty { "127.0.0.1" }
-        if (port !in 1..65535) return false
+        if (!isValidPort(port)) return false
         return runCatching {
             Socket().use { socket ->
                 runCatching { socket.bind(null) }
@@ -73,7 +103,7 @@ object AdbPorts {
     @SuppressLint("WifiManagerPotentialLeak")
     fun findWirelessConnectEndpoint(context: Context, timeoutMs: Long = 8000L): AdbEndpoint? {
         val quickProp = readTlsPortProperty()
-        if (quickProp in 1..65535 && isPortListening(quickProp)) {
+        if (isValidPort(quickProp) && isPortListening(quickProp)) {
             return AdbEndpoint("127.0.0.1", quickProp)
         }
 
@@ -96,7 +126,7 @@ object AdbPorts {
         var stopped = false
 
         fun acceptResolved(port: Int, hostCandidate: String?) {
-            if (port !in 1..65535 || found.get() != null) return
+            if (!isValidPort(port) || found.get() != null) return
             if (isEndpointListening("127.0.0.1", port, 250)) {
                 found.compareAndSet(null, AdbEndpoint("127.0.0.1", port))
                 return
@@ -220,8 +250,7 @@ object AdbPorts {
             val sp = Class.forName("android.os.SystemProperties")
             val raw = sp.getMethod("get", String::class.java, String::class.java)
                 .invoke(null, "service.adb.tls.port", "") as? String
-            val parsed = raw?.trim()?.toIntOrNull()
-            if (parsed != null && parsed in 1..65535) parsed else -1
+            parsePort(raw) ?: -1
         }.getOrDefault(-1)
     }
 }

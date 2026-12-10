@@ -128,4 +128,48 @@ void main() {
       expect(asked, isFalse);
     });
   });
+
+  group('getLocalLanIpv4Addresses', () {
+    test('prioritizes Wi-Fi/AP/LAN and excludes virtual or cellular', () async {
+      listing([
+        _FakeInterface('tun0', [_v4('172.19.0.1')]),
+        _FakeInterface('vEthernet (WSL)', [_v4('172.24.0.1')]),
+        _FakeInterface('rmnet_data0', [_v4('10.22.0.5')]),
+        _FakeInterface('Local Area Connection', [_v4('192.168.10.2')]),
+        _FakeInterface('wlan0', [
+          _v6('fe80::1'),
+          _v4('127.0.0.1'),
+          _v4('169.254.10.2'),
+          _v4('0.0.0.0'),
+          _v4('192.168.1.40'),
+          _v4('192.168.1.40'),
+        ]),
+        _FakeInterface('ap0', [_v4('192.168.43.1')]),
+      ]);
+
+      expect(await getLocalLanIpv4Addresses(), [
+        '192.168.43.1',
+        '192.168.1.40',
+        '192.168.10.2',
+      ]);
+    });
+
+    test('returns empty list when only tunnel or cellular exist', () async {
+      listing([
+        _FakeInterface('tun0', [_v4('172.19.0.1')]),
+        _FakeInterface('rmnet_data0', [_v4('10.22.0.5')]),
+        _FakeInterface('vEthernet (Default Switch)', [_v4('172.28.0.1')]),
+      ]);
+
+      expect(await getLocalLanIpv4Addresses(), isEmpty);
+    });
+
+    test('returns empty list when interface enumeration fails', () async {
+      listNetworkInterfaces = ({bool includeLoopback = false}) async {
+        throw const SocketException('denied');
+      };
+
+      expect(await getLocalLanIpv4Addresses(), isEmpty);
+    });
+  });
 }

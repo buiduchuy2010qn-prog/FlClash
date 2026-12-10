@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/disclaimer.dart';
+import 'package:fl_clash/views/about_update_card.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,6 +58,68 @@ class AboutView extends ConsumerWidget {
     );
   }
 
+  Widget _buildMoreSection(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return generateSection(
+      title: appLocalizations.more,
+      items: [
+        _buildLinkItem(
+          glyph: AppGlyphs.code,
+          title: appLocalizations.project,
+          url: 'https://github.com/$repository',
+          label: 'github.com/$repository',
+        ),
+        _buildLinkItem(
+          glyph: AppGlyphs.cpu,
+          title: appLocalizations.core,
+          url: 'https://github.com/concord-net/concord',
+          label: 'github.com/concord-net/concord',
+        ),
+        _buildLinkItem(
+          glyph: AppGlyphs.layers,
+          title: appLocalizations.ui,
+          url: 'https://github.com/chen08209/prism_ui',
+          label: 'github.com/chen08209/prism_ui',
+        ),
+        _buildLinkItem(
+          glyph: AppGlyphs.send,
+          title: 'Telegram',
+          url: 'https://t.me/FlClash',
+          label: 't.me/FlClash',
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContributorsSection(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return generateSection(
+      title: appLocalizations.otherContributors,
+      items: [
+        for (final contributor in _contributors)
+          ListItem(
+            leading: Container(
+              width: 40,
+              height: 40,
+              foregroundDecoration: BoxDecoration(
+                shape: BoxShape.circle,
+                image: DecorationImage(
+                  image: AssetImage(contributor.avatar),
+                  fit: BoxFit.cover,
+                ),
+              ),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: context.colorScheme.primaryContainer,
+              ),
+            ),
+            title: Text(contributor.name),
+            subtitle: Text(appLocalizations.appIconDesign),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
@@ -78,16 +139,10 @@ class AboutView extends ConsumerWidget {
           _AboutHero(
             isCheckingUpdate: isLoading,
             updateState: updateState,
-            onCheckUpdate: () {
-              _checkUpdate(context, ref);
-            },
+            onCheckUpdate: () => unawaited(_checkUpdate(context, ref)),
             onCancelUpdate: commonAction.cancelUpdateDownload,
-            onInstallUpdate: () {
-              unawaited(commonAction.installUpdate());
-            },
-            onDiscardUpdate: () {
-              unawaited(commonAction.discardUpdate());
-            },
+            onInstallUpdate: () => unawaited(commonAction.installUpdate()),
+            onDiscardUpdate: () => unawaited(commonAction.discardUpdate()),
             onEnterDeveloperMode: () {
               ref
                   .read(appSettingProvider.notifier)
@@ -128,54 +183,8 @@ class AboutView extends ConsumerWidget {
               ),
             ],
           ),
-          generateSection(
-            title: appLocalizations.more,
-            items: [
-              ListItem.open(
-                leading: const _GlyphBadge(glyph: AppGlyphs.gavel),
-                title: Text(appLocalizations.disclaimerLicenseTitle),
-                subtitle: const Text('GNU GPL-3.0'),
-                widget: const DisclaimerView(),
-              ),
-              _buildLinkItem(
-                glyph: AppGlyphs.cpu,
-                title: appLocalizations.core,
-                url: 'https://github.com/chen08209/Clash.Meta/tree/FlClash',
-                label: 'github.com/chen08209/Clash.Meta',
-              ),
-              _buildLinkItem(
-                glyph: AppGlyphs.send,
-                title: 'Telegram',
-                url: 'https://t.me/FlClash',
-                label: 't.me/FlClash',
-              ),
-            ],
-          ),
-          generateSection(
-            title: appLocalizations.otherContributors,
-            items: [
-              for (final contributor in _contributors)
-                ListItem(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    foregroundDecoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      image: DecorationImage(
-                        image: AssetImage(contributor.avatar),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: context.colorScheme.primaryContainer,
-                    ),
-                  ),
-                  title: Text(contributor.name),
-                  subtitle: Text(appLocalizations.appIconDesign),
-                ),
-            ],
-          ),
+          _buildMoreSection(context),
+          _buildContributorsSection(context),
         ],
       ),
     );
@@ -203,6 +212,29 @@ class _AboutHero extends StatelessWidget {
 
   static const _logoSize = 96.0;
   static const _logoInset = 14.0;
+
+  Widget _buildUpdateArea(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: switch (updateState) {
+        null => TonalButton(
+          key: const ValueKey('checkUpdateButton'),
+          size: TonalButtonSize.bar,
+          glyph: AppGlyphs.sync,
+          label: appLocalizations.checkUpdate,
+          onPressed: isCheckingUpdate ? null : onCheckUpdate,
+        ),
+        final state => AboutUpdateProgressCard(
+          key: const ValueKey('updateProgressCard'),
+          updateState: state,
+          onCancel: onCancelUpdate,
+          onInstall: onInstallUpdate,
+          onDiscard: onDiscardUpdate,
+        ),
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -240,12 +272,12 @@ class _AboutHero extends StatelessWidget {
             runSpacing: 8,
             alignment: WrapAlignment.center,
             children: [
-              _Pill(
+              AboutPill(
                 label: installedVersionLabel(globalState.packageInfo.version),
                 color: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,
               ),
-              _Pill(
+              AboutPill(
                 label: 'GPL-3.0',
                 color: context.raisedSurfaceLevel.colorOf(colorScheme),
                 foregroundColor: colorScheme.onSurfaceVariant,
@@ -264,362 +296,8 @@ class _AboutHero extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: switch (updateState) {
-              null => TonalButton(
-                key: const ValueKey('checkUpdateButton'),
-                size: TonalButtonSize.bar,
-                glyph: AppGlyphs.sync,
-                label: appLocalizations.checkUpdate,
-                onPressed: isCheckingUpdate ? null : onCheckUpdate,
-              ),
-              final state => _UpdateProgressCard(
-                key: const ValueKey('updateProgressCard'),
-                updateState: state,
-                onCancel: onCancelUpdate,
-                onInstall: onInstallUpdate,
-                onDiscard: onDiscardUpdate,
-              ),
-            },
-          ),
+          _buildUpdateArea(context),
         ],
-      ),
-    );
-  }
-}
-
-class _UpdateProgressCard extends StatelessWidget {
-  final UpdateDownload updateState;
-  final VoidCallback onCancel;
-  final VoidCallback onInstall;
-  final VoidCallback onDiscard;
-
-  const _UpdateProgressCard({
-    super.key,
-    required this.updateState,
-    required this.onCancel,
-    required this.onInstall,
-    required this.onDiscard,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    final appLocalizations = context.appLocalizations;
-    final currentVer = globalState.packageInfo.version;
-    final targetVer = updateState.tag.replaceFirst(RegExp('^v'), '');
-    final isSuccessTone =
-        updateState is UpdateReady || updateState is UpdateInstalling;
-    final accent = isSuccessTone ? colorScheme.success : colorScheme.primary;
-    final trackColor = isSuccessTone
-        ? colorScheme.successContainer
-        : colorScheme.primaryContainer;
-    final iconColor = isSuccessTone
-        ? colorScheme.onSuccessContainer
-        : colorScheme.onPrimaryContainer;
-    final borderColor = isSuccessTone
-        ? colorScheme.success.withValues(alpha: 0.35)
-        : colorScheme.outlineVariant;
-
-    final title = switch (updateState) {
-      UpdateDownloading() => appLocalizations.downloadingUpdate,
-      UpdateVerifying() => appLocalizations.updateVerifying,
-      UpdateInstalling() => appLocalizations.updateInstalling,
-      UpdateReady() => appLocalizations.updateReady,
-    };
-
-    final double? progress = switch (updateState) {
-      UpdateDownloading(:final received, :final total) when total > 0 =>
-        received / total,
-      UpdateReady() => 1.0,
-      _ => null,
-    };
-
-    final badge = SizedBox.square(
-      dimension: 36,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(color: trackColor, shape: AppShape.circle),
-        child: Center(
-          child: switch (updateState) {
-            UpdateDownloading() => GlyphIcon(
-              AppGlyphs.cloudDownload,
-              size: 18,
-              color: iconColor,
-            ),
-            UpdateVerifying() ||
-            UpdateInstalling() => ActivityIndicator(size: 18, color: accent),
-            UpdateReady() => GlyphIcon(
-              AppGlyphs.checkCircle,
-              size: 18,
-              fill: 1,
-              color: accent,
-            ),
-          },
-        ),
-      ),
-    );
-
-    const tabular = [FontFeature.tabularFigures()];
-    final detailRow = switch (updateState) {
-      UpdateDownloading(
-        :final received,
-        :final total,
-        :final speedBytesPerSec,
-      ) =>
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                [
-                  total > 0
-                      ? '${received.traffic.show} / ${total.traffic.show}'
-                      : received.traffic.show,
-                  if (speedBytesPerSec > 0)
-                    '${speedBytesPerSec.traffic.show}/s',
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.footnote
-                    .of(context)
-                    .copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontFeatures: tabular,
-                    ),
-              ),
-            ),
-            if (total > 0)
-              Text(
-                '${(received * 100 ~/ total).clamp(0, 100)}%',
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: accent, fontFeatures: tabular),
-              ),
-          ],
-        ),
-      UpdateVerifying() => Text(
-        appLocalizations.updateVerifyingDesc,
-        style: AppTextStyle.footnote
-            .of(context)
-            .copyWith(color: colorScheme.onSurfaceVariant),
-      ),
-      UpdateInstalling() => Text(
-        appLocalizations.updateInstallingDesc,
-        style: AppTextStyle.footnote
-            .of(context)
-            .copyWith(color: colorScheme.onSurfaceVariant),
-      ),
-      UpdateReady() => Text(
-        appLocalizations.updateReadyAutoCleanDesc,
-        style: AppTextStyle.footnote
-            .of(context)
-            .copyWith(color: colorScheme.onSurfaceVariant),
-      ),
-    };
-
-    final actions = switch (updateState) {
-      UpdateDownloading() => Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          TonalButton(
-            size: TonalButtonSize.compact,
-            glyph: AppGlyphs.close,
-            label: appLocalizations.cancel,
-            onPressed: onCancel,
-          ),
-        ],
-      ),
-      UpdateReady() => Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: FilledButton(
-              style: ButtonStyle.from(
-                backgroundColor: colorScheme.success,
-                foregroundColor: colorScheme.onSuccess,
-                minimumSize: const Size.fromHeight(40),
-                tapTargetSize: TapTargetSize.shrinkWrap,
-                shape: AppShape.full,
-              ),
-              onPressed: onInstall,
-              child: Text(appLocalizations.updateInstallNow),
-            ),
-          ),
-          TonalButton(
-            size: TonalButtonSize.compact,
-            glyph: AppGlyphs.delete,
-            label: appLocalizations.updateDeleteFile,
-            onPressed: onDiscard,
-          ),
-        ],
-      ),
-      _ => null,
-    };
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: context.raisedSurfaceLevel.colorOf(colorScheme),
-          shape: AppShape.all(
-            AppCorner.alert,
-          ).copyWith(side: BorderSide(color: borderColor)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              Row(
-                spacing: 12,
-                children: [
-                  badge,
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.headline.of(context),
-                    ),
-                  ),
-                  _Pill(
-                    label: '$currentVer → $targetVer',
-                    color: trackColor,
-                    foregroundColor: iconColor,
-                  ),
-                ],
-              ),
-              _UpdateProgressBar(
-                value: progress,
-                trackColor: trackColor,
-                fillColor: accent,
-              ),
-              detailRow,
-              ?actions,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UpdateProgressBar extends StatelessWidget {
-  final double? value;
-  final Color trackColor;
-  final Color fillColor;
-
-  const _UpdateProgressBar({
-    required this.value,
-    required this.trackColor,
-    required this.fillColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipPath.shape(
-      shape: AppShape.full,
-      child: SizedBox(
-        height: 8,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(color: trackColor, shape: AppShape.full),
-          child: switch (value) {
-            final v? => TweenAnimationBuilder<double>(
-              duration: const Duration(milliseconds: 220),
-              tween: Tween<double>(begin: 0, end: v.clamp(0.0, 1.0)),
-              builder: (context, progress, _) => Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  widthFactor: progress,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: fillColor,
-                      shape: AppShape.full,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            null => _IndeterminateProgressBar(color: fillColor),
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _IndeterminateProgressBar extends StatefulWidget {
-  final Color color;
-
-  const _IndeterminateProgressBar({required this.color});
-
-  @override
-  State<_IndeterminateProgressBar> createState() =>
-      _IndeterminateProgressBarState();
-}
-
-class _IndeterminateProgressBarState extends State<_IndeterminateProgressBar>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return FractionalTranslation(
-          translation: Offset(-0.4 + _controller.value * 1.8, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: 0.38,
-              heightFactor: 1,
-              child: child,
-            ),
-          ),
-        );
-      },
-      child: DecoratedBox(
-        decoration: ShapeDecoration(color: widget.color, shape: AppShape.full),
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color foregroundColor;
-
-  const _Pill({
-    required this.label,
-    required this.color,
-    required this.foregroundColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: ShapeDecoration(color: color, shape: AppShape.full),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Text(
-          label,
-          style: AppTextStyle.caption1
-              .of(context, emphasized: true)
-              .copyWith(color: foregroundColor),
-        ),
       ),
     );
   }

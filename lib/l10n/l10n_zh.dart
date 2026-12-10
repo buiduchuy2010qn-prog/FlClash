@@ -42,6 +42,110 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resources => '资源';
 
   @override
+  String get usageDay => '日';
+
+  @override
+  String get usageWeek => '周';
+
+  @override
+  String get usageMonth => '月';
+
+  @override
+  String get usageToday => '今天';
+
+  @override
+  String get usageYesterday => '昨天';
+
+  @override
+  String get usageThisWeek => '本周';
+
+  @override
+  String get usageLastWeek => '上周';
+
+  @override
+  String get usageThisMonth => '本月';
+
+  @override
+  String get usageLastMonth => '上月';
+
+  @override
+  String get usagePrevious => '上一段';
+
+  @override
+  String get usageNext => '下一段';
+
+  @override
+  String get usageProxy => '代理';
+
+  @override
+  String get usageApps => '应用';
+
+  @override
+  String get usageDomains => '域名';
+
+  @override
+  String get usageNodes => '节点';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period全天';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '代理占 $percent%';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return '仅显示用量最大的 $count 项';
+  }
+
+  @override
+  String get usageAllApps => '全部应用';
+
+  @override
+  String get usageAllDomains => '全部域名';
+
+  @override
+  String get usageAllNodes => '全部节点';
+
+  @override
+  String get usageAppDetail => '应用详情';
+
+  @override
+  String get usageDomainDetail => '域名详情';
+
+  @override
+  String get usageNodeDetail => '节点详情';
+
+  @override
+  String get usageHosts => '主机名';
+
+  @override
+  String usageShare(Object percent) {
+    return '占 $percent%';
+  }
+
+  @override
+  String get usageOff => '流量统计已关闭';
+
+  @override
+  String get usageOffNotice => '之后的流量不会记录';
+
+  @override
+  String get usageOffDesc => '开启后记录应用、域名和节点的用量，数据只保存在本机';
+
+  @override
+  String get usageNotRecording => '不记录新流量';
+
+  @override
+  String get usageNoTraffic => '暂无流量';
+
+  @override
+  String get usageTodayNarrow => '今';
+
+  @override
   String get trafficUsage => '流量统计';
 
   @override
@@ -49,6 +153,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get outboundMode => '出站模式';
+
+  @override
+  String get noProfileDirect => '未使用配置，全部直连';
 
   @override
   String get serviceStatus => '服务状态';
@@ -144,6 +251,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ru => '俄语';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => '中文简体';
 
   @override
@@ -160,6 +270,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tun => '虚拟网卡';
+
+  @override
+  String get tailscale => 'Tailscale';
 
   @override
   String get tunDesc => '虚拟网卡仅在管理员模式生效。';
@@ -397,19 +510,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get core => '内核';
 
   @override
+  String get ui => 'UI';
+
+  @override
   String get tabAnimation => '选项卡动画';
 
   @override
-  String get desc => '基于ClashMeta的多平台代理客户端，简单易用，开源无广告。';
+  String get desc => '基于 Concord 内核的多平台代理客户端，简单易用，开源无广告。';
 
   @override
   String get startVpn => '正在启动VPN…';
 
   @override
   String get stopVpn => '正在停止VPN…';
-
-  @override
-  String get localNetworkDeniedTip => '本地网络权限被拒绝：已改用 gvisor 栈，局域网无法访问。';
 
   @override
   String get compatible => '兼容模式';
@@ -499,6 +612,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get externalControllerSecret => '外部控制器密钥';
 
   @override
+  String get externalControllerCors => '允许跨域访问';
+
+  @override
+  String get externalControllerCorsDesc => '允许网页面板从其他网址连接。';
+
+  @override
   String get ipv6Desc => '开启 IPv6 后才会接收 IPv6 流量。';
 
   @override
@@ -521,9 +640,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tcpConcurrent => 'TCP并发';
-
-  @override
-  String get geodataLoader => 'Geo低内存模式';
 
   @override
   String get requests => '请求';
@@ -1151,7 +1267,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get disclaimerSoftwareContent =>
-      '本软件是基于 Clash.Meta（mihomo）内核的开源网络代理客户端，仅提供配置管理、规则分流与流量转发等本地工具功能。';
+      '本软件是基于 Concord 内核的开源网络代理客户端，仅提供配置管理、规则分流与流量转发等本地工具功能。';
 
   @override
   String get disclaimerNoServiceStatement =>
@@ -1204,7 +1320,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get disclaimerLicenseContent =>
-      '本软件以 GPL-3.0 协议开源，你可以依该协议运行、研究、修改和分发本软件；分发本软件或其修改版本时，须同样以 GPL-3.0 协议提供源代码并保留原有的版权声明。\n\n本软件包含的第三方组件（包括 Clash.Meta 内核）分别遵循其各自的开源协议。基于本软件修改或分发的版本所产生的任何问题，与原作者无关。';
+      '本软件以 GPL-3.0 协议开源，你可以依该协议运行、研究、修改和分发本软件；分发本软件或其修改版本时，须同样以 GPL-3.0 协议提供源代码并保留原有的版权声明。\n\n本软件包含的第三方组件（包括 Concord 内核）分别遵循其各自的开源协议。基于本软件修改或分发的版本所产生的任何问题，与原作者无关。';
 
   @override
   String get disclaimerChangesTitle => '声明变更';
@@ -1297,9 +1413,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hideTimeoutProxies => '隐藏超时代理';
-
-  @override
-  String get stackMode => '栈模式';
 
   @override
   String get network => '网络';
@@ -1477,9 +1590,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scriptFailed => '脚本运行失败';
-
-  @override
-  String get sourceIp => '源IP';
 
   @override
   String get noResolve => '不解析IP';
@@ -1794,12 +1904,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connecting => '连接中…';
 
   @override
-  String get restartCoreTip => '您确定要重启核心吗？';
-
-  @override
-  String get forceRestartCoreTip => '您确定要强制重启核心吗？';
-
-  @override
   String get dnsHijacking => 'DNS劫持';
 
   @override
@@ -2001,6 +2105,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invalidBackupFile => '无效备份文件';
 
   @override
+  String backupTooManyFiles(Object count) {
+    return '备份文件数量超过上限（最多 $count 个）';
+  }
+
+  @override
+  String backupTooLarge(Object size) {
+    return '备份解压后大小超过 $size MB 上限';
+  }
+
+  @override
   String get pruneCache => '修剪缓存';
 
   @override
@@ -2058,7 +2172,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get helperCorruptTip => 'Helper 服务不可用，无法启用 TUN 模式，请重新安装 FlClash。';
 
   @override
-  String get tunAuthorizationFailed => '虚拟网卡授权失败，已关闭。';
+  String get helperInsecureDirTip =>
+      'Helper 的副本目录（Program Files 下的 FlClashHelperService）可被其他账号修改，无法注册 Helper 服务。请检查该目录的权限后重试。';
+
+  @override
+  String get tunAuthorizationFailed => '虚拟网卡授权失败，本次运行不使用虚拟网卡。';
 
   @override
   String get sudoPasswordTitle => '输入 sudo 密码';
@@ -2471,6 +2589,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrollToSelected => '滚动到已选';
 
   @override
+  String viewAllInApp(Object count) {
+    return '在应用中查看全部（共 $count 个）';
+  }
+
+  @override
   String get showMore => '展开';
 
   @override
@@ -2533,9 +2656,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ipAddress => 'IP 地址';
 
   @override
-  String get ipQualityLevel => '等级';
-
-  @override
   String get ipQualityGood => '优';
 
   @override
@@ -2560,9 +2680,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ipTypeHosting => '机房';
 
   @override
-  String get ipFlags => '命中标记';
-
-  @override
   String get ipFlagProxy => '代理';
 
   @override
@@ -2581,10 +2698,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ipAsn => 'ASN';
 
   @override
-  String get ipQualitySource => '采用来源';
-
-  @override
-  String get ipQualitySources => '各来源';
+  String get ipQualitySources => '来源';
 
   @override
   String get ipQualityFailed => '类型查询失败';
@@ -2600,6 +2714,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ipSourceIpMismatch => '出站 IP 不一致';
+
+  @override
+  String get ipScore => '纯净度';
+
+  @override
+  String get ipScoreBreakdown => '评分明细';
+
+  @override
+  String get ipScoreClear => '无记录';
+
+  @override
+  String ipScoreHits(Object hits, Object total) {
+    return '$hits/$total 个来源命中';
+  }
+
+  @override
+  String get ipScoreUnavailable => '暂无评分';
+
+  @override
+  String get ipScoreNoDeductions => '无扣分';
 
   @override
   String get hideIp => '隐藏 IP';
@@ -2770,6 +2904,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String scriptNotification(Object script, Object text) {
+    return '脚本 $script\n$text';
+  }
+
+  @override
   String customIssuesSummary(Object count) {
     return '$count 项存在问题，应用配置可能失败';
   }
@@ -2846,9 +2985,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get congestionController => 'TCP 拥塞控制';
 
   @override
-  String get congestionControllerDesc => 'TCP 拥塞控制仅在 mips 栈生效。';
-
-  @override
   String get routeExcludeAddress => '排除路由地址';
 
   @override
@@ -2918,7 +3054,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get udpTimeout => 'UDP 超时';
 
   @override
-  String get udpTimeoutDesc => 'UDP 超时以秒为单位，仅在 gvisor、system 和 mixed 栈生效。';
+  String get udpTimeoutDesc => 'UDP 超时以秒为单位。';
 
   @override
   String get dnsHijackDesc => '未添加时劫持所有发往 53 端口的 DNS 请求（any:53）。';
@@ -3132,9 +3268,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get ipQualityShort => '质量';
-
-  @override
   String get ipTypeUnknown => '类型未知';
 
   @override
@@ -3206,12 +3339,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get traffic => '流量';
 
   @override
-  String get totalDownload => '下载总量';
-
-  @override
-  String get totalUpload => '上传总量';
-
-  @override
   String get initiatorShort => '发起';
 
   @override
@@ -3230,13 +3357,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryInfoDesc => '应用与内核占用的内存';
 
   @override
-  String get editDashboard => '编辑仪表盘';
-
-  @override
   String get done => '完成';
 
   @override
   String get dashboardAddableSection => '可添加';
+
+  @override
+  String get statusCardSettings => '状态卡设置';
+
+  @override
+  String get statusExitAddress => '出口 IP 检测';
+
+  @override
+  String get statusExitAddressDesc => '关闭后显示运行时长、配置和出站模式';
+
+  @override
+  String get statusStyleClassic => '经典';
+
+  @override
+  String get statusStyleBloom => '盛开';
+
+  @override
+  String dashboardReplaceCard(Object name) {
+    return '替换「$name」';
+  }
 
   @override
   String customImportDroppedSubRules(num count, Object label) {
@@ -3642,6 +3786,11 @@ class AppLocalizationsZh extends AppLocalizations {
       'URL-REGEX 和 USER-AGENT 规则改作 URL 重写，HTTPS 只对主机名中的主机生效。';
 
   @override
+  String mitmActionModule(Object module) {
+    return '来自 $module';
+  }
+
+  @override
   String mitmModuleSystemTip(Object system) {
     return '为 $system 编写，部分行可能不适用于本设备。';
   }
@@ -3716,10 +3865,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mitmSkipRule => '不支持此规则类型';
 
   @override
-  String get mitmSkipHttpRulePolicy =>
-      'URL-REGEX 和 USER-AGENT 规则只能用 REJECT 类策略';
-
-  @override
   String get mitmSkipFinalRule => '模块的规则排在最前面，兜底规则会盖住后面的所有规则';
 
   @override
@@ -3741,19 +3886,66 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mitmSkipReflect => 'FlClash 不能把数据包原路弹回';
 
   @override
-  String get mitmSkipConditional => '不支持条件重写';
-
-  @override
   String get mitmSkipSkipVerifyAll => '不会对全部主机关闭证书校验';
 
   @override
   String get mitmSkipRelativeData => '此行引用的文件不是附件，请改用 URL 或添加为附件';
 
   @override
-  String get mitmSkipNotDownloaded => '其文件尚未下载';
+  String get mitmSkipUnreadable => '无法识别此行';
 
   @override
-  String get mitmSkipUnreadable => '无法识别此行';
+  String get mitmSkipNoSection => '此行不在任何段内';
+
+  @override
+  String get mitmSkipRequirementUnreadable => '无法识别此行的生效条件';
+
+  @override
+  String get mitmSkipPolicy => '此规则的策略没有指向任何目标';
+
+  @override
+  String get mitmSkipNestedRuleSet => '规则集里不能再引用规则集';
+
+  @override
+  String get mitmSkipCondition => '无法判断此条件';
+
+  @override
+  String get mitmSkipRuntimeValue => '此行需要只有当前请求才有的值';
+
+  @override
+  String get mitmResources => '远程文件';
+
+  @override
+  String get mitmResourceOk => '已下载';
+
+  @override
+  String get mitmResourceFetching => '正在下载';
+
+  @override
+  String get mitmResourceMissing => '尚未下载';
+
+  @override
+  String get mitmFetchDns => '下载失败：无法解析主机名';
+
+  @override
+  String get mitmFetchTls => '下载失败：无法建立安全连接';
+
+  @override
+  String get mitmFetchTimeout => '下载失败：服务器响应超时';
+
+  @override
+  String get mitmFetchConnection => '下载失败：连接中断';
+
+  @override
+  String get mitmFetchOther => '下载失败';
+
+  @override
+  String get mitmResourcesFetch => '重新下载';
+
+  @override
+  String mitmFetchHttp(int status) {
+    return '下载失败：服务器返回 $status';
+  }
 
   @override
   String get mitmAddLocalFile => '添加本地文件';
@@ -3791,6 +3983,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mitmScriptGeneric => '通用';
 
   @override
+  String get mitmScriptDns => 'DNS';
+
+  @override
   String get mitmExcluded => '排除';
 
   @override
@@ -3825,6 +4020,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mitmModuleUnreadableRisk => '无法读取模块文件，不清楚它会改动什么。只在信任其来源时开启。';
 
   @override
+  String get mitmModuleHostsUnread => '无法读取此模块的主机名';
+
+  @override
   String get skipServerCertVerify => '跳过服务器证书验证';
 
   @override
@@ -3840,9 +4038,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String invalidOfCount(Object invalid, Object total) {
     return '$total 条中 $invalid 条无效';
   }
-
-  @override
-  String get batchLineInputTip => '每行一项';
 
   @override
   String get downloadingUpdate => '正在下载更新';
@@ -3948,6 +4143,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get coreUnavailableTip => '核心未运行，请在核心启动后重试';
+
+  @override
   String mixedPortReset(Object value, Object port) {
     return '混合端口不能是 $value，已恢复为 $port';
   }
@@ -3977,6 +4175,40 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get forceRestartCore => '强制重启';
+
+  @override
+  String get configWarnings => '配置警告';
+
+  @override
+  String configWarningsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '加载配置时有 $count 条警告',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get httpPort => 'HTTP端口';
+
+  @override
+  String get dnsServer => 'DNS 服务器';
+
+  @override
+  String get serviceFaults => '未能启动的服务';
+
+  @override
+  String get faultAddressInUse => '地址已被占用。';
+
+  @override
+  String get faultAddressNotAvailable => '本机没有这个地址。';
+
+  @override
+  String get faultPermissionDenied => '没有权限。';
+
+  @override
+  String get tunStartFailed => '虚拟网卡启动失败，本次运行不再尝试。';
 
   @override
   String get vpnPermissionNotGranted =>
@@ -4038,446 +4270,170 @@ class AppLocalizationsZh extends AppLocalizations {
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
 
   @override
-  String get vi => '越南语';
+  String get meshNetworks => '组网';
 
   @override
-  String get updateVerifying => '正在校验更新';
+  String get enableTailscale => '启用 Tailscale';
 
   @override
-  String get updateVerifyingDesc => '正在校验 SHA-256 签名以确保安装包完整...';
+  String get tailnetOff => '未开启';
 
   @override
-  String get updateInstalling => '正在安装更新';
+  String get tailnetIdle => '启动后连接';
 
   @override
-  String get updateInstallingDesc => '请在系统提示中确认以完成更新，更新后将自动删除 APK 安装包。';
+  String get needsSignIn => '需要登录';
 
   @override
-  String get updateReadyAutoCleanDesc => '校验通过且已就绪，更新完成后将自动删除 APK 安装包。';
+  String get needsApproval => '等待批准';
 
   @override
-  String updateCleanedTip(Object version, Object size) {
-    return '已更新至 v$version，并自动清理安装包 ($size)。';
+  String get tailnetFailed => '出错';
+
+  @override
+  String get localAddress => '本机地址';
+
+  @override
+  String get meshTunOffNote => '未开启 TUN 时，只有支持代理的应用能访问此网络。';
+
+  @override
+  String get signIn => '登录';
+
+  @override
+  String get exitNode => '出口节点';
+
+  @override
+  String get acceptSubnetRoutes => '接受子网路由';
+
+  @override
+  String get meshDevices => '设备';
+
+  @override
+  String onlineOfTotal(Object online, Object total) {
+    return '$online/$total 在线';
   }
 
   @override
-  String get updateDeleteFile => '删除 APK';
+  String get meshExitNodeNote => '出口节点只用于规则或代理组中指向 TAILSCALE 的流量。';
 
   @override
-  String get updateInstallNow => '立即安装';
+  String get meshSubnetBypassNote =>
+      '开启“绕过私有路由地址”时，10.0.0.0/8 和 192.168.0.0/16 内的子网路由不经过 FlClash。';
 
   @override
-  String get selectFastestProxy => '选择最快节点';
+  String get deviceName => '设备名称';
 
   @override
-  String get autoFailover => '断线自动切换最快节点';
+  String get controlServer => '控制服务器';
 
   @override
-  String fastestProxySelectedTip(Object proxy, Object delay) {
-    return '已切换至最快节点：$proxy ($delay)';
+  String get authKey => '认证密钥';
+
+  @override
+  String optionalUsesNamed(Object name) {
+    return '可选，留空用 $name';
   }
 
   @override
-  String autoFailoverSwitchedTip(Object proxy, Object delay) {
-    return '当前节点异常，已自动切换至 $proxy ($delay)';
+  String get optionalUsesOfficialControl => '可选，留空用 Tailscale 官方服务器';
+
+  @override
+  String get authKeyEmptyTip => '可选，留空用浏览器登录';
+
+  @override
+  String get advancedOptions => '高级';
+
+  @override
+  String get ephemeralDevice => '临时设备';
+
+  @override
+  String get exitNodeLanAccess => '使用出口节点时允许访问局域网';
+
+  @override
+  String get signOut => '退出登录';
+
+  @override
+  String get signOutTailscaleTip => '退出后本机将离开 tailnet，需重新登录才能连接。';
+
+  @override
+  String onlineDevices(Object count) {
+    return '在线 $count';
   }
 
   @override
-  String get noAvailableProxyTip => '未找到可用节点';
-
-  @override
-  String get autoVpnSectionTitle => '自动 VPN 与开机自启';
-
-  @override
-  String get autoVpnOnCellular => '使用 4G/5G 时自动连接';
-
-  @override
-  String get autoVpnOnCellularDesc => '切换至移动数据时自动连接 VPN';
-
-  @override
-  String get autoVpnOffWifi => '连接 Wi-Fi 时自动断开';
-
-  @override
-  String get autoVpnOffWifiDesc => '检测到 Wi-Fi 可用时自动停止 VPN';
-
-  @override
-  String get autoStartOnBoot => '开机自动启动';
-
-  @override
-  String get autoStartOnBootDesc => '设备重启完成后自动启动 VPN';
-
-  @override
-  String get autoVpnSectionDesc => '无需位置权限即可监听网络状态。手动开关后将暂停自动切换 45 秒。';
-
-  @override
-  String get dailyTraffic => '每日流量统计';
-
-  @override
-  String get dailyTrafficDesc => '本地记录每日上传和下载流量，最长保留 400 天';
-
-  @override
-  String get dailyTrafficToday => '今天';
-
-  @override
-  String get dailyTraffic7Days => '7 天';
-
-  @override
-  String get dailyTraffic30Days => '30 天';
-
-  @override
-  String get dailyTrafficRecord => '记录 400 天每日流量';
-
-  @override
-  String get dailyTrafficRecordDesc => '持久化每日流量数据以便在仪表盘展示';
-
-  @override
-  String get clearDailyTraffic => '清空流量记录';
-
-  @override
-  String get clearDailyTrafficConfirm => '确定清空已保存的 400 天每日流量数据吗？';
-
-  @override
-  String get optimize4gTitle => '4G 与全局优化预设';
-
-  @override
-  String get optimize4gPreset => '免流 / 4G 流畅模式 (全局 · TUN · MTU 1400)';
-
-  @override
-  String get optimize4gPresetDesc =>
-      '全流量走 VPN、代理 DNS、纯 TUN MTU 1400 与 QUIC/DoT 回落 TCP';
-
-  @override
-  String get optimize4gPresetFooter =>
-      '通过代理通道解析 DNS，使用纯 TUN MTU 1400 并拦截 UDP 443/853 以秒级回落 TCP。';
-
-  @override
-  String get optimize4gAppliedTip => '已应用 4G 流畅模式';
-
-  @override
-  String get hotspotSectionTitle => '热点 VPN 共享';
-
-  @override
-  String get hotspotLanProxy => '开启热点局域网代理共享';
-
-  @override
-  String get hotspotLanProxyDesc => '无需 Root，允许连接热点的设备配置 HTTP/SOCKS 代理上网';
-
-  @override
-  String get hotspotProxyAddress => '热点代理地址（点击复制）';
-
-  @override
-  String hotspotCopiedTip(Object address) {
-    return '已复制代理地址：$address';
+  String offlineDevices(Object count) {
+    return '离线 $count';
   }
 
   @override
-  String get hotspotRootShare => '透明热点隧道共享 (Root)';
-
-  @override
-  String get hotspotRootShareDesc => '使用 su 与 iptables 将热点流量直接转发至 TUN 网卡';
-
-  @override
-  String get hotspotRootEnabledTip => '已开启 Root 透明热点共享';
-
-  @override
-  String get hotspotRootFailed => '开启 Root 共享失败，请确认 TUN 已启动并授予 su 权限。';
-
-  @override
-  String get hotspotSectionDesc =>
-      '非 Root 模式通过局域网代理共享；Root 模式通过 TUN 透明转发热点全部流量。';
-
-  @override
-  String get versionGateTitle => '需要更新版本';
-
-  @override
-  String get versionGateDefaultDesc => '当前版本已停止支持，请更新 FlClash 后继续使用。';
-
-  @override
-  String get versionGateDownload => '下载更新';
-
-  @override
-  String get versionGateRetry => '重新检查';
-
-  @override
-  String get securitySectionTitle => '安全与隐私';
-
-  @override
-  String get securitySectionFooter => '控制接口仅绑定本地回环并使用随机密钥。防截屏可在系统多任务中隐藏敏感内容。';
-
-  @override
-  String get privacyScreenShield => '防截屏与隐私保护';
-
-  @override
-  String get privacyScreenShieldDesc => '禁止截屏并在系统多任务列表中隐藏界面预览 (FLAG_SECURE)';
-
-  @override
-  String get systemKillSwitch => '系统 VPN 断网锁 (Kill Switch)';
-
-  @override
-  String get systemKillSwitchDesc => '打开系统 VPN 设置以启用“始终开启的 VPN”和“阻止无 VPN 的连接”';
-
-  @override
-  String get leakCheckTitle => '网络泄漏检测';
-
-  @override
-  String get leakCheckDesc => '对比直连与代理出口 IP、加密 DNS 与 IPv6 泄漏状态';
-
-  @override
-  String get leakCheckProtected => '已保护（通过代理）';
-
-  @override
-  String get leakCheckExposed => '未隔离 / 直连出口';
-
-  @override
-  String get leakCheckDirectIp => '直连出口 IP';
-
-  @override
-  String get leakCheckTunnelIp => 'VPN 出口 IP';
-
-  @override
-  String get leakCheckDnsStatus => '加密 DNS / Fake-IP';
-
-  @override
-  String get leakCheckDnsSafe => '已启用（安全）';
-
-  @override
-  String get leakCheckDnsWarn => '未启用加密 DNS';
-
-  @override
-  String get leakCheckIpv6Safe => '未检测到 IPv6 泄漏';
-
-  @override
-  String get leakCheckIpv6Warn => '警告：IPv6 与直连出口相同';
-
-  @override
-  String get bypassEssentialApps => '银行与政务应用直连';
-
-  @override
-  String bypassEssentialAppsTip(Object count) {
-    return '已将 $count 个常用银行/政务应用设为绕过 VPN';
+  String lastSeenAt(Object time) {
+    return '上次在线 $time';
   }
 
   @override
-  String subQuotaLowWarning(Object percent) {
-    return '当前订阅剩余流量不足（约剩 $percent%）';
+  String get subnetRoutes => '子网路由';
+
+  @override
+  String get keyExpiry => '密钥到期';
+
+  @override
+  String get ping => 'Ping';
+
+  @override
+  String pingRelayed(Object via) {
+    return '经 $via 中继';
   }
 
   @override
-  String subExpiringSoonWarning(Object days) {
-    return '当前订阅将在约 $days 天内到期';
+  String pingViaPeer(Object via) {
+    return '经节点 $via 中继';
   }
 
   @override
-  String get subExpiredOrExhaustedWarning => '当前订阅已过期或流量已耗尽';
+  String get tailnetConnectedTitle => 'Tailscale 已连接';
 
   @override
-  String get activeDevices => '在线设备数';
+  String get tailnetConnectingTitle => '正在连接 Tailscale';
 
   @override
-  String devicesShort(Object value) {
-    return '$value 台设备';
+  String get tailnetConnectingDesc => '正在向控制服务器获取网络信息。';
+
+  @override
+  String get tailnetSignInTitle => '需要登录 Tailscale';
+
+  @override
+  String get tailnetSignInDesc => '在浏览器中完成登录后自动连接。';
+
+  @override
+  String get tailnetApprovalTitle => '等待管理员批准';
+
+  @override
+  String get tailnetApprovalDesc => '已登录，管理员批准此设备后自动连接。';
+
+  @override
+  String get tailnetFailedTitle => 'Tailscale 连接失败';
+
+  @override
+  String get manage => '管理';
+
+  @override
+  String get notSignedIn => '尚未登录';
+
+  @override
+  String thisDeviceAddress(Object address) {
+    return '本机 $address';
   }
 
   @override
-  String get devicesNotReported => '订阅未返回设备数';
-
-  @override
-  String get openPlanPortal => '打开套餐管理页面';
-
-  @override
-  String subDeviceLimitExceededWarning(Object online, Object limit) {
-    return '在线设备数（$online/$limit）已超出套餐上限';
+  String exitNodeNamed(Object name) {
+    return '出口节点：$name';
   }
 
   @override
-  String get quotaForecast => '流量预测';
+  String get updateRequiredTitle => '需要更新';
 
   @override
-  String quotaAvgDaily(Object avg) {
-    return '日均 $avg';
-  }
-
-  @override
-  String quotaDaysEstimate(Object avg, Object days) {
-    return '日均 $avg · 预计可用 $days 天';
-  }
-
-  @override
-  String quotaSafeUntilExpiry(Object avg) {
-    return '日均 $avg · 足够用到期';
-  }
-
-  @override
-  String quotaDailyBudget(Object budget) {
-    return '建议每日不超过 $budget';
-  }
-
-  @override
-  String get quotaExhaustedHint => '套餐流量已耗尽或已到期';
-
-  @override
-  String get smartHubTitle => '智能中心';
-
-  @override
-  String get smartHubSubtitle => '连接健康评分、一键网络自愈、设备监控与场景模式';
-
-  @override
-  String get smartHealthTitle => '连接健康度';
-
-  @override
-  String get smartHealthExcellent => '极佳';
-
-  @override
-  String get smartHealthStable => '稳定';
-
-  @override
-  String get smartHealthAttention => '需要注意';
-
-  @override
-  String get smartHealthStopped => 'VPN 未运行';
-
-  @override
-  String get smartSelfHealTitle => '一键网络自愈';
-
-  @override
-  String get smartSelfHealDesc => '清理 DNS 缓存、仅探测当前节点，失联时再顺序切换';
-
-  @override
-  String get smartSelfHealRun => '立即自愈';
-
-  @override
-  String get smartSelfHealRunning => '正在修复...';
-
-  @override
-  String get smartHealStartVpnFirst => '请先开启 VPN 再执行网络自愈';
-
-  @override
-  String get smartHealStepClean => '步骤 1/4：清理 DNS 缓存并关闭卡死连接...';
-
-  @override
-  String get smartHealStepProbe => '步骤 2/4：正在检测当前节点...';
-
-  @override
-  String get smartHealStepFallback => '步骤 3/4：正在寻找首个可用备用节点...';
-
-  @override
-  String get smartHealStepVerify => '步骤 4/4：正在校验单设备会话...';
-
-  @override
-  String smartHealDoneHealthy(Object node, Object delay) {
-    return '当前节点 $node 状态良好（$delay）';
-  }
-
-  @override
-  String smartHealDoneSwitched(Object node) {
-    return '已平稳切换至可用节点 $node';
-  }
-
-  @override
-  String get smartHealDoneFailed => '无法验证当前节点，请尝试更新订阅配置';
-
-  @override
-  String get smartFootprintTitle => '本机当前会话';
-
-  @override
-  String get smartFootprintIdle => '空闲（VPN 已关闭）';
-
-  @override
-  String smartFootprintSingle(Object node, Object count) {
-    return '1 个节点（$node）· $count 条连接';
-  }
-
-  @override
-  String smartFootprintMultiWarn(Object nodes, Object count) {
-    return '$nodes 个节点同时活跃（$count 条连接）';
-  }
-
-  @override
-  String get smartFootprintCleanup => '收敛连接为单节点';
-
-  @override
-  String get smartFootprintCleanedTip => '已清理旧连接';
-
-  @override
-  String get smartModesSection => '一键智能防护模式';
-
-  @override
-  String get smartModeSingleDevice => '单设备严格防护';
-
-  @override
-  String get smartModeSingleDeviceDesc => '锁定单节点、切换关闭旧连接并禁用 IPv6 并发';
-
-  @override
-  String get smartModeSingleDeviceApplied => '已启用单设备严格防护';
-
-  @override
-  String get smartModePrivacyMax => '极致隐私护盾';
-
-  @override
-  String get smartModePrivacyMaxDesc => '隐藏界面 IP 并禁止系统多任务截屏预览';
-
-  @override
-  String get smartModePrivacyMaxApplied => '已开启极致隐私护盾';
-
-  @override
-  String get smartTopConsumers => '当前高流量消耗';
-
-  @override
-  String get smartTopConsumersEmpty => '暂无活跃流量记录';
-
-  @override
-  String get portalAccountSync => '套餐账户同步';
-
-  @override
-  String get portalConnectSubtitle => '登录以同步实时在线设备数';
-
-  @override
-  String portalConnectedAs(Object email) {
-    return '已同步：$email';
-  }
-
-  @override
-  String get portalSessionExpired => '登录已过期 — 点击重新登录';
-
-  @override
-  String get portalOriginLabel => '套餐网站地址';
-
-  @override
-  String get portalEmailLabel => '账户邮箱';
-
-  @override
-  String get portalPasswordLabel => '密码';
-
-  @override
-  String get portalSecurityFooter => '本地仅保存会话令牌，绝不保存您的明文密码。';
-
-  @override
-  String get portalConnectedTip => '已连接套餐账户';
-
-  @override
-  String get portalDisconnect => '断开账户同步';
-
-  @override
-  String get portalDisconnectedTip => '已断开套餐账户';
-
-  @override
-  String get portalInvalidUrl => '请输入有效的 http/https 网址';
-
-  @override
-  String get portalInvalidEmail => '请输入有效的邮箱地址';
-
-  @override
-  String get planName => '套餐名称';
-
-  @override
-  String subExpiringHoursWarning(Object hours) {
-    return '套餐将在约 $hours 小时后到期，请及时续费以免断网。';
-  }
-
-  @override
-  String subAlertNotificationTitle(Object profile) {
-    return '$profile · 套餐提醒';
-  }
+  String get updateRequiredDesc => '此版本已不再受支持，请更新 FlClash 后继续使用。';
 
   @override
   String securityAlertTitle(Object profile) {
@@ -4510,6 +4466,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get securityLevelDanger => '危险';
 
   @override
+  String get securityLevelTrusted => '已信任';
+
+  @override
   String get securityRescan => '重新扫描配置';
 
   @override
@@ -4524,10 +4483,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get securityAutoHarden => '立即开启一键加固';
 
   @override
-  String get securityAutoHardenDesc => '关闭局域网与控制端口、强制 DoH DNS、开启最高隐私与关键应用直连';
+  String get securityAutoHardenDesc => '关闭局域网与控制端口、强制 DoH DNS 并开启隐私保护';
 
   @override
   String get securityAutoHardenApplied => '已对当前运行配置应用安全加固';
+
+  @override
+  String get securityTrustProfile => '信任此配置且不再提醒';
+
+  @override
+  String get securityTrustProfileDesc => '关闭此配置的重复风险提示（若出现 MITM 或敏感域名劫持仍会警报）';
+
+  @override
+  String get securityTrustedProfileTitle => '已信任此配置（已静音重复提醒）';
+
+  @override
+  String get securityTrustedProfileDesc => '点击恢复此配置的默认安全警报';
+
+  @override
+  String get securityTrustApplied => '已将此配置设为信任并静音重复提醒';
+
+  @override
+  String get securityUntrustApplied => '已恢复此配置的默认安全警报';
 
   @override
   String get securityFindingsTitle => '安全扫描详情';
@@ -4574,6 +4551,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI 隧道节点（80 端口 WS 或 SNI 隧道）';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count 个节点使用 4G/SNI 隧道配置。访问敏感服务建议优先选择 443 端口 TLS 节点。';
+  }
+
+  @override
   String get securityFindingHttpSubTitle => '订阅链接使用未加密的 HTTP';
 
   @override
@@ -4608,152 +4594,290 @@ class AppLocalizationsZh extends AppLocalizations {
   String get securityFindingPlainDnsDesc => '自定义 DNS 未使用 DoH/DoT 加密，域名请求可能被记录。';
 
   @override
-  String get speedBoostPreset => '极致网络加速';
+  String get securityFindingUnscannedTitle => '无法完整扫描配置文件';
 
   @override
-  String get speedBoostPresetDesc =>
-      '开启 Mixed 内核 TCP 栈、MTU 9000、直连系统代理与大窗口 QUIC 优化（保持单设备安全）';
+  String get securityFindingUnscannedDesc =>
+      '配置文件 YAML 格式有误或超过 4 MB 离线扫描上限，请在信任前手动检查。';
 
   @override
-  String get speedBoostAppliedTip => '已启用极致网络加速 (Mixed 内核 + MTU 9000)';
+  String get smartHubTitle => '智能中心';
 
   @override
-  String get expiryAlertsToggle => '套餐到期与安全通知';
+  String get smartHubSubtitle => '快捷预设、网络诊断、测速、流量套餐与面板同步';
 
   @override
-  String get expiryAlertsToggleDesc => '当套餐临近到期、设备超限或检测到风险时在通知栏提醒';
+  String get smartPresetsSection => '快捷预设与防护';
 
   @override
-  String get homeWidgetAddTitle => '添加桌面小组件';
+  String get smartDiagnosticsSection => '网络诊断与工具';
 
   @override
-  String get homeWidgetAddDesc => '在桌面直接查看网速、设备数、到期时间与安全状态并一键开关';
+  String get smartAccountSection => '订阅与账户';
 
   @override
-  String get homeWidgetPinRequested => '请在桌面弹窗中确认添加 FlClash 小组件';
+  String get optimize4gPreset => '4G/5G 移动网络优化';
 
   @override
-  String get homeWidgetPinFallback => '请长按桌面空白处 → 选择微件/小组件 → 将 FlClash 拖到桌面';
+  String get optimize4gPresetDesc => '优化移动 TUN MTU 1400、DNS 路由与 IPv4 稳定性';
 
   @override
-  String get smartMultiWebTitle => '多网站连通与延迟检测';
+  String get optimize4gAppliedTip => '已应用 4G/5G 移动网络优化';
 
   @override
-  String get smartMultiWebRunning => '正在检测多个网站...';
+  String get speedBoostPreset => '极速增强';
 
   @override
-  String get smartMultiWebDesc =>
-      '同时测试 Google、YouTube、TikTok、ChatGPT、GitHub 与 Discord';
+  String get speedBoostPresetDesc => '启用 TCP 并发、统一延迟测速与 BBR 拥塞控制';
 
   @override
-  String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
-    return '$ok/$total 个网站畅通 · 平均 ${avgMs}ms';
+  String get speedBoostAppliedTip => '已应用极速增强';
+
+  @override
+  String get adBlockShieldTitle => '广告与追踪拦截';
+
+  @override
+  String get adBlockShieldDesc => '使用安全规则拦截常见广告与遥测域名';
+
+  @override
+  String get adBlockShieldAppliedTip => '已开启广告与追踪拦截';
+
+  @override
+  String get adBlockShieldDisabledTip => '已关闭广告与追踪拦截';
+
+  @override
+  String get smartFailoverTitle => '智能故障转移';
+
+  @override
+  String get smartFailoverDesc => '被动检测流量停滞并切换至最快的备用节点';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return '上次切换：$from -> $to';
   }
 
   @override
-  String get securityLevelTrusted => '已信任';
+  String get privacyScreenShield => '防截屏隐私保护';
 
   @override
-  String get securityTrustProfile => '信任此配置且不再提醒';
+  String get privacyScreenShieldDesc => '在截屏和任务切换器中隐藏应用内容';
 
   @override
-  String get securityTrustProfileDesc => '关闭此配置的重复风险提示（若出现 MITM 或敏感域名劫持仍会警报）';
+  String get customSniSection => '自定义 SNI 覆盖';
 
   @override
-  String get securityTrustedProfileTitle => '已信任此配置（已静音重复提醒）';
+  String get customSniHostLabel => 'SNI 主机名';
 
   @override
-  String get securityTrustedProfileDesc => '点击恢复此配置的默认安全警报';
+  String get customSniApply => '应用 SNI 覆盖';
 
   @override
-  String get securityTrustApplied => '已将此配置设为信任并静音重复提醒';
+  String get customSniClear => '清除 SNI 覆盖';
 
   @override
-  String get securityUntrustApplied => '已恢复此配置的默认安全警报';
-
-  @override
-  String get securityFindingCarrierSniTitle => '4G / SNI 隧道节点（80 端口 WS 或免流混淆）';
-
-  @override
-  String securityFindingCarrierSniDesc(Object count) {
-    return '$count 个节点使用 4G/SNI 隧道配置。访问敏感服务建议优先选择 443 端口 TLS 节点。';
+  String customSniAppliedTip(Object host) {
+    return '自定义 SNI 已设为 $host';
   }
 
   @override
-  String get appTrafficTitle => '按应用查看网络用量';
+  String get customSniClearedTip => '已清除自定义 SNI 覆盖';
 
   @override
-  String get appTrafficSubtitle => '查看各应用的实时网速、已用流量与完整应用图标';
+  String get customSniInvalidTip => '请输入有效的域名主机名（不允许填写 IP 地址）';
 
   @override
-  String get appTrafficListTitle => '应用流量明细';
+  String get customSniOversizedWarning => '配置文件超过 4 MB，为确保安全已跳过 SNI 覆盖。';
 
   @override
-  String get appTrafficSortSpeed => '实时网速';
+  String get speedtestTitle => '当前节点测速';
 
   @override
-  String get appTrafficSortTotal => '总流量';
+  String get speedtestSubtitle => '通过当前代理测量实际下载速度与首字节延迟';
 
   @override
-  String get appTrafficReset => '重置本次统计';
+  String get speedtestRun => '开始测速';
 
   @override
-  String get appTrafficResetDone => '已重置本次会话的应用流量统计';
+  String get speedtestRunning => '正在测试当前连接...';
 
   @override
-  String get appTrafficRefresh => '刷新';
+  String get speedtestVpnRequired => '请先启动 VPN 再进行测速';
 
   @override
-  String appTrafficActiveApps(Object count) {
-    return '$count 个活跃应用';
+  String get speedtestThroughputLabel => '下载速度';
+
+  @override
+  String get speedtestTtfbLabel => '首字节延迟 (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => '已传输数据';
+
+  @override
+  String get speedtestEndpointLabel => '测试节点';
+
+  @override
+  String get speedtestFailedLabel => '测速失败';
+
+  @override
+  String get speedtestActiveNote => '仅通过当前连接测速，不会更改您选择的节点。多节点后台测速将在后续版本中推出。';
+
+  @override
+  String get leakCheckTitle => 'DNS 与 IP 泄漏检测';
+
+  @override
+  String get leakCheckDesc => '对比代理出口与直连 IP、加密 DNS 与 IPv6 隔离状态';
+
+  @override
+  String get leakCheckProtected => '已保护（隧道运行中）';
+
+  @override
+  String get leakCheckExposed => '未隔离 / 直连出口';
+
+  @override
+  String get leakCheckTunnelIp => '隧道出口 IP';
+
+  @override
+  String get leakCheckDirectIp => '直连运营商 IP';
+
+  @override
+  String get leakCheckDnsStatus => '加密 DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => '已启用（安全）';
+
+  @override
+  String get leakCheckDnsWarn => '未加密或未开启';
+
+  @override
+  String get leakCheckIpv6Safe => '未检测到 IPv6 泄漏';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 与直连出口一致';
+
+  @override
+  String get leakCheckWebRtcNote => '建议结合加密 DNS 开启浏览器的 WebRTC 隐私选项，防止暴露本地网络接口。';
+
+  @override
+  String get dataPlanTitle => '流量套餐与配额';
+
+  @override
+  String get dataPlanSubtitle => '查看订阅流量配额、到期倒计时与提醒开关';
+
+  @override
+  String get dataPlanNoSubscription => '当前配置未提供订阅流量配额信息';
+
+  @override
+  String get dataPlanRemainingLabel => '剩余流量';
+
+  @override
+  String get dataPlanCountdownLabel => '剩余时间';
+
+  @override
+  String get dataPlanDailyBudgetLabel => '每日可用预算';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / 天';
   }
 
   @override
-  String get appTrafficIdle => '空闲';
-
-  @override
-  String get appTrafficEmptyTitle => '暂无应用流量记录';
-
-  @override
-  String get appTrafficEmptyDesc => '开启 VPN 并访问网络后，可在此查看每个应用的实时网速与流量。';
-
-  @override
-  String get appTrafficSystemTraffic => '系统 / 其他';
-
-  @override
-  String appTrafficConns(Object count) {
-    return '$count 个连接';
+  String dataPlanDaysLeft(Object days) {
+    return '剩余 $days 天';
   }
 
   @override
-  String get portalAccountTitle => '网页账户中心';
+  String dataPlanHoursLeft(Object hours) {
+    return '剩余 $hours 小时';
+  }
 
   @override
-  String get portalAccountSubtitle => '登录门户网站以导入订阅、查看流量限额与活跃会话';
+  String get dataPlanExpired => '已过期';
 
   @override
-  String get portalRememberLogin => '记住门户登录信息';
+  String get expiryAlertsToggle => '到期与低流量提醒';
 
   @override
-  String get portalRememberLoginDesc => '在本地保存网址和凭据以便快速重新同步';
+  String get expiryAlertsToggleDesc => '在订阅即将到期或剩余流量偏低时发出提醒';
 
   @override
-  String get portalSignInSync => '登录并同步套餐';
+  String get dataPlanOpenUsage => '查看详细流量统计';
+
+  @override
+  String get dataPlanOpenUsageDesc => '查看按应用、域名与节点分类的流量统计';
+
+  @override
+  String get portalAccountTitle => '面板账户同步';
+
+  @override
+  String get portalAccountSubtitle => '登录以同步套餐流量、设备数和在线会话';
+
+  @override
+  String get portalAccountSync => '关联面板账户';
+
+  @override
+  String get portalConnectSubtitle => '绑定面板以刷新订阅元数据';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return '已登录：$email';
+  }
+
+  @override
+  String get portalOriginLabel => '面板地址';
+
+  @override
+  String get portalEmailLabel => '邮箱';
+
+  @override
+  String get portalPasswordLabel => '密码';
+
+  @override
+  String get portalRememberLogin => '记住网址与邮箱';
+
+  @override
+  String get portalRememberLoginDesc => '仅保存网址与邮箱，绝不保存明文密码';
+
+  @override
+  String get portalSecurityFooter => '密码仅用于登录请求，绝不写入本地存储，本地仅保存会话令牌。';
+
+  @override
+  String get portalSignInSync => '登录并同步';
 
   @override
   String get portalSigningIn => '正在登录...';
 
   @override
-  String get portalNoUrlReturned => '账户已同步，但未返回订阅链接';
+  String get portalRefreshSync => '刷新套餐与会话';
 
   @override
-  String get portalQuotaUsed => '已用流量';
+  String get portalDisconnect => '断开面板账户';
 
   @override
-  String get portalQuotaRemaining => '剩余流量';
+  String get portalConnectedTip => '面板账户已连接并同步';
 
   @override
-  String get portalQuotaResetDay => '每月重置';
+  String get portalDisconnectedTip => '已断开面板账户并清除保存的字段';
+
+  @override
+  String get portalSessionExpired => '面板会话已过期，请重新登录';
+
+  @override
+  String get portalInvalidUrl => '请输入有效的 http:// 或 https:// 面板地址';
+
+  @override
+  String get portalInvalidEmail => '请输入有效的电子邮箱地址';
+
+  @override
+  String get portalNoUrlReturned => '已登录，但面板未返回订阅链接';
+
+  @override
+  String get portalPlanName => '套餐';
+
+  @override
+  String get portalDevicesLabel => '设备数';
+
+  @override
+  String get portalResetDayLabel => '流量重置日';
 
   @override
   String portalResetDayValue(Object day) {
@@ -4764,24 +4888,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get portalCopySubLink => '复制订阅链接';
 
   @override
-  String get portalSubLinkCopied => '已复制订阅链接到剪贴板';
-
-  @override
-  String get portalRefreshSync => '刷新套餐与设备';
-
-  @override
   String portalActiveSessionsTitle(Object count) {
-    return '活跃会话 ($count)';
+    return '在线会话 ($count)';
   }
 
   @override
-  String get portalNoActiveSessions => '该门户未返回活跃会话信息';
+  String get portalNoActiveSessions => '该面板未返回在线会话信息';
 
   @override
-  String get portalQuickActions => '门户快捷入口';
+  String get portalQuickActions => '面板快捷入口';
 
   @override
-  String get portalOpenPlans => '购买 / 续费套餐';
+  String get portalOpenPlans => '套餐与续费';
 
   @override
   String get portalOpenOrders => '我的订单';
@@ -4790,128 +4908,192 @@ class AppLocalizationsZh extends AppLocalizations {
   String get portalOpenInvite => '邀请返利';
 
   @override
-  String get portalOpenTickets => '工单支持';
+  String get portalOpenTickets => '我的工单';
 
   @override
-  String get tetherHubTitle => 'VPN 热点共享 (ADB / Shizuku)';
+  String get bankPrivacyTitle => '银行隐私保护';
 
   @override
-  String get tetherHubSubtitle => '通过本机无线调试（无需 Shizuku）或 Shizuku 共享 VPN 热点';
+  String get bankPrivacySubtitle => '打开银行应用前临时隐藏调试开关';
 
   @override
-  String get shizukuStatusTitle => '特权引擎 (ADB / Shizuku)';
+  String get bankPrivacyStatusSafe => '已保护 · 调试已隐藏';
 
   @override
-  String get shizukuStateNotInstalled => '未安装 Shizuku';
-
-  @override
-  String get shizukuStateNotRunning => '已安装 Shizuku，但服务未运行';
-
-  @override
-  String get shizukuStateNoPermission => '需要授予 FlClash Shizuku 权限';
-
-  @override
-  String get shizukuStateReady => '就绪';
-
-  @override
-  String get shizukuStateActive => '正在通过热点共享 VPN';
-
-  @override
-  String get shizukuRequestPermission => '授予 Shizuku 权限';
-
-  @override
-  String get shizukuOpenApp => '打开 Shizuku 应用';
-
-  @override
-  String get adbPairTitle => '无线调试（无需 Shizuku）';
-
-  @override
-  String get adbPairSubtitle => '在 Android 11+ 配对一次即可无需 Shizuku 直接共享 VPN 热点';
-
-  @override
-  String get adbPairShowNotification => '开启自动检测配对通知';
-
-  @override
-  String get adbPairNotificationShown => '通知栏正在自动扫描配对端口，请打开无线调试并点击使用配对码配对设备';
-
-  @override
-  String adbPairNotificationDetected(Object host, Object port) {
-    return '已发现 $host:$port — 下拉通知栏输入 6 位配对码';
+  String bankPrivacyStatusExposed(Object count) {
+    return '已暴露（$count 项开启）';
   }
 
   @override
-  String get adbPairOpenSettings => '打开无线调试设置';
+  String get bankPrivacyPermissionLabel => '系统权限';
 
   @override
-  String get adbPairHostLabel => 'IP / 主机（可选）';
+  String get bankPrivacyPermissionGranted => '已授予';
 
   @override
-  String get adbPairPortLabel => '配对端口（可选）';
+  String get bankPrivacyPermissionMissing => '需要一次性授权';
 
   @override
-  String get adbPairCodeLabel => '6 位配对码';
+  String get bankPrivacyToggleTitle => '为银行应用隐藏调试';
 
   @override
-  String get adbPairSubmit => '立即配对';
+  String get bankPrivacyToggleDescOn => '调试已隐藏；完成银行业务后关闭即可恢复';
 
   @override
-  String get adbPairInvalidCode => '请输入有效的 6 位数字配对码';
+  String get bankPrivacyToggleDescOff => '进入银行应用前临时关闭 USB 与无线调试';
 
   @override
-  String get tetherHotspotSection => '透明 Wi-Fi 热点（防漏流）';
+  String get bankPrivacySetupSection => '一次性权限设置';
 
   @override
-  String get tetherHotspotToggle => '开启 VPN Wi-Fi 热点';
+  String get bankPrivacySetupDesc =>
+      '通过电脑 ADB 或已授权 Shell 运行一次以下命令，即可自动切换开发者选项：';
 
   @override
-  String get tetherHotspotToggleDesc => '未开启 VPN 时自动启动 VPN，转发热点流量并在断连时自动停止';
+  String get bankPrivacyCopyAdbCommand => '复制 ADB 命令';
 
   @override
-  String get tetherVpnRequired => '请先启动 VPN，然后再开启 Shizuku Wi-Fi 热点';
+  String get bankPrivacyCopyShellCommand => '复制 Shell 命令';
 
   @override
-  String get tetherAutoShareOnVpn => '连接 VPN 时自动开启热点共享';
+  String get bankPrivacyRecheckPermission => '重新检查权限';
 
   @override
-  String get tetherAutoShareOnVpnDesc => '每次开启 VPN 后自动启动 Shizuku 透明热点';
+  String get bankPrivacyFlagsSection => '开发者选项状态';
 
   @override
-  String get tetherIncludeUsb => '包含 USB 与以太网共享';
+  String get bankPrivacyFlagUsb => 'USB 调试';
 
   @override
-  String get tetherIncludeUsbDesc => '同时通过 VPN 隧道共享 USB 或 USB-C 以太网设备';
+  String get bankPrivacyFlagWifi => '无线调试';
 
   @override
-  String get tetherBackendLabel => '当前模式';
+  String get bankPrivacyFlagDev => '开发者选项';
 
   @override
-  String get tetherBackendAdb => '内置 ADB（无需 Shizuku）';
+  String get bankPrivacyFlagOn => '已开启';
 
   @override
-  String get tetherBackendShizuku => 'Shizuku';
+  String get bankPrivacyFlagHidden => '已隐藏';
 
   @override
-  String get tetherBackendNone => '请配对 ADB 或启动 Shizuku';
+  String get bankPrivacyOpenDevSettings => '打开开发者选项';
 
   @override
-  String get adbPairedStatus => '已配对';
+  String get tetherHubTitle => '局域网代理共享';
 
   @override
-  String get adbNotPairedStatus => '未配对';
+  String get tetherHubSubtitle => '通过 Wi-Fi/局域网代理与二维码共享 VPN';
 
   @override
-  String get adbTcpModeTitle => '保留 TCP 5555 端口（无 Wi-Fi 共享 4G）';
+  String get tetherRefreshIp => '刷新局域网 IP';
 
   @override
-  String get adbTcpModeDesc => '开机后首次启动时保留本地端口，关闭 Wi-Fi 用 4G 也能随时启停热点';
+  String get tetherStatusReady => '可供局域网设备连接';
 
   @override
-  String adbTcpActiveBadge(Object port) {
-    return 'TCP $port 就绪（关闭 Wi-Fi 共享 4G 可用）';
+  String get tetherStatusLanOff => '未开启允许局域网连接';
+
+  @override
+  String get tetherStatusNoIp => '未检测到可用的局域网 IPv4';
+
+  @override
+  String get tetherAllowLanDesc => '允许同一局域网内的设备通过 HTTP 和 SOCKS5 代理连接';
+
+  @override
+  String get tetherAllowLanEnabledTip => '已开启局域网代理共享';
+
+  @override
+  String get tetherAllowLanDisabledTip => '已关闭局域网代理共享';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => '无法应用允许局域网设置';
+
+  @override
+  String get tetherAllowLanApplyError => '无法将配置应用到核心，已恢复先前的设置。';
+
+  @override
+  String get tetherEndpointSection => '局域网代理地址';
+
+  @override
+  String get tetherInterfaceIpLabel => '局域网网卡 IP';
+
+  @override
+  String get tetherHostIpLabel => '主机 IP';
+
+  @override
+  String get tetherPortLabel => '端口';
+
+  @override
+  String get tetherProxyUrlLabel => 'HTTP 代理地址';
+
+  @override
+  String get tetherNoLanAddressTitle => '未检测到局域网 IPv4 地址';
+
+  @override
+  String get tetherNoLanAddressDesc => '请连接 Wi-Fi、有线网络或开启设备热点，然后点击刷新。';
+
+  @override
+  String get tetherShowQrButton => '显示二维码';
+
+  @override
+  String get tetherCopyEndpoint => '复制地址';
+
+  @override
+  String get tetherRoadmapSection => '第二阶段规划';
+
+  @override
+  String get tetherPhase2InfoTitle => '免代理透明 TUN 热点将在第二阶段回归';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      '局域网 HTTP 与 SOCKS5 代理共享现已在所有设备上立即可用。无需客户端手动配置代理的透明 TUN 热点共享计划随第二阶段自研 Rust 核心推出。';
+
+  @override
+  String get tetherQrTitle => '局域网代理二维码';
+
+  @override
+  String get tetherQrScanHint => '在同一网络的其他设备上扫描或复制此代理地址';
+
+  @override
+  String get tetherGuideSection => '客户端配置指南';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS 与 Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Wi-Fi 设置 -> 手动代理 -> 主机 $host，端口 $port';
   }
 
   @override
-  String get tetherFallbackSection => '备用局域网代理与 Root';
+  String get tetherGuideDesktopTitle => 'Windows 与 macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return '网络代理设置 -> 手动 HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote => '两台设备需连接至同一 Wi-Fi、局域网或热点网络，并已开启允许局域网连接。';
+
+  @override
+  String get quickControlCenter => '快捷控制中心';
+
+  @override
+  String get dailyTraffic => '每日流量统计';
+
+  @override
+  String get dailyTrafficDesc => '本地记录每日上传和下载流量，最长保留 400 天';
+
+  @override
+  String get dailyTrafficToday => '今天';
+
+  @override
+  String get dailyTraffic7Days => '7 天';
+
+  @override
+  String get dailyTraffic30Days => '30 天';
 
   @override
   String get dailyTrafficRange7d => '7天';
@@ -4921,6 +5103,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dailyTrafficRange30d => '30天';
+
+  @override
+  String get dailyTrafficChartTitle => '每日流量趋势图';
+
+  @override
+  String get dailyTrafficEmptyChart => '该时间段暂无流量记录';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '最近 $count 天每日流量图表，峰值 $peak';
+  }
 
   @override
   String get dailyTrafficPeriodTotal => '周期总计';
@@ -4935,16 +5128,95 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dailyTrafficMonthlyForecast => '30 天预测';
 
   @override
-  String get dailyTrafficChartTitle => '每日流量趋势图';
+  String get dailyTrafficRecord => '记录 400 天每日流量';
+
+  @override
+  String get dailyTrafficRecordDesc => '持久化每日流量数据以便在仪表盘展示';
 
   @override
   String get dailyTrafficClearHistory => '清除流量历史';
 
   @override
+  String get clearDailyTraffic => '清空流量记录';
+
+  @override
+  String get clearDailyTrafficConfirm => '确定清空已保存的 400 天每日流量数据吗？';
+
+  @override
   String get dailyTrafficClearedTip => '已清除每日流量历史记录';
 
   @override
-  String get dailyTrafficEmptyChart => '该时间段暂无流量记录';
+  String get quotaExhaustedHint => '套餐流量已耗尽或已到期';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '日均 $avg · 足够用到期';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '日均 $avg · 预计可用 $days 天';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return '日均 $avg';
+  }
+
+  @override
+  String get appTrafficTitle => '按应用查看网络用量';
+
+  @override
+  String get appTrafficSubtitle => '查看各应用的实时网速、已用流量与完整应用图标';
+
+  @override
+  String get appTrafficRefresh => '刷新';
+
+  @override
+  String get appTrafficReset => '重置本次统计';
+
+  @override
+  String get appTrafficResetDone => '已重置本次会话的应用流量统计';
+
+  @override
+  String get appTrafficSystemTraffic => '系统 / 其他';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count 个活跃应用';
+  }
+
+  @override
+  String get appTrafficSortSpeed => '实时网速';
+
+  @override
+  String get appTrafficSortTotal => '总流量';
+
+  @override
+  String get appTrafficListTitle => '应用流量明细';
+
+  @override
+  String get appTrafficEmptyTitle => '暂无应用流量记录';
+
+  @override
+  String get appTrafficEmptyDesc => '开启 VPN 并访问网络后，可在此查看每个应用的实时网速与流量。';
+
+  @override
+  String get appTrafficIdle => '空闲';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count 个连接';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => '流量套餐与银行隐私';
+
+  @override
+  String get dashboardCarrierBankDesc => '实时查看流量套餐状态，并一键为银行应用隐藏调试模式';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => '隐藏调试模式（银行）';
 
   @override
   String get wallpaperSectionTitle => '自定义应用壁纸';
@@ -4971,169 +5243,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wallpaperScrimTitle => '文字可读遮罩不透明度';
 
   @override
-  String get quickControlCenter => '快捷控制中心';
-
-  @override
-  String get automationSectionTitle => '自动化与智能默认';
-
-  @override
-  String get autoTestAfterSubUpdate => '更新订阅后自动测速';
-
-  @override
-  String get autoTestAfterSubUpdateDesc => '配置刷新 2 秒后若已连接 VPN 则自动测量延迟';
-
-  @override
-  String get autoSortAfterDelayTest => '测速后自动按最低延迟排序';
-
-  @override
-  String get autoSortAfterDelayTestDesc => '延迟测速完成后自动将节点切换为按延迟升序排列';
-
-  @override
-  String get hideTimeoutProxiesLabel => '隐藏超时节点';
-
-  @override
-  String get hideTimeoutProxiesDesc => '隐藏无响应的节点以保持代理列表整洁';
-
-  @override
-  String get portalDevicesLabel => '在线设备';
-
-  @override
-  String get adbPairManualToggle => '手动输入配对码 (备用)';
-
-  @override
-  String get shizukuOptionalNote => '未安装 Shizuku — 使用无线 ADB 时无需安装';
-
-  @override
-  String get smartSharingTrafficSection => '网络共享与流量';
-
-  @override
-  String get smartDiagnosticsSection => '诊断与一键修复';
-
-  @override
-  String get tetherBackendRoot => '自动 Root (su)';
-
-  @override
-  String get quotaDailyBudgetLabel => '每日预算';
-
-  @override
-  String get adbDaemonReadyBadge => '后台守护就绪（关闭 Wi-Fi 共享 4G 持久可用）';
-
-  @override
-  String get tetherLegacyAndroidTitle => '检测到 Android 8–10 设备';
-
-  @override
-  String get tetherLegacyAndroidDesc =>
-      '无线调试共享热点需要 Android 11+，请使用下方的 Root 模式或局域网代理共享。';
-
-  @override
-  String get oemCompatSectionTitle => '机型兼容设置';
-
-  @override
-  String get oemXiaomiGuideTitle => '小米 / Redmi / POCO (MIUI / HyperOS)';
-
-  @override
-  String get oemXiaomiGuideDesc => '请在开发者选项中同时开启“USB 调试（安全设置）”，以免系统拦截热点权限。';
-
-  @override
-  String get oemOppoVivoGuideTitle =>
-      'OPPO / Realme / Vivo (ColorOS / OriginOS)';
-
-  @override
-  String get oemOppoVivoGuideDesc => '请在开发者选项底部开启“禁止权限监控”，且不要误触顶部黄色提醒条。';
-
-  @override
-  String get oemOpenDeveloperOptions => '打开开发者选项';
-
-  @override
-  String get batteryUnrestrictedTitle => '保持后台运行（无限制电池策略）';
-
-  @override
-  String get batteryUnrestrictedDesc => '防止息屏后系统强行终止 VPN 或热点共享';
-
-  @override
-  String get carrierProbeTitle => 'SIM 免流套餐检测与选节点';
-
-  @override
-  String get carrierProbeSubtitle =>
-      '通过 4G 直连检测免流定向包（TikTok、传说对决、YouTube、TV360 等）并自动匹配节点';
-
-  @override
-  String get carrierProbeRun => '立即扫描 4G 免流定向包';
-
-  @override
-  String get carrierProbeRunning => '正在通过 4G 探测定向包...';
-
-  @override
-  String get carrierProbeCarrierLabel => '运营商';
-
-  @override
-  String get carrierProbeStatusZeroRated => '免流 SIM — 检测到可用定向包！';
-
-  @override
-  String get carrierProbeStatusGeneralData => '主流量正常可用（所有目标均可直连）';
-
-  @override
-  String get carrierProbeStatusAllBlocked => '未在 443 或 80 端口检测到可用的免流定向通道';
-
-  @override
-  String get carrierProbeStatusNoCellular => '移动数据 (4G/5G) 未开启 — 请开启 4G 后再扫描';
-
-  @override
-  String get carrierProbeAutoMatch => '一键选择匹配的免流节点';
-
-  @override
-  String carrierProbeAutoMatchDone(Object node) {
-    return '已切换至匹配节点：$node';
-  }
-
-  @override
-  String get carrierProbeNoMatchingNode => '当前配置中未找到匹配的免流节点';
-
-  @override
-  String get carrierProbeNodesSection => '按免流类型分类的节点';
-
-  @override
-  String get carrierProbeEmptyNodes => '当前配置暂无可分类节点';
-
-  @override
-  String get carrierPlanLienQuan => '传说对决 (Garena)';
-
-  @override
-  String get carrierPlanTikTok => 'TikTok';
-
-  @override
-  String get carrierPlanYouTube => 'YouTube';
-
-  @override
-  String get carrierPlanFacebook => 'Facebook / Instagram';
-
-  @override
-  String get carrierPlanZalo => 'Zalo';
-
-  @override
-  String get carrierPlanTv360 => 'TV360 (Viettel)';
-
-  @override
-  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
-
-  @override
-  String get carrierPlanVieOn => 'VieON / ClipTV';
-
-  @override
-  String get carrierPlanGenericZero => '通用免流 / Bug-Host';
-
-  @override
-  String get carrierPlanStandard => '常规节点';
-
-  @override
-  String carrierProbeReachableMs(Object ms) {
-    return '畅通 · ${ms}ms';
-  }
-
-  @override
-  String get carrierProbeBlocked => '未通';
-
-  @override
   String get warpBackupTitle => '一键生成 Cloudflare WARP 免费备用配置';
 
   @override
@@ -5154,510 +5263,111 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get networkAutoSwitchTitle => '按网络自动切换节点 (Wi-Fi ↔ 4G 免流)';
+  String get updateVerifying => '正在校验更新';
 
   @override
-  String get networkAutoSwitchDesc => '切到 4G 自动选择最快免流节点；连回 Wi-Fi 自动恢复常用节点';
+  String get updateVerifyingDesc => '正在校验 SHA-256 签名以确保安装包完整...';
 
   @override
-  String networkAutoSwitched4gTip(String node, String delay) {
-    return '已切至 4G 免流节点：$node ($delay)';
+  String get updateInstalling => '正在安装更新';
+
+  @override
+  String get updateInstallingDesc => '请在系统提示中确认以完成更新，更新后将自动删除 APK 安装包。';
+
+  @override
+  String get updateReadyAutoCleanDesc => '校验通过且已就绪，更新完成后将自动删除 APK 安装包。';
+
+  @override
+  String get updateDeleteFile => '删除 APK';
+
+  @override
+  String get updateInstallNow => '立即安装';
+
+  @override
+  String get adbNotPairedStatus => '未配对';
+
+  @override
+  String get adbPairCodeLabel => '6 位配对码';
+
+  @override
+  String get adbPairHostLabel => 'IP / 主机（可选）';
+
+  @override
+  String get adbPairInvalidCode => '请输入有效的 6 位数字配对码';
+
+  @override
+  String get adbPairManualToggle => '手动输入配对码 (备用)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return '已发现 $host:$port — 下拉通知栏输入 6 位配对码';
   }
 
   @override
-  String networkAutoSwitchedWifiTip(String node, String delay) {
-    return '已回到 Wi-Fi，恢复节点：$node ($delay)';
-  }
+  String get adbPairNotificationShown => '通知栏正在自动扫描配对端口，请打开无线调试并点击使用配对码配对设备';
 
   @override
-  String tetherConnectedClientsTitle(int count) {
-    return '已连接设备 ($count)';
-  }
+  String get adbPairOpenSettings => '打开无线调试设置';
 
   @override
-  String get tetherConnectedClientsEmpty => '当前暂无设备连接到热点';
+  String get adbPairPortLabel => '配对端口（可选）';
 
   @override
-  String get winHotspotSectionTitle => '电脑 VPN 移动热点 (Windows)';
+  String get adbPairShowNotification => '开启自动检测配对通知';
 
   @override
-  String get winHotspotToggleTitle => '开启 Windows 电脑 VPN 热点';
+  String get adbPairSubmit => '立即配对';
 
   @override
-  String get winHotspotToggleDesc =>
-      '一键自动启用 TUN (兼容 NAT) 并开启 Windows 移动热点共享 VPN';
+  String get adbPairSubtitle => '在 Android 11+ 配对一次即可无需 Shizuku 直接共享 VPN 热点';
 
   @override
-  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
-    return '正在共享 $ssid · 已连 $clients/$maxClients 台设备';
-  }
+  String get adbPairTitle => '无线调试（无需 Shizuku）';
 
   @override
-  String get winHotspotSsidLabel => '热点名称 (SSID)';
+  String get adbPairedStatus => '已配对';
 
   @override
-  String get winHotspotOpenSettings => '打开 Windows 移动热点设置';
+  String get autoSortAfterDelayTest => '测速后自动按最低延迟排序';
 
   @override
-  String winHotspotStartedTip(String ssid) {
-    return '已开启 Windows VPN 热点 ($ssid)';
-  }
+  String get autoSortAfterDelayTestDesc => '延迟测速完成后自动将节点切换为按延迟升序排列';
 
   @override
-  String get winHotspotFailedTip => '无法开启 Windows 移动热点，请确认电脑 Wi-Fi 已打开。';
+  String get autoStartOnBoot => '开机自动启动';
 
   @override
-  String get carrierDoctorSectionTitle => 'SIM 卡与免流深度诊断 (7 项)';
+  String get autoStartOnBootDesc => '设备重启完成后自动启动 VPN';
 
   @override
-  String get carrierDoctorSimTitle => '1. 4G/5G 信号与移动数据';
+  String get autoTestAfterSubUpdate => '更新订阅后自动测速';
 
   @override
-  String carrierDoctorSimOk(String carrier) {
-    return '$carrier 移动网络正常在线';
-  }
+  String get autoTestAfterSubUpdateDesc => '配置刷新 2 秒后若已连接 VPN 则自动测量延迟';
 
   @override
-  String get carrierDoctorSimFail => '未检测到 4G/5G 移动网络，请开启移动数据。';
+  String get autoVpnOffWifi => '连接 Wi-Fi 时自动断开';
 
   @override
-  String get carrierDoctorDataTitle => '2. 通用流量与免流通道';
+  String get autoVpnOffWifiDesc => '检测到 Wi-Fi 可用时自动停止 VPN';
 
   @override
-  String get carrierDoctorDataGeneral => 'SIM 卡仍有通用高速流量，普通与免流节点均可使用';
+  String get autoVpnOnCellular => '使用 4G/5G 时自动连接';
 
   @override
-  String carrierDoctorDataZeroRated(int count) {
-    return '通用流量耗尽但检测到 $count 个免流通道畅通，请选择匹配 SNI 节点';
-  }
+  String get autoVpnOnCellularDesc => '切换至移动数据时自动连接 VPN';
 
   @override
-  String get carrierDoctorDataBlocked => '所有探测目标均被拦截，请检查定向包或开关飞行模式换 IP';
+  String get autoVpnOnUntrustedWifi => '连接非信任 Wi-Fi 时自动开启 VPN';
 
   @override
-  String get carrierDoctorDnsTitle => '3. 运营商 4G DNS 解析';
+  String get autoVpnOnUntrustedWifiDesc => '连接到信任列表以外的 Wi-Fi 时自动启用 VPN 保护';
 
   @override
-  String carrierDoctorDnsOk(int count) {
-    return '4G DNS 解析正常 ($count 个服务器)';
-  }
+  String get autoVpnSectionDesc => '无需位置权限即可监听网络状态。手动开关后将暂停自动切换 45 秒。';
 
   @override
-  String get carrierDoctorDnsFail =>
-      '运营商 4G DNS 异常，FlClash 将自动通过 Fake-IP/DoH 绕过';
-
-  @override
-  String get carrierDoctorPortsTitle => '4. TLS 443 / HTTP 80 与劫持跳转';
-
-  @override
-  String get carrierDoctorPortsCaptive => '检测到运营商欠费/充值劫持页，请核对免流包状态';
-
-  @override
-  String carrierDoctorPortsTlsOk(int count) {
-    return 'TLS 443 握手正常 ($count 个免流目标可用)';
-  }
-
-  @override
-  String carrierDoctorPortsHttpOnly(int count) {
-    return '仅 HTTP 80 畅通 ($count 个目标)，建议优先选择 80 端口 WS 节点';
-  }
-
-  @override
-  String get carrierDoctorPortsBlocked => '4G 下 TLS 443 与 HTTP 80 均无响应';
-
-  @override
-  String get carrierDoctorSmoothTitle => '5. 免流流畅模式与 MTU';
-
-  @override
-  String carrierDoctorSmoothOn(int mtu) {
-    return '已开启（拦截 QUIC 强制 TCP/TLS · MTU $mtu）';
-  }
-
-  @override
-  String get carrierDoctorSmoothOff => '未开启 — 点击一键开启免流流畅模式';
-
-  @override
-  String get carrierDoctorApnTitle => '6. APN 代理与 IPv4 转换 (clatd)';
-
-  @override
-  String carrierDoctorApnProxyWarn(String proxy) {
-    return '检测到旧版 APN HTTP 代理 ($proxy) — 点击重置为默认 APN';
-  }
-
-  @override
-  String get carrierDoctorApnClatWarn =>
-      'SIM 卡仅分配 IPv6 且缺少 IPv4 clatd 转换 — 点击重置默认 APN';
-
-  @override
-  String get carrierDoctorApnOk => 'APN 正常（支持 IPv4 且无旧代理）';
-
-  @override
-  String get carrierDoctorClockTitle => '7. 设备时间校准 (VMess / Trojan / TLS)';
-
-  @override
-  String carrierDoctorClockSkewWarn(int seconds) {
-    return '设备时钟偏差 $seconds 秒 (> 90秒)，将导致 VMess/Trojan/TLS 拒连！点击校准日期和时间';
-  }
-
-  @override
-  String carrierDoctorClockOk(int seconds) {
-    return '时间准确（偏差 $seconds 秒 · 符合 90 秒限制）';
-  }
-
-  @override
-  String get carrierDoctorClockUnknown => '暂未在 4G 响应中读取到服务器时间';
-
-  @override
-  String get tetherStrictKillSwitch => 'VPN 断开时自动关闭热点';
-
-  @override
-  String get tetherStrictKillSwitchDesc =>
-      '关闭此项可在 VPN 断开时保留热点并阻断原始 4G 流量，VPN 恢复后自动重连';
-
-  @override
-  String get tetherClientControlTitle => '设备流量与限额';
-
-  @override
-  String get tetherClientNicknameLabel => '设备备注名';
-
-  @override
-  String get tetherClientNicknameHint => '例如：朋友的手机';
-
-  @override
-  String get tetherClientUsageToday => '今日已用流量';
-
-  @override
-  String get tetherClientOnlineTime => '今日在线时长';
-
-  @override
-  String get tetherClientTimeLimit => '每日时长限制（分钟）';
-
-  @override
-  String get tetherClientTimeLimitHint => '0 = 不限制';
-
-  @override
-  String get tetherClientDataLimit => '每日流量限制（MB）';
-
-  @override
-  String get tetherClientDataLimitHint => '0 = 不限制';
-
-  @override
-  String get tetherClientUnlimited => '不限制';
-
-  @override
-  String tetherClientMinutesShort(int minutes) {
-    return '$minutes分钟';
-  }
-
-  @override
-  String get tetherClientBlockToggle => '拉黑此设备';
-
-  @override
-  String get tetherClientBlockDesc => '断开并将该 MAC 地址拉入热点黑名单';
-
-  @override
-  String get tetherClientUnblockAndReset => '解除拉黑并重置今日用量';
-
-  @override
-  String get tetherClientBlockedBadge => '已拉黑';
-
-  @override
-  String get tetherClientReasonTime => '已达今日时长上限';
-
-  @override
-  String get tetherClientReasonData => '已达今日流量上限';
-
-  @override
-  String get tetherClientReasonManual => '已手动拉黑';
-
-  @override
-  String get tetherClientSaveLimits => '保存设备限额';
-
-  @override
-  String get tetherClientSavedTip => '已更新热点设备限额';
-
-  @override
-  String get tetherClientLimitNotice =>
-      '限额断开与拉黑支持 Android 11+ 或 Root。单设备流量优先读取热点接口统计，否则按共享隧道总流量计算。';
-
-  @override
-  String tetherClientBlockedSection(int count) {
-    return '已拦截设备 ($count)';
-  }
-
-  @override
-  String get tetherClientHistorySection => '每日连接历史';
-
-  @override
-  String get tetherClientHistoryTitle => '热点设备连接历史';
-
-  @override
-  String get tetherClientHistoryEmpty => '暂无设备连接记录';
-
-  @override
-  String tetherClientHistoryViewAll(int days) {
-    return '查看按日连接历史（$days 天）';
-  }
-
-  @override
-  String get tetherClientHistoryClear => '清空历史';
-
-  @override
-  String get tetherClientHistoryCleared => '已清空热点连接历史';
-
-  @override
-  String get tetherClientTodayLabel => '今天';
-
-  @override
-  String get tetherClientYesterdayLabel => '昨天';
-
-  @override
-  String tetherClientDaySummary(String label, int devices, String data) {
-    return '$label · $devices 台 · $data';
-  }
-
-  @override
-  String tetherClientSessionsCount(int count) {
-    return '$count 次连接';
-  }
-
-  @override
-  String get adBlockShieldTitle => '一键广告与追踪拦截';
-
-  @override
-  String get adBlockShieldDesc => '为手机和热点共享设备拦截常见广告/埋点域名，同时保护常用应用与银行正常使用';
-
-  @override
-  String get adBlockShieldAppliedTip => '已开启并应用广告拦截护盾';
-
-  @override
-  String get adBlockShieldDisabledTip => '已关闭广告拦截护盾';
-
-  @override
-  String get speedtestTitle => '真实下载测速与优选节点';
-
-  @override
-  String get speedtestSubtitle => '对延迟最低的 5 个节点进行 1 MB 真实下载测速并一键切换最快节点';
-
-  @override
-  String get speedtestRun => '测试前 5 个节点';
-
-  @override
-  String speedtestRunning(int current, int total) {
-    return '正在测速 $current/$total...';
-  }
-
-  @override
-  String get speedtestVpnRequired => '请先连接 VPN，再运行下载测速';
-
-  @override
-  String get speedtestNoNodes => '当前分组中没有可测速的节点';
-
-  @override
-  String speedtestBestBanner(String node, String mbps) {
-    return '最快节点: $node ($mbps Mbps)';
-  }
-
-  @override
-  String get speedtestSwitchAction => '切换';
-
-  @override
-  String speedtestSwitchedTip(String node, String mbps) {
-    return '已切换至 $node ($mbps Mbps)';
-  }
-
-  @override
-  String get speedtestQuarantinedTag => '已隔离';
-
-  @override
-  String get speedtestFailedLabel => '测速失败';
-
-  @override
-  String get speedtestCurrentBadge => '当前';
-
-  @override
-  String get hotspotQrTitle => '热点二维码与 Wi-Fi 设置';
-
-  @override
-  String get hotspotQrDesc => '扫描二维码秒连 VPN 热点，或直接修改热点名称和密码';
-
-  @override
-  String get hotspotQrScanHint => '使用其他手机相机扫码即可连接 VPN 热点';
-
-  @override
-  String get hotspotCopyPassword => '复制密码';
-
-  @override
-  String get hotspotPasswordCopied => '已复制热点密码';
-
-  @override
-  String get hotspotSsidLabel => '热点名称 (SSID)';
-
-  @override
-  String get hotspotPasswordLabel => '热点密码（至少 8 位，留空为开放）';
-
-  @override
-  String get hotspotHiddenSsidToggle => '隐藏热点名称 (Hidden SSID)';
-
-  @override
-  String get hotspotSaveWifiConfig => '保存 Wi-Fi 设置';
-
-  @override
-  String get hotspotWifiSavedTip => '已更新热点 Wi-Fi 配置';
-
-  @override
-  String get hotspotSsidEmptyError => '热点名称不能为空';
-
-  @override
-  String get hotspotPasswordMinLenError => '密码需留空或为 8–63 位字符';
-
-  @override
-  String get hotspotSoftApUnsupported => '当前系统或权限状态暂不支持读取或修改热点配置';
-
-  @override
-  String get hotspotAutoTitle => '热点自动化与访客默认限额';
-
-  @override
-  String get hotspotAutoDesc => '新设备提醒与一键拉黑、访客限额、80% 预警、低电量保护及定时关闭';
-
-  @override
-  String get hotspotAutoNotifyNewClient => '新设备接入即时提醒';
-
-  @override
-  String get hotspotAutoNotifyNewClientDesc => '发现新设备连入热点时发送通知并附带“立即拉黑”按钮';
-
-  @override
-  String get hotspotAutoWarn80 => '达到 80% 时长或流量时预警';
-
-  @override
-  String get hotspotAutoWarn80Desc => '在设备因限额自动断网前提前发出通知';
-
-  @override
-  String get hotspotAutoGuestTimeLabel => '访客默认时长限制';
-
-  @override
-  String get hotspotAutoGuestDataLabel => '访客默认流量限制';
-
-  @override
-  String get hotspotAutoBatteryGuardLabel => '低电量保护（低于此电量自动停止）';
-
-  @override
-  String get hotspotAutoSleepTimerLabel => '定时自动关闭热点';
-
-  @override
-  String get hotspotAutoIdleStopLabel => '无设备连接自动停止（空闲）';
-
-  @override
-  String get hotspotAutoOff => '关闭';
-
-  @override
-  String hotspotAutoBatteryOption(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String hotspotAutoMbOption(int mb) {
-    return '$mb MB';
-  }
-
-  @override
-  String hotspotAutoMinOption(int minutes) {
-    return '$minutes 分钟';
-  }
-
-  @override
-  String hotspotAutoSleepActiveUntil(String time) {
-    return '将在 $time 自动停止';
-  }
-
-  @override
-  String get hotspotAutoSavedTip => '已保存热点自动化设置';
-
-  @override
-  String get adbDiagTitle => '一键 ADB 与 Shizuku 诊断';
-
-  @override
-  String get adbDiagDesc => '检查无线调试配对、TCP 5555 守护进程、协议版本与 Shizuku 状态';
-
-  @override
-  String get adbDiagRun => '重新检测';
-
-  @override
-  String get adbDiagSdkRow => 'Android SDK 版本';
-
-  @override
-  String get adbDiagWifiRow => '已连接互联网 Wi-Fi';
-
-  @override
-  String get adbDiagPairedRow => '已配对无线调试';
-
-  @override
-  String get adbDiagDaemonRow => '后台共享守护进程';
-
-  @override
-  String get adbDiagContractRow => 'Helper 协议版本';
-
-  @override
-  String get adbDiagTcpRow => 'TCP 5555 端口就绪';
-
-  @override
-  String get adbDiagWirelessPortRow => 'mDNS 调试连接端口';
-
-  @override
-  String get adbDiagShizukuRow => 'Shizuku 服务与权限';
-
-  @override
-  String get adbDiagRootRow => 'Root (su) 权限';
-
-  @override
-  String get adbDiagRecReadyOffline =>
-      '就绪 — 守护进程/TCP 5555 已保活，关闭 Wi-Fi 共享 4G 可正常使用。';
-
-  @override
-  String get adbDiagRecReadyWifi => '已在 Wi-Fi 下配对就绪 — 可直接开启 VPN 热点。';
-
-  @override
-  String get adbDiagRecReadyShizuku => '已授予 Shizuku 权限并就绪。';
-
-  @override
-  String get adbDiagRecReadyRoot => '已检测到可用的 Root 权限。';
-
-  @override
-  String get adbDiagRecNeedAndroid11 => '无线调试需要 Android 11+，请改用 Root 或局域网代理模式。';
-
-  @override
-  String get adbDiagRecNeedPair => '请开启自动发现通知并在无线调试设置中完成一次配对。';
-
-  @override
-  String get adbDiagRecNeedWifiOrTcp =>
-      '重启手机后请在连接 Wi-Fi 时开启无线调试片刻以激活 TCP 5555，之后即可无 Wi-Fi 共享 4G。';
-
-  @override
-  String get adbDiagRecNeedToggle => '请在连接 Wi-Fi 时开关一次无线调试开关，以便识别端口。';
-
-  @override
-  String get tetherHistoryChart7dTitle => '近 7 天热点流量趋势';
-
-  @override
-  String get tetherHistoryTopDevicesTitle => '高频用量设备（近 7 天）';
-
-  @override
-  String get tetherHistoryExportJson => '导出 JSON';
-
-  @override
-  String get tetherHistoryImportJson => '导入 JSON';
-
-  @override
-  String get tetherHistoryExportCopied => '已复制热点规则与历史 JSON';
-
-  @override
-  String get tetherHistoryImportHint => '请粘贴导出的热点 JSON';
-
-  @override
-  String get tetherHistoryImportSuccess => '已成功导入热点规则与历史';
-
-  @override
-  String get tetherHistoryImportFailed => '无效或不支持的热点 JSON';
+  String get autoVpnSectionTitle => '自动 VPN 与开机自启';
 
   @override
   String get autoVpnTrustedWifiOnly => '仅在受信任的 Wi-Fi 下自动断开 VPN';
@@ -5667,399 +5377,49 @@ class AppLocalizationsZh extends AppLocalizations {
       '公共 Wi-Fi 下保持 VPN 开启；仅当连接到下方信任列表中的 SSID 时才自动断开';
 
   @override
-  String get autoVpnOnUntrustedWifi => '连接非信任 Wi-Fi 时自动开启 VPN';
-
-  @override
-  String get autoVpnOnUntrustedWifiDesc => '连接到信任列表以外的 Wi-Fi 时自动启用 VPN 保护';
-
-  @override
-  String get addCurrentWifiSsid => '添加当前 Wi-Fi';
-
-  @override
-  String addedCurrentWifiSsidTip(String ssid) {
-    return '已添加受信任 Wi-Fi：$ssid';
-  }
-
-  @override
-  String get currentWifiSsidUnavailable =>
-      '无法读取当前 Wi-Fi 名称（请先连接 Wi-Fi 并授予位置权限）';
-
-  @override
-  String get adbUsbDebugOfflineWarnTitle => '保持 USB 调试开启以在关闭 Wi-Fi 时使用 4G 共享';
-
-  @override
-  String get adbUsbDebugOfflineWarnDesc =>
-      '在 Android 11+ 上，若关闭 USB 调试，断开 Wi-Fi 时系统会自动停止 ADB 并关闭 TCP 5555 端口。点此打开开发者选项并保持 USB 调试开启（无需连接数据线）。';
-
-  @override
-  String get adbDiagUsbDebugRow => 'USB 调试（断 Wi-Fi 时保活 TCP 5555）';
-
-  @override
-  String get adbDiagRecReadyNeedUsbDebug =>
-      '当前可正常共享，但 USB 调试已关闭 — 关闭 Wi-Fi 后 Android 11+ 会停止 TCP 5555。请保持开启 USB 调试以支持无 Wi-Fi 共享 4G。';
-
-  @override
-  String get adbDiagRecNeedUsbDebugOffline =>
-      '当前 Wi-Fi 与 USB 调试均已关闭，系统已停止 ADB/TCP 5555。请在开发者选项中开启 USB 调试，然后连接一次 Wi-Fi 并开启无线调试以激活 TCP 5555。';
-
-  @override
-  String get tetherHotspotStarting => '正在开启 VPN 热点...';
-
-  @override
-  String get tetherHotspotStopping => '正在关闭 VPN 热点...';
-
-  @override
-  String get tetherSystemHotspotOnWarnTitle => '系统热点已开启（尚未经过 VPN 保护）';
-
-  @override
-  String get tetherSystemHotspotOnWarnDesc => '点击立即将当前热点接入 VPN 通道并实时统计已连接设备。';
-
-  @override
-  String get tetherUpstreamRouteLabel => '防 IP 泄漏保护';
-
-  @override
-  String tetherUpstreamVpnLocked(String iface) {
-    return '已锁定 VPN ($iface)';
-  }
-
-  @override
-  String get tetherUpstreamHealing => '正在重连 VPN 通道...';
-
-  @override
-  String get tetherUpstreamVerifying => '正在校验 VPN 路由...';
-
-  @override
-  String get oemHuaweiGuideTitle => '华为 / 荣耀 (EMUI & MagicOS)';
-
-  @override
-  String get oemHuaweiGuideDesc =>
-      '请在开发者选项中开启“仅充电模式下允许 ADB 调试”，并关闭 FlClash 的电池自动管理。';
-
-  @override
-  String get oemSamsungGuideTitle => '三星 Galaxy (One UI)';
-
-  @override
-  String get oemSamsungGuideDesc =>
-      '将 FlClash 电池设为“无限制”并添加到“从不自动休眠的应用程序”，确保锁屏不断开共享。';
-
-  @override
-  String get oemTranssionGuideTitle => '传音 Tecno / Infinix / itel (HiOS & XOS)';
-
-  @override
-  String get oemTranssionGuideDesc =>
-      '请在手机管家 (Phone Master) 中开启自启动，并保持 ADB / 开发者选项开启以防热点服务被清理。';
-
-  @override
-  String get oemOpenBackgroundSettings => '打开品牌后台与电池设置';
-
-  @override
-  String get bankPrivacyTitle => '隐藏调试与银行保护';
-
-  @override
-  String get bankPrivacySubtitle => '无需 VPN，一键隐藏 USB 与无线调试后打开银行 App';
-
-  @override
-  String get bankPrivacyHeroSafeTitle => '可安全打开银行应用';
-
-  @override
-  String get bankPrivacyHeroSafeDesc =>
-      '开发者选项、USB 调试与无线调试已全部隐藏，银行与政务应用不会触发安全拦截。';
-
-  @override
-  String bankPrivacyHeroExposedTitle(int count) {
-    return '仍有 $count 项调试状态开启';
-  }
-
-  @override
-  String get bankPrivacyHeroExposedDesc => '开启开发者选项或调试模式时，部分银行、支付与政务应用可能会拒绝运行。';
-
-  @override
-  String get bankPrivacyChipDev => '开发者选项';
-
-  @override
-  String get bankPrivacyChipUsb => 'USB 调试';
-
-  @override
-  String get bankPrivacyChipWifi => '无线调试';
-
-  @override
-  String get bankPrivacyChipHidden => '已隐藏';
-
-  @override
-  String get bankPrivacyChipOn => '已开启';
-
-  @override
-  String get bankPrivacyControlSection => '隐藏模式与权限';
-
-  @override
-  String get bankPrivacyMasterToggleTitle => '为银行应用隐藏调试模式';
-
-  @override
-  String get bankPrivacyMasterToggleDescOff => '开启后按下方选定模式隐藏（自动保存当前配置以便恢复）';
-
-  @override
-  String get bankPrivacyMasterToggleDescOn => '调试状态已全面隐藏 — 随时关闭即可恢复原有开发者设置';
-
-  @override
-  String get bankPrivacyGrantAutoTitle => '一次性授予权限（仅需一次）';
-
-  @override
-  String get bankPrivacyGrantAutoDescReady =>
-      '点击授权后即可免 VPN、免 ADB、免 Root 随时切换开发者选项';
+  String get automationSectionTitle => '自动化与智能默认';
 
   @override
   String get bankPrivacyGrantAutoDescPairFirst =>
       '需要先配对一次无线调试（或启动 Shizuku/Root）— 点击立即配置';
 
   @override
-  String get bankPrivacyCopyAdbTitle => '复制电脑 ADB 授权命令';
+  String get bankPrivacyGrantAutoDescReady =>
+      '点击授权后即可免 VPN、免 ADB、免 Root 随时切换开发者选项';
 
   @override
-  String get bankPrivacyCopyAdbCopied => '已复制 ADB 授权命令到剪贴板';
+  String get bankPrivacyGrantAutoTitle => '一次性授予权限（仅需一次）';
 
   @override
-  String get bankPrivacyHotspotWarnTitle => 'VPN 热点正在运行中';
+  String get batteryUnrestrictedDesc => '防止息屏后系统强行终止 VPN 或热点共享';
 
   @override
-  String get bankPrivacyHotspotWarnDesc =>
-      'Android 11+ 关闭 USB 调试会停止系统 ADB 后台，可能会暂停 VPN 热点，关闭隐藏模式即可恢复。';
+  String get batteryUnrestrictedTitle => '保持后台运行（无限制电池策略）';
 
   @override
-  String get bankPrivacyFlagsSection => '当前调试开关实时状态';
-
-  @override
-  String get bankPrivacyFlagDevTitle => '开发者选项';
-
-  @override
-  String get bankPrivacyFlagUsbTitle => 'USB 调试';
-
-  @override
-  String get bankPrivacyFlagWifiTitle => '无线调试';
-
-  @override
-  String get bankPrivacyOpenDevSettings => '打开系统开发者选项';
-
-  @override
-  String get bankPrivacyBankToolsSection => '银行应用分流与快捷磁贴';
-
-  @override
-  String get bankPrivacyBypassBankTitle => '一键让银行/支付应用绕过 VPN';
-
-  @override
-  String get bankPrivacyBypassBankDesc => '让银行和政务应用直连本地网络，避免海外 VPN IP 导致登录受限';
-
-  @override
-  String get bankPrivacyManageAccessTitle => '自定义应用分流名单';
-
-  @override
-  String get bankPrivacyTileTipTitle => '下拉控制中心快捷磁贴';
-
-  @override
-  String get bankPrivacyTileTipDesc => '下拉系统快捷设置 -> 编辑 -> 添加“隐藏开发者”磁贴，随时随地一键切换';
-
-  @override
-  String get bankPrivacyHotspotShortcutTitle => '使用银行前隐藏开发者模式';
-
-  @override
-  String get bankPrivacyHotspotShortcutDescSafe => '调试开关已全面隐藏 — 可安全打开银行应用';
-
-  @override
-  String bankPrivacyHotspotShortcutDescExposed(int count) {
-    return '有 $count 项调试已开启 — 点击在打开银行前一键隐藏';
+  String carrierCustomHostAppliedTip(String host) {
+    return '已将 SNI $host 应用到当前配置（已保留 Reality 节点）。';
   }
 
   @override
-  String get carrierProbeSupportedSimsLabel => '支持 SIM 运营商';
-
-  @override
-  String get carrierProbeSupportedSimsValue =>
-      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
-
-  @override
-  String get carrierPlanHttp80Open => 'HTTP 80 已开放 (KLVTLT / WebSocket)';
-
-  @override
-  String get carrierDoctorDataHttp80Only =>
-      '主流量已耗尽，但 HTTP 80 (KLVTLT) 端口连通 — 请选择 WebSocket 80 / KLVTLT 节点';
-
-  @override
-  String get carrierDoctorPortsHttp80Klvtlt =>
-      '仅 HTTP 80 (KLVTLT) 端口连通且 TLS 443 受阻 — 建议优先使用 WebSocket 80 端口节点';
-
-  @override
-  String get bankPrivacyHeroHotspotSafeTitle => '已隐藏开发者 · 保留 USB 调试';
-
-  @override
-  String get bankPrivacyHeroHotspotSafeDesc =>
-      '已隐藏开发者选项与无线调试，同时保留 USB 调试以防 Wi-Fi VPN 热点中断（支持纯 4G/5G）。';
-
-  @override
-  String get bankPrivacyMasterToggleDescKeepHotspot =>
-      '开发者选项已隐藏 · USB 调试保持开启以分享热点（严格银行仍可能拦截）';
-
-  @override
-  String get bankPrivacyModeKeepHotspotTitle => '保留 USB 调试 · VPN 热点模式';
-
-  @override
-  String get bankPrivacyModeKeepHotspotDesc =>
-      '保持 USB 调试开启以便在 4G/5G 下共享热点，仅隐藏开发者选项与无线 ADB。注意：严格银行仍会检测 USB 调试。';
-
-  @override
-  String get bankPrivacyModeFullTitle => '全部隐藏 · 最严格银行检测';
-
-  @override
-  String get bankPrivacyModeFullDesc =>
-      '同时关闭开发者选项、USB 调试与无线 ADB。恢复前会暂停 ADB Wi-Fi 热点。';
-
-  @override
-  String get bankPrivacyOfflineFullWarnTitle => '当前处于无 Wi-Fi 的 4G/5G 网络';
-
-  @override
-  String get bankPrivacyOfflineFullWarnDesc =>
-      '关闭 USB 调试会在 Android 11+ 上停止 TCP 5555。若需再开热点请连 Wi-Fi 后恢复，或改用局域网代理。';
-
-  @override
-  String bankPrivacyBypassBankActiveDesc(int count) {
-    return '已将 $count 个银行与钱包应用设为直连（已生效）';
+  String carrierCustomHostApplyTitle(String host) {
+    return '将 \"$host\" 应用到当前配置';
   }
 
   @override
-  String bankPrivacyBypassBankRemovedTip(int count) {
-    return '已取消 $count 个银行应用的 VPN 绕过';
-  }
+  String get carrierCustomHostDnsRow => '4G DNS 解析';
 
   @override
-  String get bankPrivacyBypassBankZeroDongNote =>
-      '免流/零余额卡请保持关闭，并使用本地 VPN 节点联网。';
+  String get carrierCustomHostHttpRow => 'HTTP 80 端口';
 
   @override
-  String get carrierPlanFptPlay => 'FPT Play';
-
-  @override
-  String get carrierPlanSpotify => 'Spotify';
-
-  @override
-  String get carrierPlanNetflix => 'Netflix';
-
-  @override
-  String get bankPrivacyHeroDebugOnlyTitle => '已隐藏 2 项调试 · 银行就绪';
-
-  @override
-  String get bankPrivacyMasterToggleDescDebugOnly =>
-      'USB 与无线调试已关闭（开发者选项保持开启）— 随时关闭开关即可恢复';
-
-  @override
-  String get bankPrivacyModeDebugOnlyTitle => '仅隐藏 2 项调试 · 保留开发者（默认）';
-
-  @override
-  String get bankPrivacyModeDebugOnlyDesc =>
-      '关闭 USB 与无线调试以通过银行检测，同时保留开发者选项。恢复前将暂停 ADB 热点。';
-
-  @override
-  String get bankPrivacyHotspotCompatLabel => 'VPN 热点 (ADB)';
-
-  @override
-  String get bankPrivacyHotspotCompatReady => '可用（USB 调试开启）';
-
-  @override
-  String get bankPrivacyHotspotCompatPaused => '已暂停（USB 调试关闭）';
-
-  @override
-  String get bankPrivacyFlagUsbDescOn => '当前开启（用于开启 VPN 热点 · 打开银行前请关闭）';
-
-  @override
-  String get bankPrivacyFlagWifiDescOn => '当前开启（关闭即可向银行隐藏）';
-
-  @override
-  String get bankPrivacyFlagDevDescOn => '当前开启（关闭两项调试后多数银行均可放行）';
-
-  @override
-  String get bankPrivacyFlagHiddenDesc => '已关闭 · 已向银行应用隐藏';
-
-  @override
-  String bankPrivacyFlagToggledOffTip(String flag) {
-    return '已关闭并隐藏：$flag';
-  }
-
-  @override
-  String bankPrivacyFlagToggledOnTip(String flag) {
-    return '已开启：$flag';
-  }
-
-  @override
-  String get bankPrivacyQuickLaunchSection => '一键安全启动银行应用';
-
-  @override
-  String get bankPrivacyQuickLaunchEmpty => '暂未检测到已安装的银行与钱包应用';
-
-  @override
-  String get bankPrivacyQuickLaunchHint => '点击自动隐藏调试并直接打开应用';
-
-  @override
-  String bankPrivacyQuickLaunchMore(int count) {
-    return '展开其余 $count 个银行应用';
-  }
-
-  @override
-  String get bankPrivacyQuickLaunchLess => '收起银行应用列表';
-
-  @override
-  String bankPrivacyLaunchedTip(String app) {
-    return '已隐藏调试 · 正在打开 $app';
-  }
-
-  @override
-  String get bankPrivacyAutoRestoreTitle => '自动恢复调试计时器';
-
-  @override
-  String get bankPrivacyAutoRestoreOff => '关闭';
-
-  @override
-  String bankPrivacyAutoRestoreMinutes(int minutes) {
-    return '$minutes 分钟';
-  }
-
-  @override
-  String get bankPrivacyAutoRestoreDesc => '倒计时结束后自动重新开启调试，避免忘记恢复影响热点分享';
-
-  @override
-  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
-    return '约 $minutes 分钟后自动恢复（也可在通知栏点击一键恢复）';
-  }
-
-  @override
-  String bankPrivacyAutoRestoreSetTip(String value) {
-    return '自动恢复计时：$value';
-  }
-
-  @override
-  String get tetherBankProxySection => '银行友好热点分享 (局域网代理 · 免 ADB)';
-
-  @override
-  String get tetherBankProxyToggleTitle => '通过 HTTP 代理分享 VPN (Allow LAN)';
-
-  @override
-  String get tetherBankProxyToggleDesc => '无需保持 USB 调试开启即可共享网络 — 与严格银行风控兼容';
-
-  @override
-  String get tetherBankProxyOpenSystemHotspot => '打开系统个人热点设置';
-
-  @override
-  String get tetherBankProxyHideDebugNow => '立即隐藏 2 项调试 (保持代理分享)';
-
-  @override
-  String get tetherBankProxyGuideTitle => '两步连接设置';
-
-  @override
-  String tetherBankProxyGuideDesc(String address) {
-    return '开启系统热点 -> 在另一台设备的 Wi-Fi 代理中选择手动并填入：$address';
-  }
-
-  @override
-  String get carrierCustomHostSection => '自定义 4G 免流 SNI / 域名测速';
+  String get carrierCustomHostInvalid => '请输入有效域名（如 m.tiktok.com）';
 
   @override
   String get carrierCustomHostLabel => '域名 / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular => '未检测到活跃的 4G/5G 蜂窝网络，请开启移动数据。';
 
   @override
   String get carrierCustomHostRun => '直连 4G 流量探测该域名';
@@ -6068,175 +5428,99 @@ class AppLocalizationsZh extends AppLocalizations {
   String get carrierCustomHostRunning => '正在通过 4G 直连探测...';
 
   @override
-  String get carrierCustomHostInvalid => '请输入有效域名（如 m.tiktok.com）';
-
-  @override
-  String get carrierCustomHostNoCellular => '未检测到活跃的 4G/5G 蜂窝网络，请开启移动数据。';
-
-  @override
-  String get carrierCustomHostDnsRow => '4G DNS 解析';
+  String get carrierCustomHostSection => '自定义 4G SNI / 域名连通性检测';
 
   @override
   String get carrierCustomHostTlsRow => 'TLS 443 握手';
 
   @override
-  String get carrierCustomHostHttpRow => 'HTTP 80 端口';
+  String get carrierPlanFacebook => 'Facebook / Instagram';
 
   @override
-  String get carrierCustomHostCaptiveWarn => 'HTTP 80 检测到运营商充值/门户重定向';
+  String get carrierPlanFptPlay => 'FPT Play';
 
   @override
-  String get dashboardCarrierBankTitle => 'SIM 4G 与银行保护';
+  String get carrierPlanGenericCarrier => '运营商数据套餐';
 
   @override
-  String get dashboardCarrierBankDesc => '实时查看 SIM 免流状态并一键隐藏调试打开银行';
+  String get carrierPlanLienQuan => '传说对决 (Garena)';
 
   @override
-  String get dashboardCarrierBankTapProbe => '点击检测 SIM 套餐与测试 SNI 域名';
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
 
   @override
-  String get dashboardCarrierBankToggleTitle => '隐藏调试 (银行)';
+  String get carrierPlanNetflix => 'Netflix';
 
   @override
-  String get bankPrivacyAuditSection => '银行应用启动前安全自检';
+  String get carrierPlanSpotify => 'Spotify';
 
   @override
-  String get bankPrivacyAuditFlagsTitle => 'USB 与无线调试';
+  String get carrierPlanStandard => '常规节点';
 
   @override
-  String get bankPrivacyAuditFlagsOk => '已隐藏 · 可安全打开银行应用';
+  String get carrierPlanTikTok => 'TikTok';
 
   @override
-  String bankPrivacyAuditFlagsWarn(int count) {
-    return '已开启 $count 项调试 · 点击隐藏';
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => '一键选择匹配的套餐节点';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '已切换至匹配节点：$node';
   }
 
   @override
-  String get bankPrivacyAuditBypassTitle => '银行应用 VPN 绕过';
+  String get carrierProbeBlocked => '未通';
 
   @override
-  String get bankPrivacyAuditBypassNone => '暂未检测到支持的银行应用';
+  String get carrierProbeCarrierLabel => '运营商';
 
   @override
-  String bankPrivacyAuditBypassOk(int bypassed) {
-    return '$bypassed 个银行应用已设为直连';
+  String get carrierProbeNoMatchingNode => '当前配置中未找到匹配的运营商套餐节点';
+
+  @override
+  String get carrierProbeNodesSection => '按运营商套餐分类的节点';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '畅通 · ${ms}ms';
   }
 
   @override
-  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
-    return '已绕过 $bypassed/$total 个 · 点击补全';
-  }
+  String get carrierProbeRun => '立即检测 4G SIM 数据套餐';
 
   @override
-  String get bankPrivacyAuditA11yTitle => '无障碍服务';
+  String get carrierProbeRunning => '正在通过 4G 检测运营商套餐...';
 
   @override
-  String get bankPrivacyAuditA11yOk => '0 个第三方服务已启用 · 安全';
+  String get carrierProbeStatusAllBlocked => '未在 443 或 80 端口检测到可用的套餐服务主机';
 
   @override
-  String bankPrivacyAuditA11yWarn(int count, String names) {
-    return '已启用 $count 个 ($names) · 严格银行可能提示风险';
-  }
+  String get carrierProbeStatusGeneralData => '主流量正常可用（所有目标均可直连）';
 
   @override
-  String get bankPrivacyPinShortcutTooltip => '固定安全快捷方式到桌面';
+  String get carrierProbeStatusNoCellular => '移动数据 (4G/5G) 未开启 — 请开启 4G 后再扫描';
 
   @override
-  String get bankPrivacyManageCustomAppsTitle => '管理自定义安全应用';
+  String get carrierProbeStatusPlanHosts => '4G/5G 网络下检测到可用的套餐服务主机';
 
   @override
-  String get bankPrivacyManageCustomAppsDesc => '将其他应用加入一键隐藏调试启动列表';
+  String get carrierProbeSubtitle =>
+      '通过 4G 检测运营商数据套餐（TikTok、传说对决、YouTube、TV360 等）并自动匹配节点';
 
   @override
-  String get bankPrivacyManageCustomAppsSearchHint => '应用名称或包名';
-
-  @override
-  String get bankPrivacyManageCustomAppsEmpty => '未找到匹配的应用。';
-
-  @override
-  String get tetherBankProxyPacTitle => '自动代理配置 (PAC 地址)';
-
-  @override
-  String tetherBankProxyPacCopied(String url) {
-    return '已复制 PAC 地址: $url';
-  }
-
-  @override
-  String get tetherBankProxyPacQrTitle => 'PAC 配置二维码与说明';
-
-  @override
-  String get tetherBankProxyPacQrSubtitle => '客户端自动直连局域网与银行应用';
-
-  @override
-  String get tetherBankProxyPacQrDesc =>
-      '在 iPhone/iPad (Wi-Fi → 配置代理 → 自动) 或电脑中填入此 PAC 地址，局域网与银行流量将自动直连。';
-
-  @override
-  String carrierCustomHostActiveTitle(String host) {
-    return '当前 SNI 覆盖: $host';
-  }
-
-  @override
-  String get carrierCustomHostActiveDesc => '点击恢复配置原有的 SNI / Host';
-
-  @override
-  String carrierCustomHostApplyTitle(String host) {
-    return '将 \"$host\" 应用到当前配置';
-  }
-
-  @override
-  String get carrierCustomHostApplyDesc =>
-      '无损覆盖 TLS SNI / WS Host（保留 Reality 节点不变）';
-
-  @override
-  String carrierCustomHostAppliedTip(String host) {
-    return '已将 SNI $host 应用到当前配置（已保留 Reality 节点）。';
-  }
-
-  @override
-  String get carrierCustomHostRevertedTip => '已恢复配置原有的 SNI / Host。';
-
-  @override
-  String get bankPrivacyGuardSection => '常驻银行防护与实时提醒';
-
-  @override
-  String get bankPrivacyGuardTitle => '状态栏常驻守护通知';
-
-  @override
-  String get bankPrivacyGuardDesc => '始终显示 USB 调试状态（点击即可隐藏/恢复），并在打开银行应用时自动弹出提醒';
-
-  @override
-  String get bankPrivacyGuardUsageTitle => '检测银行应用启动';
-
-  @override
-  String get bankPrivacyGuardUsageReady => '已启用 · 调试开启状态下进入银行/钱包应用时立即弹出快捷关闭提醒';
-
-  @override
-  String get bankPrivacyGuardUsageNeed => '点击授予使用情况访问权限（支持 ADB 自动授权或打开设置）';
-
-  @override
-  String get bankPrivacyGuardNotifPermTitle => '需要通知权限';
-
-  @override
-  String get bankPrivacyGuardNotifPermDesc => '点击打开应用详情并允许 FlClash 发送通知';
-
-  @override
-  String get bankPrivacyGuardNeedSecureDesc => '请同时授予下方一次性安全设置权限，以便点击通知直接关闭调试';
-
-  @override
-  String get coreMemoryMode => '核心内存上限';
-
-  @override
-  String get coreMemoryModeDesc => '设置 Go 运行时软内存上限，减少 Android 后台杀进程';
-
-  @override
-  String get coreMemoryModeLow => '低内存 (96 MB)';
-
-  @override
-  String get coreMemoryModeBalanced => '均衡 (160 MB)';
-
-  @override
-  String get coreMemoryModeMaximum => '性能 (无限制)';
+  String get carrierProbeTitle => 'SIM 数据套餐诊断与选节点';
 
   @override
   String get delayTestConcurrency => '测速并发数';
@@ -6247,48 +5531,166 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get hideTimeoutProxiesDesc => '隐藏无响应的节点以保持代理列表整洁';
+
+  @override
+  String get homeWidgetAddDesc => '在桌面直接查看网速、设备数、到期时间与安全状态并一键开关';
+
+  @override
+  String get homeWidgetAddTitle => '添加桌面小组件';
+
+  @override
+  String get homeWidgetPinFallback => '请长按桌面空白处 → 选择微件/小组件 → 将 FlClash 拖到桌面';
+
+  @override
+  String get homeWidgetPinRequested => '请在桌面弹窗中确认添加 FlClash 小组件';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return '已复制代理地址：$address';
+  }
+
+  @override
+  String get hotspotLanProxy => '开启热点局域网代理共享';
+
+  @override
+  String get hotspotLanProxyDesc => '无需 Root，允许连接热点的设备配置 HTTP/SOCKS 代理上网';
+
+  @override
+  String get hotspotProxyAddress => '热点代理地址（点击复制）';
+
+  @override
+  String get hotspotRootEnabledTip => '已开启 Root 透明热点共享';
+
+  @override
+  String get hotspotRootFailed => '开启 Root 共享失败，请确认 TUN 已启动并授予 su 权限。';
+
+  @override
+  String get hotspotRootShare => '透明热点隧道共享 (Root)';
+
+  @override
+  String get hotspotRootShareDesc => '使用 su 与 iptables 将热点流量直接转发至 TUN 网卡';
+
+  @override
+  String get hotspotSectionDesc =>
+      '非 Root 模式通过局域网代理共享；Root 模式通过 TUN 透明转发热点全部流量。';
+
+  @override
+  String get hotspotSectionTitle => '热点 VPN 共享';
+
+  @override
   String get mtuPreset4gVn => '1400 · 移动网络推荐';
-
-  @override
-  String get mtuPresetStandard => '1500 · 标准网络';
-
-  @override
-  String get mtuPresetJumbo => '9000 · 巨型帧';
 
   @override
   String get mtuPresetCustom => '自定义...';
 
   @override
-  String get resetCellularIpTitle => '快速重置 4G/5G IP';
+  String get mtuPresetIpv6Min => '1280 · IPv6 最小值（高兼容性）';
 
   @override
-  String get resetCellularIpDesc =>
-      '通过 Shizuku / Root 重启移动数据约 2 秒以刷新运营商 IP 和连接';
+  String get mtuPresetJumbo => '9000 · 巨型帧';
 
   @override
-  String get resetCellularIpRunning => '正在重置 4G/5G IP...';
+  String get mtuPresetStandard => '1500 · 标准网络';
 
   @override
-  String get resetCellularIpDone => '已重新连接移动数据并刷新网络套接字。';
+  String get networkAutoSwitchDesc => '切换到 4G 自动选择最快的套餐匹配节点；连回 Wi-Fi 自动恢复常用节点';
 
   @override
-  String get resetCellularIpNeedPrivilege => '请先在热点共享中心启用 Shizuku 或无线调试配对。';
+  String get networkAutoSwitchTitle => '按网络自动切换节点 (Wi-Fi ↔ 4G/5G)';
 
   @override
-  String get resetCellularIpFailed => '无法在此设备上自动切换移动数据。';
+  String get oemCompatSectionTitle => '机型兼容设置';
 
   @override
-  String get resetCellularIpConfirmDesc =>
-      '将暂时断开移动数据约 2 秒，以获取新的运营商 IP 并刷新当前连接。';
+  String get oemHuaweiGuideDesc =>
+      '请在开发者选项中开启“仅充电模式下允许 ADB 调试”，并关闭 FlClash 的电池自动管理。';
 
   @override
-  String dailyTrafficChartSemantics(int count, String peak) {
-    return '最近 $count 天每日流量图表，峰值 $peak';
+  String get oemHuaweiGuideTitle => '华为 / 荣耀 (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings => '打开品牌后台与电池设置';
+
+  @override
+  String get oemOppoVivoGuideDesc => '请在开发者选项底部开启“禁止权限监控”，且不要误触顶部黄色提醒条。';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS / OriginOS)';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      '将 FlClash 电池设为“无限制”并添加到“从不自动休眠的应用程序”，确保锁屏不断开共享。';
+
+  @override
+  String get oemSamsungGuideTitle => '三星 Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      '请在手机管家 (Phone Master) 中开启自启动，并保持 ADB / 开发者选项开启以防热点服务被清理。';
+
+  @override
+  String get oemTranssionGuideTitle => '传音 Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '请在开发者选项中同时开启“USB 调试（安全设置）”，以免系统拦截热点权限。';
+
+  @override
+  String get oemXiaomiGuideTitle => '小米 / Redmi / POCO (MIUI / HyperOS)';
+
+  @override
+  String get securitySectionFooter => '控制接口仅绑定本地回环并使用随机密钥。防截屏可在系统多任务中隐藏敏感内容。';
+
+  @override
+  String get securitySectionTitle => '安全与隐私';
+
+  @override
+  String get systemKillSwitch => '系统 VPN 断网锁 (Kill Switch)';
+
+  @override
+  String get systemKillSwitchDesc => '打开系统 VPN 设置以启用“始终开启的 VPN”和“阻止无 VPN 的连接”';
+
+  @override
+  String get tetherAutoShareOnVpn => '连接 VPN 时自动开启热点共享';
+
+  @override
+  String get tetherAutoShareOnVpnDesc => '每次开启 VPN 后自动启动 Shizuku 透明热点';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return '已连接设备 ($count)';
   }
 
   @override
-  String get dashboardMoveUp => '上移';
+  String get tetherHotspotSection => '透明 Wi-Fi 热点（防漏流）';
 
   @override
-  String get dashboardMoveDown => '下移';
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return '正在共享 $ssid · 已连 $clients/$maxClients 台设备';
+  }
+
+  @override
+  String get winHotspotFailedTip => '无法开启 Windows 移动热点，请确认电脑 Wi-Fi 已打开。';
+
+  @override
+  String get winHotspotOpenSettings => '打开 Windows 移动热点设置';
+
+  @override
+  String get winHotspotSectionTitle => '电脑 VPN 移动热点 (Windows)';
+
+  @override
+  String get winHotspotSsidLabel => '热点名称 (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return '已开启 Windows VPN 热点 ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      '一键自动启用 TUN (兼容 NAT) 并开启 Windows 移动热点共享 VPN';
+
+  @override
+  String get winHotspotToggleTitle => '开启 Windows 电脑 VPN 热点';
 }

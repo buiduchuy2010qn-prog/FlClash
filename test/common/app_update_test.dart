@@ -73,6 +73,10 @@ void main() {
     );
   });
 
+  test('a test runner outside an app bundle has nothing to replace', () {
+    expect(selfUpdateAsset, isNull);
+  });
+
   group('releaseChecksum', () {
     const digest =
         'ff6a953c0f5c12e6bdc97b49428b565b64c4a62d85e50081823ba297407529b1';
@@ -195,6 +199,36 @@ void main() {
     },
   );
 
+  test(
+    'cleanObsoleteUpdateFilesIn handles +build versions accurately',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'update_build_clean',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final olderPre = File(
+        '${directory.path}/FlClash-0.9.68-pre.1-android-arm64.apk',
+      )..writeAsStringSync('old');
+      final olderRelease = File(
+        '${directory.path}/FlClash-0.9.68-android-arm64.apk',
+      )..writeAsStringSync('same');
+      final newerPre = File(
+        '${directory.path}/FlClash-0.9.69-pre.1-android-arm64.apk',
+      )..writeAsStringSync('new');
+
+      final result = await cleanObsoleteUpdateFilesIn(
+        directory.path,
+        '0.9.68+2026121001',
+      );
+
+      expect(olderPre.existsSync(), isFalse);
+      expect(olderRelease.existsSync(), isFalse);
+      expect(newerPre.existsSync(), isTrue);
+      expect(result.keptNewer, isTrue);
+      expect(result.freedBytes, 7);
+    },
+  );
+
   test('releaseHasAsset skips updates missing the current platform binary', () {
     final windowsAsset = selfUpdateAssetFor(Abi.windowsX64, replaceable: true)!;
     final androidAsset = selfUpdateAssetFor(
@@ -235,7 +269,7 @@ void main() {
     ]);
   });
 
-  test('releaseSupportsPlatform filters installed and portable builds', () {
+  test('releaseSupportsPlatform filters installed, portable, and arch', () {
     final installedWindows = selfUpdateAssetFor(
       Abi.windowsX64,
       replaceable: true,
@@ -264,6 +298,22 @@ void main() {
     };
 
     expect(releaseSupportsPlatform(apkOnly, os: ReleaseOs.windows), isFalse);
+    expect(
+      releaseSupportsPlatform(
+        apkOnly,
+        os: ReleaseOs.android,
+        arch: ReleaseArch.armv7,
+      ),
+      isFalse,
+    );
+    expect(
+      releaseSupportsPlatform(
+        apkOnly,
+        os: ReleaseOs.android,
+        arch: ReleaseArch.arm64,
+      ),
+      isTrue,
+    );
     expect(
       releaseSupportsPlatform(
         apkOnly,

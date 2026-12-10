@@ -6,9 +6,8 @@ import 'package:flutter/widgets.dart';
 
 extension DashboardWidgetView on DashboardWidget {
   Widget get card => switch (this) {
-    DashboardWidget.currentOutbound => const CurrentOutboundCard(),
+    DashboardWidget.currentOutbound => const StatusCard(),
     DashboardWidget.networkSpeed => const NetworkSpeedCard(),
-    DashboardWidget.dailyTraffic => const DailyTrafficCard(),
     DashboardWidget.outboundMode => const OutboundModeCard(),
     DashboardWidget.vpnButton => const VpnCard(),
     DashboardWidget.networkTakeover => const NetworkTakeoverCard(),
@@ -17,14 +16,15 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.proxyGroups => const ProxyGroupsCard(),
     DashboardWidget.connectionStats => const ConnectionStatsCard(),
     DashboardWidget.intranetIp => const IntranetIpCard(),
-    DashboardWidget.carrierBank => const CarrierBankCard(),
     DashboardWidget.memoryInfo => const MemoryInfo(),
+    DashboardWidget.usageToday => const UsageTodayCard(),
+    DashboardWidget.dailyTraffic => const DailyTrafficCard(),
+    DashboardWidget.carrierBank => const CarrierBankCard(),
   };
 
   Glyph get glyph => switch (this) {
     DashboardWidget.currentOutbound => AppGlyphs.status,
     DashboardWidget.networkSpeed => AppGlyphs.speed,
-    DashboardWidget.dailyTraffic => AppGlyphs.dataUsage,
     DashboardWidget.outboundMode => AppGlyphs.split,
     DashboardWidget.vpnButton => AppGlyphs.vpn,
     DashboardWidget.networkTakeover => AppGlyphs.shuffle,
@@ -33,8 +33,10 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.proxyGroups => AppGlyphs.nodeGroup,
     DashboardWidget.connectionStats => AppGlyphs.connections,
     DashboardWidget.intranetIp => AppGlyphs.devices,
-    DashboardWidget.carrierBank => AppGlyphs.verified,
     DashboardWidget.memoryInfo => AppGlyphs.memory,
+    DashboardWidget.usageToday => AppGlyphs.dataUsage,
+    DashboardWidget.dailyTraffic => AppGlyphs.dataUsage,
+    DashboardWidget.carrierBank => AppGlyphs.verified,
   };
 
   String label(BuildContext context) {
@@ -42,7 +44,6 @@ extension DashboardWidgetView on DashboardWidget {
     return switch (this) {
       DashboardWidget.currentOutbound => appLocalizations.status,
       DashboardWidget.networkSpeed => appLocalizations.networkSpeed,
-      DashboardWidget.dailyTraffic => appLocalizations.dailyTraffic,
       DashboardWidget.outboundMode => appLocalizations.outboundMode,
       DashboardWidget.vpnButton => 'VPN',
       DashboardWidget.networkTakeover => appLocalizations.networkTakeover,
@@ -51,8 +52,10 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.proxyGroups => appLocalizations.proxyGroup,
       DashboardWidget.connectionStats => appLocalizations.connectionStats,
       DashboardWidget.intranetIp => appLocalizations.intranetIP,
-      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankTitle,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfo,
+      DashboardWidget.usageToday => appLocalizations.trafficUsage,
+      DashboardWidget.dailyTraffic => appLocalizations.dailyTraffic,
+      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankTitle,
     };
   }
 
@@ -60,10 +63,10 @@ extension DashboardWidgetView on DashboardWidget {
     final appLocalizations = context.appLocalizations;
     return switch (this) {
       DashboardWidget.currentOutbound => appLocalizations.currentOutboundDesc,
-      DashboardWidget.dailyTraffic => appLocalizations.dailyTrafficDesc,
       DashboardWidget.connectionStats => appLocalizations.connectionStatsDesc,
-      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankDesc,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfoDesc,
+      DashboardWidget.dailyTraffic => appLocalizations.dailyTrafficDesc,
+      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankDesc,
       _ => null,
     };
   }

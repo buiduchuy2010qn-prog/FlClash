@@ -6,10 +6,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/widgets/icon.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,9 +31,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     scheduleMicrotask(() {
       if (mounted) {
         _updateVisible(WidgetsBinding.instance.lifecycleState);
-        unawaited(
-          ref.read(profilesActionProvider.notifier).checkCurrentProfileAlerts(),
-        );
       }
     });
     ref.listenManual(configProvider, (prev, next) {
@@ -91,7 +86,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(locationPermissionsProvider.notifier).refresh());
       // A certificate removed meanwhile stops decryption before the next start.
-      if (rsFeature && ref.read(patchClashConfigProvider).mitm.enable) {
+      if (ref.read(patchClashConfigProvider).mitm.enable) {
         unawaited(ref.read(mitmTrustStateProvider.notifier).refresh());
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -99,9 +94,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
           return;
         }
         ref.read(routeTrackerProvider.notifier).markResumed();
-        unawaited(
-          ref.read(profilesActionProvider.notifier).checkCurrentProfileAlerts(),
-        );
       });
     }
   }
@@ -123,13 +115,7 @@ class AppEnvManager extends ConsumerWidget {
   const AppEnvManager({super.key, required this.child});
 
   String? _bannerMessage({required bool safeMode}) {
-    if (safeMode) {
-      return 'SAFE MODE';
-    }
-    if (!globalState.isPre) {
-      return null;
-    }
-    return kDebugMode ? 'DEBUG' : globalState.appEnv.toUpperCase();
+    return safeMode ? 'SAFE MODE' : null;
   }
 
   @override
@@ -192,6 +178,28 @@ class _Sidebar extends ConsumerWidget {
   }
 }
 
+class _SidePaddingRemoved extends StatelessWidget {
+  const _SidePaddingRemoved({
+    required this.left,
+    required this.right,
+    required this.child,
+  });
+
+  final bool left;
+  final bool right;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.removePadding(
+      context: context,
+      removeLeft: left,
+      removeRight: right,
+      child: child,
+    );
+  }
+}
+
 class AppSidebarContainer extends ConsumerWidget {
   final Widget child;
 
@@ -248,10 +256,9 @@ class AppSidebarContainer extends ConsumerWidget {
                   ? chrome.withValues(alpha: backdropOpacity)
                   : chrome,
               shape: BorderDirectional(end: Divider.createBorderSide(context)),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeLeft: !isLtr,
-                removeRight: isLtr,
+              child: _SidePaddingRemoved(
+                left: !isLtr,
+                right: isLtr,
                 child: _Sidebar(
                   items: navigationItems,
                   currentIndex: currentIndex,
@@ -267,10 +274,9 @@ class AppSidebarContainer extends ConsumerWidget {
               child: LayoutBuilder(
                 builder: (_, constraints) {
                   _updateSideBarWidth(ref, constraints.maxWidth);
-                  return MediaQuery.removePadding(
-                    context: context,
-                    removeLeft: hasSidebar && isLtr,
-                    removeRight: hasSidebar && !isLtr,
+                  return _SidePaddingRemoved(
+                    left: hasSidebar && isLtr,
+                    right: hasSidebar && !isLtr,
                     child: child,
                   );
                 },

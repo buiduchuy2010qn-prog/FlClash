@@ -187,7 +187,9 @@ class AdbProtocolClient private constructor(
                                 throw IOException("ADB authentication rejected by device")
                             }
                         }
-                        else -> throw IOException("Unexpected ADB command during handshake: 0x${reply.command.toString(16)}")
+                        else -> throw IOException(
+                            "Unexpected ADB command during handshake: 0x${reply.command.toString(16)}",
+                        )
                     }
                 }
             } catch (err: Throwable) {

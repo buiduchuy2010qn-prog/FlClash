@@ -58,3 +58,85 @@ Future<String?> getLocalIpAddress() async {
   }
   return '';
 }
+
+bool _isExcludedLanInterface(String rawName) {
+  final name = rawName.toLowerCase();
+  if (name == 'lo' || name.startsWith('lo0')) {
+    return true;
+  }
+  const excluded = [
+    'tun',
+    'utun',
+    'tap',
+    'wg',
+    'tailscale',
+    'docker',
+    'veth',
+    'vethernet',
+    'virbr',
+    'rmnet',
+    'ccmni',
+    'dummy',
+  ];
+  for (final prefix in excluded) {
+    if (name.startsWith(prefix)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int _lanInterfacePriority(String rawName) {
+  final name = rawName.toLowerCase();
+  if (name.startsWith('ap') ||
+      name.startsWith('softap') ||
+      name.startsWith('swlan') ||
+      name.startsWith('wlan') ||
+      name.contains('wi-fi') ||
+      name.contains('wifi') ||
+      name == 'en0' ||
+      name.startsWith('eth') ||
+      name.contains('ethernet') ||
+      name.startsWith('lan')) {
+    return 0;
+  }
+  return 1;
+}
+
+Future<List<String>> getLocalLanIpv4Addresses() async {
+  try {
+    final interfaces = await listNetworkInterfaces(includeLoopback: false);
+    final candidates = [
+      for (final iface in interfaces)
+        if (!_isExcludedLanInterface(iface.name)) iface,
+    ];
+    candidates.sort((a, b) {
+      final rankA = _lanInterfacePriority(a.name);
+      final rankB = _lanInterfacePriority(b.name);
+      if (rankA != rankB) return rankA.compareTo(rankB);
+      return a.name.compareTo(b.name);
+    });
+    final results = <String>[];
+    final seen = <String>{};
+    for (final iface in candidates) {
+      for (final addr in iface.addresses) {
+        if (!addr.isIPv4) {
+          continue;
+        }
+        final text = addr.address.trim();
+        final parsed = InternetAddress.tryParse(text);
+        if (parsed == null ||
+            parsed.isLoopback ||
+            parsed.isLinkLocal ||
+            text == '0.0.0.0' ||
+            !seen.add(text)) {
+          continue;
+        }
+        results.add(text);
+      }
+    }
+    return results;
+  } catch (_) {
+    return const [];
+  }
+}

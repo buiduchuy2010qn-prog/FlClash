@@ -11,7 +11,6 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/views/about.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -184,7 +183,6 @@ void main() {
     late HttpClientAdapter adapter;
     late Future<bool> Function(Uri) launch;
     late List<Uri> launched;
-    late bool? Function(String, String) runInstaller;
 
     setUp(() async {
       home = await Directory.systemTemp.createTemp('self_update');
@@ -197,8 +195,6 @@ void main() {
         launched.add(uri);
         return true;
       };
-      runInstaller = runWindowsUpdateInstaller;
-      runWindowsUpdateInstaller = (_, _) => null;
       resolveSelfUpdateAsset = () => (
         os: ReleaseOs.android,
         arch: ReleaseArch.arm64,
@@ -211,7 +207,6 @@ void main() {
       resolveSelfUpdateAsset = resolveAsset;
       request.releaseDio.httpClientAdapter = adapter;
       launchReleasePage = launch;
-      runWindowsUpdateInstaller = runInstaller;
       await home.delete(recursive: true);
     });
 
@@ -345,26 +340,6 @@ void main() {
       expect(container.read(updateDownloadStateProvider), isNull);
       expect(shows('Update failed'), isFalse);
     });
-
-    testWidgets('reuses downloaded APK without dialog', (tester) async {
-      final apkFile = File('${home.path}/update/$asset');
-      apkFile.parent.createSync(recursive: true);
-      apkFile.writeAsBytesSync(package);
-
-      final container = await pumpApp(tester);
-      final ready = UpdateReady('v0.8.96', apkFile.path);
-      container.read(updateDownloadStateProvider.notifier).value = ready;
-
-      final action = container.read(commonActionProvider.notifier);
-      await action.checkUpdateResultHandle(
-        data: release(_bulletsOnly),
-        isUser: true,
-      );
-      await tester.pump();
-
-      expect(find.byType(ModalRoute), findsNothing);
-      expect(container.read(updateDownloadStateProvider), isA<UpdateReady>());
-    });
   });
 
   testWidgets('a manual check keeps the setting and reports a failure', (
@@ -382,56 +357,5 @@ void main() {
     await tapCancel(tester);
     await shown;
     expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
-  });
-
-  testWidgets('about view renders multi-stage OTA update states', (
-    tester,
-  ) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    globalState.container = container;
-    container.listen(appSettingProvider, (_, _) {}, fireImmediately: true);
-    container
-        .read(viewSizeProvider.notifier)
-        .update((_) => const Size(1200, 800));
-    await tester.binding.setSurfaceSize(const Size(800, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const TestApp(child: HostScaffold(body: AboutView())),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('github.com/$repository'), findsNothing);
-    expect(find.text('GNU GPL-3.0'), findsOneWidget);
-
-    final state = container.read(updateDownloadStateProvider.notifier);
-    state.value = const UpdateDownloading(
-      'v0.9.8',
-      received: 20 * 1024 * 1024,
-      total: 40 * 1024 * 1024,
-      speedBytesPerSec: 4 * 1024 * 1024,
-    );
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Downloading update'), findsOneWidget);
-    expect(find.text('50%'), findsOneWidget);
-    expect(find.textContaining('0.8.95 → 0.9.8'), findsOneWidget);
-    expect(find.textContaining('/s'), findsOneWidget);
-
-    state.value = const UpdateVerifying('v0.9.8', total: 40 * 1024 * 1024);
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Verifying update'), findsOneWidget);
-
-    state.value = const UpdateInstalling('v0.9.8', '/tmp/a.apk');
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Installing update'), findsOneWidget);
-
-    state.value = const UpdateReady('v0.9.8', '/tmp/a.apk');
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Update ready'), findsOneWidget);
-    expect(find.text('Install now'), findsOneWidget);
-    expect(find.text('Delete APK'), findsOneWidget);
   });
 }

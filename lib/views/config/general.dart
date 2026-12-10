@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+part 'general/automation.dart';
 part 'general/overrides.dart';
 part 'general/port_form.dart';
 
@@ -50,52 +51,29 @@ class DelayTestTimeoutItem extends ConsumerWidget {
   }
 }
 
-class DelayTestConcurrencyItem extends ConsumerWidget {
-  const DelayTestConcurrencyItem({super.key});
+class FindProcessItem extends ConsumerWidget {
+  const FindProcessItem({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.appLocalizations;
-    final current = ref.watch(mobileDelayTestConcurrencyProvider);
-    final options = mobileDelayTestConcurrencyOptions.contains(current)
-        ? mobileDelayTestConcurrencyOptions
-        : [...mobileDelayTestConcurrencyOptions, current];
-    return ListItem<int>.options(
-      title: Text(l.delayTestConcurrency),
-      options: options,
-      value: current,
-      textBuilder: (value) => l.delayTestConcurrencySlots(value),
-      onChanged: (value) {
-        ref
-            .read(mobileDelayTestConcurrencyProvider.notifier)
-            .setConcurrency(value);
-      },
+  Widget build(BuildContext context, ref) {
+    final forced = ref.watch(
+      appSettingProvider.select((state) => state.trafficStatistics),
     );
-  }
-}
-
-class _CoreMemoryModeItem extends ConsumerWidget {
-  const _CoreMemoryModeItem();
-
-  String _labelFor(AppLocalizations l, CoreMemoryMode mode) => switch (mode) {
-    CoreMemoryMode.low => l.coreMemoryModeLow,
-    CoreMemoryMode.balanced => l.coreMemoryModeBalanced,
-    CoreMemoryMode.maximum => l.coreMemoryModeMaximum,
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.appLocalizations;
-    final mode = ref.watch(coreMemoryModeProvider);
-    return ListItem<CoreMemoryMode>.options(
-      title: Text(l.coreMemoryMode),
-      subtitle: Text(l.coreMemoryModeDesc),
-      options: CoreMemoryMode.values,
-      value: mode,
-      textBuilder: (item) => _labelFor(l, item),
-      onChanged: (value) {
-        ref.read(coreMemoryModeProvider.notifier).setMode(value);
-      },
+    return ConfigToggleItem(
+      title: (l) => l.alwaysFindProcess,
+      enabled: !forced,
+      selector: patchClashConfigProvider.select(
+        (state) => forced || state.findProcessMode == FindProcessMode.always,
+      ),
+      onChanged: (ref, value) => ref
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              findProcessMode: value
+                  ? FindProcessMode.always
+                  : FindProcessMode.strict,
+            ),
+          ),
     );
   }
 }
@@ -324,7 +302,6 @@ class GeneralView extends ConsumerWidget {
           update: (state, value) =>
               state.copyWith(showNotificationStopAction: value),
         ),
-        const _CoreMemoryModeItem(),
       ],
     ];
   }
@@ -352,7 +329,15 @@ class GeneralView extends ConsumerWidget {
             )
             .ensureControllerSecret(),
       ),
-      if (externalController) const ExternalControllerSecretItem(),
+      if (externalController) ...[
+        const ExternalControllerSecretItem(),
+        _clashToggle(
+          title: (l) => l.externalControllerCors,
+          select: (state) => state.externalControllerCors,
+          update: (state, value) =>
+              state.copyWith(externalControllerCors: value),
+        ),
+      ],
       const AuthenticationItem(),
       if (authentication) ...const [
         AuthenticationAccountItem(),
@@ -365,15 +350,12 @@ class GeneralView extends ConsumerWidget {
     return [
       const DelayTestTimeoutItem(),
       if (system.isAndroid) const DelayTestConcurrencyItem(),
-      _clashToggle(
-        title: (l) => l.alwaysFindProcess,
-        select: (state) => state.findProcessMode == FindProcessMode.always,
-        update: (state, value) => state.copyWith(
-          findProcessMode: value
-              ? FindProcessMode.always
-              : FindProcessMode.strict,
-        ),
+      _appSettingToggle(
+        title: (l) => l.trafficUsage,
+        select: (state) => state.trafficStatistics,
+        update: (state, value) => state.copyWith(trafficStatistics: value),
       ),
+      const FindProcessItem(),
       _appSettingToggle(
         title: (l) => l.autoCloseConnections,
         select: (state) => state.closeConnections,
@@ -451,7 +433,7 @@ class GeneralView extends ConsumerWidget {
           ),
           generateSection(
             title: appLocalizations.automationSectionTitle,
-            items: _automationItems(appLocalizations),
+            items: _automationItems(),
           ),
           generateSection(
             title: appLocalizations.requests,
@@ -464,7 +446,11 @@ class GeneralView extends ConsumerWidget {
               authentication: authentication,
               externalController: externalController,
             ),
-            footer: appLocalizations.externalControllerDesc,
+            footer: [
+              appLocalizations.externalControllerDesc,
+              if (externalController)
+                appLocalizations.externalControllerCorsDesc,
+            ].join('\n'),
           ),
           generateSection(
             title: appLocalizations.connection,
@@ -483,109 +469,6 @@ class GeneralView extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _AutoShareOnVpnItem extends ConsumerWidget {
-  const _AutoShareOnVpnItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(autoShareOnVpnProvider);
-    final l = context.appLocalizations;
-    return ListItem.toggle(
-      title: Text(l.tetherAutoShareOnVpn),
-      subtitle: Text(l.tetherAutoShareOnVpnDesc),
-      value: enabled,
-      onChanged: (value) {
-        ref.read(autoShareOnVpnProvider.notifier).value = value;
-      },
-    );
-  }
-}
-
-class _AutoTestAfterSubUpdateItem extends ConsumerWidget {
-  const _AutoTestAfterSubUpdateItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(autoTestAfterSubUpdateProvider);
-    final l = context.appLocalizations;
-    return ListItem.toggle(
-      title: Text(l.autoTestAfterSubUpdate),
-      subtitle: Text(l.autoTestAfterSubUpdateDesc),
-      value: enabled,
-      onChanged: (value) {
-        ref.read(autoTestAfterSubUpdateProvider.notifier).value = value;
-      },
-    );
-  }
-}
-
-class _AutoSortAfterDelayTestItem extends ConsumerWidget {
-  const _AutoSortAfterDelayTestItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(autoSortAfterDelayTestProvider);
-    final l = context.appLocalizations;
-    return ListItem.toggle(
-      title: Text(l.autoSortAfterDelayTest),
-      subtitle: Text(l.autoSortAfterDelayTestDesc),
-      value: enabled,
-      onChanged: (value) {
-        ref.read(autoSortAfterDelayTestProvider.notifier).value = value;
-      },
-    );
-  }
-}
-
-class _HideTimeoutProxiesItem extends ConsumerWidget {
-  const _HideTimeoutProxiesItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hideTimeout = ref.watch(
-      proxiesStyleSettingProvider.select((state) => state.hideTimeoutProxies),
-    );
-    final l = context.appLocalizations;
-    return ListItem.toggle(
-      title: Text(l.hideTimeoutProxiesLabel),
-      subtitle: Text(l.hideTimeoutProxiesDesc),
-      value: hideTimeout,
-      onChanged: (value) {
-        ref
-            .read(proxiesStyleSettingProvider.notifier)
-            .update((state) => state.copyWith(hideTimeoutProxies: value));
-      },
-    );
-  }
-}
-
-List<Widget> _automationItems(AppLocalizations l) {
-  return [
-    if (system.isAndroid) const _AutoShareOnVpnItem(),
-    const _AutoTestAfterSubUpdateItem(),
-    const _AutoSortAfterDelayTestItem(),
-    const _HideTimeoutProxiesItem(),
-  ];
-}
-
-class _DailyTrafficEnabledItem extends ConsumerWidget {
-  const _DailyTrafficEnabledItem();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(dailyTrafficEnabledProvider);
-    final l = context.appLocalizations;
-    return ListItem.toggle(
-      title: Text(l.dailyTrafficRecord),
-      subtitle: Text(l.dailyTrafficRecordDesc),
-      value: enabled,
-      onChanged: (value) {
-        ref.read(dailyTrafficEnabledProvider.notifier).value = value;
-      },
     );
   }
 }

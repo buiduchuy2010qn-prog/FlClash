@@ -1,9 +1,34 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:fl_clash/plugins/app.dart';
+import 'package:flutter/foundation.dart';
 
+@immutable
+class WindowsHotspotClient {
+  const WindowsHotspotClient({
+    required this.ip,
+    required this.mac,
+    this.hostname = '',
+  });
+
+  factory WindowsHotspotClient.fromMap(Map<Object?, Object?> raw) {
+    return WindowsHotspotClient(
+      ip: raw['ip']?.toString().trim() ?? '',
+      mac: raw['mac']?.toString().trim().toLowerCase() ?? '',
+      hostname: raw['hostname']?.toString().trim() ?? '',
+    );
+  }
+
+  final String ip;
+  final String mac;
+  final String hostname;
+
+  String get displayName =>
+      hostname.isNotEmpty ? hostname : (ip.isNotEmpty ? ip : mac);
+}
+
+@immutable
 class WindowsHotspotStatus {
   const WindowsHotspotStatus({
     required this.supported,
@@ -31,7 +56,7 @@ class WindowsHotspotStatus {
   final String ssid;
   final int clientCount;
   final int maxClients;
-  final List<TetherConnectedClient> clients;
+  final List<WindowsHotspotClient> clients;
   final String error;
 }
 
@@ -49,13 +74,12 @@ WindowsHotspotStatus parseWindowsHotspotJson(String rawOutput) {
     if (decoded is! Map) {
       return const WindowsHotspotStatus.unsupported('invalid_json');
     }
-    final map = Map<String, dynamic>.from(decoded);
+    final map = Map<String, Object?>.from(decoded);
     final rawClients = map['clients'];
-    final clients = <TetherConnectedClient>[
+    final clients = <WindowsHotspotClient>[
       if (rawClients is List)
         for (final entry in rawClients)
-          if (entry is Map)
-            TetherConnectedClient.fromMap(Map<String, dynamic>.from(entry)),
+          if (entry is Map) WindowsHotspotClient.fromMap(entry),
     ];
     final state = map['state']?.toString() ?? 'Off';
     final active = map['active'] == true || state.toLowerCase() == 'on';
@@ -157,27 +181,39 @@ abstract final class WindowsHotspotHelper {
     if (!Platform.isWindows) {
       return const WindowsHotspotStatus.unsupported();
     }
+    Process? process;
     try {
       final encoded = _encodePowerShellCommand(_buildHotspotScript(action));
-      final res = await Process.run(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-WindowStyle',
-          'Hidden',
-          '-EncodedCommand',
-          encoded,
-        ],
-        stdoutEncoding: utf8,
-        stderrEncoding: utf8,
-      ).timeout(const Duration(seconds: 16));
-      final stdoutText = res.stdout.toString();
+      process = await Process.start('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-EncodedCommand',
+        encoded,
+      ]);
+      final stdoutFuture = process.stdout
+          .transform(utf8.decoder)
+          .join()
+          .catchError((Object _) => '');
+      final stderrFuture = process.stderr
+          .transform(utf8.decoder)
+          .join()
+          .catchError((Object _) => '');
+      await process.exitCode.timeout(
+        const Duration(seconds: 16),
+        onTimeout: () {
+          process?.kill();
+          throw TimeoutException('Windows hotspot helper timed out');
+        },
+      );
+      final stdoutText = await stdoutFuture;
       if (stdoutText.trim().isEmpty) {
-        return WindowsHotspotStatus.unsupported(res.stderr.toString().trim());
+        return WindowsHotspotStatus.unsupported((await stderrFuture).trim());
       }
       return parseWindowsHotspotJson(stdoutText);
     } catch (e) {
+      process?.kill();
       return WindowsHotspotStatus.unsupported(e.toString());
     }
   }

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:fl_clash/models/models.dart';
+
 String dailyTrafficDayKey(DateTime date) {
   final local = date.toLocal();
   final y = local.year.toString().padLeft(4, '0');
@@ -150,4 +152,82 @@ class DailyTrafficLedger {
     }
     return Map.unmodifiable(kept);
   }
+}
+
+enum QuotaBurnStatus { comfortable, tight, critical, exhausted }
+
+class QuotaForecast {
+  const QuotaForecast({
+    required this.remainingBytes,
+    required this.avgDailyBytes,
+    required this.estimatedDaysLeft,
+    required this.dailyBudgetBytes,
+    required this.daysUntilExpiry,
+    required this.status,
+  });
+
+  final int remainingBytes;
+  final int avgDailyBytes;
+  final int? estimatedDaysLeft;
+  final int? dailyBudgetBytes;
+  final int? daysUntilExpiry;
+  final QuotaBurnStatus status;
+}
+
+QuotaForecast? forecastSubscriptionQuota(
+  SubscriptionInfo? info,
+  DailyTrafficLedger ledger, {
+  DateTime? now,
+}) {
+  if (info == null || info.total <= 0) {
+    return null;
+  }
+  final refNow = now ?? DateTime.now();
+  final used = math.max(0, info.upload + info.download);
+  final remainingBytes = math.max(0, info.total - used);
+  final recent = ledger.recentDays(7, now: refNow);
+  var activeDays = 0;
+  var total7d = 0;
+  for (final day in recent) {
+    if (day.total > 0) {
+      activeDays++;
+      total7d += day.total;
+    }
+  }
+  final avgDailyBytes = activeDays == 0 ? 0 : total7d ~/ activeDays;
+
+  final expireDate = info.expireDate;
+  final daysUntilExpiry = expireDate != null
+      ? math.max(0, expireDate.difference(refNow).inDays)
+      : null;
+  final dailyBudgetBytes = daysUntilExpiry != null && daysUntilExpiry > 0
+      ? remainingBytes ~/ daysUntilExpiry
+      : null;
+  final estimatedDaysLeft = remainingBytes <= 0
+      ? 0
+      : (avgDailyBytes > 0 ? (remainingBytes / avgDailyBytes).floor() : null);
+
+  final QuotaBurnStatus status;
+  if (remainingBytes <= 0 ||
+      (expireDate != null && !expireDate.isAfter(refNow))) {
+    status = QuotaBurnStatus.exhausted;
+  } else if ((estimatedDaysLeft != null && estimatedDaysLeft <= 3) ||
+      (remainingBytes / info.total < 0.10)) {
+    status = QuotaBurnStatus.critical;
+  } else if (daysUntilExpiry != null &&
+      estimatedDaysLeft != null &&
+      estimatedDaysLeft < daysUntilExpiry) {
+    status = QuotaBurnStatus.tight;
+  } else {
+    status = QuotaBurnStatus.comfortable;
+  }
+
+  return QuotaForecast(
+    remainingBytes: remainingBytes,
+    avgDailyBytes: avgDailyBytes,
+    estimatedDaysLeft: estimatedDaysLeft,
+    dailyBudgetBytes: dailyBudgetBytes,
+    daysUntilExpiry: daysUntilExpiry,
+    status: status,
+  );
 }

@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
-/// Wraps a custom widget inside `generateSection(items: [...])` so it inherits
-/// grouped corner rounding, surface color, and bottom hairline dividers.
 class GroupedSectionItem extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;

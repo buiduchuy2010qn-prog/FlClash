@@ -1,35 +1,70 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/daily_traffic_store.dart';
+import 'package:fl_clash/providers/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class DailyTrafficEnabledNotifier extends Notifier<bool> {
   var _disposed = false;
   var _overridden = false;
+  Completer<bool>? _hydratedCompleter;
+
+  Future<bool> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
 
   @override
   bool build() {
     _disposed = false;
     _overridden = false;
-    ref.onDispose(() => _disposed = true);
-    unawaited(_hydrate());
+    final completer = Completer<bool>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(true);
+      }
+    });
+    unawaited(_hydrate(completer));
     return true;
   }
 
-  Future<void> _hydrate() async {
-    final saved = await preferences.getDailyTrafficEnabled();
-    if (!_disposed && !_overridden) {
+  Future<void> _hydrate(Completer<bool> completer) async {
+    var result = true;
+    try {
+      final saved = await preferences.getDailyTrafficEnabled();
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
       state = saved;
+      result = saved;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
     }
   }
 
   bool get value => state;
 
   set value(bool next) {
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
     _overridden = true;
-    if (state == next) return;
-    state = next;
+    final changed = state != next;
+    if (changed) {
+      state = next;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) return;
     unawaited(preferences.setDailyTrafficEnabled(next));
   }
 }
@@ -49,40 +84,65 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   int _pendingUpDelta = 0;
   int _pendingDownDelta = 0;
   Timer? _saveTimer;
+  Completer<DailyTrafficLedger>? _hydratedCompleter;
+
+  Future<DailyTrafficLedger> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
 
   @override
   DailyTrafficLedger build() {
     _disposed = false;
+    _hydrated = false;
+    _dirty = false;
     _suppressWrites = false;
+    final completer = Completer<DailyTrafficLedger>();
+    _hydratedCompleter = completer;
     ref.onDispose(() {
       _disposed = true;
       _saveTimer?.cancel();
       _saveTimer = null;
+      if (!completer.isCompleted) {
+        completer.complete(const DailyTrafficLedger());
+      }
       if (_dirty && !_suppressWrites) {
         unawaited(preferences.setDailyTrafficHistory(state.encode()));
       }
     });
-    unawaited(_hydrate());
+    unawaited(_hydrate(completer));
     return const DailyTrafficLedger();
   }
 
-  Future<void> _hydrate() async {
-    final raw = await preferences.getDailyTrafficHistory();
-    if (_disposed) return;
-    var ledger = DailyTrafficLedger.decode(raw);
-    if (_pendingUpDelta > 0 || _pendingDownDelta > 0) {
-      ledger = ledger.recordDelta(
-        upDelta: _pendingUpDelta,
-        downDelta: _pendingDownDelta,
-      );
-      _pendingUpDelta = 0;
-      _pendingDownDelta = 0;
-      _dirty = true;
-    }
-    _hydrated = true;
-    state = ledger;
-    if (_dirty) {
-      _scheduleSave();
+  Future<void> _hydrate(Completer<DailyTrafficLedger> completer) async {
+    var result = const DailyTrafficLedger();
+    try {
+      final raw = await preferences.getDailyTrafficHistory();
+      if (_disposed) return;
+      var ledger = DailyTrafficLedger.decode(raw);
+      if (_pendingUpDelta > 0 || _pendingDownDelta > 0) {
+        ledger = ledger.recordDelta(
+          upDelta: _pendingUpDelta,
+          downDelta: _pendingDownDelta,
+        );
+        _pendingUpDelta = 0;
+        _pendingDownDelta = 0;
+        _dirty = true;
+      }
+      _hydrated = true;
+      state = ledger;
+      result = ledger;
+      if (_dirty) {
+        _scheduleSave();
+      }
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
     }
   }
 
@@ -93,6 +153,16 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
     _pendingDownDelta = 0;
     _saveTimer?.cancel();
     _saveTimer = null;
+  }
+
+  Future<void> flush() async {
+    await ensureHydrated();
+    if (_disposed || _suppressWrites) return;
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    if (!_dirty) return;
+    _dirty = false;
+    await preferences.setDailyTrafficHistory(state.encode());
   }
 
   void recordTotalSample({required int up, required int down, DateTime? now}) {
@@ -137,9 +207,13 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   }
 
   void clearHistory() {
+    _hydrated = true;
     _pendingUpDelta = 0;
     _pendingDownDelta = 0;
     state = const DailyTrafficLedger();
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
     _dirty = false;
     _saveTimer?.cancel();
     _saveTimer = null;
@@ -160,3 +234,11 @@ final dailyTrafficProvider =
     NotifierProvider<DailyTrafficNotifier, DailyTrafficLedger>(
       DailyTrafficNotifier.new,
     );
+
+final currentQuotaForecastProvider = Provider<QuotaForecast?>((ref) {
+  final info = ref.watch(
+    currentProfileProvider.select((profile) => profile?.subscriptionInfo),
+  );
+  final ledger = ref.watch(dailyTrafficProvider);
+  return forecastSubscriptionQuota(info, ledger);
+});

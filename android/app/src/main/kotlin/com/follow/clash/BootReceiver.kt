@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.os.UserManager
 import com.follow.clash.common.GlobalState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -13,16 +14,20 @@ class BootReceiver : BroadcastReceiver() {
         val ctx = context?.applicationContext ?: return
         val action = intent?.action ?: return
         if (action !in SUPPORTED_ACTIONS) return
-        com.follow.clash.tether.ShizukuTetherManager.clearSessionRestore(ctx)
+        val userManager = ctx.getSystemService(UserManager::class.java)
+        if (userManager != null && !userManager.isUserUnlocked) {
+            return
+        }
         val pendingResult = goAsync()
         GlobalState.launch {
             try {
                 runCatching { DeveloperPrivacyManager.handleDeviceBoot(ctx) }
                     .onFailure { GlobalState.log("BootReceiver bank recovery failed: $it") }
-                if (AutoVpnController.shouldStartOnBoot(ctx) &&
+                if (action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+                    AutoVpnController.shouldStartOnBoot(ctx) &&
                     VpnService.prepare(ctx) == null
                 ) {
-                    delay(3_000L)
+                    delay(BOOT_START_DELAY_MS)
                     if (AutoVpnController.shouldStartOnBoot(ctx) &&
                         VpnService.prepare(ctx) == null &&
                         !ServiceState.isRunRequested
@@ -33,14 +38,17 @@ class BootReceiver : BroadcastReceiver() {
             } catch (error: Exception) {
                 GlobalState.log("BootReceiver failed: $error")
             } finally {
-                pendingResult.finish()
+                runCatching { pendingResult.finish() }
             }
         }
     }
 
     private companion object {
+        const val BOOT_START_DELAY_MS = 3_000L
         val SUPPORTED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON",
         )

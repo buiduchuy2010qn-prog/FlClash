@@ -2,7 +2,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
@@ -13,7 +12,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
@@ -51,6 +49,7 @@ final _toggleCases = <_ToggleCase>[
     'vpn system proxy',
     const VpnSystemProxyItem(),
     (c) => c.read(vpnSettingProvider).systemProxy,
+    initial: true,
   ),
   _ToggleCase(
     'system proxy',
@@ -123,19 +122,6 @@ void main() {
   });
 
   group('option pickers', () {
-    testWidgets('the stack picker writes the chosen tun stack', (tester) async {
-      await pumpItem(tester, const TunStackItem());
-      final initial = container.read(patchClashConfigProvider).tun.stack;
-      final target = TunStack.values.firstWhere((item) => item != initial);
-
-      await tester.tap(find.byType(ListRow).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(target.name).last);
-      await tester.pumpAndSettle();
-
-      expect(container.read(patchClashConfigProvider).tun.stack, target);
-    });
-
     testWidgets('the interface name mode picker writes the chosen mode', (
       tester,
     ) async {
@@ -215,15 +201,11 @@ void main() {
   });
 
   group('tun settings', () {
-    List<Widget> items({bool isMipsStack = true}) =>
-        tunItems(isMipsStack: isMipsStack);
-
     test('Android sets the routes its VPN service starts with', () {
-      final types = items().map((item) => item.runtimeType);
+      final types = tunItems().map((item) => item.runtimeType);
       expect(types, contains(BypassPrivateRouteItem));
       expect(types, contains(RouteAddressItem));
-      expect(items(), hasLength(5));
-      expect(items(isMipsStack: false), hasLength(4));
+      expect(tunItems(), hasLength(5));
     });
 
     Widget desktopSection({bool isWindows = false}) =>
@@ -285,25 +267,69 @@ void main() {
       expect(find.text(currentAppLocalizations.addOverrideEntry), findsNothing);
     });
 
-    testWidgets('a number shows the core default and resets to it', (
+    testWidgets('MTU presets and custom input show default and reset to it', (
       tester,
     ) async {
-      await pumpItem(tester, items().first);
+      await pumpItem(tester, tunItems().first);
       final l = currentAppLocalizations;
-      expect(find.text('9000'), findsOneWidget);
+      expect(find.text(l.mtuPresetJumbo), findsOneWidget);
 
       await tester.tap(find.text('MTU'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '1400');
-      await tester.tap(find.text(l.submit));
+      await tester.tap(find.text(l.mtuPreset4gVn).last);
       await tester.pumpAndSettle();
       expect(container.read(patchClashConfigProvider).tun.mtu, 1400);
 
       await tester.tap(find.text('MTU'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text(l.mtuPresetCustom).last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '1420');
+      await tester.tap(find.text(l.submit));
+      await tester.pumpAndSettle();
+      expect(container.read(patchClashConfigProvider).tun.mtu, 1420);
+
+      await tester.tap(find.text('MTU'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.mtuPresetCustom).last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.reset));
       await tester.pumpAndSettle();
       expect(container.read(patchClashConfigProvider).tun.mtu, 9000);
+    });
+
+    testWidgets('only what Concord runs is offered before the Core reports, '
+        'and a Core without the TUN congestion controls hides them', (
+      tester,
+    ) async {
+      Future<void> openCongestion() async {
+        await pumpItem(tester, tunItems()[1]);
+        await tester.tap(
+          find.text(currentAppLocalizations.congestionController),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await openCongestion();
+      expect(find.text('bbr'), findsOneWidget);
+      expect(find.text('bbr3'), findsNothing);
+
+      container
+          .read(coreCapabilitiesStateProvider.notifier)
+          .value = const CoreCapabilities(
+        implementation: 'concord',
+        version: '0.1.0',
+        proxyTypes: {'ss'},
+        transports: {'ws'},
+        ruleTypes: {'MATCH'},
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await openCongestion();
+
+      expect(find.text('reno'), findsOneWidget);
+      expect(find.text('bbr'), findsNothing);
+      expect(find.text('bbr3'), findsNothing);
     });
 
     test('keep-alive rows stay off Android and the mark is Linux only', () {
@@ -312,189 +338,6 @@ void main() {
       expect(outboundItems(isDesktop: true, isLinux: true), hasLength(4));
     });
   });
-
-  group('optimize 4G preset', () {
-    test('hydrates saved toggle and migrates mobile DNS and MTU', () async {
-      final presetContainer = ProviderContainer(
-        overrides: [
-          profilesProvider.overrideWith(TestProfiles.new),
-          optimize4gPresetProvider.overrideWith(_Hydrating4gNotifier.new),
-        ],
-      );
-      addTearDown(presetContainer.dispose);
-      final saved = await presetContainer
-          .read(optimize4gPresetProvider.notifier)
-          .ensureHydrated();
-      expect(saved, isTrue);
-
-      final clash = presetContainer.read(patchClashConfigProvider);
-      expect(clash.mode, Mode.global);
-      expect(clash.ipv6, isFalse);
-      expect(clash.generalOverrideKeys, contains(GeneralOverrideKey.ipv6));
-      expect(clash.tun.mtu, system.isDesktop ? defaultTunMtu : 1400);
-      expect(clash.dns.ipv6, isFalse);
-      expect(clash.dns.preferH3, isFalse);
-      expect(clash.dns.useHosts, isTrue);
-      expect(clash.dns.respectRules, isTrue);
-      expect(clash.dns.enhancedMode, DnsMode.fakeIp);
-      expect(
-        clash.dns.nameserver,
-        system.isDesktop
-            ? const [
-                '1.1.1.1',
-                '8.8.8.8',
-                'https://1.1.1.1/dns-query',
-                'https://8.8.8.8/dns-query',
-              ]
-            : const [
-                'https://1.1.1.1/dns-query',
-                'https://8.8.8.8/dns-query',
-                'tcp://1.1.1.1:53',
-                'tcp://8.8.8.8:53',
-              ],
-      );
-      expect(clash.dnsOverrideKeys, contains(DnsOverrideKey.preferH3));
-      expect(
-        clash.dns.defaultNameserver,
-        system.isDesktop
-            ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-            : const ['1.1.1.1', '8.8.8.8', 'system'],
-      );
-      expect(
-        clash.dns.proxyServerNameserver,
-        system.isDesktop
-            ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-            : const ['1.1.1.1', '8.8.8.8', 'system'],
-      );
-      expect(clash.dns.directNameserver, const ['1.1.1.1', '8.8.8.8']);
-      if (system.isDesktop) {
-        expect(clash.tunOverride.strictRoute, isTrue);
-        expect(clash.tunOverrideKeys, contains(TunOverrideKey.strictRoute));
-      }
-
-      final network = presetContainer.read(networkSettingProvider);
-      expect(network.bypassPrivateRoute, isTrue);
-      expect(network.appendSystemDns, isFalse);
-    });
-
-    test(
-      'enablePreset snapshots state and disablePresetAndRestore restores it',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        await preferences.rebind();
-
-        final presetContainer = ProviderContainer(
-          overrides: [profilesProvider.overrideWith(TestProfiles.new)],
-        );
-        addTearDown(presetContainer.dispose);
-        presetContainer.listen(patchClashConfigProvider, (_, _) {});
-        presetContainer.listen(networkSettingProvider, (_, _) {});
-
-        expect(presetContainer.read(patchClashConfigProvider).mode, Mode.rule);
-        expect(
-          presetContainer.read(patchClashConfigProvider).tun.mtu,
-          defaultTunMtu,
-        );
-        expect(
-          presetContainer.read(networkSettingProvider).appendSystemDns,
-          isTrue,
-        );
-
-        final notifier = presetContainer.read(
-          optimize4gPresetProvider.notifier,
-        );
-        await notifier.enablePreset();
-
-        final enabled = presetContainer.read(patchClashConfigProvider);
-        expect(presetContainer.read(optimize4gPresetProvider), isTrue);
-        expect(enabled.mode, Mode.global);
-        expect(enabled.tun.mtu, system.isDesktop ? defaultTunMtu : 1400);
-        if (system.isDesktop) {
-          expect(enabled.tunOverride.strictRoute, isTrue);
-          expect(enabled.tunOverrideKeys, contains(TunOverrideKey.strictRoute));
-        }
-        expect(
-          presetContainer.read(networkSettingProvider).appendSystemDns,
-          isFalse,
-        );
-
-        await notifier.disablePresetAndRestore();
-
-        final restored = presetContainer.read(patchClashConfigProvider);
-        expect(presetContainer.read(optimize4gPresetProvider), isFalse);
-        expect(restored.mode, Mode.rule);
-        expect(restored.tun.mtu, defaultTunMtu);
-        expect(restored.tunOverride.strictRoute, isFalse);
-        expect(restored.tunOverrideKeys, isEmpty);
-        expect(restored.generalOverrideKeys, isEmpty);
-        expect(restored.dnsOverrideKeys, isEmpty);
-        expect(
-          presetContainer.read(networkSettingProvider).appendSystemDns,
-          isTrue,
-        );
-      },
-    );
-  });
-
-  group('speed boost preset', () {
-    test(
-      'sets Mixed stack and MTU 9000 with preferH3=false then restores',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        await preferences.rebind();
-
-        final presetContainer = ProviderContainer(
-          overrides: [profilesProvider.overrideWith(TestProfiles.new)],
-        );
-        addTearDown(presetContainer.dispose);
-        presetContainer.listen(patchClashConfigProvider, (_, _) {});
-        presetContainer.listen(networkSettingProvider, (_, _) {});
-
-        final notifier = presetContainer.read(
-          speedBoostPresetProvider.notifier,
-        );
-        await notifier.enablePreset();
-
-        final enabled = presetContainer.read(patchClashConfigProvider);
-        expect(presetContainer.read(speedBoostPresetProvider), isTrue);
-        expect(enabled.ipv6, isFalse);
-        expect(enabled.generalOverrideKeys, contains(GeneralOverrideKey.ipv6));
-        expect(enabled.tun.stack, TunStack.mixed);
-        expect(enabled.tun.mtu, defaultTunMtu);
-        expect(enabled.tunOverride.mtu, defaultTunMtu);
-        if (system.isDesktop) {
-          expect(enabled.tunOverride.strictRoute, isTrue);
-          expect(enabled.tunOverrideKeys, contains(TunOverrideKey.strictRoute));
-        }
-        expect(enabled.tcpConcurrent, isFalse);
-        expect(enabled.dns.preferH3, isFalse);
-        expect(enabled.dns.respectRules, isTrue);
-        expect(enabled.dnsOverrideKeys, contains(DnsOverrideKey.preferH3));
-        expect(
-          presetContainer.read(networkSettingProvider).appendSystemDns,
-          isFalse,
-        );
-
-        await notifier.disablePresetAndRestore();
-
-        final restored = presetContainer.read(patchClashConfigProvider);
-        expect(presetContainer.read(speedBoostPresetProvider), isFalse);
-        expect(restored.tun.stack, TunStack.mips);
-        expect(restored.tunOverride.mtu, defaultTunMtu);
-        expect(restored.tunOverride.strictRoute, isFalse);
-        expect(restored.tunOverrideKeys, isEmpty);
-        expect(restored.dnsOverrideKeys, isEmpty);
-      },
-    );
-  });
-}
-
-class _Hydrating4gNotifier extends Optimize4gPresetNotifier {
-  @override
-  Future<bool> readValue() async => true;
-
-  @override
-  Future<void> writeValue(bool value) async {}
 }
 
 String _interfaceNameModeLabel(InterfaceNameMode mode) {

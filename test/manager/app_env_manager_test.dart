@@ -25,6 +25,15 @@ void main() {
   }
 
   testWidgets('a stable build carries no banner', (tester) async {
+    globalState.appEnv = 'stable';
+    await pump(tester, safeMode: false);
+
+    expect(find.byKey(const Key('child')), findsOneWidget);
+    expect(find.byType(Banner), findsNothing);
+  });
+
+  testWidgets('a pre-release build carries no corner ribbon', (tester) async {
+    globalState.appEnv = 'pre';
     await pump(tester, safeMode: false);
 
     expect(find.byKey(const Key('child')), findsOneWidget);
@@ -32,6 +41,7 @@ void main() {
   });
 
   testWidgets('a safe mode build is bannered on any channel', (tester) async {
+    globalState.appEnv = 'pre';
     await pump(tester, safeMode: true);
 
     final banner = tester.widget<Banner>(find.byType(Banner));

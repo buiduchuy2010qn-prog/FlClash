@@ -61,7 +61,7 @@ class Application extends ConsumerStatefulWidget {
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
   bool _preHasVpn = false;
-  bool? _preHasWifi;
+  bool? _preIsWifi;
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
       ? ProcessSignal.sigterm.watch()
@@ -88,15 +88,19 @@ class ApplicationState extends ConsumerState<Application> {
   void _initLink() {
     linkManager.initAppLinksListen((url) async {
       unawaited(window?.show());
-      final message = currentAppLocalizations.createProfileFromUrlTip(url);
-      final parts = message.split(url);
+      final parsed = Uri.tryParse(url);
+      final shownUrl = parsed != null && parsed.userInfo.isNotEmpty
+          ? parsed.replace(userInfo: '***').toString()
+          : url;
+      final message = currentAppLocalizations.createProfileFromUrlTip(shownUrl);
+      final parts = message.split(shownUrl);
       final res = await dialogs.showMessage(
         title: currentAppLocalizations.addProfile,
         message: TextSpan(
           children: [
             TextSpan(text: parts.first),
             TextSpan(
-              text: url,
+              text: shownUrl,
               style: TextStyle(
                 color: context.colorScheme.primary,
                 decoration: TextDecoration.underline,
@@ -143,18 +147,15 @@ class ApplicationState extends ConsumerState<Application> {
         );
       }
     }
-    final prevWifi = _preHasWifi;
-    _preHasWifi = state.wifi;
-    if (prevWifi != null && prevWifi != state.wifi && system.isAndroid) {
-      debouncer.call(FunctionTag.autoSwitchNetworkNode, () {
-        unawaited(
-          ref
-              .read(proxiesActionProvider.notifier)
-              .handleNetworkTypeTransition(isWifi: state.wifi),
-        );
-      }, duration: const Duration(milliseconds: 900));
-    }
     _preHasVpn = hasVpn;
+    if (system.isAndroid && _preIsWifi != null && _preIsWifi != state.wifi) {
+      unawaited(
+        ref
+            .read(smartProxyControllerProvider.notifier)
+            .handleNetworkTransition(isWifi: state.wifi),
+      );
+    }
+    _preIsWifi = state.wifi;
   }
 
   @override

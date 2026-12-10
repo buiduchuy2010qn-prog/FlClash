@@ -150,7 +150,6 @@ class FormRowTextField extends StatelessWidget {
   final String? hintText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
-  final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
   final bool autofocus;
@@ -167,7 +166,6 @@ class FormRowTextField extends StatelessWidget {
     this.hintText,
     this.keyboardType,
     this.textInputAction,
-    this.autofillHints,
     this.inputFormatters,
     this.obscureText = false,
     this.autofocus = false,
@@ -197,7 +195,6 @@ class FormRowTextField extends StatelessWidget {
       focusNode: focusNode,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
-      autofillHints: autofillHints,
       inputFormatters: inputFormatters,
       obscureText: obscureText,
       autofocus: autofocus,
@@ -235,7 +232,6 @@ class FormRowSecretTextField extends StatefulWidget {
   final FocusNode? focusNode;
   final String? hintText;
   final TextInputAction? textInputAction;
-  final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
@@ -246,7 +242,6 @@ class FormRowSecretTextField extends StatefulWidget {
     this.focusNode,
     this.hintText,
     this.textInputAction,
-    this.autofillHints = const [AutofillHints.password],
     this.inputFormatters,
     this.onChanged,
     this.onFieldSubmitted,
@@ -272,7 +267,6 @@ class _FormRowSecretTextFieldState extends State<FormRowSecretTextField> {
             hintText: widget.hintText,
             obscureText: _obscure,
             textInputAction: widget.textInputAction,
-            autofillHints: widget.autofillHints,
             autocorrect: false,
             enableSuggestions: false,
             inputFormatters: widget.inputFormatters,

@@ -10,9 +10,87 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum AppliedConfigKind { none, emptyFallback, valid }
+
+@immutable
+class AppliedConfigMark {
+  final AppliedConfigKind kind;
+  final String? md5;
+
+  const AppliedConfigMark.none() : kind = AppliedConfigKind.none, md5 = null;
+
+  const AppliedConfigMark.emptyFallback()
+    : kind = AppliedConfigKind.emptyFallback,
+      md5 = null;
+
+  const AppliedConfigMark.valid(String this.md5)
+    : assert(md5 != ''),
+      kind = AppliedConfigKind.valid;
+
+  factory AppliedConfigMark.fromStored(String? raw) => switch (raw) {
+    null => const AppliedConfigMark.none(),
+    '' => const AppliedConfigMark.emptyFallback(),
+    final md5 => AppliedConfigMark.valid(md5),
+  };
+
+  bool get isEmptyFallback => kind == AppliedConfigKind.emptyFallback;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppliedConfigMark && other.kind == kind && other.md5 == md5;
+
+  @override
+  int get hashCode => Object.hash(kind, md5);
+
+  @override
+  String toString() => switch (kind) {
+    AppliedConfigKind.none => 'AppliedConfigMark.none()',
+    AppliedConfigKind.emptyFallback => 'AppliedConfigMark.emptyFallback()',
+    AppliedConfigKind.valid => 'AppliedConfigMark.valid($md5)',
+  };
+}
+
 class Preferences {
+  static const _versionGateCacheKey = 'version_gate_cache_v1';
+  static const _deviceHwidKey = 'device_hwid_v1';
+  static const _autoFailoverKey = 'smart_auto_failover_v2';
+  static const _autoVpnOnCellularKey = 'auto_vpn_on_cellular';
+  static const _autoVpnOffWifiKey = 'auto_vpn_off_wifi';
+  static const _autoStartOnBootKey = 'auto_start_on_boot';
+  static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
+  static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
+  static const _adBlockShieldKey = 'ad_block_shield_v1';
+  static const _optimize4gPresetKey = 'optimize_4g_preset';
+  static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
+  static const _speedBoostPresetKey = 'speed_boost_preset_v1';
+  static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
+  static const _customSniOverrideKey = 'custom_sni_override_v1';
+  static const _privacyScreenShieldKey = 'privacy_screen_shield';
+  static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
+  static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
+  static const _subscriptionInsightsKey = 'subscription_insights_v1';
+  static const _portalAccountsKey = 'portal_accounts_v1';
+  static const _portalRememberLoginKey = 'portal_remember_login_v1';
+  static const _portalSavedOriginKey = 'portal_saved_origin_v1';
+  static const _portalSavedEmailKey = 'portal_saved_email_v1';
+  static const _legacyPortalSavedPasswordKey = 'portal_saved_password_v1';
+  static const _dailyTrafficEnabledKey = 'daily_traffic_enabled_v1';
+  static const _dailyTrafficHistoryKey = 'daily_traffic_history_v1';
+  static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
+  static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
+  static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
+  static const _mobileDelayTestConcurrencyKey =
+      'mobile_delay_test_concurrency_v1';
+  static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
+  static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
+  static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
+  static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network_v1';
+  static const _rootHotspotShareKey = 'root_hotspot_share_v1';
+  static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
+
   static Preferences? _instance;
   var _store = ResolveOnce(_open);
+  String? _cachedDeviceHwid;
 
   Future<bool> get isInit async => await _store.value != null;
 
@@ -58,346 +136,45 @@ class Preferences {
     await preferences?.setInt('upgradeVersion', version);
   }
 
-  static const _autoFailoverKey = 'smart_auto_failover_v2';
-  static const _autoVpnOnCellularKey = 'auto_vpn_on_cellular';
-  static const _autoVpnOffWifiKey = 'auto_vpn_off_wifi';
-  static const _autoStartOnBootKey = 'auto_start_on_boot';
-  static const _rootHotspotShareKey = 'root_hotspot_share';
-  static const _optimize4gPresetKey = 'optimize_4g_preset';
-  static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
-  static const _betltone0dSyncV0936Key = 'betltone_0d_sync_v0936';
-  static const _privacyScreenShieldKey = 'privacy_screen_shield';
-  static const _dailyTrafficEnabledKey = 'daily_traffic_enabled';
-  static const _dailyTrafficHistoryKey = 'daily_traffic_history_v1';
-  static const _subscriptionInsightsKey = 'subscription_insights_v1';
-  static const _portalAccountsKey = 'portal_accounts_v1';
-  static const _versionGateCacheKey = 'version_gate_cache_v1';
-  static const _deviceHwidKey = 'device_hwid_v1';
-  static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
-  static const _lastSubAlertLedgerKey = 'last_sub_alert_ledger_v1';
-  static const _speedBoostPresetKey = 'speed_boost_preset_v1';
-  static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
-  static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
-  static const _portalRememberLoginKey = 'portal_remember_login_v1';
-  static const _portalSavedOriginKey = 'portal_saved_origin_v1';
-  static const _portalSavedEmailKey = 'portal_saved_email_v1';
-  static const _portalSavedPasswordKey = 'portal_saved_password_v1';
-  static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
-  static const _tetherIncludeUsbKey = 'tether_include_usb_v1';
-  static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
-  static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
-  static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network';
-  static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
-  static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
-  static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
-  static const _adBlockShieldKey = 'ad_block_shield_v1';
-  static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
-  static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
-  static const _customSniOverrideKey = 'custom_sni_override_v1';
-  static const _coreMemoryModeKey = 'core_memory_mode_v1';
-  static const _mobileDelayTestConcurrencyKey =
-      'mobile_delay_test_concurrency_v1';
-  static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
-  String? _cachedDeviceHwid;
-
-  Future<bool> _getBool(String key, bool fallback) async {
-    final preferences = await _store.value;
-    return preferences?.getBool(key) ?? fallback;
-  }
-
-  Future<void> _setBool(String key, bool value) async {
-    final preferences = await _store.value;
-    await preferences?.setBool(key, value);
-  }
-
-  Future<String?> _getString(String key) async {
-    final preferences = await _store.value;
-    return preferences?.getString(key);
-  }
-
-  Future<void> _setString(String key, String? value) async {
-    final preferences = await _store.value;
-    if (value == null) {
-      await preferences?.remove(key);
-    } else {
-      await preferences?.setString(key, value);
-    }
-  }
-
-  Future<bool> getAutoFailover() => _getBool(_autoFailoverKey, false);
-
-  Future<void> setAutoFailover(bool value) => _setBool(_autoFailoverKey, value);
-
-  Future<bool> getAutoVpnOnCellular() => _getBool(_autoVpnOnCellularKey, false);
-
-  Future<void> setAutoVpnOnCellular(bool value) =>
-      _setBool(_autoVpnOnCellularKey, value);
-
-  Future<bool> getAutoVpnOffWifi() => _getBool(_autoVpnOffWifiKey, false);
-
-  Future<void> setAutoVpnOffWifi(bool value) =>
-      _setBool(_autoVpnOffWifiKey, value);
-
-  Future<bool> getAutoStartOnBoot() => _getBool(_autoStartOnBootKey, false);
-
-  Future<void> setAutoStartOnBoot(bool value) =>
-      _setBool(_autoStartOnBootKey, value);
-
-  Future<bool> getRootHotspotShare() => _getBool(_rootHotspotShareKey, false);
-
-  Future<void> setRootHotspotShare(bool value) =>
-      _setBool(_rootHotspotShareKey, value);
-
-  Future<bool> getOptimize4gPreset() => _getBool(_optimize4gPresetKey, false);
-
-  Future<void> setOptimize4gPreset(bool value) =>
-      _setBool(_optimize4gPresetKey, value);
-
-  Future<String?> getOptimize4gSnapshot() => _getString(_optimize4gSnapshotKey);
-
-  Future<void> setOptimize4gSnapshot(String? value) =>
-      _setString(_optimize4gSnapshotKey, value);
-
-  Future<bool> getPrivacyScreenShield() =>
-      _getBool(_privacyScreenShieldKey, false);
-
-  Future<void> setPrivacyScreenShield(bool value) =>
-      _setBool(_privacyScreenShieldKey, value);
-
-  Future<bool> getDailyTrafficEnabled() =>
-      _getBool(_dailyTrafficEnabledKey, true);
-
-  Future<void> setDailyTrafficEnabled(bool value) =>
-      _setBool(_dailyTrafficEnabledKey, value);
-
-  Future<String?> getDailyTrafficHistory() =>
-      _getString(_dailyTrafficHistoryKey);
-
-  Future<void> setDailyTrafficHistory(String? value) =>
-      _setString(_dailyTrafficHistoryKey, value);
-
-  Future<String?> getSubscriptionInsights() =>
-      _getString(_subscriptionInsightsKey);
-
-  Future<void> setSubscriptionInsights(String? value) =>
-      _setString(_subscriptionInsightsKey, value);
-
-  Future<String?> getPortalAccounts() => _getString(_portalAccountsKey);
-
-  Future<void> setPortalAccounts(String? value) =>
-      _setString(_portalAccountsKey, value);
-
-  Future<String?> getVersionGateCache() => _getString(_versionGateCacheKey);
-
-  Future<void> setVersionGateCache(String? value) =>
-      _setString(_versionGateCacheKey, value);
-
-  Future<bool> getExpiryAlertsEnabled() =>
-      _getBool(_expiryAlertsEnabledKey, true);
-
-  Future<void> setExpiryAlertsEnabled(bool value) =>
-      _setBool(_expiryAlertsEnabledKey, value);
-
-  Future<String?> getLastSubAlertLedger() => _getString(_lastSubAlertLedgerKey);
-
-  Future<void> setLastSubAlertLedger(String? value) =>
-      _setString(_lastSubAlertLedgerKey, value);
-
-  Future<bool> getSpeedBoostPreset() => _getBool(_speedBoostPresetKey, false);
-
-  Future<void> setSpeedBoostPreset(bool value) =>
-      _setBool(_speedBoostPresetKey, value);
-
-  Future<String?> getSpeedBoostSnapshot() => _getString(_speedBoostSnapshotKey);
-
-  Future<void> setSpeedBoostSnapshot(String? value) =>
-      _setString(_speedBoostSnapshotKey, value);
-
-  Future<String?> getTrustedSecurityProfiles() =>
-      _getString(_trustedSecurityProfilesKey);
-
-  Future<void> setTrustedSecurityProfiles(String? value) =>
-      _setString(_trustedSecurityProfilesKey, value);
-
-  Future<bool> getAdBlockShield() => _getBool(_adBlockShieldKey, false);
-
-  Future<void> setAdBlockShield(bool value) =>
-      _setBool(_adBlockShieldKey, value);
-
-  Future<bool> getAutoVpnTrustedWifiOnly() =>
-      _getBool(_autoVpnTrustedWifiOnlyKey, false);
-
-  Future<void> setAutoVpnTrustedWifiOnly(bool value) =>
-      _setBool(_autoVpnTrustedWifiOnlyKey, value);
-
-  Future<bool> getAutoVpnOnUntrustedWifi() =>
-      _getBool(_autoVpnOnUntrustedWifiKey, false);
-
-  Future<void> setAutoVpnOnUntrustedWifi(bool value) =>
-      _setBool(_autoVpnOnUntrustedWifiKey, value);
-
-  Future<double> _getDouble(String key, double fallback) async {
-    final sharedPreferencesIns = await _store.value;
-    return sharedPreferencesIns?.getDouble(key) ?? fallback;
-  }
-
-  Future<void> _setDouble(String key, double value) async {
-    final sharedPreferencesIns = await _store.value;
-    await sharedPreferencesIns?.setDouble(key, value);
-  }
-
-  Future<int> _getInt(String key, int fallback) async {
-    final sharedPreferencesIns = await _store.value;
-    return sharedPreferencesIns?.getInt(key) ?? fallback;
-  }
-
-  Future<void> _setInt(String key, int value) async {
-    final sharedPreferencesIns = await _store.value;
-    await sharedPreferencesIns?.setInt(key, value);
-  }
-
-  Future<bool> getPortalRememberLogin() =>
-      _getBool(_portalRememberLoginKey, false);
-
-  Future<void> setPortalRememberLogin(bool value) =>
-      _setBool(_portalRememberLoginKey, value);
-
-  Future<String?> getPortalSavedOrigin() => _getString(_portalSavedOriginKey);
-
-  Future<void> setPortalSavedOrigin(String? value) =>
-      _setString(_portalSavedOriginKey, value);
-
-  Future<String?> getPortalSavedEmail() => _getString(_portalSavedEmailKey);
-
-  Future<void> setPortalSavedEmail(String? value) =>
-      _setString(_portalSavedEmailKey, value);
-
-  Future<String?> getPortalSavedPassword() =>
-      _getString(_portalSavedPasswordKey);
-
-  Future<void> setPortalSavedPassword(String? value) =>
-      _setString(_portalSavedPasswordKey, value);
-
-  Future<bool> getAutoShareOnVpn() => _getBool(_autoShareOnVpnKey, false);
-
-  Future<void> setAutoShareOnVpn(bool value) =>
-      _setBool(_autoShareOnVpnKey, value);
-
-  Future<bool> getTetherIncludeUsb() => _getBool(_tetherIncludeUsbKey, false);
-
-  Future<void> setTetherIncludeUsb(bool value) =>
-      _setBool(_tetherIncludeUsbKey, value);
-
-  Future<bool> getAutoTestAfterSubUpdate() =>
-      _getBool(_autoTestAfterSubUpdateKey, false);
-
-  Future<void> setAutoTestAfterSubUpdate(bool value) =>
-      _setBool(_autoTestAfterSubUpdateKey, value);
-
-  Future<bool> getAutoSortAfterDelayTest() =>
-      _getBool(_autoSortAfterDelayTestKey, false);
-
-  Future<void> setAutoSortAfterDelayTest(bool value) =>
-      _setBool(_autoSortAfterDelayTestKey, value);
-
-  Future<bool> getAutoSwitchNodeByNetwork() =>
-      _getBool(_autoSwitchNodeByNetworkKey, false);
-
-  Future<void> setAutoSwitchNodeByNetwork(bool value) =>
-      _setBool(_autoSwitchNodeByNetworkKey, value);
-
-  Future<String?> getCustomSniOverride() => _getString(_customSniOverrideKey);
-
-  Future<void> setCustomSniOverride(String? value) {
-    final trimmed = value?.trim().toLowerCase() ?? '';
-    return _setString(_customSniOverrideKey, trimmed.isEmpty ? null : trimmed);
-  }
-
-  Future<String> getCoreMemoryMode() async {
-    final saved = (await _getString(_coreMemoryModeKey))?.trim().toLowerCase();
-    return switch (saved) {
-      'low' || 'balanced' || 'maximum' => saved!,
-      _ => system.isAndroid ? 'balanced' : 'maximum',
-    };
-  }
-
-  Future<void> setCoreMemoryMode(String value) =>
-      _setString(_coreMemoryModeKey, value);
-
-  Future<int> getMobileDelayTestConcurrency() async {
-    final saved = await _getInt(
-      _mobileDelayTestConcurrencyKey,
-      maxConcurrentMobileDelayTests,
-    );
-    return mobileDelayTestConcurrencyOptions.contains(saved)
-        ? saved
-        : maxConcurrentMobileDelayTests;
-  }
-
-  Future<void> setMobileDelayTestConcurrency(int value) =>
-      _setInt(_mobileDelayTestConcurrencyKey, value);
-
-  Future<bool> getBetltone0dSyncV0936() =>
-      _getBool(_betltone0dSyncV0936Key, false);
-
-  Future<void> setBetltone0dSyncV0936(bool value) =>
-      _setBool(_betltone0dSyncV0936Key, value);
-
-  Future<String?> getWallpaperPath() => _getString(_wallpaperPathKey);
-
-  Future<void> setWallpaperPath(String? value) =>
-      _setString(_wallpaperPathKey, value);
-
-  Future<String?> getWallpaperQuality() => _getString(_wallpaperQualityKey);
-
-  Future<void> setWallpaperQuality(String? value) =>
-      _setString(_wallpaperQualityKey, value);
-
-  Future<double> getWallpaperScrimOpacity() =>
-      _getDouble(_wallpaperScrimOpacityKey, 0.72);
-
-  Future<void> setWallpaperScrimOpacity(double value) =>
-      _setDouble(_wallpaperScrimOpacityKey, value);
-
-  Future<String> getOrCreateDeviceHwid() async {
-    final cached = _cachedDeviceHwid;
-    if (cached != null && _hwidPattern.hasMatch(cached)) {
-      return cached;
-    }
-    final stored = await _getString(_deviceHwidKey);
-    if (stored != null && _hwidPattern.hasMatch(stored)) {
-      _cachedDeviceHwid = stored;
-      return stored;
-    }
-    final random = Random.secure();
-    final generated = List.generate(
-      16,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
-    await _setString(_deviceHwidKey, generated);
-    _cachedDeviceHwid = generated;
-    return generated;
-  }
-
   Future<void> saveShareState(SharedState shareState) async {
     final preferences = await _store.value;
     await preferences?.setString('sharedState', json.encode(shareState));
   }
 
-  /// The md5 of the config.yaml the Core last accepted, which is also what
+  /// The state of the config.yaml the Core last accepted, which is also what
   /// the Android service applies when it starts without Flutter.
-  Future<String?> getAppliedConfigMd5() async {
+  Future<AppliedConfigMark> getAppliedConfigMark() async {
     final preferences = await _store.value;
-    return preferences?.getString(appliedConfigMd5Key);
+    return AppliedConfigMark.fromStored(
+      preferences?.getString(appliedConfigMd5Key),
+    );
   }
 
-  Future<void> saveAppliedConfigMd5(String? md5) async {
+  Future<void> saveAppliedConfigMark(AppliedConfigMark mark) async {
     final preferences = await _store.value;
-    if (md5 == null) {
+    final raw = switch (mark.kind) {
+      AppliedConfigKind.none => null,
+      AppliedConfigKind.emptyFallback => '',
+      AppliedConfigKind.valid => mark.md5,
+    };
+    if (raw == null) {
       await preferences?.remove(appliedConfigMd5Key);
     } else {
-      await preferences?.setString(appliedConfigMd5Key, md5);
+      await preferences?.setString(appliedConfigMd5Key, raw);
     }
+  }
+
+  /// Stored apart from the config, so a backup never carries it and a
+  /// restored install makes its own.
+  Future<String> getHostCredential() async {
+    final preferences = await _store.value;
+    final stored = preferences?.getString(hostCredentialKey);
+    if (stored != null && stored.isNotEmpty) {
+      return stored;
+    }
+    final created = '${generateRandomSecret(16)}:${generateRandomSecret(32)}';
+    await preferences?.setString(hostCredentialKey, created);
+    return created;
   }
 
   Future<Map<String, Object?>?> getConfigMap() async {
@@ -500,6 +277,256 @@ class Preferences {
   Future<void> saveBootRecord(BootRecord record) async {
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
+  }
+
+  Future<bool> _getBool(String key, bool fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getBool(key) ?? fallback;
+  }
+
+  Future<void> _setBool(String key, bool value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setBool(key, value);
+  }
+
+  Future<String?> _getString(String key) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getString(key);
+  }
+
+  Future<void> _setString(String key, String? value) async {
+    final sharedPreferencesIns = await _store.value;
+    if (sharedPreferencesIns == null) return;
+    if (value == null) {
+      await sharedPreferencesIns.remove(key);
+    } else {
+      await sharedPreferencesIns.setString(key, value);
+    }
+  }
+
+  Future<double> _getDouble(String key, double fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getDouble(key) ?? fallback;
+  }
+
+  Future<void> _setDouble(String key, double value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setDouble(key, value);
+  }
+
+  Future<int> _getInt(String key, int fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getInt(key) ?? fallback;
+  }
+
+  Future<void> _setInt(String key, int value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setInt(key, value);
+  }
+
+  Future<bool> getAutoFailover() => _getBool(_autoFailoverKey, false);
+
+  Future<void> setAutoFailover(bool value) => _setBool(_autoFailoverKey, value);
+
+  Future<bool> getAutoVpnOnCellular() => _getBool(_autoVpnOnCellularKey, false);
+
+  Future<void> setAutoVpnOnCellular(bool value) =>
+      _setBool(_autoVpnOnCellularKey, value);
+
+  Future<bool> getAutoVpnOffWifi() => _getBool(_autoVpnOffWifiKey, false);
+
+  Future<void> setAutoVpnOffWifi(bool value) =>
+      _setBool(_autoVpnOffWifiKey, value);
+
+  Future<bool> getAutoStartOnBoot() => _getBool(_autoStartOnBootKey, false);
+
+  Future<void> setAutoStartOnBoot(bool value) =>
+      _setBool(_autoStartOnBootKey, value);
+
+  Future<bool> getAutoVpnTrustedWifiOnly() =>
+      _getBool(_autoVpnTrustedWifiOnlyKey, false);
+
+  Future<void> setAutoVpnTrustedWifiOnly(bool value) =>
+      _setBool(_autoVpnTrustedWifiOnlyKey, value);
+
+  Future<bool> getAutoVpnOnUntrustedWifi() =>
+      _getBool(_autoVpnOnUntrustedWifiKey, false);
+
+  Future<void> setAutoVpnOnUntrustedWifi(bool value) =>
+      _setBool(_autoVpnOnUntrustedWifiKey, value);
+
+  Future<bool> getAdBlockShield() => _getBool(_adBlockShieldKey, false);
+
+  Future<void> setAdBlockShield(bool value) =>
+      _setBool(_adBlockShieldKey, value);
+
+  Future<bool> getOptimize4gPreset() => _getBool(_optimize4gPresetKey, false);
+
+  Future<void> setOptimize4gPreset(bool value) =>
+      _setBool(_optimize4gPresetKey, value);
+
+  Future<String?> getOptimize4gSnapshot() => _getString(_optimize4gSnapshotKey);
+
+  Future<void> setOptimize4gSnapshot(String? value) =>
+      _setString(_optimize4gSnapshotKey, value);
+
+  Future<bool> getSpeedBoostPreset() => _getBool(_speedBoostPresetKey, false);
+
+  Future<void> setSpeedBoostPreset(bool value) =>
+      _setBool(_speedBoostPresetKey, value);
+
+  Future<String?> getSpeedBoostSnapshot() => _getString(_speedBoostSnapshotKey);
+
+  Future<void> setSpeedBoostSnapshot(String? value) =>
+      _setString(_speedBoostSnapshotKey, value);
+
+  Future<String?> getCustomSniOverride() => _getString(_customSniOverrideKey);
+
+  Future<void> setCustomSniOverride(String? value) {
+    final clean = sanitizeSniOverrideHost(value ?? '');
+    return _setString(_customSniOverrideKey, clean.isEmpty ? null : clean);
+  }
+
+  Future<bool> getPrivacyScreenShield() =>
+      _getBool(_privacyScreenShieldKey, false);
+
+  Future<void> setPrivacyScreenShield(bool value) =>
+      _setBool(_privacyScreenShieldKey, value);
+
+  Future<bool> getExpiryAlertsEnabled() =>
+      _getBool(_expiryAlertsEnabledKey, true);
+
+  Future<void> setExpiryAlertsEnabled(bool value) =>
+      _setBool(_expiryAlertsEnabledKey, value);
+
+  Future<String?> getTrustedSecurityProfiles() =>
+      _getString(_trustedSecurityProfilesKey);
+
+  Future<void> setTrustedSecurityProfiles(String? value) =>
+      _setString(_trustedSecurityProfilesKey, value);
+
+  Future<String?> getSubscriptionInsights() =>
+      _getString(_subscriptionInsightsKey);
+
+  Future<void> setSubscriptionInsights(String? value) =>
+      _setString(_subscriptionInsightsKey, value);
+
+  Future<String?> getPortalAccounts() => _getString(_portalAccountsKey);
+
+  Future<void> setPortalAccounts(String? value) =>
+      _setString(_portalAccountsKey, value);
+
+  Future<bool> getPortalRememberLogin() =>
+      _getBool(_portalRememberLoginKey, false);
+
+  Future<void> setPortalRememberLogin(bool value) =>
+      _setBool(_portalRememberLoginKey, value);
+
+  Future<String?> getPortalSavedOrigin() => _getString(_portalSavedOriginKey);
+
+  Future<void> setPortalSavedOrigin(String? value) =>
+      _setString(_portalSavedOriginKey, value);
+
+  Future<String?> getPortalSavedEmail() => _getString(_portalSavedEmailKey);
+
+  Future<void> setPortalSavedEmail(String? value) =>
+      _setString(_portalSavedEmailKey, value);
+
+  Future<void> clearLegacyPortalSavedPassword() =>
+      _setString(_legacyPortalSavedPasswordKey, null);
+
+  Future<String?> getVersionGateCache() => _getString(_versionGateCacheKey);
+
+  Future<void> setVersionGateCache(String? value) =>
+      _setString(_versionGateCacheKey, value);
+
+  Future<bool> getDailyTrafficEnabled() =>
+      _getBool(_dailyTrafficEnabledKey, true);
+
+  Future<void> setDailyTrafficEnabled(bool value) =>
+      _setBool(_dailyTrafficEnabledKey, value);
+
+  Future<String?> getDailyTrafficHistory() =>
+      _getString(_dailyTrafficHistoryKey);
+
+  Future<void> setDailyTrafficHistory(String? value) =>
+      _setString(_dailyTrafficHistoryKey, value);
+
+  Future<String?> getWallpaperPath() => _getString(_wallpaperPathKey);
+
+  Future<void> setWallpaperPath(String? value) =>
+      _setString(_wallpaperPathKey, value);
+
+  Future<String?> getWallpaperQuality() => _getString(_wallpaperQualityKey);
+
+  Future<void> setWallpaperQuality(String? value) =>
+      _setString(_wallpaperQualityKey, value);
+
+  Future<double> getWallpaperScrimOpacity() =>
+      _getDouble(_wallpaperScrimOpacityKey, 0.72);
+
+  Future<void> setWallpaperScrimOpacity(double value) =>
+      _setDouble(_wallpaperScrimOpacityKey, value);
+
+  Future<int> getMobileDelayTestConcurrency() async {
+    final raw = await _getInt(
+      _mobileDelayTestConcurrencyKey,
+      maxConcurrentMobileDelayTests,
+    );
+    return raw.clamp(1, maxConcurrentDelayTests);
+  }
+
+  Future<void> setMobileDelayTestConcurrency(int value) => _setInt(
+    _mobileDelayTestConcurrencyKey,
+    value.clamp(1, maxConcurrentDelayTests),
+  );
+
+  Future<bool> getAutoTestAfterSubUpdate() =>
+      _getBool(_autoTestAfterSubUpdateKey, false);
+
+  Future<void> setAutoTestAfterSubUpdate(bool value) =>
+      _setBool(_autoTestAfterSubUpdateKey, value);
+
+  Future<bool> getAutoSortAfterDelayTest() =>
+      _getBool(_autoSortAfterDelayTestKey, false);
+
+  Future<void> setAutoSortAfterDelayTest(bool value) =>
+      _setBool(_autoSortAfterDelayTestKey, value);
+
+  Future<bool> getAutoShareOnVpn() => _getBool(_autoShareOnVpnKey, false);
+
+  Future<void> setAutoShareOnVpn(bool value) =>
+      _setBool(_autoShareOnVpnKey, value);
+
+  Future<bool> getAutoSwitchNodeByNetwork() =>
+      _getBool(_autoSwitchNodeByNetworkKey, false);
+
+  Future<void> setAutoSwitchNodeByNetwork(bool value) =>
+      _setBool(_autoSwitchNodeByNetworkKey, value);
+
+  Future<bool> getRootHotspotShare() => _getBool(_rootHotspotShareKey, false);
+
+  Future<void> setRootHotspotShare(bool value) =>
+      _setBool(_rootHotspotShareKey, value);
+
+  Future<String> getOrCreateDeviceHwid() async {
+    final cached = _cachedDeviceHwid;
+    if (cached != null && _hwidPattern.hasMatch(cached)) {
+      return cached;
+    }
+    final stored = await _getString(_deviceHwidKey);
+    if (stored != null && _hwidPattern.hasMatch(stored)) {
+      _cachedDeviceHwid = stored;
+      return stored;
+    }
+    final random = Random.secure();
+    final generated = List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    await _setString(_deviceHwidKey, generated);
+    _cachedDeviceHwid = generated;
+    return generated;
   }
 
   Future<void> clearPreferences() async {

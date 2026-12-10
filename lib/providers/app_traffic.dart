@@ -9,12 +9,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _maxTrackedConnIds = 20000;
 const _systemAppKey = '__system__';
-const _coreSelfNames = {'mihomo', 'flclashcore', 'flclashcore.exe'};
+const _coreSelfNames = {
+  'mihomo',
+  'flclashcore',
+  'flclashcore.exe',
+  'concord',
+  'concord.exe',
+  'flclash-core',
+  'flclash-core.exe',
+};
 
 const _friendlyAppNames = <String, String>{
   'mihomo': 'FlClash Core',
   'flclashcore': 'FlClash Core',
   'flclashcore.exe': 'FlClash Core',
+  'concord': 'FlClash Core',
+  'concord.exe': 'FlClash Core',
+  'flclash-core': 'FlClash Core',
+  'flclash-core.exe': 'FlClash Core',
   'flclash.exe': 'FlClash',
   'com.follow.clash': 'FlClash',
   'android': 'Android System',
@@ -256,7 +268,7 @@ class _ActiveStats {
 }
 
 class AppTrafficLedgerNotifier extends Notifier<int> {
-  final LinkedHashMap<String, _SeenConn> _connSeen = LinkedHashMap();
+  final LinkedHashMap<int, _SeenConn> _connSeen = LinkedHashMap();
   final Map<String, _AppTotals> _totals = {};
 
   @override
@@ -270,7 +282,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     return 0;
   }
 
-  void _touchSeen(String id, _SeenConn seen) {
+  void _touchSeen(int id, _SeenConn seen) {
     _connSeen.remove(id);
     _connSeen[id] = seen;
     if (_connSeen.length > _maxTrackedConnIds) {
@@ -312,7 +324,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
   }
 
   bool _recordConnSample({
-    required String id,
+    required int id,
     required Metadata? metadata,
     required int upload,
     required int download,
@@ -325,40 +337,20 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     final deltaUp = math.max(0, upload - (prev?.upload ?? 0));
     final deltaDown = math.max(0, download - (prev?.download ?? 0));
 
-    var changed = false;
     if (prev != null &&
         prev.appKey == _systemAppKey &&
         newKey != _systemAppKey) {
-      final movedUp = prev.creditedUpload;
-      final movedDown = prev.creditedDownload;
-      final sysTotals = _totals[_systemAppKey];
-      if (sysTotals != null) {
-        sysTotals.upload = math.max(0, sysTotals.upload - movedUp);
-        sysTotals.download = math.max(0, sysTotals.download - movedDown);
-        if (sysTotals.upload == 0 && sysTotals.download == 0) {
-          _totals.remove(_systemAppKey);
-        }
-      }
-      final isNewApp = !_totals.containsKey(newKey);
-      final targetTotals = _ensureTotals(newKey, metadata, activityTime);
-      final totalMovedUp = movedUp + deltaUp;
-      final totalMovedDown = movedDown + deltaDown;
-      targetTotals.upload += totalMovedUp;
-      targetTotals.download += totalMovedDown;
-      if (totalMovedUp > 0 || totalMovedDown > 0 || isNewApp) {
-        changed = true;
-      }
-      _touchSeen(
-        id,
-        _SeenConn(
-          appKey: newKey,
-          upload: upload,
-          download: download,
-          creditedUpload: totalMovedUp,
-          creditedDownload: totalMovedDown,
-        ),
+      return _reattributeFromSystem(
+        id: id,
+        prev: prev,
+        newKey: newKey,
+        metadata: metadata,
+        upload: upload,
+        download: download,
+        deltaUp: deltaUp,
+        deltaDown: deltaDown,
+        activityTime: activityTime,
       );
-      return changed;
     }
 
     final effectiveKey = metadata != null
@@ -366,6 +358,7 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
         : (prev?.appKey ?? _systemAppKey);
     final isNewApp = !_totals.containsKey(effectiveKey);
     final totals = _ensureTotals(effectiveKey, metadata, activityTime);
+    var changed = false;
     if (deltaUp > 0 || deltaDown > 0 || isNewApp) {
       totals.upload += deltaUp;
       totals.download += deltaDown;
@@ -382,6 +375,46 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
       ),
     );
     return changed;
+  }
+
+  bool _reattributeFromSystem({
+    required int id,
+    required _SeenConn prev,
+    required String newKey,
+    required Metadata? metadata,
+    required int upload,
+    required int download,
+    required int deltaUp,
+    required int deltaDown,
+    required DateTime activityTime,
+  }) {
+    final movedUp = prev.creditedUpload;
+    final movedDown = prev.creditedDownload;
+    final sysTotals = _totals[_systemAppKey];
+    if (sysTotals != null) {
+      sysTotals.upload = math.max(0, sysTotals.upload - movedUp);
+      sysTotals.download = math.max(0, sysTotals.download - movedDown);
+      if (sysTotals.upload == 0 && sysTotals.download == 0) {
+        _totals.remove(_systemAppKey);
+      }
+    }
+    final isNewApp = !_totals.containsKey(newKey);
+    final targetTotals = _ensureTotals(newKey, metadata, activityTime);
+    final totalMovedUp = movedUp + deltaUp;
+    final totalMovedDown = movedDown + deltaDown;
+    targetTotals.upload += totalMovedUp;
+    targetTotals.download += totalMovedDown;
+    _touchSeen(
+      id,
+      _SeenConn(
+        appKey: newKey,
+        upload: upload,
+        download: download,
+        creditedUpload: totalMovedUp,
+        creditedDownload: totalMovedDown,
+      ),
+    );
+    return totalMovedUp > 0 || totalMovedDown > 0 || isNewApp;
   }
 
   bool _syncConnections(Iterable<TrackerInfo> items) {
@@ -408,14 +441,14 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
   }
 
   void ingestTrafficUpdate(
-    Map<String, RequestTraffic> traffic,
+    Map<int, RequestTraffic> traffic,
     ConnectionLog log,
   ) {
     if (traffic.isEmpty) return;
     final now = DateTime.now();
     var changed = false;
     for (final MapEntry(key: id, value: rt) in traffic.entries) {
-      final tracked = log[id] ?? log.lastOf(id);
+      final tracked = log.lastOf(id);
       if (_recordConnSample(
         id: id,
         metadata: tracked?.metadata,
@@ -429,6 +462,10 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     if (changed) {
       state++;
     }
+  }
+
+  void resetConnectionIds() {
+    _connSeen.clear();
   }
 
   void reset(Iterable<TrackerInfo> currentConnections) {
@@ -449,14 +486,9 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
     state++;
   }
 
-  List<AppTrafficEntry> buildEntries({
-    required Iterable<TrackerInfo> allConnections,
-    required Map<String, String> androidLabels,
-    required String systemFallback,
-    required bool sortBySpeed,
-  }) {
-    _syncConnections(allConnections);
-
+  Map<String, _ActiveStats> _collectActiveStats(
+    Iterable<TrackerInfo> allConnections,
+  ) {
     final activeStats = <String, _ActiveStats>{};
     for (final conn in allConnections) {
       if (!conn.isActive) continue;
@@ -494,7 +526,16 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
               ..activeConnections = 1;
       }
     }
+    return activeStats;
+  }
 
+  List<AppTrafficEntry> buildEntries({
+    required Iterable<TrackerInfo> allConnections,
+    required Map<String, String> androidLabels,
+    required String systemFallback,
+    required bool sortBySpeed,
+  }) {
+    final activeStats = _collectActiveStats(allConnections);
     final keys = <String>{..._totals.keys, ...activeStats.keys};
     final entries = <AppTrafficEntry>[];
     for (final key in keys) {
@@ -538,23 +579,29 @@ class AppTrafficLedgerNotifier extends Notifier<int> {
       );
     }
 
-    entries.sort((a, b) {
-      if (sortBySpeed) {
-        final speedCmp = b.totalSpeed.compareTo(a.totalSpeed);
-        if (speedCmp != 0) return speedCmp;
-        final connCmp = b.activeConnections.compareTo(a.activeConnections);
-        if (connCmp != 0) return connCmp;
-        final totalCmp = b.totalBytes.compareTo(a.totalBytes);
-        if (totalCmp != 0) return totalCmp;
-      } else {
-        final totalCmp = b.totalBytes.compareTo(a.totalBytes);
-        if (totalCmp != 0) return totalCmp;
-        final speedCmp = b.totalSpeed.compareTo(a.totalSpeed);
-        if (speedCmp != 0) return speedCmp;
-      }
-      return b.lastActiveAt.compareTo(a.lastActiveAt);
-    });
+    entries.sort((a, b) => _compareEntries(a, b, sortBySpeed: sortBySpeed));
     return entries;
+  }
+
+  static int _compareEntries(
+    AppTrafficEntry a,
+    AppTrafficEntry b, {
+    required bool sortBySpeed,
+  }) {
+    if (sortBySpeed) {
+      final speedCmp = b.totalSpeed.compareTo(a.totalSpeed);
+      if (speedCmp != 0) return speedCmp;
+      final connCmp = b.activeConnections.compareTo(a.activeConnections);
+      if (connCmp != 0) return connCmp;
+      final totalCmp = b.totalBytes.compareTo(a.totalBytes);
+      if (totalCmp != 0) return totalCmp;
+    } else {
+      final totalCmp = b.totalBytes.compareTo(a.totalBytes);
+      if (totalCmp != 0) return totalCmp;
+      final speedCmp = b.totalSpeed.compareTo(a.totalSpeed);
+      if (speedCmp != 0) return speedCmp;
+    }
+    return b.lastActiveAt.compareTo(a.lastActiveAt);
   }
 }
 

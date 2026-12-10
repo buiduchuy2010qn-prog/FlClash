@@ -32,20 +32,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures {
-        aidl = true
-    }
-
     defaultConfig {
         applicationId = "com.follow.clash"
-        minSdk = libs.versions.minSdk.get().toInt()
+        minSdk = flutter.minSdkVersion
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-    }
-
-    androidResources {
-        localeFilters += listOf("vi", "en", "zh", "ja", "ko", "ru", "fr", "es")
     }
 
     signingConfigs {
@@ -62,7 +54,6 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            excludes += setOf("lib/x86/**")
         }
     }
 
@@ -112,8 +103,6 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.core.splashscreen)
     implementation(libs.gson)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
     implementation(libs.smali.dexlib2) {
         exclude(group = "com.google.guava", module = "guava")
     }

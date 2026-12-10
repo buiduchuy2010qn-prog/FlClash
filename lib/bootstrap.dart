@@ -10,11 +10,9 @@ import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/ui/ui.dart' show BannerLevel;
 import 'package:fl_clash/views/disclaimer.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:flutter/widgets.dart';
@@ -108,6 +106,7 @@ class Bootstrap {
       config = config.copyWith(patchClashConfig: patchClashConfig);
       await preferences.saveConfig(config);
     }
+    final hostCredential = await preferences.getHostCredential();
     final appState = AppState(
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,
@@ -121,7 +120,11 @@ class Bootstrap {
     final appStateOverrides = buildAppStateOverrides(appState);
     final configOverrides = buildConfigOverrides(config);
     final container = ProviderContainer(
-      overrides: [...appStateOverrides, ...configOverrides],
+      overrides: [
+        ...appStateOverrides,
+        ...configOverrides,
+        hostCredentialProvider.overrideWithValue(hostCredential),
+      ],
     );
     globalState.container = container;
     container
@@ -133,6 +136,10 @@ class Bootstrap {
         );
     final profiles = await database.profilesDao.query().get();
     container.read(profilesProvider.notifier).reorder(profiles);
+    unawaited(
+      container.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
+    );
+    container.read(smartFailoverControllerProvider);
     loadAppLocalizations(
       getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
@@ -156,16 +163,14 @@ class Bootstrap {
 
   Future<void> _initApp() async {
     unawaited(_container.read(systemActionProvider.notifier).updateTray());
-    unawaited(
-      _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
-    );
-    if (system.isMacOS) {
+    if (!_bootDecision.isDegraded) {
       unawaited(
-        _container.read(commonActionProvider.notifier).settleUpdateDownloads(),
+        _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
       );
-    } else {
-      unawaited(_cleanupAfterUpdate());
     }
+    unawaited(
+      _container.read(commonActionProvider.notifier).settleUpdateDownloads(),
+    );
     unawaited(_container.read(commonActionProvider.notifier).autoCheckUpdate());
     unawaited(
       autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
@@ -187,42 +192,18 @@ class Bootstrap {
       );
     }
     await _container.read(coreActionProvider.notifier).startCore();
-    // Eagerly hydrate native/Core side-effect providers at startup so security
-    // shield, memory budget, auto-failover, and hotspot sync take effect even
-    // before the user opens Settings or Smart Hub.
-    _container.read(privacyScreenShieldProvider);
-    _container.read(coreMemoryModeProvider);
-    _container.read(autoFailoverProvider);
-    if (system.isAndroid) {
-      _container.read(autoShareOnVpnProvider);
-      _container.read(tetherIncludeUsbProvider);
-    }
     if (!_bootDecision.isDegraded) {
       await _container.read(setupActionProvider.notifier).initStatus();
     }
     _container.read(initProvider.notifier).value = true;
-    unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
-    unawaited(_container.read(mitmModulesActionProvider.notifier).autoUpdate());
-    await bootGuard.markRunning();
-    unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
-  }
-
-  Future<void> _cleanupAfterUpdate() async {
-    final cleanedByReceiver = await app?.consumeCleanedUpdateBytes() ?? 0;
-    final currentInstalled = installedReleaseVersion(
-      globalState.packageInfo.version,
-    ).toString();
-    final cleanedNow = await cleanObsoleteUpdateDownloads(currentInstalled);
-    final totalCleaned = cleanedByReceiver + cleanedNow;
-    if (totalCleaned > 0) {
-      dialogs.showBanner(
-        currentAppLocalizations.updateCleanedTip(
-          globalState.packageInfo.version,
-          totalCleaned.traffic.show,
-        ),
-        level: BannerLevel.success,
+    if (!_bootDecision.isDegraded) {
+      unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
+      unawaited(
+        _container.read(mitmModulesActionProvider.notifier).autoUpdate(),
       );
     }
+    await bootGuard.markRunning();
+    unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
   }
 
   Future<void> _showCrashRecoveryTip() async {

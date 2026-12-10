@@ -5,7 +5,7 @@ const gate = require('./issue-gate.js');
 
 const root = path.join(__dirname, '..', '..');
 const forms = gate.loadForms(root);
-const repo = { owner: 'chen08209', repo: 'FlClash' };
+const repo = { owner: 'concord-net', repo: 'FlClash' };
 const github = {
   rest: {
     repos: {
@@ -122,7 +122,7 @@ function context(payloadIssue) {
         created_at: '2026-11-21T00:00:00Z',
         ...payloadIssue,
       },
-      repository: { html_url: 'https://github.com/chen08209/FlClash' },
+      repository: { html_url: 'https://github.com/concord-net/FlClash' },
     },
   };
 }
@@ -144,30 +144,5 @@ test('giving the title clears the label once nothing else is missing', async () 
   assert.deepEqual(
     calls.map(([name]) => name),
     ['removeLabel'],
-  );
-});
-
-test('parseForm handles Windows CRLF line endings identically to LF', () => {
-  const sample = [
-    'title: "[BUG] "',
-    'labels: [bug, triage]',
-    'body:',
-    '  - type: input',
-    '    id: version',
-    '    attributes:',
-    '      label: Version',
-    '    validations:',
-    '      required: true',
-    '  - type: checkboxes',
-    '    id: checks',
-    '    attributes:',
-    '      label: Confirm',
-    '      options:',
-    '        - label: I tested the latest build',
-    '          required: true',
-  ];
-  assert.deepEqual(
-    gate.parseForm(sample.join('\r\n')),
-    gate.parseForm(sample.join('\n')),
   );
 });

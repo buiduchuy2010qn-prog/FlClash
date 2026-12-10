@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/exception.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +144,34 @@ void main() {
     expect(await app.getPackageIcon('com.a'), isNull);
     expect(await app.getPackageIcon(''), isNull);
     expect(iconCallCount, 2);
+  });
+
+  test('reads the device name candidates from Android', () async {
+    String? method;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          method = call.method;
+          return <Object?>['My phone', 'Pixel 8'];
+        });
+
+    expect(await App().getDeviceNames(), ['My phone', 'Pixel 8']);
+    expect(method, 'getDeviceNames');
+  });
+
+  test('names a desktop after the first label of its host name', () {
+    expect(
+      defaultTailscaleHostname(hostDeviceNames('Johns-MacBook-Pro.fritz.box')),
+      'johns-macbook-pro',
+    );
+  });
+
+  test('answers no device name when Android cannot read one', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async {
+          throw PlatformException(code: 'PLATFORM_ERROR');
+        });
+
+    expect(await App().getDeviceNames(), isEmpty);
   });
 
   test('reads the last process exit info from Android', () async {
@@ -336,6 +365,285 @@ void main() {
             isNull,
           ),
         ),
+      );
+    });
+  });
+
+  group('Android mobile helpers', () {
+    test('forwards syncAutoVpnSettings and mobile helpers cleanly', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return switch (call.method) {
+              'syncAutoVpnSettings' => true,
+              'notifyManualVpnAction' => true,
+              'setPrivacyScreenShield' => true,
+              'consumeCleanedUpdateBytes' => 4096,
+              _ => null,
+            };
+          });
+
+      final app = App();
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: true,
+          offWifi: false,
+          startOnBoot: true,
+          trustedWifiOnly: false,
+          onUntrustedWifi: true,
+          trustedSsids: const ['HomeWiFi'],
+        ),
+        isTrue,
+      );
+      await app.notifyManualVpnAction(started: true);
+      expect(await app.setPrivacyScreenShield(true), isTrue);
+      expect(await app.consumeCleanedUpdateBytes(), 4096);
+
+      expect(calls.map((c) => c.method).toList(), [
+        'syncAutoVpnSettings',
+        'notifyManualVpnAction',
+        'setPrivacyScreenShield',
+        'consumeCleanedUpdateBytes',
+      ]);
+      expect(calls[0].arguments, {
+        'onCellular': true,
+        'offWifi': false,
+        'startOnBoot': true,
+        'trustedWifiOnly': false,
+        'onUntrustedWifi': true,
+        'trustedSsids': ['HomeWiFi'],
+      });
+      expect(calls[1].arguments, {'started': true});
+      expect(calls[2].arguments, {'enabled': true});
+    });
+
+    test('falls back safely when platform answers null', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => null);
+
+      final app = App();
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: false,
+          offWifi: false,
+          startOnBoot: false,
+          trustedWifiOnly: false,
+          onUntrustedWifi: false,
+          trustedSsids: const [],
+        ),
+        isFalse,
+      );
+      await app.notifyManualVpnAction(started: false);
+      expect(await app.setPrivacyScreenShield(false), isFalse);
+      expect(await app.consumeCleanedUpdateBytes(), 0);
+    });
+
+    test('catches MissingPluginException and PlatformException', () async {
+      final app = App();
+
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: true,
+          offWifi: false,
+          startOnBoot: false,
+          trustedWifiOnly: false,
+          onUntrustedWifi: false,
+          trustedSsids: const [],
+        ),
+        isFalse,
+      );
+      await app.notifyManualVpnAction(started: true);
+      expect(await app.setPrivacyScreenShield(true), isFalse);
+      expect(await app.consumeCleanedUpdateBytes(), 0);
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async {
+            throw PlatformException(code: 'UNAVAILABLE');
+          });
+
+      expect(
+        await app.syncAutoVpnSettings(
+          onCellular: true,
+          offWifi: false,
+          startOnBoot: false,
+          trustedWifiOnly: false,
+          onUntrustedWifi: false,
+          trustedSsids: const [],
+        ),
+        isFalse,
+      );
+      await app.notifyManualVpnAction(started: false);
+      expect(await app.setPrivacyScreenShield(true), isFalse);
+      expect(await app.consumeCleanedUpdateBytes(), 0);
+    });
+  });
+
+  group('Bank Privacy and widget platform bridge', () {
+    const grantCmd =
+        'pm grant $packageName android.permission.WRITE_SECURE_SETTINGS';
+    const adbGrantCmd = 'adb shell $grantCmd';
+
+    test(
+      'forwards Bank Privacy, widget, and switchFastestProxy calls',
+      () async {
+        final calls = <MethodCall>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              calls.add(call);
+              return switch (call.method) {
+                'getBankPrivacyStatus' => <String, Object?>{
+                  'supported': true,
+                  'sdkInt': 34,
+                  'hasWriteSecureSettings': false,
+                  'developerOptionsEnabled': true,
+                  'usbDebuggingEnabled': true,
+                  'wirelessDebuggingEnabled': false,
+                  'exposedCount': 2,
+                  'isBankSafe': false,
+                  'debugOnlyHidden': false,
+                  'stealthMode': 'debug_only',
+                  'stealthActive': false,
+                  'grantCommand': grantCmd,
+                  'adbGrantCommand': adbGrantCmd,
+                },
+                'enableBankPrivacy' => <String, Object?>{
+                  'ok': false,
+                  'permissionRequired': true,
+                  'grantCommand': grantCmd,
+                  'adbGrantCommand': adbGrantCmd,
+                  'error': 'Permission required',
+                  'message': '',
+                },
+                'disableBankPrivacy' => <String, Object?>{
+                  'ok': true,
+                  'permissionRequired': false,
+                  'message': 'Developer Options restored',
+                  'error': '',
+                },
+                'exportBankPrivacyState' => '{"v":1,"stealthMode":"full"}',
+                'importBankPrivacyState' => true,
+                'openDeveloperOptions' => true,
+                'updateWidgetState' => true,
+                _ => null,
+              };
+            });
+
+        final app = App();
+        final status = await app.getBankPrivacyStatus();
+        expect(status.supported, isTrue);
+        expect(status.sdkInt, 34);
+        expect(status.hasWriteSecureSettings, isFalse);
+        expect(status.exposedCount, 2);
+        expect(status.isHiddenForCurrentMode, isFalse);
+
+        final enableRes = await app.enableBankPrivacy(mode: 'full');
+        expect(enableRes.ok, isFalse);
+        expect(enableRes.permissionRequired, isTrue);
+        expect(enableRes.grantCommand, grantCmd);
+
+        final disableRes = await app.disableBankPrivacy();
+        expect(disableRes.ok, isTrue);
+        expect(disableRes.message, 'Developer Options restored');
+
+        expect(
+          await app.exportBankPrivacyState(),
+          '{"v":1,"stealthMode":"full"}',
+        );
+        expect(
+          await app.importBankPrivacyState('{"v":1,"stealthMode":"full"}'),
+          isTrue,
+        );
+        expect(await app.openDeveloperOptions(), isTrue);
+        expect(
+          await app.updateWidgetState(
+            profileName: 'Work',
+            activeNode: 'SG-01',
+            activeDelayMs: 42,
+            onlineDevices: 2,
+            deviceLimit: 5,
+            expireEpochSec: 1900000000,
+            securityLevel: 'safe',
+            securityScore: 100,
+            speedBoost: true,
+          ),
+          isTrue,
+        );
+
+        expect(calls.map((c) => c.method).toList(), [
+          'getBankPrivacyStatus',
+          'enableBankPrivacy',
+          'disableBankPrivacy',
+          'exportBankPrivacyState',
+          'importBankPrivacyState',
+          'openDeveloperOptions',
+          'updateWidgetState',
+        ]);
+        expect(calls[1].arguments, {'mode': 'full'});
+        expect(calls[4].arguments, {'rawJson': '{"v":1,"stealthMode":"full"}'});
+        expect(calls[6].arguments, containsPair('profileName', 'Work'));
+        expect(calls[6].arguments, containsPair('speedBoost', true));
+
+        var fastestCalls = 0;
+        app.onSwitchFastestProxy = () => fastestCalls++;
+        addTearDown(() => app.onSwitchFastestProxy = null);
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              channel.name,
+              channel.codec.encodeMethodCall(
+                const MethodCall('switchFastestProxy'),
+              ),
+              (_) {},
+            );
+        expect(fastestCalls, 1);
+      },
+    );
+
+    test('handles null answers cleanly for Bank Privacy and widget', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => null);
+
+      final app = App();
+      expect((await app.getBankPrivacyStatus()).supported, isFalse);
+      expect((await app.enableBankPrivacy()).ok, isFalse);
+      expect((await app.disableBankPrivacy()).ok, isFalse);
+      expect(await app.exportBankPrivacyState(), isNull);
+      expect(await app.importBankPrivacyState('{}'), isFalse);
+      expect(await app.openDeveloperOptions(), isFalse);
+      expect(
+        await app.updateWidgetState(profileName: 'Work', activeNode: 'SG-01'),
+        isFalse,
+      );
+    });
+
+    test('catches MissingPluginException and PlatformException', () async {
+      final app = App();
+
+      expect((await app.getBankPrivacyStatus()).supported, isFalse);
+      expect((await app.enableBankPrivacy()).ok, isFalse);
+      expect((await app.disableBankPrivacy()).ok, isFalse);
+      expect(await app.exportBankPrivacyState(), isNull);
+      expect(await app.importBankPrivacyState('{}'), isFalse);
+      expect(await app.openDeveloperOptions(), isFalse);
+      expect(
+        await app.updateWidgetState(profileName: 'Work', activeNode: 'SG-01'),
+        isFalse,
+      );
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async {
+            throw PlatformException(code: 'UNAVAILABLE');
+          });
+
+      expect((await app.getBankPrivacyStatus()).supported, isFalse);
+      expect((await app.enableBankPrivacy()).ok, isFalse);
+      expect((await app.disableBankPrivacy()).ok, isFalse);
+      expect(await app.exportBankPrivacyState(), isNull);
+      expect(await app.importBankPrivacyState('{}'), isFalse);
+      expect(await app.openDeveloperOptions(), isFalse);
+      expect(
+        await app.updateWidgetState(profileName: 'Work', activeNode: 'SG-01'),
+        isFalse,
       );
     });
   });

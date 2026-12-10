@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/wifi_ssid.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -47,7 +46,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
         ),
       );
     } else if (_isAndroid) {
-      app?.openAppSettings();
+      unawaited(ref.read(systemActionProvider.notifier).openAppSettings());
     } else if (_isWindows) {
       unawaited(_promptLocationSettings());
     }
@@ -55,6 +54,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
 
   Future<void> _promptLocationSettings() async {
     final appLocalizations = context.appLocalizations;
+    final systemAction = ref.read(systemActionProvider.notifier);
     final needGo = await dialogs.showMessage(
       title: appLocalizations.locationPermissionRequired,
       message: TextSpan(text: appLocalizations.locationPermissionDeniedMessage),
@@ -66,7 +66,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     if (_isWindows) {
       unawaited(launchUrl(Uri.parse('ms-settings:privacy-location')));
     } else {
-      unawaited(app?.openAppSettings());
+      unawaited(systemAction.openAppSettings());
     }
   }
 
@@ -140,33 +140,6 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     });
   }
 
-  Future<void> _handleAddCurrentWifi() async {
-    final l = context.appLocalizations;
-    final raw = await WifiSsidManager.instance.getSsid();
-    if (!mounted) return;
-    var clean = raw?.trim() ?? '';
-    if (clean.startsWith('"') && clean.endsWith('"') && clean.length >= 2) {
-      clean = clean.substring(1, clean.length - 1).trim();
-    }
-    if (clean.isEmpty || clean == '<unknown ssid>' || clean == '0x') {
-      dialogs.showBanner(
-        l.currentWifiSsidUnavailable,
-        level: BannerLevel.warning,
-      );
-      return;
-    }
-    final current = ref.read(excludeSSIDsProvider);
-    if (!current.contains(clean)) {
-      ref.read(excludeSSIDsProvider.notifier).update((state) {
-        return [...state.toSet(), clean];
-      });
-    }
-    dialogs.showBanner(
-      l.addedCurrentWifiSsidTip(clean),
-      level: BannerLevel.success,
-    );
-  }
-
   void _handleReorder(int oldIndex, newIndex) {
     ref.read(excludeSSIDsProvider.notifier).update((value) {
       return value.copyAndReorder(oldIndex, newIndex);
@@ -235,12 +208,10 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
       child: ElasticButton(
         child: FilledButton(
           style: ButtonStyle.from(
-            backgroundColor: authorized
-                ? null
-                : context.colorScheme.errorContainer,
+            backgroundColor: authorized ? null : context.colorScheme.errorFill,
             foregroundColor: authorized
                 ? null
-                : context.colorScheme.onErrorContainer,
+                : context.colorScheme.onErrorFill,
             padding: const EdgeInsets.symmetric(
               horizontal: _authorizeButtonPadding,
             ),
@@ -320,61 +291,6 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     );
   }
 
-  Widget _buildAutoVpnSection() {
-    final appLocalizations = context.appLocalizations;
-    final onCellular = ref.watch(autoVpnOnCellularProvider);
-    final offWifi = ref.watch(autoVpnOffWifiProvider);
-    final trustedWifiOnly = ref.watch(autoVpnTrustedWifiOnlyProvider);
-    final onUntrustedWifi = ref.watch(autoVpnOnUntrustedWifiProvider);
-    final startOnBoot = ref.watch(autoStartOnBootProvider);
-    return generateSection(
-      title: appLocalizations.autoVpnSectionTitle,
-      items: [
-        ListItem.toggle(
-          title: Text(appLocalizations.autoVpnOnCellular),
-          subtitle: Text(appLocalizations.autoVpnOnCellularDesc),
-          value: onCellular,
-          onChanged: (value) {
-            ref.read(autoVpnOnCellularProvider.notifier).value = value;
-          },
-        ),
-        ListItem.toggle(
-          title: Text(appLocalizations.autoVpnOffWifi),
-          subtitle: Text(appLocalizations.autoVpnOffWifiDesc),
-          value: offWifi,
-          onChanged: (value) {
-            ref.read(autoVpnOffWifiProvider.notifier).value = value;
-          },
-        ),
-        ListItem.toggle(
-          title: Text(appLocalizations.autoVpnTrustedWifiOnly),
-          subtitle: Text(appLocalizations.autoVpnTrustedWifiOnlyDesc),
-          value: trustedWifiOnly,
-          onChanged: (value) {
-            ref.read(autoVpnTrustedWifiOnlyProvider.notifier).value = value;
-          },
-        ),
-        ListItem.toggle(
-          title: Text(appLocalizations.autoVpnOnUntrustedWifi),
-          subtitle: Text(appLocalizations.autoVpnOnUntrustedWifiDesc),
-          value: onUntrustedWifi,
-          onChanged: (value) {
-            ref.read(autoVpnOnUntrustedWifiProvider.notifier).value = value;
-          },
-        ),
-        ListItem.toggle(
-          title: Text(appLocalizations.autoStartOnBoot),
-          subtitle: Text(appLocalizations.autoStartOnBootDesc),
-          value: startOnBoot,
-          onChanged: (value) {
-            ref.read(autoStartOnBootProvider.notifier).value = value;
-          },
-        ),
-      ],
-      footer: appLocalizations.autoVpnSectionDesc,
-    );
-  }
-
   Widget _buildPrerequisites() {
     final appLocalizations = context.appLocalizations;
     return generateSection(
@@ -406,18 +322,12 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
             tooltip: appLocalizations.selectAll,
             onPressed: _handleSelectAll,
           ),
-        ] else ...[
-          IconButtonData(
-            glyph: AppGlyphs.wifi,
-            tooltip: appLocalizations.addCurrentWifiSsid,
-            onPressed: () => unawaited(_handleAddCurrentWifi()),
-          ),
+        ] else
           IconButtonData(
             glyph: AppGlyphs.addCircle,
             tooltip: appLocalizations.add,
             onPressed: _handleAddOrUpdate,
           ),
-        ],
       ],
     );
   }
@@ -466,16 +376,9 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          if (_isAndroid)
-            SliverPadding(
-              padding: context.listInsets.page().copyWith(
-                top: context.sectionsTopPadding,
-              ),
-              sliver: SliverToBoxAdapter(child: _buildAutoVpnSection()),
-            ),
           SliverPadding(
             padding: context.listInsets.page().copyWith(
-              top: _isAndroid ? 0 : context.sectionsTopPadding,
+              top: context.sectionsTopPadding,
             ),
             sliver: SliverToBoxAdapter(child: _buildPrerequisites()),
           ),

@@ -1,10 +1,9 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/clash_config.dart';
 
-/// Conservative ad & telemetry suffix list injected when 1-tap AdBlock Shield
-/// is enabled. Excludes banking, messaging, and core streaming auth/playback
-/// domains so Zalo, YouTube, TikTok, Facebook, and Vietnamese banking keep
-/// working normally on both phone and tethered clients.
+/// Conservative ad and telemetry suffix list injected when AdBlock Shield is
+/// enabled. Excludes banking, messaging, and core streaming domains so apps
+/// keep working normally on mobile and desktop.
 const adBlockDomainSuffixes = <String>[
   'doubleclick.net',
   'googlesyndication.com',
@@ -91,7 +90,9 @@ List<Rule> buildAdBlockRules() {
 
 bool isBlockedByAdBlock(String host) {
   final clean = host.trim().toLowerCase();
-  if (clean.isEmpty) return false;
+  if (clean.isEmpty) {
+    return false;
+  }
   for (final suffix in adBlockDomainSuffixes) {
     if (clean == suffix || clean.endsWith('.$suffix')) {
       return true;

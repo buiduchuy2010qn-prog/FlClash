@@ -42,6 +42,110 @@ class AppLocalizationsJa extends AppLocalizations {
   String get resources => 'リソース';
 
   @override
+  String get usageDay => '日';
+
+  @override
+  String get usageWeek => '週';
+
+  @override
+  String get usageMonth => '月';
+
+  @override
+  String get usageToday => '今日';
+
+  @override
+  String get usageYesterday => '昨日';
+
+  @override
+  String get usageThisWeek => '今週';
+
+  @override
+  String get usageLastWeek => '先週';
+
+  @override
+  String get usageThisMonth => '今月';
+
+  @override
+  String get usageLastMonth => '先月';
+
+  @override
+  String get usagePrevious => '前へ';
+
+  @override
+  String get usageNext => '次へ';
+
+  @override
+  String get usageProxy => 'プロキシ';
+
+  @override
+  String get usageApps => 'アプリ';
+
+  @override
+  String get usageDomains => 'ドメイン';
+
+  @override
+  String get usageNodes => 'ノード';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$periodの終日';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return 'プロキシ $percent%';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return '使用量の多い上位 $count 件のみ表示';
+  }
+
+  @override
+  String get usageAllApps => 'すべてのアプリ';
+
+  @override
+  String get usageAllDomains => 'すべてのドメイン';
+
+  @override
+  String get usageAllNodes => 'すべてのノード';
+
+  @override
+  String get usageAppDetail => 'アプリの詳細';
+
+  @override
+  String get usageDomainDetail => 'ドメインの詳細';
+
+  @override
+  String get usageNodeDetail => 'ノードの詳細';
+
+  @override
+  String get usageHosts => 'ホスト名';
+
+  @override
+  String usageShare(Object percent) {
+    return '全体の $percent%';
+  }
+
+  @override
+  String get usageOff => '通信量の統計はオフです';
+
+  @override
+  String get usageOffNotice => '今後の通信量は記録されません';
+
+  @override
+  String get usageOffDesc => 'オンにするとアプリ、ドメイン、ノードごとの使用量を記録します。データはこの端末にのみ保存されます';
+
+  @override
+  String get usageNotRecording => '新しい通信は記録しません';
+
+  @override
+  String get usageNoTraffic => '通信はまだありません';
+
+  @override
+  String get usageTodayNarrow => '今';
+
+  @override
   String get trafficUsage => 'トラフィック統計';
 
   @override
@@ -49,6 +153,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get outboundMode => 'アウトバウンドモード';
+
+  @override
+  String get noProfileDirect => 'プロファイル未使用、すべて直接接続';
 
   @override
   String get serviceStatus => 'サービスの状態';
@@ -144,6 +251,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ru => 'ロシア語';
 
   @override
+  String get vi => 'Tiếng Việt';
+
+  @override
   String get zhCN => '簡体字中国語';
 
   @override
@@ -160,6 +270,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tun => 'TUN';
+
+  @override
+  String get tailscale => 'Tailscale';
 
   @override
   String get tunDesc => 'TUN は管理者モードでのみ有効です。';
@@ -399,21 +512,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get core => 'コア';
 
   @override
+  String get ui => 'UI';
+
+  @override
   String get tabAnimation => 'タブアニメーション';
 
   @override
   String get desc =>
-      'ClashMetaベースのマルチプラットフォーム対応プロキシクライアント。シンプルで使いやすく、オープンソースで広告もありません。';
+      'Concord コアベースのマルチプラットフォーム対応プロキシクライアント。シンプルで使いやすく、オープンソースで広告もありません。';
 
   @override
   String get startVpn => 'VPNを起動しています…';
 
   @override
   String get stopVpn => 'VPNを停止しています…';
-
-  @override
-  String get localNetworkDeniedTip =>
-      'ローカルネットワークの権限が拒否されたため gvisor スタックを使用します。LAN にはアクセスできません。';
 
   @override
   String get compatible => '互換モード';
@@ -503,6 +615,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get externalControllerSecret => '外部コントローラーのシークレット';
 
   @override
+  String get externalControllerCors => 'クロスオリジンアクセスを許可';
+
+  @override
+  String get externalControllerCorsDesc => 'Web パネルが他のサイトから接続できるようにします。';
+
+  @override
   String get ipv6Desc => 'IPv6 トラフィックは IPv6 が有効なときだけ受信します。';
 
   @override
@@ -525,9 +643,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tcpConcurrent => 'TCP同時接続';
-
-  @override
-  String get geodataLoader => 'Geo低メモリモード';
 
   @override
   String get requests => 'リクエスト';
@@ -1155,7 +1270,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get disclaimerSoftwareContent =>
-      '本ソフトウェアは Clash.Meta（mihomo）コアをベースとしたオープンソースのネットワークプロキシクライアントであり、設定管理、ルールによる振り分け、トラフィック転送などのローカルツール機能のみを提供します。';
+      '本ソフトウェアは Concord コアをベースとしたオープンソースのネットワークプロキシクライアントであり、設定管理、ルールによる振り分け、トラフィック転送などのローカルツール機能のみを提供します。';
 
   @override
   String get disclaimerNoServiceStatement =>
@@ -1208,7 +1323,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get disclaimerLicenseContent =>
-      '本ソフトウェアは GPL-3.0 ライセンスのもとで公開されたオープンソースソフトウェアです。同ライセンスに従って実行、研究、改変、配布することができます。本ソフトウェアまたはその改変版を配布する場合は、同じく GPL-3.0 のもとでソースコードを提供し、元の著作権表示を保持する必要があります。\n\n本ソフトウェアに含まれるサードパーティコンポーネント（Clash.Meta コアを含む）は、それぞれのライセンスに従います。他者が改変または配布したバージョンにより生じた問題について、原作者は責任を負いません。';
+      '本ソフトウェアは GPL-3.0 ライセンスのもとで公開されたオープンソースソフトウェアです。同ライセンスに従って実行、研究、改変、配布することができます。本ソフトウェアまたはその改変版を配布する場合は、同じく GPL-3.0 のもとでソースコードを提供し、元の著作権表示を保持する必要があります。\n\n本ソフトウェアに含まれるサードパーティコンポーネント（Concord コアを含む）は、それぞれのライセンスに従います。他者が改変または配布したバージョンにより生じた問題について、原作者は責任を負いません。';
 
   @override
   String get disclaimerChangesTitle => '本声明の変更';
@@ -1305,9 +1420,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get hideTimeoutProxies => 'タイムアウトしたプロキシを隠す';
-
-  @override
-  String get stackMode => 'スタックモード';
 
   @override
   String get network => 'ネットワーク';
@@ -1485,9 +1597,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get scriptFailed => 'スクリプトの実行に失敗しました';
-
-  @override
-  String get sourceIp => '送信元IP';
 
   @override
   String get noResolve => 'IPを解決しない';
@@ -1803,12 +1912,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connecting => '接続中…';
 
   @override
-  String get restartCoreTip => 'コアを再起動してもよろしいですか？';
-
-  @override
-  String get forceRestartCoreTip => 'コアを強制再起動してもよろしいですか？';
-
-  @override
   String get dnsHijacking => 'DNSハイジャック';
 
   @override
@@ -2015,6 +2118,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get invalidBackupFile => '無効なバックアップファイル';
 
   @override
+  String backupTooManyFiles(Object count) {
+    return 'バックアップのファイル数が上限（$count 件）を超えています';
+  }
+
+  @override
+  String backupTooLarge(Object size) {
+    return 'バックアップの展開後サイズが上限（$size MB）を超えています';
+  }
+
+  @override
   String get pruneCache => 'キャッシュを整理';
 
   @override
@@ -2073,7 +2186,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'Helper サービスが利用できないため、TUN モードを有効にできません。FlClash を再インストールしてください。';
 
   @override
-  String get tunAuthorizationFailed => 'TUN の権限を取得できなかったため、オフにしました。';
+  String get helperInsecureDirTip =>
+      'Helper のコピー先ディレクトリ（Program Files 内の FlClashHelperService）が他のアカウントから変更可能なため、Helper サービスを登録できません。このディレクトリの権限を確認してからやり直してください。';
+
+  @override
+  String get tunAuthorizationFailed => 'TUN を承認できなかったため、今回の実行では TUN を使用しません。';
 
   @override
   String get sudoPasswordTitle => 'sudo のパスワードを入力';
@@ -2492,6 +2609,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scrollToSelected => '選択項目へスクロール';
 
   @override
+  String viewAllInApp(Object count) {
+    return 'アプリですべて表示（全 $count 件）';
+  }
+
+  @override
   String get showMore => '展開';
 
   @override
@@ -2554,9 +2676,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ipAddress => 'IP アドレス';
 
   @override
-  String get ipQualityLevel => 'レベル';
-
-  @override
   String get ipQualityGood => '良好';
 
   @override
@@ -2581,9 +2700,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ipTypeHosting => 'データセンター';
 
   @override
-  String get ipFlags => '検出';
-
-  @override
   String get ipFlagProxy => 'プロキシ';
 
   @override
@@ -2602,9 +2718,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ipAsn => 'ASN';
 
   @override
-  String get ipQualitySource => '採用したソース';
-
-  @override
   String get ipQualitySources => '各ソース';
 
   @override
@@ -2621,6 +2734,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ipSourceIpMismatch => 'アウトバウンド IP が不一致';
+
+  @override
+  String get ipScore => 'クリーン度';
+
+  @override
+  String get ipScoreBreakdown => 'スコア内訳';
+
+  @override
+  String get ipScoreClear => '記録なし';
+
+  @override
+  String ipScoreHits(Object hits, Object total) {
+    return '$hits/$total ソースが検出';
+  }
+
+  @override
+  String get ipScoreUnavailable => 'スコアなし';
+
+  @override
+  String get ipScoreNoDeductions => '減点なし';
 
   @override
   String get hideIp => 'IP を隠す';
@@ -2795,6 +2928,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String scriptNotification(Object script, Object text) {
+    return 'スクリプト $script\n$text';
+  }
+
+  @override
   String customIssuesSummary(Object count) {
     return '$count 件に問題があり、プロファイルの適用に失敗する可能性があります';
   }
@@ -2872,9 +3010,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get congestionController => 'TCP 輻輳制御';
 
   @override
-  String get congestionControllerDesc => 'TCP 輻輳制御は mips スタックでのみ有効です。';
-
-  @override
   String get routeExcludeAddress => 'ルート除外アドレス';
 
   @override
@@ -2946,8 +3081,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get udpTimeout => 'UDP タイムアウト';
 
   @override
-  String get udpTimeoutDesc =>
-      'UDP タイムアウトは秒単位で、gvisor・system・mixed スタックでのみ有効です。';
+  String get udpTimeoutDesc => 'UDP タイムアウトは秒単位です。';
 
   @override
   String get dnsHijackDesc =>
@@ -3166,9 +3300,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get ipQualityShort => '品質';
-
-  @override
   String get ipTypeUnknown => 'タイプ不明';
 
   @override
@@ -3240,12 +3371,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get traffic => '通信量';
 
   @override
-  String get totalDownload => 'ダウンロード量';
-
-  @override
-  String get totalUpload => 'アップロード量';
-
-  @override
   String get initiatorShort => '発信元';
 
   @override
@@ -3264,13 +3389,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get memoryInfoDesc => 'アプリとコアが使用するメモリ';
 
   @override
-  String get editDashboard => 'ダッシュボードを編集';
-
-  @override
   String get done => '完了';
 
   @override
   String get dashboardAddableSection => '追加できるカード';
+
+  @override
+  String get statusCardSettings => 'ステータスカードの設定';
+
+  @override
+  String get statusExitAddress => '出口 IP の確認';
+
+  @override
+  String get statusExitAddressDesc => 'オフにすると稼働時間、プロファイル、アウトバウンドモードを表示します';
+
+  @override
+  String get statusStyleClassic => 'クラシック';
+
+  @override
+  String get statusStyleBloom => '開花';
+
+  @override
+  String dashboardReplaceCard(Object name) {
+    return '「$name」を置き換え';
+  }
 
   @override
   String customImportDroppedSubRules(num count, Object label) {
@@ -3682,6 +3824,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'URL-REGEX と USER-AGENT のルールは URL 書き換えとして動作し、HTTPS ではホスト名に含まれるホストだけが対象です。';
 
   @override
+  String mitmActionModule(Object module) {
+    return '$module から';
+  }
+
+  @override
   String mitmModuleSystemTip(Object system) {
     return '$system 向けに書かれています。一部の行はこのデバイスのアプリに一致しない場合があります。';
   }
@@ -3757,10 +3904,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mitmSkipRule => 'この種類のルールには対応していません';
 
   @override
-  String get mitmSkipHttpRulePolicy =>
-      'URL-REGEX と USER-AGENT のルールは REJECT 系のポリシーのみ使えます';
-
-  @override
   String get mitmSkipFinalRule => 'モジュールのルールは先頭に入るため、最終ルールは以降のすべてのルールを隠してしまいます';
 
   @override
@@ -3782,19 +3925,66 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mitmSkipReflect => 'FlClash はパケットを送信元へ折り返せません';
 
   @override
-  String get mitmSkipConditional => '条件付きの書き換えには対応していません';
-
-  @override
   String get mitmSkipSkipVerifyAll => 'すべてのホストで証明書の検証を無効にすることはできません';
 
   @override
   String get mitmSkipRelativeData => 'この行が指すファイルは添付されていません。URL を使うか、添付してください';
 
   @override
-  String get mitmSkipNotDownloaded => 'ファイルがまだダウンロードされていません';
+  String get mitmSkipUnreadable => 'この行を読み取れません';
 
   @override
-  String get mitmSkipUnreadable => 'この行を読み取れません';
+  String get mitmSkipNoSection => 'この行はどのセクションにも属していません';
+
+  @override
+  String get mitmSkipRequirementUnreadable => 'この行の動作条件を読み取れません';
+
+  @override
+  String get mitmSkipPolicy => 'このルールのポリシーが何も指していません';
+
+  @override
+  String get mitmSkipNestedRuleSet => 'ルールセットの中に別のルールセットは入れられません';
+
+  @override
+  String get mitmSkipCondition => 'この条件は判定できません';
+
+  @override
+  String get mitmSkipRuntimeValue => 'この行には処理中のリクエストにしかない値が必要です';
+
+  @override
+  String get mitmResources => 'リモートファイル';
+
+  @override
+  String get mitmResourceOk => 'ダウンロード済み';
+
+  @override
+  String get mitmResourceFetching => 'ダウンロード中';
+
+  @override
+  String get mitmResourceMissing => 'まだダウンロードされていません';
+
+  @override
+  String get mitmFetchDns => 'ダウンロード失敗：ホスト名を解決できませんでした';
+
+  @override
+  String get mitmFetchTls => 'ダウンロード失敗：安全な接続を確立できませんでした';
+
+  @override
+  String get mitmFetchTimeout => 'ダウンロード失敗：サーバーの応答が遅すぎます';
+
+  @override
+  String get mitmFetchConnection => 'ダウンロード失敗：接続が切れました';
+
+  @override
+  String get mitmFetchOther => 'ダウンロード失敗';
+
+  @override
+  String get mitmResourcesFetch => '再ダウンロード';
+
+  @override
+  String mitmFetchHttp(int status) {
+    return 'ダウンロード失敗：サーバーの応答 $status';
+  }
 
   @override
   String get mitmAddLocalFile => 'ローカルファイルを追加';
@@ -3833,6 +4023,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mitmScriptGeneric => '汎用';
 
   @override
+  String get mitmScriptDns => 'DNS';
+
+  @override
   String get mitmExcluded => '除外';
 
   @override
@@ -3868,6 +4061,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'モジュールファイルを読み取れないため、何が変更されるかわかりません。提供元を信頼できる場合にのみオンにしてください。';
 
   @override
+  String get mitmModuleHostsUnread => 'このモジュールのホスト名を読み込めませんでした';
+
+  @override
   String get skipServerCertVerify => 'サーバー証明書の検証をスキップ';
 
   @override
@@ -3883,9 +4079,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String invalidOfCount(Object invalid, Object total) {
     return '$total 件中 $invalid 件が無効';
   }
-
-  @override
-  String get batchLineInputTip => '1 行に 1 項目';
 
   @override
   String get downloadingUpdate => '更新をダウンロード中';
@@ -3995,6 +4188,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get coreUnavailableTip => 'コアが動いていません。起動してからもう一度お試しください。';
+
+  @override
   String mixedPortReset(Object value, Object port) {
     return '混合ポートを $value にはできないため、$port に戻しました';
   }
@@ -4024,6 +4220,40 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get forceRestartCore => '強制再起動';
+
+  @override
+  String get configWarnings => '設定の警告';
+
+  @override
+  String configWarningsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '設定の読み込みで $count 件の警告',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get httpPort => 'HTTPポート';
+
+  @override
+  String get dnsServer => 'DNS サーバー';
+
+  @override
+  String get serviceFaults => '起動できなかったサービス';
+
+  @override
+  String get faultAddressInUse => 'アドレスはすでに使用されています。';
+
+  @override
+  String get faultAddressNotAvailable => 'このデバイスにそのアドレスはありません。';
+
+  @override
+  String get faultPermissionDenied => '権限がありません。';
+
+  @override
+  String get tunStartFailed => 'TUN を起動できませんでした。今回の実行では再試行しません。';
 
   @override
   String get vpnPermissionNotGranted =>
@@ -4085,451 +4315,172 @@ class AppLocalizationsJa extends AppLocalizations {
   String get httpConditionTip => '同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。';
 
   @override
-  String get vi => 'ベトナム語';
+  String get meshNetworks => 'メッシュネットワーク';
 
   @override
-  String get updateVerifying => 'アップデートを検証中';
+  String get enableTailscale => 'Tailscale を有効にする';
 
   @override
-  String get updateVerifyingDesc => '整合性のため SHA-256 署名を確認しています...';
+  String get tailnetOff => 'オフ';
 
   @override
-  String get updateInstalling => 'アップデートをインストール中';
+  String get tailnetIdle => '起動後に接続';
 
   @override
-  String get updateInstallingDesc =>
-      'システムの確認画面でインストールを完了してください。完了後、APK は自動的に削除されます。';
+  String get needsSignIn => 'ログインが必要';
 
   @override
-  String get updateReadyAutoCleanDesc => '検証済みで準備完了です。更新後、APK は自動的に削除されます。';
+  String get needsApproval => '承認待ち';
 
   @override
-  String updateCleanedTip(Object version, Object size) {
-    return 'v$version に更新し、インストーラー APK ($size) を削除しました。';
+  String get tailnetFailed => 'エラー';
+
+  @override
+  String get localAddress => 'このデバイスのアドレス';
+
+  @override
+  String get meshTunOffNote => 'TUN がオフの場合、プロキシ対応アプリだけがこのネットワークにアクセスできます。';
+
+  @override
+  String get signIn => 'ログイン';
+
+  @override
+  String get exitNode => '出口ノード';
+
+  @override
+  String get acceptSubnetRoutes => 'サブネットルートを受け入れる';
+
+  @override
+  String get meshDevices => 'デバイス';
+
+  @override
+  String onlineOfTotal(Object online, Object total) {
+    return '$online/$total オンライン';
   }
 
   @override
-  String get updateDeleteFile => 'APK を削除';
+  String get meshExitNodeNote =>
+      '出口ノードは、ルールやプロキシグループが TAILSCALE に向けた通信にのみ使われます。';
 
   @override
-  String get updateInstallNow => '今すぐインストール';
+  String get meshSubnetBypassNote =>
+      'プライベートアドレスをバイパス中は、10.0.0.0/8 と 192.168.0.0/16 のサブネットルートは FlClash を経由しません。';
 
   @override
-  String get selectFastestProxy => '最速ノードを選択';
+  String get deviceName => 'デバイス名';
 
   @override
-  String get autoFailover => '切断時に自動切替';
+  String get controlServer => 'コントロールサーバー';
 
   @override
-  String fastestProxySelectedTip(Object proxy, Object delay) {
-    return '最速ノードに切り替えました: $proxy ($delay)';
+  String get authKey => '認証キー';
+
+  @override
+  String optionalUsesNamed(Object name) {
+    return '任意。空欄なら $name';
   }
 
   @override
-  String autoFailoverSwitchedTip(Object proxy, Object delay) {
-    return '接続不良のため $proxy ($delay) に自動切替しました';
+  String get optionalUsesOfficialControl => '任意。空欄なら Tailscale 公式';
+
+  @override
+  String get authKeyEmptyTip => '任意。空欄ならブラウザでログイン';
+
+  @override
+  String get advancedOptions => '詳細';
+
+  @override
+  String get ephemeralDevice => '一時的なデバイス';
+
+  @override
+  String get exitNodeLanAccess => '出口ノード使用中も LAN アクセスを許可';
+
+  @override
+  String get signOut => 'ログアウト';
+
+  @override
+  String get signOutTailscaleTip => '再度ログインするまで、このデバイスは tailnet から外れます。';
+
+  @override
+  String onlineDevices(Object count) {
+    return 'オンライン $count';
   }
 
   @override
-  String get noAvailableProxyTip => '応答するノードが見つかりません';
-
-  @override
-  String get autoVpnSectionTitle => '自動VPNと起動設定';
-
-  @override
-  String get autoVpnOnCellular => 'モバイル通信 (4G/5G) で自動接続';
-
-  @override
-  String get autoVpnOnCellularDesc => 'モバイルデータ通信へ切り替わると自動でVPN接続します';
-
-  @override
-  String get autoVpnOffWifi => 'Wi-Fi 接続時に自動切断';
-
-  @override
-  String get autoVpnOffWifiDesc => 'Wi-Fi が利用可能になると自動で VPN を停止します';
-
-  @override
-  String get autoStartOnBoot => '端末起動時に自動開始';
-
-  @override
-  String get autoStartOnBootDesc => '再起動後に VPN を自動的に開始します';
-
-  @override
-  String get autoVpnSectionDesc =>
-      '位置情報権限なしでネットワーク変化を検知します。手動操作後45秒間は自動切替を一時停止します。';
-
-  @override
-  String get dailyTraffic => '日別トラフィック';
-
-  @override
-  String get dailyTrafficDesc => '日ごとの通信量をローカルに最大400日記録します';
-
-  @override
-  String get dailyTrafficToday => '今日';
-
-  @override
-  String get dailyTraffic7Days => '7日間';
-
-  @override
-  String get dailyTraffic30Days => '30日間';
-
-  @override
-  String get dailyTrafficRecord => '400日間の日別統計を記録';
-
-  @override
-  String get dailyTrafficRecordDesc => 'ダッシュボード表示用に日別合計を保存します';
-
-  @override
-  String get clearDailyTraffic => '履歴をリセット';
-
-  @override
-  String get clearDailyTrafficConfirm => '保存された400日間のトラフィック履歴をすべて削除しますか？';
-
-  @override
-  String get optimize4gTitle => '4G・グローバル最適化';
-
-  @override
-  String get optimize4gPreset => '4G スムーズモード (Global · TUN · MTU 1400)';
-
-  @override
-  String get optimize4gPresetDesc =>
-      '全通信を VPN・純粋 TUN (MTU 1400)・プロキシ DNS・QUIC/TCP フォールバックで最適化';
-
-  @override
-  String get optimize4gPresetFooter =>
-      'プロキシ経由 DNS と純粋 TUN MTU 1400 を使い、UDP 443/853 を即座に TCP へ切替えます。';
-
-  @override
-  String get optimize4gAppliedTip => '4G スムーズモードを適用しました';
-
-  @override
-  String get hotspotSectionTitle => 'テザリング VPN 共有';
-
-  @override
-  String get hotspotLanProxy => 'テザリング用 LAN プロキシを共有';
-
-  @override
-  String get hotspotLanProxyDesc => 'Root なしで接続端末からプロキシを利用できるようにします';
-
-  @override
-  String get hotspotProxyAddress => 'プロキシアドレス (タップでコピー)';
-
-  @override
-  String hotspotCopiedTip(Object address) {
-    return 'プロキシアドレスをコピーしました: $address';
+  String offlineDevices(Object count) {
+    return 'オフライン $count';
   }
 
   @override
-  String get hotspotRootShare => '透過テザリングトンネル (Root)';
-
-  @override
-  String get hotspotRootShareDesc => 'iptables と su を使用してテザリング通信を TUN へ直接転送します';
-
-  @override
-  String get hotspotRootEnabledTip => 'Root テザリング共有を有効にしました';
-
-  @override
-  String get hotspotRootFailed => 'Root 共有を有効にできません。TUN 起動状態と su 権限を確認してください。';
-
-  @override
-  String get hotspotSectionDesc =>
-      '非 Root では LAN プロキシ共有、Root では TUN 経由の透過転送を行います。';
-
-  @override
-  String get versionGateTitle => 'アップデートが必要です';
-
-  @override
-  String get versionGateDefaultDesc => 'このバージョンはサポート終了しました。FlClash を更新してください。';
-
-  @override
-  String get versionGateDownload => 'アップデートを入手';
-
-  @override
-  String get versionGateRetry => '再確認';
-
-  @override
-  String get securitySectionTitle => 'セキュリティとプライバシー';
-
-  @override
-  String get securitySectionFooter =>
-      '制御APIはローカルのみ待機しランダム鍵で保護されます。画面保護はマルチタスクのプレビューを隠します。';
-
-  @override
-  String get privacyScreenShield => 'スクリーンショット保護';
-
-  @override
-  String get privacyScreenShieldDesc =>
-      '画面キャプチャを禁止し、履歴プレビューを非表示にします (FLAG_SECURE)';
-
-  @override
-  String get systemKillSwitch => 'システム VPN キルスイッチ';
-
-  @override
-  String get systemKillSwitchDesc =>
-      'Android の VPN 設定を開き、常時接続と VPN なしの接続をブロックを有効化します';
-
-  @override
-  String get leakCheckTitle => 'ネットワーク・リーク診断';
-
-  @override
-  String get leakCheckDesc => '直接 IP と VPN 出口 IP、暗号化 DNS、IPv6 漏れを確認します';
-
-  @override
-  String get leakCheckProtected => '保護済み（VPN 経由）';
-
-  @override
-  String get leakCheckExposed => '未隔離 / 直接接続';
-
-  @override
-  String get leakCheckDirectIp => '直接接続 IP';
-
-  @override
-  String get leakCheckTunnelIp => 'VPN 出口 IP';
-
-  @override
-  String get leakCheckDnsStatus => '暗号化 DNS / Fake-IP';
-
-  @override
-  String get leakCheckDnsSafe => '有効（安全）';
-
-  @override
-  String get leakCheckDnsWarn => '未暗号化または無効';
-
-  @override
-  String get leakCheckIpv6Safe => 'IPv6 リークなし';
-
-  @override
-  String get leakCheckIpv6Warn => '警告：IPv6 が直接 IP と一致しています';
-
-  @override
-  String get bypassEssentialApps => '銀行・行政アプリをバイパス';
-
-  @override
-  String bypassEssentialAppsTip(Object count) {
-    return '$count 個の主要銀行・行政アプリに VPN バイパスを適用しました';
+  String lastSeenAt(Object time) {
+    return '最終接続 $time';
   }
 
   @override
-  String subQuotaLowWarning(Object percent) {
-    return 'サブスクリプションの残量が少なくなっています（残り約 $percent%）';
+  String get subnetRoutes => 'サブネットルート';
+
+  @override
+  String get keyExpiry => 'キーの有効期限';
+
+  @override
+  String get ping => 'Ping';
+
+  @override
+  String pingRelayed(Object via) {
+    return '$via 経由で中継';
   }
 
   @override
-  String subExpiringSoonWarning(Object days) {
-    return '現在のサブスクリプションは約 $days 日で期限切れになります';
+  String pingViaPeer(Object via) {
+    return 'ピア $via 経由で中継';
   }
 
   @override
-  String get subExpiredOrExhaustedWarning => '現在のサブスクリプションは期限切れまたは上限に達しました';
+  String get tailnetConnectedTitle => 'Tailscale に接続しました';
 
   @override
-  String get activeDevices => '稼働中のデバイス';
+  String get tailnetConnectingTitle => 'Tailscale に接続中';
 
   @override
-  String devicesShort(Object value) {
-    return '$value 台';
+  String get tailnetConnectingDesc => 'コントロールサーバーからネットワーク情報を取得しています。';
+
+  @override
+  String get tailnetSignInTitle => 'Tailscale へのログインが必要です';
+
+  @override
+  String get tailnetSignInDesc => 'ブラウザでログインすると自動的に接続します。';
+
+  @override
+  String get tailnetApprovalTitle => '管理者の承認を待っています';
+
+  @override
+  String get tailnetApprovalDesc => 'ログイン済みです。管理者がこのデバイスを承認すると接続します。';
+
+  @override
+  String get tailnetFailedTitle => 'Tailscale に接続できませんでした';
+
+  @override
+  String get manage => '管理';
+
+  @override
+  String get notSignedIn => '未ログイン';
+
+  @override
+  String thisDeviceAddress(Object address) {
+    return 'このデバイス $address';
   }
 
   @override
-  String get devicesNotReported => 'プランから未通知';
-
-  @override
-  String get openPlanPortal => 'プラン管理ページを開く';
-
-  @override
-  String subDeviceLimitExceededWarning(Object online, Object limit) {
-    return '稼働デバイス数 ($online/$limit) が上限を超えています';
+  String exitNodeNamed(Object name) {
+    return '出口ノード：$name';
   }
 
   @override
-  String get quotaForecast => 'データ使用予測';
+  String get updateRequiredTitle => 'アップデートが必要です';
 
   @override
-  String quotaAvgDaily(Object avg) {
-    return '平均 $avg/日';
-  }
-
-  @override
-  String quotaDaysEstimate(Object avg, Object days) {
-    return '$avg/日 · 残り約 $days 日';
-  }
-
-  @override
-  String quotaSafeUntilExpiry(Object avg) {
-    return '$avg/日 · 期限まで十分';
-  }
-
-  @override
-  String quotaDailyBudget(Object budget) {
-    return '目安上限 ~$budget/日';
-  }
-
-  @override
-  String get quotaExhaustedHint => 'データ上限到達または期限切れ';
-
-  @override
-  String get smartHubTitle => 'スマートハブ';
-
-  @override
-  String get smartHubSubtitle => '接続スコア、1タップ自己修復、デバイス監視と保護モード';
-
-  @override
-  String get smartHealthTitle => '接続ヘルス';
-
-  @override
-  String get smartHealthExcellent => '非常に良好';
-
-  @override
-  String get smartHealthStable => '安定';
-
-  @override
-  String get smartHealthAttention => '要確認';
-
-  @override
-  String get smartHealthStopped => 'VPN 停止中';
-
-  @override
-  String get smartSelfHealTitle => '1タップ自己修復';
-
-  @override
-  String get smartSelfHealDesc => 'DNS を消去し使用中ノードのみ確認、応答なし時のみ切替';
-
-  @override
-  String get smartSelfHealRun => '修復を実行';
-
-  @override
-  String get smartSelfHealRunning => '修復中...';
-
-  @override
-  String get smartHealStartVpnFirst => '先に VPN を開始してから実行してください';
-
-  @override
-  String get smartHealStepClean => 'ステップ 1/4: DNS と停滞接続を整理中...';
-
-  @override
-  String get smartHealStepProbe => 'ステップ 2/4: 現在のノードを確認中...';
-
-  @override
-  String get smartHealStepFallback => 'ステップ 3/4: 応答する代替ノードを探索中...';
-
-  @override
-  String get smartHealStepVerify => 'ステップ 4/4: 単一セッションを確認中...';
-
-  @override
-  String smartHealDoneHealthy(Object node, Object delay) {
-    return 'ノード $node は正常です ($delay)';
-  }
-
-  @override
-  String smartHealDoneSwitched(Object node) {
-    return '安定ノード $node に切り替えました';
-  }
-
-  @override
-  String get smartHealDoneFailed => 'ノードを確認できませんでした。サブスクリプションを更新してください。';
-
-  @override
-  String get smartFootprintTitle => 'この端末のセッション';
-
-  @override
-  String get smartFootprintIdle => '待機中 (VPN オフ)';
-
-  @override
-  String smartFootprintSingle(Object node, Object count) {
-    return '1 ノード ($node) · $count 接続';
-  }
-
-  @override
-  String smartFootprintMultiWarn(Object nodes, Object count) {
-    return '$nodes ノードが同時稼働中 ($count 接続)';
-  }
-
-  @override
-  String get smartFootprintCleanup => '接続を 1 ノードに整理';
-
-  @override
-  String get smartFootprintCleanedTip => '古い接続を整理しました';
-
-  @override
-  String get smartModesSection => 'スマート保護モード';
-
-  @override
-  String get smartModeSingleDevice => '単一デバイス厳格ガード';
-
-  @override
-  String get smartModeSingleDeviceDesc => '単一ノード固定、切替時切断、IPv6 競合を無効化';
-
-  @override
-  String get smartModeSingleDeviceApplied => '単一デバイス厳格ガードを適用しました';
-
-  @override
-  String get smartModePrivacyMax => 'プライバシー最大シールド';
-
-  @override
-  String get smartModePrivacyMaxDesc => 'IP 表示を隠し Android マルチタスク画面を保護';
-
-  @override
-  String get smartModePrivacyMaxApplied => 'プライバシー最大シールドを有効化しました';
-
-  @override
-  String get smartTopConsumers => '通信量の多い接続';
-
-  @override
-  String get smartTopConsumersEmpty => 'アクティブな通信はまだありません';
-
-  @override
-  String get portalAccountSync => 'プランアカウント同期';
-
-  @override
-  String get portalConnectSubtitle => 'サインインして稼働デバイス数を取得';
-
-  @override
-  String portalConnectedAs(Object email) {
-    return '同期済み: $email';
-  }
-
-  @override
-  String get portalSessionExpired => 'セッション期限切れ — タップして再ログイン';
-
-  @override
-  String get portalOriginLabel => 'ポータル URL';
-
-  @override
-  String get portalEmailLabel => 'メールアドレス';
-
-  @override
-  String get portalPasswordLabel => 'パスワード';
-
-  @override
-  String get portalSecurityFooter => '端末にはセッショントークンのみを保存し、パスワード自体は保存しません。';
-
-  @override
-  String get portalConnectedTip => 'プランアカウントを連携しました';
-
-  @override
-  String get portalDisconnect => '連携を解除';
-
-  @override
-  String get portalDisconnectedTip => 'プランアカウントの連携を解除しました';
-
-  @override
-  String get portalInvalidUrl => '有効な http/https URL を入力してください';
-
-  @override
-  String get portalInvalidEmail => '有効なメールアドレスを入力してください';
-
-  @override
-  String get planName => 'プラン名';
-
-  @override
-  String subExpiringHoursWarning(Object hours) {
-    return 'プランはあと約$hours時間で期限切れになります。お早めに更新してください。';
-  }
-
-  @override
-  String subAlertNotificationTitle(Object profile) {
-    return '$profile · プラン通知';
-  }
+  String get updateRequiredDesc =>
+      'このバージョンはサポートされていません。続行するには FlClash をアップデートしてください。';
 
   @override
   String securityAlertTitle(Object profile) {
@@ -4562,6 +4513,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get securityLevelDanger => '危険';
 
   @override
+  String get securityLevelTrusted => '信頼済み';
+
+  @override
   String get securityRescan => 'プロファイルを再スキャン';
 
   @override
@@ -4580,6 +4534,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get securityAutoHardenApplied => '現在の設定にセキュリティ強化を適用しました';
+
+  @override
+  String get securityTrustProfile => 'このプロファイルを信頼して今後表示しない';
+
+  @override
+  String get securityTrustProfileDesc => '繰り返し警告をミュートします（MITM や重要ホスト偽装は引き続き警告）';
+
+  @override
+  String get securityTrustedProfileTitle => '信頼済みプロファイル（繰り返し警告オフ）';
+
+  @override
+  String get securityTrustedProfileDesc => 'タップしてこのプロファイルの標準セキュリティ警告を復元';
+
+  @override
+  String get securityTrustApplied => '信頼済みとしてマークし繰り返し警告をオフにしました';
+
+  @override
+  String get securityUntrustApplied => '標準のセキュリティ警告を復元しました';
 
   @override
   String get securityFindingsTitle => 'セキュリティ診断結果';
@@ -4627,6 +4599,15 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get securityFindingCarrierSniTitle =>
+      '4G / SNI トンネルノード（ポート 80 WS またはカスタム SNI）';
+
+  @override
+  String securityFindingCarrierSniDesc(Object count) {
+    return '$count 個のノードが 4G/SNI トンネル構成です。機密通信ではポート 443 TLS ノードを推奨します。';
+  }
+
+  @override
   String get securityFindingHttpSubTitle => 'サブスクリプション URL が非暗号化 HTTP です';
 
   @override
@@ -4664,323 +4645,514 @@ class AppLocalizationsJa extends AppLocalizations {
       'DoH/DoT 暗号化がないためアクセス先ドメインが記録される恐れがあります。';
 
   @override
-  String get speedBoostPreset => '最大ネットワーク高速化';
+  String get securityFindingUnscannedTitle => 'プロファイルを完全にスキャンできませんでした';
 
   @override
-  String get speedBoostPresetDesc =>
-      'MixedカーネルTCP・MTU 9000・直接System Proxy・高帯域QUICウィンドウ最適化（単一端末制限を保護）';
+  String get securityFindingUnscannedDesc =>
+      'プロファイルの YAML が破損しているか 4 MB の上限を超えています。信頼する前に手動で確認してください。';
 
   @override
-  String get speedBoostAppliedTip => '最大ネットワーク高速化 (Mixed + MTU 9000) を適用しました';
+  String get smartHubTitle => 'Smart Hub';
 
   @override
-  String get expiryAlertsToggle => '期限切れ・セキュリティ通知';
+  String get smartHubSubtitle => 'プリセット、診断、速度テスト、プラン管理、ポータル同期';
 
   @override
-  String get expiryAlertsToggleDesc => 'プラン期限間近・端末数超過・危険検出時に通知バーでお知らせ';
+  String get smartPresetsSection => 'クイックプリセットと保護';
 
   @override
-  String get homeWidgetAddTitle => 'ホーム画面ウィジェットを追加';
+  String get smartDiagnosticsSection => '診断とツール';
 
   @override
-  String get homeWidgetAddDesc => 'ホーム画面で速度・ワンタップ切替・端末数・期限・安全状態を確認';
+  String get smartAccountSection => 'サブスクリプションとアカウント';
 
   @override
-  String get homeWidgetPinRequested => 'ホーム画面への FlClash ウィジェット追加を承認してください';
+  String get optimize4gPreset => '4G/5G モバイル最適化';
 
   @override
-  String get homeWidgetPinFallback => 'ホーム画面を長押し → ウィジェット → FlClash を配置してください';
+  String get optimize4gPresetDesc =>
+      'モバイル TUN MTU 1400、DNS ルーティング、IPv4 安定性を最適化';
 
   @override
-  String get smartMultiWebTitle => '複数サイト接続・Ping診断';
+  String get optimize4gAppliedTip => '4G/5G モバイル最適化を適用しました';
 
   @override
-  String get smartMultiWebRunning => '複数サイトを診断中...';
+  String get speedBoostPreset => 'SpeedBoost';
 
   @override
-  String get smartMultiWebDesc =>
-      'Google・YouTube・TikTok・ChatGPT・GitHub・Discord を同時確認';
+  String get speedBoostPresetDesc => 'TCP 並行接続、統合遅延テスト、BBR 輻輳制御を有効化';
 
   @override
-  String smartMultiWebSummary(Object ok, Object total, Object avgMs) {
-    return '$ok/$total サイト接続可 · 平均 ${avgMs}ms';
+  String get speedBoostAppliedTip => 'SpeedBoost を適用しました';
+
+  @override
+  String get adBlockShieldTitle => '広告・トラッカーシールド';
+
+  @override
+  String get adBlockShieldDesc => '既知の広告・テレメトリドメインを安全なルールでブロック';
+
+  @override
+  String get adBlockShieldAppliedTip => '広告・トラッカーシールドを有効にしました';
+
+  @override
+  String get adBlockShieldDisabledTip => '広告・トラッカーシールドを無効にしました';
+
+  @override
+  String get smartFailoverTitle => 'スマートフェイルオーバー';
+
+  @override
+  String get smartFailoverDesc => '通信の停滞を受動的に検出し、最速のバックアップノードへ切替';
+
+  @override
+  String smartFailoverLastSwitch(Object from, Object to) {
+    return '前回の切替: $from -> $to';
   }
 
   @override
-  String get securityLevelTrusted => '信頼済み';
+  String get privacyScreenShield => 'プライバシー画面保護';
 
   @override
-  String get securityTrustProfile => 'このプロファイルを信頼して今後表示しない';
+  String get privacyScreenShieldDesc => 'スクリーンショットやアプリ履歴から画面内容を隠します';
 
   @override
-  String get securityTrustProfileDesc => '繰り返し警告をミュートします（MITM や重要ホスト偽装は引き続き警告）';
+  String get customSniSection => 'カスタム SNI 上書き';
 
   @override
-  String get securityTrustedProfileTitle => '信頼済みプロファイル（繰り返し警告オフ）';
+  String get customSniHostLabel => 'SNI ホスト名';
 
   @override
-  String get securityTrustedProfileDesc => 'タップしてこのプロファイルの標準セキュリティ警告を復元';
+  String get customSniApply => 'SNI 上書きを適用';
 
   @override
-  String get securityTrustApplied => '信頼済みとしてマークし繰り返し警告をオフにしました';
+  String get customSniClear => 'SNI 上書きをクリア';
 
   @override
-  String get securityUntrustApplied => '標準のセキュリティ警告を復元しました';
-
-  @override
-  String get securityFindingCarrierSniTitle =>
-      '4G / SNI トンネルノード（ポート 80 WS または bug-host）';
-
-  @override
-  String securityFindingCarrierSniDesc(Object count) {
-    return '$count 個のノードが 4G/SNI トンネル構成です。機密通信ではポート 443 TLS ノードを推奨します。';
+  String customSniAppliedTip(Object host) {
+    return 'カスタム SNI を $host に設定しました';
   }
 
   @override
-  String get appTrafficTitle => 'アプリ別ネットワーク使用量';
+  String get customSniClearedTip => 'カスタム SNI 上書きをクリアしました';
 
   @override
-  String get appTrafficSubtitle => 'アイコン付きで各アプリの通信量とリアルタイム速度を表示';
+  String get customSniInvalidTip => '有効なドメインホスト名を入力してください（IP アドレス不可）';
 
   @override
-  String get appTrafficListTitle => 'アプリ別の内訳';
+  String get customSniOversizedWarning =>
+      'プロファイルが 4 MB を超えるため、安全のため SNI 上書きをスキップしました。';
 
   @override
-  String get appTrafficSortSpeed => '現在の速度順';
+  String get speedtestTitle => '現在のノード速度テスト';
 
   @override
-  String get appTrafficSortTotal => '合計通信量順';
+  String get speedtestSubtitle => '現在のプロキシ経由で実ダウンロード速度と TTFB を計測';
 
   @override
-  String get appTrafficReset => 'セッション計測をリセット';
+  String get speedtestRun => 'テスト開始';
 
   @override
-  String get appTrafficResetDone => 'このセッションのアプリ別通信量をリセットしました';
+  String get speedtestRunning => '現在の接続を計測中...';
 
   @override
-  String get appTrafficRefresh => '更新';
+  String get speedtestVpnRequired => '速度テストを実行する前に VPN を開始してください';
 
   @override
-  String appTrafficActiveApps(Object count) {
-    return '$count 個のアプリが通信中';
+  String get speedtestThroughputLabel => 'ダウンロード速度';
+
+  @override
+  String get speedtestTtfbLabel => '初回応答 (TTFB)';
+
+  @override
+  String get speedtestTransferredLabel => '転送量';
+
+  @override
+  String get speedtestEndpointLabel => 'テスト先';
+
+  @override
+  String get speedtestFailedLabel => '速度テスト失敗';
+
+  @override
+  String get speedtestActiveNote =>
+      '選択中のノードを変更せずに現在の接続速度を計測します。複数ノードのバックグラウンド計測は今後のリリースで予定されています。';
+
+  @override
+  String get leakCheckTitle => 'DNS・IP リーク診断';
+
+  @override
+  String get leakCheckDesc => 'トンネル IP と直接 IP、暗号化 DNS、IPv6 分離を確認';
+
+  @override
+  String get leakCheckProtected => '保護中（トンネル有効）';
+
+  @override
+  String get leakCheckExposed => '未分離 / 直接接続';
+
+  @override
+  String get leakCheckTunnelIp => 'トンネル出口 IP';
+
+  @override
+  String get leakCheckDirectIp => '直接回線 IP';
+
+  @override
+  String get leakCheckDnsStatus => '暗号化 DNS / Fake-IP';
+
+  @override
+  String get leakCheckDnsSafe => '有効（保護中）';
+
+  @override
+  String get leakCheckDnsWarn => '未暗号化または無効';
+
+  @override
+  String get leakCheckIpv6Safe => 'IPv6 リークは検出されませんでした';
+
+  @override
+  String get leakCheckIpv6Warn => 'IPv6 が直接接続と一致しています';
+
+  @override
+  String get leakCheckWebRtcNote =>
+      'ローカルインターフェース露出を防ぐため、暗号化 DNS と併せてブラウザの WebRTC プライバシー設定もご利用ください。';
+
+  @override
+  String get dataPlanTitle => 'データプランと残量';
+
+  @override
+  String get dataPlanSubtitle => 'データ残量、有効期限カウントダウン、通知を管理';
+
+  @override
+  String get dataPlanNoSubscription => '現在のプロファイルにサブスクリプション残量情報がありません';
+
+  @override
+  String get dataPlanRemainingLabel => '残りデータ量';
+
+  @override
+  String get dataPlanCountdownLabel => '残り期間';
+
+  @override
+  String get dataPlanDailyBudgetLabel => '1日あたりの目安';
+
+  @override
+  String dataPlanDailyBudgetValue(Object amount) {
+    return '$amount / 日';
   }
 
   @override
-  String get appTrafficIdle => '待機中';
-
-  @override
-  String get appTrafficEmptyTitle => 'アプリの通信データはまだありません';
-
-  @override
-  String get appTrafficEmptyDesc => 'VPN をオンにすると各アプリの通信速度と使用量が表示されます。';
-
-  @override
-  String get appTrafficSystemTraffic => 'システム / その他';
-
-  @override
-  String appTrafficConns(Object count) {
-    return '$count 接続';
+  String dataPlanDaysLeft(Object days) {
+    return '残り $days 日';
   }
 
   @override
-  String get portalAccountTitle => 'Web Account Center';
+  String dataPlanHoursLeft(Object hours) {
+    return '残り $hours 時間';
+  }
 
   @override
-  String get portalAccountSubtitle =>
-      'Sign in to import plan, quota & active sessions';
+  String get dataPlanExpired => '期限切れ';
 
   @override
-  String get portalRememberLogin => 'Remember portal login';
+  String get expiryAlertsToggle => '期限・残量アラート';
 
   @override
-  String get portalRememberLoginDesc =>
-      'Save website URL and credentials locally for quick re-sync';
+  String get expiryAlertsToggleDesc => '有効期限や残量低下の前に通知します';
 
   @override
-  String get portalSignInSync => 'Sign In & Sync Plan';
+  String get dataPlanOpenUsage => '詳細な通信量を表示';
 
   @override
-  String get portalSigningIn => 'Signing in...';
+  String get dataPlanOpenUsageDesc => 'アプリ別・ドメイン別・ノード別の通信量を確認';
 
   @override
-  String get portalNoUrlReturned =>
-      'Account synced, but no subscription URL was returned';
+  String get portalAccountTitle => 'ポータルアカウント同期';
 
   @override
-  String get portalQuotaUsed => 'Data Used';
+  String get portalAccountSubtitle => 'ログインして残量・デバイス数・セッションを同期';
 
   @override
-  String get portalQuotaRemaining => 'Remaining Data';
+  String get portalAccountSync => 'ポータルアカウントを連携';
 
   @override
-  String get portalQuotaResetDay => 'Monthly Reset';
+  String get portalConnectSubtitle => 'パネルを連携してサブスクリプション情報を更新';
+
+  @override
+  String portalConnectedAs(Object email) {
+    return '$email で連携中';
+  }
+
+  @override
+  String get portalOriginLabel => 'ポータル URL';
+
+  @override
+  String get portalEmailLabel => 'メールアドレス';
+
+  @override
+  String get portalPasswordLabel => 'パスワード';
+
+  @override
+  String get portalRememberLogin => 'URL とメールを記憶';
+
+  @override
+  String get portalRememberLoginDesc => 'URL とメールのみ保存します（パスワードは保存されません）';
+
+  @override
+  String get portalSecurityFooter =>
+      'パスワードはログイン時のみ使用され、ディスクには保存されません。ローカルにはセッショントークンのみ保存されます。';
+
+  @override
+  String get portalSignInSync => 'ログインして同期';
+
+  @override
+  String get portalSigningIn => 'ログイン中...';
+
+  @override
+  String get portalRefreshSync => 'プランとセッションを更新';
+
+  @override
+  String get portalDisconnect => 'ポータル連携を解除';
+
+  @override
+  String get portalConnectedTip => 'ポータルアカウントを連携・同期しました';
+
+  @override
+  String get portalDisconnectedTip => '連携を解除し、保存済み入力を消去しました';
+
+  @override
+  String get portalSessionExpired => 'ポータルセッションの期限が切れました。再ログインしてください';
+
+  @override
+  String get portalInvalidUrl => '有効な http:// または https:// URL を入力してください';
+
+  @override
+  String get portalInvalidEmail => '有効なメールアドレスを入力してください';
+
+  @override
+  String get portalNoUrlReturned => 'ログインしましたが、サブスクリプション URL が返されませんでした';
+
+  @override
+  String get portalPlanName => 'プラン';
+
+  @override
+  String get portalDevicesLabel => 'デバイス';
+
+  @override
+  String get portalResetDayLabel => 'リセット日';
 
   @override
   String portalResetDayValue(Object day) {
-    return 'Day $day';
+    return '毎月 $day 日';
   }
 
   @override
-  String get portalCopySubLink => 'Copy Subscription Link';
-
-  @override
-  String get portalSubLinkCopied => 'Copied subscription link to clipboard';
-
-  @override
-  String get portalRefreshSync => 'Refresh Plan & Devices';
+  String get portalCopySubLink => 'サブスクリプション URL をコピー';
 
   @override
   String portalActiveSessionsTitle(Object count) {
-    return 'Active Sessions ($count)';
+    return 'アクティブなセッション ($count)';
   }
 
   @override
-  String get portalNoActiveSessions =>
-      'No active session telemetry reported by this portal';
+  String get portalNoActiveSessions => 'このポータルからアクティブなセッション情報はありません';
 
   @override
-  String get portalQuickActions => 'Portal Shortcuts';
+  String get portalQuickActions => 'ポータルショートカット';
 
   @override
-  String get portalOpenPlans => 'Buy / Renew Plan';
+  String get portalOpenPlans => 'プラン・更新';
 
   @override
-  String get portalOpenOrders => 'Orders';
+  String get portalOpenOrders => '注文履歴';
 
   @override
-  String get portalOpenInvite => 'Referrals';
+  String get portalOpenInvite => '紹介プログラム';
 
   @override
-  String get portalOpenTickets => 'Support Tickets';
+  String get portalOpenTickets => 'サポートチケット';
 
   @override
-  String get tetherHubTitle => 'Shizuku Wi-Fi Hotspot';
+  String get bankPrivacyTitle => 'バンキング保護';
 
   @override
-  String get tetherHubSubtitle =>
-      'Share VPN tunnel via Wi-Fi hotspot without root + Wireless ADB pair';
+  String get bankPrivacySubtitle => '銀行アプリを開く前にデバッグ設定を隠す';
 
   @override
-  String get shizukuStatusTitle => 'Shizuku Engine';
+  String get bankPrivacyStatusSafe => '保護中 · デバッグ非表示';
 
   @override
-  String get shizukuStateNotInstalled => 'Shizuku not installed';
-
-  @override
-  String get shizukuStateNotRunning => 'Shizuku installed, service stopped';
-
-  @override
-  String get shizukuStateNoPermission => 'Permission required for FlClash';
-
-  @override
-  String get shizukuStateReady => 'Ready';
-
-  @override
-  String get shizukuStateActive => 'Hotspot sharing active';
-
-  @override
-  String get shizukuRequestPermission => 'Grant Shizuku Permission';
-
-  @override
-  String get shizukuOpenApp => 'Open Shizuku';
-
-  @override
-  String get adbPairTitle => 'Wireless ADB Pairing (Built-in)';
-
-  @override
-  String get adbPairSubtitle =>
-      'Pair once on Android 11+ to start Shizuku directly from your phone';
-
-  @override
-  String get adbPairShowNotification => '自動検出ペアリング通知を開始';
-
-  @override
-  String get adbPairNotificationShown =>
-      '通知バーで自動検出中 — ワイヤレスデバッグからペア設定コードを開いてください';
-
-  @override
-  String adbPairNotificationDetected(Object host, Object port) {
-    return 'Detected $host:$port — pull down notification to enter 6-digit code';
+  String bankPrivacyStatusExposed(Object count) {
+    return '露出中（$count 件有効）';
   }
 
   @override
-  String get adbPairOpenSettings => 'Open Wireless Debugging Settings';
+  String get bankPrivacyPermissionLabel => 'システム権限';
 
   @override
-  String get adbPairHostLabel => 'IP / Host (optional)';
+  String get bankPrivacyPermissionGranted => '許可済み';
 
   @override
-  String get adbPairPortLabel => 'Pairing Port (optional)';
+  String get bankPrivacyPermissionMissing => '初回設定が必要';
 
   @override
-  String get adbPairCodeLabel => '6-digit Pairing Code';
+  String get bankPrivacyToggleTitle => '銀行向けにデバッグを隠す';
 
   @override
-  String get adbPairSubmit => 'Pair Now';
+  String get bankPrivacyToggleDescOn => 'デバッグを非表示にしています。完了後にオフにすると復元されます';
 
   @override
-  String get adbPairInvalidCode => 'Enter a valid 6-digit pairing code';
+  String get bankPrivacyToggleDescOff => '銀行アプリ利用前に USB・ワイヤレスデバッグを一時オフにします';
 
   @override
-  String get tetherHotspotSection => 'Transparent Wi-Fi Hotspot (Zero-Leak)';
+  String get bankPrivacySetupSection => '初回権限セットアップ';
 
   @override
-  String get tetherHotspotToggle => 'Start Shizuku Wi-Fi Hotspot';
+  String get bankPrivacySetupDesc =>
+      'PC の ADB または許可済みシェルから次のコマンドを 1 回実行すると、開発者向けオプションを自動切替できます。';
 
   @override
-  String get tetherHotspotToggleDesc =>
-      'Route hotspot & tethered clients through encrypted core tunnel; auto-stops if VPN drops';
+  String get bankPrivacyCopyAdbCommand => 'ADB コマンドをコピー';
 
   @override
-  String get tetherVpnRequired =>
-      'Start VPN first before turning on Shizuku Wi-Fi Hotspot';
+  String get bankPrivacyCopyShellCommand => 'シェルコマンドをコピー';
 
   @override
-  String get tetherAutoShareOnVpn => 'Auto-share Hotspot when VPN connects';
+  String get bankPrivacyRecheckPermission => '権限を再確認';
 
   @override
-  String get tetherAutoShareOnVpnDesc =>
-      'Automatically start Shizuku transparent hotspot whenever VPN starts';
+  String get bankPrivacyFlagsSection => '開発者フラグ';
 
   @override
-  String get tetherIncludeUsb => 'Include USB Tethering';
+  String get bankPrivacyFlagUsb => 'USB デバッグ';
 
   @override
-  String get tetherIncludeUsbDesc =>
-      'Also bridge USB-tethered PC or devices through the Shizuku VPN tunnel';
+  String get bankPrivacyFlagWifi => 'ワイヤレスデバッグ';
 
   @override
-  String get tetherBackendLabel => 'Mode';
+  String get bankPrivacyFlagDev => '開発者向けオプション';
 
   @override
-  String get tetherBackendAdb => 'Built-in ADB (No Shizuku)';
+  String get bankPrivacyFlagOn => 'オン';
 
   @override
-  String get tetherBackendShizuku => 'Shizuku';
+  String get bankPrivacyFlagHidden => '非表示';
 
   @override
-  String get tetherBackendNone => 'Pair ADB or start Shizuku';
+  String get bankPrivacyOpenDevSettings => '開発者向けオプションを開く';
 
   @override
-  String get adbPairedStatus => 'Paired';
+  String get tetherHubTitle => 'LAN プロキシ共有';
 
   @override
-  String get adbNotPairedStatus => 'Not paired';
+  String get tetherHubSubtitle => 'Wi-Fi/LAN プロキシと QR コードで VPN を共有';
 
   @override
-  String get adbTcpModeTitle => 'Keep TCP Port 5555 (Offline 4G)';
+  String get tetherRefreshIp => 'LAN IP を更新';
 
   @override
-  String get adbTcpModeDesc =>
-      'Allows restarting hotspot later on 4G without Wi-Fi once started after boot';
+  String get tetherStatusReady => 'LAN 端末から接続可能';
 
   @override
-  String adbTcpActiveBadge(Object port) {
-    return 'TCP $port ready (4G offline OK)';
+  String get tetherStatusLanOff => 'LAN 許可がオフです';
+
+  @override
+  String get tetherStatusNoIp => '有効な LAN IPv4 が見つかりません';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'ローカルネットワーク上の端末からの HTTP / SOCKS5 プロキシ接続を受け入れます';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'LAN プロキシ共有を有効にしました';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'LAN プロキシ共有を無効にしました';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'LAN 許可を適用できませんでした';
+
+  @override
+  String get tetherAllowLanApplyError => 'コアへの設定適用に失敗しました。以前の設定を復元しました。';
+
+  @override
+  String get tetherEndpointSection => 'LAN プロキシ接続先';
+
+  @override
+  String get tetherInterfaceIpLabel => 'LAN インターフェース IP';
+
+  @override
+  String get tetherHostIpLabel => 'ホスト IP';
+
+  @override
+  String get tetherPortLabel => 'ポート';
+
+  @override
+  String get tetherProxyUrlLabel => 'HTTP プロキシ URL';
+
+  @override
+  String get tetherNoLanAddressTitle => 'LAN IPv4 アドレスが検出されません';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Wi-Fi、有線 LAN に接続するか端末のテザリングを有効にして更新してください。';
+
+  @override
+  String get tetherShowQrButton => 'QR を表示';
+
+  @override
+  String get tetherCopyEndpoint => '接続先をコピー';
+
+  @override
+  String get tetherRoadmapSection => 'フェーズ 2 ロードマップ';
+
+  @override
+  String get tetherPhase2InfoTitle => 'プロキシ不要の TUN テザリングはフェーズ 2 で対応予定';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'LAN HTTP / SOCKS5 プロキシ共有はすべての端末ですぐに利用できます。プロキシ設定不要の透過 TUN テザリングは、カスタム Rust コアを採用するフェーズ 2 で提供予定です。';
+
+  @override
+  String get tetherQrTitle => 'LAN プロキシ QR';
+
+  @override
+  String get tetherQrScanHint => '同じネットワーク上の別端末でこのプロキシをスキャンまたはコピーしてください';
+
+  @override
+  String get tetherGuideSection => 'クライアント設定';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS / Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Wi-Fi 設定 -> 手動プロキシ -> ホスト $host / ポート $port';
   }
 
   @override
-  String get tetherFallbackSection => 'Fallback LAN Proxy & Root';
+  String get tetherGuideDesktopTitle => 'Windows / macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'ネットワークプロキシ設定 -> 手動 HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      '両方の端末が同じ Wi-Fi、LAN、またはテザリングに接続され、LAN 許可がオンである必要があります。';
+
+  @override
+  String get quickControlCenter => 'Control Center';
+
+  @override
+  String get dailyTraffic => '日別トラフィック';
+
+  @override
+  String get dailyTrafficDesc => '日ごとの通信量をローカルに最大400日記録します';
+
+  @override
+  String get dailyTrafficToday => '今日';
+
+  @override
+  String get dailyTraffic7Days => '7日間';
+
+  @override
+  String get dailyTraffic30Days => '30日間';
 
   @override
   String get dailyTrafficRange7d => '7D';
@@ -4990,6 +5162,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dailyTrafficRange30d => '30D';
+
+  @override
+  String get dailyTrafficChartTitle => 'Daily Usage History';
+
+  @override
+  String get dailyTrafficEmptyChart => 'No usage recorded for this window yet';
+
+  @override
+  String dailyTrafficChartSemantics(int count, String peak) {
+    return '直近$count日間の日別トラフィックグラフ、最大 $peak';
+  }
 
   @override
   String get dailyTrafficPeriodTotal => 'Period Total';
@@ -5004,16 +5187,95 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dailyTrafficMonthlyForecast => '30-Day Forecast';
 
   @override
-  String get dailyTrafficChartTitle => 'Daily Usage History';
+  String get dailyTrafficRecord => '400日間の日別統計を記録';
+
+  @override
+  String get dailyTrafficRecordDesc => 'ダッシュボード表示用に日別合計を保存します';
 
   @override
   String get dailyTrafficClearHistory => 'Clear Traffic History';
 
   @override
+  String get clearDailyTraffic => '履歴をリセット';
+
+  @override
+  String get clearDailyTrafficConfirm => '保存された400日間のトラフィック履歴をすべて削除しますか？';
+
+  @override
   String get dailyTrafficClearedTip => 'Cleared daily traffic history';
 
   @override
-  String get dailyTrafficEmptyChart => 'No usage recorded for this window yet';
+  String get quotaExhaustedHint => 'データ上限到達または期限切れ';
+
+  @override
+  String quotaSafeUntilExpiry(Object avg) {
+    return '$avg/日 · 期限まで十分';
+  }
+
+  @override
+  String quotaDaysEstimate(Object avg, Object days) {
+    return '$avg/日 · 残り約 $days 日';
+  }
+
+  @override
+  String quotaAvgDaily(Object avg) {
+    return '平均 $avg/日';
+  }
+
+  @override
+  String get appTrafficTitle => 'アプリ別ネットワーク使用量';
+
+  @override
+  String get appTrafficSubtitle => 'アイコン付きで各アプリの通信量とリアルタイム速度を表示';
+
+  @override
+  String get appTrafficRefresh => '更新';
+
+  @override
+  String get appTrafficReset => 'セッション計測をリセット';
+
+  @override
+  String get appTrafficResetDone => 'このセッションのアプリ別通信量をリセットしました';
+
+  @override
+  String get appTrafficSystemTraffic => 'システム / その他';
+
+  @override
+  String appTrafficActiveApps(Object count) {
+    return '$count 個のアプリが通信中';
+  }
+
+  @override
+  String get appTrafficSortSpeed => '現在の速度順';
+
+  @override
+  String get appTrafficSortTotal => '合計通信量順';
+
+  @override
+  String get appTrafficListTitle => 'アプリ別の内訳';
+
+  @override
+  String get appTrafficEmptyTitle => 'アプリの通信データはまだありません';
+
+  @override
+  String get appTrafficEmptyDesc => 'VPN をオンにすると各アプリの通信速度と使用量が表示されます。';
+
+  @override
+  String get appTrafficIdle => '待機中';
+
+  @override
+  String appTrafficConns(Object count) {
+    return '$count 接続';
+  }
+
+  @override
+  String get dashboardCarrierBankTitle => 'データプランとバンキング保護';
+
+  @override
+  String get dashboardCarrierBankDesc => 'データプランの残量確認と銀行アプリ向けワンタップデバッグ保護';
+
+  @override
+  String get dashboardCarrierBankToggleTitle => 'デバッグを隠す（銀行）';
 
   @override
   String get wallpaperSectionTitle => 'Custom App Wallpaper';
@@ -5040,173 +5302,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get wallpaperScrimTitle => 'Readability Overlay';
 
   @override
-  String get quickControlCenter => 'Control Center';
-
-  @override
-  String get automationSectionTitle => 'Automation & Smart Defaults';
-
-  @override
-  String get autoTestAfterSubUpdate =>
-      'Auto ping servers after subscription update';
-
-  @override
-  String get autoTestAfterSubUpdateDesc =>
-      'Wait 2s after profile refresh then measure latencies automatically when connected';
-
-  @override
-  String get autoSortAfterDelayTest => 'Auto sort servers by fastest delay';
-
-  @override
-  String get autoSortAfterDelayTestDesc =>
-      'Switch node ordering to lowest delay automatically whenever ping tests complete';
-
-  @override
-  String get hideTimeoutProxiesLabel => 'Hide timed-out servers';
-
-  @override
-  String get hideTimeoutProxiesDesc =>
-      'Keep proxy list clean by hiding unreachable nodes';
-
-  @override
-  String get portalDevicesLabel => 'Devices';
-
-  @override
-  String get adbPairManualToggle => '手動ペアリング入力 (予備)';
-
-  @override
-  String get shizukuOptionalNote => 'Shizuku 未インストール — ワイヤレス ADB 利用時は不要です';
-
-  @override
-  String get smartSharingTrafficSection => 'ネットワーク共有と通信量';
-
-  @override
-  String get smartDiagnosticsSection => '診断と自動修復';
-
-  @override
-  String get tetherBackendRoot => '自動 Root (su)';
-
-  @override
-  String get quotaDailyBudgetLabel => '1日の目安';
-
-  @override
-  String get adbDaemonReadyBadge => 'バックグラウンド常駐準備完了 (Wi-Fi オフ 4G 対応)';
-
-  @override
-  String get tetherLegacyAndroidTitle => 'Android 8–10 端末を検出';
-
-  @override
-  String get tetherLegacyAndroidDesc =>
-      'ワイヤレスデバッグ経由のテザリングには Android 11 以降が必要です。下の Root または LAN プロキシをご利用ください。';
-
-  @override
-  String get oemCompatSectionTitle => 'メーカー別互換設定';
-
-  @override
-  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI・HyperOS)';
-
-  @override
-  String get oemXiaomiGuideDesc => '開発者向けオプションで「USB デバッグ（セキュリティ設定）」もオンにしてください。';
-
-  @override
-  String get oemOppoVivoGuideTitle => 'OPPO / Realme / Vivo (ColorOS・OriginOS)';
-
-  @override
-  String get oemOppoVivoGuideDesc => '開発者向けオプション最下部の「権限の監視を無効にする」をオンにしてください。';
-
-  @override
-  String get oemOpenDeveloperOptions => '開発者向けオプションを開く';
-
-  @override
-  String get batteryUnrestrictedTitle => 'バックグラウンド維持（バッテリー制限なし）';
-
-  @override
-  String get batteryUnrestrictedDesc => '画面ロック時に VPN やテザリングが強制終了されないようにします';
-
-  @override
-  String get carrierProbeTitle => 'SIM ゼロレーティング検出＆ノード選択';
-
-  @override
-  String get carrierProbeSubtitle =>
-      '4G 回線で対象プラン（TikTok・YouTube・Garena・TV360 等）を検出し一致ノードを選択';
-
-  @override
-  String get carrierProbeRun => '4G SIM プランを今すぐスキャン';
-
-  @override
-  String get carrierProbeRunning => '4G ゼロレーティング回線を検出中...';
-
-  @override
-  String get carrierProbeCarrierLabel => '通信キャリア';
-
-  @override
-  String get carrierProbeStatusZeroRated => '0d SIM — 有効な対象プランを検出しました！';
-
-  @override
-  String get carrierProbeStatusGeneralData => '通常 4G データ通信が有効（全ホスト到達可）';
-
-  @override
-  String get carrierProbeStatusAllBlocked => 'ポート 443・80 のいずれでも対象プランは未検出です';
-
-  @override
-  String get carrierProbeStatusNoCellular =>
-      'モバイルデータ通信オフ — 4G をオンにしてスキャンしてください';
-
-  @override
-  String get carrierProbeAutoMatch => '一致するノードを自動選択';
-
-  @override
-  String carrierProbeAutoMatchDone(Object node) {
-    return '一致ノード $node に切り替えました';
-  }
-
-  @override
-  String get carrierProbeNoMatchingNode => '現在のプロファイルに一致するノードがありません';
-
-  @override
-  String get carrierProbeNodesSection => 'プラン別プロファイルノード';
-
-  @override
-  String get carrierProbeEmptyNodes => '分類できるノードがありません';
-
-  @override
-  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
-
-  @override
-  String get carrierPlanTikTok => 'TikTok';
-
-  @override
-  String get carrierPlanYouTube => 'YouTube';
-
-  @override
-  String get carrierPlanFacebook => 'Facebook / Instagram';
-
-  @override
-  String get carrierPlanZalo => 'Zalo';
-
-  @override
-  String get carrierPlanTv360 => 'TV360 (Viettel)';
-
-  @override
-  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
-
-  @override
-  String get carrierPlanVieOn => 'VieON / ClipTV';
-
-  @override
-  String get carrierPlanGenericZero => '0d / その他 Bug-Host';
-
-  @override
-  String get carrierPlanStandard => '通常ノード';
-
-  @override
-  String carrierProbeReachableMs(Object ms) {
-    return '疎通 · ${ms}ms';
-  }
-
-  @override
-  String get carrierProbeBlocked => '遮断';
-
-  @override
   String get warpBackupTitle => 'Create Cloudflare WARP Free Backup';
 
   @override
@@ -5227,549 +5322,105 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get networkAutoSwitchTitle => 'Auto-Switch Node (Wi-Fi ↔ 4G 0đ)';
+  String get updateVerifying => 'アップデートを検証中';
 
   @override
-  String get networkAutoSwitchDesc =>
-      'Automatically switch to fastest matching zero-rated node on 4G and restore normal node on Wi-Fi';
+  String get updateVerifyingDesc => '整合性のため SHA-256 署名を確認しています...';
 
   @override
-  String networkAutoSwitched4gTip(String node, String delay) {
-    return 'Switched to 4G zero-rated node: $node ($delay)';
+  String get updateInstalling => 'アップデートをインストール中';
+
+  @override
+  String get updateInstallingDesc =>
+      'システムの確認画面でインストールを完了してください。完了後、APK は自動的に削除されます。';
+
+  @override
+  String get updateReadyAutoCleanDesc => '検証済みで準備完了です。更新後、APK は自動的に削除されます。';
+
+  @override
+  String get updateDeleteFile => 'APK を削除';
+
+  @override
+  String get updateInstallNow => '今すぐインストール';
+
+  @override
+  String get adbNotPairedStatus => 'Not paired';
+
+  @override
+  String get adbPairCodeLabel => '6-digit Pairing Code';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (optional)';
+
+  @override
+  String get adbPairInvalidCode => 'Enter a valid 6-digit pairing code';
+
+  @override
+  String get adbPairManualToggle => '手動ペアリング入力 (予備)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Detected $host:$port — pull down notification to enter 6-digit code';
   }
 
   @override
-  String networkAutoSwitchedWifiTip(String node, String delay) {
-    return 'Back on Wi-Fi, restored node: $node ($delay)';
-  }
+  String get adbPairNotificationShown =>
+      '通知バーで自動検出中 — ワイヤレスデバッグからペア設定コードを開いてください';
 
   @override
-  String tetherConnectedClientsTitle(int count) {
-    return 'Connected Devices ($count)';
-  }
+  String get adbPairOpenSettings => 'Open Wireless Debugging Settings';
 
   @override
-  String get tetherConnectedClientsEmpty =>
-      'No devices connected to the hotspot yet';
+  String get adbPairPortLabel => 'Pairing Port (optional)';
 
   @override
-  String get winHotspotSectionTitle => 'PC VPN Mobile Hotspot (Windows)';
+  String get adbPairShowNotification => '自動検出ペアリング通知を開始';
 
   @override
-  String get winHotspotToggleTitle => 'Share VPN via Windows Mobile Hotspot';
+  String get adbPairSubmit => 'Pair Now';
 
   @override
-  String get winHotspotToggleDesc =>
-      'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap';
+  String get adbPairSubtitle =>
+      'Pair once on Android 11+ to start Shizuku directly from your phone';
 
   @override
-  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
-    return 'Broadcasting $ssid · $clients/$maxClients devices';
-  }
+  String get adbPairTitle => 'Wireless ADB Pairing (Built-in)';
 
   @override
-  String get winHotspotSsidLabel => 'Hotspot Wi-Fi Name (SSID)';
+  String get adbPairedStatus => 'Paired';
 
   @override
-  String get winHotspotOpenSettings => 'Open Windows Mobile Hotspot Settings';
+  String get autoSortAfterDelayTest => 'Auto sort servers by fastest delay';
 
   @override
-  String winHotspotStartedTip(String ssid) {
-    return 'Windows VPN Hotspot started ($ssid)';
-  }
+  String get autoSortAfterDelayTestDesc =>
+      'Switch node ordering to lowest delay automatically whenever ping tests complete';
 
   @override
-  String get winHotspotFailedTip =>
-      'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.';
+  String get autoStartOnBoot => '端末起動時に自動開始';
 
   @override
-  String get carrierDoctorSectionTitle => 'SIM & Zero-Rated Doctor (7 Checks)';
+  String get autoStartOnBootDesc => '再起動後に VPN を自動的に開始します';
 
   @override
-  String get carrierDoctorSimTitle => '1. 4G/5G SIM Signal & Data';
+  String get autoTestAfterSubUpdate =>
+      'Auto ping servers after subscription update';
 
   @override
-  String carrierDoctorSimOk(String carrier) {
-    return '$carrier cellular connection is active';
-  }
+  String get autoTestAfterSubUpdateDesc =>
+      'Wait 2s after profile refresh then measure latencies automatically when connected';
 
   @override
-  String get carrierDoctorSimFail =>
-      'No active 4G/5G cellular network detected. Turn on Mobile Data.';
+  String get autoVpnOffWifi => 'Wi-Fi 接続時に自動切断';
 
   @override
-  String get carrierDoctorDataTitle => '2. General Data vs Zero-Rated Gate';
+  String get autoVpnOffWifiDesc => 'Wi-Fi が利用可能になると自動で VPN を停止します';
 
   @override
-  String get carrierDoctorDataGeneral =>
-      'SIM still has regular data — both normal and zero-rated nodes work';
+  String get autoVpnOnCellular => 'モバイル通信 (4G/5G) で自動接続';
 
   @override
-  String carrierDoctorDataZeroRated(int count) {
-    return 'Main data is 0, but $count zero-rated plan host(s) are open — use matching SNI node';
-  }
-
-  @override
-  String get carrierDoctorDataBlocked =>
-      'All probed hosts blocked — verify plan renewal or toggle Airplane Mode for a new IP';
-
-  @override
-  String get carrierDoctorDnsTitle => '3. Carrier 4G DNS Resolution';
-
-  @override
-  String carrierDoctorDnsOk(int count) {
-    return 'Cellular DNS resolving normally ($count server(s))';
-  }
-
-  @override
-  String get carrierDoctorDnsFail =>
-      'Carrier DNS failed on 4G — FlClash Fake-IP/DoH will bypass this automatically';
-
-  @override
-  String get carrierDoctorPortsTitle => '4. TLS 443 / HTTP 80 & Captive Portal';
-
-  @override
-  String get carrierDoctorPortsCaptive =>
-      'Carrier recharge/captive redirect detected on HTTP 80 — verify zero-rated plan status';
-
-  @override
-  String carrierDoctorPortsTlsOk(int count) {
-    return 'TLS 443 handshake verified ($count open zero-rated host(s))';
-  }
-
-  @override
-  String carrierDoctorPortsHttpOnly(int count) {
-    return 'Only HTTP 80 open ($count host(s)) — prefer WebSocket port 80 nodes';
-  }
-
-  @override
-  String get carrierDoctorPortsBlocked =>
-      'Neither TLS 443 nor HTTP 80 responded on cellular';
-
-  @override
-  String get carrierDoctorSmoothTitle => '5. Zero-Rated Smooth Mode & MTU';
-
-  @override
-  String carrierDoctorSmoothOn(int mtu) {
-    return 'Enabled (QUIC blocked, TCP/TLS forced · MTU $mtu)';
-  }
-
-  @override
-  String get carrierDoctorSmoothOff =>
-      'Off — tap to enable Smooth 0đ Mode (blocks QUIC to prevent 4G stalls)';
-
-  @override
-  String get carrierDoctorApnTitle => '6. APN Proxy & IPv4 Translation (clatd)';
-
-  @override
-  String carrierDoctorApnProxyWarn(String proxy) {
-    return 'Old APN HTTP proxy detected ($proxy) — tap to reset APN to default (v-internet / m3-world)';
-  }
-
-  @override
-  String get carrierDoctorApnClatWarn =>
-      'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world)';
-
-  @override
-  String get carrierDoctorApnOk =>
-      'Clean APN (IPv4 ready, no legacy HTTP proxy)';
-
-  @override
-  String get carrierDoctorClockTitle =>
-      '7. Device Clock (VMess / Trojan / TLS)';
-
-  @override
-  String carrierDoctorClockSkewWarn(int seconds) {
-    return 'Phone clock off by ${seconds}s (> 90s) — VMess/Trojan/TLS will reject connections! Tap to fix Date & Time';
-  }
-
-  @override
-  String carrierDoctorClockOk(int seconds) {
-    return 'Accurate (offset ${seconds}s · within 90s TLS limit)';
-  }
-
-  @override
-  String get carrierDoctorClockUnknown =>
-      'Could not read HTTP Date header on 4G yet';
-
-  @override
-  String get tetherStrictKillSwitch => 'Auto-stop hotspot if VPN drops';
-
-  @override
-  String get tetherStrictKillSwitchDesc =>
-      'Off keeps Wi-Fi hotspot on and freezes raw 4G traffic until VPN reconnects';
-
-  @override
-  String get tetherClientControlTitle => 'Device Usage & Limits';
-
-  @override
-  String get tetherClientNicknameLabel => 'Device Nickname';
-
-  @override
-  String get tetherClientNicknameHint => 'e.g. Mom\'s Phone';
-
-  @override
-  String get tetherClientUsageToday => 'Today\'s Data';
-
-  @override
-  String get tetherClientOnlineTime => 'Online Time Today';
-
-  @override
-  String get tetherClientTimeLimit => 'Daily Time Limit (minutes)';
-
-  @override
-  String get tetherClientTimeLimitHint => '0 = unlimited';
-
-  @override
-  String get tetherClientDataLimit => 'Daily Data Limit (MB)';
-
-  @override
-  String get tetherClientDataLimitHint => '0 = unlimited';
-
-  @override
-  String get tetherClientUnlimited => 'Unlimited';
-
-  @override
-  String tetherClientMinutesShort(int minutes) {
-    return '${minutes}m';
-  }
-
-  @override
-  String get tetherClientBlockToggle => 'Block this device';
-
-  @override
-  String get tetherClientBlockDesc =>
-      'Disconnect and block this MAC address from Wi-Fi hotspot';
-
-  @override
-  String get tetherClientUnblockAndReset => 'Unblock & Reset Today\'s Usage';
-
-  @override
-  String get tetherClientBlockedBadge => 'Blocked';
-
-  @override
-  String get tetherClientReasonTime => 'Daily time limit reached';
-
-  @override
-  String get tetherClientReasonData => 'Daily data limit reached';
-
-  @override
-  String get tetherClientReasonManual => 'Manually blocked';
-
-  @override
-  String get tetherClientSaveLimits => 'Save Device Limits';
-
-  @override
-  String get tetherClientSavedTip => 'Updated hotspot limits for device';
-
-  @override
-  String get tetherClientLimitNotice =>
-      'Time limits disconnect clients on Android 11+ or Root. Per-device data uses Wi-Fi AP counters when available, or hotspot tunnel totals.';
-
-  @override
-  String tetherClientBlockedSection(int count) {
-    return 'Blocked Devices ($count)';
-  }
-
-  @override
-  String get tetherClientHistorySection => 'Daily Hotspot History';
-
-  @override
-  String get tetherClientHistoryTitle => 'Hotspot Client History';
-
-  @override
-  String get tetherClientHistoryEmpty => 'No client connections recorded yet';
-
-  @override
-  String tetherClientHistoryViewAll(int days) {
-    return 'View Full Daily History ($days days)';
-  }
-
-  @override
-  String get tetherClientHistoryClear => 'Clear History';
-
-  @override
-  String get tetherClientHistoryCleared => 'Hotspot connection history cleared';
-
-  @override
-  String get tetherClientTodayLabel => 'Today';
-
-  @override
-  String get tetherClientYesterdayLabel => 'Yesterday';
-
-  @override
-  String tetherClientDaySummary(String label, int devices, String data) {
-    return '$label · $devices devices · $data';
-  }
-
-  @override
-  String tetherClientSessionsCount(int count) {
-    return '$count session(s)';
-  }
-
-  @override
-  String get adBlockShieldTitle => '1-Tap Ad & Tracker Shield';
-
-  @override
-  String get adBlockShieldDesc =>
-      'Reject known ad/tracking SDK domains across phone and hotspot clients while keeping apps & banking intact';
-
-  @override
-  String get adBlockShieldAppliedTip =>
-      'Ad & Tracker Shield enabled and applied';
-
-  @override
-  String get adBlockShieldDisabledTip => 'Ad & Tracker Shield disabled';
-
-  @override
-  String get speedtestTitle => 'Real Download Speedtest';
-
-  @override
-  String get speedtestSubtitle =>
-      'Test 1 MB real download throughput on top low-ping nodes and switch in 1 tap';
-
-  @override
-  String get speedtestRun => 'Test Top 5 Nodes';
-
-  @override
-  String speedtestRunning(int current, int total) {
-    return 'Testing node $current/$total...';
-  }
-
-  @override
-  String get speedtestVpnRequired =>
-      'Connect VPN first before running download speedtest';
-
-  @override
-  String get speedtestNoNodes =>
-      'No selectable nodes available in current group';
-
-  @override
-  String speedtestBestBanner(String node, String mbps) {
-    return 'Fastest: $node ($mbps Mbps)';
-  }
-
-  @override
-  String get speedtestSwitchAction => 'Use';
-
-  @override
-  String speedtestSwitchedTip(String node, String mbps) {
-    return 'Switched to $node ($mbps Mbps)';
-  }
-
-  @override
-  String get speedtestQuarantinedTag => 'Quarantined';
-
-  @override
-  String get speedtestFailedLabel => 'Failed';
-
-  @override
-  String get speedtestCurrentBadge => 'Current';
-
-  @override
-  String get hotspotQrTitle => 'Hotspot QR & Wi-Fi Config';
-
-  @override
-  String get hotspotQrDesc =>
-      'Scan QR to connect guests instantly or edit hotspot SSID and password';
-
-  @override
-  String get hotspotQrScanHint =>
-      'Scan with another phone camera to join VPN hotspot';
-
-  @override
-  String get hotspotCopyPassword => 'Copy Password';
-
-  @override
-  String get hotspotPasswordCopied => 'Hotspot password copied';
-
-  @override
-  String get hotspotSsidLabel => 'Hotspot Name (SSID)';
-
-  @override
-  String get hotspotPasswordLabel => 'Password (min 8 chars, blank = open)';
-
-  @override
-  String get hotspotHiddenSsidToggle => 'Hide Wi-Fi name (Hidden SSID)';
-
-  @override
-  String get hotspotSaveWifiConfig => 'Save Wi-Fi Config';
-
-  @override
-  String get hotspotWifiSavedTip => 'Updated hotspot Wi-Fi configuration';
-
-  @override
-  String get hotspotSsidEmptyError => 'Hotspot name cannot be empty';
-
-  @override
-  String get hotspotPasswordMinLenError =>
-      'Password must be blank or 8–63 characters';
-
-  @override
-  String get hotspotSoftApUnsupported =>
-      'This ROM or current privilege state does not expose SoftAP Wi-Fi configuration';
-
-  @override
-  String get hotspotAutoTitle => 'Hotspot Automation & Guest Defaults';
-
-  @override
-  String get hotspotAutoDesc =>
-      'New-client alerts, guest limits, 80% warning, battery guard, sleep timer & idle stop';
-
-  @override
-  String get hotspotAutoNotifyNewClient => 'Alert when a new device joins';
-
-  @override
-  String get hotspotAutoNotifyNewClientDesc =>
-      'Show a notification with 1-tap Block button for unknown devices';
-
-  @override
-  String get hotspotAutoWarn80 => 'Warn at 80% time or data limit';
-
-  @override
-  String get hotspotAutoWarn80Desc =>
-      'Notify before auto-blocking a client who reaches their daily limit';
-
-  @override
-  String get hotspotAutoGuestTimeLabel => 'Default guest time limit';
-
-  @override
-  String get hotspotAutoGuestDataLabel => 'Default guest data limit';
-
-  @override
-  String get hotspotAutoBatteryGuardLabel => 'Battery guard (auto-stop below)';
-
-  @override
-  String get hotspotAutoSleepTimerLabel => 'Sleep timer (auto-stop after)';
-
-  @override
-  String get hotspotAutoIdleStopLabel => 'Idle auto-stop (0 clients)';
-
-  @override
-  String get hotspotAutoOff => 'Off';
-
-  @override
-  String hotspotAutoBatteryOption(int percent) {
-    return '$percent%';
-  }
-
-  @override
-  String hotspotAutoMbOption(int mb) {
-    return '$mb MB';
-  }
-
-  @override
-  String hotspotAutoMinOption(int minutes) {
-    return '${minutes}m';
-  }
-
-  @override
-  String hotspotAutoSleepActiveUntil(String time) {
-    return 'Active until $time';
-  }
-
-  @override
-  String get hotspotAutoSavedTip => 'Saved hotspot automation settings';
-
-  @override
-  String get adbDiagTitle => '1-Tap ADB & Shizuku Diagnostic';
-
-  @override
-  String get adbDiagDesc =>
-      'Inspect Wireless Debugging, TCP 5555 daemon, contract version & Shizuku readiness';
-
-  @override
-  String get adbDiagRun => 'Run Diagnostic';
-
-  @override
-  String get adbDiagSdkRow => 'Android SDK';
-
-  @override
-  String get adbDiagWifiRow => 'Wi-Fi Internet Connected';
-
-  @override
-  String get adbDiagPairedRow => 'Wireless Debugging Paired';
-
-  @override
-  String get adbDiagDaemonRow => 'Helper Daemon Alive';
-
-  @override
-  String get adbDiagContractRow => 'Helper Contract Version';
-
-  @override
-  String get adbDiagTcpRow => 'TCP Port 5555 Ready';
-
-  @override
-  String get adbDiagWirelessPortRow => 'mDNS Connect Port';
-
-  @override
-  String get adbDiagShizukuRow => 'Shizuku Service / Permission';
-
-  @override
-  String get adbDiagRootRow => 'Root (su) Binary';
-
-  @override
-  String get adbDiagRecReadyOffline =>
-      'Ready — daemon/TCP 5555 is warm; hotspot works offline on 4G.';
-
-  @override
-  String get adbDiagRecReadyWifi =>
-      'Paired on Wi-Fi — you can start VPN hotspot directly.';
-
-  @override
-  String get adbDiagRecReadyShizuku => 'Shizuku permission granted and ready.';
-
-  @override
-  String get adbDiagRecReadyRoot => 'Root access available as fallback.';
-
-  @override
-  String get adbDiagRecNeedAndroid11 =>
-      'Android 11+ is required for Wireless Debugging; use Root or LAN Proxy.';
-
-  @override
-  String get adbDiagRecNeedPair =>
-      'Tap auto-pair notification, then pair once in Wireless Debugging settings.';
-
-  @override
-  String get adbDiagRecNeedWifiOrTcp =>
-      'Turn on Wi-Fi + Wireless Debugging briefly after reboot so TCP 5555 warms up for 4G offline use.';
-
-  @override
-  String get adbDiagRecNeedToggle =>
-      'Toggle Wireless Debugging off and back on while on Wi-Fi so FlClash discovers the connect port.';
-
-  @override
-  String get tetherHistoryChart7dTitle => '7-Day Hotspot Usage';
-
-  @override
-  String get tetherHistoryTopDevicesTitle => 'Top Data Devices (7 Days)';
-
-  @override
-  String get tetherHistoryExportJson => 'Export JSON';
-
-  @override
-  String get tetherHistoryImportJson => 'Import JSON';
-
-  @override
-  String get tetherHistoryExportCopied =>
-      'Copied hotspot rules & history JSON to clipboard';
-
-  @override
-  String get tetherHistoryImportHint => 'Paste exported hotspot JSON here';
-
-  @override
-  String get tetherHistoryImportSuccess =>
-      'Imported hotspot rules & history cleanly';
-
-  @override
-  String get tetherHistoryImportFailed => 'Invalid or unsupported hotspot JSON';
-
-  @override
-  String get autoVpnTrustedWifiOnly => 'Auto-disconnect only on Trusted Wi-Fi';
-
-  @override
-  String get autoVpnTrustedWifiOnlyDesc =>
-      'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below';
+  String get autoVpnOnCellularDesc => 'モバイルデータ通信へ切り替わると自動でVPN接続します';
 
   @override
   String get autoVpnOnUntrustedWifi => 'Auto-connect VPN on untrusted Wi-Fi';
@@ -5779,398 +5430,63 @@ class AppLocalizationsJa extends AppLocalizations {
       'Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list';
 
   @override
-  String get addCurrentWifiSsid => 'Add current Wi-Fi';
+  String get autoVpnSectionDesc =>
+      '位置情報権限なしでネットワーク変化を検知します。手動操作後45秒間は自動切替を一時停止します。';
 
   @override
-  String addedCurrentWifiSsidTip(String ssid) {
-    return 'Added trusted Wi-Fi: $ssid';
-  }
+  String get autoVpnSectionTitle => '自動VPNと起動設定';
 
   @override
-  String get currentWifiSsidUnavailable =>
-      'Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)';
+  String get autoVpnTrustedWifiOnly => 'Auto-disconnect only on Trusted Wi-Fi';
 
   @override
-  String get adbUsbDebugOfflineWarnTitle =>
-      'Keep USB Debugging ON for offline 4G';
+  String get autoVpnTrustedWifiOnlyDesc =>
+      'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below';
 
   @override
-  String get adbUsbDebugOfflineWarnDesc =>
-      'Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).';
-
-  @override
-  String get adbDiagUsbDebugRow => 'USB Debugging (Keeps TCP 5555 Offline)';
-
-  @override
-  String get adbDiagRecReadyNeedUsbDebug =>
-      'Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.';
-
-  @override
-  String get adbDiagRecNeedUsbDebugOffline =>
-      'Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.';
-
-  @override
-  String get tetherHotspotStarting => 'Starting VPN hotspot...';
-
-  @override
-  String get tetherHotspotStopping => 'Stopping VPN hotspot...';
-
-  @override
-  String get tetherSystemHotspotOnWarnTitle =>
-      'System Hotspot is ON (not routed through VPN)';
-
-  @override
-  String get tetherSystemHotspotOnWarnDesc =>
-      'Turn on VPN Hotspot above to route clients through VPN and track live devices.';
-
-  @override
-  String get tetherUpstreamRouteLabel => 'IPリーク保護';
-
-  @override
-  String tetherUpstreamVpnLocked(String iface) {
-    return 'VPNロック済み ($iface)';
-  }
-
-  @override
-  String get tetherUpstreamHealing => 'VPNトンネルを再接続中...';
-
-  @override
-  String get tetherUpstreamVerifying => 'VPNルートを確認中...';
-
-  @override
-  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
-
-  @override
-  String get oemHuaweiGuideDesc =>
-      '開発者向けオプションで「充電専用モードでADBデバッグを許可」を有効にし、FlClashのバッテリー自動管理をオフにしてください。';
-
-  @override
-  String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
-
-  @override
-  String get oemSamsungGuideDesc =>
-      'FlClashのバッテリー設定を「制限なし」にし、「スリープしないアプリ」に追加すると、画面消灯中もテザリングが維持されます。';
-
-  @override
-  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
-
-  @override
-  String get oemTranssionGuideDesc =>
-      'Phone Masterで自動起動を有効にし、ホットスポットサービスが終了されないようADBと開発者向けオプションを維持してください。';
-
-  @override
-  String get oemOpenBackgroundSettings => 'メーカーのバックグラウンド・バッテリー設定を開く';
-
-  @override
-  String get bankPrivacyTitle => 'デバッグ非表示＆銀行保護';
-
-  @override
-  String get bankPrivacySubtitle => 'VPNなしでも銀行アプリを開く前にUSB/ワイヤレスデバッグを1タップで非表示';
-
-  @override
-  String get bankPrivacyHeroSafeTitle => '銀行アプリを安全に開けます';
-
-  @override
-  String get bankPrivacyHeroSafeDesc => '開発者向けオプション・USBデバッグ・ワイヤレスデバッグはすべてオフです。';
-
-  @override
-  String bankPrivacyHeroExposedTitle(int count) {
-    return '$count 個のデバッグ設定がオンです';
-  }
-
-  @override
-  String get bankPrivacyHeroExposedDesc =>
-      '開発者向けオプションやデバッグが有効な場合、一部の銀行アプリやウォレットが起動を制限することがあります。';
-
-  @override
-  String get bankPrivacyChipDev => '開発者向け';
-
-  @override
-  String get bankPrivacyChipUsb => 'USBデバッグ';
-
-  @override
-  String get bankPrivacyChipWifi => 'ワイヤレスADB';
-
-  @override
-  String get bankPrivacyChipHidden => '非表示';
-
-  @override
-  String get bankPrivacyChipOn => 'オン';
-
-  @override
-  String get bankPrivacyControlSection => '非表示モード＆権限';
-
-  @override
-  String get bankPrivacyMasterToggleTitle => '銀行アプリ用にデバッグを隠す';
-
-  @override
-  String get bankPrivacyMasterToggleDescOff => '下のモードに従って非表示にします（元の設定を自動保存）';
-
-  @override
-  String get bankPrivacyMasterToggleDescOn =>
-      'デバッグ設定を非表示中 — オフにすると以前の設定をすぐ復元します';
-
-  @override
-  String get bankPrivacyGrantAutoTitle => '初回権限を付与（1回のみ必要）';
-
-  @override
-  String get bankPrivacyGrantAutoDescReady =>
-      'VPN・ADB・Rootなしでいつでも開発者設定を切り替えられるよう許可します';
+  String get automationSectionTitle => 'Automation & Smart Defaults';
 
   @override
   String get bankPrivacyGrantAutoDescPairFirst =>
       '初回のみワイヤレスデバッグのペアリング（またはShizuku/Root）が必要です';
 
   @override
-  String get bankPrivacyCopyAdbTitle => 'PC用ADB権限コマンドをコピー';
+  String get bankPrivacyGrantAutoDescReady =>
+      'VPN・ADB・Rootなしでいつでも開発者設定を切り替えられるよう許可します';
 
   @override
-  String get bankPrivacyCopyAdbCopied => 'ADB権限コマンドをコピーしました';
+  String get bankPrivacyGrantAutoTitle => '初回権限を付与（1回のみ必要）';
 
   @override
-  String get bankPrivacyHotspotWarnTitle => 'VPNホットスポット共有中';
+  String get batteryUnrestrictedDesc => '画面ロック時に VPN やテザリングが強制終了されないようにします';
 
   @override
-  String get bankPrivacyHotspotWarnDesc =>
-      'Android 11以降でUSBデバッグをオフにするとADBサービスが停止し、VPNホットスポットが一時停止する場合があります。';
+  String get batteryUnrestrictedTitle => 'バックグラウンド維持（バッテリー制限なし）';
 
   @override
-  String get bankPrivacyFlagsSection => '現在のデバッグ設定状態';
-
-  @override
-  String get bankPrivacyFlagDevTitle => '開発者向けオプション';
-
-  @override
-  String get bankPrivacyFlagUsbTitle => 'USBデバッグ';
-
-  @override
-  String get bankPrivacyFlagWifiTitle => 'ワイヤレスデバッグ';
-
-  @override
-  String get bankPrivacyOpenDevSettings => 'システムの開発者向けオプションを開く';
-
-  @override
-  String get bankPrivacyBankToolsSection => '銀行VPNバイパス＆クイックタイル';
-
-  @override
-  String get bankPrivacyBypassBankTitle => '銀行・電子決済アプリをVPNから除外';
-
-  @override
-  String get bankPrivacyBypassBankDesc => '銀行アプリが海外VPN IPでブロックされないよう直接通信させます';
-
-  @override
-  String get bankPrivacyManageAccessTitle => 'アプリ別アクセス制御を編集';
-
-  @override
-  String get bankPrivacyTileTipTitle => 'クイック設定タイル「Hide Dev Mode」';
-
-  @override
-  String get bankPrivacyTileTipDesc =>
-      '通知バーのクイック設定パネル編集からタイルを追加すると、どこからでも1タップで隠せます';
-
-  @override
-  String get bankPrivacyHotspotShortcutTitle => '銀行アプリ用に開発者モードを隠す';
-
-  @override
-  String get bankPrivacyHotspotShortcutDescSafe => 'デバッグ項目は非表示 — 銀行アプリ利用可能';
-
-  @override
-  String bankPrivacyHotspotShortcutDescExposed(int count) {
-    return '$count 個がオン — 銀行を開く前にタップして非表示';
+  String carrierCustomHostAppliedTip(String host) {
+    return 'SNI $host をプロファイルに適用しました (Reality は維持)。';
   }
 
   @override
-  String get carrierProbeSupportedSimsLabel => '対応SIM';
-
-  @override
-  String get carrierProbeSupportedSimsValue =>
-      'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY';
-
-  @override
-  String get carrierPlanHttp80Open => 'HTTP 80 開放 (KLVTLT / WebSocket)';
-
-  @override
-  String get carrierDoctorDataHttp80Only =>
-      '通常通信は0ですがHTTP 80 (KLVTLT) が疎通可能です — WebSocket 80 / KLVTLTノードを選択してください';
-
-  @override
-  String get carrierDoctorPortsHttp80Klvtlt =>
-      'HTTP 80 (KLVTLT) のみ疎通可能・TLS 443は遮断中 — WebSocket 80番ノードを優先してください';
-
-  @override
-  String get bankPrivacyHeroHotspotSafeTitle => '開発者設定のみ非表示 · USBデバッグ維持';
-
-  @override
-  String get bankPrivacyHeroHotspotSafeDesc =>
-      'USBデバッグを維持したまま開発者向けオプションとワイヤレスデバッグを非表示にし、VPNホットスポットの切断を防ぎます。';
-
-  @override
-  String get bankPrivacyMasterToggleDescKeepHotspot =>
-      '開発者設定非表示 · USBデバッグはVPN共有用に維持（厳格な銀行は検知します）';
-
-  @override
-  String get bankPrivacyModeKeepHotspotTitle => 'USBデバッグ維持 · ホットスポット用';
-
-  @override
-  String get bankPrivacyModeKeepHotspotDesc =>
-      '4G/5GでVPN共有を続けるためUSBデバッグをオンに保ち、開発者設定とワイヤレスADBのみ隠します。厳格な銀行はブロックする場合があります。';
-
-  @override
-  String get bankPrivacyModeFullTitle => 'すべて非表示 · 最厳格な銀行向け';
-
-  @override
-  String get bankPrivacyModeFullDesc =>
-      '開発者設定・USBデバッグ・ワイヤレスADBをすべてオフにします。復元するまでADBホットスポットを一時停止します。';
-
-  @override
-  String get bankPrivacyOfflineFullWarnTitle => '現在Wi-Fi未接続（4G/5G中）';
-
-  @override
-  String get bankPrivacyOfflineFullWarnDesc =>
-      'USBデバッグをオフにするとAndroid 11+のTCP 5555が停止します。再度ADB共有するにはWi-Fi接続下で復元（またはLANプロキシを利用）してください。';
-
-  @override
-  String bankPrivacyBypassBankActiveDesc(int count) {
-    return '$count個の銀行・決済アプリをVPNから除外中（適用済み）';
+  String carrierCustomHostApplyTitle(String host) {
+    return '「$host」を現在のプロファイルに適用';
   }
 
   @override
-  String bankPrivacyBypassBankRemovedTip(int count) {
-    return '$count個の銀行アプリのVPN除外を解除しました';
-  }
+  String get carrierCustomHostDnsRow => '4G DNS名前解決';
 
   @override
-  String get bankPrivacyBypassBankZeroDongNote =>
-      'ゼロデータSIMではOFFのまま現地VPNサーバー経由を推奨します。';
+  String get carrierCustomHostHttpRow => 'HTTP 80 ポート';
 
   @override
-  String get carrierPlanFptPlay => 'FPT Play';
-
-  @override
-  String get carrierPlanSpotify => 'Spotify';
-
-  @override
-  String get carrierPlanNetflix => 'Netflix';
-
-  @override
-  String get bankPrivacyHeroDebugOnlyTitle => '2つのデバッグ項目を非表示 · 銀行対応';
-
-  @override
-  String get bankPrivacyMasterToggleDescDebugOnly =>
-      'USB・ワイヤレスデバッグをオフにしました（開発者向けオプションは維持）— いつでも元に戻せます';
-
-  @override
-  String get bankPrivacyModeDebugOnlyTitle => '2つのデバッグのみ非表示 · 開発者設定を維持（既定）';
-
-  @override
-  String get bankPrivacyModeDebugOnlyDesc =>
-      '開発者向けオプションをオンにしたままUSB・ワイヤレスデバッグをオフにします。ADB共有は復元するまで一時停止します。';
-
-  @override
-  String get bankPrivacyHotspotCompatLabel => 'VPNホットスポット (ADB)';
-
-  @override
-  String get bankPrivacyHotspotCompatReady => '利用可能（USBデバッグ ON）';
-
-  @override
-  String get bankPrivacyHotspotCompatPaused => '一時停止（USBデバッグ OFF）';
-
-  @override
-  String get bankPrivacyFlagUsbDescOn => '現在オン（VPNホットスポットに必要 · 銀行利用時はオフ推奨）';
-
-  @override
-  String get bankPrivacyFlagWifiDescOn => '現在オン（銀行アプリから隠すにはオフにしてください）';
-
-  @override
-  String get bankPrivacyFlagDevDescOn => '現在オン（多くの銀行は2つのデバッグがオフなら許容します）';
-
-  @override
-  String get bankPrivacyFlagHiddenDesc => 'オフ · 銀行アプリから非表示中';
-
-  @override
-  String bankPrivacyFlagToggledOffTip(String flag) {
-    return 'オフにして隠しました: $flag';
-  }
-
-  @override
-  String bankPrivacyFlagToggledOnTip(String flag) {
-    return 'オンにしました: $flag';
-  }
-
-  @override
-  String get bankPrivacyQuickLaunchSection => 'ワンタップ銀行アプリ起動';
-
-  @override
-  String get bankPrivacyQuickLaunchEmpty => '対応する銀行アプリが見つかりませんでした';
-
-  @override
-  String get bankPrivacyQuickLaunchHint => 'タップでデバッグを隠して直接起動します';
-
-  @override
-  String bankPrivacyQuickLaunchMore(int count) {
-    return 'ほか $count 件の銀行アプリを表示';
-  }
-
-  @override
-  String get bankPrivacyQuickLaunchLess => '銀行アプリを折りたたむ';
-
-  @override
-  String bankPrivacyLaunchedTip(String app) {
-    return 'デバッグ非表示済み · $app を起動';
-  }
-
-  @override
-  String get bankPrivacyAutoRestoreTitle => 'デバッグ自動復元タイマー';
-
-  @override
-  String get bankPrivacyAutoRestoreOff => 'オフ';
-
-  @override
-  String bankPrivacyAutoRestoreMinutes(int minutes) {
-    return '$minutes分';
-  }
-
-  @override
-  String get bankPrivacyAutoRestoreDesc => '一定時間後に自動でデバッグを復元します';
-
-  @override
-  String bankPrivacyAutoRestoreActiveDesc(int minutes) {
-    return 'あと約$minutes分で自動復元（通知の「完了」でも復元可能）';
-  }
-
-  @override
-  String bankPrivacyAutoRestoreSetTip(String value) {
-    return '自動復元タイマー: $value';
-  }
-
-  @override
-  String get tetherBankProxySection => '銀行対応Wi-Fi共有 (Proxy LAN · ADB不要)';
-
-  @override
-  String get tetherBankProxyToggleTitle => 'HTTPプロキシでVPN共有 (Allow LAN)';
-
-  @override
-  String get tetherBankProxyToggleDesc => 'USBデバッグをオフにしたまま共有できるため銀行アプリと併用できます';
-
-  @override
-  String get tetherBankProxyOpenSystemHotspot => 'システムのテザリング設定を開く';
-
-  @override
-  String get tetherBankProxyHideDebugNow => '今すぐ2つのデバッグを隠す (Proxy維持)';
-
-  @override
-  String get tetherBankProxyGuideTitle => '2ステップ接続ガイド';
-
-  @override
-  String tetherBankProxyGuideDesc(String address) {
-    return 'システムテザリングをON -> 子機のWi-Fiプロキシを手動設定: $address';
-  }
-
-  @override
-  String get carrierCustomHostSection => 'カスタム 4G SNI / ホスト疎通テスト';
+  String get carrierCustomHostInvalid => '有効なドメインを入力してください (例: m.tiktok.com)';
 
   @override
   String get carrierCustomHostLabel => 'ドメイン / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular => '有効な4G/5Gモバイル回線が見つかりません。';
 
   @override
   String get carrierCustomHostRun => '4G回線から直接テスト';
@@ -6179,179 +5495,101 @@ class AppLocalizationsJa extends AppLocalizations {
   String get carrierCustomHostRunning => '4G回線でテスト中...';
 
   @override
-  String get carrierCustomHostInvalid => '有効なドメインを入力してください (例: m.tiktok.com)';
-
-  @override
-  String get carrierCustomHostNoCellular => '有効な4G/5Gモバイル回線が見つかりません。';
-
-  @override
-  String get carrierCustomHostDnsRow => '4G DNS名前解決';
+  String get carrierCustomHostSection => 'カスタム 4G SNI / ホスト疎通テスト';
 
   @override
   String get carrierCustomHostTlsRow => 'TLS 443 ハンドシェイク';
 
   @override
-  String get carrierCustomHostHttpRow => 'HTTP 80 ポート';
+  String get carrierPlanFacebook => 'Facebook / Instagram';
 
   @override
-  String get carrierCustomHostCaptiveWarn => 'HTTP 80でキャリアの課金/チャージ誘導を検出しました';
+  String get carrierPlanFptPlay => 'FPT Play';
 
   @override
-  String get dashboardCarrierBankTitle => '4Gゼロレーティング & 銀行保護';
+  String get carrierPlanGenericCarrier => 'キャリアデータプラン';
 
   @override
-  String get dashboardCarrierBankDesc => 'SIMプラン状態とワンタップ銀行用デバッグ隠し';
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
 
   @override
-  String get dashboardCarrierBankTapProbe => 'タップしてSIMプラン確認・SNIテスト';
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
 
   @override
-  String get dashboardCarrierBankToggleTitle => 'デバッグを隠す (銀行)';
+  String get carrierPlanNetflix => 'Netflix';
 
   @override
-  String get bankPrivacyAuditSection => '銀行アプリ起動前チェック';
+  String get carrierPlanSpotify => 'Spotify';
 
   @override
-  String get bankPrivacyAuditFlagsTitle => 'USB・ワイヤレスデバッグ';
+  String get carrierPlanStandard => '通常ノード';
 
   @override
-  String get bankPrivacyAuditFlagsOk => '非表示 · 銀行アプリ利用可';
+  String get carrierPlanTikTok => 'TikTok';
 
   @override
-  String bankPrivacyAuditFlagsWarn(int count) {
-    return '$count 件のデバッグが有効 · タップで非表示';
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => '一致するノードを自動選択';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '一致ノード $node に切り替えました';
   }
 
   @override
-  String get bankPrivacyAuditBypassTitle => '銀行アプリ VPN バイパス';
+  String get carrierProbeBlocked => '遮断';
 
   @override
-  String get bankPrivacyAuditBypassNone => '対応銀行アプリは見つかりませんでした';
+  String get carrierProbeCarrierLabel => '通信キャリア';
 
   @override
-  String bankPrivacyAuditBypassOk(int bypassed) {
-    return '$bypassed 件の銀行アプリが直接接続';
+  String get carrierProbeNoMatchingNode => '現在のプロファイルに一致するノードがありません';
+
+  @override
+  String get carrierProbeNodesSection => 'プラン別プロファイルノード';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '疎通 · ${ms}ms';
   }
 
   @override
-  String bankPrivacyAuditBypassWarn(int bypassed, int total) {
-    return '$bypassed/$total 件バイパス済み · タップで追加';
-  }
+  String get carrierProbeRun => '4G SIM プランを今すぐスキャン';
 
   @override
-  String get bankPrivacyAuditA11yTitle => 'ユーザー補助サービス';
+  String get carrierProbeRunning => '4G キャリアプランを検出中...';
 
   @override
-  String get bankPrivacyAuditA11yOk => '外部サービス 0 件 · 安全';
+  String get carrierProbeStatusAllBlocked =>
+      'ポート 443・80 のいずれでも対象プランのホストに到達できません';
 
   @override
-  String bankPrivacyAuditA11yWarn(int count, String names) {
-    return '$count 件有効 ($names) · 一部銀行で警告対象';
-  }
+  String get carrierProbeStatusGeneralData => '通常 4G データ通信が有効（全ホスト到達可）';
 
   @override
-  String get bankPrivacyPinShortcutTooltip => 'ホーム画面に安全ショートカットを追加';
+  String get carrierProbeStatusNoCellular =>
+      'モバイルデータ通信オフ — 4G をオンにしてスキャンしてください';
 
   @override
-  String get bankPrivacyManageCustomAppsTitle => 'カスタム安全アプリ管理';
+  String get carrierProbeStatusPlanHosts => '4G/5G でプラン対象サービスホストに到達可能';
 
   @override
-  String get bankPrivacyManageCustomAppsDesc => 'ワンタップ安全ランチャーに他アプリを追加';
+  String get carrierProbeSubtitle =>
+      '4G 回線で対象プラン（TikTok・YouTube・Garena・TV360 等）を検出し一致ノードを選択';
 
   @override
-  String get bankPrivacyManageCustomAppsSearchHint => 'アプリ名またはパッケージ名';
-
-  @override
-  String get bankPrivacyManageCustomAppsEmpty => '一致するアプリがありません。';
-
-  @override
-  String get tetherBankProxyPacTitle => '自動プロキシ設定 (PAC URL)';
-
-  @override
-  String tetherBankProxyPacCopied(String url) {
-    return 'PAC URL をコピーしました: $url';
-  }
-
-  @override
-  String get tetherBankProxyPacQrTitle => 'PAC QR コードと設定ガイド';
-
-  @override
-  String get tetherBankProxyPacQrSubtitle => 'クライアント側の LAN・銀行通信を自動で直接接続';
-
-  @override
-  String get tetherBankProxyPacQrDesc =>
-      'iPhone/iPad (Wi-Fi → プロキシ構成 → 自動) や PC でこの URL を貼り付けると、LAN と銀行アプリは自動で DIRECT になります。';
-
-  @override
-  String carrierCustomHostActiveTitle(String host) {
-    return '有効な SNI 上書き: $host';
-  }
-
-  @override
-  String get carrierCustomHostActiveDesc => 'タップで元のプロファイル SNI/Host に戻す';
-
-  @override
-  String carrierCustomHostApplyTitle(String host) {
-    return '「$host」を現在のプロファイルに適用';
-  }
-
-  @override
-  String get carrierCustomHostApplyDesc =>
-      'TLS SNI / WS Host を安全に上書き (Reality は除外)';
-
-  @override
-  String carrierCustomHostAppliedTip(String host) {
-    return 'SNI $host をプロファイルに適用しました (Reality は維持)。';
-  }
-
-  @override
-  String get carrierCustomHostRevertedTip => '元の SNI/Host 設定に戻しました。';
-
-  @override
-  String get bankPrivacyGuardSection => '常時バンクガード＆警告通知';
-
-  @override
-  String get bankPrivacyGuardTitle => 'ステータスバーに通知を常時固定';
-
-  @override
-  String get bankPrivacyGuardDesc =>
-      'USBデバッグ状態を常時表示（1タップで切替）し、銀行アプリ起動時に即警告通知を出します';
-
-  @override
-  String get bankPrivacyGuardUsageTitle => '銀行アプリ起動の自動検出';
-
-  @override
-  String get bankPrivacyGuardUsageReady =>
-      '有効 · デバッグONのまま銀行・決済アプリを開くと即ポップアップ通知を表示します';
-
-  @override
-  String get bankPrivacyGuardUsageNeed => 'タップで使用状況へのアクセスを許可（ADBで自動付与または設定を開く）';
-
-  @override
-  String get bankPrivacyGuardNotifPermTitle => '通知権限が必要です';
-
-  @override
-  String get bankPrivacyGuardNotifPermDesc =>
-      'タップしてアプリ設定を開き FlClash の通知を許可してください';
-
-  @override
-  String get bankPrivacyGuardNeedSecureDesc =>
-      '下の1回限りの権限も付与すると、通知タップだけで即座にデバッグをOFFにできます';
-
-  @override
-  String get coreMemoryMode => 'コアメモリ上限';
-
-  @override
-  String get coreMemoryModeDesc => 'Android のバックグラウンド強制終了を防ぐ Go メモリ制限';
-
-  @override
-  String get coreMemoryModeLow => '省メモリ (96 MB)';
-
-  @override
-  String get coreMemoryModeBalanced => 'バランス (160 MB)';
-
-  @override
-  String get coreMemoryModeMaximum => '最大 (無制限)';
+  String get carrierProbeTitle => 'SIM データプラン診断・ノード選択';
 
   @override
   String get delayTestConcurrency => 'Ping同時測定数';
@@ -6362,49 +5600,171 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get hideTimeoutProxiesDesc =>
+      'Keep proxy list clean by hiding unreachable nodes';
+
+  @override
+  String get homeWidgetAddDesc => 'ホーム画面で速度・ワンタップ切替・端末数・期限・安全状態を確認';
+
+  @override
+  String get homeWidgetAddTitle => 'ホーム画面ウィジェットを追加';
+
+  @override
+  String get homeWidgetPinFallback => 'ホーム画面を長押し → ウィジェット → FlClash を配置してください';
+
+  @override
+  String get homeWidgetPinRequested => 'ホーム画面への FlClash ウィジェット追加を承認してください';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return 'プロキシアドレスをコピーしました: $address';
+  }
+
+  @override
+  String get hotspotLanProxy => 'テザリング用 LAN プロキシを共有';
+
+  @override
+  String get hotspotLanProxyDesc => 'Root なしで接続端末からプロキシを利用できるようにします';
+
+  @override
+  String get hotspotProxyAddress => 'プロキシアドレス (タップでコピー)';
+
+  @override
+  String get hotspotRootEnabledTip => 'Root テザリング共有を有効にしました';
+
+  @override
+  String get hotspotRootFailed => 'Root 共有を有効にできません。TUN 起動状態と su 権限を確認してください。';
+
+  @override
+  String get hotspotRootShare => '透過テザリングトンネル (Root)';
+
+  @override
+  String get hotspotRootShareDesc => 'iptables と su を使用してテザリング通信を TUN へ直接転送します';
+
+  @override
+  String get hotspotSectionDesc =>
+      '非 Root では LAN プロキシ共有、Root では TUN 経由の透過転送を行います。';
+
+  @override
+  String get hotspotSectionTitle => 'テザリング VPN 共有';
+
+  @override
   String get mtuPreset4gVn => '1400 · 4G/5G 推奨';
-
-  @override
-  String get mtuPresetStandard => '1500 · 標準 MTU';
-
-  @override
-  String get mtuPresetJumbo => '9000 · ジャンボフレーム';
 
   @override
   String get mtuPresetCustom => 'カスタム...';
 
   @override
-  String get resetCellularIpTitle => '4G/5G IP をリセット';
+  String get mtuPresetIpv6Min => '1280 · IPv6 最小値（高互換性）';
 
   @override
-  String get resetCellularIpDesc =>
-      'Shizuku / Root 経由でモバイルデータを約2秒再接続し、新しい IP を取得します';
+  String get mtuPresetJumbo => '9000 · ジャンボフレーム';
 
   @override
-  String get resetCellularIpRunning => '4G/5G IP をリセット中...';
+  String get mtuPresetStandard => '1500 · 標準 MTU';
 
   @override
-  String get resetCellularIpDone => 'モバイルデータを再接続し、ソケットを更新しました。';
+  String get networkAutoSwitchDesc =>
+      '4G 接続時は一致する最速プランノードへ自動切替し、Wi-Fi 復帰時は通常ノードへ戻します';
 
   @override
-  String get resetCellularIpNeedPrivilege =>
-      'まずテザリングハブで Shizuku またはワイヤレスデバッグを有効にしてください。';
+  String get networkAutoSwitchTitle => 'ネットワーク別自動ノード切替 (Wi-Fi ↔ 4G/5G)';
 
   @override
-  String get resetCellularIpFailed => 'この端末ではモバイルデータを自動で切り替えられませんでした。';
+  String get oemCompatSectionTitle => 'メーカー別互換設定';
 
   @override
-  String get resetCellularIpConfirmDesc =>
-      'モバイルデータを約2秒間一時切断し、新しいキャリアIPの取得と接続のリフレッシュを行います。';
+  String get oemHuaweiGuideDesc =>
+      '開発者向けオプションで「充電専用モードでADBデバッグを許可」を有効にし、FlClashのバッテリー自動管理をオフにしてください。';
 
   @override
-  String dailyTrafficChartSemantics(int count, String peak) {
-    return '直近$count日間の日別トラフィックグラフ、最大 $peak';
+  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings => 'メーカーのバックグラウンド・バッテリー設定を開く';
+
+  @override
+  String get oemOppoVivoGuideDesc => '開発者向けオプション最下部の「権限の監視を無効にする」をオンにしてください。';
+
+  @override
+  String get oemOppoVivoGuideTitle => 'OPPO / Realme / Vivo (ColorOS・OriginOS)';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      'FlClashのバッテリー設定を「制限なし」にし、「スリープしないアプリ」に追加すると、画面消灯中もテザリングが維持されます。';
+
+  @override
+  String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      'Phone Masterで自動起動を有効にし、ホットスポットサービスが終了されないようADBと開発者向けオプションを維持してください。';
+
+  @override
+  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '開発者向けオプションで「USB デバッグ（セキュリティ設定）」もオンにしてください。';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI・HyperOS)';
+
+  @override
+  String get securitySectionFooter =>
+      '制御APIはローカルのみ待機しランダム鍵で保護されます。画面保護はマルチタスクのプレビューを隠します。';
+
+  @override
+  String get securitySectionTitle => 'セキュリティとプライバシー';
+
+  @override
+  String get systemKillSwitch => 'システム VPN キルスイッチ';
+
+  @override
+  String get systemKillSwitchDesc =>
+      'Android の VPN 設定を開き、常時接続と VPN なしの接続をブロックを有効化します';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Auto-share Hotspot when VPN connects';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Automatically start Shizuku transparent hotspot whenever VPN starts';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Connected Devices ($count)';
   }
 
   @override
-  String get dashboardMoveUp => '上へ移動';
+  String get tetherHotspotSection => 'Transparent Wi-Fi Hotspot (Zero-Leak)';
 
   @override
-  String get dashboardMoveDown => '下へ移動';
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Broadcasting $ssid · $clients/$maxClients devices';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.';
+
+  @override
+  String get winHotspotOpenSettings => 'Open Windows Mobile Hotspot Settings';
+
+  @override
+  String get winHotspotSectionTitle => 'PC VPN Mobile Hotspot (Windows)';
+
+  @override
+  String get winHotspotSsidLabel => 'Hotspot Wi-Fi Name (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Windows VPN Hotspot started ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap';
+
+  @override
+  String get winHotspotToggleTitle => 'Share VPN via Windows Mobile Hotspot';
 }

@@ -2,59 +2,65 @@ import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
 
-/// Encodes and restores Smart Hub / AutoVPN / Hotspot settings that live in
-/// app preferences and Android shared state outside `Config` / Drift DB.
 abstract final class SmartHubBackupCodec {
   static const key = 'smartHubExtras';
   static const schemaVersion = 2;
+  static const _validWallpaperQualities = {'standard', 'uhd2k', 'ultra8k'};
 
   static Future<Map<String, dynamic>> exportExtras({
-    Future<String?> Function()? exportHotspotState,
     Future<String?> Function()? exportBankPrivacyState,
+    bool? hideTimeoutProxies,
   }) async {
-    final hotspotJson = exportHotspotState == null
-        ? null
-        : await exportHotspotState();
     final bankPrivacyJson = exportBankPrivacyState == null
         ? null
-        : await exportBankPrivacyState();
-    final customSni = (await preferences.getCustomSniOverride())?.trim() ?? '';
+        : (await exportBankPrivacyState())?.trim();
+    final customSni = sanitizeSniOverrideHost(
+      await preferences.getCustomSniOverride() ?? '',
+    );
     final optimize4gSnapshot =
         (await preferences.getOptimize4gSnapshot())?.trim() ?? '';
     final speedBoostSnapshot =
         (await preferences.getSpeedBoostSnapshot())?.trim() ?? '';
+    final trustedProfiles =
+        (await preferences.getTrustedSecurityProfiles())?.trim() ?? '';
+    final dailyTrafficHistory =
+        (await preferences.getDailyTrafficHistory())?.trim() ?? '';
+    final wallpaperQuality =
+        (await preferences.getWallpaperQuality())?.trim() ?? '';
     return <String, dynamic>{
       'v': schemaVersion,
       'adBlockShield': await preferences.getAdBlockShield(),
       'optimize4gPreset': await preferences.getOptimize4gPreset(),
       'speedBoostPreset': await preferences.getSpeedBoostPreset(),
       'autoFailover': await preferences.getAutoFailover(),
-      'coreMemoryMode': await preferences.getCoreMemoryMode(),
-      'mobileDelayTestConcurrency': await preferences
-          .getMobileDelayTestConcurrency(),
       'privacyScreenShield': await preferences.getPrivacyScreenShield(),
-      'rootHotspotShare': await preferences.getRootHotspotShare(),
-      'autoTestAfterSubUpdate': await preferences.getAutoTestAfterSubUpdate(),
-      'autoSortAfterDelayTest': await preferences.getAutoSortAfterDelayTest(),
       'autoVpnOnCellular': await preferences.getAutoVpnOnCellular(),
       'autoVpnOffWifi': await preferences.getAutoVpnOffWifi(),
       'autoStartOnBoot': await preferences.getAutoStartOnBoot(),
       'autoVpnTrustedWifiOnly': await preferences.getAutoVpnTrustedWifiOnly(),
       'autoVpnOnUntrustedWifi': await preferences.getAutoVpnOnUntrustedWifi(),
-      'autoShareOnVpn': await preferences.getAutoShareOnVpn(),
-      'tetherIncludeUsb': await preferences.getTetherIncludeUsb(),
-      'autoSwitchNodeByNetwork': await preferences.getAutoSwitchNodeByNetwork(),
       'expiryAlertsEnabled': await preferences.getExpiryAlertsEnabled(),
       'dailyTrafficEnabled': await preferences.getDailyTrafficEnabled(),
-      'dailyTrafficHistory': await preferences.getDailyTrafficHistory(),
-      'trustedSecurityProfiles': await preferences.getTrustedSecurityProfiles(),
+      'autoTestAfterSubUpdate': await preferences.getAutoTestAfterSubUpdate(),
+      'autoSortAfterDelayTest': await preferences.getAutoSortAfterDelayTest(),
+      'mobileDelayTestConcurrency': await preferences
+          .getMobileDelayTestConcurrency(),
+      'autoShareOnVpn': await preferences.getAutoShareOnVpn(),
+      'autoSwitchNodeByNetwork': await preferences.getAutoSwitchNodeByNetwork(),
+      'rootHotspotShare': await preferences.getRootHotspotShare(),
+      'wallpaperScrimOpacity': await preferences.getWallpaperScrimOpacity(),
+      if (hideTimeoutProxies != null) 'hideTimeoutProxies': hideTimeoutProxies,
+      if (_validWallpaperQualities.contains(wallpaperQuality))
+        'wallpaperQuality': wallpaperQuality,
+      if (dailyTrafficHistory.isNotEmpty)
+        'dailyTrafficHistory': dailyTrafficHistory,
+      if (trustedProfiles.isNotEmpty)
+        'trustedSecurityProfiles': trustedProfiles,
       if (optimize4gSnapshot.isNotEmpty)
         'optimize4gSnapshot': optimize4gSnapshot,
       if (speedBoostSnapshot.isNotEmpty)
         'speedBoostSnapshot': speedBoostSnapshot,
       if (customSni.isNotEmpty) 'customSniOverride': customSni,
-      if (hotspotJson != null && hotspotJson.isNotEmpty)
-        'hotspotStateJson': hotspotJson,
       if (bankPrivacyJson != null && bankPrivacyJson.isNotEmpty)
         'bankPrivacyStateJson': bankPrivacyJson,
     };
@@ -62,126 +68,112 @@ abstract final class SmartHubBackupCodec {
 
   static Future<void> restoreExtras(
     Map<String, dynamic> raw, {
-    Future<void> Function(String rawJson)? importHotspotState,
     Future<void> Function(String rawJson)? importBankPrivacyState,
+    void Function(bool value)? setHideTimeoutProxies,
   }) async {
     final schemaV = raw['v'] is num ? (raw['v'] as num).toInt() : 0;
-    if (raw['adBlockShield'] case final bool value) {
-      await preferences.setAdBlockShield(value);
-    }
-    if (raw['optimize4gPreset'] case final bool value) {
-      await preferences.setBetltone0dSyncV0936(true);
-      await preferences.setOptimize4gPreset(value);
-    }
-    if (raw['speedBoostPreset'] case final bool value) {
-      await preferences.setSpeedBoostPreset(value);
-    }
-    if (raw['autoFailover'] case final bool value) {
-      await preferences.setAutoFailover(value);
-    }
-    if (raw['coreMemoryMode'] case final String rawMode) {
-      final mode = rawMode.trim().toLowerCase();
-      if (mode == 'low' || mode == 'balanced' || mode == 'maximum') {
-        await preferences.setCoreMemoryMode(mode);
+    await _restoreBoolFlags(raw, setHideTimeoutProxies: setHideTimeoutProxies);
+    await _restoreNumericAndTheme(raw, schemaV: schemaV);
+    await _restoreStructuredFields(
+      raw,
+      schemaV: schemaV,
+      importBankPrivacyState: importBankPrivacyState,
+    );
+  }
+
+  static Future<void> _restoreBoolFlags(
+    Map<String, dynamic> raw, {
+    void Function(bool value)? setHideTimeoutProxies,
+  }) async {
+    final boolWriters = <String, Future<void> Function(bool)>{
+      'adBlockShield': preferences.setAdBlockShield,
+      'optimize4gPreset': preferences.setOptimize4gPreset,
+      'speedBoostPreset': preferences.setSpeedBoostPreset,
+      'autoFailover': preferences.setAutoFailover,
+      'privacyScreenShield': preferences.setPrivacyScreenShield,
+      'autoVpnOnCellular': preferences.setAutoVpnOnCellular,
+      'autoVpnOffWifi': preferences.setAutoVpnOffWifi,
+      'autoStartOnBoot': preferences.setAutoStartOnBoot,
+      'autoVpnTrustedWifiOnly': preferences.setAutoVpnTrustedWifiOnly,
+      'autoVpnOnUntrustedWifi': preferences.setAutoVpnOnUntrustedWifi,
+      'expiryAlertsEnabled': preferences.setExpiryAlertsEnabled,
+      'dailyTrafficEnabled': preferences.setDailyTrafficEnabled,
+      'autoTestAfterSubUpdate': preferences.setAutoTestAfterSubUpdate,
+      'autoSortAfterDelayTest': preferences.setAutoSortAfterDelayTest,
+      'autoShareOnVpn': preferences.setAutoShareOnVpn,
+      'autoSwitchNodeByNetwork': preferences.setAutoSwitchNodeByNetwork,
+      'rootHotspotShare': preferences.setRootHotspotShare,
+    };
+    for (final entry in boolWriters.entries) {
+      if (raw[entry.key] case final bool value) {
+        await entry.value(value);
       }
     }
-    if (raw['mobileDelayTestConcurrency'] case final num rawSlots) {
-      final slots = rawSlots.toInt();
-      if (mobileDelayTestConcurrencyOptions.contains(slots)) {
-        await preferences.setMobileDelayTestConcurrency(slots);
+    if (setHideTimeoutProxies != null) {
+      if (raw['hideTimeoutProxies'] case final bool value) {
+        setHideTimeoutProxies(value);
       }
     }
-    if (raw['privacyScreenShield'] case final bool value) {
-      await preferences.setPrivacyScreenShield(value);
+  }
+
+  static Future<void> _restoreNumericAndTheme(
+    Map<String, dynamic> raw, {
+    required int schemaV,
+  }) async {
+    if (raw['mobileDelayTestConcurrency'] case final num value
+        when value.isFinite) {
+      await preferences.setMobileDelayTestConcurrency(value.toInt());
     }
-    if (raw['rootHotspotShare'] case final bool value) {
-      await preferences.setRootHotspotShare(value);
-    }
-    if (raw['autoTestAfterSubUpdate'] case final bool value) {
-      await preferences.setAutoTestAfterSubUpdate(value);
-    }
-    if (raw['autoSortAfterDelayTest'] case final bool value) {
-      await preferences.setAutoSortAfterDelayTest(value);
-    }
-    if (raw['autoVpnOnCellular'] case final bool value) {
-      await preferences.setAutoVpnOnCellular(value);
-    }
-    if (raw['autoVpnOffWifi'] case final bool value) {
-      await preferences.setAutoVpnOffWifi(value);
-    }
-    if (raw['autoStartOnBoot'] case final bool value) {
-      await preferences.setAutoStartOnBoot(value);
-    }
-    if (raw['autoVpnTrustedWifiOnly'] case final bool value) {
-      await preferences.setAutoVpnTrustedWifiOnly(value);
-    }
-    if (raw['autoVpnOnUntrustedWifi'] case final bool value) {
-      await preferences.setAutoVpnOnUntrustedWifi(value);
-    }
-    if (raw['autoShareOnVpn'] case final bool value) {
-      await preferences.setAutoShareOnVpn(value);
-    }
-    if (raw['tetherIncludeUsb'] case final bool value) {
-      await preferences.setTetherIncludeUsb(value);
-    }
-    if (raw['autoSwitchNodeByNetwork'] case final bool value) {
-      await preferences.setAutoSwitchNodeByNetwork(value);
-    }
-    if (raw['expiryAlertsEnabled'] case final bool value) {
-      await preferences.setExpiryAlertsEnabled(value);
-    }
-    if (raw['dailyTrafficEnabled'] case final bool value) {
-      await preferences.setDailyTrafficEnabled(value);
-    }
-    if (raw['dailyTrafficHistory'] case final String rawTraffic
-        when _isValidJson(rawTraffic)) {
-      await preferences.setDailyTrafficHistory(rawTraffic);
+    if (raw['wallpaperQuality'] case final String quality
+        when _validWallpaperQualities.contains(quality.trim())) {
+      await preferences.setWallpaperQuality(quality.trim());
     } else if (schemaV >= 2) {
-      await preferences.setDailyTrafficHistory(null);
+      await preferences.setWallpaperQuality(null);
     }
-    if (raw['trustedSecurityProfiles'] case final String rawTrusted
-        when _isValidJson(rawTrusted)) {
-      await preferences.setTrustedSecurityProfiles(rawTrusted);
-    } else if (schemaV >= 2) {
-      await preferences.setTrustedSecurityProfiles(null);
+    if (raw['wallpaperScrimOpacity'] case final num scrim when scrim.isFinite) {
+      final clamped = scrim.toDouble().clamp(0.35, 0.90).toDouble();
+      await preferences.setWallpaperScrimOpacity(clamped);
     }
-    if (raw['optimize4gSnapshot'] case final String rawSnap
-        when _isValidJson(rawSnap)) {
-      await preferences.setOptimize4gSnapshot(rawSnap);
-    } else if (schemaV >= 2) {
-      await preferences.setOptimize4gSnapshot(null);
-    }
-    if (raw['speedBoostSnapshot'] case final String rawSnap
-        when _isValidJson(rawSnap)) {
-      await preferences.setSpeedBoostSnapshot(rawSnap);
-    } else if (schemaV >= 2) {
-      await preferences.setSpeedBoostSnapshot(null);
+  }
+
+  static Future<void> _restoreStructuredFields(
+    Map<String, dynamic> raw, {
+    required int schemaV,
+    Future<void> Function(String rawJson)? importBankPrivacyState,
+  }) async {
+    final jsonWriters = <String, Future<void> Function(String?)>{
+      'dailyTrafficHistory': preferences.setDailyTrafficHistory,
+      'trustedSecurityProfiles': preferences.setTrustedSecurityProfiles,
+      'optimize4gSnapshot': preferences.setOptimize4gSnapshot,
+      'speedBoostSnapshot': preferences.setSpeedBoostSnapshot,
+    };
+    for (final entry in jsonWriters.entries) {
+      if (raw[entry.key] case final String value
+          when _isValidJsonObject(value)) {
+        await entry.value(value);
+      } else if (schemaV >= 2) {
+        await entry.value(null);
+      }
     }
     if (raw['customSniOverride'] case final String rawSni) {
-      await preferences.setCustomSniOverride(rawSni);
-    } else if (raw.containsKey('v')) {
+      final clean = sanitizeSniOverrideHost(rawSni);
+      await preferences.setCustomSniOverride(clean.isEmpty ? null : clean);
+    } else if (schemaV >= 2) {
       await preferences.setCustomSniOverride(null);
-    }
-    if (importHotspotState != null) {
-      if (raw['hotspotStateJson'] case final String hotspotJson
-          when _isValidJson(hotspotJson)) {
-        await importHotspotState(hotspotJson);
-      }
     }
     if (importBankPrivacyState != null) {
       if (raw['bankPrivacyStateJson'] case final String bankJson
-          when _isValidJson(bankJson)) {
+          when _isValidJsonObject(bankJson)) {
         await importBankPrivacyState(bankJson);
       }
     }
   }
 
-  static bool _isValidJson(String input) {
+  static bool _isValidJsonObject(String input) {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return false;
     try {
-      json.decode(trimmed);
-      return true;
+      return json.decode(trimmed) is Map;
     } catch (_) {
       return false;
     }

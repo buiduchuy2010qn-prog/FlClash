@@ -54,6 +54,8 @@ final class UpdateReady extends UpdateDownload {
   final String path;
 }
 
+bool packageInstallAborted(int status) => status == 3;
+
 @visibleForTesting
 SelfUpdateAsset? Function() resolveSelfUpdateAsset = () => selfUpdateAssetFor(
   Abi.current(),
@@ -114,9 +116,10 @@ bool releaseSupportsPlatform(
   if (assets is! List || assets.isEmpty) {
     return false;
   }
+  final version = releaseVersionOfTag(tag);
   final prefix = arch == null
-      ? '$releaseFilePrefix-${releaseVersionOfTag(tag)}-${os.name}-'
-      : '$releaseFilePrefix-${releaseVersionOfTag(tag)}-${os.name}-${arch.name}';
+      ? '$releaseFilePrefix-$version-${os.name}-'
+      : '$releaseFilePrefix-$version-${os.name}-${arch.name}';
   return assets.any((item) {
     final name = item is Map ? item['name'] : null;
     return name is String && name.startsWith(prefix);
@@ -125,15 +128,6 @@ bool releaseSupportsPlatform(
 
 @visibleForTesting
 Future<bool> Function(Uri uri) launchReleasePage = launchUrl;
-
-@visibleForTesting
-bool? Function(String path, String arguments) runWindowsUpdateInstaller =
-    (path, arguments) => windows?.runas(path, arguments);
-
-bool? launchWindowsUpdateInstaller(String path, String arguments) =>
-    runWindowsUpdateInstaller(path, arguments);
-
-const appReleaseLine = ReleaseLine.dev;
 
 const _builtReleaseTag = String.fromEnvironment('RELEASE_TAG');
 
@@ -164,11 +158,10 @@ String installedVersionName(
   builtTag: builtTag,
 ).replaceFirst(RegExp('^v'), '');
 
-Future<bool> openReleasePage([String? tag]) {
-  final path = tag != null && tag.isNotEmpty
-      ? '/$repository/releases/tag/$tag'
-      : '/$repository/releases/latest';
-  return launchReleasePage(Uri.https('github.com', path));
+Future<bool> openReleasePage(String tag) {
+  return launchReleasePage(
+    Uri.https('github.com', '/$repository/releases/tag/$tag'),
+  );
 }
 
 Uri releaseAssetUri(String tag, String name) {
@@ -186,9 +179,6 @@ final _updateAssetVersion = RegExp(
   r'^FlClash-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-(?:android|windows|macos|linux)-',
 );
 
-/// Removes downloaded installers for [currentVersion] or older from [directory]
-/// while preserving a newer pending installer so tapping Update again reuses it
-/// without re-downloading.
 @visibleForTesting
 Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
   String directory,
@@ -201,7 +191,9 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
     return (freedBytes: 0, keptNewer: false);
   }
   final normalizedCurrent = releaseVersionOfTag(currentVersion);
-  final current = ReleaseVersion.tryParse(normalizedCurrent);
+  final current =
+      ReleaseVersion.tryParse(normalizedCurrent) ??
+      ReleaseVersion.tryParse(currentVersion);
   await for (final entity in updateDir.list(followLinks: false)) {
     if (entity is! File) {
       await safeDeletePath(entity.path);
@@ -215,7 +207,7 @@ Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
         if (remote != null && current != null) {
           return remote > current;
         }
-        return compareVersions(v, normalizedCurrent) > 0;
+        return compareVersions(v, currentVersion) > 0;
       }(),
       null => false,
     };
@@ -238,10 +230,7 @@ Future<int> cleanObsoleteUpdateDownloads(String currentVersion) async {
     );
     freedBytes = result.freedBytes;
     if (!result.keptNewer) {
-      final systemBytes = await app?.clearDownloads() ?? 0;
-      if (systemBytes > freedBytes) {
-        freedBytes = systemBytes;
-      }
+      await app?.clearDownloads();
     }
   } on PlatformException catch (error) {
     commonPrint.log(
@@ -258,23 +247,10 @@ Future<int> cleanObsoleteUpdateDownloads(String currentVersion) async {
 }
 
 // The installer that relaunched the app may still hold its file open.
-Future<int> clearUpdateDownloads() async {
-  var dirBytes = 0;
-  var systemBytes = 0;
+Future<void> clearUpdateDownloads() async {
   try {
-    final updateDir = Directory(await appPath.updateDirPath);
-    if (await updateDir.exists()) {
-      await for (final entity in updateDir.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (entity is File) {
-          dirBytes += await entity.length();
-        }
-      }
-    }
-    systemBytes = await app?.clearDownloads() ?? 0;
-    await safeDeletePath(updateDir.path);
+    await app?.clearDownloads();
+    await safeDeletePath(await appPath.updateDirPath);
   } on PlatformException catch (error) {
     commonPrint.log(
       'Clearing system downloads failed: ${compactError(error)}',
@@ -286,7 +262,6 @@ Future<int> clearUpdateDownloads() async {
       logLevel: LogLevel.warning,
     );
   }
-  return systemBytes > dirBytes ? systemBytes : dirBytes;
 }
 
 // Inno Setup writes unins000.exe beside the app; the portable zip has none.

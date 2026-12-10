@@ -14,6 +14,7 @@ import 'src/package/manifest.dart';
 import 'src/package/release_contract.dart';
 import 'src/package/steps.dart';
 import 'src/package/tools.dart';
+import 'src/package/tsnet_pin.dart';
 import 'src/package/version.dart';
 import 'src/package/windows.dart';
 
@@ -139,7 +140,6 @@ List<String> flutterBuildArguments(
     'build',
     if (android) 'apk' else context.os.name,
     '--dart-define-from-file=env.json',
-    if (android) '--split-debug-info=build/symbols',
     if (android && split.isNotEmpty) ...[
       '--split-per-abi',
       '--target-platform',
@@ -204,6 +204,7 @@ List<Step> planBuild(
       ),
     );
   }
+  if (verifyTsnetPin(context) case final task?) steps.add(task);
   return steps;
 }
 
@@ -275,7 +276,6 @@ Future<int> _package(ArgResults results) async {
     root: root,
     os: os,
     arch: arch,
-    line: detectReleaseLine(root),
     version: resolved.version,
     channel: env,
     commit: resolved.commit,
@@ -304,7 +304,7 @@ Future<int> _package(ArgResults results) async {
   if (dryRun) {
     stdout
       ..writeln(
-        'line ${context.line.name}, version ${context.version}, '
+        'version ${context.version}, '
         'channel $env, commit ${context.commit}'
         '${resolved.tag == null ? '' : ', tag ${resolved.tag}'}',
       )

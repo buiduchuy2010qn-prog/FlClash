@@ -535,59 +535,50 @@ class _IconTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     final label = _iconLabel(context, icon);
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: GestureDetector(
-          onTap: onPressed,
-          onLongPress: onLongPress,
-          onSecondaryTap: onLongPress,
-          child: Column(
-            spacing: _iconLabelGap,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  PressSurface(
-                    fill: context.raisedSurfaceLevel.colorOf(colorScheme),
-                    shape: AppShape.md,
-                    clipsChild: true,
-                    onPressed: onPressed,
-                    child: SizedBox.square(
-                      dimension: _iconPlateSize,
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: _iconSize,
-                          child: IconTheme.merge(
-                            data: const IconThemeData(size: _iconSize),
-                            child: CommonTargetIcon(src: icon.url),
-                          ),
+    return Tooltip(
+      message: label,
+      child: GestureDetector(
+        onTap: onPressed,
+        onLongPress: onLongPress,
+        onSecondaryTap: onLongPress,
+        child: Column(
+          spacing: _iconLabelGap,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                PressSurface(
+                  fill: context.raisedSurfaceLevel.colorOf(colorScheme),
+                  shape: AppShape.md,
+                  clipsChild: true,
+                  onPressed: onPressed,
+                  child: SizedBox.square(
+                    dimension: _iconPlateSize,
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: _iconSize,
+                        child: IconTheme.merge(
+                          data: const IconThemeData(size: _iconSize),
+                          child: CommonTargetIcon(src: icon.url),
                         ),
                       ),
                     ),
                   ),
-                  if (isSelected)
-                    const Positioned(
-                      top: -4,
-                      right: -4,
-                      child: SelectionBadge(),
-                    ),
-                ],
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: AppTextStyle.footnote
-                    .of(context)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
-              ),
-            ],
-          ),
+                ),
+                if (isSelected)
+                  const Positioned(top: -4, right: -4, child: SelectionBadge()),
+              ],
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );

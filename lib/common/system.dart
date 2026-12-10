@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -89,14 +88,24 @@ class System {
   @visibleForTesting
   static String macOSElevationShell(String corePath) {
     final path = _shellEscape(corePath);
-    return 'chown root:admin $path && chmod 4750 $path';
+    return '[ -f $path ] && [ ! -L $path ] && '
+        'chown -h root:admin $path && chmod 4750 $path';
+  }
+
+  @visibleForTesting
+  static String appleScriptElevationCommand(String corePath) {
+    final escaped = macOSElevationShell(
+      corePath,
+    ).replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+    return 'do shell script "$escaped" with administrator privileges';
   }
 
   @visibleForTesting
   static String linuxElevationShell(String corePath) {
     final path = _shellEscape(corePath);
     return 'group=\$(id -g "\${PKEXEC_UID:-\$SUDO_UID}") && '
-        'chown "root:\$group" $path && '
+        '[ -f $path ] && [ ! -L $path ] && '
+        'chown -h "root:\$group" $path && '
         'chmod 4750 $path';
   }
 
@@ -122,6 +131,26 @@ class System {
 
   bool get hasHelperService =>
       isWindows || (isLinux && !isAppImage && _hasSystemd);
+
+  /// `SERVICE_DISABLED`, the service start type no start request can override.
+  static const _serviceDisabled = 4;
+
+  /// Says nothing of whether it runs; a registration this account cannot
+  /// read, or one the SCM has marked for deletion, counts as none.
+  bool get helperServiceInstalled {
+    if (Platform.isLinux) {
+      return File(helperUnitPath).existsSync();
+    }
+    if (Platform.isWindows) {
+      int? read(String value) =>
+          rust_api.readLocalMachineDword(key: helperServiceKey, value: value);
+      final start = read('Start');
+      return start != null &&
+          start != _serviceDisabled &&
+          read('DeleteFlag') != 1;
+    }
+    return false;
+  }
 
   Future<bool> checkIsAdmin() async {
     if (hasHelperService) {
@@ -227,11 +256,7 @@ class System {
         );
         return AuthorizeCode.error;
       }
-      final shell = macOSElevationShell(appPath.corePath);
-      final arguments = [
-        '-e',
-        'do shell script "$shell" with administrator privileges',
-      ];
+      final arguments = ['-e', appleScriptElevationCommand(appPath.corePath)];
       final result = await runProcess('osascript', arguments);
       if (result.exitCode != 0) {
         return AuthorizeCode.error;
@@ -261,16 +286,51 @@ class System {
 
 final system = System();
 
+// Coupled to `EXIT_CODE_INSECURE_INSTALL_DIR` in `services/helper/src/service/windows.rs`.
+const helperInsecureInstallDirExitCode = 78;
+
+enum HelperInstallResult { launched, failed, insecureInstallDir }
+
+final class _ShellExecuteInfoW extends Struct {
+  @Uint32()
+  external int cbSize;
+  @Uint32()
+  external int fMask;
+  @IntPtr()
+  external int hwnd;
+  external Pointer<Utf16> lpVerb;
+  external Pointer<Utf16> lpFile;
+  external Pointer<Utf16> lpParameters;
+  external Pointer<Utf16> lpDirectory;
+  @Int32()
+  external int nShow;
+  @IntPtr()
+  external int hInstApp;
+  external Pointer<Void> lpIDList;
+  external Pointer<Utf16> lpClass;
+  @IntPtr()
+  external int hkeyClass;
+  @Uint32()
+  external int dwHotKey;
+  @IntPtr()
+  external int hIconOrMonitor;
+  @IntPtr()
+  external int hProcess;
+}
+
 class Windows {
   static Windows? _instance;
   static const _swHide = 0;
   static const _swShowNormal = 1;
+  static const _seeMaskNoCloseProcess = 0x00000040;
+  static const _seeMaskFlagNoUi = 0x00000400;
+  static const _stillActive = 259;
   late DynamicLibrary _shell32;
-  late DynamicLibrary _user32;
+  late DynamicLibrary _kernel32;
 
   Windows._internal() {
     _shell32 = DynamicLibrary.open('shell32.dll');
-    _user32 = DynamicLibrary.open('user32.dll');
+    _kernel32 = DynamicLibrary.open('kernel32.dll');
   }
 
   factory Windows() {
@@ -278,122 +338,76 @@ class Windows {
     return _instance!;
   }
 
-  bool runas(String command, String arguments, {bool showWindow = true}) {
+  /// Returns `null` if launching fails (including UAC cancel); returns `0` when
+  /// [waitExit] is omitted or no process handle is returned, or the child exit
+  /// code (259 if still running when [waitExit] elapses).
+  Future<int?> runas(
+    String command,
+    String arguments, {
+    bool showWindow = true,
+    Duration? waitExit,
+  }) async {
     final commandPtr = command.toNativeUtf16();
     final argumentsPtr = arguments.toNativeUtf16();
     final operationPtr = 'runas'.toNativeUtf16();
-
-    final shellExecute = _shell32
-        .lookupFunction<
-          Int32 Function(
-            Pointer<Utf16> hwnd,
-            Pointer<Utf16> lpOperation,
-            Pointer<Utf16> lpFile,
-            Pointer<Utf16> lpParameters,
-            Pointer<Utf16> lpDirectory,
-            Int32 nShowCmd,
-          ),
-          int Function(
-            Pointer<Utf16> hwnd,
-            Pointer<Utf16> lpOperation,
-            Pointer<Utf16> lpFile,
-            Pointer<Utf16> lpParameters,
-            Pointer<Utf16> lpDirectory,
-            int nShowCmd,
-          )
-        >('ShellExecuteW');
-
-    final result = shellExecute(
-      nullptr,
-      operationPtr,
-      commandPtr,
-      argumentsPtr,
-      nullptr,
-      showWindow ? _swShowNormal : _swHide,
-    );
-
-    calloc.free(commandPtr);
-    calloc.free(argumentsPtr);
-    calloc.free(operationPtr);
-
-    commonPrint.log(
-      'windows runas: $command $arguments resultCode:$result',
-      logLevel: LogLevel.warning,
-    );
-
-    if (result <= 32) {
-      return false;
-    }
-    return true;
-  }
-
-  bool setSecureScreen(bool enable) {
+    final info = calloc<_ShellExecuteInfoW>();
+    final exitCode = calloc<Uint32>();
     try {
-      final findWindow = _user32
+      info.ref
+        ..cbSize = sizeOf<_ShellExecuteInfoW>()
+        ..fMask =
+            _seeMaskFlagNoUi | (waitExit != null ? _seeMaskNoCloseProcess : 0)
+        ..lpVerb = operationPtr
+        ..lpFile = commandPtr
+        ..lpParameters = argumentsPtr
+        ..nShow = showWindow ? _swShowNormal : _swHide;
+      final shellExecuteEx = _shell32
           .lookupFunction<
-            Pointer<Void> Function(
-              Pointer<Utf16> lpClassName,
-              Pointer<Utf16> lpWindowName,
-            ),
-            Pointer<Void> Function(
-              Pointer<Utf16> lpClassName,
-              Pointer<Utf16> lpWindowName,
-            )
-          >('FindWindowW');
-      final setAffinity = _user32
+            Int32 Function(Pointer<_ShellExecuteInfoW>),
+            int Function(Pointer<_ShellExecuteInfoW>)
+          >('ShellExecuteExW');
+      if (shellExecuteEx(info) == 0) {
+        commonPrint.log(
+          'windows runas failed: $command $arguments',
+          logLevel: LogLevel.warning,
+        );
+        return null;
+      }
+      if (waitExit == null) {
+        return 0;
+      }
+      final process = info.ref.hProcess;
+      if (process == 0) {
+        return 0;
+      }
+      final getExitCodeProcess = _kernel32
           .lookupFunction<
-            Int32 Function(Pointer<Void> hWnd, Uint32 dwAffinity),
-            int Function(Pointer<Void> hWnd, int dwAffinity)
-          >('SetWindowDisplayAffinity');
-      final className = 'FLUTTER_RUNNER_WIN32_WINDOW'.toNativeUtf16();
+            Int32 Function(IntPtr, Pointer<Uint32>),
+            int Function(int, Pointer<Uint32>)
+          >('GetExitCodeProcess');
+      final closeHandle = _kernel32
+          .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+            'CloseHandle',
+          );
       try {
-        final hwnd = findWindow(className, nullptr);
-        if (hwnd == nullptr) {
-          return false;
+        final stopwatch = Stopwatch()..start();
+        while (getExitCodeProcess(process, exitCode) != 0 &&
+            exitCode.value == _stillActive &&
+            stopwatch.elapsed < waitExit) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
         }
-        return setAffinity(hwnd, enable ? 0x00000011 : 0) != 0;
       } finally {
-        calloc.free(className);
+        closeHandle(process);
       }
-    } catch (_) {
-      return false;
+      commonPrint.log('windows runas exit code: ${exitCode.value}');
+      return exitCode.value;
+    } finally {
+      calloc.free(info);
+      calloc.free(exitCode);
+      calloc.free(commandPtr);
+      calloc.free(argumentsPtr);
+      calloc.free(operationPtr);
     }
-  }
-
-  Future<void> showAlertNotification({
-    required String title,
-    required String body,
-  }) async {
-    try {
-      final tB64 = base64Encode(utf8.encode(title));
-      final bB64 = base64Encode(utf8.encode(body));
-      final script =
-          '\$t=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\'$tB64\'));'
-          '\$b=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\'$bB64\'));'
-          '[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;'
-          '[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime]|Out-Null;'
-          '\$x=New-Object Windows.Data.Xml.Dom.XmlDocument;'
-          '\$x.LoadXml(\'<toast><visual><binding template="ToastGeneric"><text></text><text></text></binding></visual></toast>\');'
-          '\$n=\$x.GetElementsByTagName(\'text\');'
-          '\$n.Item(0).AppendChild(\$x.CreateTextNode(\$t))|Out-Null;'
-          '\$n.Item(1).AppendChild(\$x.CreateTextNode(\$b))|Out-Null;'
-          '\$toast=[Windows.UI.Notifications.ToastNotification]::new(\$x);'
-          '[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier(\'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe\').Show(\$toast)';
-      final utf16Units = <int>[];
-      for (final unit in script.codeUnits) {
-        utf16Units
-          ..add(unit & 0xff)
-          ..add((unit >> 8) & 0xff);
-      }
-      await Process.run('powershell.exe', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-WindowStyle',
-        'Hidden',
-        '-EncodedCommand',
-        base64Encode(utf16Units),
-      ]);
-    } catch (_) {}
   }
 
   /// The installer may be another administrator, so this process names the owner.
@@ -401,15 +415,32 @@ class Windows {
   static String installArguments(int ownerPid) =>
       'install --owner-pid $ownerPid';
 
-  Future<AuthorizeCode> registerService() {
-    return registerHelperService(
-      () async =>
-          runas(appPath.helperPath, installArguments(pid), showWindow: false),
+  @visibleForTesting
+  static HelperInstallResult helperInstallResultOf(int? exitCode) =>
+      switch (exitCode) {
+        null => HelperInstallResult.failed,
+        helperInsecureInstallDirExitCode =>
+          HelperInstallResult.insecureInstallDir,
+        0 || _stillActive => HelperInstallResult.launched,
+        _ => HelperInstallResult.failed,
+      };
+
+  Future<HelperInstallResult> _runasInstall() async {
+    final exitCode = await runas(
+      appPath.helperPath,
+      installArguments(pid),
+      showWindow: false,
+      waitExit: const Duration(seconds: 12),
     );
+    return helperInstallResultOf(exitCode);
+  }
+
+  Future<AuthorizeCode> registerService() {
+    return registerHelperService(_runasInstall);
   }
 }
 
-typedef ElevatedHelperInstaller = Future<bool> Function();
+typedef ElevatedHelperInstaller = Future<HelperInstallResult> Function();
 
 @visibleForTesting
 Future<AuthorizeCode> registerHelperService(
@@ -439,15 +470,24 @@ Future<AuthorizeCode> registerHelperService(
     'helper service is unavailable, requesting elevated installation',
     logLevel: LogLevel.warning,
   );
-  if (!await install()) {
-    commonPrint.log(
-      'failed to launch elevated helper installation',
-      logLevel: LogLevel.error,
-    );
-    return AuthorizeCode.error;
+  switch (await install()) {
+    case HelperInstallResult.failed:
+      commonPrint.log(
+        'failed to launch elevated helper installation',
+        logLevel: LogLevel.error,
+      );
+      return AuthorizeCode.error;
+    case HelperInstallResult.insecureInstallDir:
+      commonPrint.log(
+        'helper service rejected insecure installation directory permissions',
+        logLevel: LogLevel.error,
+      );
+      return AuthorizeCode.insecureInstallDir;
+    case HelperInstallResult.launched:
+      break;
   }
 
-  final isRunning = await _waitForHelperService();
+  final isRunning = await waitForHelperService();
   commonPrint.log(
     isRunning
         ? 'helper service installation completed'
@@ -457,7 +497,7 @@ Future<AuthorizeCode> registerHelperService(
   return isRunning ? AuthorizeCode.success : AuthorizeCode.error;
 }
 
-Future<bool> _waitForHelperService({
+Future<bool> waitForHelperService({
   Duration timeout = const Duration(seconds: 6),
 }) async {
   const interval = Duration(seconds: 1);
@@ -493,16 +533,20 @@ class Linux {
       commonPrint.log(
         'waiting for the helper service to start with the system',
       );
-      if (await _waitForHelperService(timeout: const Duration(seconds: 30))) {
+      if (await waitForHelperService(timeout: const Duration(seconds: 30))) {
         commonPrint.log('helper service started with the system');
         return AuthorizeCode.success;
       }
     }
-    return registerHelperService(installService);
+    return registerHelperService(
+      () async => await installService()
+          ? HelperInstallResult.launched
+          : HelperInstallResult.failed,
+    );
   }
 
   Future<bool> _isHelperStillStarting() async {
-    if (!File(helperUnitPath).existsSync() ||
+    if (!system.helperServiceInstalled ||
         FileSystemEntity.typeSync(helperSocketPath) !=
             FileSystemEntityType.notFound) {
       return false;

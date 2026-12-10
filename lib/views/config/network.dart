@@ -4,20 +4,19 @@ import 'dart:io';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/features.dart';
-import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
-import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/config/network_extras.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show dirname, join;
+
+export 'network_extras.dart';
 
 typedef _VpnUpdate<T> = VpnProps Function(VpnProps state, T value);
 
@@ -157,21 +156,6 @@ class DNSHijackingItem extends ConsumerWidget {
       title: (l) => l.dnsHijacking,
       select: (state) => state.dnsHijacking,
       update: (state, value) => state.copyWith(dnsHijacking: value),
-    );
-  }
-}
-
-class TunStackItem extends ConsumerWidget {
-  const TunStackItem({super.key});
-
-  @override
-  Widget build(BuildContext context, ref) {
-    return ConfigOptionsItem<TunStack>(
-      title: (l) => l.stackMode,
-      options: TunStack.values,
-      textBuilder: (stack) => stack.name,
-      selector: patchClashConfigProvider.select((state) => state.tun.stack),
-      onChanged: _tunWriter((state, value) => state.copyWith.tun(stack: value)),
     );
   }
 }
@@ -317,10 +301,15 @@ class LoopbackItem extends StatelessWidget {
     return ListItem(
       title: Text(context.appLocalizations.loopback),
       onTap: () {
-        windows?.runas(
-          '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
-          '',
-        );
+        final win = windows;
+        if (win != null) {
+          unawaited(
+            win.runas(
+              '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
+              '',
+            ),
+          );
+        }
       },
     );
   }
@@ -378,95 +367,23 @@ class _NumberItem extends ConsumerWidget {
   }
 }
 
-class _TunMtuPresetItem extends ConsumerWidget {
-  const _TunMtuPresetItem();
-
-  String _optionLabel(AppLocalizations l, int? option) => switch (option) {
-    1400 => l.mtuPreset4gVn,
-    1500 => l.mtuPresetStandard,
-    9000 => l.mtuPresetJumbo,
-    null => l.mtuPresetCustom,
-    final v => '$v',
-  };
-
-  Future<void> _pickCustomMtu(
-    BuildContext context,
-    WidgetRef ref,
-    int current,
-  ) async {
-    final l = context.appLocalizations;
-    final value = await showFloatingDialog<String>(
-      context: Navigator.of(context, rootNavigator: true).context,
-      child: InputDialog(
-        title: 'MTU',
-        value: '$current',
-        resetValue: '$defaultTunMtu',
-        keyboardType: TextInputType.number,
-        inputFormatters: [
-          LengthLimitingTextInputFormatter(TextInputLimits.number),
-        ],
-        validator: (raw) {
-          final number = int.tryParse(raw?.trim() ?? '');
-          if (number == null) {
-            return l.numberTip('MTU');
-          }
-          return number < minTunMtu || number > maxTunMtu
-              ? l.numberRangeTip('MTU', '$minTunMtu', '$maxTunMtu')
-              : null;
-        },
-      ),
-    );
-    if (value == null || !context.mounted) return;
-    final parsed = int.tryParse(value.trim());
-    if (parsed == null) return;
-    ref
-        .read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith.tun(mtu: parsed));
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.appLocalizations;
-    final mtu = ref.watch(
-      patchClashConfigProvider.select((state) => state.tun.mtu),
-    );
-    final selected = tunMtuPresetOptions.contains(mtu) ? mtu : null;
-    return ListItem<int?>.options(
-      title: const Text('MTU'),
-      subtitle: selected == null ? Text('$mtu') : null,
-      options: const [...tunMtuPresetOptions, null],
-      value: selected,
-      textBuilder: (option) => _optionLabel(l, option),
-      onChanged: (option) {
-        if (option == null) {
-          unawaited(_pickCustomMtu(context, ref, mtu));
-          return;
-        }
-        ref
-            .read(patchClashConfigProvider.notifier)
-            .update((state) => state.copyWith.tun(mtu: option));
-      },
-    );
-  }
-}
-
 // Android's VPN service starts from these rows; the desktop TUN takes the
 // same keys as overrides, so a profile's own values apply unless picked.
-List<Widget> tunItems({required bool isMipsStack}) {
+List<Widget> tunItems() {
   return [
-    const _TunMtuPresetItem(),
-    if (isMipsStack)
-      ConfigOptionsItem<String>(
-        title: (l) => l.congestionController,
-        options: congestionControllers,
-        textBuilder: (value) => value,
-        selector: patchClashConfigProvider.select(
-          (state) => state.tun.congestionController,
-        ),
-        onChanged: _tunWriter(
-          (state, value) => state.copyWith.tun(congestionController: value),
-        ),
+    const TunMtuPresetItem(),
+    ConfigOptionsItem<String>(
+      title: (l) => l.congestionController,
+      options: congestionControllers,
+      available: tunCongestionAvailable,
+      textBuilder: (value) => value,
+      selector: patchClashConfigProvider.select(
+        (state) => state.tun.congestionController,
       ),
+      onChanged: _tunWriter(
+        (state, value) => state.copyWith.tun(congestionController: value),
+      ),
+    ),
     const BypassPrivateRouteItem(),
     const RouteAddressItem(),
     ConfigListEditItem(
@@ -499,15 +416,7 @@ class TunSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     if (!isDesktop) {
-      final isMipsStack = ref.watch(
-        patchClashConfigProvider.select(
-          (state) => state.tun.stack == TunStack.mips,
-        ),
-      );
-      return generateSection(
-        title: appLocalizations.tun,
-        items: tunItems(isMipsStack: isMipsStack),
-      );
+      return generateSection(title: appLocalizations.tun, items: tunItems());
     }
     return OverrideSection(
       title: appLocalizations.tun,
@@ -559,9 +468,7 @@ List<Widget> networkOptionsItems({
 }) {
   return [
     if (isDesktop) const TUNItem(),
-    const TunStackItem(),
-    // mihomo's DefaultSocketHook ignores interface-name on Android
-    // (core/lib.go installHooks, vendored dialer.go), so these rows only
+    // makeRealProfileTask drops interface-name on Android, so these rows only
     // apply on desktop.
     if (isDesktop) ...[
       const InterfaceNameModeItem(),
@@ -645,208 +552,6 @@ class NetworkOptionsSection extends ConsumerWidget {
   }
 }
 
-class Optimize4gPresetSection extends ConsumerWidget {
-  const Optimize4gPresetSection({super.key});
-
-  Future<void> _ensureBatteryExemption(WidgetRef ref) async {
-    try {
-      final ignored = await ref
-          .read(batteryOptimizationIgnoredProvider.future)
-          .timeout(const Duration(seconds: 2));
-      if (!ignored) {
-        await ref.read(batteryOptimizationIgnoredProvider.notifier).request();
-      }
-    } catch (_) {}
-  }
-
-  void _togglePreset(BuildContext context, WidgetRef ref, bool enable) {
-    unawaited(_applyToggle(context, ref, enable));
-  }
-
-  Future<void> _applyToggle(
-    BuildContext context,
-    WidgetRef ref,
-    bool enable,
-  ) async {
-    final l = context.appLocalizations;
-    final notifier = ref.read(optimize4gPresetProvider.notifier);
-    final setupNotifier = ref.read(setupActionProvider.notifier);
-    if (enable) {
-      await notifier.enablePreset();
-      if (system.isAndroid && context.mounted) {
-        unawaited(_ensureBatteryExemption(ref));
-      }
-      dialogs.showBanner(l.optimize4gAppliedTip);
-    } else {
-      await notifier.disablePresetAndRestore();
-    }
-    unawaited(setupNotifier.applyPresetAndSyncTunnel());
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.appLocalizations;
-    final enabled = ref.watch(optimize4gPresetProvider);
-    return generateSection(
-      title: l.optimize4gTitle,
-      items: [
-        ListItem.toggle(
-          title: Text(l.optimize4gPreset),
-          subtitle: Text(l.optimize4gPresetDesc),
-          value: enabled,
-          onChanged: (value) => _togglePreset(context, ref, value),
-        ),
-      ],
-      footer: l.optimize4gPresetFooter,
-    );
-  }
-}
-
-class SecurityAndPrivacySection extends ConsumerWidget {
-  const SecurityAndPrivacySection({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.appLocalizations;
-    final hideIp = ref.watch(
-      appSettingProvider.select((state) => state.hideIp),
-    );
-    final supportsScreenShield = system.isAndroid || system.isWindows;
-    final screenShield = supportsScreenShield
-        ? ref.watch(privacyScreenShieldProvider)
-        : false;
-    return generateSection(
-      title: l.securitySectionTitle,
-      items: [
-        ListItem.toggle(
-          title: Text(l.hideIp),
-          value: hideIp,
-          onChanged: (value) {
-            ref
-                .read(appSettingProvider.notifier)
-                .update((state) => state.copyWith(hideIp: value));
-          },
-        ),
-        if (supportsScreenShield)
-          ListItem.toggle(
-            title: Text(l.privacyScreenShield),
-            subtitle: Text(l.privacyScreenShieldDesc),
-            value: screenShield,
-            onChanged: (value) {
-              ref.read(privacyScreenShieldProvider.notifier).value = value;
-            },
-          ),
-        if (system.isAndroid)
-          ListItem(
-            title: Text(l.systemKillSwitch),
-            subtitle: Text(l.systemKillSwitchDesc),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => unawaited(app?.openVpnSettings()),
-          ),
-        ListItem(
-          title: Text(l.leakCheckTitle),
-          subtitle: Text(l.leakCheckDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => showLeakCheckSheet(context),
-        ),
-      ],
-      footer: l.securitySectionFooter,
-    );
-  }
-}
-
-class HotspotShareSection extends ConsumerWidget {
-  const HotspotShareSection({super.key});
-
-  Future<void> _toggleRootShare(
-    BuildContext context,
-    WidgetRef ref,
-    bool enable,
-  ) async {
-    final l = context.appLocalizations;
-    if (!enable) {
-      await app?.setRootHotspotShare(false);
-      if (context.mounted) {
-        ref.read(rootHotspotShareProvider.notifier).value = false;
-      }
-      return;
-    }
-    ref.read(rootHotspotShareProvider.notifier).value = true;
-    final ok = await app?.setRootHotspotShare(true) ?? false;
-    if (!context.mounted) return;
-    if (!ok) {
-      ref.read(rootHotspotShareProvider.notifier).value = false;
-      dialogs.showBanner(l.hotspotRootFailed, level: BannerLevel.error);
-    } else {
-      dialogs.showBanner(l.hotspotRootEnabledTip);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.appLocalizations;
-    final allowLan = ref.watch(
-      patchClashConfigProvider.select((state) => state.allowLan),
-    );
-    final mixedPort = ref.watch(
-      patchClashConfigProvider.select((state) => state.mixedPort),
-    );
-    final hideIp = ref.watch(
-      appSettingProvider.select((state) => state.hideIp),
-    );
-    final localIp = ref.watch(localIpProvider);
-    final rootShare = ref.watch(rootHotspotShareProvider);
-    final host = (localIp != null && localIp.isNotEmpty)
-        ? localIp
-        : (system.isWindows ? '192.168.137.1' : '192.168.43.1');
-    final proxyAddress = '$host:$mixedPort';
-    final displayedProxyAddress = hideIp
-        ? '$maskedSensitiveValue:$mixedPort'
-        : proxyAddress;
-
-    return generateSection(
-      title: l.hotspotSectionTitle,
-      items: [
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.wifi),
-          title: Text(l.tetherHubTitle),
-          subtitle: Text(l.tetherHubSubtitle),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(showTetherHubSheet(context)),
-        ),
-        ListItem.toggle(
-          title: Text(l.hotspotLanProxy),
-          subtitle: Text(l.hotspotLanProxyDesc),
-          value: allowLan,
-          onChanged: (value) {
-            ref
-                .read(patchClashConfigProvider.notifier)
-                .update((state) => state.copyWith(allowLan: value));
-          },
-        ),
-        if (allowLan)
-          ListItem(
-            title: Text(l.hotspotProxyAddress),
-            subtitle: Text(displayedProxyAddress),
-            onTap: () {
-              unawaited(Clipboard.setData(ClipboardData(text: proxyAddress)));
-              dialogs.showBanner(l.hotspotCopiedTip(displayedProxyAddress));
-            },
-          ),
-        if (system.isAndroid)
-          ListItem.toggle(
-            title: Text(l.hotspotRootShare),
-            subtitle: Text(l.hotspotRootShareDesc),
-            value: rootShare,
-            onChanged: (value) =>
-                unawaited(_toggleRootShare(context, ref, value)),
-          ),
-      ],
-      footer: l.hotspotSectionDesc,
-    );
-  }
-}
-
 class NetworkListView extends StatelessWidget {
   const NetworkListView({super.key});
 
@@ -859,10 +564,10 @@ class NetworkListView extends StatelessWidget {
       ),
       children: [
         if (system.isAndroid) const VpnSections(),
-        const Optimize4gPresetSection(),
+        if (system.isDesktop) const SystemProxySection(),
+        const NetworkPresetsSection(),
         const SecurityAndPrivacySection(),
         if (system.isAndroid || system.isDesktop) const HotspotShareSection(),
-        if (system.isDesktop) const SystemProxySection(),
         const NetworkOptionsSection(),
         TunSection(
           isDesktop: system.isDesktop,

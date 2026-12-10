@@ -1,226 +1,199 @@
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/app_traffic.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+TrackerInfo _conn({
+  required int id,
+  String process = '',
+  String processPath = '',
+  int upload = 0,
+  int download = 0,
+  int? uploadSpeed,
+  int? downloadSpeed,
+  DateTime? start,
+  DateTime? closedAt,
+}) {
+  return TrackerInfo(
+    id: id,
+    upload: upload,
+    download: download,
+    uploadSpeed: uploadSpeed,
+    downloadSpeed: downloadSpeed,
+    start: start ?? DateTime(2026, 6, 10, 12),
+    closedAt: closedAt,
+    metadata: Metadata(process: process, processPath: processPath),
+    chains: const ['DIRECT'],
+    rule: 'MATCH',
+    rulePayload: '',
+  );
+}
+
 void main() {
-  group('app_traffic', () {
-    test('resolveAppDisplayName maps desktop and Android app names cleanly', () {
-      expect(
-        resolveAppDisplayName(
-          process: 'chrome.exe',
-          processPath: r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-        ),
-        'Google Chrome',
-      );
-      expect(
-        resolveAppDisplayName(
-          process: 'com.zing.zalo',
-          processPath: '',
-          androidLabels: const {'com.zing.zalo': 'Zalo'},
-          systemFallback: 'System / Other',
-        ),
-        'Zalo',
-      );
-      expect(
-        resolveAppDisplayName(
-          process: '',
-          processPath: '',
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-        ),
-        'System / Other',
-      );
-      expect(
-        resolveAppDisplayName(
-          process: 'mihomo',
-          processPath: '',
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-        ),
-        'FlClash Core',
-      );
-      expect(
-        resolveAppDisplayName(
-          process: ':System',
-          processPath: '',
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-        ),
-        'Windows System',
-      );
-      expect(
-        resolveAppDisplayName(
-          process: 'Antigravity.exe',
-          processPath:
-              r'C:\Users\alice\AppData\Local\Programs\Antigravity\Antigravity.exe',
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-        ),
-        'Antigravity',
-      );
-      expect(
-        resolveAppDisplayName(
-          process: 'com.follow.clash',
-          processPath: '',
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-        ),
-        'FlClash',
-      );
-      expect(resolveAppIconId(const Metadata(process: ':System')), '');
-    });
-
-    test(
-      'AppTrafficLedgerNotifier re-attributes system bytes when late metadata arrives',
-      () {
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
-        final notifier = container.read(appTrafficLedgerProvider.notifier);
-
-        notifier.ingestTrafficUpdate({
-          'late-1': (upload: 400, download: 4096),
-        }, ConnectionLog(100));
-
-        final beforeMeta = notifier.buildEntries(
-          allConnections: const [],
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-          sortBySpeed: false,
-        );
-        expect(beforeMeta, hasLength(1));
-        expect(beforeMeta.single.displayName, 'System / Other');
-        expect(beforeMeta.single.totalBytes, 4496);
-
-        final resolved = TrackerInfo(
-          id: 'late-1',
-          upload: 600,
-          download: 5000,
-          uploadSpeed: 50,
-          downloadSpeed: 500,
-          start: DateTime(2026, 11, 29, 9, 5),
-          metadata: const Metadata(
-            process: 'chrome.exe',
-            processPath:
-                r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-          ),
-          chains: const ['PROXY'],
-          rule: 'MATCH',
-          rulePayload: '',
-        );
-        notifier.ingestConnections([resolved]);
-
-        final afterMeta = notifier.buildEntries(
-          allConnections: [resolved],
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-          sortBySpeed: false,
-        );
-        expect(afterMeta, hasLength(1));
-        expect(afterMeta.single.displayName, 'Google Chrome');
-        expect(afterMeta.single.totalUpload, 600);
-        expect(afterMeta.single.totalDownload, 5000);
-      },
+  test('resolveAppDisplayName maps Concord core and Android labels', () {
+    expect(
+      resolveAppDisplayName(
+        process: 'concord.exe',
+        processPath: '',
+        androidLabels: const {},
+        systemFallback: 'System',
+      ),
+      'FlClash Core',
     );
-
-    test(
-      'AppTrafficLedgerNotifier tracks monotonic deltas, sorts cleanly, and resets to baseline',
-      () {
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
-        final notifier = container.read(appTrafficLedgerProvider.notifier);
-
-        final now = DateTime(2026, 11, 29, 9, 0);
-        final chromeConn1 = TrackerInfo(
-          id: 'c1',
-          upload: 1000,
-          download: 5000,
-          uploadSpeed: 100,
-          downloadSpeed: 900,
-          start: now,
-          metadata: const Metadata(
-            process: 'chrome.exe',
-            processPath:
-                r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-          ),
-          chains: const ['PROXY'],
-          rule: 'MATCH',
-          rulePayload: '',
-        );
-        final curlConn = TrackerInfo(
-          id: 'c2',
-          upload: 500,
-          download: 50000,
-          uploadSpeed: 200,
-          downloadSpeed: 12000,
-          start: now,
-          metadata: const Metadata(
-            process: 'curl.exe',
-            processPath: r'C:\Windows\System32\curl.exe',
-          ),
-          chains: const ['PROXY'],
-          rule: 'MATCH',
-          rulePayload: '',
-        );
-
-        notifier.ingestConnections([chromeConn1, curlConn]);
-        // Re-ingesting the same snapshot must not double-count.
-        notifier.ingestConnections([chromeConn1, curlConn]);
-
-        // Incremental tick grows monotonically.
-        notifier.ingestTrafficUpdate({
-          'c1': (upload: 1500, download: 7500),
-        }, ConnectionLog(100));
-
-        final updatedChrome = chromeConn1.copyWith(
-          upload: 1500,
-          download: 7500,
-          closedAt: now.add(const Duration(seconds: 5)),
-        );
-        final bySpeed = notifier.buildEntries(
-          allConnections: [updatedChrome, curlConn],
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-          sortBySpeed: true,
-        );
-        expect(bySpeed.map((e) => e.displayName), [
-          'curl.exe',
-          'Google Chrome',
-        ]);
-        expect(bySpeed.first.totalDownload, 50000);
-        expect(bySpeed.first.downloadSpeed, 12000);
-        expect(bySpeed.first.activeConnections, 1);
-        expect(bySpeed.last.totalUpload, 1500);
-        expect(bySpeed.last.totalDownload, 7500);
-        expect(bySpeed.last.activeConnections, 0);
-
-        // Reset zeroes session totals while capturing ongoing baselines.
-        notifier.reset([curlConn]);
-        final afterReset = notifier.buildEntries(
-          allConnections: [curlConn],
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-          sortBySpeed: false,
-        );
-        expect(afterReset, hasLength(1));
-        expect(afterReset.single.displayName, 'curl.exe');
-        expect(afterReset.single.totalBytes, 0);
-        expect(afterReset.single.activeConnections, 1);
-
-        // New bytes after reset accumulate strictly above the baseline.
-        final curlMore = curlConn.copyWith(upload: 750, download: 55000);
-        notifier.ingestConnections([curlMore]);
-        final incremented = notifier.buildEntries(
-          allConnections: [curlMore],
-          androidLabels: const {},
-          systemFallback: 'System / Other',
-          sortBySpeed: false,
-        );
-        expect(incremented.single.totalUpload, 250);
-        expect(incremented.single.totalDownload, 5000);
-      },
+    expect(
+      resolveAppDisplayName(
+        process: 'com.example.chat',
+        processPath: '',
+        androidLabels: const {'com.example.chat': 'Example Chat'},
+        systemFallback: 'System',
+      ),
+      'Example Chat',
     );
+    expect(
+      resolveAppDisplayName(
+        process: '',
+        processPath: '',
+        androidLabels: const {},
+        systemFallback: 'System / Other',
+      ),
+      'System / Other',
+    );
+  });
+
+  test('AppTrafficLedgerNotifier tracks int IDs, sorts, and resets', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(appTrafficLedgerProvider.notifier);
+    final log = ConnectionLog(64);
+    notifier.ingestTrafficUpdate({1: (upload: 100, download: 400)}, log);
+
+    final chrome = _conn(
+      id: 1,
+      process: 'chrome.exe',
+      upload: 150,
+      download: 600,
+      uploadSpeed: 10,
+      downloadSpeed: 90,
+    );
+    final firefox = _conn(
+      id: 2,
+      process: 'firefox.exe',
+      upload: 500,
+      download: 2000,
+      uploadSpeed: 5,
+      downloadSpeed: 15,
+    );
+    final updatedLog = log.open([chrome, firefox]);
+    notifier.ingestConnections(updatedLog.list);
+
+    final bySpeed = notifier.buildEntries(
+      allConnections: updatedLog.list,
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: true,
+    );
+    expect(bySpeed.map((e) => e.displayName), [
+      'Google Chrome',
+      'Mozilla Firefox',
+    ]);
+    expect(bySpeed.first.totalUpload, 150);
+    expect(bySpeed.first.totalDownload, 600);
+    expect(bySpeed.first.totalSpeed, 100);
+
+    final byTotal = notifier.buildEntries(
+      allConnections: updatedLog.list,
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    expect(byTotal.map((e) => e.displayName), [
+      'Mozilla Firefox',
+      'Google Chrome',
+    ]);
+
+    notifier.reset(updatedLog.list);
+    final afterReset = notifier.buildEntries(
+      allConnections: updatedLog.list,
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    expect(afterReset.every((e) => e.totalBytes == 0), isTrue);
+
+    notifier.ingestTrafficUpdate({1: (upload: 200, download: 700)}, updatedLog);
+    final afterDelta = notifier.buildEntries(
+      allConnections: updatedLog.list,
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    final chromeEntry = afterDelta.firstWhere(
+      (e) => e.displayName == 'Google Chrome',
+    );
+    expect(chromeEntry.totalUpload, 50);
+    expect(chromeEntry.totalDownload, 100);
+  });
+
+  test('resetConnectionIds handles Core restart ID reuse safely', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(appTrafficLedgerProvider.notifier);
+    final beforeRestart = _conn(
+      id: 1,
+      process: 'chrome.exe',
+      upload: 500,
+      download: 2000,
+    );
+    notifier.ingestConnections([beforeRestart]);
+
+    notifier.resetConnectionIds();
+
+    final reusedByOtherApp = _conn(
+      id: 1,
+      process: 'firefox.exe',
+      upload: 100,
+      download: 300,
+    );
+    final nextChrome = _conn(
+      id: 2,
+      process: 'chrome.exe',
+      upload: 50,
+      download: 100,
+    );
+    notifier.ingestConnections([reusedByOtherApp, nextChrome]);
+
+    final entries = notifier.buildEntries(
+      allConnections: [reusedByOtherApp, nextChrome],
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    final chromeEntry = entries.firstWhere(
+      (e) => e.displayName == 'Google Chrome',
+    );
+    final firefoxEntry = entries.firstWhere(
+      (e) => e.displayName == 'Mozilla Firefox',
+    );
+    expect(chromeEntry.totalUpload, 550);
+    expect(chromeEntry.totalDownload, 2100);
+    expect(firefoxEntry.totalUpload, 100);
+    expect(firefoxEntry.totalDownload, 300);
+
+    final uningested = _conn(
+      id: 99,
+      process: 'zalo.exe',
+      upload: 999,
+      download: 999,
+    );
+    final readOnly = notifier.buildEntries(
+      allConnections: [reusedByOtherApp, nextChrome, uningested],
+      androidLabels: const {},
+      systemFallback: 'System / Other',
+      sortBySpeed: false,
+    );
+    final zaloEntry = readOnly.firstWhere((e) => e.displayName == 'Zalo');
+    expect(zaloEntry.totalBytes, 0);
   });
 }

@@ -2,54 +2,47 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<void> showPortalConnectSheet(BuildContext context, Profile profile) {
-  return showFormSheet<void>(
-    context: context,
-    builder: (_) => _PlanPortalConnectSheet(profile: profile),
+Future<bool?> showPortalConnectSheet(BuildContext context, Profile profile) {
+  return showNestedSheet<bool>(
+    context,
+    builder: (_) => PortalConnectSheet(profile: profile),
   );
 }
 
-class _PlanPortalConnectSheet extends ConsumerStatefulWidget {
-  const _PlanPortalConnectSheet({required this.profile});
+class PortalConnectSheet extends ConsumerStatefulWidget {
+  const PortalConnectSheet({super.key, required this.profile});
 
   final Profile profile;
 
   @override
-  ConsumerState<_PlanPortalConnectSheet> createState() =>
-      _PlanPortalConnectSheetState();
+  ConsumerState<PortalConnectSheet> createState() => _PortalConnectSheetState();
 }
 
-class _PlanPortalConnectSheetState
-    extends ConsumerState<_PlanPortalConnectSheet> {
+class _PortalConnectSheetState extends ConsumerState<PortalConnectSheet> {
   late final TextEditingController _originController;
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
-  bool _saving = false;
-  String? _submitError;
+  var _submitting = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    final binding = ref.read(portalAccountsProvider)[widget.profile.id];
-    final deviceMeta = ref.read(
-      effectiveProfileDeviceMetaProvider(widget.profile.id),
-    );
-    final initialOrigin =
-        binding?.origin ??
-        derivePortalOrigin(deviceMeta?.portalUrl) ??
-        derivePortalOrigin(widget.profile.url) ??
-        '';
-    _originController = TextEditingController(text: initialOrigin);
-    _emailController = TextEditingController(text: binding?.email ?? '');
+    final existing = ref.read(portalAccountsProvider)[widget.profile.id];
+    final derived =
+        existing?.origin ?? derivePortalOrigin(widget.profile.url) ?? '';
+    _originController = TextEditingController(text: derived);
+    _emailController = TextEditingController(text: existing?.email ?? '');
     _passwordController = TextEditingController();
+    unawaited(preferences.clearLegacyPortalSavedPassword());
   }
 
   @override
@@ -60,128 +53,126 @@ class _PlanPortalConnectSheetState
     super.dispose();
   }
 
-  String? _validate(AppLocalizations l) {
-    final origin = _originController.text.trim();
-    if (derivePortalOrigin(origin) == null) {
-      return l.portalInvalidUrl;
-    }
-    final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      return l.portalInvalidEmail;
-    }
-    if (_passwordController.text.isEmpty) {
-      return l.emptyTip(l.portalPasswordLabel);
-    }
-    return null;
-  }
-
-  Future<void> _handleSave() async {
-    if (_saving) return;
+  Future<void> _submit() async {
+    if (_submitting) return;
     final l = context.appLocalizations;
-    final issue = _validate(l);
-    if (issue != null) {
-      setState(() => _submitError = issue);
+    final origin = derivePortalOrigin(_originController.text);
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (origin == null) {
+      setState(() => _error = l.portalInvalidUrl);
+      return;
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = l.portalInvalidEmail);
+      return;
+    }
+    if (password.isEmpty) {
+      setState(() => _error = l.emptyTip(l.portalPasswordLabel));
       return;
     }
     setState(() {
-      _saving = true;
-      _submitError = null;
+      _submitting = true;
+      _error = null;
     });
     try {
       await ref
           .read(profilesActionProvider.notifier)
           .connectPortalAccount(
             profile: widget.profile,
-            origin: _originController.text.trim(),
-            email: _emailController.text.trim(),
-            password: _passwordController.text,
+            origin: origin,
+            email: email,
+            password: password,
           );
+      _passwordController.clear();
       if (!mounted) return;
       dialogs.showBanner(l.portalConnectedTip, level: BannerLevel.success);
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _submitError = userFacingErrorMessage(error, l);
-      });
+      setState(() => _error = compactError(error));
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
-  Future<void> _handleDisconnect() async {
-    if (_saving) return;
+  Future<void> _disconnect() async {
     final l = context.appLocalizations;
     ref
         .read(profilesActionProvider.notifier)
         .disconnectPortalAccount(widget.profile.id);
+    await preferences.setPortalRememberLogin(false);
+    await preferences.setPortalSavedOrigin(null);
+    await preferences.setPortalSavedEmail(null);
+    await preferences.clearLegacyPortalSavedPassword();
+    _passwordController.clear();
     if (!mounted) return;
     dialogs.showBanner(l.portalDisconnectedTip);
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(false);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final binding = ref.watch(
+    final colors = context.colorScheme;
+    final existing = ref.watch(
       portalAccountsProvider.select((s) => s[widget.profile.id]),
     );
+
     return FormPage(
       title: l.portalAccountSync,
-      onSave: () => unawaited(_handleSave()),
-      saving: _saving,
-      error: _submitError,
+      saveLabel: l.portalSignInSync,
+      saving: _submitting,
+      error: _error,
+      onSave: () => unawaited(_submit()),
       children: [
-        AutofillGroup(
-          child: generateSection(
-            footer: l.portalSecurityFooter,
-            items: [
-              FormRow(
-                title: l.portalOriginLabel,
-                trailing: FormRowTextField(
-                  controller: _originController,
-                  hintText: 'https://example.com',
-                  keyboardType: TextInputType.url,
-                  autofillHints: const [AutofillHints.url],
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() => _submitError = null),
-                ),
+        generateSection(
+          title: widget.profile.realLabel,
+          footer: l.portalSecurityFooter,
+          last: existing == null,
+          items: [
+            FormRow(
+              title: l.portalOriginLabel,
+              trailing: FormRowTextField(
+                controller: _originController,
+                hintText: 'https://portal.example.com',
+                keyboardType: TextInputType.url,
+                autocorrect: false,
               ),
-              FormRow(
-                title: l.portalEmailLabel,
-                trailing: FormRowTextField(
-                  controller: _emailController,
-                  hintText: 'name@example.com',
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() => _submitError = null),
-                ),
+            ),
+            FormRow(
+              title: l.portalEmailLabel,
+              trailing: FormRowTextField(
+                controller: _emailController,
+                hintText: 'user@example.com',
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
               ),
-              FormRow(
-                title: l.portalPasswordLabel,
-                trailing: FormRowSecretTextField(
-                  controller: _passwordController,
-                  hintText: l.required,
-                  autofillHints: const [AutofillHints.password],
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(() => _submitError = null),
-                  onFieldSubmitted: (_) => unawaited(_handleSave()),
-                ),
+            ),
+            FormRow(
+              title: l.portalPasswordLabel,
+              trailing: FormRowSecretTextField(
+                controller: _passwordController,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => unawaited(_submit()),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        if (binding != null)
+        if (existing != null)
           generateSection(
             items: [
-              FormRow(
-                title: l.portalDisconnect,
-                titleStyle: TextStyle(color: context.colorScheme.error),
-                onPressed: _saving
-                    ? null
-                    : () => unawaited(_handleDisconnect()),
+              ListItem(
+                leading: GlyphIcon(AppGlyphs.close, color: colors.error),
+                title: Text(
+                  l.portalDisconnect,
+                  style: AppTextStyle.body
+                      .of(context)
+                      .copyWith(color: colors.error),
+                ),
+                onTap: _submitting ? null : () => unawaited(_disconnect()),
               ),
             ],
           ),

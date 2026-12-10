@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:fl_clash/common/cloudflare_warp_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yaml/yaml.dart';
 
 Uint8List _hexToBytes(String hex) {
   final out = Uint8List(hex.length ~/ 2);
@@ -15,6 +17,27 @@ Uint8List _hexToBytes(String hex) {
 
 String _bytesToHex(Uint8List bytes) {
   return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+}
+
+class _WarpMockAdapter implements HttpClientAdapter {
+  _WarpMockAdapter(this.handler);
+
+  final Future<ResponseBody> Function(RequestOptions, int) handler;
+  var _attempts = 0;
+  final List<Uri> visited = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    visited.add(options.uri);
+    return handler(options, ++_attempts);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 void main() {
@@ -42,6 +65,11 @@ void main() {
     );
   });
 
+  test('x25519 rejects inputs other than 32 bytes', () {
+    expect(() => x25519(Uint8List(16), Uint8List(32)), throwsArgumentError);
+    expect(() => x25519(Uint8List(32), Uint8List(31)), throwsArgumentError);
+  });
+
   test('generateX25519KeyPair produces clamped 32-byte base64 keys', () {
     final kp = generateX25519KeyPair(Random(42));
     expect(kp.privateKey.length, 32);
@@ -59,7 +87,7 @@ void main() {
     expect(decodeWarpReservedBytes('!!!invalid'), [0, 0, 0]);
   });
 
-  test('buildWarpClashYaml outputs valid WireGuard Clash.Meta config', () {
+  test('buildWarpClashYaml outputs valid parseable WireGuard YAML', () {
     final yamlText = buildWarpClashYaml(
       privateKey: 'privKeyBase64=',
       peerPublicKey: 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=',
@@ -67,11 +95,82 @@ void main() {
       ipv6: '2606:4700:110::2/128',
       reserved: const [10, 20, 30],
     );
-    expect(yamlText, contains('type: wireguard'));
-    expect(yamlText, contains('ip: "172.16.0.2"'));
-    expect(yamlText, contains('ipv6: "2606:4700:110::2"'));
-    expect(yamlText, contains('reserved: [10, 20, 30]'));
-    expect(yamlText, contains('https://cloudflare-dns.com/dns-query'));
+    final parsed = loadYaml(yamlText) as YamlMap;
+    final proxies = parsed['proxies'] as YamlList;
+    expect(proxies.length, defaultWarpEndpoints.length);
+
+    final first = proxies.first as YamlMap;
+    expect(first['type'], 'wireguard');
+    expect(first['ip'], '172.16.0.2');
+    expect(first['ipv6'], '2606:4700:110::2');
+    expect(first['private-key'], 'privKeyBase64=');
+    expect(first['public-key'], 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=');
+    expect(first['reserved'], [10, 20, 30]);
+    expect(first['mtu'], 1280);
+    expect(first['udp'], isTrue);
+    expect(first['remote-dns-resolve'], isTrue);
+    expect(first['dns'], ['1.1.1.1', '1.0.0.1']);
     expect(yamlText, contains('MATCH,Cloudflare WARP'));
+  });
+
+  test(
+    'registerCloudflareWarpProfile falls back to secondary endpoint',
+    () async {
+      final payload = jsonEncode({
+        'config': {
+          'client_id': base64Encode([4, 5, 6]),
+          'interface': {
+            'addresses': {'v4': '172.16.0.2/32', 'v6': '2606:4700:110::2/128'},
+          },
+          'peers': [
+            {'public_key': 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo='},
+          ],
+        },
+      });
+      final adapter = _WarpMockAdapter((options, attempt) async {
+        if (attempt == 1) {
+          throw DioException.connectionTimeout(
+            timeout: const Duration(seconds: 1),
+            requestOptions: options,
+          );
+        }
+        return ResponseBody.fromString(
+          payload,
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+      final dio = Dio()..httpClientAdapter = adapter;
+
+      final result = await registerCloudflareWarpProfile(
+        client: dio,
+        rng: Random(7),
+      );
+      expect(adapter.visited.length, 2);
+      expect(result.ipv4, '172.16.0.2');
+      expect(result.ipv6, '2606:4700:110::2');
+      expect(result.reserved, [4, 5, 6]);
+      expect(utf8.decode(result.yamlBytes), result.yamlContent);
+    },
+  );
+
+  test('registerCloudflareWarpProfile throws on incomplete response', () async {
+    final adapter = _WarpMockAdapter(
+      (_, _) async => ResponseBody.fromString(
+        jsonEncode({'config': <String, Object?>{}}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
+    final dio = Dio()..httpClientAdapter = adapter;
+
+    await expectLater(
+      registerCloudflareWarpProfile(client: dio, rng: Random(1)),
+      throwsException,
+    );
   });
 }

@@ -12,14 +12,14 @@ enum CarrierPlanCategory {
   fptplay('fptplay'),
   spotify('spotify'),
   netflix('netflix'),
-  genericZeroDong('generic_zero'),
+  genericCarrier('generic_carrier'),
   standard('standard');
 
   const CarrierPlanCategory(this.id);
 
   final String id;
 
-  bool get isZeroRated => this != CarrierPlanCategory.standard;
+  bool get isCarrierPlan => this != CarrierPlanCategory.standard;
 }
 
 class ClassifiedCarrierNode {
@@ -27,7 +27,7 @@ class ClassifiedCarrierNode {
     required this.proxyName,
     required this.proxyType,
     required this.category,
-    required this.bugHost,
+    required this.serviceHost,
     this.carrierFamily = '',
     this.isPlainWsHttp = false,
   });
@@ -35,7 +35,7 @@ class ClassifiedCarrierNode {
   final String proxyName;
   final String proxyType;
   final CarrierPlanCategory category;
-  final String bugHost;
+  final String serviceHost;
   final String carrierFamily;
   final bool isPlainWsHttp;
 }
@@ -55,10 +55,11 @@ class ProfileCarrierPlanSummary {
 
   bool get isEmpty => nodes.isEmpty;
 
-  int get zeroRatedCount => nodes.where((n) => n.category.isZeroRated).length;
+  int get carrierPlanCount =>
+      nodes.where((n) => n.category.isCarrierPlan).length;
 }
 
-final _dummyProxyRegex = RegExp(
+final _infoBannerProxyRegex = RegExp(
   r'(剩余流量|套餐到期|距离下次重置|官网|群组|频道|traffic\s*[:：]|expire\s*[:：]|dung\s*lượng\s*[:：]|hạn\s*dùng\s*[:：])',
   caseSensitive: false,
 );
@@ -68,8 +69,8 @@ final _lqWordRegex = RegExp(
   caseSensitive: false,
 );
 
-final _zeroDongHintRegex = RegExp(
-  r'(0đ|0d|nền|nen\s*4g|klvtlt|kll|khong\s*luu\s*luong|viettel|vtl|vina|vnpt|vnp|mobi|mbf|wintel|reddi|itel|itelecom|mylocal|saymee|vnsky|vietnamobile|gmobile|free\s*4g|bug\s*host|\blocal\b)',
+final _carrierHintRegex = RegExp(
+  r'(viettel|vtl|vina|vnpt|vnp|mobi|mbf|wintel|reddi|itel|itelecom|mylocal|saymee|vnsky|vietnamobile|gmobile|nen\s*4g|\blocal\b)',
   caseSensitive: false,
 );
 
@@ -125,8 +126,8 @@ String normalizeCarrierFamily(String carrier) {
   return '';
 }
 
-String _detectNodeCarrierFamily(String name, String bugHost) {
-  final combined = '$bugHost $name'.toLowerCase();
+String _detectNodeCarrierFamily(String name, String serviceHost) {
+  final combined = '$serviceHost $name'.toLowerCase();
   final matched = <String>{};
   if (combined.contains('viettel') ||
       combined.contains('tv360') ||
@@ -136,7 +137,6 @@ String _detectNodeCarrierFamily(String name, String bugHost) {
   if (combined.contains('vinaphone') ||
       combined.contains('vina') ||
       combined.contains('vnpt') ||
-      combined.contains('klvtlt') ||
       combined.contains('wintel') ||
       combined.contains('reddi') ||
       _itelWordRegex.hasMatch(combined) ||
@@ -198,7 +198,7 @@ String _stripPort(String host) {
   return t;
 }
 
-String _extractBugHost(Map<String, Object?> proxy) {
+String _extractServiceHost(Map<String, Object?> proxy) {
   final wsOpts = _asLowerMap(proxy['ws-opts']);
   final wsHeaders = _asLowerMap(wsOpts['headers']);
   final httpOpts = _asLowerMap(proxy['http-opts']);
@@ -221,19 +221,19 @@ String _extractBugHost(Map<String, Object?> proxy) {
     httpHost,
     h2Host,
   ];
-  for (final c in candidates) {
-    if (c.isNotEmpty) return _stripPort(c);
+  for (final candidate in candidates) {
+    if (candidate.isNotEmpty) return _stripPort(candidate);
   }
   return '';
 }
 
 CarrierPlanCategory _matchDomainOrName(
-  String bugHost,
+  String serviceHost,
   String name,
   String server,
   Map<String, Object?> proxy,
 ) {
-  final h = bugHost.toLowerCase();
+  final h = serviceHost.toLowerCase();
   final n = name.toLowerCase();
   final combined = '$h $n';
 
@@ -271,18 +271,12 @@ CarrierPlanCategory _matchDomainOrName(
   if (h.contains('zalo') || h.contains('zadn') || n.contains('zalo')) {
     return CarrierPlanCategory.zalo;
   }
-  if (combined.contains('tv360')) {
-    return CarrierPlanCategory.tv360;
-  }
-  if (combined.contains('mytv')) {
-    return CarrierPlanCategory.mytv;
-  }
+  if (combined.contains('tv360')) return CarrierPlanCategory.tv360;
+  if (combined.contains('mytv')) return CarrierPlanCategory.mytv;
   if (combined.contains('vieon') || combined.contains('cliptv')) {
     return CarrierPlanCategory.vieon;
   }
-  if (combined.contains('fptplay')) {
-    return CarrierPlanCategory.fptplay;
-  }
+  if (combined.contains('fptplay')) return CarrierPlanCategory.fptplay;
   if (combined.contains('spotify') || h.contains('scdn.co')) {
     return CarrierPlanCategory.spotify;
   }
@@ -293,10 +287,10 @@ CarrierPlanCategory _matchDomainOrName(
   }
 
   final isWsTunnel = _isPlainWsHttp(proxy);
-  final hasDifferentSni =
-      bugHost.isNotEmpty && server.isNotEmpty && bugHost != server;
-  if (isWsTunnel || hasDifferentSni || _zeroDongHintRegex.hasMatch(name)) {
-    return CarrierPlanCategory.genericZeroDong;
+  final hasCustomSni =
+      serviceHost.isNotEmpty && server.isNotEmpty && serviceHost != server;
+  if (isWsTunnel || hasCustomSni || _carrierHintRegex.hasMatch(name)) {
+    return CarrierPlanCategory.genericCarrier;
   }
   return CarrierPlanCategory.standard;
 }
@@ -339,22 +333,23 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
     final name = _strVal(proxy['name']);
     final type = _strVal(proxy['type']).toLowerCase();
     final server = _stripPort(_strVal(proxy['server']));
-    if (name.isEmpty || type.isEmpty) continue;
-    if (_dummyProxyRegex.hasMatch(name)) continue;
+    if (name.isEmpty || type.isEmpty || _infoBannerProxyRegex.hasMatch(name)) {
+      continue;
+    }
     if (server == '127.0.0.1' ||
         server == '0.0.0.0' ||
         server == 'localhost' ||
         server == 'example.com') {
       continue;
     }
-    final bugHost = _extractBugHost(proxy);
-    final category = _matchDomainOrName(bugHost, name, server, proxy);
-    final carrierFamily = _detectNodeCarrierFamily(name, bugHost);
+    final serviceHost = _extractServiceHost(proxy);
+    final category = _matchDomainOrName(serviceHost, name, server, proxy);
+    final carrierFamily = _detectNodeCarrierFamily(name, serviceHost);
     final classified = ClassifiedCarrierNode(
       proxyName: name,
       proxyType: type,
       category: category,
-      bugHost: bugHost,
+      serviceHost: serviceHost,
       carrierFamily: carrierFamily,
       isPlainWsHttp: _isPlainWsHttp(proxy),
     );
@@ -386,6 +381,26 @@ List<ClassifiedCarrierNode> _mergeUniqueNodes(
   return merged;
 }
 
+({List<ClassifiedCarrierNode> preferred, List<ClassifiedCarrierNode> cross})
+_partitionByCarrier(List<ClassifiedCarrierNode> items, String targetFamily) {
+  if (targetFamily.isEmpty) {
+    return (preferred: items, cross: const []);
+  }
+  final exactMatch = <ClassifiedCarrierNode>[];
+  final neutral = <ClassifiedCarrierNode>[];
+  final cross = <ClassifiedCarrierNode>[];
+  for (final node in items) {
+    if (node.carrierFamily == targetFamily) {
+      exactMatch.add(node);
+    } else if (node.carrierFamily.isEmpty) {
+      neutral.add(node);
+    } else {
+      cross.add(node);
+    }
+  }
+  return (preferred: [...exactMatch, ...neutral], cross: cross);
+}
+
 ({List<ClassifiedCarrierNode> primary, List<ClassifiedCarrierNode> fallback})
 listCandidateCarrierNodes({
   required ProfileCarrierPlanSummary summary,
@@ -409,67 +424,68 @@ listCandidateCarrierNodes({
       ? eligible.where((n) => n.isPlainWsHttp).toList()
       : const <ClassifiedCarrierNode>[];
   final generic = eligible
-      .where((n) => n.category == CarrierPlanCategory.genericZeroDong)
+      .where((n) => n.category == CarrierPlanCategory.genericCarrier)
       .toList();
   final genericPool = http80Open
       ? _mergeUniqueNodes(plainWsHttp, generic)
       : generic;
-
-  List<ClassifiedCarrierNode> matchingOrNeutral(
-    List<ClassifiedCarrierNode> items,
-  ) {
-    if (targetFamily.isEmpty) return items;
-    final exactMatch = <ClassifiedCarrierNode>[];
-    final neutral = <ClassifiedCarrierNode>[];
-    for (final node in items) {
-      if (node.carrierFamily == targetFamily) {
-        exactMatch.add(node);
-      } else if (node.carrierFamily.isEmpty) {
-        neutral.add(node);
-      }
-    }
-    return [...exactMatch, ...neutral];
-  }
-
-  List<ClassifiedCarrierNode> crossCarrierOnly(
-    List<ClassifiedCarrierNode> items,
-  ) {
-    if (targetFamily.isEmpty) return const [];
-    return items
-        .where(
-          (node) =>
-              node.carrierFamily.isNotEmpty &&
-              node.carrierFamily != targetFamily,
-        )
-        .toList();
-  }
-
-  final genericPreferred = matchingOrNeutral(genericPool);
-  final genericCross = crossCarrierOnly(genericPool);
+  final genericSplit = _partitionByCarrier(genericPool, targetFamily);
 
   if (activeIds.isNotEmpty) {
     final exactPlan = eligible
         .where((n) => activeIds.contains(n.category.id))
         .toList();
     if (exactPlan.isNotEmpty) {
-      final exactPreferred = matchingOrNeutral(exactPlan);
-      final exactCross = crossCarrierOnly(exactPlan);
-      if (exactPreferred.isNotEmpty) {
+      final exactSplit = _partitionByCarrier(exactPlan, targetFamily);
+      if (exactSplit.preferred.isNotEmpty) {
         return (
-          primary: exactPreferred,
-          fallback: [...genericPreferred, ...exactCross, ...genericCross],
+          primary: exactSplit.preferred,
+          fallback: [
+            ...genericSplit.preferred,
+            ...exactSplit.cross,
+            ...genericSplit.cross,
+          ],
         );
       }
-      if (genericPreferred.isNotEmpty) {
+      if (genericSplit.preferred.isNotEmpty) {
         return (
-          primary: genericPreferred,
-          fallback: [...exactCross, ...genericCross],
+          primary: genericSplit.preferred,
+          fallback: [...exactSplit.cross, ...genericSplit.cross],
         );
       }
-      return (primary: exactCross, fallback: genericCross);
+      return (primary: exactSplit.cross, fallback: genericSplit.cross);
     }
   }
-  return (primary: genericPreferred, fallback: genericCross);
+  return (primary: genericSplit.preferred, fallback: genericSplit.cross);
+}
+
+ClassifiedCarrierNode? _pickFastestAlive(
+  List<ClassifiedCarrierNode> list,
+  Map<String, int?> delaysByProxyName,
+) {
+  ClassifiedCarrierNode? bestTimed;
+  int? bestMs;
+  for (final node in list) {
+    final ms = delaysByProxyName[node.proxyName];
+    if (ms != null && ms > 0 && (bestMs == null || ms < bestMs)) {
+      bestMs = ms;
+      bestTimed = node;
+    }
+  }
+  return bestTimed;
+}
+
+ClassifiedCarrierNode? _pickFirstUntested(
+  List<ClassifiedCarrierNode> list,
+  Map<String, int?> delaysByProxyName,
+) {
+  for (final node in list) {
+    final ms = delaysByProxyName[node.proxyName];
+    if (ms == null || ms == 0) {
+      return node;
+    }
+  }
+  return null;
 }
 
 ClassifiedCarrierNode? pickBestMatchingCarrierNode({
@@ -479,6 +495,7 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   Map<String, int?> delaysByProxyName = const {},
   String activeCarrier = '',
   bool http80Open = false,
+  bool allowTimedOutFallback = true,
 }) {
   final candidates = listCandidateCarrierNodes(
     summary: summary,
@@ -489,42 +506,13 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   );
   if (candidates.primary.isEmpty && candidates.fallback.isEmpty) return null;
 
-  ClassifiedCarrierNode? pickFastestAlive(List<ClassifiedCarrierNode> list) {
-    ClassifiedCarrierNode? bestTimed;
-    int? bestMs;
-    for (final node in list) {
-      final ms = delaysByProxyName[node.proxyName];
-      if (ms != null && ms > 0 && (bestMs == null || ms < bestMs)) {
-        bestMs = ms;
-        bestTimed = node;
-      }
-    }
-    return bestTimed;
-  }
-
-  ClassifiedCarrierNode? pickFirstUntested(List<ClassifiedCarrierNode> list) {
-    for (final node in list) {
-      if (!delaysByProxyName.containsKey(node.proxyName) ||
-          delaysByProxyName[node.proxyName] == null) {
-        return node;
-      }
-    }
-    return null;
-  }
-
-  final alivePrimary = pickFastestAlive(candidates.primary);
-  if (alivePrimary != null) return alivePrimary;
-
-  final untestedPrimary = pickFirstUntested(candidates.primary);
-  if (untestedPrimary != null) return untestedPrimary;
-
-  final aliveFallback = pickFastestAlive(candidates.fallback);
-  if (aliveFallback != null) return aliveFallback;
-
-  final untestedFallback = pickFirstUntested(candidates.fallback);
-  if (untestedFallback != null) return untestedFallback;
-
-  if (candidates.primary.isNotEmpty) return candidates.primary.first;
-  if (candidates.fallback.isNotEmpty) return candidates.fallback.first;
-  return null;
+  final best =
+      _pickFastestAlive(candidates.primary, delaysByProxyName) ??
+      _pickFirstUntested(candidates.primary, delaysByProxyName) ??
+      _pickFastestAlive(candidates.fallback, delaysByProxyName) ??
+      _pickFirstUntested(candidates.fallback, delaysByProxyName);
+  if (best != null || !allowTimedOutFallback) return best;
+  return candidates.primary.isNotEmpty
+      ? candidates.primary.first
+      : candidates.fallback.first;
 }

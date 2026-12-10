@@ -61,37 +61,40 @@ void main() {
     expect(pool.activeCount, 0);
   });
 
-  test('supports increasing and decreasing concurrency dynamically', () async {
-    final pool = TaskPool(2);
+  test('supports runtime concurrency increase and shrink', () async {
+    final pool = TaskPool(1);
     final gates = List.generate(4, (_) => Completer<void>());
-    var started = 0;
+    final started = <int>[];
 
-    final futures = [
-      for (final gate in gates)
-        pool.run(() async {
-          started++;
-          await gate.future;
-        }),
-    ];
-
+    final runs = List.generate(
+      4,
+      (i) => pool.run(() async {
+        started.add(i);
+        await gates[i].future;
+      }),
+    );
     await Future<void>.delayed(Duration.zero);
-    expect(started, 2);
-    expect(pool.pendingCount, 2);
-    expect(pool.idleSlots, 0);
+    expect(started, [0]);
 
-    pool.concurrency = 4;
+    pool.concurrency = 3;
     await Future<void>.delayed(Duration.zero);
-    expect(started, 4);
-    expect(pool.pendingCount, 0);
+    expect(started, [0, 1, 2]);
+    expect(pool.activeCount, 3);
 
     pool.concurrency = 1;
-    expect(pool.idleSlots, 0);
+    gates[0].complete();
+    await Future<void>.delayed(Duration.zero);
+    // 2 tasks remain active above limit 1, so task 3 stays queued.
+    expect(started, [0, 1, 2]);
 
-    for (final gate in gates) {
-      gate.complete();
-    }
-    await Future.wait(futures);
+    gates[1].complete();
+    gates[2].complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(started, [0, 1, 2, 3]);
+
+    gates[3].complete();
+    await Future.wait(runs);
     expect(pool.activeCount, 0);
-    expect(pool.idleSlots, 1);
+    expect(pool.pendingCount, 0);
   });
 }

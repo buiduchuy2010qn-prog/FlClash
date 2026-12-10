@@ -2,17 +2,22 @@ import 'dart:async';
 import 'dart:collection';
 
 class TaskPool {
-  TaskPool(int concurrency)
-    : assert(concurrency > 0),
-      _concurrency = concurrency;
+  TaskPool(int concurrency) : _concurrency = concurrency {
+    assert(concurrency > 0);
+  }
 
   int _concurrency;
+
+  final Queue<Completer<void>> _waiting = Queue();
+  int _active = 0;
 
   int get concurrency => _concurrency;
 
   set concurrency(int value) {
     assert(value > 0);
-    if (_concurrency == value) return;
+    if (value <= 0 || value == _concurrency) {
+      return;
+    }
     _concurrency = value;
     while (_active < _concurrency && _waiting.isNotEmpty) {
       _active++;
@@ -20,15 +25,12 @@ class TaskPool {
     }
   }
 
-  final Queue<Completer<void>> _waiting = Queue();
-  int _active = 0;
-
   int get activeCount => _active;
 
   int get pendingCount => _waiting.length;
 
   int get idleSlots =>
-      _waiting.isEmpty ? (_concurrency - _active).clamp(0, _concurrency) : 0;
+      _waiting.isEmpty && _active < _concurrency ? _concurrency - _active : 0;
 
   Future<T> run<T>(Future<T> Function() task) async {
     if (_active >= _concurrency || _waiting.isNotEmpty) {

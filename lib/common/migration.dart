@@ -99,7 +99,7 @@ class Migration {
     3: _followSystemColors,
     4: _turnOffSidebarBlur,
     5: _fixFormerDefaultHosts,
-    6: _enableAlwaysFindProcess,
+    6: _followDefaultColor,
   };
 
   Future<Config> run() async {
@@ -236,6 +236,35 @@ Config _followSystemColors(Config config) {
   );
 }
 
+const _formerDefaultColor = 0xFF007AFF;
+const _formerDefaultColors = [
+  _formerDefaultColor,
+  0xFFCB30E0,
+  0xFFFF2D55,
+  0xFFFF383C,
+  0xFFFF8D28,
+  0xFFFFCC00,
+  0xFF34C759,
+  0xFF8E8E93,
+];
+
+// Themes left at the former defaults follow; the others gain the preset.
+Config _followDefaultColor(Config config) {
+  final theme = config.themeProps;
+  final colors = theme.primaryColors;
+  final untouched =
+      theme.primaryColor == _formerDefaultColor &&
+      intListEquality.equals(colors, _formerDefaultColors);
+  return config.copyWith(
+    themeProps: theme.copyWith(
+      primaryColor: untouched ? defaultPrimaryColor : theme.primaryColor,
+      primaryColors: colors.contains(defaultPrimaryColor)
+          ? colors
+          : [defaultPrimaryColor, ...colors],
+    ),
+  );
+}
+
 // Releases stored sidebar blur on while its switch stayed hidden.
 Config _turnOffSidebarBlur(Config config) =>
     config.copyWith(themeProps: config.themeProps.copyWith(sidebarBlur: false));
@@ -265,12 +294,6 @@ Config _fixFormerDefaultHosts(Config config) {
     ),
   );
 }
-
-Config _enableAlwaysFindProcess(Config config) => config.copyWith(
-  patchClashConfig: config.patchClashConfig.copyWith(
-    findProcessMode: FindProcessMode.always,
-  ),
-);
 
 List<String> _replacing(List<String> hosts, Map<String, List<String>> former) {
   if (!hosts.any(former.containsKey)) {

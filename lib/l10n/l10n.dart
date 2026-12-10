@@ -84,8 +84,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -93,9 +92,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -176,6 +173,198 @@ abstract class AppLocalizations {
   /// **'Resources'**
   String get resources;
 
+  /// No description provided for @usageDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get usageDay;
+
+  /// No description provided for @usageWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get usageWeek;
+
+  /// No description provided for @usageMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get usageMonth;
+
+  /// No description provided for @usageToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get usageToday;
+
+  /// No description provided for @usageYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get usageYesterday;
+
+  /// No description provided for @usageThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get usageThisWeek;
+
+  /// No description provided for @usageLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last week'**
+  String get usageLastWeek;
+
+  /// No description provided for @usageThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get usageThisMonth;
+
+  /// No description provided for @usageLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get usageLastMonth;
+
+  /// No description provided for @usagePrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get usagePrevious;
+
+  /// No description provided for @usageNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get usageNext;
+
+  /// No description provided for @usageProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy'**
+  String get usageProxy;
+
+  /// No description provided for @usageApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps'**
+  String get usageApps;
+
+  /// No description provided for @usageDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'Domains'**
+  String get usageDomains;
+
+  /// No description provided for @usageNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes'**
+  String get usageNodes;
+
+  /// No description provided for @usageAllDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{period}, all day'**
+  String usageAllDay(Object period);
+
+  /// No description provided for @usageProxyShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% proxied'**
+  String usageProxyShare(Object percent);
+
+  /// No description provided for @usageLargestShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the largest {count} are shown'**
+  String usageLargestShown(Object count);
+
+  /// No description provided for @usageAllApps.
+  ///
+  /// In en, this message translates to:
+  /// **'All apps'**
+  String get usageAllApps;
+
+  /// No description provided for @usageAllDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'All domains'**
+  String get usageAllDomains;
+
+  /// No description provided for @usageAllNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'All nodes'**
+  String get usageAllNodes;
+
+  /// No description provided for @usageAppDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'App details'**
+  String get usageAppDetail;
+
+  /// No description provided for @usageDomainDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain details'**
+  String get usageDomainDetail;
+
+  /// No description provided for @usageNodeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Node details'**
+  String get usageNodeDetail;
+
+  /// No description provided for @usageHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hostnames'**
+  String get usageHosts;
+
+  /// No description provided for @usageShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of total'**
+  String usageShare(Object percent);
+
+  /// No description provided for @usageOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic statistics are off'**
+  String get usageOff;
+
+  /// No description provided for @usageOffNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'New traffic isn\'t recorded'**
+  String get usageOffNotice;
+
+  /// No description provided for @usageOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on to record usage by app, domain and node. The data stays on this device.'**
+  String get usageOffDesc;
+
+  /// No description provided for @usageNotRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recording'**
+  String get usageNotRecording;
+
+  /// No description provided for @usageNoTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'No traffic yet'**
+  String get usageNoTraffic;
+
+  /// No description provided for @usageTodayNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get usageTodayNarrow;
+
   /// No description provided for @trafficUsage.
   ///
   /// In en, this message translates to:
@@ -193,6 +382,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Outbound mode'**
   String get outboundMode;
+
+  /// No description provided for @noProfileDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'No profile, all traffic goes direct'**
+  String get noProfileDirect;
 
   /// No description provided for @serviceStatus.
   ///
@@ -380,6 +575,12 @@ abstract class AppLocalizations {
   /// **'Russian'**
   String get ru;
 
+  /// No description provided for @vi.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiếng Việt'**
+  String get vi;
+
   /// No description provided for @zhCN.
   ///
   /// In en, this message translates to:
@@ -415,6 +616,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TUN'**
   String get tun;
+
+  /// No description provided for @tailscale.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale'**
+  String get tailscale;
 
   /// No description provided for @tunDesc.
   ///
@@ -872,6 +1079,12 @@ abstract class AppLocalizations {
   /// **'Core'**
   String get core;
 
+  /// No description provided for @ui.
+  ///
+  /// In en, this message translates to:
+  /// **'UI'**
+  String get ui;
+
   /// No description provided for @tabAnimation.
   ///
   /// In en, this message translates to:
@@ -881,7 +1094,7 @@ abstract class AppLocalizations {
   /// No description provided for @desc.
   ///
   /// In en, this message translates to:
-  /// **'A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.'**
+  /// **'A multi-platform proxy client based on the Concord core, simple and easy to use, open-source and ad-free.'**
   String get desc;
 
   /// No description provided for @startVpn.
@@ -895,12 +1108,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stopping VPN…'**
   String get stopVpn;
-
-  /// No description provided for @localNetworkDeniedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Local network permission denied: using the gvisor stack, LAN is unreachable.'**
-  String get localNetworkDeniedTip;
 
   /// No description provided for @compatible.
   ///
@@ -1076,6 +1283,18 @@ abstract class AppLocalizations {
   /// **'External controller secret'**
   String get externalControllerSecret;
 
+  /// No description provided for @externalControllerCors.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow cross-origin access'**
+  String get externalControllerCors;
+
+  /// No description provided for @externalControllerCorsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Web dashboards can connect from other sites.'**
+  String get externalControllerCorsDesc;
+
   /// No description provided for @ipv6Desc.
   ///
   /// In en, this message translates to:
@@ -1123,12 +1342,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TCP concurrent'**
   String get tcpConcurrent;
-
-  /// No description provided for @geodataLoader.
-  ///
-  /// In en, this message translates to:
-  /// **'Geo low-memory mode'**
-  String get geodataLoader;
 
   /// No description provided for @requests.
   ///
@@ -2345,7 +2558,7 @@ abstract class AppLocalizations {
   /// No description provided for @disclaimerSoftwareContent.
   ///
   /// In en, this message translates to:
-  /// **'The Software is an open-source network proxy client built on the Clash.Meta (mihomo) core. It only provides local tooling such as configuration management, rule-based routing, and traffic forwarding.'**
+  /// **'The Software is an open-source network proxy client built on the Concord core. It only provides local tooling such as configuration management, rule-based routing, and traffic forwarding.'**
   String get disclaimerSoftwareContent;
 
   /// No description provided for @disclaimerNoServiceStatement.
@@ -2435,7 +2648,7 @@ abstract class AppLocalizations {
   /// No description provided for @disclaimerLicenseContent.
   ///
   /// In en, this message translates to:
-  /// **'The Software is open source under the GPL-3.0 license. Under that license you may run, study, modify, and distribute it; when you distribute the Software or a modified version, you must provide its source code under GPL-3.0 as well and keep the original copyright notices.\n\nThird-party components in the Software, including the Clash.Meta core, follow their own licenses. The original authors are not responsible for any problem arising from versions modified or distributed by others.'**
+  /// **'The Software is open source under the GPL-3.0 license. Under that license you may run, study, modify, and distribute it; when you distribute the Software or a modified version, you must provide its source code under GPL-3.0 as well and keep the original copyright notices.\n\nThird-party components in the Software, including the Concord core, follow their own licenses. The original authors are not responsible for any problem arising from versions modified or distributed by others.'**
   String get disclaimerLicenseContent;
 
   /// No description provided for @disclaimerChangesTitle.
@@ -2611,12 +2824,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide timed-out proxies'**
   String get hideTimeoutProxies;
-
-  /// No description provided for @stackMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Stack mode'**
-  String get stackMode;
 
   /// No description provided for @network.
   ///
@@ -2965,12 +3172,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The script failed'**
   String get scriptFailed;
-
-  /// No description provided for @sourceIp.
-  ///
-  /// In en, this message translates to:
-  /// **'Source IP'**
-  String get sourceIp;
 
   /// No description provided for @noResolve.
   ///
@@ -3536,18 +3737,6 @@ abstract class AppLocalizations {
   /// **'Connecting…'**
   String get connecting;
 
-  /// No description provided for @restartCoreTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure you want to restart the core?'**
-  String get restartCoreTip;
-
-  /// No description provided for @forceRestartCoreTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure you want to force restart the core?'**
-  String get forceRestartCoreTip;
-
   /// No description provided for @dnsHijacking.
   ///
   /// In en, this message translates to:
@@ -3890,6 +4079,18 @@ abstract class AppLocalizations {
   /// **'Invalid backup file'**
   String get invalidBackupFile;
 
+  /// No description provided for @backupTooManyFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup exceeds the limit of {count} files'**
+  String backupTooManyFiles(Object count);
+
+  /// No description provided for @backupTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup exceeds the {size} MB uncompressed size limit'**
+  String backupTooLarge(Object size);
+
   /// No description provided for @pruneCache.
   ///
   /// In en, this message translates to:
@@ -4004,10 +4205,16 @@ abstract class AppLocalizations {
   /// **'Helper service unavailable; TUN mode cannot be enabled. Reinstall FlClash to restore it.'**
   String get helperCorruptTip;
 
+  /// No description provided for @helperInsecureDirTip.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder the Helper is copied to (FlClashHelperService under Program Files) can be modified by other accounts, so the Helper service cannot be registered. Check that folder\'s permissions and try again.'**
+  String get helperInsecureDirTip;
+
   /// No description provided for @tunAuthorizationFailed.
   ///
   /// In en, this message translates to:
-  /// **'TUN could not be authorized, so it was turned off.'**
+  /// **'TUN could not be authorized, so it is not used in this run.'**
   String get tunAuthorizationFailed;
 
   /// No description provided for @sudoPasswordTitle.
@@ -4742,6 +4949,12 @@ abstract class AppLocalizations {
   /// **'Scroll to selected'**
   String get scrollToSelected;
 
+  /// No description provided for @viewAllInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'View all in app ({count} total)'**
+  String viewAllInApp(Object count);
+
   /// No description provided for @showMore.
   ///
   /// In en, this message translates to:
@@ -4862,12 +5075,6 @@ abstract class AppLocalizations {
   /// **'IP address'**
   String get ipAddress;
 
-  /// No description provided for @ipQualityLevel.
-  ///
-  /// In en, this message translates to:
-  /// **'Level'**
-  String get ipQualityLevel;
-
   /// No description provided for @ipQualityGood.
   ///
   /// In en, this message translates to:
@@ -4916,12 +5123,6 @@ abstract class AppLocalizations {
   /// **'Data center'**
   String get ipTypeHosting;
 
-  /// No description provided for @ipFlags.
-  ///
-  /// In en, this message translates to:
-  /// **'Flags'**
-  String get ipFlags;
-
   /// No description provided for @ipFlagProxy.
   ///
   /// In en, this message translates to:
@@ -4958,12 +5159,6 @@ abstract class AppLocalizations {
   /// **'ASN'**
   String get ipAsn;
 
-  /// No description provided for @ipQualitySource.
-  ///
-  /// In en, this message translates to:
-  /// **'Answered by'**
-  String get ipQualitySource;
-
   /// No description provided for @ipQualitySources.
   ///
   /// In en, this message translates to:
@@ -4999,6 +5194,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Different outbound IP'**
   String get ipSourceIpMismatch;
+
+  /// No description provided for @ipScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Purity'**
+  String get ipScore;
+
+  /// No description provided for @ipScoreBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Score breakdown'**
+  String get ipScoreBreakdown;
+
+  /// No description provided for @ipScoreClear.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get ipScoreClear;
+
+  /// No description provided for @ipScoreHits.
+  ///
+  /// In en, this message translates to:
+  /// **'{hits}/{total} sources'**
+  String ipScoreHits(Object hits, Object total);
+
+  /// No description provided for @ipScoreUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No score'**
+  String get ipScoreUnavailable;
+
+  /// No description provided for @ipScoreNoDeductions.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing deducted'**
+  String get ipScoreNoDeductions;
 
   /// No description provided for @hideIp.
   ///
@@ -5282,6 +5513,12 @@ abstract class AppLocalizations {
   /// **'Dialing through {name} leads back to the proxy that uses it, so the connection was stopped'**
   String dialerProxyLoopStopped(Object name);
 
+  /// No description provided for @scriptNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Script {script}\n{text}'**
+  String scriptNotification(Object script, Object text);
+
   /// No description provided for @customIssuesSummary.
   ///
   /// In en, this message translates to:
@@ -5413,12 +5650,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TCP congestion control'**
   String get congestionController;
-
-  /// No description provided for @congestionControllerDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'TCP congestion control works only with the mips stack.'**
-  String get congestionControllerDesc;
 
   /// No description provided for @routeExcludeAddress.
   ///
@@ -5555,7 +5786,7 @@ abstract class AppLocalizations {
   /// No description provided for @udpTimeoutDesc.
   ///
   /// In en, this message translates to:
-  /// **'The UDP timeout is in seconds and works only with the gvisor, system and mixed stacks.'**
+  /// **'The UDP timeout is in seconds.'**
   String get udpTimeoutDesc;
 
   /// No description provided for @dnsHijackDesc.
@@ -5948,12 +6179,6 @@ abstract class AppLocalizations {
   /// **'Total {value}'**
   String trafficTotal(Object value);
 
-  /// No description provided for @ipQualityShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Quality'**
-  String get ipQualityShort;
-
   /// No description provided for @ipTypeUnknown.
   ///
   /// In en, this message translates to:
@@ -6068,18 +6293,6 @@ abstract class AppLocalizations {
   /// **'Traffic'**
   String get traffic;
 
-  /// No description provided for @totalDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloaded'**
-  String get totalDownload;
-
-  /// No description provided for @totalUpload.
-  ///
-  /// In en, this message translates to:
-  /// **'Uploaded'**
-  String get totalUpload;
-
   /// No description provided for @initiatorShort.
   ///
   /// In en, this message translates to:
@@ -6116,12 +6329,6 @@ abstract class AppLocalizations {
   /// **'Memory the app and the core use'**
   String get memoryInfoDesc;
 
-  /// No description provided for @editDashboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit dashboard'**
-  String get editDashboard;
-
   /// No description provided for @done.
   ///
   /// In en, this message translates to:
@@ -6133,6 +6340,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Available to add'**
   String get dashboardAddableSection;
+
+  /// No description provided for @statusCardSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Status card settings'**
+  String get statusCardSettings;
+
+  /// No description provided for @statusExitAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit IP check'**
+  String get statusExitAddress;
+
+  /// No description provided for @statusExitAddressDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, the card shows the run time, profile and outbound mode'**
+  String get statusExitAddressDesc;
+
+  /// No description provided for @statusStyleClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get statusStyleClassic;
+
+  /// No description provided for @statusStyleBloom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bloom'**
+  String get statusStyleBloom;
+
+  /// No description provided for @dashboardReplaceCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace {name}'**
+  String dashboardReplaceCard(Object name);
 
   /// No description provided for @customImportDroppedSubRules.
   ///
@@ -6842,6 +7085,12 @@ abstract class AppLocalizations {
   /// **'URL-REGEX and USER-AGENT rules run as URL rewrites, on HTTPS only for listed hosts.'**
   String get mitmRequestRulesDesc;
 
+  /// No description provided for @mitmActionModule.
+  ///
+  /// In en, this message translates to:
+  /// **'From {module}'**
+  String mitmActionModule(Object module);
+
   /// No description provided for @mitmModuleSystemTip.
   ///
   /// In en, this message translates to:
@@ -6950,12 +7199,6 @@ abstract class AppLocalizations {
   /// **'This rule type is not supported'**
   String get mitmSkipRule;
 
-  /// No description provided for @mitmSkipHttpRulePolicy.
-  ///
-  /// In en, this message translates to:
-  /// **'URL-REGEX and USER-AGENT rules only take a REJECT policy'**
-  String get mitmSkipHttpRulePolicy;
-
   /// No description provided for @mitmSkipFinalRule.
   ///
   /// In en, this message translates to:
@@ -6998,12 +7241,6 @@ abstract class AppLocalizations {
   /// **'FlClash cannot send packets back to their sender'**
   String get mitmSkipReflect;
 
-  /// No description provided for @mitmSkipConditional.
-  ///
-  /// In en, this message translates to:
-  /// **'Conditional rewrites are not supported'**
-  String get mitmSkipConditional;
-
   /// No description provided for @mitmSkipSkipVerifyAll.
   ///
   /// In en, this message translates to:
@@ -7016,17 +7253,113 @@ abstract class AppLocalizations {
   /// **'The file this line names is not attached; use a URL or attach it'**
   String get mitmSkipRelativeData;
 
-  /// No description provided for @mitmSkipNotDownloaded.
-  ///
-  /// In en, this message translates to:
-  /// **'Its file has not been downloaded'**
-  String get mitmSkipNotDownloaded;
-
   /// No description provided for @mitmSkipUnreadable.
   ///
   /// In en, this message translates to:
   /// **'This line cannot be read'**
   String get mitmSkipUnreadable;
+
+  /// No description provided for @mitmSkipNoSection.
+  ///
+  /// In en, this message translates to:
+  /// **'This line is outside any section'**
+  String get mitmSkipNoSection;
+
+  /// No description provided for @mitmSkipRequirementUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This line’s requirement cannot be read'**
+  String get mitmSkipRequirementUnreadable;
+
+  /// No description provided for @mitmSkipPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'This rule’s policy names nothing'**
+  String get mitmSkipPolicy;
+
+  /// No description provided for @mitmSkipNestedRuleSet.
+  ///
+  /// In en, this message translates to:
+  /// **'A rule set cannot include another rule set'**
+  String get mitmSkipNestedRuleSet;
+
+  /// No description provided for @mitmSkipCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'This condition cannot be tested'**
+  String get mitmSkipCondition;
+
+  /// No description provided for @mitmSkipRuntimeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'This line needs a value only the request at hand has'**
+  String get mitmSkipRuntimeValue;
+
+  /// No description provided for @mitmResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote files'**
+  String get mitmResources;
+
+  /// No description provided for @mitmResourceOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get mitmResourceOk;
+
+  /// No description provided for @mitmResourceFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get mitmResourceFetching;
+
+  /// No description provided for @mitmResourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded yet'**
+  String get mitmResourceMissing;
+
+  /// No description provided for @mitmFetchDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: the host name could not be resolved'**
+  String get mitmFetchDns;
+
+  /// No description provided for @mitmFetchTls.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: the secure connection could not be set up'**
+  String get mitmFetchTls;
+
+  /// No description provided for @mitmFetchTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: the server took too long'**
+  String get mitmFetchTimeout;
+
+  /// No description provided for @mitmFetchConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: the connection was lost'**
+  String get mitmFetchConnection;
+
+  /// No description provided for @mitmFetchOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get mitmFetchOther;
+
+  /// No description provided for @mitmResourcesFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get mitmResourcesFetch;
+
+  /// No description provided for @mitmFetchHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: the server answered {status}'**
+  String mitmFetchHttp(int status);
 
   /// No description provided for @mitmAddLocalFile.
   ///
@@ -7094,6 +7427,12 @@ abstract class AppLocalizations {
   /// **'Generic'**
   String get mitmScriptGeneric;
 
+  /// No description provided for @mitmScriptDns.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS'**
+  String get mitmScriptDns;
+
   /// No description provided for @mitmExcluded.
   ///
   /// In en, this message translates to:
@@ -7142,6 +7481,12 @@ abstract class AppLocalizations {
   /// **'The module file could not be read, so what it changes is unknown. Turn it on only if you trust where it comes from.'**
   String get mitmModuleUnreadableRisk;
 
+  /// No description provided for @mitmModuleHostsUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read this module\'s hosts'**
+  String get mitmModuleHostsUnread;
+
   /// No description provided for @skipServerCertVerify.
   ///
   /// In en, this message translates to:
@@ -7171,12 +7516,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{invalid} of {total} invalid'**
   String invalidOfCount(Object invalid, Object total);
-
-  /// No description provided for @batchLineInputTip.
-  ///
-  /// In en, this message translates to:
-  /// **'One item per line'**
-  String get batchLineInputTip;
 
   /// No description provided for @downloadingUpdate.
   ///
@@ -7370,6 +7709,12 @@ abstract class AppLocalizations {
   /// **'The app lost its connection to the core: {reason}'**
   String coreStoppedWithReason(Object reason);
 
+  /// No description provided for @coreUnavailableTip.
+  ///
+  /// In en, this message translates to:
+  /// **'The core is not running. Try again once it has started.'**
+  String get coreUnavailableTip;
+
   /// No description provided for @mixedPortReset.
   ///
   /// In en, this message translates to:
@@ -7423,6 +7768,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Force restart'**
   String get forceRestartCore;
+
+  /// No description provided for @configWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Config warnings'**
+  String get configWarnings;
+
+  /// No description provided for @configWarningsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 warning from loading the config} other{{count} warnings from loading the config}}'**
+  String configWarningsCount(num count);
+
+  /// No description provided for @httpPort.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP port'**
+  String get httpPort;
+
+  /// No description provided for @dnsServer.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS server'**
+  String get dnsServer;
+
+  /// No description provided for @serviceFaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Services not started'**
+  String get serviceFaults;
+
+  /// No description provided for @faultAddressInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'The address is already in use.'**
+  String get faultAddressInUse;
+
+  /// No description provided for @faultAddressNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The address is not available on this device.'**
+  String get faultAddressNotAvailable;
+
+  /// No description provided for @faultPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission denied.'**
+  String get faultPermissionDenied;
+
+  /// No description provided for @tunStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN could not start and will not be tried again in this run.'**
+  String get tunStartFailed;
 
   /// No description provided for @vpnPermissionNotGranted.
   ///
@@ -7532,803 +7931,299 @@ abstract class AppLocalizations {
   /// **'Conditions on one field match any of them, on different fields all.'**
   String get httpConditionTip;
 
-  /// No description provided for @vi.
+  /// No description provided for @meshNetworks.
   ///
   /// In en, this message translates to:
-  /// **'Vietnamese'**
-  String get vi;
+  /// **'Mesh network'**
+  String get meshNetworks;
 
-  /// No description provided for @updateVerifying.
+  /// No description provided for @enableTailscale.
   ///
   /// In en, this message translates to:
-  /// **'Verifying update'**
-  String get updateVerifying;
+  /// **'Enable Tailscale'**
+  String get enableTailscale;
 
-  /// No description provided for @updateVerifyingDesc.
+  /// No description provided for @tailnetOff.
   ///
   /// In en, this message translates to:
-  /// **'Checking SHA-256 signature for integrity...'**
-  String get updateVerifyingDesc;
+  /// **'Off'**
+  String get tailnetOff;
 
-  /// No description provided for @updateInstalling.
+  /// No description provided for @tailnetIdle.
   ///
   /// In en, this message translates to:
-  /// **'Installing update'**
-  String get updateInstalling;
+  /// **'Connects once started'**
+  String get tailnetIdle;
 
-  /// No description provided for @updateInstallingDesc.
+  /// No description provided for @needsSignIn.
   ///
   /// In en, this message translates to:
-  /// **'Confirm the system prompt to finish updating. The APK will be deleted automatically.'**
-  String get updateInstallingDesc;
+  /// **'Sign-in needed'**
+  String get needsSignIn;
 
-  /// No description provided for @updateReadyAutoCleanDesc.
+  /// No description provided for @needsApproval.
   ///
   /// In en, this message translates to:
-  /// **'Verified and ready. The APK will be deleted automatically after updating.'**
-  String get updateReadyAutoCleanDesc;
+  /// **'Awaiting approval'**
+  String get needsApproval;
 
-  /// No description provided for @updateCleanedTip.
+  /// No description provided for @tailnetFailed.
   ///
   /// In en, this message translates to:
-  /// **'Updated to v{version} and deleted installer APK ({size}).'**
-  String updateCleanedTip(Object version, Object size);
+  /// **'Error'**
+  String get tailnetFailed;
 
-  /// No description provided for @updateDeleteFile.
+  /// No description provided for @localAddress.
   ///
   /// In en, this message translates to:
-  /// **'Delete APK'**
-  String get updateDeleteFile;
+  /// **'This device’s address'**
+  String get localAddress;
 
-  /// No description provided for @updateInstallNow.
+  /// No description provided for @meshTunOffNote.
   ///
   /// In en, this message translates to:
-  /// **'Install now'**
-  String get updateInstallNow;
+  /// **'Without TUN, only apps that use the proxy can reach this network.'**
+  String get meshTunOffNote;
 
-  /// No description provided for @selectFastestProxy.
+  /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
-  /// **'Select fastest node'**
-  String get selectFastestProxy;
+  /// **'Sign in'**
+  String get signIn;
 
-  /// No description provided for @autoFailover.
+  /// No description provided for @exitNode.
   ///
   /// In en, this message translates to:
-  /// **'Auto-switch on drop'**
-  String get autoFailover;
+  /// **'Exit node'**
+  String get exitNode;
 
-  /// No description provided for @fastestProxySelectedTip.
+  /// No description provided for @acceptSubnetRoutes.
   ///
   /// In en, this message translates to:
-  /// **'Switched to fastest node {proxy} ({delay})'**
-  String fastestProxySelectedTip(Object proxy, Object delay);
+  /// **'Accept subnet routes'**
+  String get acceptSubnetRoutes;
 
-  /// No description provided for @autoFailoverSwitchedTip.
+  /// No description provided for @meshDevices.
   ///
   /// In en, this message translates to:
-  /// **'Auto-switched to {proxy} ({delay})'**
-  String autoFailoverSwitchedTip(Object proxy, Object delay);
+  /// **'Devices'**
+  String get meshDevices;
 
-  /// No description provided for @noAvailableProxyTip.
+  /// No description provided for @onlineOfTotal.
   ///
   /// In en, this message translates to:
-  /// **'No reachable node found'**
-  String get noAvailableProxyTip;
+  /// **'{online}/{total} online'**
+  String onlineOfTotal(Object online, Object total);
 
-  /// No description provided for @autoVpnSectionTitle.
+  /// No description provided for @meshExitNodeNote.
   ///
   /// In en, this message translates to:
-  /// **'Auto-VPN & Boot'**
-  String get autoVpnSectionTitle;
+  /// **'The exit node only carries traffic that rules or proxy groups send to TAILSCALE.'**
+  String get meshExitNodeNote;
 
-  /// No description provided for @autoVpnOnCellular.
+  /// No description provided for @meshSubnetBypassNote.
   ///
   /// In en, this message translates to:
-  /// **'Auto-connect on cellular (4G/5G)'**
-  String get autoVpnOnCellular;
+  /// **'While private addresses are bypassed, subnet routes in 10.0.0.0/8 and 192.168.0.0/16 do not go through FlClash.'**
+  String get meshSubnetBypassNote;
 
-  /// No description provided for @autoVpnOnCellularDesc.
+  /// No description provided for @deviceName.
   ///
   /// In en, this message translates to:
-  /// **'Connect VPN automatically when switching to mobile data'**
-  String get autoVpnOnCellularDesc;
+  /// **'Device name'**
+  String get deviceName;
 
-  /// No description provided for @autoVpnOffWifi.
+  /// No description provided for @controlServer.
   ///
   /// In en, this message translates to:
-  /// **'Auto-disconnect on Wi-Fi'**
-  String get autoVpnOffWifi;
+  /// **'Control server'**
+  String get controlServer;
 
-  /// No description provided for @autoVpnOffWifiDesc.
+  /// No description provided for @authKey.
   ///
   /// In en, this message translates to:
-  /// **'Stop VPN automatically once Wi-Fi becomes available'**
-  String get autoVpnOffWifiDesc;
+  /// **'Auth key'**
+  String get authKey;
 
-  /// No description provided for @autoStartOnBoot.
+  /// No description provided for @optionalUsesNamed.
   ///
   /// In en, this message translates to:
-  /// **'Auto-start on device boot'**
-  String get autoStartOnBoot;
+  /// **'Optional, empty uses {name}'**
+  String optionalUsesNamed(Object name);
 
-  /// No description provided for @autoStartOnBootDesc.
+  /// No description provided for @optionalUsesOfficialControl.
   ///
   /// In en, this message translates to:
-  /// **'Start VPN automatically after the device restarts'**
-  String get autoStartOnBootDesc;
+  /// **'Optional, empty uses official Tailscale'**
+  String get optionalUsesOfficialControl;
 
-  /// No description provided for @autoVpnSectionDesc.
+  /// No description provided for @authKeyEmptyTip.
   ///
   /// In en, this message translates to:
-  /// **'Uses ConnectivityManager transport events without Location permission. Manual toggles pause auto-switching for 45 seconds.'**
-  String get autoVpnSectionDesc;
+  /// **'Optional, empty signs in by browser'**
+  String get authKeyEmptyTip;
 
-  /// No description provided for @dailyTraffic.
+  /// No description provided for @advancedOptions.
   ///
   /// In en, this message translates to:
-  /// **'Daily traffic'**
-  String get dailyTraffic;
+  /// **'Advanced'**
+  String get advancedOptions;
 
-  /// No description provided for @dailyTrafficDesc.
+  /// No description provided for @ephemeralDevice.
   ///
   /// In en, this message translates to:
-  /// **'Track daily upload and download usage with up to 400 days of local history'**
-  String get dailyTrafficDesc;
+  /// **'Ephemeral device'**
+  String get ephemeralDevice;
 
-  /// No description provided for @dailyTrafficToday.
+  /// No description provided for @exitNodeLanAccess.
   ///
   /// In en, this message translates to:
-  /// **'Today'**
-  String get dailyTrafficToday;
+  /// **'Allow LAN access with an exit node'**
+  String get exitNodeLanAccess;
 
-  /// No description provided for @dailyTraffic7Days.
+  /// No description provided for @signOut.
   ///
   /// In en, this message translates to:
-  /// **'7 days'**
-  String get dailyTraffic7Days;
+  /// **'Sign out'**
+  String get signOut;
 
-  /// No description provided for @dailyTraffic30Days.
+  /// No description provided for @signOutTailscaleTip.
   ///
   /// In en, this message translates to:
-  /// **'30 days'**
-  String get dailyTraffic30Days;
+  /// **'This device leaves the tailnet until you sign in again.'**
+  String get signOutTailscaleTip;
 
-  /// No description provided for @dailyTrafficRecord.
+  /// No description provided for @onlineDevices.
   ///
   /// In en, this message translates to:
-  /// **'Record 400-day daily traffic'**
-  String get dailyTrafficRecord;
+  /// **'Online {count}'**
+  String onlineDevices(Object count);
 
-  /// No description provided for @dailyTrafficRecordDesc.
+  /// No description provided for @offlineDevices.
   ///
   /// In en, this message translates to:
-  /// **'Persist daily traffic totals locally for dashboard charts'**
-  String get dailyTrafficRecordDesc;
+  /// **'Offline {count}'**
+  String offlineDevices(Object count);
 
-  /// No description provided for @clearDailyTraffic.
+  /// No description provided for @lastSeenAt.
   ///
   /// In en, this message translates to:
-  /// **'Reset traffic history'**
-  String get clearDailyTraffic;
+  /// **'Last seen {time}'**
+  String lastSeenAt(Object time);
 
-  /// No description provided for @clearDailyTrafficConfirm.
+  /// No description provided for @subnetRoutes.
   ///
   /// In en, this message translates to:
-  /// **'Clear all saved 400-day daily traffic records?'**
-  String get clearDailyTrafficConfirm;
+  /// **'Subnet routes'**
+  String get subnetRoutes;
 
-  /// No description provided for @optimize4gTitle.
+  /// No description provided for @keyExpiry.
   ///
   /// In en, this message translates to:
-  /// **'4G & Global Preset'**
-  String get optimize4gTitle;
+  /// **'Key expiry'**
+  String get keyExpiry;
 
-  /// No description provided for @optimize4gPreset.
+  /// No description provided for @ping.
   ///
   /// In en, this message translates to:
-  /// **'0d / 4G Smooth Mode (Global · TUN · MTU 1400)'**
-  String get optimize4gPreset;
+  /// **'Ping'**
+  String get ping;
 
-  /// No description provided for @optimize4gPresetDesc.
+  /// No description provided for @pingRelayed.
   ///
   /// In en, this message translates to:
-  /// **'Route all traffic over VPN with pure TUN (MTU 1400), proxy DNS, and QUIC/DoT fallback'**
-  String get optimize4gPresetDesc;
+  /// **'Relayed via {via}'**
+  String pingRelayed(Object via);
 
-  /// No description provided for @optimize4gPresetFooter.
+  /// No description provided for @pingViaPeer.
   ///
   /// In en, this message translates to:
-  /// **'Routes DNS through proxy with pure TUN MTU 1400 and drops UDP 443/853 for instant TCP fallback.'**
-  String get optimize4gPresetFooter;
+  /// **'Relayed by peer {via}'**
+  String pingViaPeer(Object via);
 
-  /// No description provided for @optimize4gAppliedTip.
+  /// No description provided for @tailnetConnectedTitle.
   ///
   /// In en, this message translates to:
-  /// **'0d / 4G Smooth Mode applied'**
-  String get optimize4gAppliedTip;
+  /// **'Tailscale connected'**
+  String get tailnetConnectedTitle;
 
-  /// No description provided for @hotspotSectionTitle.
+  /// No description provided for @tailnetConnectingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hotspot VPN Sharing'**
-  String get hotspotSectionTitle;
+  /// **'Connecting to Tailscale'**
+  String get tailnetConnectingTitle;
 
-  /// No description provided for @hotspotLanProxy.
+  /// No description provided for @tailnetConnectingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Share proxy over Wi-Fi hotspot (LAN)'**
-  String get hotspotLanProxy;
+  /// **'Getting network details from the control server.'**
+  String get tailnetConnectingDesc;
 
-  /// No description provided for @hotspotLanProxyDesc.
+  /// No description provided for @tailnetSignInTitle.
   ///
   /// In en, this message translates to:
-  /// **'Open local mixed proxy port so tethered devices can configure manual HTTP/SOCKS proxy'**
-  String get hotspotLanProxyDesc;
+  /// **'Sign in to Tailscale'**
+  String get tailnetSignInTitle;
 
-  /// No description provided for @hotspotProxyAddress.
+  /// No description provided for @tailnetSignInDesc.
   ///
   /// In en, this message translates to:
-  /// **'Hotspot proxy address (tap to copy)'**
-  String get hotspotProxyAddress;
+  /// **'It connects once you finish signing in in the browser.'**
+  String get tailnetSignInDesc;
 
-  /// No description provided for @hotspotCopiedTip.
+  /// No description provided for @tailnetApprovalTitle.
   ///
   /// In en, this message translates to:
-  /// **'Copied proxy address: {address}'**
-  String hotspotCopiedTip(Object address);
+  /// **'Waiting for admin approval'**
+  String get tailnetApprovalTitle;
 
-  /// No description provided for @hotspotRootShare.
+  /// No description provided for @tailnetApprovalDesc.
   ///
   /// In en, this message translates to:
-  /// **'Transparent hotspot VPN tunnel (Root)'**
-  String get hotspotRootShare;
+  /// **'You are signed in. It connects once an admin approves this device.'**
+  String get tailnetApprovalDesc;
 
-  /// No description provided for @hotspotRootShareDesc.
+  /// No description provided for @tailnetFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Forward tethered hotspot traffic directly through TUN using iptables and su'**
-  String get hotspotRootShareDesc;
+  /// **'Tailscale could not connect'**
+  String get tailnetFailedTitle;
 
-  /// No description provided for @hotspotRootEnabledTip.
+  /// No description provided for @manage.
   ///
   /// In en, this message translates to:
-  /// **'Root transparent hotspot VPN enabled'**
-  String get hotspotRootEnabledTip;
+  /// **'Manage'**
+  String get manage;
 
-  /// No description provided for @hotspotRootFailed.
+  /// No description provided for @notSignedIn.
   ///
   /// In en, this message translates to:
-  /// **'Failed to enable root hotspot tunnel. Ensure TUN is active and root (su) is granted.'**
-  String get hotspotRootFailed;
+  /// **'Not signed in'**
+  String get notSignedIn;
 
-  /// No description provided for @hotspotSectionDesc.
+  /// No description provided for @thisDeviceAddress.
   ///
   /// In en, this message translates to:
-  /// **'Non-root sharing uses LAN HTTP/SOCKS proxy on tethered devices. Root mode routes hotspot traffic transparently through TUN.'**
-  String get hotspotSectionDesc;
+  /// **'This device {address}'**
+  String thisDeviceAddress(Object address);
 
-  /// No description provided for @versionGateTitle.
+  /// No description provided for @exitNodeNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit node: {name}'**
+  String exitNodeNamed(Object name);
+
+  /// No description provided for @updateRequiredTitle.
   ///
   /// In en, this message translates to:
   /// **'Update Required'**
-  String get versionGateTitle;
+  String get updateRequiredTitle;
 
-  /// No description provided for @versionGateDefaultDesc.
+  /// No description provided for @updateRequiredDesc.
   ///
   /// In en, this message translates to:
   /// **'This version is no longer supported. Please update FlClash to continue.'**
-  String get versionGateDefaultDesc;
-
-  /// No description provided for @versionGateDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download update'**
-  String get versionGateDownload;
-
-  /// No description provided for @versionGateRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Check again'**
-  String get versionGateRetry;
-
-  /// No description provided for @securitySectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Security & Privacy'**
-  String get securitySectionTitle;
-
-  /// No description provided for @securitySectionFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Controller API listens only on local loopback with random secret protection. Screen shield blocks recent-task previews and screenshots on Android.'**
-  String get securitySectionFooter;
-
-  /// No description provided for @privacyScreenShield.
-  ///
-  /// In en, this message translates to:
-  /// **'Screen Capture Shield'**
-  String get privacyScreenShield;
-
-  /// No description provided for @privacyScreenShieldDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Block screenshots and hide app preview in Android Recents (FLAG_SECURE)'**
-  String get privacyScreenShieldDesc;
-
-  /// No description provided for @systemKillSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'System VPN Kill Switch'**
-  String get systemKillSwitch;
-
-  /// No description provided for @systemKillSwitchDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Android VPN settings to enable Always-on VPN and Block connections without VPN'**
-  String get systemKillSwitchDesc;
-
-  /// No description provided for @leakCheckTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Network & Leak Check'**
-  String get leakCheckTitle;
-
-  /// No description provided for @leakCheckDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Compare direct vs tunnel IP addresses, encrypted DNS, and IPv6 exposure'**
-  String get leakCheckDesc;
-
-  /// No description provided for @leakCheckProtected.
-  ///
-  /// In en, this message translates to:
-  /// **'Protected (Tunnel active)'**
-  String get leakCheckProtected;
-
-  /// No description provided for @leakCheckExposed.
-  ///
-  /// In en, this message translates to:
-  /// **'Not isolated / Direct exit'**
-  String get leakCheckExposed;
-
-  /// No description provided for @leakCheckDirectIp.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct ISP IP'**
-  String get leakCheckDirectIp;
-
-  /// No description provided for @leakCheckTunnelIp.
-  ///
-  /// In en, this message translates to:
-  /// **'VPN Exit IP'**
-  String get leakCheckTunnelIp;
-
-  /// No description provided for @leakCheckDnsStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Encrypted DNS / Fake-IP'**
-  String get leakCheckDnsStatus;
-
-  /// No description provided for @leakCheckDnsSafe.
-  ///
-  /// In en, this message translates to:
-  /// **'Active (Protected)'**
-  String get leakCheckDnsSafe;
-
-  /// No description provided for @leakCheckDnsWarn.
-  ///
-  /// In en, this message translates to:
-  /// **'Unencrypted or Disabled'**
-  String get leakCheckDnsWarn;
-
-  /// No description provided for @leakCheckIpv6Safe.
-  ///
-  /// In en, this message translates to:
-  /// **'No IPv6 leak detected'**
-  String get leakCheckIpv6Safe;
-
-  /// No description provided for @leakCheckIpv6Warn.
-  ///
-  /// In en, this message translates to:
-  /// **'IPv6 matches direct exit'**
-  String get leakCheckIpv6Warn;
-
-  /// No description provided for @bypassEssentialApps.
-  ///
-  /// In en, this message translates to:
-  /// **'Bypass Banking & Gov Apps'**
-  String get bypassEssentialApps;
-
-  /// No description provided for @bypassEssentialAppsTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Applied VPN bypass to {count} essential banking/public apps'**
-  String bypassEssentialAppsTip(Object count);
-
-  /// No description provided for @subQuotaLowWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Active subscription data is running low (~{percent}% left)'**
-  String subQuotaLowWarning(Object percent);
-
-  /// No description provided for @subExpiringSoonWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Active subscription expires in about {days} day(s)'**
-  String subExpiringSoonWarning(Object days);
-
-  /// No description provided for @subExpiredOrExhaustedWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Active subscription has expired or run out of data'**
-  String get subExpiredOrExhaustedWarning;
-
-  /// No description provided for @activeDevices.
-  ///
-  /// In en, this message translates to:
-  /// **'Active Devices'**
-  String get activeDevices;
-
-  /// No description provided for @devicesShort.
-  ///
-  /// In en, this message translates to:
-  /// **'{value} devices'**
-  String devicesShort(Object value);
-
-  /// No description provided for @devicesNotReported.
-  ///
-  /// In en, this message translates to:
-  /// **'Not reported by plan'**
-  String get devicesNotReported;
-
-  /// No description provided for @openPlanPortal.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Plan Management Portal'**
-  String get openPlanPortal;
-
-  /// No description provided for @subDeviceLimitExceededWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Active devices ({online}/{limit}) exceed your plan limit'**
-  String subDeviceLimitExceededWarning(Object online, Object limit);
-
-  /// No description provided for @quotaForecast.
-  ///
-  /// In en, this message translates to:
-  /// **'Quota Forecast'**
-  String get quotaForecast;
-
-  /// No description provided for @quotaAvgDaily.
-  ///
-  /// In en, this message translates to:
-  /// **'Avg {avg}/day'**
-  String quotaAvgDaily(Object avg);
-
-  /// No description provided for @quotaDaysEstimate.
-  ///
-  /// In en, this message translates to:
-  /// **'{avg}/day · ~{days}d left'**
-  String quotaDaysEstimate(Object avg, Object days);
-
-  /// No description provided for @quotaSafeUntilExpiry.
-  ///
-  /// In en, this message translates to:
-  /// **'{avg}/day · Enough until expiry'**
-  String quotaSafeUntilExpiry(Object avg);
-
-  /// No description provided for @quotaDailyBudget.
-  ///
-  /// In en, this message translates to:
-  /// **'Safe budget ~{budget}/day'**
-  String quotaDailyBudget(Object budget);
-
-  /// No description provided for @quotaExhaustedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Subscription quota exhausted or expired'**
-  String get quotaExhaustedHint;
-
-  /// No description provided for @smartHubTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Smart Hub'**
-  String get smartHubTitle;
-
-  /// No description provided for @smartHubSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Health score, 1-tap network self-heal, device monitor & modes'**
-  String get smartHubSubtitle;
-
-  /// No description provided for @smartHealthTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Connection Health'**
-  String get smartHealthTitle;
-
-  /// No description provided for @smartHealthExcellent.
-  ///
-  /// In en, this message translates to:
-  /// **'Excellent'**
-  String get smartHealthExcellent;
-
-  /// No description provided for @smartHealthStable.
-  ///
-  /// In en, this message translates to:
-  /// **'Stable'**
-  String get smartHealthStable;
-
-  /// No description provided for @smartHealthAttention.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs Attention'**
-  String get smartHealthAttention;
-
-  /// No description provided for @smartHealthStopped.
-  ///
-  /// In en, this message translates to:
-  /// **'VPN Stopped'**
-  String get smartHealthStopped;
-
-  /// No description provided for @smartSelfHealTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'1-Tap Network Self-Heal'**
-  String get smartSelfHealTitle;
-
-  /// No description provided for @smartSelfHealDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Flush stale DNS, verify active node, switch only if unresponsive'**
-  String get smartSelfHealDesc;
-
-  /// No description provided for @smartSelfHealRun.
-  ///
-  /// In en, this message translates to:
-  /// **'Run Self-Heal'**
-  String get smartSelfHealRun;
-
-  /// No description provided for @smartSelfHealRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Healing...'**
-  String get smartSelfHealRunning;
-
-  /// No description provided for @smartHealStartVpnFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on VPN first to run self-heal'**
-  String get smartHealStartVpnFirst;
-
-  /// No description provided for @smartHealStepClean.
-  ///
-  /// In en, this message translates to:
-  /// **'Step 1/4: Flushing DNS & closing stalled streams...'**
-  String get smartHealStepClean;
-
-  /// No description provided for @smartHealStepProbe.
-  ///
-  /// In en, this message translates to:
-  /// **'Step 2/4: Checking active node...'**
-  String get smartHealStepProbe;
-
-  /// No description provided for @smartHealStepFallback.
-  ///
-  /// In en, this message translates to:
-  /// **'Step 3/4: Finding first responsive backup node...'**
-  String get smartHealStepFallback;
-
-  /// No description provided for @smartHealStepVerify.
-  ///
-  /// In en, this message translates to:
-  /// **'Step 4/4: Verifying session footprint...'**
-  String get smartHealStepVerify;
-
-  /// No description provided for @smartHealDoneHealthy.
-  ///
-  /// In en, this message translates to:
-  /// **'Active node {node} is healthy ({delay})'**
-  String smartHealDoneHealthy(Object node, Object delay);
-
-  /// No description provided for @smartHealDoneSwitched.
-  ///
-  /// In en, this message translates to:
-  /// **'Switched cleanly to responsive node {node}'**
-  String smartHealDoneSwitched(Object node);
-
-  /// No description provided for @smartHealDoneFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not verify active node. Try refreshing your subscription.'**
-  String get smartHealDoneFailed;
-
-  /// No description provided for @smartFootprintTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'This Device Session'**
-  String get smartFootprintTitle;
-
-  /// No description provided for @smartFootprintIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'Idle (VPN off)'**
-  String get smartFootprintIdle;
-
-  /// No description provided for @smartFootprintSingle.
-  ///
-  /// In en, this message translates to:
-  /// **'1 node ({node}) · {count} streams'**
-  String smartFootprintSingle(Object node, Object count);
-
-  /// No description provided for @smartFootprintMultiWarn.
-  ///
-  /// In en, this message translates to:
-  /// **'{nodes} nodes active simultaneously ({count} streams)'**
-  String smartFootprintMultiWarn(Object nodes, Object count);
-
-  /// No description provided for @smartFootprintCleanup.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset streams back to 1 active node'**
-  String get smartFootprintCleanup;
-
-  /// No description provided for @smartFootprintCleanedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Closed old connections cleanly'**
-  String get smartFootprintCleanedTip;
-
-  /// No description provided for @smartModesSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Smart Protection Modes'**
-  String get smartModesSection;
-
-  /// No description provided for @smartModeSingleDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Single-Device Strict Guard'**
-  String get smartModeSingleDevice;
-
-  /// No description provided for @smartModeSingleDeviceDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Lock 1 active node, close old streams on switch, disable IPv6 racing'**
-  String get smartModeSingleDeviceDesc;
-
-  /// No description provided for @smartModeSingleDeviceApplied.
-  ///
-  /// In en, this message translates to:
-  /// **'Single-Device Strict Guard applied'**
-  String get smartModeSingleDeviceApplied;
-
-  /// No description provided for @smartModePrivacyMax.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy Max Shield'**
-  String get smartModePrivacyMax;
-
-  /// No description provided for @smartModePrivacyMaxDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Mask IP displays and block Android Recents screenshots'**
-  String get smartModePrivacyMaxDesc;
-
-  /// No description provided for @smartModePrivacyMaxApplied.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy Max Shield enabled'**
-  String get smartModePrivacyMaxApplied;
-
-  /// No description provided for @smartTopConsumers.
-  ///
-  /// In en, this message translates to:
-  /// **'Top Session Usage'**
-  String get smartTopConsumers;
-
-  /// No description provided for @smartTopConsumersEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No active traffic streams yet'**
-  String get smartTopConsumersEmpty;
-
-  /// No description provided for @portalAccountSync.
-  ///
-  /// In en, this message translates to:
-  /// **'Plan Portal Account Sync'**
-  String get portalAccountSync;
-
-  /// No description provided for @portalConnectSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to fetch live active devices'**
-  String get portalConnectSubtitle;
-
-  /// No description provided for @portalConnectedAs.
-  ///
-  /// In en, this message translates to:
-  /// **'Synced: {email}'**
-  String portalConnectedAs(Object email);
-
-  /// No description provided for @portalSessionExpired.
-  ///
-  /// In en, this message translates to:
-  /// **'Session expired — tap to sign in again'**
-  String get portalSessionExpired;
-
-  /// No description provided for @portalOriginLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Portal Website URL'**
-  String get portalOriginLabel;
-
-  /// No description provided for @portalEmailLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Account Email'**
-  String get portalEmailLabel;
-
-  /// No description provided for @portalPasswordLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Password'**
-  String get portalPasswordLabel;
-
-  /// No description provided for @portalSecurityFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Only an encrypted session token is stored locally; your password is never saved on device.'**
-  String get portalSecurityFooter;
-
-  /// No description provided for @portalConnectedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Plan portal account connected'**
-  String get portalConnectedTip;
-
-  /// No description provided for @portalDisconnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Disconnect Portal Account'**
-  String get portalDisconnect;
-
-  /// No description provided for @portalDisconnectedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Portal account disconnected'**
-  String get portalDisconnectedTip;
-
-  /// No description provided for @portalInvalidUrl.
-  ///
-  /// In en, this message translates to:
-  /// **'Please enter a valid http/https website URL'**
-  String get portalInvalidUrl;
-
-  /// No description provided for @portalInvalidEmail.
-  ///
-  /// In en, this message translates to:
-  /// **'Please enter a valid email address'**
-  String get portalInvalidEmail;
-
-  /// No description provided for @planName.
-  ///
-  /// In en, this message translates to:
-  /// **'Plan Name'**
-  String get planName;
-
-  /// No description provided for @subExpiringHoursWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Plan expires in ~{hours}h. Renew soon to avoid interruption.'**
-  String subExpiringHoursWarning(Object hours);
-
-  /// No description provided for @subAlertNotificationTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{profile} · Plan Alert'**
-  String subAlertNotificationTitle(Object profile);
+  String get updateRequiredDesc;
 
   /// No description provided for @securityAlertTitle.
   ///
@@ -8378,6 +8273,12 @@ abstract class AppLocalizations {
   /// **'Dangerous'**
   String get securityLevelDanger;
 
+  /// No description provided for @securityLevelTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted'**
+  String get securityLevelTrusted;
+
   /// No description provided for @securityRescan.
   ///
   /// In en, this message translates to:
@@ -8405,7 +8306,7 @@ abstract class AppLocalizations {
   /// No description provided for @securityAutoHardenDesc.
   ///
   /// In en, this message translates to:
-  /// **'Lock LAN/controller, enforce DoH DNS, enable Privacy Max & banking bypass'**
+  /// **'Lock LAN/controller, enforce DoH DNS, and enable privacy shield'**
   String get securityAutoHardenDesc;
 
   /// No description provided for @securityAutoHardenApplied.
@@ -8413,6 +8314,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Runtime security hardening applied to active configuration'**
   String get securityAutoHardenApplied;
+
+  /// No description provided for @securityTrustProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust this profile & don\'t remind again'**
+  String get securityTrustProfile;
+
+  /// No description provided for @securityTrustProfileDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute repeat alerts for this profile (still warns on MITM or sensitive host spoofing)'**
+  String get securityTrustProfileDesc;
+
+  /// No description provided for @securityTrustedProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted profile (Repeat alerts muted)'**
+  String get securityTrustedProfileTitle;
+
+  /// No description provided for @securityTrustedProfileDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to restore default security alerts for this profile'**
+  String get securityTrustedProfileDesc;
+
+  /// No description provided for @securityTrustApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked profile as trusted and muted repeat alerts'**
+  String get securityTrustApplied;
+
+  /// No description provided for @securityUntrustApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored default security alerts for this profile'**
+  String get securityUntrustApplied;
 
   /// No description provided for @securityFindingsTitle.
   ///
@@ -8492,6 +8429,18 @@ abstract class AppLocalizations {
   /// **'{count} node(s) skip TLS certificate checks, risking man-in-the-middle impersonation.'**
   String securityFindingSkipVerifyDesc(Object count);
 
+  /// No description provided for @securityFindingCarrierSniTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier 4G / SNI tunnel nodes (port 80 WS or custom SNI)'**
+  String get securityFindingCarrierSniTitle;
+
+  /// No description provided for @securityFindingCarrierSniDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} node(s) use carrier 4G/SNI tunnel framing. Prefer port 443 TLS nodes for sensitive traffic.'**
+  String securityFindingCarrierSniDesc(Object count);
+
   /// No description provided for @securityFindingHttpSubTitle.
   ///
   /// In en, this message translates to:
@@ -8552,250 +8501,478 @@ abstract class AppLocalizations {
   /// **'Custom DNS lacks DoH/DoT encryption, allowing third parties to log DNS lookups.'**
   String get securityFindingPlainDnsDesc;
 
+  /// No description provided for @securityFindingUnscannedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile Could Not Be Fully Scanned'**
+  String get securityFindingUnscannedTitle;
+
+  /// No description provided for @securityFindingUnscannedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile YAML is malformed or exceeds the 4 MB offline scan limit; review manually before trusting.'**
+  String get securityFindingUnscannedDesc;
+
+  /// No description provided for @smartHubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Hub'**
+  String get smartHubTitle;
+
+  /// No description provided for @smartHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets, diagnostics, speedtest, data plan & portal sync'**
+  String get smartHubSubtitle;
+
+  /// No description provided for @smartPresetsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Presets & Protection'**
+  String get smartPresetsSection;
+
+  /// No description provided for @smartDiagnosticsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics & Tools'**
+  String get smartDiagnosticsSection;
+
+  /// No description provided for @smartAccountSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription & Account'**
+  String get smartAccountSection;
+
+  /// No description provided for @optimize4gPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'4G/5G Mobile Optimize'**
+  String get optimize4gPreset;
+
+  /// No description provided for @optimize4gPresetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tune mobile TUN MTU 1400, DNS routing, and IPv4 stability'**
+  String get optimize4gPresetDesc;
+
+  /// No description provided for @optimize4gAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'4G/5G Mobile Optimize applied'**
+  String get optimize4gAppliedTip;
+
   /// No description provided for @speedBoostPreset.
   ///
   /// In en, this message translates to:
-  /// **'Max Network Speed Boost'**
+  /// **'SpeedBoost'**
   String get speedBoostPreset;
 
   /// No description provided for @speedBoostPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Mixed kernel TCP stack, MTU 9000, direct System Proxy & high-BDP QUIC windows (single-device safe)'**
+  /// **'Enable TCP concurrency, unified delay, and BBR congestion control'**
   String get speedBoostPresetDesc;
 
   /// No description provided for @speedBoostAppliedTip.
   ///
   /// In en, this message translates to:
-  /// **'Max Network Speed Boost (Mixed + MTU 9000) applied'**
+  /// **'SpeedBoost applied'**
   String get speedBoostAppliedTip;
+
+  /// No description provided for @adBlockShieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield'**
+  String get adBlockShieldTitle;
+
+  /// No description provided for @adBlockShieldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Block known ad and telemetry domains with safe routing rules'**
+  String get adBlockShieldDesc;
+
+  /// No description provided for @adBlockShieldAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield enabled'**
+  String get adBlockShieldAppliedTip;
+
+  /// No description provided for @adBlockShieldDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ad & Tracker Shield disabled'**
+  String get adBlockShieldDisabledTip;
+
+  /// No description provided for @smartFailoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Failover'**
+  String get smartFailoverTitle;
+
+  /// No description provided for @smartFailoverDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Passively detect stalled traffic and switch to the fastest backup node'**
+  String get smartFailoverDesc;
+
+  /// No description provided for @smartFailoverLastSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Last switch: {from} -> {to}'**
+  String smartFailoverLastSwitch(Object from, Object to);
+
+  /// No description provided for @privacyScreenShield.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Screen Shield'**
+  String get privacyScreenShield;
+
+  /// No description provided for @privacyScreenShieldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide app content from screenshots and task switchers'**
+  String get privacyScreenShieldDesc;
+
+  /// No description provided for @customSniSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom SNI Override'**
+  String get customSniSection;
+
+  /// No description provided for @customSniHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'SNI Hostname'**
+  String get customSniHostLabel;
+
+  /// No description provided for @customSniApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply SNI Override'**
+  String get customSniApply;
+
+  /// No description provided for @customSniClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear SNI Override'**
+  String get customSniClear;
+
+  /// No description provided for @customSniAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom SNI set to {host}'**
+  String customSniAppliedTip(Object host);
+
+  /// No description provided for @customSniClearedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom SNI override cleared'**
+  String get customSniClearedTip;
+
+  /// No description provided for @customSniInvalidTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid domain hostname (IP addresses are not allowed)'**
+  String get customSniInvalidTip;
+
+  /// No description provided for @customSniOversizedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile exceeds 4 MB; Dart SNI override was skipped for safety.'**
+  String get customSniOversizedWarning;
+
+  /// No description provided for @speedtestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active-Node Speedtest'**
+  String get speedtestTitle;
+
+  /// No description provided for @speedtestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure real download speed and TTFB through your current proxy'**
+  String get speedtestSubtitle;
+
+  /// No description provided for @speedtestRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Speedtest'**
+  String get speedtestRun;
+
+  /// No description provided for @speedtestRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing active connection...'**
+  String get speedtestRunning;
+
+  /// No description provided for @speedtestVpnRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN before running speedtest'**
+  String get speedtestVpnRequired;
+
+  /// No description provided for @speedtestThroughputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Download speed'**
+  String get speedtestThroughputLabel;
+
+  /// No description provided for @speedtestTtfbLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'First byte (TTFB)'**
+  String get speedtestTtfbLabel;
+
+  /// No description provided for @speedtestTransferredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferred'**
+  String get speedtestTransferredLabel;
+
+  /// No description provided for @speedtestEndpointLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Test endpoint'**
+  String get speedtestEndpointLabel;
+
+  /// No description provided for @speedtestFailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speedtest failed'**
+  String get speedtestFailedLabel;
+
+  /// No description provided for @speedtestActiveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests throughput through the active connection without changing your selected node. Multi-node background benchmarking is planned for a future release.'**
+  String get speedtestActiveNote;
+
+  /// No description provided for @leakCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS & IP Leak Check'**
+  String get leakCheckTitle;
+
+  /// No description provided for @leakCheckDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare tunnel vs direct IP visibility, DNS encryption, and IPv6 isolation'**
+  String get leakCheckDesc;
+
+  /// No description provided for @leakCheckProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected (Tunnel active)'**
+  String get leakCheckProtected;
+
+  /// No description provided for @leakCheckExposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not isolated / Direct exit'**
+  String get leakCheckExposed;
+
+  /// No description provided for @leakCheckTunnelIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunnel Exit IP'**
+  String get leakCheckTunnelIp;
+
+  /// No description provided for @leakCheckDirectIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct ISP IP'**
+  String get leakCheckDirectIp;
+
+  /// No description provided for @leakCheckDnsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted DNS / Fake-IP'**
+  String get leakCheckDnsStatus;
+
+  /// No description provided for @leakCheckDnsSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Active (Protected)'**
+  String get leakCheckDnsSafe;
+
+  /// No description provided for @leakCheckDnsWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted or Disabled'**
+  String get leakCheckDnsWarn;
+
+  /// No description provided for @leakCheckIpv6Safe.
+  ///
+  /// In en, this message translates to:
+  /// **'No IPv6 leak detected'**
+  String get leakCheckIpv6Safe;
+
+  /// No description provided for @leakCheckIpv6Warn.
+  ///
+  /// In en, this message translates to:
+  /// **'IPv6 matches direct exit'**
+  String get leakCheckIpv6Warn;
+
+  /// No description provided for @leakCheckWebRtcNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Use browser WebRTC IP privacy settings alongside encrypted DNS to prevent local interface exposure.'**
+  String get leakCheckWebRtcNote;
+
+  /// No description provided for @dataPlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Plan & Quota'**
+  String get dataPlanTitle;
+
+  /// No description provided for @dataPlanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track subscription data quota, expiry countdown, and usage alerts'**
+  String get dataPlanSubtitle;
+
+  /// No description provided for @dataPlanNoSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription quota reported for the active profile'**
+  String get dataPlanNoSubscription;
+
+  /// No description provided for @dataPlanRemainingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining quota'**
+  String get dataPlanRemainingLabel;
+
+  /// No description provided for @dataPlanCountdownLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time remaining'**
+  String get dataPlanCountdownLabel;
+
+  /// No description provided for @dataPlanDailyBudgetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily budget'**
+  String get dataPlanDailyBudgetLabel;
+
+  /// No description provided for @dataPlanDailyBudgetValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} / day'**
+  String dataPlanDailyBudgetValue(Object amount);
+
+  /// No description provided for @dataPlanDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days left'**
+  String dataPlanDaysLeft(Object days);
+
+  /// No description provided for @dataPlanHoursLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hours left'**
+  String dataPlanHoursLeft(Object hours);
+
+  /// No description provided for @dataPlanExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get dataPlanExpired;
 
   /// No description provided for @expiryAlertsToggle.
   ///
   /// In en, this message translates to:
-  /// **'Expiry & Security Notifications'**
+  /// **'Expiry & Quota Alerts'**
   String get expiryAlertsToggle;
 
   /// No description provided for @expiryAlertsToggleDesc.
   ///
   /// In en, this message translates to:
-  /// **'Warn via notification bar when plan expires soon, exceeds devices, or shows risks'**
+  /// **'Notify before subscription expires or data quota runs low'**
   String get expiryAlertsToggleDesc;
 
-  /// No description provided for @homeWidgetAddTitle.
+  /// No description provided for @dataPlanOpenUsage.
   ///
   /// In en, this message translates to:
-  /// **'Add Home Screen Widget'**
-  String get homeWidgetAddTitle;
+  /// **'View Detailed Usage'**
+  String get dataPlanOpenUsage;
 
-  /// No description provided for @homeWidgetAddDesc.
+  /// No description provided for @dataPlanOpenUsageDesc.
   ///
   /// In en, this message translates to:
-  /// **'Live speed, 1-tap toggle, devices, expiry & security shield on your launcher'**
-  String get homeWidgetAddDesc;
-
-  /// No description provided for @homeWidgetPinRequested.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm adding the FlClash widget on your home screen'**
-  String get homeWidgetPinRequested;
-
-  /// No description provided for @homeWidgetPinFallback.
-  ///
-  /// In en, this message translates to:
-  /// **'Long press your home screen, choose Widgets, and drag FlClash onto the screen'**
-  String get homeWidgetPinFallback;
-
-  /// No description provided for @smartMultiWebTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Multi-website & ping check'**
-  String get smartMultiWebTitle;
-
-  /// No description provided for @smartMultiWebRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking multiple websites...'**
-  String get smartMultiWebRunning;
-
-  /// No description provided for @smartMultiWebDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Test Google, YouTube, TikTok, ChatGPT, GitHub & Discord simultaneously'**
-  String get smartMultiWebDesc;
-
-  /// No description provided for @smartMultiWebSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'{ok}/{total} websites reachable · Avg {avgMs}ms'**
-  String smartMultiWebSummary(Object ok, Object total, Object avgMs);
-
-  /// No description provided for @securityLevelTrusted.
-  ///
-  /// In en, this message translates to:
-  /// **'Trusted'**
-  String get securityLevelTrusted;
-
-  /// No description provided for @securityTrustProfile.
-  ///
-  /// In en, this message translates to:
-  /// **'Trust this profile & don\'t remind again'**
-  String get securityTrustProfile;
-
-  /// No description provided for @securityTrustProfileDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Mute repeat alerts for this profile (still warns on MITM or sensitive host spoofing)'**
-  String get securityTrustProfileDesc;
-
-  /// No description provided for @securityTrustedProfileTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Trusted profile (Repeat alerts muted)'**
-  String get securityTrustedProfileTitle;
-
-  /// No description provided for @securityTrustedProfileDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to restore default security alerts for this profile'**
-  String get securityTrustedProfileDesc;
-
-  /// No description provided for @securityTrustApplied.
-  ///
-  /// In en, this message translates to:
-  /// **'Marked profile as trusted and muted repeat alerts'**
-  String get securityTrustApplied;
-
-  /// No description provided for @securityUntrustApplied.
-  ///
-  /// In en, this message translates to:
-  /// **'Restored default security alerts for this profile'**
-  String get securityUntrustApplied;
-
-  /// No description provided for @securityFindingCarrierSniTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Carrier 4G / SNI tunnel nodes (port 80 WS or bug-host)'**
-  String get securityFindingCarrierSniTitle;
-
-  /// No description provided for @securityFindingCarrierSniDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} node(s) use carrier 4G/SNI tunnel framing. Prefer port 443 TLS nodes for sensitive traffic.'**
-  String securityFindingCarrierSniDesc(Object count);
-
-  /// No description provided for @appTrafficTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'App Network Usage'**
-  String get appTrafficTitle;
-
-  /// No description provided for @appTrafficSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'View per-app data usage & live network speed with app icons'**
-  String get appTrafficSubtitle;
-
-  /// No description provided for @appTrafficListTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Per-App Breakdown'**
-  String get appTrafficListTitle;
-
-  /// No description provided for @appTrafficSortSpeed.
-  ///
-  /// In en, this message translates to:
-  /// **'Live Speed'**
-  String get appTrafficSortSpeed;
-
-  /// No description provided for @appTrafficSortTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Total Data'**
-  String get appTrafficSortTotal;
-
-  /// No description provided for @appTrafficReset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset session usage'**
-  String get appTrafficReset;
-
-  /// No description provided for @appTrafficResetDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset per-app session data counters'**
-  String get appTrafficResetDone;
-
-  /// No description provided for @appTrafficRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh'**
-  String get appTrafficRefresh;
-
-  /// No description provided for @appTrafficActiveApps.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} active app(s)'**
-  String appTrafficActiveApps(Object count);
-
-  /// No description provided for @appTrafficIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'Idle'**
-  String get appTrafficIdle;
-
-  /// No description provided for @appTrafficEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No app traffic recorded yet'**
-  String get appTrafficEmptyTitle;
-
-  /// No description provided for @appTrafficEmptyDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on VPN and browse to see live speed and data usage per app.'**
-  String get appTrafficEmptyDesc;
-
-  /// No description provided for @appTrafficSystemTraffic.
-  ///
-  /// In en, this message translates to:
-  /// **'System / Other'**
-  String get appTrafficSystemTraffic;
-
-  /// No description provided for @appTrafficConns.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} conn'**
-  String appTrafficConns(Object count);
+  /// **'Inspect per-app, per-domain, and per-node traffic statistics'**
+  String get dataPlanOpenUsageDesc;
 
   /// No description provided for @portalAccountTitle.
   ///
   /// In en, this message translates to:
-  /// **'Web Account Center'**
+  /// **'Portal Account Sync'**
   String get portalAccountTitle;
 
   /// No description provided for @portalAccountSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to import plan, quota & active sessions'**
+  /// **'Sign in to sync plan quota, device count, and active sessions'**
   String get portalAccountSubtitle;
+
+  /// No description provided for @portalAccountSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Portal Account'**
+  String get portalAccountSync;
+
+  /// No description provided for @portalConnectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Link panel credentials to refresh subscription metadata'**
+  String get portalConnectSubtitle;
+
+  /// No description provided for @portalConnectedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected as {email}'**
+  String portalConnectedAs(Object email);
+
+  /// No description provided for @portalOriginLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal URL'**
+  String get portalOriginLabel;
+
+  /// No description provided for @portalEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get portalEmailLabel;
+
+  /// No description provided for @portalPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get portalPasswordLabel;
 
   /// No description provided for @portalRememberLogin.
   ///
   /// In en, this message translates to:
-  /// **'Remember portal login'**
+  /// **'Remember URL & Email'**
   String get portalRememberLogin;
 
   /// No description provided for @portalRememberLoginDesc.
   ///
   /// In en, this message translates to:
-  /// **'Save website URL and credentials locally for quick re-sync'**
+  /// **'Save portal URL and email only (passwords are never stored)'**
   String get portalRememberLoginDesc;
+
+  /// No description provided for @portalSecurityFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords are used only for sign-in and are never saved on disk. Only the scoped session token is stored locally.'**
+  String get portalSecurityFooter;
 
   /// No description provided for @portalSignInSync.
   ///
   /// In en, this message translates to:
-  /// **'Sign In & Sync Plan'**
+  /// **'Sign In & Sync'**
   String get portalSignInSync;
 
   /// No description provided for @portalSigningIn.
@@ -8804,53 +8981,83 @@ abstract class AppLocalizations {
   /// **'Signing in...'**
   String get portalSigningIn;
 
+  /// No description provided for @portalRefreshSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Plan & Sessions'**
+  String get portalRefreshSync;
+
+  /// No description provided for @portalDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect Portal Account'**
+  String get portalDisconnect;
+
+  /// No description provided for @portalConnectedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal account connected and synced'**
+  String get portalConnectedTip;
+
+  /// No description provided for @portalDisconnectedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal account disconnected and saved fields cleared'**
+  String get portalDisconnectedTip;
+
+  /// No description provided for @portalSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal session expired; please sign in again'**
+  String get portalSessionExpired;
+
+  /// No description provided for @portalInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http:// or https:// portal URL'**
+  String get portalInvalidUrl;
+
+  /// No description provided for @portalInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address'**
+  String get portalInvalidEmail;
+
   /// No description provided for @portalNoUrlReturned.
   ///
   /// In en, this message translates to:
-  /// **'Account synced, but no subscription URL was returned'**
+  /// **'Signed in, but no subscription URL was returned'**
   String get portalNoUrlReturned;
 
-  /// No description provided for @portalQuotaUsed.
+  /// No description provided for @portalPlanName.
   ///
   /// In en, this message translates to:
-  /// **'Data Used'**
-  String get portalQuotaUsed;
+  /// **'Plan'**
+  String get portalPlanName;
 
-  /// No description provided for @portalQuotaRemaining.
+  /// No description provided for @portalDevicesLabel.
   ///
   /// In en, this message translates to:
-  /// **'Remaining Data'**
-  String get portalQuotaRemaining;
+  /// **'Devices'**
+  String get portalDevicesLabel;
 
-  /// No description provided for @portalQuotaResetDay.
+  /// No description provided for @portalResetDayLabel.
   ///
   /// In en, this message translates to:
-  /// **'Monthly Reset'**
-  String get portalQuotaResetDay;
+  /// **'Quota reset day'**
+  String get portalResetDayLabel;
 
   /// No description provided for @portalResetDayValue.
   ///
   /// In en, this message translates to:
-  /// **'Day {day}'**
+  /// **'Day {day} of month'**
   String portalResetDayValue(Object day);
 
   /// No description provided for @portalCopySubLink.
   ///
   /// In en, this message translates to:
-  /// **'Copy Subscription Link'**
+  /// **'Copy Subscription URL'**
   String get portalCopySubLink;
-
-  /// No description provided for @portalSubLinkCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied subscription link to clipboard'**
-  String get portalSubLinkCopied;
-
-  /// No description provided for @portalRefreshSync.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh Plan & Devices'**
-  String get portalRefreshSync;
 
   /// No description provided for @portalActiveSessionsTitle.
   ///
@@ -8873,7 +9080,7 @@ abstract class AppLocalizations {
   /// No description provided for @portalOpenPlans.
   ///
   /// In en, this message translates to:
-  /// **'Buy / Renew Plan'**
+  /// **'Plans & Renewal'**
   String get portalOpenPlans;
 
   /// No description provided for @portalOpenOrders.
@@ -8894,239 +9101,359 @@ abstract class AppLocalizations {
   /// **'Support Tickets'**
   String get portalOpenTickets;
 
+  /// No description provided for @bankPrivacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank Privacy'**
+  String get bankPrivacyTitle;
+
+  /// No description provided for @bankPrivacySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide debugging flags before opening banking apps'**
+  String get bankPrivacySubtitle;
+
+  /// No description provided for @bankPrivacyStatusSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected · Debugging hidden'**
+  String get bankPrivacyStatusSafe;
+
+  /// No description provided for @bankPrivacyStatusExposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Exposed ({count} active)'**
+  String bankPrivacyStatusExposed(Object count);
+
+  /// No description provided for @bankPrivacyPermissionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'System permission'**
+  String get bankPrivacyPermissionLabel;
+
+  /// No description provided for @bankPrivacyPermissionGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get bankPrivacyPermissionGranted;
+
+  /// No description provided for @bankPrivacyPermissionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time setup required'**
+  String get bankPrivacyPermissionMissing;
+
+  /// No description provided for @bankPrivacyToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide debugging for banking'**
+  String get bankPrivacyToggleTitle;
+
+  /// No description provided for @bankPrivacyToggleDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Debugging is hidden; turn off when done banking to restore'**
+  String get bankPrivacyToggleDescOn;
+
+  /// No description provided for @bankPrivacyToggleDescOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily turn off USB and wireless debugging before banking'**
+  String get bankPrivacyToggleDescOff;
+
+  /// No description provided for @bankPrivacySetupSection.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time permission setup'**
+  String get bankPrivacySetupSection;
+
+  /// No description provided for @bankPrivacySetupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Run this command once from a computer (ADB) or an authorized shell to allow automatic toggling of Developer Options:'**
+  String get bankPrivacySetupDesc;
+
+  /// No description provided for @bankPrivacyCopyAdbCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy ADB command'**
+  String get bankPrivacyCopyAdbCommand;
+
+  /// No description provided for @bankPrivacyCopyShellCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy shell command'**
+  String get bankPrivacyCopyShellCommand;
+
+  /// No description provided for @bankPrivacyRecheckPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Recheck permission'**
+  String get bankPrivacyRecheckPermission;
+
+  /// No description provided for @bankPrivacyFlagsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer flags'**
+  String get bankPrivacyFlagsSection;
+
+  /// No description provided for @bankPrivacyFlagUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'USB debugging'**
+  String get bankPrivacyFlagUsb;
+
+  /// No description provided for @bankPrivacyFlagWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless debugging'**
+  String get bankPrivacyFlagWifi;
+
+  /// No description provided for @bankPrivacyFlagDev.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer options'**
+  String get bankPrivacyFlagDev;
+
+  /// No description provided for @bankPrivacyFlagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get bankPrivacyFlagOn;
+
+  /// No description provided for @bankPrivacyFlagHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get bankPrivacyFlagHidden;
+
+  /// No description provided for @bankPrivacyOpenDevSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Developer Options'**
+  String get bankPrivacyOpenDevSettings;
+
   /// No description provided for @tetherHubTitle.
   ///
   /// In en, this message translates to:
-  /// **'VPN Hotspot (ADB / Shizuku)'**
+  /// **'LAN Proxy Sharing'**
   String get tetherHubTitle;
 
   /// No description provided for @tetherHubSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Share VPN via Wireless ADB (no Shizuku needed) or Shizuku'**
+  /// **'Share VPN over Wi-Fi/LAN proxy & QR code'**
   String get tetherHubSubtitle;
 
-  /// No description provided for @shizukuStatusTitle.
+  /// No description provided for @tetherRefreshIp.
   ///
   /// In en, this message translates to:
-  /// **'Privilege Engine (ADB / Shizuku)'**
-  String get shizukuStatusTitle;
+  /// **'Refresh LAN IP'**
+  String get tetherRefreshIp;
 
-  /// No description provided for @shizukuStateNotInstalled.
+  /// No description provided for @tetherStatusReady.
   ///
   /// In en, this message translates to:
-  /// **'Shizuku not installed'**
-  String get shizukuStateNotInstalled;
+  /// **'Ready for LAN devices'**
+  String get tetherStatusReady;
 
-  /// No description provided for @shizukuStateNotRunning.
+  /// No description provided for @tetherStatusLanOff.
   ///
   /// In en, this message translates to:
-  /// **'Shizuku installed, service stopped'**
-  String get shizukuStateNotRunning;
+  /// **'Allow LAN is off'**
+  String get tetherStatusLanOff;
 
-  /// No description provided for @shizukuStateNoPermission.
+  /// No description provided for @tetherStatusNoIp.
   ///
   /// In en, this message translates to:
-  /// **'Permission required for FlClash'**
-  String get shizukuStateNoPermission;
+  /// **'No active LAN IPv4 found'**
+  String get tetherStatusNoIp;
 
-  /// No description provided for @shizukuStateReady.
+  /// No description provided for @tetherAllowLanDesc.
   ///
   /// In en, this message translates to:
-  /// **'Ready'**
-  String get shizukuStateReady;
+  /// **'Accept HTTP and SOCKS5 proxy connections from devices on your local network'**
+  String get tetherAllowLanDesc;
 
-  /// No description provided for @shizukuStateActive.
+  /// No description provided for @tetherAllowLanEnabledTip.
   ///
   /// In en, this message translates to:
-  /// **'Hotspot sharing active'**
-  String get shizukuStateActive;
+  /// **'LAN proxy sharing enabled'**
+  String get tetherAllowLanEnabledTip;
 
-  /// No description provided for @shizukuRequestPermission.
+  /// No description provided for @tetherAllowLanDisabledTip.
   ///
   /// In en, this message translates to:
-  /// **'Grant Shizuku Permission'**
-  String get shizukuRequestPermission;
+  /// **'LAN proxy sharing disabled'**
+  String get tetherAllowLanDisabledTip;
 
-  /// No description provided for @shizukuOpenApp.
+  /// No description provided for @tetherAllowLanApplyErrorTitle.
   ///
   /// In en, this message translates to:
-  /// **'Open Shizuku'**
-  String get shizukuOpenApp;
+  /// **'Could not apply Allow LAN'**
+  String get tetherAllowLanApplyErrorTitle;
 
-  /// No description provided for @adbPairTitle.
+  /// No description provided for @tetherAllowLanApplyError.
   ///
   /// In en, this message translates to:
-  /// **'Wireless Debugging (No Shizuku)'**
-  String get adbPairTitle;
+  /// **'Failed to apply configuration to the core. Previous setting was restored.'**
+  String get tetherAllowLanApplyError;
 
-  /// No description provided for @adbPairSubtitle.
+  /// No description provided for @tetherEndpointSection.
   ///
   /// In en, this message translates to:
-  /// **'Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku'**
-  String get adbPairSubtitle;
+  /// **'LAN Proxy Endpoint'**
+  String get tetherEndpointSection;
 
-  /// No description provided for @adbPairShowNotification.
+  /// No description provided for @tetherInterfaceIpLabel.
   ///
   /// In en, this message translates to:
-  /// **'Enable Auto-Detect Pairing Notification'**
-  String get adbPairShowNotification;
+  /// **'LAN interface IP'**
+  String get tetherInterfaceIpLabel;
 
-  /// No description provided for @adbPairNotificationShown.
+  /// No description provided for @tetherHostIpLabel.
   ///
   /// In en, this message translates to:
-  /// **'Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code'**
-  String get adbPairNotificationShown;
+  /// **'Host IP'**
+  String get tetherHostIpLabel;
 
-  /// No description provided for @adbPairNotificationDetected.
+  /// No description provided for @tetherPortLabel.
   ///
   /// In en, this message translates to:
-  /// **'Detected {host}:{port} — pull down notification to enter 6-digit code'**
-  String adbPairNotificationDetected(Object host, Object port);
+  /// **'Port'**
+  String get tetherPortLabel;
 
-  /// No description provided for @adbPairOpenSettings.
+  /// No description provided for @tetherProxyUrlLabel.
   ///
   /// In en, this message translates to:
-  /// **'Open Wireless Debugging Settings'**
-  String get adbPairOpenSettings;
+  /// **'HTTP proxy URL'**
+  String get tetherProxyUrlLabel;
 
-  /// No description provided for @adbPairHostLabel.
+  /// No description provided for @tetherNoLanAddressTitle.
   ///
   /// In en, this message translates to:
-  /// **'IP / Host (optional)'**
-  String get adbPairHostLabel;
+  /// **'No LAN IPv4 address detected'**
+  String get tetherNoLanAddressTitle;
 
-  /// No description provided for @adbPairPortLabel.
+  /// No description provided for @tetherNoLanAddressDesc.
   ///
   /// In en, this message translates to:
-  /// **'Pairing Port (optional)'**
-  String get adbPairPortLabel;
+  /// **'Connect to Wi-Fi, Ethernet, or enable your device hotspot, then tap Refresh.'**
+  String get tetherNoLanAddressDesc;
 
-  /// No description provided for @adbPairCodeLabel.
+  /// No description provided for @tetherShowQrButton.
   ///
   /// In en, this message translates to:
-  /// **'6-digit Pairing Code'**
-  String get adbPairCodeLabel;
+  /// **'Show QR'**
+  String get tetherShowQrButton;
 
-  /// No description provided for @adbPairSubmit.
+  /// No description provided for @tetherCopyEndpoint.
   ///
   /// In en, this message translates to:
-  /// **'Pair Now'**
-  String get adbPairSubmit;
+  /// **'Copy endpoint'**
+  String get tetherCopyEndpoint;
 
-  /// No description provided for @adbPairInvalidCode.
+  /// No description provided for @tetherRoadmapSection.
   ///
   /// In en, this message translates to:
-  /// **'Enter a valid 6-digit pairing code'**
-  String get adbPairInvalidCode;
+  /// **'Phase 2 Roadmap'**
+  String get tetherRoadmapSection;
 
-  /// No description provided for @tetherHotspotSection.
+  /// No description provided for @tetherPhase2InfoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Transparent Wi-Fi Hotspot (Zero-Leak)'**
-  String get tetherHotspotSection;
+  /// **'Zero-proxy TUN hotspot coming in Phase 2'**
+  String get tetherPhase2InfoTitle;
 
-  /// No description provided for @tetherHotspotToggle.
+  /// No description provided for @tetherPhase2InfoDesc.
   ///
   /// In en, this message translates to:
-  /// **'Start VPN Wi-Fi Hotspot'**
-  String get tetherHotspotToggle;
+  /// **'LAN HTTP and SOCKS5 proxy sharing works immediately on all devices. Transparent zero-proxy TUN hotspot sharing is scheduled for Phase 2 with the custom Rust core.'**
+  String get tetherPhase2InfoDesc;
 
-  /// No description provided for @tetherHotspotToggleDesc.
+  /// No description provided for @tetherQrTitle.
   ///
   /// In en, this message translates to:
-  /// **'Auto-starts VPN if off, routes hotspot through VPN & auto-stops if VPN drops'**
-  String get tetherHotspotToggleDesc;
+  /// **'LAN Proxy QR'**
+  String get tetherQrTitle;
 
-  /// No description provided for @tetherVpnRequired.
+  /// No description provided for @tetherQrScanHint.
   ///
   /// In en, this message translates to:
-  /// **'Could not start VPN before turning on Wi-Fi Hotspot'**
-  String get tetherVpnRequired;
+  /// **'Scan or copy this proxy address on another device on the same network'**
+  String get tetherQrScanHint;
 
-  /// No description provided for @tetherAutoShareOnVpn.
+  /// No description provided for @tetherGuideSection.
   ///
   /// In en, this message translates to:
-  /// **'Auto-share Hotspot when VPN connects'**
-  String get tetherAutoShareOnVpn;
+  /// **'Client setup'**
+  String get tetherGuideSection;
 
-  /// No description provided for @tetherAutoShareOnVpnDesc.
+  /// No description provided for @tetherGuideMobileTitle.
   ///
   /// In en, this message translates to:
-  /// **'Automatically start transparent VPN hotspot whenever VPN connects'**
-  String get tetherAutoShareOnVpnDesc;
+  /// **'iOS & Android'**
+  String get tetherGuideMobileTitle;
 
-  /// No description provided for @tetherIncludeUsb.
+  /// No description provided for @tetherGuideMobileSteps.
   ///
   /// In en, this message translates to:
-  /// **'Include USB & Ethernet Tethering'**
-  String get tetherIncludeUsb;
+  /// **'Wi-Fi settings -> Manual Proxy -> Host {host}, Port {port}'**
+  String tetherGuideMobileSteps(Object host, Object port);
 
-  /// No description provided for @tetherIncludeUsbDesc.
+  /// No description provided for @tetherGuideDesktopTitle.
   ///
   /// In en, this message translates to:
-  /// **'Also bridge USB or USB-C Ethernet devices through the VPN tunnel'**
-  String get tetherIncludeUsbDesc;
+  /// **'Windows & macOS'**
+  String get tetherGuideDesktopTitle;
 
-  /// No description provided for @tetherBackendLabel.
+  /// No description provided for @tetherGuideDesktopSteps.
   ///
   /// In en, this message translates to:
-  /// **'Mode'**
-  String get tetherBackendLabel;
+  /// **'Network Proxy settings -> Manual HTTP/SOCKS5 -> {host}:{port}'**
+  String tetherGuideDesktopSteps(Object host, Object port);
 
-  /// No description provided for @tetherBackendAdb.
+  /// No description provided for @tetherQrSameWifiNote.
   ///
   /// In en, this message translates to:
-  /// **'Built-in ADB (No Shizuku)'**
-  String get tetherBackendAdb;
+  /// **'Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled.'**
+  String get tetherQrSameWifiNote;
 
-  /// No description provided for @tetherBackendShizuku.
+  /// No description provided for @quickControlCenter.
   ///
   /// In en, this message translates to:
-  /// **'Shizuku'**
-  String get tetherBackendShizuku;
+  /// **'Control Center'**
+  String get quickControlCenter;
 
-  /// No description provided for @tetherBackendNone.
+  /// No description provided for @dailyTraffic.
   ///
   /// In en, this message translates to:
-  /// **'Pair ADB or start Shizuku'**
-  String get tetherBackendNone;
+  /// **'Daily traffic'**
+  String get dailyTraffic;
 
-  /// No description provided for @adbPairedStatus.
+  /// No description provided for @dailyTrafficDesc.
   ///
   /// In en, this message translates to:
-  /// **'Paired'**
-  String get adbPairedStatus;
+  /// **'Track daily upload and download usage with up to 400 days of local history'**
+  String get dailyTrafficDesc;
 
-  /// No description provided for @adbNotPairedStatus.
+  /// No description provided for @dailyTrafficToday.
   ///
   /// In en, this message translates to:
-  /// **'Not paired'**
-  String get adbNotPairedStatus;
+  /// **'Today'**
+  String get dailyTrafficToday;
 
-  /// No description provided for @adbTcpModeTitle.
+  /// No description provided for @dailyTraffic7Days.
   ///
   /// In en, this message translates to:
-  /// **'Keep TCP Port 5555 (Offline 4G)'**
-  String get adbTcpModeTitle;
+  /// **'7 days'**
+  String get dailyTraffic7Days;
 
-  /// No description provided for @adbTcpModeDesc.
+  /// No description provided for @dailyTraffic30Days.
   ///
   /// In en, this message translates to:
-  /// **'Allows restarting hotspot later on 4G without Wi-Fi once started after boot (requires keeping USB Debugging ON)'**
-  String get adbTcpModeDesc;
-
-  /// No description provided for @adbTcpActiveBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'TCP {port} ready (4G offline OK)'**
-  String adbTcpActiveBadge(Object port);
-
-  /// No description provided for @tetherFallbackSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Fallback LAN Proxy & Root'**
-  String get tetherFallbackSection;
+  /// **'30 days'**
+  String get dailyTraffic30Days;
 
   /// No description provided for @dailyTrafficRange7d.
   ///
@@ -9145,6 +9472,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'30D'**
   String get dailyTrafficRange30d;
+
+  /// No description provided for @dailyTrafficChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Usage History'**
+  String get dailyTrafficChartTitle;
+
+  /// No description provided for @dailyTrafficEmptyChart.
+  ///
+  /// In en, this message translates to:
+  /// **'No usage recorded for this window yet'**
+  String get dailyTrafficEmptyChart;
+
+  /// No description provided for @dailyTrafficChartSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily traffic chart for the last {count} days, peak {peak}'**
+  String dailyTrafficChartSemantics(int count, String peak);
 
   /// No description provided for @dailyTrafficPeriodTotal.
   ///
@@ -9170,11 +9515,17 @@ abstract class AppLocalizations {
   /// **'30-Day Forecast'**
   String get dailyTrafficMonthlyForecast;
 
-  /// No description provided for @dailyTrafficChartTitle.
+  /// No description provided for @dailyTrafficRecord.
   ///
   /// In en, this message translates to:
-  /// **'Daily Usage History'**
-  String get dailyTrafficChartTitle;
+  /// **'Record 400-day daily traffic'**
+  String get dailyTrafficRecord;
+
+  /// No description provided for @dailyTrafficRecordDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Persist daily traffic totals locally for dashboard charts'**
+  String get dailyTrafficRecordDesc;
 
   /// No description provided for @dailyTrafficClearHistory.
   ///
@@ -9182,17 +9533,149 @@ abstract class AppLocalizations {
   /// **'Clear Traffic History'**
   String get dailyTrafficClearHistory;
 
+  /// No description provided for @clearDailyTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset traffic history'**
+  String get clearDailyTraffic;
+
+  /// No description provided for @clearDailyTrafficConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all saved 400-day daily traffic records?'**
+  String get clearDailyTrafficConfirm;
+
   /// No description provided for @dailyTrafficClearedTip.
   ///
   /// In en, this message translates to:
   /// **'Cleared daily traffic history'**
   String get dailyTrafficClearedTip;
 
-  /// No description provided for @dailyTrafficEmptyChart.
+  /// No description provided for @quotaExhaustedHint.
   ///
   /// In en, this message translates to:
-  /// **'No usage recorded for this window yet'**
-  String get dailyTrafficEmptyChart;
+  /// **'Subscription quota exhausted or expired'**
+  String get quotaExhaustedHint;
+
+  /// No description provided for @quotaSafeUntilExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'{avg}/day · Enough until expiry'**
+  String quotaSafeUntilExpiry(Object avg);
+
+  /// No description provided for @quotaDaysEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'{avg}/day · ~{days}d left'**
+  String quotaDaysEstimate(Object avg, Object days);
+
+  /// No description provided for @quotaAvgDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg {avg}/day'**
+  String quotaAvgDaily(Object avg);
+
+  /// No description provided for @appTrafficTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Network Usage'**
+  String get appTrafficTitle;
+
+  /// No description provided for @appTrafficSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View per-app data usage & live network speed with app icons'**
+  String get appTrafficSubtitle;
+
+  /// No description provided for @appTrafficRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get appTrafficRefresh;
+
+  /// No description provided for @appTrafficReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset session usage'**
+  String get appTrafficReset;
+
+  /// No description provided for @appTrafficResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset per-app session data counters'**
+  String get appTrafficResetDone;
+
+  /// No description provided for @appTrafficSystemTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'System / Other'**
+  String get appTrafficSystemTraffic;
+
+  /// No description provided for @appTrafficActiveApps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active app(s)'**
+  String appTrafficActiveApps(Object count);
+
+  /// No description provided for @appTrafficSortSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Speed'**
+  String get appTrafficSortSpeed;
+
+  /// No description provided for @appTrafficSortTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Data'**
+  String get appTrafficSortTotal;
+
+  /// No description provided for @appTrafficListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-App Breakdown'**
+  String get appTrafficListTitle;
+
+  /// No description provided for @appTrafficEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No app traffic recorded yet'**
+  String get appTrafficEmptyTitle;
+
+  /// No description provided for @appTrafficEmptyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on VPN and browse to see live speed and data usage per app.'**
+  String get appTrafficEmptyDesc;
+
+  /// No description provided for @appTrafficIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get appTrafficIdle;
+
+  /// No description provided for @appTrafficConns.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} conn'**
+  String appTrafficConns(Object count);
+
+  /// No description provided for @dashboardCarrierBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Plan & Bank Privacy'**
+  String get dashboardCarrierBankTitle;
+
+  /// No description provided for @dashboardCarrierBankDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Live data plan status and one-tap debugging privacy for banking apps'**
+  String get dashboardCarrierBankDesc;
+
+  /// No description provided for @dashboardCarrierBankToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Debugging (Bank)'**
+  String get dashboardCarrierBankToggleTitle;
 
   /// No description provided for @wallpaperSectionTitle.
   ///
@@ -9242,318 +9725,6 @@ abstract class AppLocalizations {
   /// **'Readability Overlay'**
   String get wallpaperScrimTitle;
 
-  /// No description provided for @quickControlCenter.
-  ///
-  /// In en, this message translates to:
-  /// **'Control Center'**
-  String get quickControlCenter;
-
-  /// No description provided for @automationSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Automation & Smart Defaults'**
-  String get automationSectionTitle;
-
-  /// No description provided for @autoTestAfterSubUpdate.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto ping servers after subscription update'**
-  String get autoTestAfterSubUpdate;
-
-  /// No description provided for @autoTestAfterSubUpdateDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Wait 2s after profile refresh then measure latencies automatically when connected'**
-  String get autoTestAfterSubUpdateDesc;
-
-  /// No description provided for @autoSortAfterDelayTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto sort servers by fastest delay'**
-  String get autoSortAfterDelayTest;
-
-  /// No description provided for @autoSortAfterDelayTestDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch node ordering to lowest delay automatically whenever ping tests complete'**
-  String get autoSortAfterDelayTestDesc;
-
-  /// No description provided for @hideTimeoutProxiesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide timed-out servers'**
-  String get hideTimeoutProxiesLabel;
-
-  /// No description provided for @hideTimeoutProxiesDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep proxy list clean by hiding unreachable nodes'**
-  String get hideTimeoutProxiesDesc;
-
-  /// No description provided for @portalDevicesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Devices'**
-  String get portalDevicesLabel;
-
-  /// No description provided for @adbPairManualToggle.
-  ///
-  /// In en, this message translates to:
-  /// **'Manual Pairing Input (Fallback)'**
-  String get adbPairManualToggle;
-
-  /// No description provided for @shizukuOptionalNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Shizuku not installed — optional when using Wireless ADB'**
-  String get shizukuOptionalNote;
-
-  /// No description provided for @smartSharingTrafficSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Network Sharing & Traffic'**
-  String get smartSharingTrafficSection;
-
-  /// No description provided for @smartDiagnosticsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Diagnostics & Self-Heal'**
-  String get smartDiagnosticsSection;
-
-  /// No description provided for @tetherBackendRoot.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto Root (su)'**
-  String get tetherBackendRoot;
-
-  /// No description provided for @quotaDailyBudgetLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily Budget'**
-  String get quotaDailyBudgetLabel;
-
-  /// No description provided for @adbDaemonReadyBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Background daemon ready (4G offline OK)'**
-  String get adbDaemonReadyBadge;
-
-  /// No description provided for @tetherLegacyAndroidTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Android 8–10 device detected'**
-  String get tetherLegacyAndroidTitle;
-
-  /// No description provided for @tetherLegacyAndroidDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Wireless Debugging hotspot requires Android 11+. Use Root mode or LAN Proxy sharing below.'**
-  String get tetherLegacyAndroidDesc;
-
-  /// No description provided for @oemCompatSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Device Brand Setup'**
-  String get oemCompatSectionTitle;
-
-  /// No description provided for @oemXiaomiGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Xiaomi / Redmi / POCO (MIUI & HyperOS)'**
-  String get oemXiaomiGuideTitle;
-
-  /// No description provided for @oemXiaomiGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Also turn ON \"USB debugging (Security settings)\" in Developer Options so hotspot permissions are not blocked.'**
-  String get oemXiaomiGuideDesc;
-
-  /// No description provided for @oemOppoVivoGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'OPPO / Realme / Vivo (ColorOS & OriginOS)'**
-  String get oemOppoVivoGuideTitle;
-
-  /// No description provided for @oemOppoVivoGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn ON \"Disable permission monitoring\" at the bottom of Developer Options and avoid tapping the top yellow bar.'**
-  String get oemOppoVivoGuideDesc;
-
-  /// No description provided for @oemOpenDeveloperOptions.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Developer Options'**
-  String get oemOpenDeveloperOptions;
-
-  /// No description provided for @batteryUnrestrictedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep VPN & Hotspot Running (Unrestricted Battery)'**
-  String get batteryUnrestrictedTitle;
-
-  /// No description provided for @batteryUnrestrictedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Prevent Android / Xiaomi / OPPO / Vivo from killing VPN or hotspot when the screen locks'**
-  String get batteryUnrestrictedDesc;
-
-  /// No description provided for @carrierProbeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'SIM Zero-Rating Plan Detector'**
-  String get carrierProbeTitle;
-
-  /// No description provided for @carrierProbeSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes'**
-  String get carrierProbeSubtitle;
-
-  /// No description provided for @carrierProbeRun.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan 4G SIM Plans Now'**
-  String get carrierProbeRun;
-
-  /// No description provided for @carrierProbeRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Probing 4G carrier plans...'**
-  String get carrierProbeRunning;
-
-  /// No description provided for @carrierProbeCarrierLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Carrier'**
-  String get carrierProbeCarrierLabel;
-
-  /// No description provided for @carrierProbeStatusZeroRated.
-  ///
-  /// In en, this message translates to:
-  /// **'0d SIM — Active zero-rating plan(s) found!'**
-  String get carrierProbeStatusZeroRated;
-
-  /// No description provided for @carrierProbeStatusGeneralData.
-  ///
-  /// In en, this message translates to:
-  /// **'Main 4G data active (all hosts reachable)'**
-  String get carrierProbeStatusGeneralData;
-
-  /// No description provided for @carrierProbeStatusAllBlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'No active zero-rating plan detected on port 443 or 80'**
-  String get carrierProbeStatusAllBlocked;
-
-  /// No description provided for @carrierProbeStatusNoCellular.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile data (4G/5G) is off — turn on 4G to scan'**
-  String get carrierProbeStatusNoCellular;
-
-  /// No description provided for @carrierProbeAutoMatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-Select Matching Node'**
-  String get carrierProbeAutoMatch;
-
-  /// No description provided for @carrierProbeAutoMatchDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Switched to matching node {node}'**
-  String carrierProbeAutoMatchDone(Object node);
-
-  /// No description provided for @carrierProbeNoMatchingNode.
-  ///
-  /// In en, this message translates to:
-  /// **'No matching zero-rating node found in current profile'**
-  String get carrierProbeNoMatchingNode;
-
-  /// No description provided for @carrierProbeNodesSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Profile Nodes by Carrier Plan'**
-  String get carrierProbeNodesSection;
-
-  /// No description provided for @carrierProbeEmptyNodes.
-  ///
-  /// In en, this message translates to:
-  /// **'No active profile nodes to classify'**
-  String get carrierProbeEmptyNodes;
-
-  /// No description provided for @carrierPlanLienQuan.
-  ///
-  /// In en, this message translates to:
-  /// **'Arena of Valor (Garena)'**
-  String get carrierPlanLienQuan;
-
-  /// No description provided for @carrierPlanTikTok.
-  ///
-  /// In en, this message translates to:
-  /// **'TikTok'**
-  String get carrierPlanTikTok;
-
-  /// No description provided for @carrierPlanYouTube.
-  ///
-  /// In en, this message translates to:
-  /// **'YouTube'**
-  String get carrierPlanYouTube;
-
-  /// No description provided for @carrierPlanFacebook.
-  ///
-  /// In en, this message translates to:
-  /// **'Facebook / Instagram'**
-  String get carrierPlanFacebook;
-
-  /// No description provided for @carrierPlanZalo.
-  ///
-  /// In en, this message translates to:
-  /// **'Zalo'**
-  String get carrierPlanZalo;
-
-  /// No description provided for @carrierPlanTv360.
-  ///
-  /// In en, this message translates to:
-  /// **'TV360 (Viettel)'**
-  String get carrierPlanTv360;
-
-  /// No description provided for @carrierPlanMyTv.
-  ///
-  /// In en, this message translates to:
-  /// **'MyTV (VinaPhone)'**
-  String get carrierPlanMyTv;
-
-  /// No description provided for @carrierPlanVieOn.
-  ///
-  /// In en, this message translates to:
-  /// **'VieON / ClipTV'**
-  String get carrierPlanVieOn;
-
-  /// No description provided for @carrierPlanGenericZero.
-  ///
-  /// In en, this message translates to:
-  /// **'0d / Other Bug-Host'**
-  String get carrierPlanGenericZero;
-
-  /// No description provided for @carrierPlanStandard.
-  ///
-  /// In en, this message translates to:
-  /// **'Standard Nodes'**
-  String get carrierPlanStandard;
-
-  /// No description provided for @carrierProbeReachableMs.
-  ///
-  /// In en, this message translates to:
-  /// **'Active · {ms}ms'**
-  String carrierProbeReachableMs(Object ms);
-
-  /// No description provided for @carrierProbeBlocked.
-  ///
-  /// In en, this message translates to:
-  /// **'Closed'**
-  String get carrierProbeBlocked;
-
   /// No description provided for @warpBackupTitle.
   ///
   /// In en, this message translates to:
@@ -9584,911 +9755,191 @@ abstract class AppLocalizations {
   /// **'Failed to create WARP profile: {error}'**
   String warpProfileFailedTip(String error);
 
-  /// No description provided for @networkAutoSwitchTitle.
+  /// No description provided for @updateVerifying.
   ///
   /// In en, this message translates to:
-  /// **'Auto-Switch Node (Wi-Fi ↔ 4G 0đ)'**
-  String get networkAutoSwitchTitle;
+  /// **'Verifying update'**
+  String get updateVerifying;
 
-  /// No description provided for @networkAutoSwitchDesc.
+  /// No description provided for @updateVerifyingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Automatically switch to fastest matching zero-rated node on 4G and restore normal node on Wi-Fi'**
-  String get networkAutoSwitchDesc;
+  /// **'Checking SHA-256 signature for integrity...'**
+  String get updateVerifyingDesc;
 
-  /// No description provided for @networkAutoSwitched4gTip.
+  /// No description provided for @updateInstalling.
   ///
   /// In en, this message translates to:
-  /// **'Switched to 4G zero-rated node: {node} ({delay})'**
-  String networkAutoSwitched4gTip(String node, String delay);
+  /// **'Installing update'**
+  String get updateInstalling;
 
-  /// No description provided for @networkAutoSwitchedWifiTip.
+  /// No description provided for @updateInstallingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Back on Wi-Fi, restored node: {node} ({delay})'**
-  String networkAutoSwitchedWifiTip(String node, String delay);
+  /// **'Confirm the system prompt to finish updating. The APK will be deleted automatically.'**
+  String get updateInstallingDesc;
 
-  /// No description provided for @tetherConnectedClientsTitle.
+  /// No description provided for @updateReadyAutoCleanDesc.
   ///
   /// In en, this message translates to:
-  /// **'Connected Devices ({count})'**
-  String tetherConnectedClientsTitle(int count);
+  /// **'Verified and ready. The APK will be deleted automatically after updating.'**
+  String get updateReadyAutoCleanDesc;
 
-  /// No description provided for @tetherConnectedClientsEmpty.
+  /// No description provided for @updateDeleteFile.
   ///
   /// In en, this message translates to:
-  /// **'No devices connected to the hotspot yet'**
-  String get tetherConnectedClientsEmpty;
+  /// **'Delete APK'**
+  String get updateDeleteFile;
 
-  /// No description provided for @winHotspotSectionTitle.
+  /// No description provided for @updateInstallNow.
   ///
   /// In en, this message translates to:
-  /// **'PC VPN Mobile Hotspot (Windows)'**
-  String get winHotspotSectionTitle;
+  /// **'Install now'**
+  String get updateInstallNow;
 
-  /// No description provided for @winHotspotToggleTitle.
+  /// No description provided for @adbNotPairedStatus.
   ///
   /// In en, this message translates to:
-  /// **'Share VPN via Windows Mobile Hotspot'**
-  String get winHotspotToggleTitle;
+  /// **'Not paired'**
+  String get adbNotPairedStatus;
 
-  /// No description provided for @winHotspotToggleDesc.
+  /// No description provided for @adbPairCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap'**
-  String get winHotspotToggleDesc;
+  /// **'6-digit Pairing Code'**
+  String get adbPairCodeLabel;
 
-  /// No description provided for @winHotspotActiveDesc.
+  /// No description provided for @adbPairHostLabel.
   ///
   /// In en, this message translates to:
-  /// **'Broadcasting {ssid} · {clients}/{maxClients} devices'**
-  String winHotspotActiveDesc(String ssid, int clients, int maxClients);
+  /// **'IP / Host (optional)'**
+  String get adbPairHostLabel;
 
-  /// No description provided for @winHotspotSsidLabel.
+  /// No description provided for @adbPairInvalidCode.
   ///
   /// In en, this message translates to:
-  /// **'Hotspot Wi-Fi Name (SSID)'**
-  String get winHotspotSsidLabel;
+  /// **'Enter a valid 6-digit pairing code'**
+  String get adbPairInvalidCode;
 
-  /// No description provided for @winHotspotOpenSettings.
+  /// No description provided for @adbPairManualToggle.
   ///
   /// In en, this message translates to:
-  /// **'Open Windows Mobile Hotspot Settings'**
-  String get winHotspotOpenSettings;
+  /// **'Manual Pairing Input (Fallback)'**
+  String get adbPairManualToggle;
 
-  /// No description provided for @winHotspotStartedTip.
+  /// No description provided for @adbPairNotificationDetected.
   ///
   /// In en, this message translates to:
-  /// **'Windows VPN Hotspot started ({ssid})'**
-  String winHotspotStartedTip(String ssid);
+  /// **'Detected {host}:{port} — pull down notification to enter 6-digit code'**
+  String adbPairNotificationDetected(Object host, Object port);
 
-  /// No description provided for @winHotspotFailedTip.
+  /// No description provided for @adbPairNotificationShown.
   ///
   /// In en, this message translates to:
-  /// **'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.'**
-  String get winHotspotFailedTip;
+  /// **'Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code'**
+  String get adbPairNotificationShown;
 
-  /// No description provided for @carrierDoctorSectionTitle.
+  /// No description provided for @adbPairOpenSettings.
   ///
   /// In en, this message translates to:
-  /// **'SIM & Zero-Rated Doctor (7 Checks)'**
-  String get carrierDoctorSectionTitle;
+  /// **'Open Wireless Debugging Settings'**
+  String get adbPairOpenSettings;
 
-  /// No description provided for @carrierDoctorSimTitle.
+  /// No description provided for @adbPairPortLabel.
   ///
   /// In en, this message translates to:
-  /// **'1. 4G/5G SIM Signal & Data'**
-  String get carrierDoctorSimTitle;
+  /// **'Pairing Port (optional)'**
+  String get adbPairPortLabel;
 
-  /// No description provided for @carrierDoctorSimOk.
+  /// No description provided for @adbPairShowNotification.
   ///
   /// In en, this message translates to:
-  /// **'{carrier} cellular connection is active'**
-  String carrierDoctorSimOk(String carrier);
+  /// **'Enable Auto-Detect Pairing Notification'**
+  String get adbPairShowNotification;
 
-  /// No description provided for @carrierDoctorSimFail.
+  /// No description provided for @adbPairSubmit.
   ///
   /// In en, this message translates to:
-  /// **'No active 4G/5G cellular network detected. Turn on Mobile Data.'**
-  String get carrierDoctorSimFail;
+  /// **'Pair Now'**
+  String get adbPairSubmit;
 
-  /// No description provided for @carrierDoctorDataTitle.
+  /// No description provided for @adbPairSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'2. General Data vs Zero-Rated Gate'**
-  String get carrierDoctorDataTitle;
+  /// **'Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku'**
+  String get adbPairSubtitle;
 
-  /// No description provided for @carrierDoctorDataGeneral.
+  /// No description provided for @adbPairTitle.
   ///
   /// In en, this message translates to:
-  /// **'SIM still has regular data — both normal and zero-rated nodes work'**
-  String get carrierDoctorDataGeneral;
+  /// **'Wireless Debugging (No Shizuku)'**
+  String get adbPairTitle;
 
-  /// No description provided for @carrierDoctorDataZeroRated.
+  /// No description provided for @adbPairedStatus.
   ///
   /// In en, this message translates to:
-  /// **'Main data is 0, but {count} zero-rated plan host(s) are open — use matching SNI node'**
-  String carrierDoctorDataZeroRated(int count);
+  /// **'Paired'**
+  String get adbPairedStatus;
 
-  /// No description provided for @carrierDoctorDataBlocked.
+  /// No description provided for @autoSortAfterDelayTest.
   ///
   /// In en, this message translates to:
-  /// **'All probed hosts blocked — verify plan renewal or toggle Airplane Mode for a new IP'**
-  String get carrierDoctorDataBlocked;
+  /// **'Auto sort servers by fastest delay'**
+  String get autoSortAfterDelayTest;
 
-  /// No description provided for @carrierDoctorDnsTitle.
+  /// No description provided for @autoSortAfterDelayTestDesc.
   ///
   /// In en, this message translates to:
-  /// **'3. Carrier 4G DNS Resolution'**
-  String get carrierDoctorDnsTitle;
+  /// **'Switch node ordering to lowest delay automatically whenever ping tests complete'**
+  String get autoSortAfterDelayTestDesc;
 
-  /// No description provided for @carrierDoctorDnsOk.
+  /// No description provided for @autoStartOnBoot.
   ///
   /// In en, this message translates to:
-  /// **'Cellular DNS resolving normally ({count} server(s))'**
-  String carrierDoctorDnsOk(int count);
+  /// **'Auto-start on device boot'**
+  String get autoStartOnBoot;
 
-  /// No description provided for @carrierDoctorDnsFail.
+  /// No description provided for @autoStartOnBootDesc.
   ///
   /// In en, this message translates to:
-  /// **'Carrier DNS failed on 4G — FlClash Fake-IP/DoH will bypass this automatically'**
-  String get carrierDoctorDnsFail;
+  /// **'Start VPN automatically after the device restarts'**
+  String get autoStartOnBootDesc;
 
-  /// No description provided for @carrierDoctorPortsTitle.
+  /// No description provided for @autoTestAfterSubUpdate.
   ///
   /// In en, this message translates to:
-  /// **'4. TLS 443 / HTTP 80 & Captive Portal'**
-  String get carrierDoctorPortsTitle;
+  /// **'Auto ping servers after subscription update'**
+  String get autoTestAfterSubUpdate;
 
-  /// No description provided for @carrierDoctorPortsCaptive.
+  /// No description provided for @autoTestAfterSubUpdateDesc.
   ///
   /// In en, this message translates to:
-  /// **'Carrier recharge/captive redirect detected on HTTP 80 — verify zero-rated plan status'**
-  String get carrierDoctorPortsCaptive;
+  /// **'Wait 2s after profile refresh then measure latencies automatically when connected'**
+  String get autoTestAfterSubUpdateDesc;
 
-  /// No description provided for @carrierDoctorPortsTlsOk.
+  /// No description provided for @autoVpnOffWifi.
   ///
   /// In en, this message translates to:
-  /// **'TLS 443 handshake verified ({count} open zero-rated host(s))'**
-  String carrierDoctorPortsTlsOk(int count);
+  /// **'Auto-disconnect on Wi-Fi'**
+  String get autoVpnOffWifi;
 
-  /// No description provided for @carrierDoctorPortsHttpOnly.
+  /// No description provided for @autoVpnOffWifiDesc.
   ///
   /// In en, this message translates to:
-  /// **'Only HTTP 80 open ({count} host(s)) — prefer WebSocket port 80 nodes'**
-  String carrierDoctorPortsHttpOnly(int count);
+  /// **'Stop VPN automatically once Wi-Fi becomes available'**
+  String get autoVpnOffWifiDesc;
 
-  /// No description provided for @carrierDoctorPortsBlocked.
+  /// No description provided for @autoVpnOnCellular.
   ///
   /// In en, this message translates to:
-  /// **'Neither TLS 443 nor HTTP 80 responded on cellular'**
-  String get carrierDoctorPortsBlocked;
+  /// **'Auto-connect on cellular (4G/5G)'**
+  String get autoVpnOnCellular;
 
-  /// No description provided for @carrierDoctorSmoothTitle.
+  /// No description provided for @autoVpnOnCellularDesc.
   ///
   /// In en, this message translates to:
-  /// **'5. Zero-Rated Smooth Mode & MTU'**
-  String get carrierDoctorSmoothTitle;
-
-  /// No description provided for @carrierDoctorSmoothOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Enabled (QUIC blocked, TCP/TLS forced · MTU {mtu})'**
-  String carrierDoctorSmoothOn(int mtu);
-
-  /// No description provided for @carrierDoctorSmoothOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off — tap to enable Smooth 0đ Mode (blocks QUIC to prevent 4G stalls)'**
-  String get carrierDoctorSmoothOff;
-
-  /// No description provided for @carrierDoctorApnTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'6. APN Proxy & IPv4 Translation (clatd)'**
-  String get carrierDoctorApnTitle;
-
-  /// No description provided for @carrierDoctorApnProxyWarn.
-  ///
-  /// In en, this message translates to:
-  /// **'Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world / m-wap)'**
-  String carrierDoctorApnProxyWarn(String proxy);
-
-  /// No description provided for @carrierDoctorApnClatWarn.
-  ///
-  /// In en, this message translates to:
-  /// **'IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world / m-wap)'**
-  String get carrierDoctorApnClatWarn;
-
-  /// No description provided for @carrierDoctorApnOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Clean APN (IPv4 ready, no legacy HTTP proxy)'**
-  String get carrierDoctorApnOk;
-
-  /// No description provided for @carrierDoctorClockTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'7. Device Clock (VMess / Trojan / TLS)'**
-  String get carrierDoctorClockTitle;
-
-  /// No description provided for @carrierDoctorClockSkewWarn.
-  ///
-  /// In en, this message translates to:
-  /// **'Phone clock off by {seconds}s (> 90s) — VMess/Trojan/TLS will reject connections! Tap to fix Date & Time'**
-  String carrierDoctorClockSkewWarn(int seconds);
-
-  /// No description provided for @carrierDoctorClockOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Accurate (offset {seconds}s · within 90s TLS limit)'**
-  String carrierDoctorClockOk(int seconds);
-
-  /// No description provided for @carrierDoctorClockUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not read HTTP Date header on 4G yet'**
-  String get carrierDoctorClockUnknown;
-
-  /// No description provided for @tetherStrictKillSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-stop hotspot if VPN drops'**
-  String get tetherStrictKillSwitch;
-
-  /// No description provided for @tetherStrictKillSwitchDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Off keeps Wi-Fi hotspot on and freezes raw 4G traffic until VPN reconnects'**
-  String get tetherStrictKillSwitchDesc;
-
-  /// No description provided for @tetherClientControlTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Device Usage & Limits'**
-  String get tetherClientControlTitle;
-
-  /// No description provided for @tetherClientNicknameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Device Nickname'**
-  String get tetherClientNicknameLabel;
-
-  /// No description provided for @tetherClientNicknameHint.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. Mom\'s Phone'**
-  String get tetherClientNicknameHint;
-
-  /// No description provided for @tetherClientUsageToday.
-  ///
-  /// In en, this message translates to:
-  /// **'Today\'s Data'**
-  String get tetherClientUsageToday;
-
-  /// No description provided for @tetherClientOnlineTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Online Time Today'**
-  String get tetherClientOnlineTime;
-
-  /// No description provided for @tetherClientTimeLimit.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily Time Limit (minutes)'**
-  String get tetherClientTimeLimit;
-
-  /// No description provided for @tetherClientTimeLimitHint.
-  ///
-  /// In en, this message translates to:
-  /// **'0 = unlimited'**
-  String get tetherClientTimeLimitHint;
-
-  /// No description provided for @tetherClientDataLimit.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily Data Limit (MB)'**
-  String get tetherClientDataLimit;
-
-  /// No description provided for @tetherClientDataLimitHint.
-  ///
-  /// In en, this message translates to:
-  /// **'0 = unlimited'**
-  String get tetherClientDataLimitHint;
-
-  /// No description provided for @tetherClientUnlimited.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlimited'**
-  String get tetherClientUnlimited;
-
-  /// No description provided for @tetherClientMinutesShort.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes}m'**
-  String tetherClientMinutesShort(int minutes);
-
-  /// No description provided for @tetherClientBlockToggle.
-  ///
-  /// In en, this message translates to:
-  /// **'Block this device'**
-  String get tetherClientBlockToggle;
-
-  /// No description provided for @tetherClientBlockDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Disconnect and block this MAC address from Wi-Fi hotspot'**
-  String get tetherClientBlockDesc;
-
-  /// No description provided for @tetherClientUnblockAndReset.
-  ///
-  /// In en, this message translates to:
-  /// **'Unblock & Reset Today\'s Usage'**
-  String get tetherClientUnblockAndReset;
-
-  /// No description provided for @tetherClientBlockedBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Blocked'**
-  String get tetherClientBlockedBadge;
-
-  /// No description provided for @tetherClientReasonTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily time limit reached'**
-  String get tetherClientReasonTime;
-
-  /// No description provided for @tetherClientReasonData.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily data limit reached'**
-  String get tetherClientReasonData;
-
-  /// No description provided for @tetherClientReasonManual.
-  ///
-  /// In en, this message translates to:
-  /// **'Manually blocked'**
-  String get tetherClientReasonManual;
-
-  /// No description provided for @tetherClientSaveLimits.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Device Limits'**
-  String get tetherClientSaveLimits;
-
-  /// No description provided for @tetherClientSavedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Updated hotspot limits for device'**
-  String get tetherClientSavedTip;
-
-  /// No description provided for @tetherClientLimitNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Time limits disconnect clients on Android 11+ or Root. Per-device data uses Wi-Fi AP counters when available, or hotspot tunnel totals.'**
-  String get tetherClientLimitNotice;
-
-  /// No description provided for @tetherClientBlockedSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Blocked Devices ({count})'**
-  String tetherClientBlockedSection(int count);
-
-  /// No description provided for @tetherClientHistorySection.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily Hotspot History'**
-  String get tetherClientHistorySection;
-
-  /// No description provided for @tetherClientHistoryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot Client History'**
-  String get tetherClientHistoryTitle;
-
-  /// No description provided for @tetherClientHistoryEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No client connections recorded yet'**
-  String get tetherClientHistoryEmpty;
-
-  /// No description provided for @tetherClientHistoryViewAll.
-  ///
-  /// In en, this message translates to:
-  /// **'View Full Daily History ({days} days)'**
-  String tetherClientHistoryViewAll(int days);
-
-  /// No description provided for @tetherClientHistoryClear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear History'**
-  String get tetherClientHistoryClear;
-
-  /// No description provided for @tetherClientHistoryCleared.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot connection history cleared'**
-  String get tetherClientHistoryCleared;
-
-  /// No description provided for @tetherClientTodayLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Today'**
-  String get tetherClientTodayLabel;
-
-  /// No description provided for @tetherClientYesterdayLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Yesterday'**
-  String get tetherClientYesterdayLabel;
-
-  /// No description provided for @tetherClientDaySummary.
-  ///
-  /// In en, this message translates to:
-  /// **'{label} · {devices} devices · {data}'**
-  String tetherClientDaySummary(String label, int devices, String data);
-
-  /// No description provided for @tetherClientSessionsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} session(s)'**
-  String tetherClientSessionsCount(int count);
-
-  /// No description provided for @adBlockShieldTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'1-Tap Ad & Tracker Shield'**
-  String get adBlockShieldTitle;
-
-  /// No description provided for @adBlockShieldDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Reject known ad/tracking SDK domains across phone and hotspot clients while keeping apps & banking intact'**
-  String get adBlockShieldDesc;
-
-  /// No description provided for @adBlockShieldAppliedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Ad & Tracker Shield enabled and applied'**
-  String get adBlockShieldAppliedTip;
-
-  /// No description provided for @adBlockShieldDisabledTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Ad & Tracker Shield disabled'**
-  String get adBlockShieldDisabledTip;
-
-  /// No description provided for @speedtestTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Real Download Speedtest'**
-  String get speedtestTitle;
-
-  /// No description provided for @speedtestSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Test 1 MB real download throughput on top low-ping nodes and switch in 1 tap'**
-  String get speedtestSubtitle;
-
-  /// No description provided for @speedtestRun.
-  ///
-  /// In en, this message translates to:
-  /// **'Test Top 5 Nodes'**
-  String get speedtestRun;
-
-  /// No description provided for @speedtestRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Testing node {current}/{total}...'**
-  String speedtestRunning(int current, int total);
-
-  /// No description provided for @speedtestVpnRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect VPN first before running download speedtest'**
-  String get speedtestVpnRequired;
-
-  /// No description provided for @speedtestNoNodes.
-  ///
-  /// In en, this message translates to:
-  /// **'No selectable nodes available in current group'**
-  String get speedtestNoNodes;
-
-  /// No description provided for @speedtestBestBanner.
-  ///
-  /// In en, this message translates to:
-  /// **'Fastest: {node} ({mbps} Mbps)'**
-  String speedtestBestBanner(String node, String mbps);
-
-  /// No description provided for @speedtestSwitchAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Use'**
-  String get speedtestSwitchAction;
-
-  /// No description provided for @speedtestSwitchedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Switched to {node} ({mbps} Mbps)'**
-  String speedtestSwitchedTip(String node, String mbps);
-
-  /// No description provided for @speedtestQuarantinedTag.
-  ///
-  /// In en, this message translates to:
-  /// **'Quarantined'**
-  String get speedtestQuarantinedTag;
-
-  /// No description provided for @speedtestFailedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed'**
-  String get speedtestFailedLabel;
-
-  /// No description provided for @speedtestCurrentBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Current'**
-  String get speedtestCurrentBadge;
-
-  /// No description provided for @hotspotQrTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot QR & Wi-Fi Config'**
-  String get hotspotQrTitle;
-
-  /// No description provided for @hotspotQrDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan QR to connect guests instantly or edit hotspot SSID and password'**
-  String get hotspotQrDesc;
-
-  /// No description provided for @hotspotQrScanHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan with another phone camera to join VPN hotspot'**
-  String get hotspotQrScanHint;
-
-  /// No description provided for @hotspotCopyPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy Password'**
-  String get hotspotCopyPassword;
-
-  /// No description provided for @hotspotPasswordCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot password copied'**
-  String get hotspotPasswordCopied;
-
-  /// No description provided for @hotspotSsidLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot Name (SSID)'**
-  String get hotspotSsidLabel;
-
-  /// No description provided for @hotspotPasswordLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Password (min 8 chars, blank = open)'**
-  String get hotspotPasswordLabel;
-
-  /// No description provided for @hotspotHiddenSsidToggle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Wi-Fi name (Hidden SSID)'**
-  String get hotspotHiddenSsidToggle;
-
-  /// No description provided for @hotspotSaveWifiConfig.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Wi-Fi Config'**
-  String get hotspotSaveWifiConfig;
-
-  /// No description provided for @hotspotWifiSavedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Updated hotspot Wi-Fi configuration'**
-  String get hotspotWifiSavedTip;
-
-  /// No description provided for @hotspotSsidEmptyError.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot name cannot be empty'**
-  String get hotspotSsidEmptyError;
-
-  /// No description provided for @hotspotPasswordMinLenError.
-  ///
-  /// In en, this message translates to:
-  /// **'Password must be blank or 8–63 characters'**
-  String get hotspotPasswordMinLenError;
-
-  /// No description provided for @hotspotSoftApUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'This ROM or current privilege state does not expose SoftAP Wi-Fi configuration'**
-  String get hotspotSoftApUnsupported;
-
-  /// No description provided for @hotspotAutoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hotspot Automation & Guest Defaults'**
-  String get hotspotAutoTitle;
-
-  /// No description provided for @hotspotAutoDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'New-client alerts, guest limits, 80% warning, battery guard, sleep timer & idle stop'**
-  String get hotspotAutoDesc;
-
-  /// No description provided for @hotspotAutoNotifyNewClient.
-  ///
-  /// In en, this message translates to:
-  /// **'Alert when a new device joins'**
-  String get hotspotAutoNotifyNewClient;
-
-  /// No description provided for @hotspotAutoNotifyNewClientDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Show a notification with 1-tap Block button for unknown devices'**
-  String get hotspotAutoNotifyNewClientDesc;
-
-  /// No description provided for @hotspotAutoWarn80.
-  ///
-  /// In en, this message translates to:
-  /// **'Warn at 80% time or data limit'**
-  String get hotspotAutoWarn80;
-
-  /// No description provided for @hotspotAutoWarn80Desc.
-  ///
-  /// In en, this message translates to:
-  /// **'Notify before auto-blocking a client who reaches their daily limit'**
-  String get hotspotAutoWarn80Desc;
-
-  /// No description provided for @hotspotAutoGuestTimeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Default guest time limit'**
-  String get hotspotAutoGuestTimeLabel;
-
-  /// No description provided for @hotspotAutoGuestDataLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Default guest data limit'**
-  String get hotspotAutoGuestDataLabel;
-
-  /// No description provided for @hotspotAutoBatteryGuardLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Battery guard (auto-stop below)'**
-  String get hotspotAutoBatteryGuardLabel;
-
-  /// No description provided for @hotspotAutoSleepTimerLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Sleep timer (auto-stop after)'**
-  String get hotspotAutoSleepTimerLabel;
-
-  /// No description provided for @hotspotAutoIdleStopLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Idle auto-stop (0 clients)'**
-  String get hotspotAutoIdleStopLabel;
-
-  /// No description provided for @hotspotAutoOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get hotspotAutoOff;
-
-  /// No description provided for @hotspotAutoBatteryOption.
-  ///
-  /// In en, this message translates to:
-  /// **'{percent}%'**
-  String hotspotAutoBatteryOption(int percent);
-
-  /// No description provided for @hotspotAutoMbOption.
-  ///
-  /// In en, this message translates to:
-  /// **'{mb} MB'**
-  String hotspotAutoMbOption(int mb);
-
-  /// No description provided for @hotspotAutoMinOption.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes}m'**
-  String hotspotAutoMinOption(int minutes);
-
-  /// No description provided for @hotspotAutoSleepActiveUntil.
-  ///
-  /// In en, this message translates to:
-  /// **'Active until {time}'**
-  String hotspotAutoSleepActiveUntil(String time);
-
-  /// No description provided for @hotspotAutoSavedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved hotspot automation settings'**
-  String get hotspotAutoSavedTip;
-
-  /// No description provided for @adbDiagTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'1-Tap ADB & Shizuku Diagnostic'**
-  String get adbDiagTitle;
-
-  /// No description provided for @adbDiagDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Inspect Wireless Debugging, TCP 5555 daemon, contract version & Shizuku readiness'**
-  String get adbDiagDesc;
-
-  /// No description provided for @adbDiagRun.
-  ///
-  /// In en, this message translates to:
-  /// **'Run Diagnostic'**
-  String get adbDiagRun;
-
-  /// No description provided for @adbDiagSdkRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Android SDK'**
-  String get adbDiagSdkRow;
-
-  /// No description provided for @adbDiagWifiRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Wi-Fi Internet Connected'**
-  String get adbDiagWifiRow;
-
-  /// No description provided for @adbDiagPairedRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Wireless Debugging Paired'**
-  String get adbDiagPairedRow;
-
-  /// No description provided for @adbDiagDaemonRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Helper Daemon Alive'**
-  String get adbDiagDaemonRow;
-
-  /// No description provided for @adbDiagContractRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Helper Contract Version'**
-  String get adbDiagContractRow;
-
-  /// No description provided for @adbDiagTcpRow.
-  ///
-  /// In en, this message translates to:
-  /// **'TCP Port 5555 Ready'**
-  String get adbDiagTcpRow;
-
-  /// No description provided for @adbDiagWirelessPortRow.
-  ///
-  /// In en, this message translates to:
-  /// **'mDNS Connect Port'**
-  String get adbDiagWirelessPortRow;
-
-  /// No description provided for @adbDiagShizukuRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Shizuku Service / Permission'**
-  String get adbDiagShizukuRow;
-
-  /// No description provided for @adbDiagRootRow.
-  ///
-  /// In en, this message translates to:
-  /// **'Root (su) Binary'**
-  String get adbDiagRootRow;
-
-  /// No description provided for @adbDiagRecReadyOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Ready — daemon/TCP 5555 is warm; hotspot works offline on 4G.'**
-  String get adbDiagRecReadyOffline;
-
-  /// No description provided for @adbDiagRecReadyWifi.
-  ///
-  /// In en, this message translates to:
-  /// **'Paired on Wi-Fi — you can start VPN hotspot directly.'**
-  String get adbDiagRecReadyWifi;
-
-  /// No description provided for @adbDiagRecReadyShizuku.
-  ///
-  /// In en, this message translates to:
-  /// **'Shizuku permission granted and ready.'**
-  String get adbDiagRecReadyShizuku;
-
-  /// No description provided for @adbDiagRecReadyRoot.
-  ///
-  /// In en, this message translates to:
-  /// **'Root access available as fallback.'**
-  String get adbDiagRecReadyRoot;
-
-  /// No description provided for @adbDiagRecNeedAndroid11.
-  ///
-  /// In en, this message translates to:
-  /// **'Android 11+ is required for Wireless Debugging; use Root or LAN Proxy.'**
-  String get adbDiagRecNeedAndroid11;
-
-  /// No description provided for @adbDiagRecNeedPair.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap auto-pair notification, then pair once in Wireless Debugging settings.'**
-  String get adbDiagRecNeedPair;
-
-  /// No description provided for @adbDiagRecNeedWifiOrTcp.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on Wi-Fi + Wireless Debugging briefly after reboot so TCP 5555 warms up for 4G offline use.'**
-  String get adbDiagRecNeedWifiOrTcp;
-
-  /// No description provided for @adbDiagRecNeedToggle.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle Wireless Debugging off and back on while on Wi-Fi so FlClash discovers the connect port.'**
-  String get adbDiagRecNeedToggle;
-
-  /// No description provided for @tetherHistoryChart7dTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'7-Day Hotspot Usage'**
-  String get tetherHistoryChart7dTitle;
-
-  /// No description provided for @tetherHistoryTopDevicesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Top Data Devices (7 Days)'**
-  String get tetherHistoryTopDevicesTitle;
-
-  /// No description provided for @tetherHistoryExportJson.
-  ///
-  /// In en, this message translates to:
-  /// **'Export JSON'**
-  String get tetherHistoryExportJson;
-
-  /// No description provided for @tetherHistoryImportJson.
-  ///
-  /// In en, this message translates to:
-  /// **'Import JSON'**
-  String get tetherHistoryImportJson;
-
-  /// No description provided for @tetherHistoryExportCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied hotspot rules & history JSON to clipboard'**
-  String get tetherHistoryExportCopied;
-
-  /// No description provided for @tetherHistoryImportHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste exported hotspot JSON here'**
-  String get tetherHistoryImportHint;
-
-  /// No description provided for @tetherHistoryImportSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Imported hotspot rules & history cleanly'**
-  String get tetherHistoryImportSuccess;
-
-  /// No description provided for @tetherHistoryImportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid or unsupported hotspot JSON'**
-  String get tetherHistoryImportFailed;
-
-  /// No description provided for @autoVpnTrustedWifiOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-disconnect only on Trusted Wi-Fi'**
-  String get autoVpnTrustedWifiOnly;
-
-  /// No description provided for @autoVpnTrustedWifiOnlyDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below'**
-  String get autoVpnTrustedWifiOnlyDesc;
+  /// **'Connect VPN automatically when switching to mobile data'**
+  String get autoVpnOnCellularDesc;
 
   /// No description provided for @autoVpnOnUntrustedWifi.
   ///
@@ -10502,245 +9953,35 @@ abstract class AppLocalizations {
   /// **'Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list'**
   String get autoVpnOnUntrustedWifiDesc;
 
-  /// No description provided for @addCurrentWifiSsid.
+  /// No description provided for @autoVpnSectionDesc.
   ///
   /// In en, this message translates to:
-  /// **'Add current Wi-Fi'**
-  String get addCurrentWifiSsid;
+  /// **'Uses ConnectivityManager transport events without Location permission. Manual toggles pause auto-switching for 45 seconds.'**
+  String get autoVpnSectionDesc;
 
-  /// No description provided for @addedCurrentWifiSsidTip.
+  /// No description provided for @autoVpnSectionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Added trusted Wi-Fi: {ssid}'**
-  String addedCurrentWifiSsidTip(String ssid);
+  /// **'Auto-VPN & Boot'**
+  String get autoVpnSectionTitle;
 
-  /// No description provided for @currentWifiSsidUnavailable.
+  /// No description provided for @autoVpnTrustedWifiOnly.
   ///
   /// In en, this message translates to:
-  /// **'Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)'**
-  String get currentWifiSsidUnavailable;
+  /// **'Auto-disconnect only on Trusted Wi-Fi'**
+  String get autoVpnTrustedWifiOnly;
 
-  /// No description provided for @adbUsbDebugOfflineWarnTitle.
+  /// No description provided for @autoVpnTrustedWifiOnlyDesc.
   ///
   /// In en, this message translates to:
-  /// **'Keep USB Debugging ON for offline 4G'**
-  String get adbUsbDebugOfflineWarnTitle;
+  /// **'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below'**
+  String get autoVpnTrustedWifiOnlyDesc;
 
-  /// No description provided for @adbUsbDebugOfflineWarnDesc.
+  /// No description provided for @automationSectionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).'**
-  String get adbUsbDebugOfflineWarnDesc;
-
-  /// No description provided for @adbDiagUsbDebugRow.
-  ///
-  /// In en, this message translates to:
-  /// **'USB Debugging (Keeps TCP 5555 Offline)'**
-  String get adbDiagUsbDebugRow;
-
-  /// No description provided for @adbDiagRecReadyNeedUsbDebug.
-  ///
-  /// In en, this message translates to:
-  /// **'Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.'**
-  String get adbDiagRecReadyNeedUsbDebug;
-
-  /// No description provided for @adbDiagRecNeedUsbDebugOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.'**
-  String get adbDiagRecNeedUsbDebugOffline;
-
-  /// No description provided for @tetherHotspotStarting.
-  ///
-  /// In en, this message translates to:
-  /// **'Starting VPN hotspot...'**
-  String get tetherHotspotStarting;
-
-  /// No description provided for @tetherHotspotStopping.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopping VPN hotspot...'**
-  String get tetherHotspotStopping;
-
-  /// No description provided for @tetherSystemHotspotOnWarnTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'System Hotspot is ON (not routed through VPN)'**
-  String get tetherSystemHotspotOnWarnTitle;
-
-  /// No description provided for @tetherSystemHotspotOnWarnDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on VPN Hotspot above to route clients through VPN and track live devices.'**
-  String get tetherSystemHotspotOnWarnDesc;
-
-  /// No description provided for @tetherUpstreamRouteLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'IP Leak Protection'**
-  String get tetherUpstreamRouteLabel;
-
-  /// No description provided for @tetherUpstreamVpnLocked.
-  ///
-  /// In en, this message translates to:
-  /// **'VPN Locked ({iface})'**
-  String tetherUpstreamVpnLocked(String iface);
-
-  /// No description provided for @tetherUpstreamHealing.
-  ///
-  /// In en, this message translates to:
-  /// **'Reconnecting VPN tunnel...'**
-  String get tetherUpstreamHealing;
-
-  /// No description provided for @tetherUpstreamVerifying.
-  ///
-  /// In en, this message translates to:
-  /// **'Verifying VPN route...'**
-  String get tetherUpstreamVerifying;
-
-  /// No description provided for @oemHuaweiGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Huawei / Honor (EMUI & MagicOS)'**
-  String get oemHuaweiGuideTitle;
-
-  /// No description provided for @oemHuaweiGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.'**
-  String get oemHuaweiGuideDesc;
-
-  /// No description provided for @oemSamsungGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Samsung Galaxy (One UI)'**
-  String get oemSamsungGuideTitle;
-
-  /// No description provided for @oemSamsungGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.'**
-  String get oemSamsungGuideDesc;
-
-  /// No description provided for @oemTranssionGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Tecno / Infinix / itel (HiOS & XOS)'**
-  String get oemTranssionGuideTitle;
-
-  /// No description provided for @oemTranssionGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.'**
-  String get oemTranssionGuideDesc;
-
-  /// No description provided for @oemOpenBackgroundSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Brand Background & Battery Settings'**
-  String get oemOpenBackgroundSettings;
-
-  /// No description provided for @bankPrivacyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Debugging & Banking'**
-  String get bankPrivacyTitle;
-
-  /// No description provided for @bankPrivacySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide USB & Wireless debugging in 1 tap before banking (no VPN needed)'**
-  String get bankPrivacySubtitle;
-
-  /// No description provided for @bankPrivacyHeroSafeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Safe to Open Banking Apps'**
-  String get bankPrivacyHeroSafeTitle;
-
-  /// No description provided for @bankPrivacyHeroSafeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Developer Options, USB debugging, and Wireless debugging are all hidden. Banking apps and VNeID will not trigger debugging alerts.'**
-  String get bankPrivacyHeroSafeDesc;
-
-  /// No description provided for @bankPrivacyHeroExposedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} debugging flag(s) still ON'**
-  String bankPrivacyHeroExposedTitle(int count);
-
-  /// No description provided for @bankPrivacyHeroExposedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Some banking apps & e-wallets may block login while Developer Options or Debugging is enabled.'**
-  String get bankPrivacyHeroExposedDesc;
-
-  /// No description provided for @bankPrivacyChipDev.
-  ///
-  /// In en, this message translates to:
-  /// **'Dev Options'**
-  String get bankPrivacyChipDev;
-
-  /// No description provided for @bankPrivacyChipUsb.
-  ///
-  /// In en, this message translates to:
-  /// **'USB Debug'**
-  String get bankPrivacyChipUsb;
-
-  /// No description provided for @bankPrivacyChipWifi.
-  ///
-  /// In en, this message translates to:
-  /// **'Wireless ADB'**
-  String get bankPrivacyChipWifi;
-
-  /// No description provided for @bankPrivacyChipHidden.
-  ///
-  /// In en, this message translates to:
-  /// **'Hidden'**
-  String get bankPrivacyChipHidden;
-
-  /// No description provided for @bankPrivacyChipOn.
-  ///
-  /// In en, this message translates to:
-  /// **'ON'**
-  String get bankPrivacyChipOn;
-
-  /// No description provided for @bankPrivacyControlSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Stealth Mode & Setup'**
-  String get bankPrivacyControlSection;
-
-  /// No description provided for @bankPrivacyMasterToggleTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Debugging for Banking'**
-  String get bankPrivacyMasterToggleTitle;
-
-  /// No description provided for @bankPrivacyMasterToggleDescOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn ON to hide according to your chosen mode below (settings are saved for 1-tap restore)'**
-  String get bankPrivacyMasterToggleDescOff;
-
-  /// No description provided for @bankPrivacyMasterToggleDescOn.
-  ///
-  /// In en, this message translates to:
-  /// **'All debugging flags are hidden — toggle OFF anytime to restore your developer settings'**
-  String get bankPrivacyMasterToggleDescOn;
-
-  /// No description provided for @bankPrivacyGrantAutoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Grant 1-Time Permission (Required Once)'**
-  String get bankPrivacyGrantAutoTitle;
-
-  /// No description provided for @bankPrivacyGrantAutoDescReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root'**
-  String get bankPrivacyGrantAutoDescReady;
+  /// **'Automation & Smart Defaults'**
+  String get automationSectionTitle;
 
   /// No description provided for @bankPrivacyGrantAutoDescPairFirst.
   ///
@@ -10748,437 +9989,71 @@ abstract class AppLocalizations {
   /// **'Requires 1-time Wireless ADB pairing (or Shizuku/Root) — tap to open setup now'**
   String get bankPrivacyGrantAutoDescPairFirst;
 
-  /// No description provided for @bankPrivacyCopyAdbTitle.
+  /// No description provided for @bankPrivacyGrantAutoDescReady.
   ///
   /// In en, this message translates to:
-  /// **'Copy PC ADB Permission Command'**
-  String get bankPrivacyCopyAdbTitle;
+  /// **'Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root'**
+  String get bankPrivacyGrantAutoDescReady;
 
-  /// No description provided for @bankPrivacyCopyAdbCopied.
+  /// No description provided for @bankPrivacyGrantAutoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Copied ADB grant command to clipboard'**
-  String get bankPrivacyCopyAdbCopied;
+  /// **'Grant 1-Time Permission (Required Once)'**
+  String get bankPrivacyGrantAutoTitle;
 
-  /// No description provided for @bankPrivacyHotspotWarnTitle.
+  /// No description provided for @batteryUnrestrictedDesc.
   ///
   /// In en, this message translates to:
-  /// **'VPN Hotspot is currently active'**
-  String get bankPrivacyHotspotWarnTitle;
+  /// **'Prevent Android / Xiaomi / OPPO / Vivo from killing VPN or hotspot when the screen locks'**
+  String get batteryUnrestrictedDesc;
 
-  /// No description provided for @bankPrivacyHotspotWarnDesc.
+  /// No description provided for @batteryUnrestrictedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Hiding USB Debugging stops Android\'s background ADB service on Android 11+, which may pause VPN Hotspot until you turn off Hide Dev Mode.'**
-  String get bankPrivacyHotspotWarnDesc;
+  /// **'Keep VPN & Hotspot Running (Unrestricted Battery)'**
+  String get batteryUnrestrictedTitle;
 
-  /// No description provided for @bankPrivacyFlagsSection.
+  /// No description provided for @carrierCustomHostAppliedTip.
   ///
   /// In en, this message translates to:
-  /// **'Live Debugging Flags'**
-  String get bankPrivacyFlagsSection;
+  /// **'Applied {host} as SNI override (Reality nodes preserved).'**
+  String carrierCustomHostAppliedTip(String host);
 
-  /// No description provided for @bankPrivacyFlagDevTitle.
+  /// No description provided for @carrierCustomHostApplyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Developer Options'**
-  String get bankPrivacyFlagDevTitle;
+  /// **'Apply \"{host}\" to active Profile'**
+  String carrierCustomHostApplyTitle(String host);
 
-  /// No description provided for @bankPrivacyFlagUsbTitle.
+  /// No description provided for @carrierCustomHostDnsRow.
   ///
   /// In en, this message translates to:
-  /// **'USB Debugging'**
-  String get bankPrivacyFlagUsbTitle;
+  /// **'4G DNS Resolution'**
+  String get carrierCustomHostDnsRow;
 
-  /// No description provided for @bankPrivacyFlagWifiTitle.
+  /// No description provided for @carrierCustomHostHttpRow.
   ///
   /// In en, this message translates to:
-  /// **'Wireless Debugging'**
-  String get bankPrivacyFlagWifiTitle;
+  /// **'HTTP Port 80'**
+  String get carrierCustomHostHttpRow;
 
-  /// No description provided for @bankPrivacyOpenDevSettings.
+  /// No description provided for @carrierCustomHostInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Open System Developer Options'**
-  String get bankPrivacyOpenDevSettings;
-
-  /// No description provided for @bankPrivacyBankToolsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Banking VPN Bypass & Quick Shortcut'**
-  String get bankPrivacyBankToolsSection;
-
-  /// No description provided for @bankPrivacyBypassBankTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Bypass Banking & VNeID from VPN'**
-  String get bankPrivacyBypassBankTitle;
-
-  /// No description provided for @bankPrivacyBypassBankDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Exclude banking apps, e-wallets, and VNeID from VPN IP so they don\'t reject foreign nodes'**
-  String get bankPrivacyBypassBankDesc;
-
-  /// No description provided for @bankPrivacyManageAccessTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Customize App Access Control'**
-  String get bankPrivacyManageAccessTitle;
-
-  /// No description provided for @bankPrivacyTileTipTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Quick Settings Tile: \"Hide Dev Mode\"'**
-  String get bankPrivacyTileTipTitle;
-
-  /// No description provided for @bankPrivacyTileTipDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Pull down Quick Settings -> Edit -> drag \"Hide Dev Mode\" tile to toggle stealth in 1 tap from any app'**
-  String get bankPrivacyTileTipDesc;
-
-  /// No description provided for @bankPrivacyHotspotShortcutTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Dev Mode for Banking Apps'**
-  String get bankPrivacyHotspotShortcutTitle;
-
-  /// No description provided for @bankPrivacyHotspotShortcutDescSafe.
-  ///
-  /// In en, this message translates to:
-  /// **'Developer & debugging flags are hidden — safe for banking'**
-  String get bankPrivacyHotspotShortcutDescSafe;
-
-  /// No description provided for @bankPrivacyHotspotShortcutDescExposed.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} debugging flag(s) ON — tap to hide before opening banking apps'**
-  String bankPrivacyHotspotShortcutDescExposed(int count);
-
-  /// No description provided for @carrierProbeSupportedSimsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Supported SIMs'**
-  String get carrierProbeSupportedSimsLabel;
-
-  /// No description provided for @carrierProbeSupportedSimsValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY'**
-  String get carrierProbeSupportedSimsValue;
-
-  /// No description provided for @carrierPlanHttp80Open.
-  ///
-  /// In en, this message translates to:
-  /// **'HTTP 80 Open (KLVTLT / WebSocket)'**
-  String get carrierPlanHttp80Open;
-
-  /// No description provided for @carrierDoctorDataHttp80Only.
-  ///
-  /// In en, this message translates to:
-  /// **'Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node'**
-  String get carrierDoctorDataHttp80Only;
-
-  /// No description provided for @carrierDoctorPortsHttp80Klvtlt.
-  ///
-  /// In en, this message translates to:
-  /// **'HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes'**
-  String get carrierDoctorPortsHttp80Klvtlt;
-
-  /// No description provided for @bankPrivacyHeroHotspotSafeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Dev Hidden · USB Debug Kept'**
-  String get bankPrivacyHeroHotspotSafeTitle;
-
-  /// No description provided for @bankPrivacyHeroHotspotSafeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Developer Options & Wireless ADB are hidden while keeping USB Debugging active so Wi-Fi VPN Hotspot never drops (works on 4G/5G too).'**
-  String get bankPrivacyHeroHotspotSafeDesc;
-
-  /// No description provided for @bankPrivacyMasterToggleDescKeepHotspot.
-  ///
-  /// In en, this message translates to:
-  /// **'Dev Options hidden · USB Debugging stays ON for Hotspot (strict banks may still check USB Debug)'**
-  String get bankPrivacyMasterToggleDescKeepHotspot;
-
-  /// No description provided for @bankPrivacyModeKeepHotspotTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep USB Debug · Hotspot Mode'**
-  String get bankPrivacyModeKeepHotspotTitle;
-
-  /// No description provided for @bankPrivacyModeKeepHotspotDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Keeps USB Debugging ON so Wi-Fi VPN Hotspot works on 4G/5G, and only hides Dev Options & Wireless ADB. Strict banks may still block.'**
-  String get bankPrivacyModeKeepHotspotDesc;
-
-  /// No description provided for @bankPrivacyModeFullTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide All · Strictest Bank Mode'**
-  String get bankPrivacyModeFullTitle;
-
-  /// No description provided for @bankPrivacyModeFullDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Hides Dev Options, USB Debugging, and Wireless ADB. Pauses ADB Wi-Fi Hotspot until restored.'**
-  String get bankPrivacyModeFullDesc;
-
-  /// No description provided for @bankPrivacyOfflineFullWarnTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'On 4G/5G without Wi-Fi right now'**
-  String get bankPrivacyOfflineFullWarnTitle;
-
-  /// No description provided for @bankPrivacyOfflineFullWarnDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Hiding USB Debugging stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or use Proxy LAN) if you need Wi-Fi sharing again.'**
-  String get bankPrivacyOfflineFullWarnDesc;
-
-  /// No description provided for @bankPrivacyBypassBankActiveDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Bypassed {count} banking/wallet & VNeID apps (applied cleanly)'**
-  String bankPrivacyBypassBankActiveDesc(int count);
-
-  /// No description provided for @bankPrivacyBypassBankRemovedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Removed VPN bypass for {count} banking/wallet apps'**
-  String bankPrivacyBypassBankRemovedTip(int count);
-
-  /// No description provided for @bankPrivacyBypassBankZeroDongNote.
-  ///
-  /// In en, this message translates to:
-  /// **'SIM 0d / zero-rated plan: keep OFF and use a Vietnam VPN server so banks still have internet.'**
-  String get bankPrivacyBypassBankZeroDongNote;
-
-  /// No description provided for @carrierPlanFptPlay.
-  ///
-  /// In en, this message translates to:
-  /// **'FPT Play'**
-  String get carrierPlanFptPlay;
-
-  /// No description provided for @carrierPlanSpotify.
-  ///
-  /// In en, this message translates to:
-  /// **'Spotify'**
-  String get carrierPlanSpotify;
-
-  /// No description provided for @carrierPlanNetflix.
-  ///
-  /// In en, this message translates to:
-  /// **'Netflix'**
-  String get carrierPlanNetflix;
-
-  /// No description provided for @bankPrivacyHeroDebugOnlyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'2 Debugging Flags Hidden · Bank Ready'**
-  String get bankPrivacyHeroDebugOnlyTitle;
-
-  /// No description provided for @bankPrivacyMasterToggleDescDebugOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'USB & Wireless Debugging are OFF (Developer Options stayed ON) — toggle OFF anytime to restore'**
-  String get bankPrivacyMasterToggleDescDebugOnly;
-
-  /// No description provided for @bankPrivacyModeDebugOnlyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide 2 Debugging Flags · Keep Dev Options (Default)'**
-  String get bankPrivacyModeDebugOnlyTitle;
-
-  /// No description provided for @bankPrivacyModeDebugOnlyDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Turns OFF USB & Wireless Debugging for banking apps while leaving Developer Options ON. Pauses ADB Hotspot until restored.'**
-  String get bankPrivacyModeDebugOnlyDesc;
-
-  /// No description provided for @bankPrivacyHotspotCompatLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'ADB Wi-Fi VPN Hotspot'**
-  String get bankPrivacyHotspotCompatLabel;
-
-  /// No description provided for @bankPrivacyHotspotCompatReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Available (USB Debug ON)'**
-  String get bankPrivacyHotspotCompatReady;
-
-  /// No description provided for @bankPrivacyHotspotCompatPaused.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused (USB Debug OFF)'**
-  String get bankPrivacyHotspotCompatPaused;
-
-  /// No description provided for @bankPrivacyFlagUsbDescOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Currently ON (needed for ADB Wi-Fi Hotspot · toggle OFF before strict banking)'**
-  String get bankPrivacyFlagUsbDescOn;
-
-  /// No description provided for @bankPrivacyFlagWifiDescOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Currently ON (toggle OFF to hide from banking apps)'**
-  String get bankPrivacyFlagWifiDescOn;
-
-  /// No description provided for @bankPrivacyFlagDevDescOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Currently ON (most banks allow this when USB & Wireless Debugging are OFF)'**
-  String get bankPrivacyFlagDevDescOn;
-
-  /// No description provided for @bankPrivacyFlagHiddenDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Turned OFF · Hidden from banking apps'**
-  String get bankPrivacyFlagHiddenDesc;
-
-  /// No description provided for @bankPrivacyFlagToggledOffTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Turned OFF & hidden: {flag}'**
-  String bankPrivacyFlagToggledOffTip(String flag);
-
-  /// No description provided for @bankPrivacyFlagToggledOnTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Turned ON: {flag}'**
-  String bankPrivacyFlagToggledOnTip(String flag);
-
-  /// No description provided for @bankPrivacyQuickLaunchSection.
-  ///
-  /// In en, this message translates to:
-  /// **'1-Tap Safe Banking Launcher'**
-  String get bankPrivacyQuickLaunchSection;
-
-  /// No description provided for @bankPrivacyQuickLaunchEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No installed Vietnamese banking apps detected yet'**
-  String get bankPrivacyQuickLaunchEmpty;
-
-  /// No description provided for @bankPrivacyQuickLaunchHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to hide debugging and open app directly'**
-  String get bankPrivacyQuickLaunchHint;
-
-  /// No description provided for @bankPrivacyQuickLaunchMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Show {count} more banking apps'**
-  String bankPrivacyQuickLaunchMore(int count);
-
-  /// No description provided for @bankPrivacyQuickLaunchLess.
-  ///
-  /// In en, this message translates to:
-  /// **'Show fewer banking apps'**
-  String get bankPrivacyQuickLaunchLess;
-
-  /// No description provided for @bankPrivacyLaunchedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Debugging hidden · Opened {app}'**
-  String bankPrivacyLaunchedTip(String app);
-
-  /// No description provided for @bankPrivacyAutoRestoreTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-Restore Debugging Timer'**
-  String get bankPrivacyAutoRestoreTitle;
-
-  /// No description provided for @bankPrivacyAutoRestoreOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get bankPrivacyAutoRestoreOff;
-
-  /// No description provided for @bankPrivacyAutoRestoreMinutes.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes} min'**
-  String bankPrivacyAutoRestoreMinutes(int minutes);
-
-  /// No description provided for @bankPrivacyAutoRestoreDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatically re-enable debugging after a countdown so Hotspot never stays locked'**
-  String get bankPrivacyAutoRestoreDesc;
-
-  /// No description provided for @bankPrivacyAutoRestoreActiveDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-restores debugging in about {minutes} min (or tap Done in notification)'**
-  String bankPrivacyAutoRestoreActiveDesc(int minutes);
-
-  /// No description provided for @bankPrivacyAutoRestoreSetTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-restore timer: {value}'**
-  String bankPrivacyAutoRestoreSetTip(String value);
-
-  /// No description provided for @tetherBankProxySection.
-  ///
-  /// In en, this message translates to:
-  /// **'Bank-Safe Wi-Fi Sharing (Proxy LAN · No ADB)'**
-  String get tetherBankProxySection;
-
-  /// No description provided for @tetherBankProxyToggleTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Share VPN via HTTP Proxy (Allow LAN)'**
-  String get tetherBankProxyToggleTitle;
-
-  /// No description provided for @tetherBankProxyToggleDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Share 0d/VPN without keeping USB Debugging ON — works alongside strict banking apps'**
-  String get tetherBankProxyToggleDesc;
-
-  /// No description provided for @tetherBankProxyOpenSystemHotspot.
-  ///
-  /// In en, this message translates to:
-  /// **'Open System Wi-Fi Hotspot Settings'**
-  String get tetherBankProxyOpenSystemHotspot;
-
-  /// No description provided for @tetherBankProxyHideDebugNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide 2 Debugging Flags now (keep Proxy LAN running)'**
-  String get tetherBankProxyHideDebugNow;
-
-  /// No description provided for @tetherBankProxyGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'2-Step Client Setup'**
-  String get tetherBankProxyGuideTitle;
-
-  /// No description provided for @tetherBankProxyGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on System Hotspot -> On the other device, set Wi-Fi Proxy to Manual: {address}'**
-  String tetherBankProxyGuideDesc(String address);
-
-  /// No description provided for @carrierCustomHostSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom 4G Zero-Rated SNI / Host Tester'**
-  String get carrierCustomHostSection;
+  /// **'Enter a valid domain (e.g. m.tiktok.com)'**
+  String get carrierCustomHostInvalid;
 
   /// No description provided for @carrierCustomHostLabel.
   ///
   /// In en, this message translates to:
   /// **'Domain / SNI'**
   String get carrierCustomHostLabel;
+
+  /// No description provided for @carrierCustomHostNoCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'No active 4G/5G SIM network found. Turn on Mobile Data.'**
+  String get carrierCustomHostNoCellular;
 
   /// No description provided for @carrierCustomHostRun.
   ///
@@ -11192,23 +10067,11 @@ abstract class AppLocalizations {
   /// **'Probing over raw 4G…'**
   String get carrierCustomHostRunning;
 
-  /// No description provided for @carrierCustomHostInvalid.
+  /// No description provided for @carrierCustomHostSection.
   ///
   /// In en, this message translates to:
-  /// **'Enter a valid domain (e.g. m.tiktok.com)'**
-  String get carrierCustomHostInvalid;
-
-  /// No description provided for @carrierCustomHostNoCellular.
-  ///
-  /// In en, this message translates to:
-  /// **'No active 4G/5G SIM network found. Turn on Mobile Data.'**
-  String get carrierCustomHostNoCellular;
-
-  /// No description provided for @carrierCustomHostDnsRow.
-  ///
-  /// In en, this message translates to:
-  /// **'4G DNS Resolution'**
-  String get carrierCustomHostDnsRow;
+  /// **'Custom 4G SNI / Host Tester'**
+  String get carrierCustomHostSection;
 
   /// No description provided for @carrierCustomHostTlsRow.
   ///
@@ -11216,287 +10079,173 @@ abstract class AppLocalizations {
   /// **'TLS 443 Handshake'**
   String get carrierCustomHostTlsRow;
 
-  /// No description provided for @carrierCustomHostHttpRow.
+  /// No description provided for @carrierPlanFacebook.
   ///
   /// In en, this message translates to:
-  /// **'HTTP Port 80'**
-  String get carrierCustomHostHttpRow;
+  /// **'Facebook / Instagram'**
+  String get carrierPlanFacebook;
 
-  /// No description provided for @carrierCustomHostCaptiveWarn.
+  /// No description provided for @carrierPlanFptPlay.
   ///
   /// In en, this message translates to:
-  /// **'Carrier captive/recharge redirect detected on HTTP 80'**
-  String get carrierCustomHostCaptiveWarn;
+  /// **'FPT Play'**
+  String get carrierPlanFptPlay;
 
-  /// No description provided for @dashboardCarrierBankTitle.
+  /// No description provided for @carrierPlanGenericCarrier.
   ///
   /// In en, this message translates to:
-  /// **'4G Zero-Rated & Bank Shield'**
-  String get dashboardCarrierBankTitle;
+  /// **'Carrier Data Plan'**
+  String get carrierPlanGenericCarrier;
 
-  /// No description provided for @dashboardCarrierBankDesc.
+  /// No description provided for @carrierPlanLienQuan.
   ///
   /// In en, this message translates to:
-  /// **'Live SIM zero-rated status and 1-tap debugging stealth for banking apps'**
-  String get dashboardCarrierBankDesc;
+  /// **'Arena of Valor (Garena)'**
+  String get carrierPlanLienQuan;
 
-  /// No description provided for @dashboardCarrierBankTapProbe.
+  /// No description provided for @carrierPlanMyTv.
   ///
   /// In en, this message translates to:
-  /// **'Tap to inspect SIM plans & test SNI hosts'**
-  String get dashboardCarrierBankTapProbe;
+  /// **'MyTV (VinaPhone)'**
+  String get carrierPlanMyTv;
 
-  /// No description provided for @dashboardCarrierBankToggleTitle.
+  /// No description provided for @carrierPlanNetflix.
   ///
   /// In en, this message translates to:
-  /// **'Hide Debugging (Bank)'**
-  String get dashboardCarrierBankToggleTitle;
+  /// **'Netflix'**
+  String get carrierPlanNetflix;
 
-  /// No description provided for @bankPrivacyAuditSection.
+  /// No description provided for @carrierPlanSpotify.
   ///
   /// In en, this message translates to:
-  /// **'Pre-Flight Bank Audit'**
-  String get bankPrivacyAuditSection;
+  /// **'Spotify'**
+  String get carrierPlanSpotify;
 
-  /// No description provided for @bankPrivacyAuditFlagsTitle.
+  /// No description provided for @carrierPlanStandard.
   ///
   /// In en, this message translates to:
-  /// **'USB & Wireless Debugging'**
-  String get bankPrivacyAuditFlagsTitle;
+  /// **'Standard Nodes'**
+  String get carrierPlanStandard;
 
-  /// No description provided for @bankPrivacyAuditFlagsOk.
+  /// No description provided for @carrierPlanTikTok.
   ///
   /// In en, this message translates to:
-  /// **'Hidden · safe for banking'**
-  String get bankPrivacyAuditFlagsOk;
+  /// **'TikTok'**
+  String get carrierPlanTikTok;
 
-  /// No description provided for @bankPrivacyAuditFlagsWarn.
+  /// No description provided for @carrierPlanTv360.
   ///
   /// In en, this message translates to:
-  /// **'{count} debugging flag(s) exposed · Tap to hide'**
-  String bankPrivacyAuditFlagsWarn(int count);
+  /// **'TV360 (Viettel)'**
+  String get carrierPlanTv360;
 
-  /// No description provided for @bankPrivacyAuditBypassTitle.
+  /// No description provided for @carrierPlanVieOn.
   ///
   /// In en, this message translates to:
-  /// **'Banking VPN Bypass'**
-  String get bankPrivacyAuditBypassTitle;
+  /// **'VieON / ClipTV'**
+  String get carrierPlanVieOn;
 
-  /// No description provided for @bankPrivacyAuditBypassNone.
+  /// No description provided for @carrierPlanYouTube.
   ///
   /// In en, this message translates to:
-  /// **'No supported banking apps detected yet'**
-  String get bankPrivacyAuditBypassNone;
+  /// **'YouTube'**
+  String get carrierPlanYouTube;
 
-  /// No description provided for @bankPrivacyAuditBypassOk.
+  /// No description provided for @carrierPlanZalo.
   ///
   /// In en, this message translates to:
-  /// **'{bypassed} banking app(s) go DIRECT'**
-  String bankPrivacyAuditBypassOk(int bypassed);
+  /// **'Zalo'**
+  String get carrierPlanZalo;
 
-  /// No description provided for @bankPrivacyAuditBypassWarn.
+  /// No description provided for @carrierProbeAutoMatch.
   ///
   /// In en, this message translates to:
-  /// **'{bypassed}/{total} banking apps bypassed · Tap to add'**
-  String bankPrivacyAuditBypassWarn(int bypassed, int total);
+  /// **'Auto-Select Matching Node'**
+  String get carrierProbeAutoMatch;
 
-  /// No description provided for @bankPrivacyAuditA11yTitle.
+  /// No description provided for @carrierProbeAutoMatchDone.
   ///
   /// In en, this message translates to:
-  /// **'Accessibility Services'**
-  String get bankPrivacyAuditA11yTitle;
+  /// **'Switched to matching node {node}'**
+  String carrierProbeAutoMatchDone(Object node);
 
-  /// No description provided for @bankPrivacyAuditA11yOk.
+  /// No description provided for @carrierProbeBlocked.
   ///
   /// In en, this message translates to:
-  /// **'0 third-party services enabled · Safe'**
-  String get bankPrivacyAuditA11yOk;
+  /// **'Closed'**
+  String get carrierProbeBlocked;
 
-  /// No description provided for @bankPrivacyAuditA11yWarn.
+  /// No description provided for @carrierProbeCarrierLabel.
   ///
   /// In en, this message translates to:
-  /// **'{count} enabled ({names}) · Strict banks may warn'**
-  String bankPrivacyAuditA11yWarn(int count, String names);
+  /// **'Carrier'**
+  String get carrierProbeCarrierLabel;
 
-  /// No description provided for @bankPrivacyPinShortcutTooltip.
+  /// No description provided for @carrierProbeNoMatchingNode.
   ///
   /// In en, this message translates to:
-  /// **'Pin safe shortcut to Home Screen'**
-  String get bankPrivacyPinShortcutTooltip;
+  /// **'No matching data-plan node found in current profile'**
+  String get carrierProbeNoMatchingNode;
 
-  /// No description provided for @bankPrivacyManageCustomAppsTitle.
+  /// No description provided for @carrierProbeNodesSection.
   ///
   /// In en, this message translates to:
-  /// **'Pin custom safe apps'**
-  String get bankPrivacyManageCustomAppsTitle;
+  /// **'Profile Nodes by Carrier Plan'**
+  String get carrierProbeNodesSection;
 
-  /// No description provided for @bankPrivacyManageCustomAppsDesc.
+  /// No description provided for @carrierProbeReachableMs.
   ///
   /// In en, this message translates to:
-  /// **'Include extra apps in 1-tap safe banking launcher'**
-  String get bankPrivacyManageCustomAppsDesc;
+  /// **'Active · {ms}ms'**
+  String carrierProbeReachableMs(Object ms);
 
-  /// No description provided for @bankPrivacyManageCustomAppsSearchHint.
+  /// No description provided for @carrierProbeRun.
   ///
   /// In en, this message translates to:
-  /// **'App or package name'**
-  String get bankPrivacyManageCustomAppsSearchHint;
+  /// **'Scan 4G SIM Plans Now'**
+  String get carrierProbeRun;
 
-  /// No description provided for @bankPrivacyManageCustomAppsEmpty.
+  /// No description provided for @carrierProbeRunning.
   ///
   /// In en, this message translates to:
-  /// **'No matching apps found.'**
-  String get bankPrivacyManageCustomAppsEmpty;
+  /// **'Probing 4G carrier plans...'**
+  String get carrierProbeRunning;
 
-  /// No description provided for @tetherBankProxyPacTitle.
+  /// No description provided for @carrierProbeStatusAllBlocked.
   ///
   /// In en, this message translates to:
-  /// **'Auto Proxy Config (PAC URL)'**
-  String get tetherBankProxyPacTitle;
+  /// **'No plan-specific hosts reachable on port 443 or 80'**
+  String get carrierProbeStatusAllBlocked;
 
-  /// No description provided for @tetherBankProxyPacCopied.
+  /// No description provided for @carrierProbeStatusGeneralData.
   ///
   /// In en, this message translates to:
-  /// **'Copied PAC URL: {url}'**
-  String tetherBankProxyPacCopied(String url);
+  /// **'Main 4G data active (all hosts reachable)'**
+  String get carrierProbeStatusGeneralData;
 
-  /// No description provided for @tetherBankProxyPacQrTitle.
+  /// No description provided for @carrierProbeStatusNoCellular.
   ///
   /// In en, this message translates to:
-  /// **'Show PAC QR Code & Setup Guide'**
-  String get tetherBankProxyPacQrTitle;
+  /// **'Mobile data (4G/5G) is off — turn on 4G to scan'**
+  String get carrierProbeStatusNoCellular;
 
-  /// No description provided for @tetherBankProxyPacQrSubtitle.
+  /// No description provided for @carrierProbeStatusPlanHosts.
   ///
   /// In en, this message translates to:
-  /// **'Auto-direct LAN & Vietnamese banking apps on client devices'**
-  String get tetherBankProxyPacQrSubtitle;
+  /// **'Plan-specific service hosts reachable on 4G/5G'**
+  String get carrierProbeStatusPlanHosts;
 
-  /// No description provided for @tetherBankProxyPacQrDesc.
+  /// No description provided for @carrierProbeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'On iPhone/iPad Wi-Fi → HTTP Proxy → Auto, or macOS/Windows Auto Proxy Configuration, paste this PAC URL. Banking & LAN traffic goes DIRECT automatically.'**
-  String get tetherBankProxyPacQrDesc;
+  /// **'Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes'**
+  String get carrierProbeSubtitle;
 
-  /// No description provided for @carrierCustomHostActiveTitle.
+  /// No description provided for @carrierProbeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Active SNI override: {host}'**
-  String carrierCustomHostActiveTitle(String host);
-
-  /// No description provided for @carrierCustomHostActiveDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to revert all nodes to their original profile SNI/Host'**
-  String get carrierCustomHostActiveDesc;
-
-  /// No description provided for @carrierCustomHostApplyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Apply \"{host}\" to active Profile'**
-  String carrierCustomHostApplyTitle(String host);
-
-  /// No description provided for @carrierCustomHostApplyDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Overrides TLS SNI / WS Host non-destructively (skips Reality nodes)'**
-  String get carrierCustomHostApplyDesc;
-
-  /// No description provided for @carrierCustomHostAppliedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Applied {host} as 0d SNI override (Reality nodes preserved).'**
-  String carrierCustomHostAppliedTip(String host);
-
-  /// No description provided for @carrierCustomHostRevertedTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Reverted Profile back to original SNI/Host settings.'**
-  String get carrierCustomHostRevertedTip;
-
-  /// No description provided for @bankPrivacyGuardSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Continuous Bank Guard & Alerts'**
-  String get bankPrivacyGuardSection;
-
-  /// No description provided for @bankPrivacyGuardTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Persistent Status Notification'**
-  String get bankPrivacyGuardTitle;
-
-  /// No description provided for @bankPrivacyGuardDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Always show live USB Debugging state (tap to hide/restore) and alert automatically when opening banking apps'**
-  String get bankPrivacyGuardDesc;
-
-  /// No description provided for @bankPrivacyGuardUsageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Detect Banking App Launch'**
-  String get bankPrivacyGuardUsageTitle;
-
-  /// No description provided for @bankPrivacyGuardUsageReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Active · Pops a 1-tap alert whenever you open a banking/wallet app with Debugging ON'**
-  String get bankPrivacyGuardUsageReady;
-
-  /// No description provided for @bankPrivacyGuardUsageNeed.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)'**
-  String get bankPrivacyGuardUsageNeed;
-
-  /// No description provided for @bankPrivacyGuardNotifPermTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Notification Permission Required'**
-  String get bankPrivacyGuardNotifPermTitle;
-
-  /// No description provided for @bankPrivacyGuardNotifPermDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to open App Info and allow notifications for FlClash'**
-  String get bankPrivacyGuardNotifPermDesc;
-
-  /// No description provided for @bankPrivacyGuardNeedSecureDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately'**
-  String get bankPrivacyGuardNeedSecureDesc;
-
-  /// No description provided for @coreMemoryMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Core memory budget'**
-  String get coreMemoryMode;
-
-  /// No description provided for @coreMemoryModeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Soft Go runtime limit to help prevent Android background kills'**
-  String get coreMemoryModeDesc;
-
-  /// No description provided for @coreMemoryModeLow.
-  ///
-  /// In en, this message translates to:
-  /// **'Low RAM (96 MB)'**
-  String get coreMemoryModeLow;
-
-  /// No description provided for @coreMemoryModeBalanced.
-  ///
-  /// In en, this message translates to:
-  /// **'Balanced (160 MB)'**
-  String get coreMemoryModeBalanced;
-
-  /// No description provided for @coreMemoryModeMaximum.
-  ///
-  /// In en, this message translates to:
-  /// **'Maximum (Unlimited)'**
-  String get coreMemoryModeMaximum;
+  /// **'SIM Data Plan Diagnostics'**
+  String get carrierProbeTitle;
 
   /// No description provided for @delayTestConcurrency.
   ///
@@ -11510,23 +10259,101 @@ abstract class AppLocalizations {
   /// **'{count} nodes at once'**
   String delayTestConcurrencySlots(int count);
 
+  /// No description provided for @hideTimeoutProxiesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep proxy list clean by hiding unreachable nodes'**
+  String get hideTimeoutProxiesDesc;
+
+  /// No description provided for @homeWidgetAddDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Live speed, 1-tap toggle, devices, expiry & security shield on your launcher'**
+  String get homeWidgetAddDesc;
+
+  /// No description provided for @homeWidgetAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Home Screen Widget'**
+  String get homeWidgetAddTitle;
+
+  /// No description provided for @homeWidgetPinFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press your home screen, choose Widgets, and drag FlClash onto the screen'**
+  String get homeWidgetPinFallback;
+
+  /// No description provided for @homeWidgetPinRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm adding the FlClash widget on your home screen'**
+  String get homeWidgetPinRequested;
+
+  /// No description provided for @hotspotCopiedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied proxy address: {address}'**
+  String hotspotCopiedTip(Object address);
+
+  /// No description provided for @hotspotLanProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Share proxy over Wi-Fi hotspot (LAN)'**
+  String get hotspotLanProxy;
+
+  /// No description provided for @hotspotLanProxyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open local mixed proxy port so tethered devices can configure manual HTTP/SOCKS proxy'**
+  String get hotspotLanProxyDesc;
+
+  /// No description provided for @hotspotProxyAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot proxy address (tap to copy)'**
+  String get hotspotProxyAddress;
+
+  /// No description provided for @hotspotRootEnabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Root transparent hotspot VPN enabled'**
+  String get hotspotRootEnabledTip;
+
+  /// No description provided for @hotspotRootFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to enable root hotspot tunnel. Ensure TUN is active and root (su) is granted.'**
+  String get hotspotRootFailed;
+
+  /// No description provided for @hotspotRootShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent hotspot VPN tunnel (Root)'**
+  String get hotspotRootShare;
+
+  /// No description provided for @hotspotRootShareDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward tethered hotspot traffic directly through TUN using iptables and su'**
+  String get hotspotRootShareDesc;
+
+  /// No description provided for @hotspotSectionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-root sharing uses LAN HTTP/SOCKS proxy on tethered devices. Root mode routes hotspot traffic transparently through TUN.'**
+  String get hotspotSectionDesc;
+
+  /// No description provided for @hotspotSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot VPN Sharing'**
+  String get hotspotSectionTitle;
+
   /// No description provided for @mtuPreset4gVn.
   ///
   /// In en, this message translates to:
   /// **'1400 · 4G/5G VN (Recommended)'**
   String get mtuPreset4gVn;
-
-  /// No description provided for @mtuPresetStandard.
-  ///
-  /// In en, this message translates to:
-  /// **'1500 · Standard Ethernet/Wi-Fi'**
-  String get mtuPresetStandard;
-
-  /// No description provided for @mtuPresetJumbo.
-  ///
-  /// In en, this message translates to:
-  /// **'9000 · Jumbo Frame'**
-  String get mtuPresetJumbo;
 
   /// No description provided for @mtuPresetCustom.
   ///
@@ -11534,65 +10361,203 @@ abstract class AppLocalizations {
   /// **'Custom...'**
   String get mtuPresetCustom;
 
-  /// No description provided for @resetCellularIpTitle.
+  /// No description provided for @mtuPresetIpv6Min.
   ///
   /// In en, this message translates to:
-  /// **'Reset 4G/5G cellular IP'**
-  String get resetCellularIpTitle;
+  /// **'1280 · IPv6 Minimum (High Compatibility)'**
+  String get mtuPresetIpv6Min;
 
-  /// No description provided for @resetCellularIpDesc.
+  /// No description provided for @mtuPresetJumbo.
   ///
   /// In en, this message translates to:
-  /// **'Cycles mobile data for ~2s via Shizuku / Root to obtain a fresh carrier IP and reset sockets'**
-  String get resetCellularIpDesc;
+  /// **'9000 · Jumbo Frame'**
+  String get mtuPresetJumbo;
 
-  /// No description provided for @resetCellularIpRunning.
+  /// No description provided for @mtuPresetStandard.
   ///
   /// In en, this message translates to:
-  /// **'Resetting 4G/5G IP...'**
-  String get resetCellularIpRunning;
+  /// **'1500 · Standard Ethernet/Wi-Fi'**
+  String get mtuPresetStandard;
 
-  /// No description provided for @resetCellularIpDone.
+  /// No description provided for @networkAutoSwitchDesc.
   ///
   /// In en, this message translates to:
-  /// **'Cellular data cycled — sockets refreshed for your new IP.'**
-  String get resetCellularIpDone;
+  /// **'Automatically switch to fastest matching carrier-plan node on 4G and restore normal node on Wi-Fi'**
+  String get networkAutoSwitchDesc;
 
-  /// No description provided for @resetCellularIpNeedPrivilege.
+  /// No description provided for @networkAutoSwitchTitle.
   ///
   /// In en, this message translates to:
-  /// **'Start Shizuku or pair Wireless Debugging in Hotspot Hub first to cycle mobile data.'**
-  String get resetCellularIpNeedPrivilege;
+  /// **'Auto-Switch Node (Wi-Fi ↔ 4G/5G)'**
+  String get networkAutoSwitchTitle;
 
-  /// No description provided for @resetCellularIpFailed.
+  /// No description provided for @oemCompatSectionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Unable to toggle mobile data automatically on this device.'**
-  String get resetCellularIpFailed;
+  /// **'Device Brand Setup'**
+  String get oemCompatSectionTitle;
 
-  /// No description provided for @resetCellularIpConfirmDesc.
+  /// No description provided for @oemHuaweiGuideDesc.
   ///
   /// In en, this message translates to:
-  /// **'Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.'**
-  String get resetCellularIpConfirmDesc;
+  /// **'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.'**
+  String get oemHuaweiGuideDesc;
 
-  /// No description provided for @dailyTrafficChartSemantics.
+  /// No description provided for @oemHuaweiGuideTitle.
   ///
   /// In en, this message translates to:
-  /// **'Daily traffic chart for the last {count} days, peak {peak}'**
-  String dailyTrafficChartSemantics(int count, String peak);
+  /// **'Huawei / Honor (EMUI & MagicOS)'**
+  String get oemHuaweiGuideTitle;
 
-  /// No description provided for @dashboardMoveUp.
+  /// No description provided for @oemOpenBackgroundSettings.
   ///
   /// In en, this message translates to:
-  /// **'Move up'**
-  String get dashboardMoveUp;
+  /// **'Open Brand Background & Battery Settings'**
+  String get oemOpenBackgroundSettings;
 
-  /// No description provided for @dashboardMoveDown.
+  /// No description provided for @oemOppoVivoGuideDesc.
   ///
   /// In en, this message translates to:
-  /// **'Move down'**
-  String get dashboardMoveDown;
+  /// **'Turn ON \"Disable permission monitoring\" at the bottom of Developer Options and avoid tapping the top yellow bar.'**
+  String get oemOppoVivoGuideDesc;
+
+  /// No description provided for @oemOppoVivoGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OPPO / Realme / Vivo (ColorOS & OriginOS)'**
+  String get oemOppoVivoGuideTitle;
+
+  /// No description provided for @oemSamsungGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.'**
+  String get oemSamsungGuideDesc;
+
+  /// No description provided for @oemSamsungGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung Galaxy (One UI)'**
+  String get oemSamsungGuideTitle;
+
+  /// No description provided for @oemTranssionGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.'**
+  String get oemTranssionGuideDesc;
+
+  /// No description provided for @oemTranssionGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tecno / Infinix / itel (HiOS & XOS)'**
+  String get oemTranssionGuideTitle;
+
+  /// No description provided for @oemXiaomiGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Also turn ON \"USB debugging (Security settings)\" in Developer Options so hotspot permissions are not blocked.'**
+  String get oemXiaomiGuideDesc;
+
+  /// No description provided for @oemXiaomiGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi / Redmi / POCO (MIUI & HyperOS)'**
+  String get oemXiaomiGuideTitle;
+
+  /// No description provided for @securitySectionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Controller API listens only on local loopback with random secret protection. Screen shield blocks recent-task previews and screenshots on Android.'**
+  String get securitySectionFooter;
+
+  /// No description provided for @securitySectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Privacy'**
+  String get securitySectionTitle;
+
+  /// No description provided for @systemKillSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'System VPN Kill Switch'**
+  String get systemKillSwitch;
+
+  /// No description provided for @systemKillSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Android VPN settings to enable Always-on VPN and Block connections without VPN'**
+  String get systemKillSwitchDesc;
+
+  /// No description provided for @tetherAutoShareOnVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-share Hotspot when VPN connects'**
+  String get tetherAutoShareOnVpn;
+
+  /// No description provided for @tetherAutoShareOnVpnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically start transparent VPN hotspot whenever VPN connects'**
+  String get tetherAutoShareOnVpnDesc;
+
+  /// No description provided for @tetherConnectedClientsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected Devices ({count})'**
+  String tetherConnectedClientsTitle(int count);
+
+  /// No description provided for @tetherHotspotSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Wi-Fi Hotspot (Zero-Leak)'**
+  String get tetherHotspotSection;
+
+  /// No description provided for @winHotspotActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Broadcasting {ssid} · {clients}/{maxClients} devices'**
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients);
+
+  /// No description provided for @winHotspotFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.'**
+  String get winHotspotFailedTip;
+
+  /// No description provided for @winHotspotOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows Mobile Hotspot Settings'**
+  String get winHotspotOpenSettings;
+
+  /// No description provided for @winHotspotSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PC VPN Mobile Hotspot (Windows)'**
+  String get winHotspotSectionTitle;
+
+  /// No description provided for @winHotspotSsidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot Wi-Fi Name (SSID)'**
+  String get winHotspotSsidLabel;
+
+  /// No description provided for @winHotspotStartedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows VPN Hotspot started ({ssid})'**
+  String winHotspotStartedTip(String ssid);
+
+  /// No description provided for @winHotspotToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap'**
+  String get winHotspotToggleDesc;
+
+  /// No description provided for @winHotspotToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share VPN via Windows Mobile Hotspot'**
+  String get winHotspotToggleTitle;
 }
 
 class _AppLocalizationsDelegate

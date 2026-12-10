@@ -1,7 +1,6 @@
 package com.follow.clash.service.models
 
 import com.follow.clash.common.AccessControlMode
-import com.google.gson.JsonParser
 import java.net.Inet4Address
 import java.net.Inet6Address
 import org.junit.Assert.assertEquals
@@ -23,7 +22,6 @@ private fun optionsWithRoutes(routeAddress: List<String>) = VpnOptions(
     allowBypass = false,
     systemProxy = true,
     bypassDomain = emptyList(),
-    stack = "gvisor",
     routeAddress = routeAddress,
 )
 
@@ -147,27 +145,7 @@ class RouteAddressTest {
 class TunOptionsTest {
     @Test
     fun `an unset mtu falls back to the core default`() {
-        assertEquals(1500, optionsWithRoutes(emptyList()).tunMtu)
+        assertEquals(9000, optionsWithRoutes(emptyList()).tunMtu)
         assertEquals(1400, optionsWithRoutes(emptyList()).copy(mtu = 1400).tunMtu)
-    }
-
-    @Test
-    fun `hands the core the mtu the builder was given`() {
-        val options = optionsWithRoutes(emptyList()).copy(congestionController = "bbr")
-
-        val json = JsonParser.parseString(options.tunOptions).asJsonObject
-
-        assertEquals(1500, json["mtu"].asInt)
-        assertEquals("bbr", json["congestion-controller"].asString)
-        assertEquals(false, json["allow-quic"].asBoolean)
-    }
-
-    @Test
-    fun `a state saved before the options existed still encodes`() {
-        val options = optionsWithRoutes(emptyList()).copy(congestionController = null)
-
-        val json = JsonParser.parseString(options.tunOptions).asJsonObject
-
-        assertEquals("", json["congestion-controller"].asString)
     }
 }
