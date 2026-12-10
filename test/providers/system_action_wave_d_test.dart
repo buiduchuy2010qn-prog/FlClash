@@ -299,10 +299,7 @@ void main() {
       () async {
         Future<void> verifySafeFallbacks() async {
           expect((await actions.probeCarrierPlans()).ok, isFalse);
-          expect(
-            (await actions.probeCustomCarrierHost('zalo.me')).ok,
-            isFalse,
-          );
+          expect((await actions.probeCustomCarrierHost('zalo.me')).ok, isFalse);
           expect((await actions.getOemCompatInfo()).oem, 'standard');
           expect(await actions.openOemBackgroundSettings(), isFalse);
           expect(await actions.setRootHotspotShare(true), isFalse);

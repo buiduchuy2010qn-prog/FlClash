@@ -472,7 +472,12 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
       final result = await ref
           .read(coreHandlerProvider)
           .api
-          .testDelay(proxyName, url: testUrl, timeout: timeout);
+          .testDelay(
+            proxyName,
+            url: testUrl,
+            timeout: timeout,
+            expected: expectedStatusForTestUrl(testUrl),
+          );
       return result.value;
     } catch (_) {
       return delayTimedOutValue;

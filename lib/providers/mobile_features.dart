@@ -384,3 +384,152 @@ final sniOverrideOversizedWarningProvider =
     NotifierProvider<SniOverrideOversizedWarningNotifier, bool>(
       SniOverrideOversizedWarningNotifier.new,
     );
+
+class MobileDelayTestConcurrencyNotifier extends Notifier<int> {
+  var _disposed = false;
+  var _overridden = false;
+  Completer<int>? _hydratedCompleter;
+
+  Future<int> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
+
+  @override
+  int build() {
+    _disposed = false;
+    _overridden = false;
+    final completer = Completer<int>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(maxConcurrentMobileDelayTests);
+      }
+    });
+    unawaited(_hydrate(completer));
+    return maxConcurrentMobileDelayTests;
+  }
+
+  Future<void> _hydrate(Completer<int> completer) async {
+    var result = maxConcurrentMobileDelayTests;
+    try {
+      final saved = await preferences.getMobileDelayTestConcurrency();
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
+      state = saved;
+      result = saved;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+  }
+
+  int get value => state;
+
+  set value(int next) => setConcurrency(next);
+
+  void setConcurrency(int next) {
+    final clamped = next.clamp(1, maxConcurrentDelayTests);
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
+    _overridden = true;
+    final changed = state != clamped;
+    if (changed) {
+      state = clamped;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) {
+      return;
+    }
+    unawaited(preferences.setMobileDelayTestConcurrency(clamped));
+  }
+}
+
+final mobileDelayTestConcurrencyProvider =
+    NotifierProvider<MobileDelayTestConcurrencyNotifier, int>(
+      MobileDelayTestConcurrencyNotifier.new,
+    );
+
+final delayTestConcurrencyProvider = Provider<int>((ref) {
+  if (system.isAndroid) {
+    return ref.watch(mobileDelayTestConcurrencyProvider);
+  }
+  return maxConcurrentDelayTests;
+});
+
+class AutoTestAfterSubUpdateNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoTestAfterSubUpdate();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoTestAfterSubUpdate(value);
+}
+
+final autoTestAfterSubUpdateProvider =
+    NotifierProvider<AutoTestAfterSubUpdateNotifier, bool>(
+      AutoTestAfterSubUpdateNotifier.new,
+    );
+
+class AutoSortAfterDelayTestNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoSortAfterDelayTest();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoSortAfterDelayTest(value);
+}
+
+final autoSortAfterDelayTestProvider =
+    NotifierProvider<AutoSortAfterDelayTestNotifier, bool>(
+      AutoSortAfterDelayTestNotifier.new,
+    );
+
+class AutoShareOnVpnNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoShareOnVpn();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setAutoShareOnVpn(value);
+}
+
+final autoShareOnVpnProvider = NotifierProvider<AutoShareOnVpnNotifier, bool>(
+  AutoShareOnVpnNotifier.new,
+);
+
+class AutoSwitchNodeByNetworkNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getAutoSwitchNodeByNetwork();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoSwitchNodeByNetwork(value);
+}
+
+final autoSwitchNodeByNetworkProvider =
+    NotifierProvider<AutoSwitchNodeByNetworkNotifier, bool>(
+      AutoSwitchNodeByNetworkNotifier.new,
+    );
+
+class RootHotspotShareNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getRootHotspotShare();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setRootHotspotShare(value);
+}
+
+final rootHotspotShareProvider =
+    NotifierProvider<RootHotspotShareNotifier, bool>(
+      RootHotspotShareNotifier.new,
+    );

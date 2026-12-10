@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'bank_privacy_adb_section.dart';
+
 Future<void> showBankPrivacySheet(BuildContext context) {
   return showNestedSheet<void>(
     context,
@@ -26,6 +28,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     with WidgetsBindingObserver {
   late final ScrollController _controller;
   BankPrivacyStatus _status = const BankPrivacyStatus.unsupported();
+  AdbPairingStatus _adbStatus = const AdbPairingStatus.unsupported();
   var _loading = true;
   var _busy = false;
 
@@ -52,14 +55,111 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   }
 
   Future<void> _refresh() async {
-    final next = await ref
-        .read(systemActionProvider.notifier)
-        .getBankPrivacyStatus();
+    final actions = ref.read(systemActionProvider.notifier);
+    final (next, adb) = await (
+      actions.getBankPrivacyStatus(),
+      actions.getAdbPairingStatus(),
+    ).wait;
     if (!mounted) return;
     setState(() {
       _status = next;
+      _adbStatus = adb;
       _loading = false;
     });
+  }
+
+  Future<void> _autoGrantViaAdb() async {
+    if (_busy) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _busy = true);
+    try {
+      final actions = ref.read(systemActionProvider.notifier);
+      final result = await actions.autoGrantBankPermissionViaAdb();
+      if (!mounted) return;
+      if (result.status case final updated?) {
+        setState(() => _status = updated);
+      }
+      if (result.needsPairing) {
+        final started = await actions.startAdbPairing();
+        if (mounted) setState(() => _adbStatus = started);
+      } else {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final bannerText = result.ok
+          ? result.message
+          : (result.error.isNotEmpty ? result.error : result.message);
+      if (bannerText.isNotEmpty) {
+        dialogs.showBanner(
+          bannerText,
+          level: result.ok ? BannerLevel.success : BannerLevel.warning,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startAdbPairing() async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      final next = await ref
+          .read(systemActionProvider.notifier)
+          .startAdbPairing();
+      if (!mounted) return;
+      setState(() => _adbStatus = next);
+      if (next.hasDiscoveredPort) {
+        dialogs.showBanner(
+          l.adbPairNotificationDetected(
+            next.discoveredHost.isNotEmpty ? next.discoveredHost : '127.0.0.1',
+            next.discoveredPort,
+          ),
+          level: BannerLevel.success,
+        );
+      } else if (next.shown) {
+        dialogs.showBanner(l.adbPairNotificationShown);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancelAdbPairing() async {
+    await ref.read(systemActionProvider.notifier).cancelAdbPairing();
+    if (mounted) await _refresh();
+  }
+
+  Future<bool> _submitAdbCode({
+    required String code,
+    String? host,
+    int? port,
+  }) async {
+    final actions = ref.read(systemActionProvider.notifier);
+    final result = await actions.submitAdbPairingCode(
+      code: code,
+      host: host,
+      port: port,
+    );
+    if (!mounted) return false;
+    if (result.status case final updated?) {
+      setState(() => _adbStatus = updated);
+    }
+    if (result.message.isNotEmpty) {
+      dialogs.showBanner(
+        result.message,
+        level: result.ok ? BannerLevel.success : BannerLevel.error,
+      );
+    }
+    if (result.ok) {
+      if (result.permissionGranted) {
+        await _refresh();
+      } else {
+        await _autoGrantViaAdb();
+      }
+    }
+    return result.ok;
   }
 
   Future<void> _toggleBankPrivacy(bool enable) async {
@@ -307,8 +407,21 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
               sliver: SliverList.list(
                 children: [
                   _buildOverviewSection(context),
-                  if (!_loading && !_status.hasWriteSecureSettings)
+                  if (!_loading && !_status.hasWriteSecureSettings) ...[
+                    BankPrivacyAdbSection(
+                      bankStatus: _status,
+                      adbStatus: _adbStatus,
+                      busy: _busy,
+                      onAutoGrant: _autoGrantViaAdb,
+                      onStartPairing: _startAdbPairing,
+                      onCancelPairing: _cancelAdbPairing,
+                      onOpenWirelessDebugging: () => ref
+                          .read(systemActionProvider.notifier)
+                          .openWirelessDebuggingSettings(),
+                      onSubmitCode: _submitAdbCode,
+                    ),
                     _buildPermissionSetupSection(context),
+                  ],
                   _buildFlagsSection(context),
                 ],
               ),

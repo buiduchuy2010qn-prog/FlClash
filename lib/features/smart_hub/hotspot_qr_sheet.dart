@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum LanProxyScheme { http, socks5 }
 
@@ -32,7 +35,7 @@ Future<void> showHotspotQrSheet(
   );
 }
 
-class HotspotQrSheet extends StatefulWidget {
+class HotspotQrSheet extends ConsumerStatefulWidget {
   const HotspotQrSheet({
     super.key,
     required this.host,
@@ -45,10 +48,10 @@ class HotspotQrSheet extends StatefulWidget {
   final LanProxyScheme initialScheme;
 
   @override
-  State<HotspotQrSheet> createState() => _HotspotQrSheetState();
+  ConsumerState<HotspotQrSheet> createState() => _HotspotQrSheetState();
 }
 
-class _HotspotQrSheetState extends State<HotspotQrSheet> {
+class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
   late final ScrollController _controller;
   late LanProxyScheme _scheme;
 
@@ -65,7 +68,11 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
     super.dispose();
   }
 
-  Widget _buildQrCard(BuildContext context, String endpoint) {
+  Widget _buildQrCard(
+    BuildContext context, {
+    required String qrData,
+    required String displayEndpoint,
+  }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
 
@@ -77,10 +84,10 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
         child: Column(
           children: [
-            Center(child: QrCodeView(data: endpoint, size: 220)),
+            Center(child: QrCodeView(data: qrData, size: 220)),
             const SizedBox(height: 12),
             Text(
-              endpoint,
+              displayEndpoint,
               textAlign: TextAlign.center,
               style: AppTextStyle.headline
                   .of(context, emphasized: true)
@@ -121,9 +128,32 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
     );
   }
 
-  Widget _buildGuideSection(BuildContext context) {
+  Widget _buildManualDetailsSection(
+    BuildContext context, {
+    required String host,
+    required String displayHost,
+  }) {
     final l = context.appLocalizations;
-    final host = widget.host.trim();
+    return generateSection(
+      title: l.tetherEndpointSection,
+      items: [
+        ListItem(
+          title: Text(l.tetherHostIpLabel),
+          subtitle: Text(displayHost),
+          trailing: const GlyphIcon(AppGlyphs.copy),
+          onTap: () => unawaited(dialogs.copy(host)),
+        ),
+        DetailRow.text(
+          title: l.tetherPortLabel,
+          value: '${widget.port}',
+          copyable: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGuideSection(BuildContext context, String displayHost) {
+    final l = context.appLocalizations;
     return generateSection(
       title: l.tetherGuideSection,
       footer: l.tetherQrSameWifiNote,
@@ -131,11 +161,11 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
       items: [
         DetailRow.stacked(
           title: l.tetherGuideMobileTitle,
-          value: l.tetherGuideMobileSteps(host, widget.port),
+          value: l.tetherGuideMobileSteps(displayHost, widget.port),
         ),
         DetailRow.stacked(
           title: l.tetherGuideDesktopTitle,
-          value: l.tetherGuideDesktopSteps(host, widget.port),
+          value: l.tetherGuideDesktopSteps(displayHost, widget.port),
         ),
       ],
     );
@@ -144,8 +174,18 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    final hideIp = ref.watch(
+      appSettingProvider.select((state) => state.hideIp),
+    );
+    final rawHost = widget.host.trim();
+    final displayHost = hideIp ? IpQualityText.mask : rawHost;
     final endpoint = formatLanProxyEndpoint(
-      widget.host,
+      rawHost,
+      widget.port,
+      scheme: _scheme,
+    );
+    final displayEndpoint = formatLanProxyEndpoint(
+      displayHost,
       widget.port,
       scheme: _scheme,
     );
@@ -171,9 +211,18 @@ class _HotspotQrSheetState extends State<HotspotQrSheet> {
                     value: _scheme,
                     onChanged: (next) => setState(() => _scheme = next),
                   ),
-                  _buildQrCard(context, endpoint),
+                  _buildQrCard(
+                    context,
+                    qrData: endpoint,
+                    displayEndpoint: displayEndpoint,
+                  ),
                   _buildCopyButton(context, endpoint),
-                  _buildGuideSection(context),
+                  _buildManualDetailsSection(
+                    context,
+                    host: rawHost,
+                    displayHost: displayHost,
+                  ),
+                  _buildGuideSection(context, displayHost),
                 ],
               ),
             ),

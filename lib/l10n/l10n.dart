@@ -9796,6 +9796,768 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Install now'**
   String get updateInstallNow;
+
+  /// No description provided for @adbNotPairedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired'**
+  String get adbNotPairedStatus;
+
+  /// No description provided for @adbPairCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit Pairing Code'**
+  String get adbPairCodeLabel;
+
+  /// No description provided for @adbPairHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IP / Host (optional)'**
+  String get adbPairHostLabel;
+
+  /// No description provided for @adbPairInvalidCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid 6-digit pairing code'**
+  String get adbPairInvalidCode;
+
+  /// No description provided for @adbPairManualToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Pairing Input (Fallback)'**
+  String get adbPairManualToggle;
+
+  /// No description provided for @adbPairNotificationDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {host}:{port} — pull down notification to enter 6-digit code'**
+  String adbPairNotificationDetected(Object host, Object port);
+
+  /// No description provided for @adbPairNotificationShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code'**
+  String get adbPairNotificationShown;
+
+  /// No description provided for @adbPairOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Wireless Debugging Settings'**
+  String get adbPairOpenSettings;
+
+  /// No description provided for @adbPairPortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing Port (optional)'**
+  String get adbPairPortLabel;
+
+  /// No description provided for @adbPairShowNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Auto-Detect Pairing Notification'**
+  String get adbPairShowNotification;
+
+  /// No description provided for @adbPairSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Now'**
+  String get adbPairSubmit;
+
+  /// No description provided for @adbPairSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku'**
+  String get adbPairSubtitle;
+
+  /// No description provided for @adbPairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless Debugging (No Shizuku)'**
+  String get adbPairTitle;
+
+  /// No description provided for @adbPairedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired'**
+  String get adbPairedStatus;
+
+  /// No description provided for @autoSortAfterDelayTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto sort servers by fastest delay'**
+  String get autoSortAfterDelayTest;
+
+  /// No description provided for @autoSortAfterDelayTestDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch node ordering to lowest delay automatically whenever ping tests complete'**
+  String get autoSortAfterDelayTestDesc;
+
+  /// No description provided for @autoStartOnBoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start on device boot'**
+  String get autoStartOnBoot;
+
+  /// No description provided for @autoStartOnBootDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN automatically after the device restarts'**
+  String get autoStartOnBootDesc;
+
+  /// No description provided for @autoTestAfterSubUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto ping servers after subscription update'**
+  String get autoTestAfterSubUpdate;
+
+  /// No description provided for @autoTestAfterSubUpdateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait 2s after profile refresh then measure latencies automatically when connected'**
+  String get autoTestAfterSubUpdateDesc;
+
+  /// No description provided for @autoVpnOffWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-disconnect on Wi-Fi'**
+  String get autoVpnOffWifi;
+
+  /// No description provided for @autoVpnOffWifiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop VPN automatically once Wi-Fi becomes available'**
+  String get autoVpnOffWifiDesc;
+
+  /// No description provided for @autoVpnOnCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-connect on cellular (4G/5G)'**
+  String get autoVpnOnCellular;
+
+  /// No description provided for @autoVpnOnCellularDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect VPN automatically when switching to mobile data'**
+  String get autoVpnOnCellularDesc;
+
+  /// No description provided for @autoVpnOnUntrustedWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-connect VPN on untrusted Wi-Fi'**
+  String get autoVpnOnUntrustedWifi;
+
+  /// No description provided for @autoVpnOnUntrustedWifiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list'**
+  String get autoVpnOnUntrustedWifiDesc;
+
+  /// No description provided for @autoVpnSectionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses ConnectivityManager transport events without Location permission. Manual toggles pause auto-switching for 45 seconds.'**
+  String get autoVpnSectionDesc;
+
+  /// No description provided for @autoVpnSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-VPN & Boot'**
+  String get autoVpnSectionTitle;
+
+  /// No description provided for @autoVpnTrustedWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-disconnect only on Trusted Wi-Fi'**
+  String get autoVpnTrustedWifiOnly;
+
+  /// No description provided for @autoVpnTrustedWifiOnlyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below'**
+  String get autoVpnTrustedWifiOnlyDesc;
+
+  /// No description provided for @automationSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation & Smart Defaults'**
+  String get automationSectionTitle;
+
+  /// No description provided for @bankPrivacyGrantAutoDescPairFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires 1-time Wireless ADB pairing (or Shizuku/Root) — tap to open setup now'**
+  String get bankPrivacyGrantAutoDescPairFirst;
+
+  /// No description provided for @bankPrivacyGrantAutoDescReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root'**
+  String get bankPrivacyGrantAutoDescReady;
+
+  /// No description provided for @bankPrivacyGrantAutoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant 1-Time Permission (Required Once)'**
+  String get bankPrivacyGrantAutoTitle;
+
+  /// No description provided for @batteryUnrestrictedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent Android / Xiaomi / OPPO / Vivo from killing VPN or hotspot when the screen locks'**
+  String get batteryUnrestrictedDesc;
+
+  /// No description provided for @batteryUnrestrictedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep VPN & Hotspot Running (Unrestricted Battery)'**
+  String get batteryUnrestrictedTitle;
+
+  /// No description provided for @carrierCustomHostAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {host} as SNI override (Reality nodes preserved).'**
+  String carrierCustomHostAppliedTip(String host);
+
+  /// No description provided for @carrierCustomHostApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply \"{host}\" to active Profile'**
+  String carrierCustomHostApplyTitle(String host);
+
+  /// No description provided for @carrierCustomHostDnsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'4G DNS Resolution'**
+  String get carrierCustomHostDnsRow;
+
+  /// No description provided for @carrierCustomHostHttpRow.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP Port 80'**
+  String get carrierCustomHostHttpRow;
+
+  /// No description provided for @carrierCustomHostInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid domain (e.g. m.tiktok.com)'**
+  String get carrierCustomHostInvalid;
+
+  /// No description provided for @carrierCustomHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain / SNI'**
+  String get carrierCustomHostLabel;
+
+  /// No description provided for @carrierCustomHostNoCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'No active 4G/5G SIM network found. Turn on Mobile Data.'**
+  String get carrierCustomHostNoCellular;
+
+  /// No description provided for @carrierCustomHostRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe Host Over Raw 4G SIM'**
+  String get carrierCustomHostRun;
+
+  /// No description provided for @carrierCustomHostRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Probing over raw 4G…'**
+  String get carrierCustomHostRunning;
+
+  /// No description provided for @carrierCustomHostSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom 4G SNI / Host Tester'**
+  String get carrierCustomHostSection;
+
+  /// No description provided for @carrierCustomHostTlsRow.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS 443 Handshake'**
+  String get carrierCustomHostTlsRow;
+
+  /// No description provided for @carrierPlanFacebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Facebook / Instagram'**
+  String get carrierPlanFacebook;
+
+  /// No description provided for @carrierPlanFptPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'FPT Play'**
+  String get carrierPlanFptPlay;
+
+  /// No description provided for @carrierPlanGenericCarrier.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier Data Plan'**
+  String get carrierPlanGenericCarrier;
+
+  /// No description provided for @carrierPlanLienQuan.
+  ///
+  /// In en, this message translates to:
+  /// **'Arena of Valor (Garena)'**
+  String get carrierPlanLienQuan;
+
+  /// No description provided for @carrierPlanMyTv.
+  ///
+  /// In en, this message translates to:
+  /// **'MyTV (VinaPhone)'**
+  String get carrierPlanMyTv;
+
+  /// No description provided for @carrierPlanNetflix.
+  ///
+  /// In en, this message translates to:
+  /// **'Netflix'**
+  String get carrierPlanNetflix;
+
+  /// No description provided for @carrierPlanSpotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify'**
+  String get carrierPlanSpotify;
+
+  /// No description provided for @carrierPlanStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Nodes'**
+  String get carrierPlanStandard;
+
+  /// No description provided for @carrierPlanTikTok.
+  ///
+  /// In en, this message translates to:
+  /// **'TikTok'**
+  String get carrierPlanTikTok;
+
+  /// No description provided for @carrierPlanTv360.
+  ///
+  /// In en, this message translates to:
+  /// **'TV360 (Viettel)'**
+  String get carrierPlanTv360;
+
+  /// No description provided for @carrierPlanVieOn.
+  ///
+  /// In en, this message translates to:
+  /// **'VieON / ClipTV'**
+  String get carrierPlanVieOn;
+
+  /// No description provided for @carrierPlanYouTube.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube'**
+  String get carrierPlanYouTube;
+
+  /// No description provided for @carrierPlanZalo.
+  ///
+  /// In en, this message translates to:
+  /// **'Zalo'**
+  String get carrierPlanZalo;
+
+  /// No description provided for @carrierProbeAutoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Select Matching Node'**
+  String get carrierProbeAutoMatch;
+
+  /// No description provided for @carrierProbeAutoMatchDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to matching node {node}'**
+  String carrierProbeAutoMatchDone(Object node);
+
+  /// No description provided for @carrierProbeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get carrierProbeBlocked;
+
+  /// No description provided for @carrierProbeCarrierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Carrier'**
+  String get carrierProbeCarrierLabel;
+
+  /// No description provided for @carrierProbeNoMatchingNode.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching data-plan node found in current profile'**
+  String get carrierProbeNoMatchingNode;
+
+  /// No description provided for @carrierProbeNodesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile Nodes by Carrier Plan'**
+  String get carrierProbeNodesSection;
+
+  /// No description provided for @carrierProbeReachableMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Active · {ms}ms'**
+  String carrierProbeReachableMs(Object ms);
+
+  /// No description provided for @carrierProbeRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan 4G SIM Plans Now'**
+  String get carrierProbeRun;
+
+  /// No description provided for @carrierProbeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Probing 4G carrier plans...'**
+  String get carrierProbeRunning;
+
+  /// No description provided for @carrierProbeStatusAllBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'No plan-specific hosts reachable on port 443 or 80'**
+  String get carrierProbeStatusAllBlocked;
+
+  /// No description provided for @carrierProbeStatusGeneralData.
+  ///
+  /// In en, this message translates to:
+  /// **'Main 4G data active (all hosts reachable)'**
+  String get carrierProbeStatusGeneralData;
+
+  /// No description provided for @carrierProbeStatusNoCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data (4G/5G) is off — turn on 4G to scan'**
+  String get carrierProbeStatusNoCellular;
+
+  /// No description provided for @carrierProbeStatusPlanHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan-specific service hosts reachable on 4G/5G'**
+  String get carrierProbeStatusPlanHosts;
+
+  /// No description provided for @carrierProbeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes'**
+  String get carrierProbeSubtitle;
+
+  /// No description provided for @carrierProbeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SIM Data Plan Diagnostics'**
+  String get carrierProbeTitle;
+
+  /// No description provided for @delayTestConcurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping scan concurrency'**
+  String get delayTestConcurrency;
+
+  /// No description provided for @delayTestConcurrencySlots.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} nodes at once'**
+  String delayTestConcurrencySlots(int count);
+
+  /// No description provided for @hideTimeoutProxiesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep proxy list clean by hiding unreachable nodes'**
+  String get hideTimeoutProxiesDesc;
+
+  /// No description provided for @homeWidgetAddDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Live speed, 1-tap toggle, devices, expiry & security shield on your launcher'**
+  String get homeWidgetAddDesc;
+
+  /// No description provided for @homeWidgetAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Home Screen Widget'**
+  String get homeWidgetAddTitle;
+
+  /// No description provided for @homeWidgetPinFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press your home screen, choose Widgets, and drag FlClash onto the screen'**
+  String get homeWidgetPinFallback;
+
+  /// No description provided for @homeWidgetPinRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm adding the FlClash widget on your home screen'**
+  String get homeWidgetPinRequested;
+
+  /// No description provided for @hotspotCopiedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied proxy address: {address}'**
+  String hotspotCopiedTip(Object address);
+
+  /// No description provided for @hotspotLanProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Share proxy over Wi-Fi hotspot (LAN)'**
+  String get hotspotLanProxy;
+
+  /// No description provided for @hotspotLanProxyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open local mixed proxy port so tethered devices can configure manual HTTP/SOCKS proxy'**
+  String get hotspotLanProxyDesc;
+
+  /// No description provided for @hotspotProxyAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot proxy address (tap to copy)'**
+  String get hotspotProxyAddress;
+
+  /// No description provided for @hotspotRootEnabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Root transparent hotspot VPN enabled'**
+  String get hotspotRootEnabledTip;
+
+  /// No description provided for @hotspotRootFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to enable root hotspot tunnel. Ensure TUN is active and root (su) is granted.'**
+  String get hotspotRootFailed;
+
+  /// No description provided for @hotspotRootShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent hotspot VPN tunnel (Root)'**
+  String get hotspotRootShare;
+
+  /// No description provided for @hotspotRootShareDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward tethered hotspot traffic directly through TUN using iptables and su'**
+  String get hotspotRootShareDesc;
+
+  /// No description provided for @hotspotSectionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-root sharing uses LAN HTTP/SOCKS proxy on tethered devices. Root mode routes hotspot traffic transparently through TUN.'**
+  String get hotspotSectionDesc;
+
+  /// No description provided for @hotspotSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot VPN Sharing'**
+  String get hotspotSectionTitle;
+
+  /// No description provided for @mtuPreset4gVn.
+  ///
+  /// In en, this message translates to:
+  /// **'1400 · 4G/5G VN (Recommended)'**
+  String get mtuPreset4gVn;
+
+  /// No description provided for @mtuPresetCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom...'**
+  String get mtuPresetCustom;
+
+  /// No description provided for @mtuPresetIpv6Min.
+  ///
+  /// In en, this message translates to:
+  /// **'1280 · IPv6 Minimum (High Compatibility)'**
+  String get mtuPresetIpv6Min;
+
+  /// No description provided for @mtuPresetJumbo.
+  ///
+  /// In en, this message translates to:
+  /// **'9000 · Jumbo Frame'**
+  String get mtuPresetJumbo;
+
+  /// No description provided for @mtuPresetStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'1500 · Standard Ethernet/Wi-Fi'**
+  String get mtuPresetStandard;
+
+  /// No description provided for @networkAutoSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically switch to fastest matching carrier-plan node on 4G and restore normal node on Wi-Fi'**
+  String get networkAutoSwitchDesc;
+
+  /// No description provided for @networkAutoSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Switch Node (Wi-Fi ↔ 4G/5G)'**
+  String get networkAutoSwitchTitle;
+
+  /// No description provided for @oemCompatSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Brand Setup'**
+  String get oemCompatSectionTitle;
+
+  /// No description provided for @oemHuaweiGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.'**
+  String get oemHuaweiGuideDesc;
+
+  /// No description provided for @oemHuaweiGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Huawei / Honor (EMUI & MagicOS)'**
+  String get oemHuaweiGuideTitle;
+
+  /// No description provided for @oemOpenBackgroundSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Brand Background & Battery Settings'**
+  String get oemOpenBackgroundSettings;
+
+  /// No description provided for @oemOppoVivoGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn ON \"Disable permission monitoring\" at the bottom of Developer Options and avoid tapping the top yellow bar.'**
+  String get oemOppoVivoGuideDesc;
+
+  /// No description provided for @oemOppoVivoGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OPPO / Realme / Vivo (ColorOS & OriginOS)'**
+  String get oemOppoVivoGuideTitle;
+
+  /// No description provided for @oemSamsungGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.'**
+  String get oemSamsungGuideDesc;
+
+  /// No description provided for @oemSamsungGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung Galaxy (One UI)'**
+  String get oemSamsungGuideTitle;
+
+  /// No description provided for @oemTranssionGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.'**
+  String get oemTranssionGuideDesc;
+
+  /// No description provided for @oemTranssionGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tecno / Infinix / itel (HiOS & XOS)'**
+  String get oemTranssionGuideTitle;
+
+  /// No description provided for @oemXiaomiGuideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Also turn ON \"USB debugging (Security settings)\" in Developer Options so hotspot permissions are not blocked.'**
+  String get oemXiaomiGuideDesc;
+
+  /// No description provided for @oemXiaomiGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi / Redmi / POCO (MIUI & HyperOS)'**
+  String get oemXiaomiGuideTitle;
+
+  /// No description provided for @securitySectionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Controller API listens only on local loopback with random secret protection. Screen shield blocks recent-task previews and screenshots on Android.'**
+  String get securitySectionFooter;
+
+  /// No description provided for @securitySectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & Privacy'**
+  String get securitySectionTitle;
+
+  /// No description provided for @systemKillSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'System VPN Kill Switch'**
+  String get systemKillSwitch;
+
+  /// No description provided for @systemKillSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Android VPN settings to enable Always-on VPN and Block connections without VPN'**
+  String get systemKillSwitchDesc;
+
+  /// No description provided for @tetherAutoShareOnVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-share Hotspot when VPN connects'**
+  String get tetherAutoShareOnVpn;
+
+  /// No description provided for @tetherAutoShareOnVpnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically start transparent VPN hotspot whenever VPN connects'**
+  String get tetherAutoShareOnVpnDesc;
+
+  /// No description provided for @tetherConnectedClientsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected Devices ({count})'**
+  String tetherConnectedClientsTitle(int count);
+
+  /// No description provided for @tetherHotspotSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Wi-Fi Hotspot (Zero-Leak)'**
+  String get tetherHotspotSection;
+
+  /// No description provided for @winHotspotActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Broadcasting {ssid} · {clients}/{maxClients} devices'**
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients);
+
+  /// No description provided for @winHotspotFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.'**
+  String get winHotspotFailedTip;
+
+  /// No description provided for @winHotspotOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows Mobile Hotspot Settings'**
+  String get winHotspotOpenSettings;
+
+  /// No description provided for @winHotspotSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PC VPN Mobile Hotspot (Windows)'**
+  String get winHotspotSectionTitle;
+
+  /// No description provided for @winHotspotSsidLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot Wi-Fi Name (SSID)'**
+  String get winHotspotSsidLabel;
+
+  /// No description provided for @winHotspotStartedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows VPN Hotspot started ({ssid})'**
+  String winHotspotStartedTip(String ssid);
+
+  /// No description provided for @winHotspotToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap'**
+  String get winHotspotToggleDesc;
+
+  /// No description provided for @winHotspotToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share VPN via Windows Mobile Hotspot'**
+  String get winHotspotToggleTitle;
 }
 
 class _AppLocalizationsDelegate

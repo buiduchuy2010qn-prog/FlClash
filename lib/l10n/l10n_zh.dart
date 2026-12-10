@@ -5282,4 +5282,415 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateInstallNow => '立即安装';
+
+  @override
+  String get adbNotPairedStatus => '未配对';
+
+  @override
+  String get adbPairCodeLabel => '6 位配对码';
+
+  @override
+  String get adbPairHostLabel => 'IP / 主机（可选）';
+
+  @override
+  String get adbPairInvalidCode => '请输入有效的 6 位数字配对码';
+
+  @override
+  String get adbPairManualToggle => '手动输入配对码 (备用)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return '已发现 $host:$port — 下拉通知栏输入 6 位配对码';
+  }
+
+  @override
+  String get adbPairNotificationShown => '通知栏正在自动扫描配对端口，请打开无线调试并点击使用配对码配对设备';
+
+  @override
+  String get adbPairOpenSettings => '打开无线调试设置';
+
+  @override
+  String get adbPairPortLabel => '配对端口（可选）';
+
+  @override
+  String get adbPairShowNotification => '开启自动检测配对通知';
+
+  @override
+  String get adbPairSubmit => '立即配对';
+
+  @override
+  String get adbPairSubtitle => '在 Android 11+ 配对一次即可无需 Shizuku 直接共享 VPN 热点';
+
+  @override
+  String get adbPairTitle => '无线调试（无需 Shizuku）';
+
+  @override
+  String get adbPairedStatus => '已配对';
+
+  @override
+  String get autoSortAfterDelayTest => '测速后自动按最低延迟排序';
+
+  @override
+  String get autoSortAfterDelayTestDesc => '延迟测速完成后自动将节点切换为按延迟升序排列';
+
+  @override
+  String get autoStartOnBoot => '开机自动启动';
+
+  @override
+  String get autoStartOnBootDesc => '设备重启完成后自动启动 VPN';
+
+  @override
+  String get autoTestAfterSubUpdate => '更新订阅后自动测速';
+
+  @override
+  String get autoTestAfterSubUpdateDesc => '配置刷新 2 秒后若已连接 VPN 则自动测量延迟';
+
+  @override
+  String get autoVpnOffWifi => '连接 Wi-Fi 时自动断开';
+
+  @override
+  String get autoVpnOffWifiDesc => '检测到 Wi-Fi 可用时自动停止 VPN';
+
+  @override
+  String get autoVpnOnCellular => '使用 4G/5G 时自动连接';
+
+  @override
+  String get autoVpnOnCellularDesc => '切换至移动数据时自动连接 VPN';
+
+  @override
+  String get autoVpnOnUntrustedWifi => '连接非信任 Wi-Fi 时自动开启 VPN';
+
+  @override
+  String get autoVpnOnUntrustedWifiDesc => '连接到信任列表以外的 Wi-Fi 时自动启用 VPN 保护';
+
+  @override
+  String get autoVpnSectionDesc => '无需位置权限即可监听网络状态。手动开关后将暂停自动切换 45 秒。';
+
+  @override
+  String get autoVpnSectionTitle => '自动 VPN 与开机自启';
+
+  @override
+  String get autoVpnTrustedWifiOnly => '仅在受信任的 Wi-Fi 下自动断开 VPN';
+
+  @override
+  String get autoVpnTrustedWifiOnlyDesc =>
+      '公共 Wi-Fi 下保持 VPN 开启；仅当连接到下方信任列表中的 SSID 时才自动断开';
+
+  @override
+  String get automationSectionTitle => '自动化与智能默认';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      '需要先配对一次无线调试（或启动 Shizuku/Root）— 点击立即配置';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      '点击授权后即可免 VPN、免 ADB、免 Root 随时切换开发者选项';
+
+  @override
+  String get bankPrivacyGrantAutoTitle => '一次性授予权限（仅需一次）';
+
+  @override
+  String get batteryUnrestrictedDesc => '防止息屏后系统强行终止 VPN 或热点共享';
+
+  @override
+  String get batteryUnrestrictedTitle => '保持后台运行（无限制电池策略）';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return '已将 SNI $host 应用到当前配置（已保留 Reality 节点）。';
+  }
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return '将 \"$host\" 应用到当前配置';
+  }
+
+  @override
+  String get carrierCustomHostDnsRow => '4G DNS 解析';
+
+  @override
+  String get carrierCustomHostHttpRow => 'HTTP 80 端口';
+
+  @override
+  String get carrierCustomHostInvalid => '请输入有效域名（如 m.tiktok.com）';
+
+  @override
+  String get carrierCustomHostLabel => '域名 / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular => '未检测到活跃的 4G/5G 蜂窝网络，请开启移动数据。';
+
+  @override
+  String get carrierCustomHostRun => '直连 4G 流量探测该域名';
+
+  @override
+  String get carrierCustomHostRunning => '正在通过 4G 直连探测...';
+
+  @override
+  String get carrierCustomHostSection => '自定义 4G SNI / 域名连通性检测';
+
+  @override
+  String get carrierCustomHostTlsRow => 'TLS 443 握手';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanGenericCarrier => '运营商数据套餐';
+
+  @override
+  String get carrierPlanLienQuan => '传说对决 (Garena)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanStandard => '常规节点';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => '一键选择匹配的套餐节点';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '已切换至匹配节点：$node';
+  }
+
+  @override
+  String get carrierProbeBlocked => '未通';
+
+  @override
+  String get carrierProbeCarrierLabel => '运营商';
+
+  @override
+  String get carrierProbeNoMatchingNode => '当前配置中未找到匹配的运营商套餐节点';
+
+  @override
+  String get carrierProbeNodesSection => '按运营商套餐分类的节点';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '畅通 · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeRun => '立即检测 4G SIM 数据套餐';
+
+  @override
+  String get carrierProbeRunning => '正在通过 4G 检测运营商套餐...';
+
+  @override
+  String get carrierProbeStatusAllBlocked => '未在 443 或 80 端口检测到可用的套餐服务主机';
+
+  @override
+  String get carrierProbeStatusGeneralData => '主流量正常可用（所有目标均可直连）';
+
+  @override
+  String get carrierProbeStatusNoCellular => '移动数据 (4G/5G) 未开启 — 请开启 4G 后再扫描';
+
+  @override
+  String get carrierProbeStatusPlanHosts => '4G/5G 网络下检测到可用的套餐服务主机';
+
+  @override
+  String get carrierProbeSubtitle =>
+      '通过 4G 检测运营商数据套餐（TikTok、传说对决、YouTube、TV360 等）并自动匹配节点';
+
+  @override
+  String get carrierProbeTitle => 'SIM 数据套餐诊断与选节点';
+
+  @override
+  String get delayTestConcurrency => '测速并发数';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '同时 $count 个节点';
+  }
+
+  @override
+  String get hideTimeoutProxiesDesc => '隐藏无响应的节点以保持代理列表整洁';
+
+  @override
+  String get homeWidgetAddDesc => '在桌面直接查看网速、设备数、到期时间与安全状态并一键开关';
+
+  @override
+  String get homeWidgetAddTitle => '添加桌面小组件';
+
+  @override
+  String get homeWidgetPinFallback => '请长按桌面空白处 → 选择微件/小组件 → 将 FlClash 拖到桌面';
+
+  @override
+  String get homeWidgetPinRequested => '请在桌面弹窗中确认添加 FlClash 小组件';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return '已复制代理地址：$address';
+  }
+
+  @override
+  String get hotspotLanProxy => '开启热点局域网代理共享';
+
+  @override
+  String get hotspotLanProxyDesc => '无需 Root，允许连接热点的设备配置 HTTP/SOCKS 代理上网';
+
+  @override
+  String get hotspotProxyAddress => '热点代理地址（点击复制）';
+
+  @override
+  String get hotspotRootEnabledTip => '已开启 Root 透明热点共享';
+
+  @override
+  String get hotspotRootFailed => '开启 Root 共享失败，请确认 TUN 已启动并授予 su 权限。';
+
+  @override
+  String get hotspotRootShare => '透明热点隧道共享 (Root)';
+
+  @override
+  String get hotspotRootShareDesc => '使用 su 与 iptables 将热点流量直接转发至 TUN 网卡';
+
+  @override
+  String get hotspotSectionDesc =>
+      '非 Root 模式通过局域网代理共享；Root 模式通过 TUN 透明转发热点全部流量。';
+
+  @override
+  String get hotspotSectionTitle => '热点 VPN 共享';
+
+  @override
+  String get mtuPreset4gVn => '1400 · 移动网络推荐';
+
+  @override
+  String get mtuPresetCustom => '自定义...';
+
+  @override
+  String get mtuPresetIpv6Min => '1280 · IPv6 最小值（高兼容性）';
+
+  @override
+  String get mtuPresetJumbo => '9000 · 巨型帧';
+
+  @override
+  String get mtuPresetStandard => '1500 · 标准网络';
+
+  @override
+  String get networkAutoSwitchDesc => '切换到 4G 自动选择最快的套餐匹配节点；连回 Wi-Fi 自动恢复常用节点';
+
+  @override
+  String get networkAutoSwitchTitle => '按网络自动切换节点 (Wi-Fi ↔ 4G/5G)';
+
+  @override
+  String get oemCompatSectionTitle => '机型兼容设置';
+
+  @override
+  String get oemHuaweiGuideDesc =>
+      '请在开发者选项中开启“仅充电模式下允许 ADB 调试”，并关闭 FlClash 的电池自动管理。';
+
+  @override
+  String get oemHuaweiGuideTitle => '华为 / 荣耀 (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings => '打开品牌后台与电池设置';
+
+  @override
+  String get oemOppoVivoGuideDesc => '请在开发者选项底部开启“禁止权限监控”，且不要误触顶部黄色提醒条。';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS / OriginOS)';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      '将 FlClash 电池设为“无限制”并添加到“从不自动休眠的应用程序”，确保锁屏不断开共享。';
+
+  @override
+  String get oemSamsungGuideTitle => '三星 Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      '请在手机管家 (Phone Master) 中开启自启动，并保持 ADB / 开发者选项开启以防热点服务被清理。';
+
+  @override
+  String get oemTranssionGuideTitle => '传音 Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '请在开发者选项中同时开启“USB 调试（安全设置）”，以免系统拦截热点权限。';
+
+  @override
+  String get oemXiaomiGuideTitle => '小米 / Redmi / POCO (MIUI / HyperOS)';
+
+  @override
+  String get securitySectionFooter => '控制接口仅绑定本地回环并使用随机密钥。防截屏可在系统多任务中隐藏敏感内容。';
+
+  @override
+  String get securitySectionTitle => '安全与隐私';
+
+  @override
+  String get systemKillSwitch => '系统 VPN 断网锁 (Kill Switch)';
+
+  @override
+  String get systemKillSwitchDesc => '打开系统 VPN 设置以启用“始终开启的 VPN”和“阻止无 VPN 的连接”';
+
+  @override
+  String get tetherAutoShareOnVpn => '连接 VPN 时自动开启热点共享';
+
+  @override
+  String get tetherAutoShareOnVpnDesc => '每次开启 VPN 后自动启动 Shizuku 透明热点';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return '已连接设备 ($count)';
+  }
+
+  @override
+  String get tetherHotspotSection => '透明 Wi-Fi 热点（防漏流）';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return '正在共享 $ssid · 已连 $clients/$maxClients 台设备';
+  }
+
+  @override
+  String get winHotspotFailedTip => '无法开启 Windows 移动热点，请确认电脑 Wi-Fi 已打开。';
+
+  @override
+  String get winHotspotOpenSettings => '打开 Windows 移动热点设置';
+
+  @override
+  String get winHotspotSectionTitle => '电脑 VPN 移动热点 (Windows)';
+
+  @override
+  String get winHotspotSsidLabel => '热点名称 (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return '已开启 Windows VPN 热点 ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      '一键自动启用 TUN (兼容 NAT) 并开启 Windows 移动热点共享 VPN';
+
+  @override
+  String get winHotspotToggleTitle => '开启 Windows 电脑 VPN 热点';
 }

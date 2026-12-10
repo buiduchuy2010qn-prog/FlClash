@@ -11,6 +11,7 @@ export 'on_demand.dart';
 export 'portal_sync.dart';
 export 'route_state.dart';
 export 'smart_failover.dart';
+export 'smart_proxy.dart';
 export 'state.dart';
 export 'tailnet.dart';
 export 'trusted_profile_security.dart';

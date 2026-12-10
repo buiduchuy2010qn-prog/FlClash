@@ -16,7 +16,9 @@ typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl});
 
 /// The tests queued or running, shared by every request until all have settled.
 class _DelayWindow {
-  final TaskPool pool = TaskPool(maxConcurrentDelayTests);
+  _DelayWindow(int concurrency) : pool = TaskPool(concurrency);
+
+  final TaskPool pool;
   final Map<String, Future<void>> probes = {};
   final Completer<void> cancelled = Completer<void>();
 }
@@ -36,6 +38,9 @@ class ProxiesAction extends _$ProxiesAction {
   @override
   void build() {
     ref.onDispose(() => _delayWindow?.cancelled.complete());
+    ref.listen<int>(delayTestConcurrencyProvider, (_, next) {
+      _delayWindow?.pool.concurrency = next;
+    });
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
         cancelDelayTests();
@@ -289,6 +294,7 @@ class ProxiesAction extends _$ProxiesAction {
 
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
     await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
+    await _applyAutoDelaySortIfEnabled();
     ref.read(sortNumProvider.notifier).add();
   }
 
@@ -296,7 +302,22 @@ class ProxiesAction extends _$ProxiesAction {
     await _runDelayTests([
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
     ]);
+    await _applyAutoDelaySortIfEnabled();
     ref.read(sortNumProvider.notifier).add();
+  }
+
+  Future<void> _applyAutoDelaySortIfEnabled() async {
+    if (!ref.mounted) return;
+    final autoSort = await ref
+        .read(autoSortAfterDelayTestProvider.notifier)
+        .ensureHydrated();
+    if (!autoSort || !ref.mounted) return;
+    if (ref.read(proxiesStyleSettingProvider).sortType !=
+        ProxiesSortType.delay) {
+      ref
+          .read(proxiesStyleSettingProvider.notifier)
+          .update((state) => state.copyWith(sortType: ProxiesSortType.delay));
+    }
   }
 
   Future<void> delayTestPageGroup(
@@ -369,7 +390,9 @@ class ProxiesAction extends _$ProxiesAction {
     if (targets.isEmpty) {
       return;
     }
-    final window = _delayWindow ??= _DelayWindow();
+    final window = _delayWindow ??= _DelayWindow(
+      ref.read(delayTestConcurrencyProvider),
+    );
     final pending = ref.read(pendingDelayTestsProvider.notifier);
     final timeout = ref.read(appSettingProvider).delayTestTimeout;
     final added = [
@@ -410,6 +433,7 @@ class ProxiesAction extends _$ProxiesAction {
         target.proxyName,
         url: target.testUrl,
         timeout: timeout,
+        expected: expectedStatusForTestUrl(target.testUrl),
         abort: window.cancelled.future,
       );
       if (!window.cancelled.isCompleted) {
@@ -425,7 +449,15 @@ class ProxiesAction extends _$ProxiesAction {
       );
       if (error is CoreMethodException && error.isCoreUnavailable) {
         cancelDelayTests();
+        return;
       }
+      setDelay(
+        Delay(
+          name: target.proxyName,
+          url: target.testUrl,
+          value: delayTimedOutValue,
+        ),
+      );
     }
   }
 }

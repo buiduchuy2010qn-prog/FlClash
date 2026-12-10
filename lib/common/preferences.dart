@@ -79,6 +79,13 @@ class Preferences {
   static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
   static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
   static const _wallpaperScrimOpacityKey = 'custom_wallpaper_scrim_opacity_v1';
+  static const _mobileDelayTestConcurrencyKey =
+      'mobile_delay_test_concurrency_v1';
+  static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
+  static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
+  static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
+  static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network_v1';
+  static const _rootHotspotShareKey = 'root_hotspot_share_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -307,6 +314,16 @@ class Preferences {
     await sharedPreferencesIns?.setDouble(key, value);
   }
 
+  Future<int> _getInt(String key, int fallback) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getInt(key) ?? fallback;
+  }
+
+  Future<void> _setInt(String key, int value) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setInt(key, value);
+  }
+
   Future<bool> getAutoFailover() => _getBool(_autoFailoverKey, false);
 
   Future<void> setAutoFailover(bool value) => _setBool(_autoFailoverKey, value);
@@ -450,6 +467,47 @@ class Preferences {
 
   Future<void> setWallpaperScrimOpacity(double value) =>
       _setDouble(_wallpaperScrimOpacityKey, value);
+
+  Future<int> getMobileDelayTestConcurrency() async {
+    final raw = await _getInt(
+      _mobileDelayTestConcurrencyKey,
+      maxConcurrentMobileDelayTests,
+    );
+    return raw.clamp(1, maxConcurrentDelayTests);
+  }
+
+  Future<void> setMobileDelayTestConcurrency(int value) => _setInt(
+    _mobileDelayTestConcurrencyKey,
+    value.clamp(1, maxConcurrentDelayTests),
+  );
+
+  Future<bool> getAutoTestAfterSubUpdate() =>
+      _getBool(_autoTestAfterSubUpdateKey, false);
+
+  Future<void> setAutoTestAfterSubUpdate(bool value) =>
+      _setBool(_autoTestAfterSubUpdateKey, value);
+
+  Future<bool> getAutoSortAfterDelayTest() =>
+      _getBool(_autoSortAfterDelayTestKey, false);
+
+  Future<void> setAutoSortAfterDelayTest(bool value) =>
+      _setBool(_autoSortAfterDelayTestKey, value);
+
+  Future<bool> getAutoShareOnVpn() => _getBool(_autoShareOnVpnKey, false);
+
+  Future<void> setAutoShareOnVpn(bool value) =>
+      _setBool(_autoShareOnVpnKey, value);
+
+  Future<bool> getAutoSwitchNodeByNetwork() =>
+      _getBool(_autoSwitchNodeByNetworkKey, false);
+
+  Future<void> setAutoSwitchNodeByNetwork(bool value) =>
+      _setBool(_autoSwitchNodeByNetworkKey, value);
+
+  Future<bool> getRootHotspotShare() => _getBool(_rootHotspotShareKey, false);
+
+  Future<void> setRootHotspotShare(bool value) =>
+      _setBool(_rootHotspotShareKey, value);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

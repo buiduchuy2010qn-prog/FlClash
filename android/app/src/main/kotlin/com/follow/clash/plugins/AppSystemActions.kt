@@ -110,6 +110,14 @@ internal class AppSystemActions(
         return intents.any(::startSettings)
     }
 
+    fun openVpnSettings(): Boolean {
+        val intents = listOf(
+            Intent(Settings.ACTION_VPN_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        return intents.any(::startSettings)
+    }
+
     fun extractAsset(flutterAssets: FlutterPlugin.FlutterAssets, asset: String, path: String) {
         val partial = File("$path.part")
         val key = flutterAssets.getAssetFilePathByName(asset)

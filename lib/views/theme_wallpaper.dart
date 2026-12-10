@@ -141,9 +141,7 @@ class ThemeWallpaperSection extends ConsumerWidget {
               percent,
               style: AppTextStyle.footnote
                   .of(context, emphasized: true)
-                  .copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ],
         ),

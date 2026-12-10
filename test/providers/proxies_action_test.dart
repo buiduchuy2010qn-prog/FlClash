@@ -48,6 +48,7 @@ Future<DelayResult> _delayCall(MockCoreApi api, [String? proxy, String? url]) =>
       proxy ?? any(),
       url: url ?? any(named: 'url'),
       timeout: any(named: 'timeout'),
+      expected: any(named: 'expected'),
       abort: any(named: 'abort'),
     );
 
@@ -934,8 +935,10 @@ void main() {
       }
       await run;
 
+      final delays = container.read(delayDataSourceProvider)[_testUrl];
+      expect(delays?['HK-0'], delayTimedOutValue);
       expect(
-        container.read(delayDataSourceProvider)[_testUrl]?.keys,
+        delays?.entries.where((entry) => entry.value == 10).map((e) => e.key),
         nodes.skip(1).map((node) => node.name),
       );
       expect(container.read(pendingDelayTestsProvider), isEmpty);
@@ -956,7 +959,7 @@ void main() {
       await actionOf(container).delayTest(_nodes('HK', 3));
 
       final delays = container.read(delayDataSourceProvider)[_testUrl];
-      expect(delays, {'HK-0': 10, 'HK-2': 10});
+      expect(delays, {'HK-0': 10, 'HK-1': delayTimedOutValue, 'HK-2': 10});
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 

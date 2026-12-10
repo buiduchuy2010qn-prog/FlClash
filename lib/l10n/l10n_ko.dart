@@ -5420,4 +5420,429 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateInstallNow => '지금 설치';
+
+  @override
+  String get adbNotPairedStatus => 'Not paired';
+
+  @override
+  String get adbPairCodeLabel => '6-digit Pairing Code';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (optional)';
+
+  @override
+  String get adbPairInvalidCode => 'Enter a valid 6-digit pairing code';
+
+  @override
+  String get adbPairManualToggle => '수동 페어링 입력 (예비)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Detected $host:$port — pull down notification to enter 6-digit code';
+  }
+
+  @override
+  String get adbPairNotificationShown =>
+      '알림 표시줄에서 자동 감지 중 — 무선 디버깅에서 페어링 코드로 기기 페어링을 누르세요';
+
+  @override
+  String get adbPairOpenSettings => 'Open Wireless Debugging Settings';
+
+  @override
+  String get adbPairPortLabel => 'Pairing Port (optional)';
+
+  @override
+  String get adbPairShowNotification => '자동 감지 페어링 알림 켜기';
+
+  @override
+  String get adbPairSubmit => 'Pair Now';
+
+  @override
+  String get adbPairSubtitle =>
+      'Pair once on Android 11+ to start Shizuku directly from your phone';
+
+  @override
+  String get adbPairTitle => 'Wireless ADB Pairing (Built-in)';
+
+  @override
+  String get adbPairedStatus => 'Paired';
+
+  @override
+  String get autoSortAfterDelayTest => 'Auto sort servers by fastest delay';
+
+  @override
+  String get autoSortAfterDelayTestDesc =>
+      'Switch node ordering to lowest delay automatically whenever ping tests complete';
+
+  @override
+  String get autoStartOnBoot => '기기 부팅 시 자동 실행';
+
+  @override
+  String get autoStartOnBootDesc => '기기 재부팅 후 VPN을 자동으로 시작합니다';
+
+  @override
+  String get autoTestAfterSubUpdate =>
+      'Auto ping servers after subscription update';
+
+  @override
+  String get autoTestAfterSubUpdateDesc =>
+      'Wait 2s after profile refresh then measure latencies automatically when connected';
+
+  @override
+  String get autoVpnOffWifi => 'Wi-Fi 연결 시 자동 해제';
+
+  @override
+  String get autoVpnOffWifiDesc => 'Wi-Fi가 연결되면 자동으로 VPN을 중지합니다';
+
+  @override
+  String get autoVpnOnCellular => '모바일 데이터(4G/5G) 자동 연결';
+
+  @override
+  String get autoVpnOnCellularDesc => '모바일 네트워크로 전환 시 자동으로 VPN을 연결합니다';
+
+  @override
+  String get autoVpnOnUntrustedWifi => 'Auto-connect VPN on untrusted Wi-Fi';
+
+  @override
+  String get autoVpnOnUntrustedWifiDesc =>
+      'Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list';
+
+  @override
+  String get autoVpnSectionDesc =>
+      '위치 권한 없이 네트워크 상태를 감지합니다. 수동 전환 후 45초간 자동 전환이 일시 중지됩니다.';
+
+  @override
+  String get autoVpnSectionTitle => '자동 VPN 및 부팅';
+
+  @override
+  String get autoVpnTrustedWifiOnly => 'Auto-disconnect only on Trusted Wi-Fi';
+
+  @override
+  String get autoVpnTrustedWifiOnlyDesc =>
+      'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below';
+
+  @override
+  String get automationSectionTitle => 'Automation & Smart Defaults';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      '최초 1회 무선 디버깅 페어링(또는 Shizuku/루트)이 필요합니다 — 탭하여 설정';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'VPN, ADB, 루트 없이 언제든 개발자 옵션을 전환할 수 있도록 허용합니다';
+
+  @override
+  String get bankPrivacyGrantAutoTitle => '최초 1회 권한 부여 (필수)';
+
+  @override
+  String get batteryUnrestrictedDesc => '화면이 꺼져도 VPN과 핫스팟이 종료되지 않도록 보호합니다';
+
+  @override
+  String get batteryUnrestrictedTitle => '백그라운드 유지 (배터리 제한 없음)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return '$host SNI가 프로필에 적용되었습니다 (Reality 유지).';
+  }
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return '활성 프로필에 \"$host\" 적용';
+  }
+
+  @override
+  String get carrierCustomHostDnsRow => '4G DNS 확인';
+
+  @override
+  String get carrierCustomHostHttpRow => 'HTTP 80 포트';
+
+  @override
+  String get carrierCustomHostInvalid => '올바른 도메인을 입력하세요 (예: m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostLabel => '도메인 / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular => '활성화된 4G/5G 모바일 네트워크가 없습니다.';
+
+  @override
+  String get carrierCustomHostRun => '4G 망으로 직접 테스트';
+
+  @override
+  String get carrierCustomHostRunning => '4G 망 테스트 중...';
+
+  @override
+  String get carrierCustomHostSection => '사용자 지정 4G SNI / 호스트 테스트';
+
+  @override
+  String get carrierCustomHostTlsRow => 'TLS 443 연결';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanGenericCarrier => '통신사 데이터 요금제';
+
+  @override
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanStandard => '일반 노드';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => '일치하는 노드 자동 선택';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return '일치하는 노드 $node(으)로 전환했습니다';
+  }
+
+  @override
+  String get carrierProbeBlocked => '차단됨';
+
+  @override
+  String get carrierProbeCarrierLabel => '통신사';
+
+  @override
+  String get carrierProbeNoMatchingNode => '현재 프로필에서 일치하는 노드를 찾지 못했습니다';
+
+  @override
+  String get carrierProbeNodesSection => '요금제별 프로필 노드';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return '연결됨 · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeRun => '4G SIM 요금제 지금 스캔';
+
+  @override
+  String get carrierProbeRunning => '4G 통신사 요금제 스캔 중...';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      '포트 443 또는 80에서 활성 요금제 호스트가 감지되지 않았습니다';
+
+  @override
+  String get carrierProbeStatusGeneralData => '기본 4G 데이터 활성 (모든 호스트 연결 가능)';
+
+  @override
+  String get carrierProbeStatusNoCellular => '모바일 데이터 꺼짐 — 스캔하려면 4G를 켜세요';
+
+  @override
+  String get carrierProbeStatusPlanHosts => '4G/5G에서 요금제 서비스 호스트에 연결 가능';
+
+  @override
+  String get carrierProbeSubtitle =>
+      '4G 망에서 활성화된 요금제(TikTok, YouTube, Garena, TV360 등)를 감지하고 노드 선택';
+
+  @override
+  String get carrierProbeTitle => 'SIM 데이터 요금제 진단 및 노드 매칭';
+
+  @override
+  String get delayTestConcurrency => 'Ping 동시 측정 수';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '동시 $count개 노드';
+  }
+
+  @override
+  String get hideTimeoutProxiesDesc =>
+      'Keep proxy list clean by hiding unreachable nodes';
+
+  @override
+  String get homeWidgetAddDesc => '홈 화면에서 속도, 원터치 토글, 기기 수, 만료 및 보안 상태 확인';
+
+  @override
+  String get homeWidgetAddTitle => '홈 화면 위젯 추가';
+
+  @override
+  String get homeWidgetPinFallback => '홈 화면을 길게 누르고 위젯에서 FlClash를 끌어다 놓으세요';
+
+  @override
+  String get homeWidgetPinRequested => '홈 화면에 FlClash 위젯 추가를 확인해 주세요';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return '프록시 주소가 복사되었습니다: $address';
+  }
+
+  @override
+  String get hotspotLanProxy => '핫스팟 LAN 프록시 공유';
+
+  @override
+  String get hotspotLanProxyDesc => '루팅 없이 연결된 기기에서 수동 프록시로 사용할 수 있도록 엽니다';
+
+  @override
+  String get hotspotProxyAddress => '핫스팟 프록시 주소 (탭하여 복사)';
+
+  @override
+  String get hotspotRootEnabledTip => 'Root 투명 핫스팟 공유가 활성화되었습니다';
+
+  @override
+  String get hotspotRootFailed => 'Root 핫스팟 공유에 실패했습니다. TUN 상태와 su 권한을 확인하세요.';
+
+  @override
+  String get hotspotRootShare => '투명 핫스팟 터널 (Root)';
+
+  @override
+  String get hotspotRootShareDesc => 'iptables 및 su 권한으로 핫스팟 트래픽을 TUN으로 전달합니다';
+
+  @override
+  String get hotspotSectionDesc =>
+      '비루팅 모드는 LAN 프록시를 공유하며, 루팅 모드는 TUN으로 투명 라우팅합니다.';
+
+  @override
+  String get hotspotSectionTitle => '핫스팟 VPN 공유';
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G 권장';
+
+  @override
+  String get mtuPresetCustom => '사용자 지정...';
+
+  @override
+  String get mtuPresetIpv6Min => '1280 · IPv6 최소값 (높은 호환성)';
+
+  @override
+  String get mtuPresetJumbo => '9000 · 점보 프레임';
+
+  @override
+  String get mtuPresetStandard => '1500 · 표준 MTU';
+
+  @override
+  String get networkAutoSwitchDesc =>
+      '4G 연결 시 가장 빠른 요금제 노드로 자동 전환하고 Wi-Fi에서는 기본 노드를 복원합니다';
+
+  @override
+  String get networkAutoSwitchTitle => '네트워크별 노드 자동 전환 (Wi-Fi ↔ 4G/5G)';
+
+  @override
+  String get oemCompatSectionTitle => '제조사별 호환성 설정';
+
+  @override
+  String get oemHuaweiGuideDesc =>
+      '개발자 옵션에서 \"충전 전용 모드에서 ADB 디버깅 허용\"을 켜고 FlClash의 배터리 자동 관리를 끄세요.';
+
+  @override
+  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings => '제조사 백그라운드 및 배터리 설정 열기';
+
+  @override
+  String get oemOppoVivoGuideDesc => '개발자 옵션 하단의 \"권한 모니터링 사용 안 함\"을 켜 주세요.';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS & OriginOS)';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      'FlClash 배터리를 \"제한 없음\"으로 설정하고 \"절전 예외 앱\"에 추가하여 화면이 꺼져도 핫스팟이 유지되도록 하세요.';
+
+  @override
+  String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      'Phone Master에서 자동 실행을 켜고 핫스팟 도우미가 종료되지 않도록 ADB 및 개발자 옵션을 유지하세요.';
+
+  @override
+  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc => '개발자 옵션에서 \"USB 디버깅 (보안 설정)\"도 함께 켜 주세요.';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI & HyperOS)';
+
+  @override
+  String get securitySectionFooter =>
+      '제어 API는 로컬 루프백으로 제한되며 무작위 키로 보호됩니다. 화면 보호는 최근 앱 미리보기를 가립니다.';
+
+  @override
+  String get securitySectionTitle => '보안 및 개인정보';
+
+  @override
+  String get systemKillSwitch => '시스템 VPN 킬 스위치';
+
+  @override
+  String get systemKillSwitchDesc =>
+      'Android VPN 설정을 열어 항상 사용 및 VPN 없이 연결 차단을 활성화합니다';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Auto-share Hotspot when VPN connects';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Automatically start Shizuku transparent hotspot whenever VPN starts';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Connected Devices ($count)';
+  }
+
+  @override
+  String get tetherHotspotSection => 'Transparent Wi-Fi Hotspot (Zero-Leak)';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Broadcasting $ssid · $clients/$maxClients devices';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.';
+
+  @override
+  String get winHotspotOpenSettings => 'Open Windows Mobile Hotspot Settings';
+
+  @override
+  String get winHotspotSectionTitle => 'PC VPN Mobile Hotspot (Windows)';
+
+  @override
+  String get winHotspotSsidLabel => 'Hotspot Wi-Fi Name (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Windows VPN Hotspot started ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap';
+
+  @override
+  String get winHotspotToggleTitle => 'Share VPN via Windows Mobile Hotspot';
 }

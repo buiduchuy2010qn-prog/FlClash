@@ -8,23 +8,37 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'hotspot_qr_sheet.dart';
+import 'tether_hub_extras.dart';
 
 typedef LanAddressesLoader = Future<List<String>> Function();
 
 Future<void> showTetherHubSheet(
   BuildContext context, {
   LanAddressesLoader? loadLanAddresses,
+  bool? showAndroidControls,
+  WindowsHotspotBackend? windowsHotspotBackend,
 }) {
   return showNestedSheet<void>(
     context,
-    builder: (_) => TetherHubSheet(loadLanAddresses: loadLanAddresses),
+    builder: (_) => TetherHubSheet(
+      loadLanAddresses: loadLanAddresses,
+      showAndroidControls: showAndroidControls,
+      windowsHotspotBackend: windowsHotspotBackend,
+    ),
   );
 }
 
 class TetherHubSheet extends ConsumerStatefulWidget {
-  const TetherHubSheet({super.key, this.loadLanAddresses});
+  const TetherHubSheet({
+    super.key,
+    this.loadLanAddresses,
+    this.showAndroidControls,
+    this.windowsHotspotBackend,
+  });
 
   final LanAddressesLoader? loadLanAddresses;
+  final bool? showAndroidControls;
+  final WindowsHotspotBackend? windowsHotspotBackend;
 
   @override
   ConsumerState<TetherHubSheet> createState() => _TetherHubSheetState();
@@ -383,6 +397,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     context,
                     activeIp: activeIp,
                     mixedPort: mixedPort,
+                  ),
+                  TetherHubAndroidSection(
+                    showAndroidControls: widget.showAndroidControls,
+                  ),
+                  TetherHubWindowsSection(
+                    backend: widget.windowsHotspotBackend,
                   ),
                   _buildRoadmapSection(context),
                 ],

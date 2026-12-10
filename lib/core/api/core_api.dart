@@ -253,6 +253,7 @@ abstract interface class CoreApi {
     String proxy, {
     String? url,
     int? timeout,
+    String? expected,
     Future<void>? abort,
   });
 

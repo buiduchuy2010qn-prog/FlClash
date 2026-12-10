@@ -367,6 +367,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 onMainThread { result.success(systemActions.openDeveloperOptions()) }
             }
 
+            "openVpnSettings" -> {
+                onMainThread { result.success(systemActions.openVpnSettings()) }
+            }
+
             "updateWidgetState" -> reply(result) {
                 VpnWidgetController.updateSnapshot(
                     GlobalState.application,

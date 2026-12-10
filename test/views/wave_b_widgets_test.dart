@@ -141,10 +141,7 @@ void main() {
       () =>
           container.read(wallpaperProvider).quality == WallpaperQuality.ultra8k,
     );
-    expect(
-      container.read(wallpaperProvider).quality,
-      WallpaperQuality.ultra8k,
-    );
+    expect(container.read(wallpaperProvider).quality, WallpaperQuality.ultra8k);
 
     await tester.tap(find.text('Choose Wallpaper Image'));
     await _waitUntil(

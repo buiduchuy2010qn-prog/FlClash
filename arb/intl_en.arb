@@ -1980,5 +1980,201 @@
   "updateInstallingDesc": "Confirm the system prompt to finish updating. The APK will be deleted automatically.",
   "updateReadyAutoCleanDesc": "Verified and ready. The APK will be deleted automatically after updating.",
   "updateDeleteFile": "Delete APK",
-  "updateInstallNow": "Install now"
+  "updateInstallNow": "Install now",
+  "adbNotPairedStatus": "Not paired",
+  "adbPairCodeLabel": "6-digit Pairing Code",
+  "adbPairHostLabel": "IP / Host (optional)",
+  "adbPairInvalidCode": "Enter a valid 6-digit pairing code",
+  "adbPairManualToggle": "Manual Pairing Input (Fallback)",
+  "adbPairNotificationDetected": "Detected {host}:{port} — pull down notification to enter 6-digit code",
+  "@adbPairNotificationDetected": {
+    "placeholders": {
+      "host": {},
+      "port": {}
+    }
+  },
+  "adbPairNotificationShown": "Auto-detect pairing notification active — open Wireless Debugging and tap Pair device with pairing code",
+  "adbPairOpenSettings": "Open Wireless Debugging Settings",
+  "adbPairPortLabel": "Pairing Port (optional)",
+  "adbPairShowNotification": "Enable Auto-Detect Pairing Notification",
+  "adbPairSubmit": "Pair Now",
+  "adbPairSubtitle": "Pair once on Android 11+ to share VPN hotspot directly without installing Shizuku",
+  "adbPairTitle": "Wireless Debugging (No Shizuku)",
+  "adbPairedStatus": "Paired",
+  "autoSortAfterDelayTest": "Auto sort servers by fastest delay",
+  "autoSortAfterDelayTestDesc": "Switch node ordering to lowest delay automatically whenever ping tests complete",
+  "autoStartOnBoot": "Auto-start on device boot",
+  "autoStartOnBootDesc": "Start VPN automatically after the device restarts",
+  "autoTestAfterSubUpdate": "Auto ping servers after subscription update",
+  "autoTestAfterSubUpdateDesc": "Wait 2s after profile refresh then measure latencies automatically when connected",
+  "autoVpnOffWifi": "Auto-disconnect on Wi-Fi",
+  "autoVpnOffWifiDesc": "Stop VPN automatically once Wi-Fi becomes available",
+  "autoVpnOnCellular": "Auto-connect on cellular (4G/5G)",
+  "autoVpnOnCellularDesc": "Connect VPN automatically when switching to mobile data",
+  "autoVpnOnUntrustedWifi": "Auto-connect VPN on untrusted Wi-Fi",
+  "autoVpnOnUntrustedWifiDesc": "Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list",
+  "autoVpnSectionDesc": "Uses ConnectivityManager transport events without Location permission. Manual toggles pause auto-switching for 45 seconds.",
+  "autoVpnSectionTitle": "Auto-VPN & Boot",
+  "autoVpnTrustedWifiOnly": "Auto-disconnect only on Trusted Wi-Fi",
+  "autoVpnTrustedWifiOnlyDesc": "Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below",
+  "automationSectionTitle": "Automation & Smart Defaults",
+  "bankPrivacyGrantAutoDescPairFirst": "Requires 1-time Wireless ADB pairing (or Shizuku/Root) — tap to open setup now",
+  "bankPrivacyGrantAutoDescReady": "Tap to let FlClash toggle Developer Options anytime without needing VPN, ADB, or Root",
+  "bankPrivacyGrantAutoTitle": "Grant 1-Time Permission (Required Once)",
+  "batteryUnrestrictedDesc": "Prevent Android / Xiaomi / OPPO / Vivo from killing VPN or hotspot when the screen locks",
+  "batteryUnrestrictedTitle": "Keep VPN & Hotspot Running (Unrestricted Battery)",
+  "carrierCustomHostAppliedTip": "Applied {host} as SNI override (Reality nodes preserved).",
+  "@carrierCustomHostAppliedTip": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierCustomHostApplyTitle": "Apply \"{host}\" to active Profile",
+  "@carrierCustomHostApplyTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierCustomHostDnsRow": "4G DNS Resolution",
+  "carrierCustomHostHttpRow": "HTTP Port 80",
+  "carrierCustomHostInvalid": "Enter a valid domain (e.g. m.tiktok.com)",
+  "carrierCustomHostLabel": "Domain / SNI",
+  "carrierCustomHostNoCellular": "No active 4G/5G SIM network found. Turn on Mobile Data.",
+  "carrierCustomHostRun": "Probe Host Over Raw 4G SIM",
+  "carrierCustomHostRunning": "Probing over raw 4G…",
+  "carrierCustomHostSection": "Custom 4G SNI / Host Tester",
+  "carrierCustomHostTlsRow": "TLS 443 Handshake",
+  "carrierPlanFacebook": "Facebook / Instagram",
+  "carrierPlanFptPlay": "FPT Play",
+  "carrierPlanGenericCarrier": "Carrier Data Plan",
+  "carrierPlanLienQuan": "Arena of Valor (Garena)",
+  "carrierPlanMyTv": "MyTV (VinaPhone)",
+  "carrierPlanNetflix": "Netflix",
+  "carrierPlanSpotify": "Spotify",
+  "carrierPlanStandard": "Standard Nodes",
+  "carrierPlanTikTok": "TikTok",
+  "carrierPlanTv360": "TV360 (Viettel)",
+  "carrierPlanVieOn": "VieON / ClipTV",
+  "carrierPlanYouTube": "YouTube",
+  "carrierPlanZalo": "Zalo",
+  "carrierProbeAutoMatch": "Auto-Select Matching Node",
+  "carrierProbeAutoMatchDone": "Switched to matching node {node}",
+  "@carrierProbeAutoMatchDone": {
+    "placeholders": {
+      "node": {}
+    }
+  },
+  "carrierProbeBlocked": "Closed",
+  "carrierProbeCarrierLabel": "Carrier",
+  "carrierProbeNoMatchingNode": "No matching data-plan node found in current profile",
+  "carrierProbeNodesSection": "Profile Nodes by Carrier Plan",
+  "carrierProbeReachableMs": "Active · {ms}ms",
+  "@carrierProbeReachableMs": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
+  "carrierProbeRun": "Scan 4G SIM Plans Now",
+  "carrierProbeRunning": "Probing 4G carrier plans...",
+  "carrierProbeStatusAllBlocked": "No plan-specific hosts reachable on port 443 or 80",
+  "carrierProbeStatusGeneralData": "Main 4G data active (all hosts reachable)",
+  "carrierProbeStatusNoCellular": "Mobile data (4G/5G) is off — turn on 4G to scan",
+  "carrierProbeStatusPlanHosts": "Plan-specific service hosts reachable on 4G/5G",
+  "carrierProbeSubtitle": "Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes",
+  "carrierProbeTitle": "SIM Data Plan Diagnostics",
+  "delayTestConcurrency": "Ping scan concurrency",
+  "delayTestConcurrencySlots": "{count} nodes at once",
+  "@delayTestConcurrencySlots": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hideTimeoutProxiesDesc": "Keep proxy list clean by hiding unreachable nodes",
+  "homeWidgetAddDesc": "Live speed, 1-tap toggle, devices, expiry & security shield on your launcher",
+  "homeWidgetAddTitle": "Add Home Screen Widget",
+  "homeWidgetPinFallback": "Long press your home screen, choose Widgets, and drag FlClash onto the screen",
+  "homeWidgetPinRequested": "Confirm adding the FlClash widget on your home screen",
+  "hotspotCopiedTip": "Copied proxy address: {address}",
+  "@hotspotCopiedTip": {
+    "placeholders": {
+      "address": {}
+    }
+  },
+  "hotspotLanProxy": "Share proxy over Wi-Fi hotspot (LAN)",
+  "hotspotLanProxyDesc": "Open local mixed proxy port so tethered devices can configure manual HTTP/SOCKS proxy",
+  "hotspotProxyAddress": "Hotspot proxy address (tap to copy)",
+  "hotspotRootEnabledTip": "Root transparent hotspot VPN enabled",
+  "hotspotRootFailed": "Failed to enable root hotspot tunnel. Ensure TUN is active and root (su) is granted.",
+  "hotspotRootShare": "Transparent hotspot VPN tunnel (Root)",
+  "hotspotRootShareDesc": "Forward tethered hotspot traffic directly through TUN using iptables and su",
+  "hotspotSectionDesc": "Non-root sharing uses LAN HTTP/SOCKS proxy on tethered devices. Root mode routes hotspot traffic transparently through TUN.",
+  "hotspotSectionTitle": "Hotspot VPN Sharing",
+  "mtuPreset4gVn": "1400 · 4G/5G VN (Recommended)",
+  "mtuPresetCustom": "Custom...",
+  "mtuPresetIpv6Min": "1280 · IPv6 Minimum (High Compatibility)",
+  "mtuPresetJumbo": "9000 · Jumbo Frame",
+  "mtuPresetStandard": "1500 · Standard Ethernet/Wi-Fi",
+  "networkAutoSwitchDesc": "Automatically switch to fastest matching carrier-plan node on 4G and restore normal node on Wi-Fi",
+  "networkAutoSwitchTitle": "Auto-Switch Node (Wi-Fi ↔ 4G/5G)",
+  "oemCompatSectionTitle": "Device Brand Setup",
+  "oemHuaweiGuideDesc": "Enable \"Allow ADB debugging in charge-only mode\" in Developer Options and turn off battery auto-management for FlClash.",
+  "oemHuaweiGuideTitle": "Huawei / Honor (EMUI & MagicOS)",
+  "oemOpenBackgroundSettings": "Open Brand Background & Battery Settings",
+  "oemOppoVivoGuideDesc": "Turn ON \"Disable permission monitoring\" at the bottom of Developer Options and avoid tapping the top yellow bar.",
+  "oemOppoVivoGuideTitle": "OPPO / Realme / Vivo (ColorOS & OriginOS)",
+  "oemSamsungGuideDesc": "Set FlClash battery to \"Unrestricted\" and add it to \"Never auto sleeping apps\" so Wi-Fi sharing never stops on lock screen.",
+  "oemSamsungGuideTitle": "Samsung Galaxy (One UI)",
+  "oemTranssionGuideDesc": "Enable Auto-start in Phone Master and keep ADB/Developer Options unlocked so the hotspot helper is not killed.",
+  "oemTranssionGuideTitle": "Tecno / Infinix / itel (HiOS & XOS)",
+  "oemXiaomiGuideDesc": "Also turn ON \"USB debugging (Security settings)\" in Developer Options so hotspot permissions are not blocked.",
+  "oemXiaomiGuideTitle": "Xiaomi / Redmi / POCO (MIUI & HyperOS)",
+  "securitySectionFooter": "Controller API listens only on local loopback with random secret protection. Screen shield blocks recent-task previews and screenshots on Android.",
+  "securitySectionTitle": "Security & Privacy",
+  "systemKillSwitch": "System VPN Kill Switch",
+  "systemKillSwitchDesc": "Open Android VPN settings to enable Always-on VPN and Block connections without VPN",
+  "tetherAutoShareOnVpn": "Auto-share Hotspot when VPN connects",
+  "tetherAutoShareOnVpnDesc": "Automatically start transparent VPN hotspot whenever VPN connects",
+  "tetherConnectedClientsTitle": "Connected Devices ({count})",
+  "@tetherConnectedClientsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherHotspotSection": "Transparent Wi-Fi Hotspot (Zero-Leak)",
+  "winHotspotActiveDesc": "Broadcasting {ssid} · {clients}/{maxClients} devices",
+  "@winHotspotActiveDesc": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      },
+      "clients": {
+        "type": "int"
+      },
+      "maxClients": {
+        "type": "int"
+      }
+    }
+  },
+  "winHotspotFailedTip": "Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.",
+  "winHotspotOpenSettings": "Open Windows Mobile Hotspot Settings",
+  "winHotspotSectionTitle": "PC VPN Mobile Hotspot (Windows)",
+  "winHotspotSsidLabel": "Hotspot Wi-Fi Name (SSID)",
+  "winHotspotStartedTip": "Windows VPN Hotspot started ({ssid})",
+  "@winHotspotStartedTip": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "winHotspotToggleDesc": "Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap",
+  "winHotspotToggleTitle": "Share VPN via Windows Mobile Hotspot"
 }

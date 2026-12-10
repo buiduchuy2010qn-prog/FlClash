@@ -5613,4 +5613,454 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get updateInstallNow => 'Cài đặt ngay';
+
+  @override
+  String get adbNotPairedStatus => 'Chưa ghép nối';
+
+  @override
+  String get adbPairCodeLabel => 'Mã ghép nối 6 số';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (tùy chọn)';
+
+  @override
+  String get adbPairInvalidCode => 'Vui lòng nhập đủ 6 chữ số mã ghép nối';
+
+  @override
+  String get adbPairManualToggle => 'Nhập mã thủ công (Dự phòng)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Đã tìm thấy $host:$port — kéo thanh thông báo để nhập mã 6 số';
+  }
+
+  @override
+  String get adbPairNotificationShown =>
+      'Đang tự dò trên thanh thông báo — hãy mở Gỡ lỗi không dây → chọn Ghép nối thiết bị bằng mã ghép nối';
+
+  @override
+  String get adbPairOpenSettings => 'Mở Cài đặt Gỡ lỗi không dây';
+
+  @override
+  String get adbPairPortLabel => 'Cổng ghép nối (tùy chọn)';
+
+  @override
+  String get adbPairShowNotification => 'Bật thông báo tự dò mã 6 số';
+
+  @override
+  String get adbPairSubmit => 'Ghép nối ngay';
+
+  @override
+  String get adbPairSubtitle =>
+      'Ghép nối 1 lần trên Android 11+ để tự phát Wi-Fi VPN ngay trên máy không cần cài Shizuku';
+
+  @override
+  String get adbPairTitle => 'Gỡ lỗi không dây (Không cần Shizuku)';
+
+  @override
+  String get adbPairedStatus => 'Đã ghép nối';
+
+  @override
+  String get autoSortAfterDelayTest => 'Tự sắp xếp theo ping nhanh nhất';
+
+  @override
+  String get autoSortAfterDelayTestDesc =>
+      'Tự động xếp máy chủ ping thấp lên đầu sau mỗi lần đo độ trễ';
+
+  @override
+  String get autoStartOnBoot => 'Tự chạy khi bật máy';
+
+  @override
+  String get autoStartOnBootDesc =>
+      'Khởi động lại VPN tự động sau khi thiết bị khởi động xong';
+
+  @override
+  String get autoTestAfterSubUpdate =>
+      'Tự đo ping máy chủ sau khi cập nhật gói';
+
+  @override
+  String get autoTestAfterSubUpdateDesc =>
+      'Chờ 2 giây sau khi làm mới gói rồi tự đo độ trễ toàn bộ máy chủ nếu đang bật VPN';
+
+  @override
+  String get autoVpnOffWifi => 'Tự tắt VPN khi có Wi-Fi';
+
+  @override
+  String get autoVpnOffWifiDesc =>
+      'Tự động ngắt VPN khi thiết bị kết nối vào Wi-Fi';
+
+  @override
+  String get autoVpnOnCellular => 'Tự bật VPN khi dùng 4G/5G';
+
+  @override
+  String get autoVpnOnCellularDesc =>
+      'Tự động kết nối VPN khi chuyển sang dữ liệu di động';
+
+  @override
+  String get autoVpnOnUntrustedWifi =>
+      'Tự bật VPN khi vào Wi-Fi lạ / công cộng';
+
+  @override
+  String get autoVpnOnUntrustedWifiDesc =>
+      'Tự động kích hoạt VPN ngay khi kết nối Wi-Fi ngoài danh sách tin cậy';
+
+  @override
+  String get autoVpnSectionDesc =>
+      'Theo dõi mạng qua ConnectivityManager mà không cần quyền Vị trí. Bật/tắt thủ công sẽ tạm hoãn tự động trong 45 giây.';
+
+  @override
+  String get autoVpnSectionTitle => 'Tự động VPN & Khởi động';
+
+  @override
+  String get autoVpnTrustedWifiOnly => 'Chỉ tự tắt VPN khi nối Wi-Fi tin cậy';
+
+  @override
+  String get autoVpnTrustedWifiOnlyDesc =>
+      'Giữ VPN khi dùng Wi-Fi công cộng; chỉ tự tắt nếu khớp danh sách SSID tin cậy bên dưới';
+
+  @override
+  String get automationSectionTitle => 'Tự động hóa & Mặc định thông minh';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Cần ghép nối Gỡ lỗi không dây 1 lần (hoặc mở Shizuku/Root) — ấn để thiết lập';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Ấn 1 chạm để cấp quyền cho FlClash — từ sau bật/tắt không cần VPN hay ADB nữa';
+
+  @override
+  String get bankPrivacyGrantAutoTitle =>
+      'Cấp quyền tự động 1 lần (Dùng mãi mãi)';
+
+  @override
+  String get batteryUnrestrictedDesc =>
+      'Ngăn hệ thống tự tắt VPN và Điểm phát Wi-Fi khi khóa màn hình lâu';
+
+  @override
+  String get batteryUnrestrictedTitle =>
+      'Giữ chạy ngầm không bị ngắt (Tắt giới hạn pin)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return 'Đã áp dụng SNI $host vào Hồ sơ (giữ nguyên node Reality).';
+  }
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return 'Áp dụng SNI \"$host\" vào Profile';
+  }
+
+  @override
+  String get carrierCustomHostDnsRow => 'Phân giải DNS 4G';
+
+  @override
+  String get carrierCustomHostHttpRow => 'Cổng HTTP 80';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Nhập tên miền hợp lệ (vd: m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostLabel => 'Tên miền / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'Chưa có sóng dữ liệu di động 4G/5G. Hãy bật Dữ liệu di động.';
+
+  @override
+  String get carrierCustomHostRun => 'Bắn thử qua SIM 4G gốc';
+
+  @override
+  String get carrierCustomHostRunning => 'Đang thử qua 4G gốc...';
+
+  @override
+  String get carrierCustomHostSection => 'Kiểm tra nhanh Host / SNI qua 4G';
+
+  @override
+  String get carrierCustomHostTlsRow => 'Bắt tay TLS cổng 443';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanGenericCarrier => 'Gói dữ liệu nhà mạng';
+
+  @override
+  String get carrierPlanLienQuan => 'Liên Quân (Garena)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanStandard => 'Máy chủ mạng thường';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => 'Tự chọn máy chủ phù hợp gói cước';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return 'Đã chọn máy chủ khớp nền: $node';
+  }
+
+  @override
+  String get carrierProbeBlocked => 'Chặn';
+
+  @override
+  String get carrierProbeCarrierLabel => 'Nhà mạng SIM';
+
+  @override
+  String get carrierProbeNoMatchingNode =>
+      'Không tìm thấy máy chủ phù hợp gói cước trong hồ sơ hiện tại';
+
+  @override
+  String get carrierProbeNodesSection => 'Phân loại máy chủ theo gói cước';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return 'Thông · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeRun => 'Quét gói cước SIM trên 4G ngay';
+
+  @override
+  String get carrierProbeRunning => 'Đang kiểm tra gói cước qua 4G...';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'Chưa phát hiện máy chủ gói cước khả dụng trên cổng 443 hoặc 80';
+
+  @override
+  String get carrierProbeStatusGeneralData =>
+      'SIM đang còn data tốc độ cao (mọi cổng đều thông)';
+
+  @override
+  String get carrierProbeStatusNoCellular =>
+      'Chưa bật dữ liệu di động 4G/5G — hãy bật 4G để quét';
+
+  @override
+  String get carrierProbeStatusPlanHosts =>
+      'Đã phát hiện máy chủ dịch vụ gói cước khả dụng trên 4G/5G';
+
+  @override
+  String get carrierProbeSubtitle =>
+      'Kiểm tra gói dữ liệu SIM 4G (Liên Quân, TikTok, YouTube, TV360…) và tự khớp máy chủ';
+
+  @override
+  String get carrierProbeTitle => 'Kiểm tra gói cước SIM & Chọn máy chủ';
+
+  @override
+  String get delayTestConcurrency => 'Số luồng quét ping';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '$count node cùng lúc';
+  }
+
+  @override
+  String get hideTimeoutProxiesDesc =>
+      'Ẩn các máy chủ không phản hồi để danh sách gọn gàng hơn';
+
+  @override
+  String get homeWidgetAddDesc =>
+      'Xem tốc độ, bật/tắt 1 chạm, thiết bị, hạn dùng & khiên bảo mật ngay ngoài màn hình';
+
+  @override
+  String get homeWidgetAddTitle => 'Thêm Widget màn hình chính';
+
+  @override
+  String get homeWidgetPinFallback =>
+      'Nhấn giữ màn hình chính → chọn Tiện ích (Widgets) → kéo FlClash ra màn hình';
+
+  @override
+  String get homeWidgetPinRequested =>
+      'Hãy xác nhận thêm widget FlClash trên màn hình chính của bạn';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return 'Đã sao chép địa chỉ proxy: $address';
+  }
+
+  @override
+  String get hotspotLanProxy => 'Chia sẻ Proxy cho điểm phát Wi-Fi (LAN)';
+
+  @override
+  String get hotspotLanProxyDesc =>
+      'Mở cổng proxy nội bộ để máy kết nối Hotspot nhập IP:Port (không cần Root)';
+
+  @override
+  String get hotspotProxyAddress => 'Địa chỉ Proxy Hotspot (chạm để sao chép)';
+
+  @override
+  String get hotspotRootEnabledTip =>
+      'Đã bật chia sẻ Hotspot xuyên suốt (Root)';
+
+  @override
+  String get hotspotRootFailed =>
+      'Không thể bật chia sẻ Root. Hãy đảm bảo TUN đang chạy và đã cấp quyền su.';
+
+  @override
+  String get hotspotRootShare => 'Chia sẻ xuyên suốt qua TUN (Root)';
+
+  @override
+  String get hotspotRootShareDesc =>
+      'Định tuyến toàn bộ lưu lượng Hotspot qua TUN bằng iptables và quyền su';
+
+  @override
+  String get hotspotSectionDesc =>
+      'Chế độ không Root chia sẻ qua Proxy LAN cho máy bắt Wi-Fi. Chế độ Root chia sẻ tự động toàn bộ kết nối qua TUN.';
+
+  @override
+  String get hotspotSectionTitle => 'Chia sẻ VPN qua Hotspot';
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G VN (Khuyên dùng)';
+
+  @override
+  String get mtuPresetCustom => 'Tùy chỉnh số...';
+
+  @override
+  String get mtuPresetIpv6Min => '1280 · Tối thiểu IPv6 (tương thích cao)';
+
+  @override
+  String get mtuPresetJumbo => '9000 · Mặc định Jumbo';
+
+  @override
+  String get mtuPresetStandard => '1500 · Chuẩn Wi-Fi / LAN';
+
+  @override
+  String get networkAutoSwitchDesc =>
+      'Khi chuyển sang 4G tự chọn máy chủ khớp gói cước nhanh nhất; về Wi-Fi tự khôi phục máy chủ thường';
+
+  @override
+  String get networkAutoSwitchTitle =>
+      'Tự đổi máy chủ theo mạng (Wi-Fi ↔ 4G/5G)';
+
+  @override
+  String get oemCompatSectionTitle => 'Tương thích theo hãng máy';
+
+  @override
+  String get oemHuaweiGuideDesc =>
+      'Bật thêm \"Cho phép gỡ lỗi ADB ở chế độ chỉ sạc\" trong Tùy chọn nhà phát triển và tắt tự quản lý pin cho FlClash.';
+
+  @override
+  String get oemHuaweiGuideTitle =>
+      'Lưu ý riêng cho Huawei / Honor (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings => 'Mở cài đặt chạy nền / pin của hãng';
+
+  @override
+  String get oemOppoVivoGuideDesc =>
+      'Hãy bật \"Tắt giám sát quyền\" ở cuối Tùy chọn nhà phát triển và không chạm vào thanh nhắc màu vàng trên đỉnh màn hình.';
+
+  @override
+  String get oemOppoVivoGuideTitle => 'Lưu ý riêng cho OPPO / Realme / Vivo';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      'Đặt pin FlClash sang \"Không hạn chế\" và thêm vào mục \"Ứng dụng không bao giờ nghỉ\" để phát Wi-Fi xuyên đêm không bị ngắt.';
+
+  @override
+  String get oemSamsungGuideTitle => 'Lưu ý riêng cho Samsung Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      'Bật Tự khởi chạy trong Phone Master và giữ chế độ chạy nền để hệ thống không đóng dịch vụ phát Wi-Fi.';
+
+  @override
+  String get oemTranssionGuideTitle =>
+      'Lưu ý riêng cho Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc =>
+      'Cần bật thêm \"Gỡ lỗi USB (Cài đặt bảo mật)\" trong Tùy chọn nhà phát triển để MIUI/HyperOS không chặn quyền phát Wi-Fi.';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Lưu ý riêng cho Xiaomi / Redmi / POCO';
+
+  @override
+  String get securitySectionFooter =>
+      'Cổng điều khiển chỉ lắng nghe nội bộ kèm khóa ngẫu nhiên. Chống chụp màn hình giúp ẩn nội dung nhạy cảm trong đa nhiệm Android.';
+
+  @override
+  String get securitySectionTitle => 'Bảo mật & Quyền riêng tư';
+
+  @override
+  String get systemKillSwitch => 'Khóa chống rò rỉ VPN hệ thống';
+
+  @override
+  String get systemKillSwitchDesc =>
+      'Mở cài đặt VPN Android để bật Luôn bật VPN & Chặn kết nối không qua VPN';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Tự phát Wi-Fi khi bật VPN';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Tự động kích hoạt phát Wi-Fi VPN trong suốt ngay sau khi bật VPN';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Thiết bị đang kết nối ($count)';
+  }
+
+  @override
+  String get tetherHotspotSection => 'Phát Wi-Fi trong suốt (Chống rò IP)';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Đang phát $ssid · $clients/$maxClients máy kết nối';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Không bật được Mobile Hotspot Windows. Hãy đảm bảo Wi-Fi trên PC đang bật.';
+
+  @override
+  String get winHotspotOpenSettings => 'Mở cài đặt Mobile Hotspot Windows';
+
+  @override
+  String get winHotspotSectionTitle =>
+      'Phát Wi-Fi VPN trên Máy tính (Windows Hotspot)';
+
+  @override
+  String get winHotspotSsidLabel => 'Tên mạng Wi-Fi (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Đã bật phát Wi-Fi VPN trên Windows ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Tự bật FlClash TUN (chống chặn NAT) và bật Mobile Hotspot Windows chỉ với 1 chạm';
+
+  @override
+  String get winHotspotToggleTitle => 'Bật phát Wi-Fi VPN từ máy tính';
 }

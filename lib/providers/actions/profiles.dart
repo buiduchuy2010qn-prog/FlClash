@@ -381,6 +381,20 @@ class ProfilesAction extends _$ProfilesAction {
         ref
             .read(setupActionProvider.notifier)
             .applyProfileDebounce(silence: true);
+        if (await ref
+                .read(autoTestAfterSubUpdateProvider.notifier)
+                .ensureHydrated() &&
+            ref.mounted &&
+            ref.read(isStartProvider)) {
+          Future<void>.delayed(const Duration(seconds: 2), () {
+            if (!ref.mounted || !ref.read(isStartProvider)) return;
+            final groups = ref.read(groupsProvider);
+            if (groups.isEmpty) return;
+            unawaited(
+              ref.read(proxiesActionProvider.notifier).delayTestGroups(groups),
+            );
+          });
+        }
       } else {
         final label = ref
             .read(profilesProvider.notifier)

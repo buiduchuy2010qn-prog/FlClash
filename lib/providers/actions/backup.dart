@@ -79,15 +79,13 @@ class BackupAction extends _$BackupAction {
       database.clashProvidersDao.query().get(),
       database.mitmModulesDao.query().get(),
     ).wait;
-    final configMap = ref
-        .read(configProvider)
-        .copyWith
-        .tailscale(authKey: '')
-        .toJson();
+    final config = ref.read(configProvider);
+    final configMap = config.copyWith.tailscale(authKey: '').toJson();
     configMap['version'] = await preferences.getVersion();
     final plugin = ref.read(mobileAppPluginProvider);
     configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
       exportBankPrivacyState: plugin?.exportBankPrivacyState,
+      hideTimeoutProxies: config.proxiesStyleProps.hideTimeoutProxies,
     );
     final archivePath = join(workDir, 'backup.zip');
     try {
@@ -153,8 +151,9 @@ class BackupAction extends _$BackupAction {
       final Map map => Map<String, dynamic>.from(map),
       _ => null,
     };
+    bool? restoredHideTimeout;
     if (rawExtras != null) {
-      await _restoreSmartHubExtras(rawExtras);
+      restoredHideTimeout = await _restoreSmartHubExtras(rawExtras);
     }
     if (!ref.mounted) {
       return;
@@ -171,6 +170,11 @@ class BackupAction extends _$BackupAction {
         tailscale: config.tailscale.copyWith(
           authKey: ref.read(tailscaleSettingProvider).authKey,
         ),
+        proxiesStyleProps: restoredHideTimeout == null
+            ? config.proxiesStyleProps
+            : config.proxiesStyleProps.copyWith(
+                hideTimeoutProxies: restoredHideTimeout,
+              ),
         vpnProps: config.vpnProps.copyWith(
           accessControlProps: accessControlProps,
         ),
@@ -188,16 +192,19 @@ class BackupAction extends _$BackupAction {
     await _restoreMitmModules();
   }
 
-  Future<void> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
+  Future<bool?> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
     final plugin = ref.read(mobileAppPluginProvider);
+    ref.read(dailyTrafficProvider.notifier).discardPendingSave();
+    bool? restoredHideTimeout;
     await SmartHubBackupCodec.restoreExtras(
       rawExtras,
       importBankPrivacyState: plugin == null
           ? null
           : (rawJson) => plugin.importBankPrivacyState(rawJson),
+      setHideTimeoutProxies: (value) => restoredHideTimeout = value,
     );
     if (!ref.mounted) {
-      return;
+      return restoredHideTimeout;
     }
     ref.invalidate(adBlockShieldProvider);
     ref.invalidate(optimize4gPresetProvider);
@@ -212,36 +219,43 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(autoStartOnBootProvider);
     ref.invalidate(autoVpnTrustedWifiOnlyProvider);
     ref.invalidate(autoVpnOnUntrustedWifiProvider);
+    ref.invalidate(dailyTrafficEnabledProvider);
+    ref.invalidate(dailyTrafficProvider);
+    ref.invalidate(autoTestAfterSubUpdateProvider);
+    ref.invalidate(autoSortAfterDelayTestProvider);
+    ref.invalidate(mobileDelayTestConcurrencyProvider);
+    ref.invalidate(autoShareOnVpnProvider);
+    ref.invalidate(autoSwitchNodeByNetworkProvider);
+    ref.invalidate(rootHotspotShareProvider);
+    ref.invalidate(wallpaperProvider);
+    return restoredHideTimeout;
   }
 
   Future<void> _wakeRestoredSmartHubProviders() async {
-    final shield = ref.read(privacyScreenShieldProvider.notifier);
-    final adBlock = ref.read(adBlockShieldProvider.notifier);
-    final failover = ref.read(autoFailoverProvider.notifier);
-    final sni = ref.read(customSniOverrideProvider.notifier);
-    final expiry = ref.read(expiryAlertsEnabledProvider.notifier);
-    final opt4g = ref.read(optimize4gPresetProvider.notifier);
-    final speed = ref.read(speedBoostPresetProvider.notifier);
-    final trustedSec = ref.read(trustedSecurityProfilesProvider.notifier);
     final cellular = ref.read(autoVpnOnCellularProvider.notifier);
-    final offWifi = ref.read(autoVpnOffWifiProvider.notifier);
-    final boot = ref.read(autoStartOnBootProvider.notifier);
-    final trustedWifi = ref.read(autoVpnTrustedWifiOnlyProvider.notifier);
-    final untrustedWifi = ref.read(autoVpnOnUntrustedWifiProvider.notifier);
     await Future.wait<Object?>([
-      shield.ensureHydrated(),
-      adBlock.ensureHydrated(),
-      failover.ensureHydrated(),
-      sni.ensureHydrated(),
-      expiry.ensureHydrated(),
-      opt4g.ensureHydrated(),
-      speed.ensureHydrated(),
-      trustedSec.ensureHydrated(),
+      ref.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
+      ref.read(adBlockShieldProvider.notifier).ensureHydrated(),
+      ref.read(autoFailoverProvider.notifier).ensureHydrated(),
+      ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+      ref.read(expiryAlertsEnabledProvider.notifier).ensureHydrated(),
+      ref.read(optimize4gPresetProvider.notifier).ensureHydrated(),
+      ref.read(speedBoostPresetProvider.notifier).ensureHydrated(),
+      ref.read(trustedSecurityProfilesProvider.notifier).ensureHydrated(),
       cellular.ensureHydrated(),
-      offWifi.ensureHydrated(),
-      boot.ensureHydrated(),
-      trustedWifi.ensureHydrated(),
-      untrustedWifi.ensureHydrated(),
+      ref.read(autoVpnOffWifiProvider.notifier).ensureHydrated(),
+      ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+      ref.read(dailyTrafficEnabledProvider.notifier).ensureHydrated(),
+      ref.read(dailyTrafficProvider.notifier).ensureHydrated(),
+      ref.read(autoTestAfterSubUpdateProvider.notifier).ensureHydrated(),
+      ref.read(autoSortAfterDelayTestProvider.notifier).ensureHydrated(),
+      ref.read(mobileDelayTestConcurrencyProvider.notifier).ensureHydrated(),
+      ref.read(autoShareOnVpnProvider.notifier).ensureHydrated(),
+      ref.read(autoSwitchNodeByNetworkProvider.notifier).ensureHydrated(),
+      ref.read(rootHotspotShareProvider.notifier).ensureHydrated(),
+      ref.read(wallpaperProvider.notifier).ensureHydrated(),
     ]);
     if (!ref.mounted) {
       return;

@@ -10,6 +10,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'carrier_diagnostics_section.dart';
 import 'carrier_plan_helpers.dart';
 import 'portal_account_sheet.dart';
 
@@ -21,9 +22,16 @@ Future<void> showCarrierPlanSheet(BuildContext context, {Profile? profile}) {
 }
 
 class CarrierPlanSheet extends ConsumerStatefulWidget {
-  const CarrierPlanSheet({super.key, this.initialProfile});
+  const CarrierPlanSheet({
+    super.key,
+    this.initialProfile,
+    this.showCarrierDiagnostics,
+    this.yamlLoader,
+  });
 
   final Profile? initialProfile;
+  final bool? showCarrierDiagnostics;
+  final Future<String> Function(Profile profile)? yamlLoader;
 
   @override
   ConsumerState<CarrierPlanSheet> createState() => _CarrierPlanSheetState();
@@ -251,6 +259,11 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                     context,
                     target: target,
                     expiryAlertsEnabled: expiryAlertsEnabled,
+                  ),
+                  CarrierDiagnosticsSection(
+                    profile: target,
+                    showDiagnostics: widget.showCarrierDiagnostics,
+                    yamlLoader: widget.yamlLoader,
                   ),
                 ],
               ),

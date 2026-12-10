@@ -712,6 +712,12 @@ class App extends AppIconSource {
 
   Future<bool> openWirelessDebuggingSettings() =>
       _invokeBoolSafe('openWirelessDebuggingSettings');
+
+  Future<bool> openVpnSettings() => _invokeBoolSafe('openVpnSettings');
+
+  Future<bool> canPinHomeWidget() => _invokeBoolSafe('canPinHomeWidget');
+
+  Future<bool> pinHomeWidget() => _invokeBoolSafe('pinHomeWidget');
 }
 
 List<Package> _parsePackages(String raw) {

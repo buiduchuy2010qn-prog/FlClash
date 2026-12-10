@@ -8,6 +8,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'smart_hub_automation_cards.dart';
 import 'smart_hub_cards.dart';
 
 Future<void> showSmartHubSheet(BuildContext context) {
@@ -240,6 +241,8 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet> {
                   _buildPresetsSection(context),
                   const SmartHubSniOverrideSection(),
                   SmartHubQuickActionsSection(profile: profile),
+                  const SmartHubAutoVpnSection(),
+                  const SmartHubDeviceToolsSection(),
                 ],
               ),
             ),

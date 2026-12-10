@@ -83,7 +83,21 @@ void main() {
       await preferences.setAutoStartOnBoot(true);
       await preferences.setAutoVpnTrustedWifiOnly(true);
       await preferences.setAutoVpnOnUntrustedWifi(true);
+      final todayKey = dailyTrafficDayKey(DateTime.now());
+      final historyPayload = const DailyTrafficLedger()
+          .recordDelta(upDelta: 1024, downDelta: 2048)
+          .encode();
       await preferences.setExpiryAlertsEnabled(false);
+      await preferences.setDailyTrafficEnabled(false);
+      await preferences.setDailyTrafficHistory(historyPayload);
+      await preferences.setAutoTestAfterSubUpdate(true);
+      await preferences.setAutoSortAfterDelayTest(true);
+      await preferences.setMobileDelayTestConcurrency(10);
+      await preferences.setAutoShareOnVpn(true);
+      await preferences.setAutoSwitchNodeByNetwork(true);
+      await preferences.setRootHotspotShare(true);
+      await preferences.setWallpaperQuality('ultra8k');
+      await preferences.setWallpaperScrimOpacity(0.55);
       await preferences.setTrustedSecurityProfiles(trustedPayload);
       await preferences.setOptimize4gSnapshot(opt4gSnap);
       await preferences.setSpeedBoostSnapshot(speedSnap);
@@ -91,16 +105,24 @@ void main() {
 
       final exported = await SmartHubBackupCodec.exportExtras(
         exportBankPrivacyState: () async => bankJson,
+        hideTimeoutProxies: true,
       );
       expect(exported['v'], SmartHubBackupCodec.schemaVersion);
       expect(exported['customSniOverride'], 'cdn.example.com');
       expect(exported['bankPrivacyStateJson'], bankJson);
+      expect(exported['hideTimeoutProxies'], isTrue);
+      expect(exported['dailyTrafficEnabled'], isFalse);
+      expect(exported['mobileDelayTestConcurrency'], 10);
+      expect(exported['wallpaperQuality'], 'ultra8k');
+      expect(exported['wallpaperScrimOpacity'], 0.55);
 
       await preferences.clearPreferences();
       String? importedBank;
+      bool? importedHideTimeout;
       await SmartHubBackupCodec.restoreExtras(
         exported,
         importBankPrivacyState: (raw) async => importedBank = raw,
+        setHideTimeoutProxies: (value) => importedHideTimeout = value,
       );
 
       expect(await preferences.getAdBlockShield(), isTrue);
@@ -114,6 +136,23 @@ void main() {
       expect(await preferences.getAutoVpnTrustedWifiOnly(), isTrue);
       expect(await preferences.getAutoVpnOnUntrustedWifi(), isTrue);
       expect(await preferences.getExpiryAlertsEnabled(), isFalse);
+      expect(await preferences.getDailyTrafficEnabled(), isFalse);
+      expect(await preferences.getDailyTrafficHistory(), historyPayload);
+      expect(
+        DailyTrafficLedger.decode(
+          await preferences.getDailyTrafficHistory(),
+        ).days[todayKey]?.total,
+        3072,
+      );
+      expect(await preferences.getAutoTestAfterSubUpdate(), isTrue);
+      expect(await preferences.getAutoSortAfterDelayTest(), isTrue);
+      expect(await preferences.getMobileDelayTestConcurrency(), 10);
+      expect(await preferences.getAutoShareOnVpn(), isTrue);
+      expect(await preferences.getAutoSwitchNodeByNetwork(), isTrue);
+      expect(await preferences.getRootHotspotShare(), isTrue);
+      expect(await preferences.getWallpaperQuality(), 'ultra8k');
+      expect(await preferences.getWallpaperScrimOpacity(), 0.55);
+      expect(importedHideTimeout, isTrue);
       expect(await preferences.getTrustedSecurityProfiles(), trustedPayload);
       expect(await preferences.getOptimize4gSnapshot(), opt4gSnap);
       expect(await preferences.getSpeedBoostSnapshot(), speedSnap);
@@ -176,6 +215,17 @@ void main() {
         expect(await preferences.getAutoStartOnBoot(), isTrue);
         expect(await preferences.getAutoVpnTrustedWifiOnly(), isTrue);
         expect(await preferences.getExpiryAlertsEnabled(), isFalse);
+        expect(await preferences.getMobileDelayTestConcurrency(), 8);
+        expect(await preferences.getRootHotspotShare(), isTrue);
+        expect(await preferences.getAutoTestAfterSubUpdate(), isTrue);
+        expect(await preferences.getAutoSortAfterDelayTest(), isTrue);
+        expect(await preferences.getAutoShareOnVpn(), isTrue);
+        expect(await preferences.getAutoSwitchNodeByNetwork(), isTrue);
+        expect(await preferences.getDailyTrafficEnabled(), isTrue);
+        expect(
+          await preferences.getDailyTrafficHistory(),
+          '{"2026-12-09":123}',
+        );
         expect(await preferences.getCustomSniOverride(), 'm.tiktok.com');
         expect(await preferences.getOptimize4gSnapshot(), legacyOpt4gSnap);
 
@@ -292,6 +342,10 @@ void main() {
           'routeMode': 'config',
           'appendSystemDns': true,
         };
+        final todayKey = dailyTrafficDayKey(DateTime.now());
+        final restoredHistory = const DailyTrafficLedger()
+            .recordDelta(upDelta: 500, downDelta: 1500)
+            .encode();
         configMap[SmartHubBackupCodec.key] = {
           'v': 2,
           'adBlockShield': true,
@@ -305,6 +359,17 @@ void main() {
           'autoVpnTrustedWifiOnly': false,
           'autoVpnOnUntrustedWifi': true,
           'expiryAlertsEnabled': false,
+          'dailyTrafficEnabled': false,
+          'dailyTrafficHistory': restoredHistory,
+          'autoTestAfterSubUpdate': true,
+          'autoSortAfterDelayTest': true,
+          'hideTimeoutProxies': true,
+          'mobileDelayTestConcurrency': 4,
+          'autoShareOnVpn': true,
+          'autoSwitchNodeByNetwork': true,
+          'rootHotspotShare': true,
+          'wallpaperQuality': 'standard',
+          'wallpaperScrimOpacity': 0.6,
           'trustedSecurityProfiles': trustedJson,
           'customSniOverride': 'edge.example.org',
           'coreMemoryMode': 'low',
@@ -335,6 +400,23 @@ void main() {
         expect(target.read(autoStartOnBootProvider), isTrue);
         expect(target.read(autoVpnTrustedWifiOnlyProvider), isFalse);
         expect(target.read(autoVpnOnUntrustedWifiProvider), isTrue);
+        expect(target.read(dailyTrafficEnabledProvider), isFalse);
+        expect(target.read(dailyTrafficProvider).days[todayKey]?.total, 2000);
+        expect(target.read(autoTestAfterSubUpdateProvider), isTrue);
+        expect(target.read(autoSortAfterDelayTestProvider), isTrue);
+        expect(
+          target.read(proxiesStyleSettingProvider).hideTimeoutProxies,
+          isTrue,
+        );
+        expect(target.read(mobileDelayTestConcurrencyProvider), 4);
+        expect(target.read(autoShareOnVpnProvider), isTrue);
+        expect(target.read(autoSwitchNodeByNetworkProvider), isTrue);
+        expect(target.read(rootHotspotShareProvider), isTrue);
+        expect(
+          target.read(wallpaperProvider).quality,
+          WallpaperQuality.standard,
+        );
+        expect(target.read(wallpaperProvider).scrimOpacity, 0.6);
 
         expect(autoVpnCalls, hasLength(1));
         expect(autoVpnCalls.single, {

@@ -227,7 +227,6 @@ class SmartHubQuickActionsSection extends ConsumerWidget {
         ),
         generateSection(
           title: l.smartAccountSection,
-          last: true,
           items: [
             ListItem(
               leading: const GlyphIcon(AppGlyphs.clock),

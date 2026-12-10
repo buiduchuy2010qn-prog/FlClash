@@ -287,11 +287,17 @@ final class RpcCoreApi implements CoreApi {
     String proxy, {
     String? url,
     int? timeout,
+    String? expected,
     Future<void>? abort,
   }) => _call(
     'delay.test',
     (r) => DelayResult.fromJson(_object(r)),
-    params: {'proxy': proxy, 'url': ?url, 'timeout': ?timeout},
+    params: {
+      'proxy': proxy,
+      'url': ?url,
+      'timeout': ?timeout,
+      'expected': ?expected,
+    },
     timeout: delayTestGuardDuration,
     abort: abort,
   );

@@ -227,3 +227,15 @@ String proxyEnvCommand(int port, {required bool isWindows}) {
   final url = 'http://127.0.0.1:$port';
   return isWindows ? 'set \$env:all_proxy=$url' : 'export all_proxy=$url';
 }
+
+/// Returns `'204'` for standard 204 connectivity endpoints so captive-portal
+/// redirects (302/200) never masquerade as reachable proxies.
+String? expectedStatusForTestUrl(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null) return null;
+  final path = uri.path.toLowerCase();
+  if (path.endsWith('/generate_204') || path == 'generate_204') {
+    return '204';
+  }
+  return null;
+}

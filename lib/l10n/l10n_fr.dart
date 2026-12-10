@@ -5669,4 +5669,453 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateInstallNow => 'Installer maintenant';
+
+  @override
+  String get adbNotPairedStatus => 'Not paired';
+
+  @override
+  String get adbPairCodeLabel => '6-digit Pairing Code';
+
+  @override
+  String get adbPairHostLabel => 'IP / Host (optional)';
+
+  @override
+  String get adbPairInvalidCode => 'Enter a valid 6-digit pairing code';
+
+  @override
+  String get adbPairManualToggle => 'Saisie manuelle (Secours)';
+
+  @override
+  String adbPairNotificationDetected(Object host, Object port) {
+    return 'Detected $host:$port — pull down notification to enter 6-digit code';
+  }
+
+  @override
+  String get adbPairNotificationShown =>
+      'Notification active : ouvrez Débogage sans fil puis Associer avec un code';
+
+  @override
+  String get adbPairOpenSettings => 'Open Wireless Debugging Settings';
+
+  @override
+  String get adbPairPortLabel => 'Pairing Port (optional)';
+
+  @override
+  String get adbPairShowNotification =>
+      'Activer la notification d’auto-détection';
+
+  @override
+  String get adbPairSubmit => 'Pair Now';
+
+  @override
+  String get adbPairSubtitle =>
+      'Pair once on Android 11+ to start Shizuku directly from your phone';
+
+  @override
+  String get adbPairTitle => 'Wireless ADB Pairing (Built-in)';
+
+  @override
+  String get adbPairedStatus => 'Paired';
+
+  @override
+  String get autoSortAfterDelayTest => 'Auto sort servers by fastest delay';
+
+  @override
+  String get autoSortAfterDelayTestDesc =>
+      'Switch node ordering to lowest delay automatically whenever ping tests complete';
+
+  @override
+  String get autoStartOnBoot => 'Démarrage auto au boot';
+
+  @override
+  String get autoStartOnBootDesc =>
+      'Lancer le VPN automatiquement après le redémarrage';
+
+  @override
+  String get autoTestAfterSubUpdate =>
+      'Auto ping servers after subscription update';
+
+  @override
+  String get autoTestAfterSubUpdateDesc =>
+      'Wait 2s after profile refresh then measure latencies automatically when connected';
+
+  @override
+  String get autoVpnOffWifi => 'Déconnexion auto sur Wi-Fi';
+
+  @override
+  String get autoVpnOffWifiDesc =>
+      'Couper le VPN dès qu’un réseau Wi-Fi est disponible';
+
+  @override
+  String get autoVpnOnCellular => 'Connexion auto sur données mobiles';
+
+  @override
+  String get autoVpnOnCellularDesc =>
+      'Connecter le VPN automatiquement sur réseau 4G/5G';
+
+  @override
+  String get autoVpnOnUntrustedWifi => 'Auto-connect VPN on untrusted Wi-Fi';
+
+  @override
+  String get autoVpnOnUntrustedWifiDesc =>
+      'Automatically enable VPN whenever joining a Wi-Fi not in your Trusted list';
+
+  @override
+  String get autoVpnSectionDesc =>
+      'Utilise les événements ConnectivityManager sans permission de localisation. Une action manuelle met en pause 45 s.';
+
+  @override
+  String get autoVpnSectionTitle => 'VPN auto & démarrage';
+
+  @override
+  String get autoVpnTrustedWifiOnly => 'Auto-disconnect only on Trusted Wi-Fi';
+
+  @override
+  String get autoVpnTrustedWifiOnlyDesc =>
+      'Keep VPN active on public Wi-Fi; auto-stop only on Wi-Fi SSIDs listed below';
+
+  @override
+  String get automationSectionTitle => 'Automation & Smart Defaults';
+
+  @override
+  String get bankPrivacyGrantAutoDescPairFirst =>
+      'Nécessite d\'appairer le débogage sans fil 1 fois (ou Shizuku/Root) — touchez pour configurer';
+
+  @override
+  String get bankPrivacyGrantAutoDescReady =>
+      'Touchez pour autoriser FlClash à basculer ces réglages sans VPN, ADB ni Root';
+
+  @override
+  String get bankPrivacyGrantAutoTitle =>
+      'Accorder l\'autorisation (1 seule fois)';
+
+  @override
+  String get batteryUnrestrictedDesc =>
+      'Empêche Android de couper le VPN ou le point d\'accès lorsque l\'écran est verrouillé';
+
+  @override
+  String get batteryUnrestrictedTitle =>
+      'Maintenir actif en arrière-plan (Batterie illimitée)';
+
+  @override
+  String carrierCustomHostAppliedTip(String host) {
+    return 'SNI $host appliqué au profil (nœuds Reality conservés).';
+  }
+
+  @override
+  String carrierCustomHostApplyTitle(String host) {
+    return 'Appliquer « $host » au profil actif';
+  }
+
+  @override
+  String get carrierCustomHostDnsRow => 'Résolution DNS 4G';
+
+  @override
+  String get carrierCustomHostHttpRow => 'Port HTTP 80';
+
+  @override
+  String get carrierCustomHostInvalid =>
+      'Entrez un domaine valide (ex. m.tiktok.com)';
+
+  @override
+  String get carrierCustomHostLabel => 'Domaine / SNI';
+
+  @override
+  String get carrierCustomHostNoCellular =>
+      'Aucun réseau cellulaire 4G/5G actif.';
+
+  @override
+  String get carrierCustomHostRun => 'Tester sur la 4G directe';
+
+  @override
+  String get carrierCustomHostRunning => 'Test 4G en cours...';
+
+  @override
+  String get carrierCustomHostSection =>
+      'Testeur d\'hôte / SNI 4G personnalisé';
+
+  @override
+  String get carrierCustomHostTlsRow => 'Poignée de main TLS 443';
+
+  @override
+  String get carrierPlanFacebook => 'Facebook / Instagram';
+
+  @override
+  String get carrierPlanFptPlay => 'FPT Play';
+
+  @override
+  String get carrierPlanGenericCarrier => 'Forfait données opérateur';
+
+  @override
+  String get carrierPlanLienQuan => 'Arena of Valor (Garena)';
+
+  @override
+  String get carrierPlanMyTv => 'MyTV (VinaPhone)';
+
+  @override
+  String get carrierPlanNetflix => 'Netflix';
+
+  @override
+  String get carrierPlanSpotify => 'Spotify';
+
+  @override
+  String get carrierPlanStandard => 'Nœuds standard';
+
+  @override
+  String get carrierPlanTikTok => 'TikTok';
+
+  @override
+  String get carrierPlanTv360 => 'TV360 (Viettel)';
+
+  @override
+  String get carrierPlanVieOn => 'VieON / ClipTV';
+
+  @override
+  String get carrierPlanYouTube => 'YouTube';
+
+  @override
+  String get carrierPlanZalo => 'Zalo';
+
+  @override
+  String get carrierProbeAutoMatch => 'Sélectionner le nœud compatible';
+
+  @override
+  String carrierProbeAutoMatchDone(Object node) {
+    return 'Basculé sur le nœud compatible $node';
+  }
+
+  @override
+  String get carrierProbeBlocked => 'Fermé';
+
+  @override
+  String get carrierProbeCarrierLabel => 'Opérateur';
+
+  @override
+  String get carrierProbeNoMatchingNode =>
+      'Aucun nœud compatible trouvé dans le profil actuel';
+
+  @override
+  String get carrierProbeNodesSection => 'Nœuds du profil par forfait';
+
+  @override
+  String carrierProbeReachableMs(Object ms) {
+    return 'Actif · ${ms}ms';
+  }
+
+  @override
+  String get carrierProbeRun => 'Scanner le forfait SIM 4G';
+
+  @override
+  String get carrierProbeRunning => 'Analyse des forfaits 4G en cours...';
+
+  @override
+  String get carrierProbeStatusAllBlocked =>
+      'Aucun hôte de forfait joignable sur les ports 443 ou 80';
+
+  @override
+  String get carrierProbeStatusGeneralData =>
+      'Forfait 4G principal actif (tous les hôtes accessibles)';
+
+  @override
+  String get carrierProbeStatusNoCellular =>
+      'Données mobiles désactivées — activez la 4G pour scanner';
+
+  @override
+  String get carrierProbeStatusPlanHosts =>
+      'Hôtes de service du forfait joignables en 4G/5G';
+
+  @override
+  String get carrierProbeSubtitle =>
+      'Détecte les forfaits 4G opérateur (TikTok, YouTube, Garena, TV360…) et choisit le bon nœud';
+
+  @override
+  String get carrierProbeTitle => 'Diagnostic du forfait SIM';
+
+  @override
+  String get delayTestConcurrency => 'Concurrence du ping';
+
+  @override
+  String delayTestConcurrencySlots(int count) {
+    return '$count nœuds à la fois';
+  }
+
+  @override
+  String get hideTimeoutProxiesDesc =>
+      'Keep proxy list clean by hiding unreachable nodes';
+
+  @override
+  String get homeWidgetAddDesc =>
+      'Débit, bouton rapide, appareils, expiration et sécurité sur l\'écran d\'accueil';
+
+  @override
+  String get homeWidgetAddTitle => 'Ajouter le widget d\'accueil';
+
+  @override
+  String get homeWidgetPinFallback =>
+      'Appui long sur l\'écran d\'accueil → Widgets → glissez FlClash';
+
+  @override
+  String get homeWidgetPinRequested =>
+      'Confirmez l\'ajout du widget FlClash sur l\'écran d\'accueil';
+
+  @override
+  String hotspotCopiedTip(Object address) {
+    return 'Adresse proxy copiée : $address';
+  }
+
+  @override
+  String get hotspotLanProxy => 'Partager le proxy LAN sur hotspot';
+
+  @override
+  String get hotspotLanProxyDesc =>
+      'Ouvrir le proxy local aux appareils connectés sans accès root';
+
+  @override
+  String get hotspotProxyAddress => 'Adresse du proxy (appuyer pour copier)';
+
+  @override
+  String get hotspotRootEnabledTip => 'Partage hotspot root activé';
+
+  @override
+  String get hotspotRootFailed =>
+      'Échec du partage root. Vérifiez TUN et l’accès su.';
+
+  @override
+  String get hotspotRootShare => 'Tunnel hotspot transparent (Root)';
+
+  @override
+  String get hotspotRootShareDesc =>
+      'Acheminer le trafic hotspot via TUN avec iptables et su';
+
+  @override
+  String get hotspotSectionDesc =>
+      'Sans root : proxy LAN HTTP/SOCKS. Avec root : routage transparent via TUN.';
+
+  @override
+  String get hotspotSectionTitle => 'Partage VPN Hotspot';
+
+  @override
+  String get mtuPreset4gVn => '1400 · 4G/5G (Recommandé)';
+
+  @override
+  String get mtuPresetCustom => 'Personnalisé...';
+
+  @override
+  String get mtuPresetIpv6Min => '1280 · Minimum IPv6 (haute compatibilité)';
+
+  @override
+  String get mtuPresetJumbo => '9000 · Jumbo Frame';
+
+  @override
+  String get mtuPresetStandard => '1500 · Standard';
+
+  @override
+  String get networkAutoSwitchDesc =>
+      'Bascule automatiquement sur le nœud le plus rapide en 4G et rétablit le nœud normal en Wi-Fi';
+
+  @override
+  String get networkAutoSwitchTitle =>
+      'Changement auto de nœud (Wi-Fi ↔ 4G/5G)';
+
+  @override
+  String get oemCompatSectionTitle => 'Compatibilité par marque';
+
+  @override
+  String get oemHuaweiGuideDesc =>
+      'Activez « Autoriser le débogage ADB en mode charge uniquement » dans les options pour développeurs et désactivez la gestion automatique de la batterie pour FlClash.';
+
+  @override
+  String get oemHuaweiGuideTitle => 'Huawei / Honor (EMUI & MagicOS)';
+
+  @override
+  String get oemOpenBackgroundSettings =>
+      'Ouvrir les paramètres batterie / arrière-plan du fabricant';
+
+  @override
+  String get oemOppoVivoGuideDesc =>
+      'Activez « Désactiver la surveillance des autorisations » en bas des Options développeur.';
+
+  @override
+  String get oemOppoVivoGuideTitle =>
+      'OPPO / Realme / Vivo (ColorOS & OriginOS)';
+
+  @override
+  String get oemSamsungGuideDesc =>
+      'Réglez la batterie de FlClash sur « Non restreinte » et ajoutez l\'application à « Applications jamais en veille » pour garder le partage Wi-Fi actif.';
+
+  @override
+  String get oemSamsungGuideTitle => 'Samsung Galaxy (One UI)';
+
+  @override
+  String get oemTranssionGuideDesc =>
+      'Activez le démarrage automatique dans Phone Master et gardez ADB / les options pour développeurs actifs afin d\'éviter l\'arrêt du service.';
+
+  @override
+  String get oemTranssionGuideTitle => 'Tecno / Infinix / itel (HiOS & XOS)';
+
+  @override
+  String get oemXiaomiGuideDesc =>
+      'Activez aussi « Débogage USB (Paramètres de sécurité) » dans les Options développeur.';
+
+  @override
+  String get oemXiaomiGuideTitle => 'Xiaomi / Redmi / POCO (MIUI & HyperOS)';
+
+  @override
+  String get securitySectionFooter =>
+      'Le contrôleur écoute uniquement en local avec un secret aléatoire. Le bouclier d\'écran masque les aperçus.';
+
+  @override
+  String get securitySectionTitle => 'Sécurité et confidentialité';
+
+  @override
+  String get systemKillSwitch => 'Kill Switch VPN système';
+
+  @override
+  String get systemKillSwitchDesc =>
+      'Ouvre les paramètres VPN Android pour activer VPN permanent et bloquer sans VPN';
+
+  @override
+  String get tetherAutoShareOnVpn => 'Auto-share Hotspot when VPN connects';
+
+  @override
+  String get tetherAutoShareOnVpnDesc =>
+      'Automatically start Shizuku transparent hotspot whenever VPN starts';
+
+  @override
+  String tetherConnectedClientsTitle(int count) {
+    return 'Connected Devices ($count)';
+  }
+
+  @override
+  String get tetherHotspotSection => 'Transparent Wi-Fi Hotspot (Zero-Leak)';
+
+  @override
+  String winHotspotActiveDesc(String ssid, int clients, int maxClients) {
+    return 'Broadcasting $ssid · $clients/$maxClients devices';
+  }
+
+  @override
+  String get winHotspotFailedTip =>
+      'Could not start Windows Mobile Hotspot. Make sure PC Wi-Fi is turned on.';
+
+  @override
+  String get winHotspotOpenSettings => 'Open Windows Mobile Hotspot Settings';
+
+  @override
+  String get winHotspotSectionTitle => 'PC VPN Mobile Hotspot (Windows)';
+
+  @override
+  String get winHotspotSsidLabel => 'Hotspot Wi-Fi Name (SSID)';
+
+  @override
+  String winHotspotStartedTip(String ssid) {
+    return 'Windows VPN Hotspot started ($ssid)';
+  }
+
+  @override
+  String get winHotspotToggleDesc =>
+      'Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap';
+
+  @override
+  String get winHotspotToggleTitle => 'Share VPN via Windows Mobile Hotspot';
 }

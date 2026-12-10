@@ -519,6 +519,24 @@ class SystemAction extends _$SystemAction {
     return plugin.openWirelessDebuggingSettings();
   }
 
+  Future<bool> openVpnSettings() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return false;
+    return plugin.openVpnSettings();
+  }
+
+  Future<bool> canPinVpnWidget() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return false;
+    return plugin.canPinHomeWidget();
+  }
+
+  Future<bool> requestPinVpnWidget() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return false;
+    return plugin.pinHomeWidget();
+  }
+
   Future<void> handleExit([bool needSave = true]) {
     ref.read(setupActionProvider.notifier).endTrafficFeedForExit();
     final coordinator = _exitCoordinator ??= SystemExitCoordinator(

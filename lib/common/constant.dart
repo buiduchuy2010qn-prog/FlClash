@@ -111,6 +111,9 @@ const outboundIpTimeoutDuration = Duration(seconds: 6);
 
 /// Each test in flight holds one of the 200 requests the Core admits at once.
 const maxConcurrentDelayTests = 32;
+const maxConcurrentMobileDelayTests = 6;
+const mobileDelayTestConcurrencyOptions = [4, 6, 10, 16];
+const tunMtuPresetOptions = [1280, 1400, 1500, 9000];
 const maxConcurrentImports = 4;
 const maxConcurrentIconLoads = 8;
 

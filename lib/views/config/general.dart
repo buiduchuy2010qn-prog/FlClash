@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+part 'general/automation.dart';
 part 'general/overrides.dart';
 part 'general/port_form.dart';
 
@@ -348,6 +349,7 @@ class GeneralView extends ConsumerWidget {
   List<Widget> _connectionItems() {
     return [
       const DelayTestTimeoutItem(),
+      if (system.isAndroid) const DelayTestConcurrencyItem(),
       _appSettingToggle(
         title: (l) => l.trafficUsage,
         select: (state) => state.trafficStatistics,
@@ -364,6 +366,7 @@ class GeneralView extends ConsumerWidget {
         select: (state) => state.onlyStatisticsProxy,
         update: (state, value) => state.copyWith(onlyStatisticsProxy: value),
       ),
+      const _DailyTrafficEnabledItem(),
     ];
   }
 
@@ -427,6 +430,10 @@ class GeneralView extends ConsumerWidget {
             title: appLocalizations.startupAndBackground,
             items: _startupItems(appLocalizations),
             footer: appLocalizations.autoRunDesc,
+          ),
+          generateSection(
+            title: appLocalizations.automationSectionTitle,
+            items: _automationItems(),
           ),
           generateSection(
             title: appLocalizations.requests,

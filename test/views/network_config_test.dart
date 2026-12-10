@@ -267,21 +267,31 @@ void main() {
       expect(find.text(currentAppLocalizations.addOverrideEntry), findsNothing);
     });
 
-    testWidgets('a number shows the core default and resets to it', (
+    testWidgets('MTU presets and custom input show default and reset to it', (
       tester,
     ) async {
       await pumpItem(tester, tunItems().first);
       final l = currentAppLocalizations;
-      expect(find.text('9000'), findsOneWidget);
+      expect(find.text(l.mtuPresetJumbo), findsOneWidget);
 
       await tester.tap(find.text('MTU'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '1400');
-      await tester.tap(find.text(l.submit));
+      await tester.tap(find.text(l.mtuPreset4gVn).last);
       await tester.pumpAndSettle();
       expect(container.read(patchClashConfigProvider).tun.mtu, 1400);
 
       await tester.tap(find.text('MTU'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.mtuPresetCustom).last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '1420');
+      await tester.tap(find.text(l.submit));
+      await tester.pumpAndSettle();
+      expect(container.read(patchClashConfigProvider).tun.mtu, 1420);
+
+      await tester.tap(find.text('MTU'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.mtuPresetCustom).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.reset));
       await tester.pumpAndSettle();

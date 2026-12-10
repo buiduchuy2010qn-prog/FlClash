@@ -120,10 +120,7 @@ void main() {
         'config': {
           'client_id': base64Encode([4, 5, 6]),
           'interface': {
-            'addresses': {
-              'v4': '172.16.0.2/32',
-              'v6': '2606:4700:110::2/128',
-            },
+            'addresses': {'v4': '172.16.0.2/32', 'v6': '2606:4700:110::2/128'},
           },
           'peers': [
             {'public_key': 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo='},

@@ -293,6 +293,7 @@ void main() {
         any(),
         url: any(named: 'url'),
         timeout: any(named: 'timeout'),
+        expected: any(named: 'expected'),
         abort: any(named: 'abort'),
       ),
     ).thenAnswer((invocation) {
