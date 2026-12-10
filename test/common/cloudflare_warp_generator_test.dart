@@ -22,8 +22,7 @@ String _bytesToHex(Uint8List bytes) {
 class _WarpMockAdapter implements HttpClientAdapter {
   _WarpMockAdapter(this.handler);
 
-  final Future<ResponseBody> Function(RequestOptions options, int attempt)
-  handler;
+  final Future<ResponseBody> Function(RequestOptions, int) handler;
   var _attempts = 0;
   final List<Uri> visited = [];
 
@@ -117,47 +116,48 @@ void main() {
   test(
     'registerCloudflareWarpProfile falls back to secondary endpoint',
     () async {
-    final payload = jsonEncode({
-      'config': {
-        'client_id': base64Encode([4, 5, 6]),
-        'interface': {
-          'addresses': {
-            'v4': '172.16.0.2/32',
-            'v6': '2606:4700:110::2/128',
+      final payload = jsonEncode({
+        'config': {
+          'client_id': base64Encode([4, 5, 6]),
+          'interface': {
+            'addresses': {
+              'v4': '172.16.0.2/32',
+              'v6': '2606:4700:110::2/128',
+            },
           },
+          'peers': [
+            {'public_key': 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo='},
+          ],
         },
-        'peers': [
-          {'public_key': 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo='},
-        ],
-      },
-    });
-    final adapter = _WarpMockAdapter((options, attempt) async {
-      if (attempt == 1) {
-        throw DioException.connectionTimeout(
-          timeout: const Duration(seconds: 1),
-          requestOptions: options,
+      });
+      final adapter = _WarpMockAdapter((options, attempt) async {
+        if (attempt == 1) {
+          throw DioException.connectionTimeout(
+            timeout: const Duration(seconds: 1),
+            requestOptions: options,
+          );
+        }
+        return ResponseBody.fromString(
+          payload,
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
         );
-      }
-      return ResponseBody.fromString(
-        payload,
-        200,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-        },
-      );
-    });
-    final dio = Dio()..httpClientAdapter = adapter;
+      });
+      final dio = Dio()..httpClientAdapter = adapter;
 
-    final result = await registerCloudflareWarpProfile(
-      client: dio,
-      rng: Random(7),
-    );
-    expect(adapter.visited.length, 2);
-    expect(result.ipv4, '172.16.0.2');
-    expect(result.ipv6, '2606:4700:110::2');
-    expect(result.reserved, [4, 5, 6]);
-    expect(utf8.decode(result.yamlBytes), result.yamlContent);
-  });
+      final result = await registerCloudflareWarpProfile(
+        client: dio,
+        rng: Random(7),
+      );
+      expect(adapter.visited.length, 2);
+      expect(result.ipv4, '172.16.0.2');
+      expect(result.ipv6, '2606:4700:110::2');
+      expect(result.reserved, [4, 5, 6]);
+      expect(utf8.decode(result.yamlBytes), result.yamlContent);
+    },
+  );
 
   test('registerCloudflareWarpProfile throws on incomplete response', () async {
     final adapter = _WarpMockAdapter(

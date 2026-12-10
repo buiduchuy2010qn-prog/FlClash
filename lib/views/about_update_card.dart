@@ -50,6 +50,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
   });
 
   Widget _buildBadge(Color trackColor, Color iconColor, Color accent) {
+    final spinner = ActivityIndicator(size: 18, color: accent);
     return SizedBox.square(
       dimension: 36,
       child: DecoratedBox(
@@ -61,8 +62,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
               size: 18,
               color: iconColor,
             ),
-            UpdateVerifying() ||
-            UpdateInstalling() => ActivityIndicator(size: 18, color: accent),
+            UpdateVerifying() || UpdateInstalling() => spinner,
             UpdateReady() => GlyphIcon(
               AppGlyphs.checkCircle,
               size: 18,
@@ -211,15 +211,14 @@ class AboutUpdateProgressCard extends StatelessWidget {
       _ => null,
     };
     final actions = _buildActions(context);
+    final cardShape = AppShape.all(AppCorner.alert);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: context.raisedSurfaceLevel.colorOf(colorScheme),
-          shape: AppShape.all(
-            AppCorner.alert,
-          ).copyWith(side: BorderSide(color: borderColor)),
+          shape: cardShape.copyWith(side: BorderSide(color: borderColor)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),

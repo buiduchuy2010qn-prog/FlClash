@@ -63,20 +63,22 @@ double clampWallpaperScrim(double value) {
 class WallpaperNotifier extends Notifier<WallpaperState> {
   static const _wallpaperFileName = 'custom_wallpaper.img';
   var _disposed = false;
+  var _epoch = 0;
 
   @override
   WallpaperState build() {
     _disposed = false;
+    _epoch = 0;
     ref.onDispose(() => _disposed = true);
-    unawaited(_hydrate());
+    unawaited(_hydrate(_epoch));
     return const WallpaperState();
   }
 
-  Future<void> _hydrate() async {
+  Future<void> _hydrate(int expectedEpoch) async {
     final storedPath = await preferences.getWallpaperPath();
     final qualityKey = await preferences.getWallpaperQuality();
     final scrim = await preferences.getWallpaperScrimOpacity();
-    if (_disposed) return;
+    if (_disposed || _epoch != expectedEpoch) return;
 
     var resolvedPath = storedPath;
     if (resolvedPath != null && resolvedPath.isNotEmpty) {
@@ -86,7 +88,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
         await preferences.setWallpaperPath(null);
       }
     }
-    if (_disposed) return;
+    if (_disposed || _epoch != expectedEpoch) return;
     state = WallpaperState(
       path: resolvedPath,
       quality: WallpaperQuality.fromKey(qualityKey),
@@ -96,6 +98,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
   }
 
   Future<void> setWallpaperBytes(Uint8List bytes) async {
+    _epoch++;
     final homeDir = await appPath.homeDirPath;
     final targetPath = p.join(homeDir, _wallpaperFileName);
     await File(targetPath).safeWriteAsBytes(bytes);
@@ -105,12 +108,14 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
   }
 
   Future<void> setQuality(WallpaperQuality quality) async {
+    _epoch++;
     await preferences.setWallpaperQuality(quality.key);
     if (_disposed) return;
     state = state.copyWith(quality: quality, revision: state.revision + 1);
   }
 
   Future<void> setScrimOpacity(double value) async {
+    _epoch++;
     final clamped = clampWallpaperScrim(value);
     await preferences.setWallpaperScrimOpacity(clamped);
     if (_disposed) return;
@@ -118,6 +123,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
   }
 
   Future<void> clearWallpaper() async {
+    _epoch++;
     final currentPath = state.path;
     await preferences.setWallpaperPath(null);
     if (currentPath != null && currentPath.isNotEmpty) {

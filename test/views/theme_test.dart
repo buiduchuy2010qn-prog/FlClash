@@ -30,13 +30,13 @@ void main() {
       overrides: [profilesProvider.overrideWith(TestProfiles.new)],
     );
     globalState.container = container;
-    container.read(viewSizeProvider.notifier).value = const Size(1400, 2400);
+    container.read(viewSizeProvider.notifier).value = const Size(1400, 2800);
   });
 
   tearDown(() => container.dispose());
 
   Future<void> pumpThemeView(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.physicalSize = const Size(1400, 2800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

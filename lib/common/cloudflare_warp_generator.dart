@@ -213,7 +213,7 @@ String buildWarpClashYaml({
 
   final sb = StringBuffer()
     ..writeln('mixed-port: 7890')
-    ..writeln('allow-lan: true')
+    ..writeln('allow-lan: false')
     ..writeln('mode: rule')
     ..writeln('ipv6: true')
     ..writeln('log-level: warning')

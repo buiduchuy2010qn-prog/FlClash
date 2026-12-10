@@ -22,6 +22,7 @@ import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
+// dart format off
 final _samplePngBytes = Uint8List.fromList(const [
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
   0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
@@ -33,6 +34,7 @@ final _samplePngBytes = Uint8List.fromList(const [
   0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
   0x42, 0x60, 0x82,
 ]);
+// dart format on
 
 class _RecordingWarpProfilesAction extends ProfilesAction {
   var warpCalls = 0;
