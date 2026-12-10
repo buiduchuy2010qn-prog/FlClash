@@ -518,7 +518,7 @@ class App extends AppIconSource {
     try {
       final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
         'enableBankPrivacy',
-        {if (mode != null) 'mode': mode},
+        {'mode': ?mode},
       );
       if (raw == null) {
         return const BankPrivacyResult.unavailable();
