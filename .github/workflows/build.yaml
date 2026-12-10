@@ -512,6 +512,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
           name: FlClash ${{ needs.version.outputs.release_tag }}
           prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}
           make_latest: ${{ steps.merge.outputs.make_latest }}

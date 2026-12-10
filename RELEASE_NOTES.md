@@ -1,5 +1,5 @@
-- Phiên bản thử nghiệm v0.9.68-pre.1 chuyển đổi nền tảng sang nhân Concord Rust thế hệ mới giúp kết nối ổn định hơn, tiết kiệm pin và tối ưu bộ nhớ trên Android và Windows
-- Bản địa hóa hoàn chỉnh 100% giao diện Tiếng Việt cho toàn bộ tính năng mới, bổ sung xem trước dấu Tiếng Việt khi chọn phông chữ và Việt hóa màn hình yêu cầu cập nhật
-- Bổ sung trang thống kê lưu lượng chi tiết theo ngày, tuần và tháng phân tách theo ứng dụng, tên miền và nút máy chủ, lưu trữ hoàn toàn trên thiết bị
-- Nâng cấp đánh giá độ sạch IP đầu ra với chi tiết điểm theo từng nguồn kiểm tra, cùng hỗ trợ kết nối mạng lưới Tailscale trực tiếp trong ứng dụng
-- Cách ly bản thử nghiệm trên kênh cập nhật pre riêng biệt, không ảnh hưởng người dùng bản ổn định v0.9.67, đi kèm xác minh SHA256SUMS và nguồn dự phòng Atom Feed khi tải cập nhật OTA
+- Phiên bản thử nghiệm v0.9.68-pre.1 chuyển đổi nền tảng sang nhân Concord Rust thế hệ mới giúp kết nối ổn định hơn, tiết kiệm pin và tối ưu bộ nhớ trên Android và Windows, tách riêng trên kênh cập nhật pre để không ảnh hưởng người dùng bản ổn định v0.9.67
+- Bản địa hóa hoàn chỉnh 100% giao diện Tiếng Việt (1.552 chuỗi) kèm xem trước dấu Tiếng Việt khi chọn phông chữ, trang thống kê lưu lượng theo ngày/tuần/tháng (ứng dụng, tên miền, nút máy chủ), đánh giá độ sạch IP và kết nối Tailscale
+- Bổ sung trung tâm điều khiển Smart Hub với cấu hình nhanh tối ưu 4G/5G và Tăng tốc tương thích Concord (BBR, MTU, DNS), lá chắn chặn quảng cáo AdBlock, ghi đè SNI tùy chỉnh an toàn giới hạn 4 MB, đo tốc độ nút đang dùng, kiểm tra rò rỉ DNS/IP, đồng bộ tài khoản Portal không lưu mật khẩu và tự động chuyển nút dự phòng Smart Failover
+- Bổ sung công cụ Kiểm tra bảo mật hồ sơ ngoại tuyến và Sao lưu Smart Hub v2 hỗ trợ khôi phục an toàn các bản sao lưu và snapshot nâng cấp từ phiên bản v0.9.67
+- Hỗ trợ Widget màn hình chính Android, Tự động bật/tắt VPN theo mạng di động và Wi-Fi tin cậy, Chế độ bảo vệ khi dùng ứng dụng ngân hàng tách độc lập qua quyền WRITE_SECURE_SETTINGS, Lá chắn chống chụp màn hình trên Android và Windows cùng chia sẻ Proxy LAN kèm mã QR (chia sẻ điểm phát sóng TUN trong suốt dự kiến bổ sung ở Giai đoạn 2)
