@@ -183,7 +183,7 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> update({required ValidateConfig validate}) async {
-    final response = await request.getFileResponseForUrl(url);
+    final response = await request.getSubscriptionResponseForUrl(url);
     final disposition = response.headers.firstValue('content-disposition');
     final userinfo = response.headers.firstValue('subscription-userinfo');
     return copyWith(

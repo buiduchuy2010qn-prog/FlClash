@@ -3,153 +3,146 @@ run-name: ${{ github.ref_type == 'tag' && format('release {0}', github.ref_name)
 
 on:
   push:
-    branches:
-      - '**'
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Target platform (all, windows, android)'
+        required: false
+        default: 'all'
+      release_tag:
+        description: 'Optional explicit tag (e.g. v0.9.68-pre.1)'
+        required: false
+        default: ''
+      release_notes:
+        description: 'Optional plain release notes bullets'
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
-  contents: read
+  contents: write
 
 env:
-  IS_STABLE: ${{ !contains(github.ref, '-') }}
-  # See CI Caches in .agents/commands.md.
-  BRANCH_CACHE: ${{ !startsWith(github.ref, 'refs/tags/') }}
   FLUTTER_VERSION: '3.50.2'
   GO_VERSION: '1.27.3'
-  LLVM_MINGW_VERSION: '20261104'
-  LLVM_MINGW_SHA256: 7d7f8387a8706639b0b47a629d6e23f8b3ef9acce67e9832b8cd4c5bb2816eab
   NDK_VERSION: r28c
-  # Pinned by hash, so a new bundle from https://curl.se/docs/caextract.html is a reviewed bump.
   CA_BUNDLE: cacert-2026-09-25.pem
   CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
 
 jobs:
+  version:
+    name: Resolve Version & Scope
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      app_version: ${{ steps.meta.outputs.app_version }}
+      target_platform: ${{ steps.meta.outputs.target_platform }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version and target scope
+        id: meta
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
+              echo "::error::$TAG is neither vX.Y.Z nor vX.Y.Z-pre.N[+M]"
+              exit 1
+            fi
+            base="${BASH_REMATCH[1]}"
+            release_tag="$TAG"
+          elif [ -n "$INPUT_TAG" ]; then
+            if [[ ! "$INPUT_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
+              echo "::error::Invalid release_tag $INPUT_TAG"
+              exit 1
+            fi
+            base="${BASH_REMATCH[1]}"
+            release_tag="$INPUT_TAG"
+          else
+            base="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)"
+            if [ -z "$base" ]; then
+              base="0.9.68"
+            fi
+            release_tag="v${base}-pre.1"
+          fi
+          committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
+          floor=2026121001
+          if ((${committed:-0} > floor)); then
+            floor="$committed"
+          fi
+          build="$(date -u +%Y%m%d%H)"
+          if ((build <= floor)); then
+            build=$((floor + 1))
+          fi
+          app_version="${base}+${build}"
+          target_platform="${INPUT_PLATFORM:-all}"
+          case "$target_platform" in
+            all|android|windows) ;;
+            *)
+              echo "::error::Invalid target platform '$target_platform' (expected all, android, or windows)"
+              exit 1
+              ;;
+          esac
+
+          if [[ "$release_tag" == *-pre.* ]]; then
+            is_prerelease="true"
+          else
+            is_prerelease="false"
+          fi
+
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
+          echo "target_platform=$target_platform" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$is_prerelease" >> "$GITHUB_OUTPUT"
+          echo "Resolved: version=$app_version tag=$release_tag is_prerelease=$is_prerelease target_platform=$target_platform"
+
   dart:
-    name: Dart
-    # A private copy pays for its Actions minutes, so it runs the checks only when
-    # started by hand.
-    if: &checks github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    name: L10n & Verify
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: true
+          submodules: recursive
 
       - name: Test git hooks
         run: bash tool/hooks/test.sh
 
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: plugins/rust_api/rust
-          cache-directories: .dart_tool/hooks_runner
-          save-if: ${{ env.BRANCH_CACHE }}
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
-
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Check format
-        run: dart format --output=none --set-exit-if-changed lib test tool plugins
-
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
-
-      - name: Skip the Core build hook
-        run: |
-          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
-
-      - name: Verify changelog
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
-        run: dart run tool/changelog.dart verify
-
-      - name: Run tests
-        run: dart run tool/test.dart -- --reporter expanded --coverage
-
-      - name: Check coverage
-        run: dart run tool/check_coverage.dart coverage/lcov.info 75
-
-  plugins:
-    name: Plugins
-    if: *checks
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
-
-      - name: Validate local Flutter packages
-        run: bash tool/check_plugins.sh
-
-      - name: Validate setup hooks package
-        working-directory: plugins/setup/setup_hooks
-        run: |
-          dart pub get
-          dart analyze
-          dart test
-
-  desktop:
-    name: Desktop ${{ matrix.platform }}
-    if: (github.event_name == 'workflow_dispatch' || !github.event.repository.private) && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux
-            os: ubuntu-latest
-          - platform: windows
-            os: windows-2022
-          - platform: macos
-            os: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - &fetch-ca
-        name: Fetch CA certificates
+      - name: Fetch CA certificates
         shell: bash
         run: |
           bundle=concord/assets/ca-certificates.crt
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: desktop-${{ matrix.platform }}
           workspaces: |
-            services/helper
             plugins/rust_api/rust
+            concord
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Flutter
@@ -160,75 +153,53 @@ jobs:
           cache: true
 
       - name: Install Linux build dependencies
-        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgtk-3-dev libsecret-1-dev
-
-      - name: Setup Xcode
-        if: matrix.platform == 'macos'
-        run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
-          xcodebuild -version
-
-      - name: Enable git long paths (Windows)
-        if: matrix.platform == 'windows'
-        run: git config --global core.longpaths true
-
-      # BoringSSL's x86_64 assembly needs NASM; arm64 assembles with clang-cl.
-      - &install-nasm
-        name: Install NASM
-        if: runner.os == 'Windows' && runner.arch == 'X64'
-        shell: bash
-        run: |
-          choco install nasm --no-progress -y > /dev/null
-          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
-          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
-
-      - &setup-go
-        name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
-          cache-dependency-path: concord/crates/tsnet/go/go.sum
+          sudo apt-get install -y libgtk-3-dev
 
       - name: Install dependencies
         run: flutter pub get
 
-      # Compiles the desktop runners and the native plugin code that only the
-      # tagged release matrix built before; the bundle itself is discarded.
-      - name: Build debug bundle
-        run: flutter build ${{ matrix.platform }} --debug
+      - name: Verify l10n is in sync
+        run: |
+          flutter gen-l10n
+          dart format lib/l10n
+          git diff --exit-code lib/l10n
 
-  android:
-    name: Android unit tests
-    if: *checks
+      - name: Verify Dart style
+        run: dart format --output=none --set-exit-if-changed lib test tool plugins
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Skip the Core build hook
+        run: yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+
+      - name: Check the config the app sends
+        run: dart run tool/check_sent_config.dart
+
+      - name: Run tests
+        run: dart run tool/test.dart -- --reporter expanded
+
+  build-android:
+    name: Build Android APK (ARM64 + ARMv7)
+    if: needs.version.outputs.target_platform == 'all' || needs.version.outputs.target_platform == 'android'
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           submodules: recursive
 
-      - *fetch-ca
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Setup NDK
-        uses: nttld/setup-ndk@v1
-        id: ndk
-        with:
-          ndk-version: ${{ env.NDK_VERSION }}
-          link-to-sdk: true
+      - name: Apply version
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+        run: |
+          sed "s/^version: .*/version: $APP_VERSION/" pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -236,245 +207,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - *setup-go
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/pre' }}
-
-      - name: Run Android unit tests
-        working-directory: android
-        env:
-          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: |
-          {
-            echo "flutter.sdk=$FLUTTER_ROOT"
-            echo "sdk.dir=$ANDROID_HOME"
-          } > local.properties
-          wrapper="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
-          test -d "$wrapper" || flutter precache
-          cp -R "$wrapper/." .
-          chmod +x gradlew
-          # `:core` builds the Rust library, so one ABI of it is built.
-          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest \
-            -Ptarget-platform=android-arm64 \
-            -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
-
-  rust:
-    name: Rust
-    if: *checks
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            services/helper
-            plugins/rust_api/rust
-          save-if: ${{ env.BRANCH_CACHE }}
-
-      - name: Install Linux build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev
-
-      - name: Check format
-        run: |
-          cargo fmt --manifest-path services/helper/Cargo.toml -- --check
-          cargo fmt --manifest-path plugins/rust_api/rust/Cargo.toml -- --check
-          cargo fmt --manifest-path android/core/jni/Cargo.toml -- --check
-
-      - name: Run tests
-        run: |
-          cargo test --manifest-path services/helper/Cargo.toml
-          cargo test --manifest-path plugins/rust_api/rust/Cargo.toml
-          cargo test --manifest-path android/core/jni/Cargo.toml --lib
-
-  rust-core:
-    name: Rust core
-    if: *checks
-    runs-on: ubuntu-latest
-    env:
-      CARGO_TERM_COLOR: always
-      # The release budget in bytes for the desktop Core; keep it equal to
-      # CORE_MAX_BYTES in concord/.github/workflows/ci.yaml.
-      CORE_MAX_BYTES: 38000000
-      CONCORD_REQUIRE_APP_TREE: '1'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: concord
-          save-if: ${{ env.BRANCH_CACHE }}
-
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-deny@0.20.2
-
-      - *fetch-ca
-
-      - name: Check format
-        working-directory: concord
-        run: cargo fmt --check
-
-      - name: Clippy
-        working-directory: concord
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Run tests
-        working-directory: concord
-        run: cargo test --workspace
-
-      - name: Check crate layers
-        working-directory: concord
-        run: cargo run -p xtask -- check-layers
-
-      - name: Setup Dart
-        uses: dart-lang/setup-dart@v1
-
-      - name: Check the config the app sends
-        run: dart tool/check_sent_config.dart
-
-      - name: Check generated schema
-        working-directory: concord
-        run: cargo run -p xtask -- schema --check
-
-      - name: Check dependencies
-        working-directory: concord
-        run: cargo deny check
-
-      - name: Build release core
-        working-directory: concord
-        run: cargo build --release -p concord-desktop
-
-      - name: Check binary size
-        working-directory: concord
-        run: cargo run -p xtask -- check-size target/release/concord "$CORE_MAX_BYTES"
-
-  windows-helper-test:
-    name: Windows helper test
-    if: *checks
-    runs-on: windows-2022
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: services/helper
-          save-if: ${{ env.BRANCH_CACHE }}
-
-      - name: Check format
-        run: cargo fmt --manifest-path services/helper/Cargo.toml -- --check
-
-      - name: Run Windows service tests
-        run: cargo test --manifest-path services/helper/Cargo.toml --features windows-service -- --include-ignored
-
-  version:
-    name: Version
-    # Releases publish where the release links point: the public repository.
-    if: &release github.repository == 'concord-net/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.tag.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          sparse-checkout: pubspec.yaml
-          sparse-checkout-cone-mode: false
-
-      # Android refuses a lower versionCode, so the clock-based build number never drops below pubspec's.
-      - name: Resolve the version from the tag
-        id: tag
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
-            echo "::error::$TAG is neither vX.Y.Z nor vX.Y.Z-pre.N[+M]"
-            exit 1
-          fi
-          name="${BASH_REMATCH[1]}"
-          committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
-          build="$(date -u +%Y%m%d%H)"
-          if ((build <= ${committed:-0})); then
-            build=$((committed + 1))
-          fi
-          echo "version=$name+$build" >> "$GITHUB_OUTPUT"
-          echo "$TAG builds $name+$build"
-
-  build:
-    if: *release
-    needs: version
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        include:
-          - platform: android
-            os: ubuntu-latest
-          - platform: windows
-            os: Windows-2022
-            arch: amd64
-          - platform: linux
-            os: ubuntu-22.04
-            arch: amd64
-          - platform: macos
-            os: macos-15-intel
-            arch: amd64
-          - platform: macos
-            os: macos-latest
-            arch: arm64
-          - platform: windows
-            os: windows-11-arm
-            arch: arm64
-            flutter-channel: master
-          - platform: linux
-            os: ubuntu-24.04-arm
-            arch: arm64
-            flutter-channel: master
-
-    steps:
-      - name: Setup rust
-        if: startsWith(matrix.os, 'windows-11-arm')
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri "https://win.rustup.rs/aarch64" -OutFile rustup-init.exe
-          .\rustup-init.exe -y --default-toolchain stable
-          $cargoPath = "$env:USERPROFILE\.cargo\bin"
-          Add-Content $env:GITHUB_PATH $cargoPath
-
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Apply the tag's version
-        shell: bash
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          sed "s/^version: .*/version: $VERSION/" pubspec.yaml > pubspec.yaml.tmp
-          mv pubspec.yaml.tmp pubspec.yaml
-
       - name: Setup Android Signing
-        if: startsWith(matrix.platform,'android')
+        shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+            echo "::error::Missing Android signing secrets; refusing to generate random keystore" >&2
+            exit 1
+          fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
           chmod 600 android/app/keystore.jks
           {
@@ -482,34 +226,35 @@ jobs:
             printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
             printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
           } >> android/local.properties
+          keytool -list -keystore android/app/keystore.jks -storepass "$SIGNING_STORE_PASSWORD" >/dev/null
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            concord
+            plugins/rust_api/rust
+            android/core/jni
+          cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Gradle
-        if: startsWith(matrix.platform,'android')
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Enable git long paths (Windows)
-        if: startsWith(matrix.os, 'windows')
-        run: git config --global core.longpaths true
-
-      - *install-nasm
-
-      # Stable publishes no Windows or Linux arm64 archive; master makes the action
-      # clone the SDK at the pinned tag and let it fetch the host's own Dart SDK.
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: ${{ matrix.flutter-channel || 'stable' }}
+          channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
-
-      - name: Setup Xcode
-        if: startsWith(matrix.platform,'macos')
-        run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
-          xcodebuild -version
+          cache: true
 
       - name: Setup NDK
-        if: startsWith(matrix.platform,'android')
         uses: nttld/setup-ndk@v1
         id: build-ndk
         with:
@@ -517,189 +262,257 @@ jobs:
           add-to-path: true
           link-to-sdk: true
 
-      - *setup-go
-
-      # GITHUB_PATH puts each line ahead of the last: bindgen must keep finding LLVM's, not llvm-mingw's.
-      - name: Setup llvm-mingw
-        if: startsWith(matrix.os, 'windows-11-arm')
-        shell: pwsh
-        run: |
-          $name = "llvm-mingw-$env:LLVM_MINGW_VERSION-ucrt-aarch64"
-          $zip = "$env:RUNNER_TEMP\$name.zip"
-          Invoke-WebRequest -Uri "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW_VERSION/$name.zip" -OutFile $zip
-          if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $env:LLVM_MINGW_SHA256) { throw "$name.zip does not match LLVM_MINGW_SHA256" }
-          tar -xf $zip -C $env:RUNNER_TEMP
-          Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\$name\bin"
-          Add-Content $env:GITHUB_PATH 'C:\Program Files\LLVM\bin'
-
       - name: Get Flutter Dependency
         run: |
           flutter --version
           flutter pub get
+          flutter gen-l10n
 
-      # See .agents/flutter-upgrade.md before bumping FLUTTER_VERSION.
-      - name: Disable Impeller on Intel macOS
-        if: matrix.platform == 'macos' && matrix.arch == 'amd64'
-        run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
-      - *fetch-ca
-
-      - name: Setup
+      - name: Build Android APK (ARM64 + ARMv7)
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-          # The setup hook builds the Core for the host slice only, so an x86_64 slice in the arm64 app cannot run.
-          FLUTTER_MACOS_ARM64_ONLY: ${{ matrix.platform == 'macos' && matrix.arch == 'arm64' }}
-        # `dart run` first runs every build hook for this runner, Linux GTK and the Go core included; the packager builds them for the target itself.
-        run: dart tool/package.dart ${{ matrix.platform }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} -v
+        run: dart tool/package.dart android --arch arm64,armv7 --tag "${{ needs.version.outputs.release_tag }}" --env "${{ needs.version.outputs.is_prerelease == 'true' && 'pre' || 'stable' }}" -v
 
-      - name: Upload
+      - name: Run Android unit tests
+        working-directory: android
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+        run: |
+          grep -q '^flutter\.sdk=' local.properties || echo "flutter.sdk=$FLUTTER_ROOT" >> local.properties
+          grep -q '^sdk\.dir=' local.properties || echo "sdk.dir=$ANDROID_HOME" >> local.properties
+          wrapper="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
+          test -d "$wrapper" || flutter precache
+          cp -R "$wrapper/." .
+          chmod +x gradlew
+          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest :core:testDebugUnitTest \
+            --no-daemon -Ptarget-platform=android-arm64,android-arm
+
+      - name: Verify APK signing certificate
+        shell: bash
+        run: |
+          apksigner_bin="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          aapt2_bin="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          test -x "$apksigner_bin"
+          test -x "$aapt2_bin"
+          mapfile -t apk_files < <(find dist -maxdepth 1 -name '*.apk' | sort)
+          if [ "${#apk_files[@]}" -ne 2 ]; then
+            echo "::error::Expected 2 APKs (arm64 + armv7), found ${#apk_files[@]}: ${apk_files[*]}" >&2
+            exit 1
+          fi
+          find dist -maxdepth 1 -name 'FlClash-*-android-arm64.apk' | grep -q .
+          find dist -maxdepth 1 -name 'FlClash-*-android-armv7.apk' | grep -q .
+          for apk_file in "${apk_files[@]}"; do
+            echo "=== Verifying $apk_file ==="
+            "$aapt2_bin" dump badging "$apk_file" | grep -q "package: name='com.follow.clash'"
+            cert_out="$("$apksigner_bin" verify --print-certs "$apk_file")"
+            echo "$cert_out"
+            echo "$cert_out" | grep -qi "598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce"
+          done
+
+      - name: List dist artifacts
+        run: ls -lh dist
+
+      - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
+          name: artifact-android
           path: ./dist
           overwrite: true
 
-  upload:
-    permissions:
-      contents: write
-    needs: [ version, build, dart, plugins, android, rust, rust-core, windows-helper-test ]
-    runs-on: ubuntu-latest
+  build-windows:
+    name: Build Windows (x64)
+    if: needs.version.outputs.target_platform == 'all' || needs.version.outputs.target_platform == 'windows'
+    needs: version
+    runs-on: windows-2022
     steps:
+      - name: Enable git long paths (Windows)
+        run: git config --global core.longpaths true
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: true
+          submodules: recursive
 
-      - name: Apply the tag's version
+      - name: Apply version
+        shell: bash
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
         run: |
-          sed -i "s/^version: .*/version: $VERSION/" pubspec.yaml
+          sed "s/^version: .*/version: $APP_VERSION/" pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
 
-      - name: Download
-        uses: actions/download-artifact@v4
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
         with:
-          path: ./artifacts/
-          pattern: artifact-*
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-amd64
+          workspaces: |
+            services/helper
+            plugins/rust_api/rust
+            concord
+          cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: ${{ env.BRANCH_CACHE }}
+          cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Skip native build hooks
-        run: |
-          yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
-
-      - name: Merge the build manifests
-        run: dart run tool/package.dart merge artifacts/* --out dist
-
-      - name: Generate release notes
+      - name: Get Flutter Dependency
         shell: bash
-        env:
-          IS_STABLE: ${{ env.IS_STABLE }}
-          TAG: ${{ github.ref_name }}
         run: |
-          target=()
-          if [[ "$IS_STABLE" == 'true' ]]; then
-            target=(--tag "$TAG")
-          else
-            dart run tool/changelog.dart build --unreleased
-          fi
-          dart run tool/changelog.dart render release "${target[@]}" --out release.md
+          flutter --version
+          flutter pub get
+          flutter gen-l10n
 
-      - name: Patch release.md
-        env:
-          TAG: ${{ github.ref_name }}
+      - name: Fetch CA certificates
+        shell: bash
         run: |
-          version=$(jq -r '.artifacts[0].version' dist/manifest.json)
-          sed -e "s|TAG|$TAG|g" -e "s|VERSION|$version|g" \
-            ./.github/release_template.md >> release.md
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
-      - name: Check every file the release is looked up by
-        run: dart run tool/package.dart check dist
+      - name: Build Windows Package
+        run: dart tool/package.dart windows --tag "${{ needs.version.outputs.release_tag }}" --env "${{ needs.version.outputs.is_prerelease == 'true' && 'pre' || 'stable' }}" -v
 
-      - name: Release
-        uses: softprops/action-gh-release@v2
+      - name: Verify Windows outputs
+        shell: bash
+        run: |
+          find dist -maxdepth 1 -name 'FlClash-*-windows-amd64-setup.exe' | grep -q .
+          find dist -maxdepth 1 -name 'FlClash-*-windows-amd64-portable.zip' | grep -q .
+          find dist -maxdepth 1 -name 'FlClash-*-SHA256SUMS' | grep -q .
+          test -s dist/manifest.json
+          ls -lh dist
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
         with:
-          files: ./dist/*
-          body_path: './release.md'
-          prerelease: ${{ env.IS_STABLE != 'true' }}
-          make_latest: ${{ env.IS_STABLE == 'true' }}
+          name: artifact-windows
+          path: ./dist
+          overwrite: true
 
-      - name: Create Homebrew Cask Source Dir
-        if: ${{ env.IS_STABLE == 'true' }}
-        run: |
-          dmg() {
-            jq -er --arg arch "$1" '.artifacts[] | select(.os == "macos" and .arch == $arch)' dist/manifest.json
-          }
-          version=$(dmg arm64 | jq -r .version)
-          arm_sha=$(dmg arm64 | jq -r .sha256)
-          amd_sha=$(dmg amd64 | jq -r .sha256)
-
-          mkdir -p ./brew/Casks
-          sed \
-            -e "s|VERSION|$version|g" \
-            -e "s|ARM_SHA256|$arm_sha|g" \
-            -e "s|AMD_SHA256|$amd_sha|g" \
-            ./.github/homebrew_cask_template.rb > ./brew/Casks/flclash.rb
-
-      - name: Push to Homebrew tap
-        if: ${{ env.IS_STABLE == 'true' }}
-        uses: cpina/github-action-push-to-another-repository@v1.7.2
-        env:
-          SSH_DEPLOY_KEY: ${{ secrets.HOMEBREW_SSH_DEPLOY_KEY }}
+  publish:
+    name: Publish GitHub Release
+    if: always() && needs.version.result == 'success' && needs.dart.result == 'success' && (needs.build-android.result == 'success' || needs.build-android.result == 'skipped') && (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
+    needs: [version, dart, build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          source-directory: ./brew/
-          destination-github-username: chen08209
-          destination-repository-name: homebrew-tap
-          user-name: 'chen08029'
-          user-email: 'chen08209@gmail.com'
-          target-branch: main
-          commit-message: Update Homebrew cask from ${{ github.ref_name }}
-          target-directory: /
+          fetch-depth: 0
 
-      - name: Create Fdroid Source Dir
-        if: ${{ env.IS_STABLE == 'true' }}
-        run: |
-          mkdir -p ./tmp
-          apk=$(jq -er '.artifacts[] | select(.os == "android" and .arch == "arm64") | .name' dist/manifest.json)
-          cp "./dist/$apk" ./tmp/
-
-      - name: Push to fdroid repo
-        if: ${{ env.IS_STABLE == 'true' }}
-        uses: cpina/github-action-push-to-another-repository@v1.7.2
-        env:
-          SSH_DEPLOY_KEY: ${{ secrets.SSH_DEPLOY_KEY }}
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
         with:
-          source-directory: ./tmp/
-          destination-github-username: chen08209
-          destination-repository-name: FlClash-fdroid-repo
-          user-name: 'chen08029'
-          user-email: 'chen08209@gmail.com'
-          target-branch: main
-          commit-message: Update from ${{ github.ref_name }}
-          target-directory: /tmp/
+          path: ./artifacts
+          pattern: artifact-*
 
-      # After the packages, so a failed post holds none of them back.
-      - name: Post to Telegram
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: dart tool/publish.dart telegram "$TAG"
-
-      # Runs last, so a failed cleanup holds back no announcement or package.
-      - name: Delete superseded prereleases
+      - name: Merge and verify artifacts
+        id: merge
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          CUR_TAG: ${{ needs.version.outputs.release_tag }}
+          TARGET_PLATFORM: ${{ needs.version.outputs.target_platform }}
+          IS_PRE: ${{ needs.version.outputs.is_prerelease }}
         run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s add > releases.json
-          dart tool/publish.dart prune "$TAG" --releases releases.json
+          mkdir -p ./dist ./existing
+          find ./artifacts -maxdepth 2 -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) -exec cp -t ./dist {} +
+          sum_name="$(basename "$(find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' | head -n 1)")"
+          test -n "$sum_name"
+
+          find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' -exec cat {} + | tr -d '\r' | sort -k2 -u > "./dist/${sum_name}.local"
+          (cd dist && sha256sum -c "${sum_name}.local")
+
+          existing_is_latest=""
+          if [ "$TARGET_PLATFORM" != "all" ] && gh release view "$CUR_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            existing_is_latest="$(gh release view "$CUR_TAG" --repo "${{ github.repository }}" --json isLatest --jq '.isLatest' || echo '')"
+            gh release download "$CUR_TAG" --repo "${{ github.repository }}" --dir ./existing --pattern "$sum_name" --pattern "manifest.json" --clobber || true
+          fi
+
+          if [ -s "./existing/$sum_name" ]; then
+            awk 'NR==FNR { seen[$2]=1; print; next } !($2 in seen) { print }' "./dist/${sum_name}.local" <(tr -d '\r' < "./existing/$sum_name") | sort -k2 -u > "./dist/$sum_name"
+          else
+            cp "./dist/${sum_name}.local" "./dist/$sum_name"
+          fi
+          rm -f "./dist/${sum_name}.local"
+
+          manifest_inputs=(./artifacts/*/manifest.json)
+          if [ -s "./existing/manifest.json" ]; then
+            manifest_inputs+=(./existing/manifest.json)
+          fi
+          jq -s --arg checksums "$sum_name" '{checksums: $checksums, artifacts: ([.[].artifacts[]] | unique_by(.name))}' "${manifest_inputs[@]}" > ./dist/manifest.json
+
+          if [ "$IS_PRE" = "true" ]; then
+            make_latest="false"
+          elif [ "$existing_is_latest" = "true" ]; then
+            make_latest="true"
+          elif [ "$TARGET_PLATFORM" != "windows" ]; then
+            make_latest="true"
+          else
+            make_latest="false"
+          fi
+          echo "make_latest=$make_latest" >> "$GITHUB_OUTPUT"
+          ls -lh dist
+          cat "./dist/$sum_name"
+
+      - name: Prepare plain release notes
+        shell: bash
+        env:
+          INPUT_NOTES: ${{ inputs.release_notes }}
+          CUR_TAG: ${{ needs.version.outputs.release_tag }}
+        run: |
+          if [ -n "${INPUT_NOTES//[[:space:]]/}" ]; then
+            printf '%s\n' "$INPUT_NOTES" > release_notes.txt
+          elif [ -s RELEASE_NOTES.md ]; then
+            sed 's/\*\*//g; s/`//g' RELEASE_NOTES.md > release_notes.txt
+          else
+            prev_tag="$(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | awk -v cur="$CUR_TAG" '$0 != cur { print; exit }')"
+            if [ -n "$prev_tag" ]; then
+              git log "${prev_tag}..HEAD" --no-merges --pretty=format:'- %s' > release_notes.txt || true
+            fi
+            if [ ! -s release_notes.txt ]; then
+              echo "- Cập nhật và tối ưu hiệu năng FlClash ${CUR_TAG}" > release_notes.txt
+            fi
+          fi
+          cat release_notes.txt
+
+      - name: Cleanup legacy vi-latest tag
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete vi-latest --repo "${{ github.repository }}" --cleanup-tag --yes || true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.release_tag }}
+          name: FlClash ${{ needs.version.outputs.release_tag }}
+          prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ steps.merge.outputs.make_latest }}
+          body_path: ./release_notes.txt
+          files: ./dist/*

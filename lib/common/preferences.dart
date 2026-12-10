@@ -50,8 +50,13 @@ class AppliedConfigMark {
 }
 
 class Preferences {
+  static const _versionGateCacheKey = 'version_gate_cache_v1';
+  static const _deviceHwidKey = 'device_hwid_v1';
+  static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
+
   static Preferences? _instance;
   var _store = ResolveOnce(_open);
+  String? _cachedDeviceHwid;
 
   Future<bool> get isInit async => await _store.value != null;
 
@@ -67,6 +72,7 @@ class Preferences {
 
   @visibleForTesting
   Future<void> rebind() async {
+    _cachedDeviceHwid = null;
     _store = ResolveOnce(_open);
     await _store.value;
   }
@@ -239,7 +245,48 @@ class Preferences {
     await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
   }
 
+  Future<String?> _getString(String key) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getString(key);
+  }
+
+  Future<void> _setString(String key, String? value) async {
+    final sharedPreferencesIns = await _store.value;
+    if (sharedPreferencesIns == null) return;
+    if (value == null) {
+      await sharedPreferencesIns.remove(key);
+    } else {
+      await sharedPreferencesIns.setString(key, value);
+    }
+  }
+
+  Future<String?> getVersionGateCache() => _getString(_versionGateCacheKey);
+
+  Future<void> setVersionGateCache(String? value) =>
+      _setString(_versionGateCacheKey, value);
+
+  Future<String> getOrCreateDeviceHwid() async {
+    final cached = _cachedDeviceHwid;
+    if (cached != null && _hwidPattern.hasMatch(cached)) {
+      return cached;
+    }
+    final stored = await _getString(_deviceHwidKey);
+    if (stored != null && _hwidPattern.hasMatch(stored)) {
+      _cachedDeviceHwid = stored;
+      return stored;
+    }
+    final random = Random.secure();
+    final generated = List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    await _setString(_deviceHwidKey, generated);
+    _cachedDeviceHwid = generated;
+    return generated;
+  }
+
   Future<void> clearPreferences() async {
+    _cachedDeviceHwid = null;
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.clear();
   }

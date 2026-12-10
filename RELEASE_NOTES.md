@@ -1,0 +1,3 @@
+- Nâng cấp nền tảng lõi xử lý sang nhân Concord Rust v0.9.6 giúp kết nối ổn định hơn, tiết kiệm pin và tối ưu bộ nhớ trên cả Android và Windows
+- Cập nhật hệ thống kiểm tra và xác minh bản phát hành OTA đa nền tảng qua GitHub Releases và nguồn dự phòng Atom Feed kèm đối chiếu SHA256SUMS
+- Cải thiện khả năng tương thích khi cập nhật gói cấu hình máy chủ qua User-Agent dự phòng và giải nén dữ liệu tự động

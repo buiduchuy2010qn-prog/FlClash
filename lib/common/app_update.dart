@@ -11,7 +11,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show PlatformException;
-import 'package:path/path.dart';
+import 'package:path/path.dart' hide windows;
 import 'package:url_launcher/url_launcher.dart';
 
 sealed class UpdateDownload {
@@ -55,6 +55,55 @@ Future<String> get macosInstallFailurePath async {
 }
 
 SelfUpdateAsset? get selfUpdateAsset => resolveSelfUpdateAsset();
+
+@visibleForTesting
+ReleaseOs? Function() resolveCurrentReleaseOs = () =>
+    releaseOsForAbi(Abi.current());
+
+ReleaseOs? get currentReleaseOs => resolveCurrentReleaseOs();
+
+bool releaseHasAsset(Map<String, dynamic> release, SelfUpdateAsset asset) {
+  final tag = release['tag_name'];
+  if (tag is! String || tag.isEmpty || !namesReleaseFiles(tag)) {
+    return false;
+  }
+  final assets = release['assets'];
+  if (assets is! List || assets.isEmpty) {
+    return false;
+  }
+  final expected = updateAssetName(tag, asset);
+  return assets.any((item) => item is Map && item['name'] == expected);
+}
+
+bool releaseSupportsPlatform(
+  Map<String, dynamic> release, {
+  SelfUpdateAsset? asset,
+  ReleaseOs? os,
+  ReleaseArch? arch,
+}) {
+  if (asset != null) {
+    return releaseHasAsset(release, asset);
+  }
+  if (os == null) {
+    return false;
+  }
+  final tag = release['tag_name'];
+  if (tag is! String || tag.isEmpty || !namesReleaseFiles(tag)) {
+    return false;
+  }
+  final assets = release['assets'];
+  if (assets is! List || assets.isEmpty) {
+    return false;
+  }
+  final version = releaseVersionOfTag(tag);
+  final prefix = arch == null
+      ? '$releaseFilePrefix-$version-${os.name}-'
+      : '$releaseFilePrefix-$version-${os.name}-${arch.name}';
+  return assets.any((item) {
+    final name = item is Map ? item['name'] : null;
+    return name is String && name.startsWith(prefix);
+  });
+}
 
 @visibleForTesting
 Future<bool> Function(Uri uri) launchReleasePage = launchUrl;
@@ -103,6 +152,75 @@ Future<String> fileSha256(String path) {
     final digest = await sha256.bind(File(path).openRead()).first;
     return digest.toString();
   });
+}
+
+final _updateAssetVersion = RegExp(
+  r'^FlClash-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)-(?:android|windows|macos|linux)-',
+);
+
+@visibleForTesting
+Future<({int freedBytes, bool keptNewer})> cleanObsoleteUpdateFilesIn(
+  String directory,
+  String currentVersion,
+) async {
+  var freedBytes = 0;
+  var keptNewer = false;
+  final updateDir = Directory(directory);
+  if (!await updateDir.exists()) {
+    return (freedBytes: 0, keptNewer: false);
+  }
+  final normalizedCurrent = releaseVersionOfTag(currentVersion);
+  final current = ReleaseVersion.tryParse(normalizedCurrent);
+  await for (final entity in updateDir.list(followLinks: false)) {
+    if (entity is! File) {
+      await safeDeletePath(entity.path);
+      continue;
+    }
+    final match = _updateAssetVersion.firstMatch(basename(entity.path));
+    final version = match?.group(1);
+    final isNewer = switch (version) {
+      final v? => () {
+        final remote = ReleaseVersion.tryParse(v);
+        if (remote != null && current != null) {
+          return remote > current;
+        }
+        return compareVersions(v, normalizedCurrent) > 0;
+      }(),
+      null => false,
+    };
+    if (isNewer) {
+      keptNewer = true;
+      continue;
+    }
+    freedBytes += await entity.length();
+    await safeDeletePath(entity.path);
+  }
+  return (freedBytes: freedBytes, keptNewer: keptNewer);
+}
+
+Future<int> cleanObsoleteUpdateDownloads(String currentVersion) async {
+  var freedBytes = 0;
+  try {
+    final result = await cleanObsoleteUpdateFilesIn(
+      await appPath.updateDirPath,
+      currentVersion,
+    );
+    freedBytes = result.freedBytes;
+    if (!result.keptNewer) {
+      await app?.clearDownloads();
+    }
+  } on PlatformException catch (error) {
+    commonPrint.log(
+      'Clearing obsolete system downloads failed: ${compactError(error)}',
+      logLevel: LogLevel.warning,
+    );
+  } on FileSystemException catch (error) {
+    commonPrint.log(
+      'Clearing obsolete update downloads failed: ${compactError(error)}',
+      logLevel: LogLevel.warning,
+    );
+  }
+  return freedBytes;
 }
 
 // The installer that relaunched the app may still hold its file open.

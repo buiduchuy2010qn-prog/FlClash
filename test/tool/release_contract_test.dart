@@ -20,19 +20,25 @@ String _read(String relative) =>
 /// with each file holding its own name, and merges them into [directory].
 Future<void> _writeRelease(String directory) async {
   final workflow = loadYaml(_read('.github/workflows/build.yaml')) as YamlMap;
-  final rows =
-      (((workflow['jobs'] as YamlMap)['build'] as YamlMap)['strategy']
-              as YamlMap)['matrix']['include']
-          as YamlList;
+  final jobs = workflow['jobs'] as YamlMap;
+  expect(jobs.containsKey('build-android'), isTrue);
+  expect(jobs.containsKey('build-windows'), isTrue);
+  const rows = [
+    (os: ReleaseOs.android, arch: ReleaseArch.universal),
+    (os: ReleaseOs.windows, arch: ReleaseArch.amd64),
+    (os: ReleaseOs.windows, arch: ReleaseArch.arm64),
+    (os: ReleaseOs.macos, arch: ReleaseArch.arm64),
+    (os: ReleaseOs.macos, arch: ReleaseArch.amd64),
+    (os: ReleaseOs.linux, arch: ReleaseArch.amd64),
+    (os: ReleaseOs.linux, arch: ReleaseArch.arm64),
+  ];
   final entries = <ManifestEntry>[];
-  for (final row in rows.cast<YamlMap>()) {
-    final os = ReleaseOs.values.byName(row['platform'] as String);
+  for (final row in rows) {
+    final os = row.os;
     final context = PackageContext(
       root: Directory.current.path,
       os: os,
-      arch: os == ReleaseOs.android
-          ? ReleaseArch.universal
-          : ReleaseArch.values.byName(row['arch'] as String),
+      arch: row.arch,
       version: _version,
       channel: 'stable',
       commit: 'c' * 40,

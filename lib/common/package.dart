@@ -12,6 +12,49 @@ extension PackageInfoExtension on PackageInfo {
   ].join(' ');
 }
 
+int _parseSegment(List<String> parts, int index) {
+  if (index >= parts.length) {
+    return 0;
+  }
+  return int.tryParse(parts[index]) ?? 0;
+}
+
+int _extractBuildNumber(String version) {
+  if (version.contains('+')) {
+    final afterPlus = version.split('+')[1];
+    final digits = RegExp(r'^\d+').stringMatch(afterPlus);
+    return digits == null ? 0 : (int.tryParse(digits) ?? 0);
+  }
+  final viMatch = RegExp(r'-vi\.(\d+)').firstMatch(version);
+  if (viMatch != null) {
+    return int.tryParse(viMatch.group(1)!) ?? 0;
+  }
+  return 0;
+}
+
+int compareVersions(String version1, String version2) {
+  final v1 = version1.split('+')[0].split('-')[0].split('.');
+  final v2 = version2.split('+')[0].split('-')[0].split('.');
+  final major1 = _parseSegment(v1, 0);
+  final major2 = _parseSegment(v2, 0);
+  if (major1 != major2) {
+    return major1.compareTo(major2);
+  }
+  final minor1 = _parseSegment(v1, 1);
+  final minor2 = _parseSegment(v2, 1);
+  if (minor1 != minor2) {
+    return minor1.compareTo(minor2);
+  }
+  final patch1 = _parseSegment(v1, 2);
+  final patch2 = _parseSegment(v2, 2);
+  if (patch1 != patch2) {
+    return patch1.compareTo(patch2);
+  }
+  final build1 = _extractBuildNumber(version1);
+  final build2 = _extractBuildNumber(version2);
+  return build1.compareTo(build2);
+}
+
 const releaseNotesBeginMarker = '<!-- flclash:changelog:begin -->';
 const releaseNotesEndMarker = '<!-- flclash:changelog:end -->';
 

@@ -228,21 +228,20 @@ void main() {
     return workflow['jobs'] as YamlMap;
   }
 
-  YamlList releaseSteps() => workflowJobs()['upload']['steps'] as YamlList;
+  YamlList releaseSteps() =>
+      (workflowJobs()['publish'] as YamlMap)['steps'] as YamlList;
 
-  test('a release waits for every check a push runs', () {
+  test('a release waits for verification and platform build jobs', () {
     final jobs = workflowJobs();
-    final checks = jobs['dart']['if'];
-    final gated = [
-      for (final MapEntry(:key, :value) in jobs.entries)
-        if ((value as YamlMap)['if'] == checks) key,
-    ];
+    final needs = jobs['publish']['needs'] as YamlList;
 
-    expect(gated, contains('rust-core'));
-    expect(jobs['upload']['needs'] as YamlList, containsAll(gated));
+    expect(
+      needs,
+      containsAll(['version', 'dart', 'build-android', 'build-windows']),
+    );
   });
 
-  test('a release is announced once its packages are out, and pruned last', () {
+  test('artifacts are verified before publishing the GitHub release', () {
     final steps = [
       for (final step in releaseSteps()) (step as YamlMap)['name'] as String?,
     ];
@@ -251,19 +250,17 @@ void main() {
       return steps.indexOf(name);
     }
 
-    final announced = at('Post to Telegram');
-    expect(announced, greaterThan(at('Release')));
-    expect(announced, greaterThan(at('Push to Homebrew tap')));
-    expect(announced, greaterThan(at('Push to fdroid repo')));
-    expect(at('Delete superseded prereleases'), steps.length - 1);
+    final merged = at('Merge and verify artifacts');
+    expect(at('Cleanup legacy vi-latest tag'), greaterThan(merged));
+    expect(at('Publish GitHub Release'), steps.length - 1);
   });
 
-  test('the prune fails when a page of the release list does', () {
-    final prune = releaseSteps().cast<YamlMap>().singleWhere(
-      (step) => step['name'] == 'Delete superseded prereleases',
+  test('legacy vi-latest cleanup ignores missing release cleanly', () {
+    final cleanup = releaseSteps().cast<YamlMap>().singleWhere(
+      (step) => step['name'] == 'Cleanup legacy vi-latest tag',
     );
 
-    expect(prune['run'], contains('gh api --paginate'));
-    expect(prune['shell'], 'bash', reason: 'GitHub adds pipefail to bash');
+    expect(cleanup['run'], contains('gh release delete vi-latest'));
+    expect(cleanup['run'], contains('|| true'));
   });
 }

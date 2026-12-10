@@ -91,7 +91,17 @@ SelfUpdateAsset? selfUpdateAssetFor(Abi abi, {required bool replaceable}) {
     Abi.windowsX64 when replaceable => setup(ReleaseArch.amd64),
     Abi.windowsArm64 when replaceable => setup(ReleaseArch.arm64),
     Abi.macosArm64 when replaceable => dmg(ReleaseArch.arm64),
-    Abi.macosX64 when replaceable => dmg(ReleaseArch.amd64),
+    Abi.macosArm64 || Abi.macosX64 => dmg(ReleaseArch.amd64),
+    _ => null,
+  };
+}
+
+ReleaseOs? releaseOsForAbi(Abi abi) {
+  return switch (abi) {
+    Abi.androidArm64 || Abi.androidArm || Abi.androidX64 => ReleaseOs.android,
+    Abi.windowsX64 || Abi.windowsArm64 => ReleaseOs.windows,
+    Abi.macosArm64 || Abi.macosX64 => ReleaseOs.macos,
+    Abi.linuxX64 || Abi.linuxArm64 => ReleaseOs.linux,
     _ => null,
   };
 }
@@ -125,4 +135,16 @@ String? releaseChecksum(String sums, String name) {
     }
   }
   return null;
+}
+
+List<String> releaseAssetNamesFromChecksums(String sums) {
+  final names = <String>[];
+  for (final line in const LineSplitter().convert(sums)) {
+    final match = _checksumLine.firstMatch(line.trim());
+    final name = match?[2];
+    if (name != null && name.isNotEmpty) {
+      names.add(name);
+    }
+  }
+  return names;
 }
