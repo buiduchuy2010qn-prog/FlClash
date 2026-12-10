@@ -35,6 +35,18 @@ Iterable<String> releaseTagsOfFeed(String feed) sync* {
   }
 }
 
+typedef SystemReleaseDownloader =
+    Future<void> Function(
+      Uri uri,
+      String path, {
+      required String title,
+      required ProgressCallback onReceiveProgress,
+      required CancelToken cancelToken,
+    });
+
+@visibleForTesting
+SystemReleaseDownloader? systemReleaseDownloaderOverride;
+
 class ReleaseDiscovery {
   ReleaseDiscovery({required this.dio, required this.releaseDio});
 
@@ -422,22 +434,38 @@ class ReleaseDiscovery {
     }
     final uri = releaseAssetUri(tag, name);
     await _releaseFile(name, () async {
-      if (app case final android?) {
-        await android.downloadFile(
-          uri,
-          path,
-          title: name,
-          onReceiveProgress: onReceiveProgress ?? (_, _) {},
-          cancelToken: cancelToken ?? CancelToken(),
-        );
-      } else {
-        await releaseDio.downloadUri(
-          uri,
-          path,
-          onReceiveProgress: onReceiveProgress,
-          cancelToken: cancelToken,
-        );
+      final downloader = systemReleaseDownloaderOverride ?? app?.downloadFile;
+      if (downloader != null) {
+        try {
+          await downloader(
+            uri,
+            path,
+            title: name,
+            onReceiveProgress: onReceiveProgress ?? (_, _) {},
+            cancelToken: cancelToken ?? CancelToken(),
+          );
+          return;
+        } on SystemDownloadException catch (error) {
+          if (error.reason == HttpStatus.notFound ||
+              (cancelToken?.isCancelled ?? false)) {
+            rethrow;
+          }
+          commonPrint.log(
+            'System download failed (${error.reason}), falling back to HTTP',
+            logLevel: LogLevel.warning,
+          );
+          await safeDeletePath(path);
+          try {
+            await app?.clearDownloads();
+          } catch (_) {}
+        }
       }
+      await releaseDio.downloadUri(
+        uri,
+        path,
+        onReceiveProgress: onReceiveProgress,
+        cancelToken: cancelToken,
+      );
     });
     onVerifying?.call();
     if (await fileSha256(path) != expected) {

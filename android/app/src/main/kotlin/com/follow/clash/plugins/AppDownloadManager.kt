@@ -22,10 +22,13 @@ internal class AppDownloadManager(
         title: String?,
         userAgent: String?,
     ): Long {
+        destination.parentFile?.mkdirs()
         destination.delete()
         val request = DownloadManager.Request(url.toUri())
             .setDestinationUri(Uri.fromFile(destination))
             .setTitle(title)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(true)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
         userAgent?.let { request.addRequestHeader("User-Agent", it) }
         return downloadManager.enqueue(request)

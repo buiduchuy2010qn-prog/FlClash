@@ -342,10 +342,19 @@ class App extends AppIconSource {
       if (cancelToken.cancelError case final error?) {
         throw error;
       }
-      final state = await methodChannel.invokeMapMethod<String, Object?>(
-        'queryDownload',
-        {'id': id},
-      );
+      final Map<String, Object?>? state;
+      try {
+        state = await methodChannel.invokeMapMethod<String, Object?>(
+          'queryDownload',
+          {'id': id},
+        );
+      } on PlatformException catch (error) {
+        commonPrint.log(
+          'System download query failed: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+        throw const SystemDownloadException(null);
+      }
       if (state == null) {
         throw const SystemDownloadException(null);
       }
@@ -361,6 +370,18 @@ class App extends AppIconSource {
 
   Future<void> clearDownloads() async {
     await methodChannel.invokeMethod<bool>('clearDownloads');
+  }
+
+  Future<int> consumeCleanedUpdateBytes() async {
+    if (!Platform.isAndroid) return 0;
+    try {
+      final bytes = await methodChannel.invokeMethod<int>(
+        'consumeCleanedUpdateBytes',
+      );
+      return bytes ?? 0;
+    } catch (_) {
+      return 0;
+    }
   }
 
   /// An accepted update ends this process before its status can arrive.

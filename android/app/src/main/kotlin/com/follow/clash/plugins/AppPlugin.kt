@@ -109,7 +109,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private val activityResultListener =
         PluginRegistry.ActivityResultListener { requestCode, resultCode, data ->
-            permissions.onActivityResult(requestCode, resultCode, data)
+            installer.onActivityResult(requestCode, resultCode, data) ||
+                permissions.onActivityResult(requestCode, resultCode, data)
         }
 
     private val permissionsResultListener =

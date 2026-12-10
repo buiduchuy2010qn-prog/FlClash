@@ -487,6 +487,10 @@ class CommonAction extends _$CommonAction {
     final failure = system.isMacOS
         ? await takeMacosInstallFailure(await macosInstallFailurePath)
         : null;
+    final freed = await app?.consumeCleanedUpdateBytes() ?? 0;
+    if (freed > 0) {
+      commonPrint.log('Cleaned previous update APK ($freed bytes)');
+    }
     await clearUpdateDownloads();
     if (failure == null) return;
     commonPrint.log(
