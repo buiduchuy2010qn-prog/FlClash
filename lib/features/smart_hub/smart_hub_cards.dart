@@ -17,6 +17,7 @@ import 'portal_account_sheet.dart';
 import 'portal_connect_sheet.dart';
 import 'profile_security_sheet.dart';
 import 'speedtest_sheet.dart';
+import 'tether_hub_sheet.dart';
 
 class SmartHubSniOverrideSection extends ConsumerStatefulWidget {
   const SmartHubSniOverrideSection({super.key});
@@ -205,6 +206,13 @@ class SmartHubQuickActionsSection extends ConsumerWidget {
               subtitle: Text(l.leakCheckDesc),
               trailing: const GlyphIcon(AppGlyphs.chevronForward),
               onTap: () => unawaited(showLeakCheckSheet(context)),
+            ),
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.wifi),
+              title: Text(l.tetherHubTitle),
+              subtitle: Text(l.tetherHubSubtitle),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              onTap: () => unawaited(showTetherHubSheet(context)),
             ),
             if (includeBankPrivacy)
               ListItem(

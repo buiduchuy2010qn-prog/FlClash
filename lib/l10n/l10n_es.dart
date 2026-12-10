@@ -5349,4 +5349,111 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => 'Abrir Opciones de desarrollador';
+
+  @override
+  String get tetherHubTitle => 'Compartir proxy LAN';
+
+  @override
+  String get tetherHubSubtitle =>
+      'Comparte la VPN por proxy Wi-Fi/LAN y código QR';
+
+  @override
+  String get tetherRefreshIp => 'Actualizar IP LAN';
+
+  @override
+  String get tetherStatusReady => 'Listo para dispositivos LAN';
+
+  @override
+  String get tetherStatusLanOff => 'Permitir LAN está desactivado';
+
+  @override
+  String get tetherStatusNoIp => 'No se encontró ninguna IPv4 LAN activa';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'Acepta conexiones proxy HTTP y SOCKS5 de dispositivos en tu red local';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'Compartición de proxy LAN activada';
+
+  @override
+  String get tetherAllowLanDisabledTip =>
+      'Compartición de proxy LAN desactivada';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'No se pudo aplicar Permitir LAN';
+
+  @override
+  String get tetherAllowLanApplyError =>
+      'No se pudo aplicar la configuración al núcleo. Se restauró el ajuste anterior.';
+
+  @override
+  String get tetherEndpointSection => 'Punto de acceso del proxy LAN';
+
+  @override
+  String get tetherInterfaceIpLabel => 'IP de interfaz LAN';
+
+  @override
+  String get tetherHostIpLabel => 'IP de host';
+
+  @override
+  String get tetherPortLabel => 'Puerto';
+
+  @override
+  String get tetherProxyUrlLabel => 'URL de proxy HTTP';
+
+  @override
+  String get tetherNoLanAddressTitle =>
+      'No se detectó ninguna dirección IPv4 LAN';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Conéctate a Wi-Fi, Ethernet o activa el punto de acceso del dispositivo y pulsa Actualizar.';
+
+  @override
+  String get tetherShowQrButton => 'Mostrar QR';
+
+  @override
+  String get tetherCopyEndpoint => 'Copiar dirección';
+
+  @override
+  String get tetherRoadmapSection => 'Hoja de ruta Fase 2';
+
+  @override
+  String get tetherPhase2InfoTitle =>
+      'Punto de acceso TUN sin proxy en la Fase 2';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'El proxy LAN HTTP y SOCKS5 funciona de inmediato en todos los dispositivos. El punto de acceso TUN transparente sin proxy llegará en la Fase 2 con el núcleo Rust personalizado.';
+
+  @override
+  String get tetherQrTitle => 'QR de proxy LAN';
+
+  @override
+  String get tetherQrScanHint =>
+      'Escanea o copia esta dirección proxy en otro dispositivo de la misma red';
+
+  @override
+  String get tetherGuideSection => 'Configuración del cliente';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS y Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Ajustes de Wi-Fi -> Proxy manual -> Host $host, Puerto $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows y macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'Ajustes de proxy de red -> Manual HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      'Ambos dispositivos deben estar conectados a la misma red Wi-Fi, LAN o punto de acceso con Permitir LAN activado.';
 }

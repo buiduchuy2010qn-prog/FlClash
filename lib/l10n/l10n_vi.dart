@@ -5293,4 +5293,108 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển';
+
+  @override
+  String get tetherHubTitle => 'Chia sẻ Proxy LAN';
+
+  @override
+  String get tetherHubSubtitle => 'Chia sẻ VPN qua proxy Wi-Fi/LAN & mã QR';
+
+  @override
+  String get tetherRefreshIp => 'Làm mới IP LAN';
+
+  @override
+  String get tetherStatusReady => 'Sẵn sàng cho thiết bị LAN';
+
+  @override
+  String get tetherStatusLanOff => 'Chưa bật Cho phép LAN';
+
+  @override
+  String get tetherStatusNoIp => 'Không tìm thấy IPv4 LAN';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'Chấp nhận kết nối proxy HTTP và SOCKS5 từ các thiết bị cùng mạng nội bộ';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'Đã bật chia sẻ proxy LAN';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'Đã tắt chia sẻ proxy LAN';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'Không thể áp dụng Cho phép LAN';
+
+  @override
+  String get tetherAllowLanApplyError =>
+      'Không thể áp dụng cấu hình vào lõi. Đã khôi phục cài đặt trước đó.';
+
+  @override
+  String get tetherEndpointSection => 'Địa chỉ Proxy LAN';
+
+  @override
+  String get tetherInterfaceIpLabel => 'IP giao diện LAN';
+
+  @override
+  String get tetherHostIpLabel => 'IP máy chủ';
+
+  @override
+  String get tetherPortLabel => 'Cổng';
+
+  @override
+  String get tetherProxyUrlLabel => 'URL proxy HTTP';
+
+  @override
+  String get tetherNoLanAddressTitle => 'Không phát hiện địa chỉ IPv4 LAN';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Hãy kết nối Wi-Fi, Ethernet hoặc bật điểm phát sóng trên thiết bị rồi chạm Làm mới.';
+
+  @override
+  String get tetherShowQrButton => 'Hiện mã QR';
+
+  @override
+  String get tetherCopyEndpoint => 'Sao chép địa chỉ';
+
+  @override
+  String get tetherRoadmapSection => 'Lộ trình Giai đoạn 2';
+
+  @override
+  String get tetherPhase2InfoTitle =>
+      'Điểm phát sóng TUN không cần proxy sẽ có ở Giai đoạn 2';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'Chia sẻ proxy HTTP và SOCKS5 qua LAN hoạt động ngay trên mọi thiết bị. Chia sẻ điểm phát sóng TUN trong suốt không cần proxy dự kiến ra mắt ở Giai đoạn 2 cùng lõi Rust tùy chỉnh.';
+
+  @override
+  String get tetherQrTitle => 'Mã QR Proxy LAN';
+
+  @override
+  String get tetherQrScanHint =>
+      'Quét hoặc sao chép địa chỉ proxy này trên thiết bị khác cùng mạng';
+
+  @override
+  String get tetherGuideSection => 'Cài đặt thiết bị khách';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS & Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Cài đặt Wi-Fi -> Proxy thủ công -> Máy chủ $host, Cổng $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows & macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'Cài đặt Proxy mạng -> Thủ công HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      'Cả hai thiết bị cần kết nối cùng mạng Wi-Fi, LAN hoặc điểm phát sóng và đã bật Cho phép LAN.';
 }

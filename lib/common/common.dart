@@ -58,4 +58,5 @@ export 'system_fonts.dart';
 export 'task.dart';
 export 'task_pool.dart';
 export 'webdav.dart';
+export 'windows_alerts.dart';
 export 'yaml.dart';

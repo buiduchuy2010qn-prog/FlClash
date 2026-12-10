@@ -128,4 +128,35 @@ void main() {
       expect(asked, isFalse);
     });
   });
+
+  group('getLocalLanIpv4Addresses', () {
+    test('prioritizes Wi-Fi/AP/LAN and filters invalid IPv4 entries', () async {
+      listing([
+        _FakeInterface('tun0', [_v4('172.19.0.1')]),
+        _FakeInterface('wlan0', [
+          _v6('fe80::1'),
+          _v4('127.0.0.1'),
+          _v4('169.254.10.2'),
+          _v4('0.0.0.0'),
+          _v4('192.168.1.40'),
+          _v4('192.168.1.40'),
+        ]),
+        _FakeInterface('ap0', [_v4('192.168.43.1')]),
+      ]);
+
+      expect(await getLocalLanIpv4Addresses(), [
+        '192.168.43.1',
+        '192.168.1.40',
+        '172.19.0.1',
+      ]);
+    });
+
+    test('returns empty list when interface enumeration fails', () async {
+      listNetworkInterfaces = ({bool includeLoopback = false}) async {
+        throw const SocketException('denied');
+      };
+
+      expect(await getLocalLanIpv4Addresses(), isEmpty);
+    });
+  });
 }

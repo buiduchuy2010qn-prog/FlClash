@@ -1824,5 +1824,48 @@
   "bankPrivacyFlagDev": "Developer options",
   "bankPrivacyFlagOn": "On",
   "bankPrivacyFlagHidden": "Hidden",
-  "bankPrivacyOpenDevSettings": "Open Developer Options"
+  "bankPrivacyOpenDevSettings": "Open Developer Options",
+  "tetherHubTitle": "LAN Proxy Sharing",
+  "tetherHubSubtitle": "Share VPN over Wi-Fi/LAN proxy & QR code",
+  "tetherRefreshIp": "Refresh LAN IP",
+  "tetherStatusReady": "Ready for LAN devices",
+  "tetherStatusLanOff": "Allow LAN is off",
+  "tetherStatusNoIp": "No active LAN IPv4 found",
+  "tetherAllowLanDesc": "Accept HTTP and SOCKS5 proxy connections from devices on your local network",
+  "tetherAllowLanEnabledTip": "LAN proxy sharing enabled",
+  "tetherAllowLanDisabledTip": "LAN proxy sharing disabled",
+  "tetherAllowLanApplyErrorTitle": "Could not apply Allow LAN",
+  "tetherAllowLanApplyError": "Failed to apply configuration to the core. Previous setting was restored.",
+  "tetherEndpointSection": "LAN Proxy Endpoint",
+  "tetherInterfaceIpLabel": "LAN interface IP",
+  "tetherHostIpLabel": "Host IP",
+  "tetherPortLabel": "Port",
+  "tetherProxyUrlLabel": "HTTP proxy URL",
+  "tetherNoLanAddressTitle": "No LAN IPv4 address detected",
+  "tetherNoLanAddressDesc": "Connect to Wi-Fi, Ethernet, or enable your device hotspot, then tap Refresh.",
+  "tetherShowQrButton": "Show QR",
+  "tetherCopyEndpoint": "Copy endpoint",
+  "tetherRoadmapSection": "Phase 2 Roadmap",
+  "tetherPhase2InfoTitle": "Zero-proxy TUN hotspot coming in Phase 2",
+  "tetherPhase2InfoDesc": "LAN HTTP and SOCKS5 proxy sharing works immediately on all devices. Transparent zero-proxy TUN hotspot sharing is scheduled for Phase 2 with the custom Rust core.",
+  "tetherQrTitle": "LAN Proxy QR",
+  "tetherQrScanHint": "Scan or copy this proxy address on another device on the same network",
+  "tetherGuideSection": "Client setup",
+  "tetherGuideMobileTitle": "iOS & Android",
+  "tetherGuideMobileSteps": "Wi-Fi settings -> Manual Proxy -> Host {host}, Port {port}",
+  "@tetherGuideMobileSteps": {
+    "placeholders": {
+      "host": {},
+      "port": {}
+    }
+  },
+  "tetherGuideDesktopTitle": "Windows & macOS",
+  "tetherGuideDesktopSteps": "Network Proxy settings -> Manual HTTP/SOCKS5 -> {host}:{port}",
+  "@tetherGuideDesktopSteps": {
+    "placeholders": {
+      "host": {},
+      "port": {}
+    }
+  },
+  "tetherQrSameWifiNote": "Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled."
 }

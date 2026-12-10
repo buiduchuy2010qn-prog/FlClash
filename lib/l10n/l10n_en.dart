@@ -5297,4 +5297,108 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => 'Open Developer Options';
+
+  @override
+  String get tetherHubTitle => 'LAN Proxy Sharing';
+
+  @override
+  String get tetherHubSubtitle => 'Share VPN over Wi-Fi/LAN proxy & QR code';
+
+  @override
+  String get tetherRefreshIp => 'Refresh LAN IP';
+
+  @override
+  String get tetherStatusReady => 'Ready for LAN devices';
+
+  @override
+  String get tetherStatusLanOff => 'Allow LAN is off';
+
+  @override
+  String get tetherStatusNoIp => 'No active LAN IPv4 found';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'Accept HTTP and SOCKS5 proxy connections from devices on your local network';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'LAN proxy sharing enabled';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'LAN proxy sharing disabled';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'Could not apply Allow LAN';
+
+  @override
+  String get tetherAllowLanApplyError =>
+      'Failed to apply configuration to the core. Previous setting was restored.';
+
+  @override
+  String get tetherEndpointSection => 'LAN Proxy Endpoint';
+
+  @override
+  String get tetherInterfaceIpLabel => 'LAN interface IP';
+
+  @override
+  String get tetherHostIpLabel => 'Host IP';
+
+  @override
+  String get tetherPortLabel => 'Port';
+
+  @override
+  String get tetherProxyUrlLabel => 'HTTP proxy URL';
+
+  @override
+  String get tetherNoLanAddressTitle => 'No LAN IPv4 address detected';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Connect to Wi-Fi, Ethernet, or enable your device hotspot, then tap Refresh.';
+
+  @override
+  String get tetherShowQrButton => 'Show QR';
+
+  @override
+  String get tetherCopyEndpoint => 'Copy endpoint';
+
+  @override
+  String get tetherRoadmapSection => 'Phase 2 Roadmap';
+
+  @override
+  String get tetherPhase2InfoTitle =>
+      'Zero-proxy TUN hotspot coming in Phase 2';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'LAN HTTP and SOCKS5 proxy sharing works immediately on all devices. Transparent zero-proxy TUN hotspot sharing is scheduled for Phase 2 with the custom Rust core.';
+
+  @override
+  String get tetherQrTitle => 'LAN Proxy QR';
+
+  @override
+  String get tetherQrScanHint =>
+      'Scan or copy this proxy address on another device on the same network';
+
+  @override
+  String get tetherGuideSection => 'Client setup';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS & Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Wi-Fi settings -> Manual Proxy -> Host $host, Port $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows & macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'Network Proxy settings -> Manual HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      'Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled.';
 }

@@ -58,3 +58,74 @@ Future<String?> getLocalIpAddress() async {
   }
   return '';
 }
+
+int _lanInterfacePriority(String rawName) {
+  final name = rawName.toLowerCase();
+  if (name.startsWith('ap') ||
+      name.startsWith('softap') ||
+      name.startsWith('swlan') ||
+      name.startsWith('wlan') ||
+      name.contains('wi-fi') ||
+      name.contains('wifi') ||
+      name == 'en0' ||
+      name.startsWith('eth') ||
+      name.contains('ethernet') ||
+      name.startsWith('lan')) {
+    return 0;
+  }
+  const deprioritized = [
+    'tun',
+    'utun',
+    'tap',
+    'wg',
+    'tailscale',
+    'docker',
+    'veth',
+    'virbr',
+    'rmnet',
+    'ccmni',
+    'dummy',
+    'lo',
+  ];
+  for (final prefix in deprioritized) {
+    if (name == prefix || name.startsWith(prefix)) {
+      return 2;
+    }
+  }
+  return 1;
+}
+
+Future<List<String>> getLocalLanIpv4Addresses() async {
+  try {
+    final interfaces = await listNetworkInterfaces(includeLoopback: false);
+    final sorted = [...interfaces]
+      ..sort((a, b) {
+        final rankA = _lanInterfacePriority(a.name);
+        final rankB = _lanInterfacePriority(b.name);
+        if (rankA != rankB) return rankA.compareTo(rankB);
+        return a.name.compareTo(b.name);
+      });
+    final results = <String>[];
+    final seen = <String>{};
+    for (final iface in sorted) {
+      for (final addr in iface.addresses) {
+        if (!addr.isIPv4) {
+          continue;
+        }
+        final text = addr.address.trim();
+        final parsed = InternetAddress.tryParse(text);
+        if (parsed == null ||
+            parsed.isLoopback ||
+            parsed.isLinkLocal ||
+            text == '0.0.0.0' ||
+            !seen.add(text)) {
+          continue;
+        }
+        results.add(text);
+      }
+    }
+    return results;
+  } catch (_) {
+    return const [];
+  }
+}

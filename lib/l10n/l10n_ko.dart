@@ -5113,4 +5113,103 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => '개발자 옵션 열기';
+
+  @override
+  String get tetherHubTitle => 'LAN 프록시 공유';
+
+  @override
+  String get tetherHubSubtitle => 'Wi-Fi/LAN 프록시 및 QR 코드로 VPN 공유';
+
+  @override
+  String get tetherRefreshIp => 'LAN IP 새로고침';
+
+  @override
+  String get tetherStatusReady => 'LAN 기기 연결 준비됨';
+
+  @override
+  String get tetherStatusLanOff => 'LAN 허용이 꺼져 있음';
+
+  @override
+  String get tetherStatusNoIp => '활성 LAN IPv4 주소를 찾을 수 없음';
+
+  @override
+  String get tetherAllowLanDesc => '로컬 네트워크 기기의 HTTP 및 SOCKS5 프록시 연결을 허용합니다';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'LAN 프록시 공유가 활성화되었습니다';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'LAN 프록시 공유가 비활성화되었습니다';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'LAN 허용을 적용하지 못했습니다';
+
+  @override
+  String get tetherAllowLanApplyError => '코어에 설정을 적용하지 못했습니다. 이전 설정으로 복원되었습니다.';
+
+  @override
+  String get tetherEndpointSection => 'LAN 프록시 주소';
+
+  @override
+  String get tetherInterfaceIpLabel => 'LAN 인터페이스 IP';
+
+  @override
+  String get tetherHostIpLabel => '호스트 IP';
+
+  @override
+  String get tetherPortLabel => '포트';
+
+  @override
+  String get tetherProxyUrlLabel => 'HTTP 프록시 URL';
+
+  @override
+  String get tetherNoLanAddressTitle => 'LAN IPv4 주소가 감지되지 않음';
+
+  @override
+  String get tetherNoLanAddressDesc => 'Wi-Fi, 이더넷에 연결하거나 기기 핫스팟을 켠 뒤 새로고침하세요.';
+
+  @override
+  String get tetherShowQrButton => 'QR 표시';
+
+  @override
+  String get tetherCopyEndpoint => '주소 복사';
+
+  @override
+  String get tetherRoadmapSection => '2단계 로드맵';
+
+  @override
+  String get tetherPhase2InfoTitle => '프록시 없는 TUN 핫스팟은 2단계에서 지원 예정';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'LAN HTTP 및 SOCKS5 프록시 공유는 모든 기기에서 즉시 사용할 수 있습니다. 별도 프록시 설정이 필요 없는 투명 TUN 핫스팟은 커스텀 Rust 코어가 적용되는 2단계에 예정되어 있습니다.';
+
+  @override
+  String get tetherQrTitle => 'LAN 프록시 QR';
+
+  @override
+  String get tetherQrScanHint => '같은 네트워크의 다른 기기에서 이 프록시 주소를 스캔하거나 복사하세요';
+
+  @override
+  String get tetherGuideSection => '클라이언트 설정';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS 및 Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Wi-Fi 설정 -> 수동 프록시 -> 호스트 $host, 포트 $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows 및 macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return '네트워크 프록시 설정 -> 수동 HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      '두 기기 모두 같은 Wi-Fi, LAN 또는 핫스팟 네트워크에 연결되어 있고 LAN 허용이 켜져 있어야 합니다.';
 }

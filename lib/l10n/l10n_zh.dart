@@ -4978,4 +4978,102 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => '打开开发者选项';
+
+  @override
+  String get tetherHubTitle => '局域网代理共享';
+
+  @override
+  String get tetherHubSubtitle => '通过 Wi-Fi/局域网代理与二维码共享 VPN';
+
+  @override
+  String get tetherRefreshIp => '刷新局域网 IP';
+
+  @override
+  String get tetherStatusReady => '可供局域网设备连接';
+
+  @override
+  String get tetherStatusLanOff => '未开启允许局域网连接';
+
+  @override
+  String get tetherStatusNoIp => '未检测到可用的局域网 IPv4';
+
+  @override
+  String get tetherAllowLanDesc => '允许同一局域网内的设备通过 HTTP 和 SOCKS5 代理连接';
+
+  @override
+  String get tetherAllowLanEnabledTip => '已开启局域网代理共享';
+
+  @override
+  String get tetherAllowLanDisabledTip => '已关闭局域网代理共享';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => '无法应用允许局域网设置';
+
+  @override
+  String get tetherAllowLanApplyError => '无法将配置应用到核心，已恢复先前的设置。';
+
+  @override
+  String get tetherEndpointSection => '局域网代理地址';
+
+  @override
+  String get tetherInterfaceIpLabel => '局域网网卡 IP';
+
+  @override
+  String get tetherHostIpLabel => '主机 IP';
+
+  @override
+  String get tetherPortLabel => '端口';
+
+  @override
+  String get tetherProxyUrlLabel => 'HTTP 代理地址';
+
+  @override
+  String get tetherNoLanAddressTitle => '未检测到局域网 IPv4 地址';
+
+  @override
+  String get tetherNoLanAddressDesc => '请连接 Wi-Fi、有线网络或开启设备热点，然后点击刷新。';
+
+  @override
+  String get tetherShowQrButton => '显示二维码';
+
+  @override
+  String get tetherCopyEndpoint => '复制地址';
+
+  @override
+  String get tetherRoadmapSection => '第二阶段规划';
+
+  @override
+  String get tetherPhase2InfoTitle => '免代理透明 TUN 热点将在第二阶段回归';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      '局域网 HTTP 与 SOCKS5 代理共享现已在所有设备上立即可用。无需客户端手动配置代理的透明 TUN 热点共享计划随第二阶段自研 Rust 核心推出。';
+
+  @override
+  String get tetherQrTitle => '局域网代理二维码';
+
+  @override
+  String get tetherQrScanHint => '在同一网络的其他设备上扫描或复制此代理地址';
+
+  @override
+  String get tetherGuideSection => '客户端配置指南';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS 与 Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Wi-Fi 设置 -> 手动代理 -> 主机 $host，端口 $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows 与 macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return '网络代理设置 -> 手动 HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote => '两台设备需连接至同一 Wi-Fi、局域网或热点网络，并已开启允许局域网连接。';
 }

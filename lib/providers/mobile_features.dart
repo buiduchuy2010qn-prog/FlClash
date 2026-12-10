@@ -12,6 +12,10 @@ export 'network_presets.dart';
 
 final mobileAppPluginProvider = Provider<App?>((_) => app);
 
+final windowsPrivacyShieldProvider = Provider<bool Function(bool)>(
+  (_) => setWindowsPrivacyScreenShield,
+);
+
 abstract class PersistedBoolNotifier extends Notifier<bool> {
   var _disposed = false;
   var _overridden = false;
@@ -236,17 +240,23 @@ class PrivacyScreenShieldNotifier extends PersistedBoolNotifier {
   Future<void> writeValue(bool value) =>
       preferences.setPrivacyScreenShield(value);
 
+  void _applyPlatformShield(bool enabled) {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin != null) {
+      unawaited(plugin.setPrivacyScreenShield(enabled));
+    }
+    ref.read(windowsPrivacyShieldProvider)(enabled);
+  }
+
   @override
   void onHydrated(bool saved) {
-    final plugin = ref.read(mobileAppPluginProvider);
-    unawaited(plugin?.setPrivacyScreenShield(saved));
+    _applyPlatformShield(saved);
   }
 
   @override
   set value(bool next) {
     super.value = next;
-    final plugin = ref.read(mobileAppPluginProvider);
-    unawaited(plugin?.setPrivacyScreenShield(next));
+    _applyPlatformShield(next);
   }
 }
 

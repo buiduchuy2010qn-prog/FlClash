@@ -13,6 +13,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/banner.dart';
 
+typedef WindowsAlertNotifier =
+    Future<bool> Function({required String title, required String body});
+
+final windowsAlertNotificationProvider = Provider<WindowsAlertNotifier>(
+  (_) => showWindowsAlertNotification,
+);
+
 bool isProfileReportTrusted(
   Map<int, Set<String>> trustedMap,
   int profileId,
@@ -230,6 +237,9 @@ class ProfileSecurityNotifier
           unawaited(showProfileSecuritySheet(ctx, profile));
         }
       },
+    );
+    unawaited(
+      ref.read(windowsAlertNotificationProvider)(title: title, body: body),
     );
   }
 

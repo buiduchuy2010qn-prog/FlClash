@@ -9232,6 +9232,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Developer Options'**
   String get bankPrivacyOpenDevSettings;
+
+  /// No description provided for @tetherHubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy Sharing'**
+  String get tetherHubTitle;
+
+  /// No description provided for @tetherHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share VPN over Wi-Fi/LAN proxy & QR code'**
+  String get tetherHubSubtitle;
+
+  /// No description provided for @tetherRefreshIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh LAN IP'**
+  String get tetherRefreshIp;
+
+  /// No description provided for @tetherStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for LAN devices'**
+  String get tetherStatusReady;
+
+  /// No description provided for @tetherStatusLanOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow LAN is off'**
+  String get tetherStatusLanOff;
+
+  /// No description provided for @tetherStatusNoIp.
+  ///
+  /// In en, this message translates to:
+  /// **'No active LAN IPv4 found'**
+  String get tetherStatusNoIp;
+
+  /// No description provided for @tetherAllowLanDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept HTTP and SOCKS5 proxy connections from devices on your local network'**
+  String get tetherAllowLanDesc;
+
+  /// No description provided for @tetherAllowLanEnabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN proxy sharing enabled'**
+  String get tetherAllowLanEnabledTip;
+
+  /// No description provided for @tetherAllowLanDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN proxy sharing disabled'**
+  String get tetherAllowLanDisabledTip;
+
+  /// No description provided for @tetherAllowLanApplyErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply Allow LAN'**
+  String get tetherAllowLanApplyErrorTitle;
+
+  /// No description provided for @tetherAllowLanApplyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to apply configuration to the core. Previous setting was restored.'**
+  String get tetherAllowLanApplyError;
+
+  /// No description provided for @tetherEndpointSection.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy Endpoint'**
+  String get tetherEndpointSection;
+
+  /// No description provided for @tetherInterfaceIpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN interface IP'**
+  String get tetherInterfaceIpLabel;
+
+  /// No description provided for @tetherHostIpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Host IP'**
+  String get tetherHostIpLabel;
+
+  /// No description provided for @tetherPortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get tetherPortLabel;
+
+  /// No description provided for @tetherProxyUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP proxy URL'**
+  String get tetherProxyUrlLabel;
+
+  /// No description provided for @tetherNoLanAddressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No LAN IPv4 address detected'**
+  String get tetherNoLanAddressTitle;
+
+  /// No description provided for @tetherNoLanAddressDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Wi-Fi, Ethernet, or enable your device hotspot, then tap Refresh.'**
+  String get tetherNoLanAddressDesc;
+
+  /// No description provided for @tetherShowQrButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR'**
+  String get tetherShowQrButton;
+
+  /// No description provided for @tetherCopyEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy endpoint'**
+  String get tetherCopyEndpoint;
+
+  /// No description provided for @tetherRoadmapSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Phase 2 Roadmap'**
+  String get tetherRoadmapSection;
+
+  /// No description provided for @tetherPhase2InfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero-proxy TUN hotspot coming in Phase 2'**
+  String get tetherPhase2InfoTitle;
+
+  /// No description provided for @tetherPhase2InfoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN HTTP and SOCKS5 proxy sharing works immediately on all devices. Transparent zero-proxy TUN hotspot sharing is scheduled for Phase 2 with the custom Rust core.'**
+  String get tetherPhase2InfoDesc;
+
+  /// No description provided for @tetherQrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy QR'**
+  String get tetherQrTitle;
+
+  /// No description provided for @tetherQrScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or copy this proxy address on another device on the same network'**
+  String get tetherQrScanHint;
+
+  /// No description provided for @tetherGuideSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Client setup'**
+  String get tetherGuideSection;
+
+  /// No description provided for @tetherGuideMobileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS & Android'**
+  String get tetherGuideMobileTitle;
+
+  /// No description provided for @tetherGuideMobileSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi settings -> Manual Proxy -> Host {host}, Port {port}'**
+  String tetherGuideMobileSteps(Object host, Object port);
+
+  /// No description provided for @tetherGuideDesktopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows & macOS'**
+  String get tetherGuideDesktopTitle;
+
+  /// No description provided for @tetherGuideDesktopSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Proxy settings -> Manual HTTP/SOCKS5 -> {host}:{port}'**
+  String tetherGuideDesktopSteps(Object host, Object port);
+
+  /// No description provided for @tetherQrSameWifiNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices must be connected to the same Wi-Fi, LAN, or hotspot network with Allow LAN enabled.'**
+  String get tetherQrSameWifiNote;
 }
 
 class _AppLocalizationsDelegate

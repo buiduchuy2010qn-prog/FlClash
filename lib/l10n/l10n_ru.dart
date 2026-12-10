@@ -5296,4 +5296,110 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => 'Открыть «Для разработчиков»';
+
+  @override
+  String get tetherHubTitle => 'Общий LAN-прокси';
+
+  @override
+  String get tetherHubSubtitle =>
+      'Делиться VPN через Wi-Fi/LAN-прокси и QR-код';
+
+  @override
+  String get tetherRefreshIp => 'Обновить LAN IP';
+
+  @override
+  String get tetherStatusReady => 'Готово для устройств в LAN';
+
+  @override
+  String get tetherStatusLanOff => 'Доступ из LAN выключен';
+
+  @override
+  String get tetherStatusNoIp => 'Активный LAN IPv4 не найден';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'Принимать HTTP- и SOCKS5-подключения от устройств в локальной сети';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'Общий доступ к LAN-прокси включён';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'Общий доступ к LAN-прокси выключен';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle =>
+      'Не удалось применить доступ из LAN';
+
+  @override
+  String get tetherAllowLanApplyError =>
+      'Не удалось применить конфигурацию в ядре. Предыдущая настройка восстановлена.';
+
+  @override
+  String get tetherEndpointSection => 'Адрес LAN-прокси';
+
+  @override
+  String get tetherInterfaceIpLabel => 'IP интерфейса LAN';
+
+  @override
+  String get tetherHostIpLabel => 'IP хоста';
+
+  @override
+  String get tetherPortLabel => 'Порт';
+
+  @override
+  String get tetherProxyUrlLabel => 'URL HTTP-прокси';
+
+  @override
+  String get tetherNoLanAddressTitle => 'Адрес LAN IPv4 не обнаружен';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Подключитесь к Wi-Fi, Ethernet или включите точку доступа и нажмите «Обновить».';
+
+  @override
+  String get tetherShowQrButton => 'Показать QR';
+
+  @override
+  String get tetherCopyEndpoint => 'Копировать адрес';
+
+  @override
+  String get tetherRoadmapSection => 'План этапа 2';
+
+  @override
+  String get tetherPhase2InfoTitle =>
+      'Прозрачная точка доступа TUN без прокси выйдет на этапе 2';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'Общий LAN-прокси HTTP и SOCKS5 работает сразу на всех устройствах. Прозрачная раздача через TUN без настройки прокси запланирована на этап 2 с собственным ядром на Rust.';
+
+  @override
+  String get tetherQrTitle => 'QR LAN-прокси';
+
+  @override
+  String get tetherQrScanHint =>
+      'Отсканируйте или скопируйте этот адрес прокси на другом устройстве в той же сети';
+
+  @override
+  String get tetherGuideSection => 'Настройка клиента';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS и Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Настройки Wi-Fi -> Ручной прокси -> Хост $host, Порт $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows и macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'Настройки прокси сети -> Вручную HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      'Оба устройства должны быть в одной сети Wi-Fi, LAN или точке доступа при включённом доступе из LAN.';
 }

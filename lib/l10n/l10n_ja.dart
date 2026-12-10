@@ -5034,4 +5034,105 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bankPrivacyOpenDevSettings => '開発者向けオプションを開く';
+
+  @override
+  String get tetherHubTitle => 'LAN プロキシ共有';
+
+  @override
+  String get tetherHubSubtitle => 'Wi-Fi/LAN プロキシと QR コードで VPN を共有';
+
+  @override
+  String get tetherRefreshIp => 'LAN IP を更新';
+
+  @override
+  String get tetherStatusReady => 'LAN 端末から接続可能';
+
+  @override
+  String get tetherStatusLanOff => 'LAN 許可がオフです';
+
+  @override
+  String get tetherStatusNoIp => '有効な LAN IPv4 が見つかりません';
+
+  @override
+  String get tetherAllowLanDesc =>
+      'ローカルネットワーク上の端末からの HTTP / SOCKS5 プロキシ接続を受け入れます';
+
+  @override
+  String get tetherAllowLanEnabledTip => 'LAN プロキシ共有を有効にしました';
+
+  @override
+  String get tetherAllowLanDisabledTip => 'LAN プロキシ共有を無効にしました';
+
+  @override
+  String get tetherAllowLanApplyErrorTitle => 'LAN 許可を適用できませんでした';
+
+  @override
+  String get tetherAllowLanApplyError => 'コアへの設定適用に失敗しました。以前の設定を復元しました。';
+
+  @override
+  String get tetherEndpointSection => 'LAN プロキシ接続先';
+
+  @override
+  String get tetherInterfaceIpLabel => 'LAN インターフェース IP';
+
+  @override
+  String get tetherHostIpLabel => 'ホスト IP';
+
+  @override
+  String get tetherPortLabel => 'ポート';
+
+  @override
+  String get tetherProxyUrlLabel => 'HTTP プロキシ URL';
+
+  @override
+  String get tetherNoLanAddressTitle => 'LAN IPv4 アドレスが検出されません';
+
+  @override
+  String get tetherNoLanAddressDesc =>
+      'Wi-Fi、有線 LAN に接続するか端末のテザリングを有効にして更新してください。';
+
+  @override
+  String get tetherShowQrButton => 'QR を表示';
+
+  @override
+  String get tetherCopyEndpoint => '接続先をコピー';
+
+  @override
+  String get tetherRoadmapSection => 'フェーズ 2 ロードマップ';
+
+  @override
+  String get tetherPhase2InfoTitle => 'プロキシ不要の TUN テザリングはフェーズ 2 で対応予定';
+
+  @override
+  String get tetherPhase2InfoDesc =>
+      'LAN HTTP / SOCKS5 プロキシ共有はすべての端末ですぐに利用できます。プロキシ設定不要の透過 TUN テザリングは、カスタム Rust コアを採用するフェーズ 2 で提供予定です。';
+
+  @override
+  String get tetherQrTitle => 'LAN プロキシ QR';
+
+  @override
+  String get tetherQrScanHint => '同じネットワーク上の別端末でこのプロキシをスキャンまたはコピーしてください';
+
+  @override
+  String get tetherGuideSection => 'クライアント設定';
+
+  @override
+  String get tetherGuideMobileTitle => 'iOS / Android';
+
+  @override
+  String tetherGuideMobileSteps(Object host, Object port) {
+    return 'Wi-Fi 設定 -> 手動プロキシ -> ホスト $host / ポート $port';
+  }
+
+  @override
+  String get tetherGuideDesktopTitle => 'Windows / macOS';
+
+  @override
+  String tetherGuideDesktopSteps(Object host, Object port) {
+    return 'ネットワークプロキシ設定 -> 手動 HTTP/SOCKS5 -> $host:$port';
+  }
+
+  @override
+  String get tetherQrSameWifiNote =>
+      '両方の端末が同じ Wi-Fi、LAN、またはテザリングに接続され、LAN 許可がオンである必要があります。';
 }
