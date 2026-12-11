@@ -164,6 +164,14 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       iconActions: [
         if (_isTab && !picker)
           IconButtonData(
+            glyph: AppGlyphs.sparkle,
+            onPressed: () {
+              _proxiesTabKey.currentState?.selectFastestCurrentGroup();
+            },
+            tooltip: context.appLocalizations.selectFastestProxy,
+          ),
+        if (_isTab && !picker)
+          IconButtonData(
             glyph: AppGlyphs.locate,
             onPressed: () {
               _proxiesTabKey.currentState?.scrollToGroupSelected();

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/plugins/app_extras_models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bank_privacy_adb_section.dart';
+import 'bank_privacy_launcher_section.dart';
 
 Future<void> showBankPrivacySheet(BuildContext context) {
   return showNestedSheet<void>(
@@ -29,6 +31,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   late final ScrollController _controller;
   BankPrivacyStatus _status = const BankPrivacyStatus.unsupported();
   AdbPairingStatus _adbStatus = const AdbPairingStatus.unsupported();
+  DeveloperPrivacyStatus? _devStatus;
+  String? _busyFlag;
   var _loading = true;
   var _busy = false;
 
@@ -56,14 +60,16 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
 
   Future<void> _refresh() async {
     final actions = ref.read(systemActionProvider.notifier);
-    final (next, adb) = await (
+    final (next, adb, dev) = await (
       actions.getBankPrivacyStatus(),
       actions.getAdbPairingStatus(),
+      actions.getDeveloperPrivacyStatus(),
     ).wait;
     if (!mounted) return;
     setState(() {
       _status = next;
       _adbStatus = adb;
+      _devStatus = dev;
       _loading = false;
     });
   }
@@ -93,12 +99,98 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
-  Future<void> _autoGrantViaAdb() async {
+  Future<void> _syncDevStatus() async {
+    final dev = await ref
+        .read(systemActionProvider.notifier)
+        .getDeveloperPrivacyStatus();
+    if (!mounted) return;
+    setState(() => _devStatus = dev);
+  }
+
+  Future<void> _selectStealthMode(String mode) async {
     if (_busy) return;
+    final actions = ref.read(systemActionProvider.notifier);
+    final currentlyHidden = _status.isHiddenForCurrentMode;
     unawaited(HapticFeedback.selectionClick());
     setState(() => _busy = true);
     try {
+      if (!currentlyHidden) {
+        final res = await actions.setBankStealthModePreference(mode);
+        if (!mounted) return;
+        if (res.status case final next?) setState(() => _devStatus = next);
+        await _refresh();
+      } else {
+        final res = await actions.enableBankPrivacy(mode: mode);
+        if (!mounted) return;
+        if (res.status case final next?) setState(() => _status = next);
+        await _syncDevStatus();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setAutoRestoreMinutes(int minutes) async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      final res = await ref
+          .read(systemActionProvider.notifier)
+          .setBankAutoRestoreMinutes(minutes);
+      if (!mounted) return;
+      if (res.status case final next?) setState(() => _devStatus = next);
+      if (res.ok) {
+        final label = minutes > 0
+            ? l.bankPrivacyAutoRestoreMinutes(minutes)
+            : l.bankPrivacyAutoRestoreOff;
+        dialogs.showBanner(
+          l.bankPrivacyAutoRestoreSetTip(label),
+          level: BannerLevel.success,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _toggleSingleFlag(
+    String flag,
+    bool enabled,
+    String title,
+  ) async {
+    if (_busy || _busyFlag != null) return;
+    final l = context.appLocalizations;
+    setState(() => _busyFlag = flag);
+    try {
+      final res = await ref
+          .read(systemActionProvider.notifier)
+          .setDeveloperPrivacyFlag(flag: flag, enabled: enabled);
+      if (!mounted) return;
+      if (res.status case final next?) setState(() => _devStatus = next);
+      await _refresh();
+      if (!mounted) return;
+      if (res.ok) {
+        dialogs.showBanner(
+          enabled
+              ? l.bankPrivacyFlagToggledOnTip(title)
+              : l.bankPrivacyFlagToggledOffTip(title),
+          level: BannerLevel.success,
+        );
+      } else if (res.error.isNotEmpty) {
+        dialogs.showBanner(res.error, level: BannerLevel.warning);
+      }
+    } finally {
+      if (mounted) setState(() => _busyFlag = null);
+    }
+  }
+
+  Future<void> _autoGrantViaAdb() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
       await _runAutoGrantCore();
+      await _syncDevStatus();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -168,8 +260,10 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       if (result.ok) {
         if (result.permissionGranted) {
           await _refresh();
+          await _syncDevStatus();
         } else {
           await _runAutoGrantCore();
+          await _syncDevStatus();
         }
       }
       return result.ok;
@@ -184,8 +278,9 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     setState(() => _busy = true);
     try {
       final actions = ref.read(systemActionProvider.notifier);
+      final mode = _devStatus?.stealthMode ?? _status.stealthMode;
       final result = enable
-          ? await actions.enableBankPrivacy(mode: _status.stealthMode)
+          ? await actions.enableBankPrivacy(mode: mode)
           : await actions.disableBankPrivacy();
       if (!mounted) return;
       if (result.status case final updated?) {
@@ -193,6 +288,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       } else {
         await _refresh();
       }
+      await _syncDevStatus();
       if (!mounted) return;
       final bannerText = result.ok
           ? result.message
@@ -213,12 +309,17 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   Widget _buildOverviewSection(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final isHidden = _status.isHiddenForCurrentMode;
+    final dev = _devStatus;
+    final activeMode = dev?.stealthMode ?? _status.stealthMode;
+    final isHidden = dev != null
+        ? dev.isHiddenForCurrentMode
+        : _status.isHiddenForCurrentMode;
     final hasPerm = _status.hasWriteSecureSettings;
     final statusTitle = isHidden
         ? l.bankPrivacyStatusSafe
         : l.bankPrivacyStatusExposed(_status.exposedCount);
     final statusColor = isHidden ? colors.success : colors.warning;
+    final autoRestoreMin = dev?.autoRestoreMinutes ?? 0;
 
     return generateSection(
       atTop: true,
@@ -269,6 +370,31 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
               ? null
               : (value) => unawaited(_toggleBankPrivacy(value)),
         ),
+        if (dev != null) ...[
+          GroupedSectionItem(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: ConnectedButtonBar<String>(
+              segments: [
+                ('debug_only', l.bankPrivacyModeDebugOnlyTitle),
+                ('keep_hotspot', l.bankPrivacyModeKeepHotspotTitle),
+                ('full', l.bankPrivacyModeFullTitle),
+              ],
+              value: activeMode,
+              onChanged: (mode) => unawaited(_selectStealthMode(mode)),
+            ),
+          ),
+          ListItem<int>.options(
+            leading: const GlyphIcon(AppGlyphs.clock),
+            title: Text(l.bankPrivacyAutoRestoreTitle),
+            subtitle: Text(l.bankPrivacyAutoRestoreDesc),
+            options: const [0, 5, 10, 15],
+            value: autoRestoreMin,
+            textBuilder: (min) => min <= 0
+                ? l.bankPrivacyAutoRestoreOff
+                : l.bankPrivacyAutoRestoreMinutes(min),
+            onChanged: (min) => unawaited(_setAutoRestoreMinutes(min)),
+          ),
+        ],
       ],
     );
   }
@@ -334,7 +460,12 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
           padding: const EdgeInsets.only(top: 8),
           child: OutlinedButton(
             style: ButtonStyle.from(minimumSize: const Size(64, 44)),
-            onPressed: (_busy || _loading) ? null : () => unawaited(_refresh()),
+            onPressed: (_busy || _loading)
+                ? null
+                : () => unawaited(() async {
+                    await _refresh();
+                    await _syncDevStatus();
+                  }()),
             child: Text(l.bankPrivacyRecheckPermission),
           ),
         ),
@@ -344,11 +475,27 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
 
   Widget _buildFlagRow(
     BuildContext context, {
+    required String flagKey,
     required String title,
     required bool enabled,
   }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    if (_devStatus != null && _status.hasWriteSecureSettings) {
+      return ListItem.toggle(
+        leading: _busyFlag == flagKey
+            ? const ActivityIndicator(size: 18)
+            : GlyphIcon(
+                enabled ? AppGlyphs.warning : AppGlyphs.checkCircle,
+                color: enabled ? colors.warning : colors.success,
+              ),
+        title: Text(title),
+        value: enabled,
+        onChanged: (_busy || _busyFlag != null)
+            ? null
+            : (next) => unawaited(_toggleSingleFlag(flagKey, next, title)),
+      );
+    }
     return DetailRow(
       title: title,
       value: Text(
@@ -365,23 +512,31 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     final showWireless = _status.sdkInt == 0 || _status.sdkInt >= 30;
     return generateSection(
       title: l.bankPrivacyFlagsSection,
-      last: true,
+      last: _devStatus == null,
       items: [
         _buildFlagRow(
           context,
+          flagKey: 'usb',
           title: l.bankPrivacyFlagUsb,
-          enabled: _status.usbDebuggingEnabled,
+          enabled:
+              _devStatus?.usbDebuggingEnabled ?? _status.usbDebuggingEnabled,
         ),
         if (showWireless)
           _buildFlagRow(
             context,
+            flagKey: 'wifi',
             title: l.bankPrivacyFlagWifi,
-            enabled: _status.wirelessDebuggingEnabled,
+            enabled:
+                _devStatus?.wirelessDebuggingEnabled ??
+                _status.wirelessDebuggingEnabled,
           ),
         _buildFlagRow(
           context,
+          flagKey: 'dev',
           title: l.bankPrivacyFlagDev,
-          enabled: _status.developerOptionsEnabled,
+          enabled:
+              _devStatus?.developerOptionsEnabled ??
+              _status.developerOptionsEnabled,
         ),
         ListItem(
           leading: const GlyphIcon(AppGlyphs.settings),
@@ -408,7 +563,12 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
           glyph: AppGlyphs.refresh,
           tooltip: l.bankPrivacyRecheckPermission,
           isLoading: _loading || _busy,
-          onPressed: (_loading || _busy) ? null : () => unawaited(_refresh()),
+          onPressed: (_loading || _busy)
+              ? null
+              : () => unawaited(() async {
+                  await _refresh();
+                  await _syncDevStatus();
+                }()),
         ),
       ],
       body: Builder(
@@ -439,6 +599,14 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
                     _buildPermissionSetupSection(context),
                   ],
                   _buildFlagsSection(context),
+                  if (_devStatus case final dev?)
+                    BankPrivacyLauncherSection(
+                      status: dev,
+                      busy: _busy,
+                      onStatusUpdated: (next) {
+                        if (mounted) setState(() => _devStatus = next);
+                      },
+                    ),
                 ],
               ),
             ),

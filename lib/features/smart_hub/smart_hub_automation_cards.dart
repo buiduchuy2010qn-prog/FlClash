@@ -121,6 +121,7 @@ class _SmartHubDeviceToolsSectionState
   OemCompatInfo? _oemInfo;
   var _generatingWarp = false;
   var _pinningWidget = false;
+  var _resettingCellularIp = false;
 
   bool get _hasAndroidControls =>
       widget.showAndroidControls ??
@@ -172,6 +173,40 @@ class _SmartHubDeviceToolsSectionState
     } finally {
       if (mounted) {
         setState(() => _pinningWidget = false);
+      }
+    }
+  }
+
+  Future<void> _resetCellularIp() async {
+    if (_resettingCellularIp) return;
+    final l = context.appLocalizations;
+    final confirmed = await dialogs.showMessage(
+      title: l.resetCellularIpTitle,
+      message: TextSpan(text: l.resetCellularIpConfirmDesc),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _resettingCellularIp = true);
+    try {
+      final res = await ref
+          .read(systemActionProvider.notifier)
+          .resetCellularIp(airplaneMode: true);
+      if (!mounted) return;
+      if (res.ok) {
+        dialogs.showBanner(l.resetCellularIpDone, level: BannerLevel.success);
+      } else if (res.needPrivilege) {
+        dialogs.showBanner(
+          l.resetCellularIpNeedPrivilege,
+          level: BannerLevel.warning,
+        );
+      } else {
+        dialogs.showBanner(
+          res.error.isNotEmpty ? res.error : l.resetCellularIpFailed,
+          level: BannerLevel.warning,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _resettingCellularIp = false);
       }
     }
   }
@@ -248,6 +283,22 @@ class _SmartHubDeviceToolsSectionState
                   .openOemBackgroundSettings();
               if (mounted) await _loadOemInfo();
             }()),
+          ),
+        if (showAndroid)
+          ListItem(
+            leading: _resettingCellularIp
+                ? const ActivityIndicator(size: 18)
+                : GlyphIcon(AppGlyphs.refresh, color: colors.primary),
+            title: Text(
+              _resettingCellularIp
+                  ? l.resetCellularIpRunning
+                  : l.resetCellularIpTitle,
+            ),
+            subtitle: Text(l.resetCellularIpDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: _resettingCellularIp
+                ? null
+                : () => unawaited(_resetCellularIp()),
           ),
       ],
     );

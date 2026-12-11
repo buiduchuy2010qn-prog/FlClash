@@ -9,11 +9,15 @@ abstract final class SmartHubBackupCodec {
 
   static Future<Map<String, dynamic>> exportExtras({
     Future<String?> Function()? exportBankPrivacyState,
+    Future<String?> Function()? exportHotspotState,
     bool? hideTimeoutProxies,
   }) async {
     final bankPrivacyJson = exportBankPrivacyState == null
         ? null
         : (await exportBankPrivacyState())?.trim();
+    final hotspotJson = exportHotspotState == null
+        ? null
+        : (await exportHotspotState())?.trim();
     final customSni = sanitizeSniOverrideHost(
       await preferences.getCustomSniOverride() ?? '',
     );
@@ -46,10 +50,11 @@ abstract final class SmartHubBackupCodec {
       'mobileDelayTestConcurrency': await preferences
           .getMobileDelayTestConcurrency(),
       'autoShareOnVpn': await preferences.getAutoShareOnVpn(),
+      'tetherIncludeUsb': await preferences.getTetherIncludeUsb(),
       'autoSwitchNodeByNetwork': await preferences.getAutoSwitchNodeByNetwork(),
       'rootHotspotShare': await preferences.getRootHotspotShare(),
       'wallpaperScrimOpacity': await preferences.getWallpaperScrimOpacity(),
-      if (hideTimeoutProxies != null) 'hideTimeoutProxies': hideTimeoutProxies,
+      'hideTimeoutProxies': ?hideTimeoutProxies,
       if (_validWallpaperQualities.contains(wallpaperQuality))
         'wallpaperQuality': wallpaperQuality,
       if (dailyTrafficHistory.isNotEmpty)
@@ -63,12 +68,15 @@ abstract final class SmartHubBackupCodec {
       if (customSni.isNotEmpty) 'customSniOverride': customSni,
       if (bankPrivacyJson != null && bankPrivacyJson.isNotEmpty)
         'bankPrivacyStateJson': bankPrivacyJson,
+      if (hotspotJson case final jsonStr? when jsonStr.isNotEmpty)
+        'hotspotStateJson': jsonStr,
     };
   }
 
   static Future<void> restoreExtras(
     Map<String, dynamic> raw, {
     Future<void> Function(String rawJson)? importBankPrivacyState,
+    Future<void> Function(String rawJson)? importHotspotState,
     void Function(bool value)? setHideTimeoutProxies,
   }) async {
     final schemaV = raw['v'] is num ? (raw['v'] as num).toInt() : 0;
@@ -78,6 +86,7 @@ abstract final class SmartHubBackupCodec {
       raw,
       schemaV: schemaV,
       importBankPrivacyState: importBankPrivacyState,
+      importHotspotState: importHotspotState,
     );
   }
 
@@ -101,6 +110,7 @@ abstract final class SmartHubBackupCodec {
       'autoTestAfterSubUpdate': preferences.setAutoTestAfterSubUpdate,
       'autoSortAfterDelayTest': preferences.setAutoSortAfterDelayTest,
       'autoShareOnVpn': preferences.setAutoShareOnVpn,
+      'tetherIncludeUsb': preferences.setTetherIncludeUsb,
       'autoSwitchNodeByNetwork': preferences.setAutoSwitchNodeByNetwork,
       'rootHotspotShare': preferences.setRootHotspotShare,
     };
@@ -140,6 +150,7 @@ abstract final class SmartHubBackupCodec {
     Map<String, dynamic> raw, {
     required int schemaV,
     Future<void> Function(String rawJson)? importBankPrivacyState,
+    Future<void> Function(String rawJson)? importHotspotState,
   }) async {
     final jsonWriters = <String, Future<void> Function(String?)>{
       'dailyTrafficHistory': preferences.setDailyTrafficHistory,
@@ -165,6 +176,12 @@ abstract final class SmartHubBackupCodec {
       if (raw['bankPrivacyStateJson'] case final String bankJson
           when _isValidJsonObject(bankJson)) {
         await importBankPrivacyState(bankJson);
+      }
+    }
+    if (importHotspotState != null) {
+      if (raw['hotspotStateJson'] case final String hotspotJson
+          when _isValidJsonObject(hotspotJson)) {
+        await importHotspotState(hotspotJson);
       }
     }
   }

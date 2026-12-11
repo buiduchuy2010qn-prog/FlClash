@@ -85,6 +85,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             val runState = ServiceState.runState.value
             val snapshot = VpnWidgetStore.load(context)
             val liveSpeed = LiveTelemetry.speedText.value
+            val hotspotActive = LiveTelemetry.hotspotActive.value
+            val hotspotClients = LiveTelemetry.hotspotClientCount.value
             val nowMs = System.currentTimeMillis()
             val (hasBankPerm, bankHidden) = DeveloperPrivacyManager.readWidgetBankState(context)
 
@@ -94,6 +96,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     runState = runState,
                     snapshot = snapshot,
                     liveSpeed = liveSpeed,
+                    hotspotActive = hotspotActive,
+                    hotspotClients = hotspotClients,
                     nowMs = nowMs,
                     hasBankPerm = hasBankPerm,
                     bankHidden = bankHidden,
@@ -107,6 +111,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             runState: RunState,
             snapshot: VpnWidgetSnapshot,
             liveSpeed: String,
+            hotspotActive: Boolean,
+            hotspotClients: Int,
             nowMs: Long,
             hasBankPerm: Boolean,
             bankHidden: Boolean,
@@ -146,9 +152,53 @@ class VpnWidgetProvider : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(R.id.widget_fastest_btn, fastestPi)
 
+            val hotspotPi = if (!hotspotActive) {
+                val quickHotspotIntent = Components.quickActionActivity.intent.apply {
+                    this.action = "${context.packageName}${com.follow.clash.HotspotTileService.ACTION_SUFFIX}"
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+                PendingIntent.getActivity(
+                    context,
+                    103,
+                    quickHotspotIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            } else {
+                val hotspotIntent = Intent(Components.ACTION_TOGGLE_HOTSPOT_BG)
+                    .setComponent(Components.hotspotActionReceiver)
+                PendingIntent.getBroadcast(
+                    context,
+                    103,
+                    hotspotIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            }
+            views.setOnClickPendingIntent(R.id.widget_hotspot_btn, hotspotPi)
+            if (hotspotActive) {
+                views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_on)
+                views.setTextColor(
+                    R.id.widget_hotspot_btn,
+                    ContextCompat.getColor(context, R.color.widget_btn_text),
+                )
+                views.setTextViewText(
+                    R.id.widget_hotspot_btn,
+                    context.localizedString(CommonR.string.widget_hotspot_on, "Wi-Fi · %1\$d", hotspotClients),
+                )
+            } else {
+                views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_secondary)
+                views.setTextColor(
+                    R.id.widget_hotspot_btn,
+                    ContextCompat.getColor(context, R.color.widget_text_primary),
+                )
+                views.setTextViewText(
+                    R.id.widget_hotspot_btn,
+                    context.localizedString(CommonR.string.widget_hotspot_off, "Hotspot"),
+                )
+            }
+
             if (hasBankPerm) {
-                val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_PRIVACY)
-                    .setComponent(Components.bankPrivacyActionReceiver)
+                val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_BG)
+                    .setComponent(Components.hotspotActionReceiver)
                 val bankPi = PendingIntent.getBroadcast(
                     context,
                     104,

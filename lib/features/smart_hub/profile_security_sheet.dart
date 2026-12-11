@@ -196,6 +196,20 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
               allowBypass: false,
             ),
           );
+      final packages = ref.read(packagesProvider);
+      if (packages.isNotEmpty) {
+        final currentAccess = ref.read(vpnSettingProvider).accessControlProps;
+        final bypass = applyEssentialAppsBypass(currentAccess, [
+          for (final pkg in packages) pkg.packageName,
+        ]);
+        if (bypass.matchedCount > 0) {
+          ref
+              .read(vpnSettingProvider.notifier)
+              .update(
+                (state) => state.copyWith(accessControlProps: bypass.props),
+              );
+        }
+      }
     }
   }
 

@@ -54,9 +54,53 @@ object Core {
     /** Ends the Core's recording and drops what it holds; no Core running holds nothing. */
     fun stopUsage() = client.callIfRunning("usage.stop")
 
+    @Volatile
+    private var cachedHostCredential = ""
+
+    fun updateHostCredential(credential: String) {
+        cachedHostCredential = credential.trim()
+    }
+
     fun updateDns(servers: List<String>) = client.send("network.update", mapOf("dnsServers" to servers))
 
     fun resetNetwork() = client.send("network.update", mapOf("interfaceChanged" to true))
+
+    fun wakeFromSleep() {
+        client.send("network.reset")
+        client.send("dns.clearCache")
+    }
+
+    fun getProxyGroupsJson(): String =
+        runCatching { client.call("proxy.groups", timeoutMillis = 4_000L)?.toString().orEmpty() }.getOrDefault("")
+
+    fun probeProxyDelayMs(
+        proxyName: String,
+        url: String,
+        timeoutMs: Long = 3_500L,
+    ): Int =
+        runCatching {
+            val bounded = timeoutMs.coerceIn(500L, 10_000L)
+            val params = buildMap<String, Any?> {
+                put("proxy", proxyName)
+                if (url.isNotBlank()) put("url", url)
+                put("timeout", bounded)
+            }
+            val res = client.call("delay.test", params, timeoutMillis = bounded + 1_500L)?.asJsonObject
+            res?.get("value")?.asInt ?: -2
+        }.getOrDefault(-2)
+
+    fun selectProxy(
+        groupName: String,
+        proxyName: String,
+    ): Boolean =
+        runCatching {
+            val res = client.call(
+                "proxy.select",
+                mapOf("group" to groupName, "proxy" to proxyName),
+                timeoutMillis = 3_000L,
+            )?.asJsonObject
+            res?.get("changed")?.asBoolean ?: false
+        }.getOrDefault(false)
 
     // The descriptor is the Core's from the adoption on, whatever the start does.
     fun startTun(
@@ -79,6 +123,7 @@ object Core {
 
     fun stopTun() = synchronized(tunLock) {
         try {
+            runCatching { NativeCore.stopTetherTun() }
             client.call("tun.stop")
         } catch (error: CoreCallException) {
             Log.w(TAG, "tun.stop failed: ${error.message}")
@@ -86,6 +131,36 @@ object Core {
             NativeCore.setPlatformHost(null)
         }
     }
+
+    fun startTetherTun(
+        fd: Int,
+        @Suppress("UNUSED_PARAMETER") stack: String,
+        address: String,
+        dns: String,
+        options: String,
+        credential: String = "",
+    ): Boolean {
+        val general = runCatching {
+            client.call("config.general", timeoutMillis = 3_000L)?.asJsonObject
+        }.getOrNull()
+        val socksPort = general?.get("socksPort")?.asInt?.takeIf { it > 0 }
+            ?: general?.get("mixedPort")?.asInt?.takeIf { it > 0 }
+            ?: 7890
+        val cred = credential.ifBlank { cachedHostCredential }
+        return NativeCore.startTetherTun(
+            fd = fd,
+            address = address,
+            dns = dns,
+            options = options,
+            socksPort = socksPort,
+            dnsPort = 0,
+            credential = cred,
+        )
+    }
+
+    fun stopTetherTun() = NativeCore.stopTetherTun()
+
+    fun isTetherTunRunning(): Boolean = NativeCore.isTetherTunRunning()
 
     fun startListener(): Result<Unit> = client.startEngine()
 
@@ -111,7 +186,17 @@ object Core {
     ) {
         val steps: CompletableFuture<JsonElement?> =
             try {
-                client.quickSetup(JsonParser.parseString(initParams), JsonParser.parseString(setupParams), trustsCa)
+                val parsedSetup = JsonParser.parseString(setupParams)
+                val credential = runCatching {
+                    parsedSetup.asJsonObject
+                        ?.getAsJsonObject("host")
+                        ?.get("hostCredential")
+                        ?.asString
+                }.getOrNull()
+                if (!credential.isNullOrBlank()) {
+                    updateHostCredential(credential)
+                }
+                client.quickSetup(JsonParser.parseString(initParams), parsedSetup, trustsCa)
             } catch (error: Exception) {
                 CompletableFuture.failedFuture(error)
             }

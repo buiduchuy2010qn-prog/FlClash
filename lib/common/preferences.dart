@@ -84,6 +84,8 @@ class Preferences {
   static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
   static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
   static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
+  static const _tetherIncludeUsbKey = 'tether_include_usb_v1';
+  static const _lastSubAlertLedgerKey = 'last_sub_alert_ledger_v1';
   static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network_v1';
   static const _rootHotspotShareKey = 'root_hotspot_share_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
@@ -497,6 +499,16 @@ class Preferences {
 
   Future<void> setAutoShareOnVpn(bool value) =>
       _setBool(_autoShareOnVpnKey, value);
+
+  Future<bool> getTetherIncludeUsb() => _getBool(_tetherIncludeUsbKey, false);
+
+  Future<void> setTetherIncludeUsb(bool value) =>
+      _setBool(_tetherIncludeUsbKey, value);
+
+  Future<String?> getLastSubAlertLedger() => _getString(_lastSubAlertLedgerKey);
+
+  Future<void> setLastSubAlertLedger(String? value) =>
+      _setString(_lastSubAlertLedgerKey, value);
 
   Future<bool> getAutoSwitchNodeByNetwork() =>
       _getBool(_autoSwitchNodeByNetworkKey, false);

@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:rust_api/rust_api.dart' show NetworkState;
 
+export 'app_extras.dart';
+
 const _platformProbeTimeout = Duration(seconds: 2);
 
 // The status codes of Android's PackageInstaller and DownloadManager.
@@ -373,13 +375,14 @@ class App extends AppIconSource {
   }
 
   Future<int> consumeCleanedUpdateBytes() async {
-    if (!Platform.isAndroid) return 0;
     try {
       final bytes = await methodChannel.invokeMethod<int>(
         'consumeCleanedUpdateBytes',
       );
       return bytes ?? 0;
-    } catch (_) {
+    } on MissingPluginException {
+      return 0;
+    } on PlatformException {
       return 0;
     }
   }
@@ -523,19 +526,6 @@ class App extends AppIconSource {
       return false;
     } on PlatformException {
       return false;
-    }
-  }
-
-  Future<int> consumeCleanedUpdateBytes() async {
-    try {
-      final result = await methodChannel.invokeMethod<int>(
-        'consumeCleanedUpdateBytes',
-      );
-      return result ?? 0;
-    } on MissingPluginException {
-      return 0;
-    } on PlatformException {
-      return 0;
     }
   }
 

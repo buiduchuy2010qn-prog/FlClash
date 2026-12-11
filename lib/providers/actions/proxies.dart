@@ -25,6 +25,12 @@ class _DelayWindow {
 
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
+  static const _builtinNames = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
+  static final _infoBannerProxyRegex = RegExp(
+    r'(剩余流量|套餐到期|距离下次重置|官网|群组|频道|traffic\s*[:：]|expire\s*[:：]|dung\s*lượng\s*[:：]|hạn\s*dùng\s*[:：])',
+    caseSensitive: false,
+  );
+
   CoreController get _core => ref.read(coreHandlerProvider);
 
   _DelayWindow? _delayWindow;
@@ -343,6 +349,145 @@ class ProxiesAction extends _$ProxiesAction {
         group.all.whereMatches(query, (proxy) => proxy.searchFields).toList(),
         group.testUrl,
       );
+    } finally {
+      testing.stop(groupName);
+    }
+  }
+
+  bool isInfoBannerProxyName(String name) =>
+      _infoBannerProxyRegex.hasMatch(name.trim());
+
+  Group? _resolvePrimaryLeafSelectorGroup() {
+    final groups = ref.read(groupsProvider);
+    if (groups.isEmpty) return null;
+    final currentGroupName = ref.read(
+      currentProfileProvider.select((state) => state?.currentGroupName),
+    );
+    final groupNames = {for (final g in groups) g.name};
+    bool hasLeafNodes(Group g) => g.all.any(
+      (p) =>
+          !_builtinNames.contains(p.name) &&
+          !groupNames.contains(p.name) &&
+          !isInfoBannerProxyName(p.name),
+    );
+    final current = currentGroupName == null
+        ? null
+        : groups.getGroup(currentGroupName);
+    if (current != null &&
+        current.type == GroupType.Selector &&
+        hasLeafNodes(current)) {
+      return current;
+    }
+    return groups.firstWhere(
+      (g) => g.type == GroupType.Selector && hasLeafNodes(g),
+      orElse: () => groups.firstWhere(
+        (g) => g.type == GroupType.Selector,
+        orElse: () => groups.first,
+      ),
+    );
+  }
+
+  Future<void> selectFastestActiveGroup() async {
+    final primary = _resolvePrimaryLeafSelectorGroup();
+    if (primary == null) return;
+    await selectFastestProxy(primary.name, automatic: true);
+  }
+
+  List<Proxy> _resolveFastestCandidates(Group group, List<Group> allGroups) {
+    final groupNames = {for (final g in allGroups) g.name};
+    final nonBuiltin = [
+      for (final proxy in group.all)
+        if (!_builtinNames.contains(proxy.name)) proxy,
+    ];
+    final leafOnly = [
+      for (final proxy in nonBuiltin)
+        if (!groupNames.contains(proxy.name)) proxy,
+    ];
+    final nonBannerLeaves = [
+      for (final proxy in leafOnly)
+        if (!isInfoBannerProxyName(proxy.name)) proxy,
+    ];
+    if (nonBannerLeaves.isNotEmpty) return nonBannerLeaves;
+    if (leafOnly.isNotEmpty) return leafOnly;
+    if (nonBuiltin.isNotEmpty) return nonBuiltin;
+    return group.all;
+  }
+
+  ({Proxy proxy, int delay})? _pickFastestCandidate(
+    List<Proxy> candidates,
+    Group group,
+  ) {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(
+      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+    );
+    final defaultTestUrl = ref.read(realTestUrlProvider(group.testUrl));
+    final delayMap = ref.read(delayDataSourceProvider);
+    Proxy? bestProxy;
+    var bestDelay = 1 << 30;
+    for (final candidate in candidates) {
+      final delay = computeProxyDelayState(
+        proxyName: candidate.name,
+        testUrl: defaultTestUrl,
+        groups: groups,
+        selectedMap: selectedMap,
+        delayMap: delayMap,
+      ).delay;
+      if (delay > 0 && delay < bestDelay) {
+        bestDelay = delay;
+        bestProxy = candidate;
+      }
+    }
+    if (bestProxy == null) return null;
+    return (proxy: bestProxy, delay: bestDelay);
+  }
+
+  Future<void> selectFastestProxy(
+    String groupName, {
+    bool automatic = false,
+  }) async {
+    final allGroups = ref.read(groupsProvider);
+    final group = allGroups.getGroup(groupName);
+    if (group == null || group.all.isEmpty) return;
+    final testing = ref.read(delayTestingGroupsProvider.notifier);
+    if (!testing.start(groupName)) return;
+    try {
+      final candidates = _resolveFastestCandidates(group, allGroups);
+      await delayTest(candidates, group.testUrl);
+      if (!ref.mounted) return;
+      final best = _pickFastestCandidate(candidates, group);
+      if (best == null) {
+        if (!automatic) {
+          dialogs.showBanner(
+            currentAppLocalizations.noAvailableProxyTip,
+            level: BannerLevel.warning,
+          );
+        }
+        return;
+      }
+      final selectedMap = ref.read(
+        currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+      );
+      final currentName = group.getCurrentSelectedName(
+        selectedMap[groupName] ?? '',
+      );
+      if (best.proxy.name != currentName && group.type == GroupType.Selector) {
+        await changeProxy(groupName: groupName, proxyName: best.proxy.name);
+        updateGroupsDebounce();
+      }
+      if (!automatic || best.proxy.name != currentName) {
+        final delayLabel = '${best.delay}ms';
+        final tip = automatic
+            ? currentAppLocalizations.autoFailoverSwitchedTip(
+                best.proxy.name,
+                delayLabel,
+              )
+            : currentAppLocalizations.fastestProxySelectedTip(
+                best.proxy.name,
+                delayLabel,
+              );
+        dialogs.showBanner(tip, level: BannerLevel.success);
+      }
     } finally {
       testing.stop(groupName);
     }

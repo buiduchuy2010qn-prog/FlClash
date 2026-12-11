@@ -507,6 +507,19 @@ final autoShareOnVpnProvider = NotifierProvider<AutoShareOnVpnNotifier, bool>(
   AutoShareOnVpnNotifier.new,
 );
 
+class TetherIncludeUsbNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getTetherIncludeUsb();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setTetherIncludeUsb(value);
+}
+
+final tetherIncludeUsbProvider =
+    NotifierProvider<TetherIncludeUsbNotifier, bool>(
+      TetherIncludeUsbNotifier.new,
+    );
+
 class AutoSwitchNodeByNetworkNotifier extends PersistedBoolNotifier {
   @override
   Future<bool> readValue() => preferences.getAutoSwitchNodeByNetwork();

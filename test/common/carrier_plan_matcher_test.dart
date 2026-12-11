@@ -159,7 +159,7 @@ WARNING: harmless banner
     test('switches to carrier node on 4G and restores Wi-Fi node', () async {
       final switches = <(String, String)>[];
       var selected = 'SG Standard';
-      final profile = Profile(
+      const profile = Profile(
         id: 7,
         label: 'Carrier Test',
         autoUpdateDuration: Duration.zero,
@@ -247,7 +247,7 @@ WARNING: harmless banner
 
     test('aborts switch when all carrier candidates are dead', () async {
       final switches = <(String, String)>[];
-      final profile = Profile(
+      const profile = Profile(
         id: 8,
         label: 'Dead Nodes',
         autoUpdateDuration: Duration.zero,
@@ -291,11 +291,11 @@ WARNING: harmless banner
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
       container.read(groupsProvider.notifier).value = [
-        Group(
+        const Group(
           type: GroupType.Selector,
           name: 'Proxy',
           now: 'SG Standard',
-          all: const [
+          all: [
             Proxy(name: 'SG Standard', type: 'vless'),
             Proxy(name: 'VN Viettel TikTok Fast', type: 'vmess'),
             Proxy(name: 'VN Vina TikTok Backup', type: 'vmess'),

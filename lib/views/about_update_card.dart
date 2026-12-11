@@ -252,7 +252,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
                 fillColor: accent,
               ),
               _buildDetailRow(context, accent),
-              if (actions != null) actions,
+              ?actions,
             ],
           ),
         ),

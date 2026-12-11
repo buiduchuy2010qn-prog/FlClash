@@ -72,6 +72,7 @@ object AdbPairClient {
     private const val KEY_TCP_PORT = "adb_tcp_port"
     private const val KEY_TCP_ACTIVE_PORT = "adb_tcp_active_port"
     private const val KEY_TCP_BOOT_COUNT = "adb_tcp_boot_count"
+    private const val KEY_LAUNCH_BOOT_COUNT = "adb_launch_boot_count"
     const val DEFAULT_TCP_PORT = 5555
 
     private val CLIENT_NAME = "adb pair client\u0000".toByteArray(StandardCharsets.US_ASCII)
@@ -136,6 +137,16 @@ object AdbPairClient {
             .putInt(KEY_TCP_ACTIVE_PORT, if (port in 1024..65535) port else 0)
             .putInt(KEY_TCP_BOOT_COUNT, bootCount(context))
             .apply()
+    }
+
+    fun wasHelperLaunchedThisBoot(context: Context): Boolean {
+        val saved = prefs(context).getInt(KEY_LAUNCH_BOOT_COUNT, -1)
+        val current = bootCount(context)
+        return saved >= 0 && saved == current
+    }
+
+    fun markHelperLaunchedThisBoot(context: Context) {
+        prefs(context).edit().putInt(KEY_LAUNCH_BOOT_COUNT, bootCount(context)).apply()
     }
 
     private fun bootCount(context: Context): Int {
