@@ -361,4 +361,49 @@ class HotspotClientTrackerTest {
         val connected = status["connectedClients"] as List<Map<String, Any?>>
         assertEquals(2L, connected.first()["onlineSeconds"])
     }
+
+    @Test
+    fun pruneLegacyUpstreamLanGhostsCleansFakeHomeLanAndRouterEntriesWhileKeepingRealHistory() {
+        val tracker = HotspotClientTracker()
+        val realDay = "2026-12-08"
+        val ghostDay = "2026-12-11"
+        val realMac = "3c:0a:f3:d7:1a:cb"
+        val nicknamedLanMac = "aa:bb:cc:dd:ee:99"
+
+        tracker.onPoll(
+            nowMs = 1_000L,
+            dayKey = realDay,
+            connectedClients = listOf(client(realMac, "192.168.212.246", "iPhone")),
+            traffic = ClientTrafficSnapshot(0L, 0L),
+        )
+        tracker.onPoll(
+            nowMs = 6_000L,
+            dayKey = realDay,
+            connectedClients = listOf(client(realMac, "192.168.212.246", "iPhone")),
+            traffic = ClientTrafficSnapshot(100_000L, 464_900L),
+        )
+
+        tracker.setClientLimit(nicknamedLanMac, 0, 0, "My-PC", ghostDay)
+        val ghostClients = listOf(
+            client("aa:11:22:33:44:01", "192.168.1.157", ""),
+            client("aa:11:22:33:44:02", "192.168.1.42", ""),
+            client("24:0b:2a:f1:40:9c", "", ""),
+            client(nicknamedLanMac, "192.168.1.88", ""),
+        )
+        tracker.onPoll(10_000L, ghostDay, ghostClients, ClientTrafficSnapshot(0L, 0L))
+        tracker.onPoll(33_000L, ghostDay, ghostClients, ClientTrafficSnapshot(32L, 64L))
+
+        assertTrue(tracker.pruneLegacyUpstreamLanGhosts())
+        assertFalse(tracker.pruneLegacyUpstreamLanGhosts())
+
+        val status = tracker.buildStatusPayload(emptyList(), ghostDay)
+        @Suppress("UNCHECKED_CAST")
+        val history = status["dailyClientHistory"] as List<Map<String, Any?>>
+        assertEquals(2, history.size)
+        val todayEntry = history.first { it["dayKey"] == ghostDay }
+        assertEquals(1, todayEntry["deviceCount"])
+        val earlierEntry = history.first { it["dayKey"] == realDay }
+        assertEquals(1, earlierEntry["deviceCount"])
+        assertEquals(564_900L, earlierEntry["totalBytes"])
+    }
 }

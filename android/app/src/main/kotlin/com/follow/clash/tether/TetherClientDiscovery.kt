@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 
 internal object TetherClientDiscovery {
     private val VALID_NEIGH_STATES = setOf("REACHABLE", "STALE", "DELAY", "PROBE", "PERMANENT")
+    private val ACTIVE_NEIGH_STATES = setOf("REACHABLE", "DELAY", "PROBE", "PERMANENT")
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val MAC_REGEX = Regex("^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$")
     private val MAC_FIND_REGEX = Regex("([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}")
@@ -134,6 +135,7 @@ internal object TetherClientDiscovery {
 
     fun isPrivateHotspotIpv4(host: String): Boolean {
         val ip = host.trim()
+        if (TetherClientFilter.parseIpv4ToInt(ip) == null) return false
         if (ip.startsWith("192.168.") || ip.startsWith("10.")) return true
         if (!ip.startsWith("172.")) return false
         val second = ip.substringAfter("172.").substringBefore('.').toIntOrNull() ?: return false
@@ -201,19 +203,38 @@ internal object TetherClientDiscovery {
         return false
     }
 
-    fun parseNeighborClients(
+    fun parseNeighborClientDetails(
         ipNeighOutput: String,
         procArpOutput: String,
         leasesOutput: String = "",
         includeWlan0: Boolean = false,
-    ): List<Triple<String, String, String>> {
+        acceptedIfaces: Set<String>? = null,
+        subnetsByIface: Map<String, List<Ipv4Subnet>> = emptyMap(),
+        upstreamSubnets: List<Ipv4Subnet> = emptyList(),
+        excludedIps: Set<String> = emptySet(),
+        excludedMacs: Set<String> = emptySet(),
+    ): List<ParsedNeighborClient> {
+        val acceptedLower = acceptedIfaces?.map { it.trim().lowercase(Locale.ROOT) }?.toSet()
+        val excludedMacsLower = excludedMacs.mapNotNull(::normalizeMac).toSet()
+
         fun isAcceptedIface(iface: String): Boolean {
-            if (isDownstreamHotspotInterfaceName(iface)) return true
-            return includeWlan0 && iface.equals("wlan0", ignoreCase = true)
+            val lower = iface.trim().lowercase(Locale.ROOT)
+            if (acceptedLower != null) return lower in acceptedLower
+            if (isDownstreamHotspotInterfaceName(lower)) return true
+            return includeWlan0 && lower == "wlan0"
         }
+
         fun isValidClientIp(iface: String, ip: String): Boolean {
-            if (!includeWlan0 || !iface.equals("wlan0", ignoreCase = true)) return true
-            return isPrivateHotspotIpv4(ip) && !ip.endsWith(".1") && !ip.endsWith(".0")
+            if (!isPrivateHotspotIpv4(ip) || ip in excludedIps) return false
+            if (ip.endsWith(".0") || ip.endsWith(".255")) return false
+            val lower = iface.trim().lowercase(Locale.ROOT)
+            val ifaceSubnets = subnetsByIface[lower].orEmpty()
+            if (ifaceSubnets.isNotEmpty()) {
+                return ifaceSubnets.any { it.containsPoolClient(ip) }
+            }
+            if (upstreamSubnets.any { it.containsAddress(ip) }) return false
+            if (lower == "wlan0" && ip.endsWith(".1")) return false
+            return true
         }
 
         val hostnamesByMac = mutableMapOf<String, String>()
@@ -221,7 +242,7 @@ internal object TetherClientDiscovery {
         for (line in leasesOutput.lineSequence()) {
             val parts = line.trim().split(WHITESPACE_REGEX)
             if (parts.size >= 4) {
-                val mac = parts[1].trim().lowercase(Locale.ROOT)
+                val mac = normalizeMac(parts[1]).orEmpty()
                 val ip = parts[2].trim()
                 val host = parts[3].trim()
                 if (host.isNotEmpty() && host != "*") {
@@ -230,24 +251,44 @@ internal object TetherClientDiscovery {
                 }
             }
         }
-        val parsed = mutableListOf<Triple<String, String, String>>()
+
+        val byKey = LinkedHashMap<String, ParsedNeighborClient>()
+        fun record(iface: String, ip: String, mac: String, activeState: Boolean) {
+            val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
+            val key = mac.ifEmpty { ip }
+            val prev = byKey[key]
+            if (prev == null) {
+                byKey[key] = ParsedNeighborClient(iface, ip, mac, host, activeState)
+            } else {
+                byKey[key] = ParsedNeighborClient(
+                    iface = prev.iface.ifEmpty { iface },
+                    ip = prev.ip.ifEmpty { ip },
+                    mac = prev.mac.ifEmpty { mac },
+                    hostname = prev.hostname.ifEmpty { host },
+                    activeState = prev.activeState || activeState,
+                )
+            }
+        }
+
+        val seenInIpNeigh = HashSet<String>()
         for (line in ipNeighOutput.lineSequence()) {
             val parts = line.trim().split(WHITESPACE_REGEX)
             if (parts.size < 4) continue
             val ip = parts[0].trim()
             val devIdx = parts.indexOf("dev")
             val lladdrIdx = parts.indexOf("lladdr")
-            if (devIdx < 0 || devIdx + 1 >= parts.size || lladdrIdx < 0 || lladdrIdx + 1 >= parts.size) {
-                continue
-            }
+            if (devIdx < 0 || devIdx + 1 >= parts.size) continue
             val iface = parts[devIdx + 1].trim()
-            val mac = parts[lladdrIdx + 1].trim().lowercase(Locale.ROOT)
+            if (ip.isNotEmpty() && iface.isNotEmpty()) {
+                seenInIpNeigh.add("${iface.lowercase(Locale.ROOT)}|$ip")
+            }
+            if (lladdrIdx < 0 || lladdrIdx + 1 >= parts.size) continue
+            val mac = normalizeMac(parts[lladdrIdx + 1]) ?: continue
+            if (mac in excludedMacsLower) continue
             val state = parts.last().trim().uppercase(Locale.ROOT)
             if (!isAcceptedIface(iface) || !isValidClientIp(iface, ip)) continue
             if (state !in VALID_NEIGH_STATES) continue
-            if (ip.isEmpty() || mac.isEmpty() || mac == "00:00:00:00:00:00") continue
-            val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
-            parsed.add(Triple(ip, mac, host))
+            record(iface, ip, mac, state in ACTIVE_NEIGH_STATES)
         }
         for (line in procArpOutput.lineSequence()) {
             val trimmed = line.trim()
@@ -256,20 +297,45 @@ internal object TetherClientDiscovery {
             if (parts.size < 6) continue
             val ip = parts[0].trim()
             val flags = parts[2].trim().lowercase(Locale.ROOT)
-            val mac = parts[3].trim().lowercase(Locale.ROOT)
+            val mac = normalizeMac(parts[3]) ?: continue
+            if (mac in excludedMacsLower) continue
             val iface = parts[5].trim()
             if (!isAcceptedIface(iface) || !isValidClientIp(iface, ip)) continue
-            if (flags == "0x0" || mac == "00:00:00:00:00:00" || mac.isEmpty() || ip.isEmpty()) continue
-            val host = hostnamesByMac[mac] ?: hostnamesByIp[ip].orEmpty()
-            parsed.add(Triple(ip, mac, host))
+            if (flags == "0x0" || ip.isEmpty()) continue
+            val activeFromArp = "${iface.lowercase(Locale.ROOT)}|$ip" !in seenInIpNeigh
+            record(iface, ip, mac, activeFromArp)
         }
-        return mergeConnectedClients(parsed, emptyList())
+        return byKey.values.toList()
+    }
+
+    fun parseNeighborClients(
+        ipNeighOutput: String,
+        procArpOutput: String,
+        leasesOutput: String = "",
+        includeWlan0: Boolean = false,
+    ): List<Triple<String, String, String>> {
+        val details = parseNeighborClientDetails(
+            ipNeighOutput = ipNeighOutput,
+            procArpOutput = procArpOutput,
+            leasesOutput = leasesOutput,
+            includeWlan0 = includeWlan0,
+        )
+        return mergeConnectedClients(
+            details.map { Triple(it.ip, it.mac, it.hostname) },
+            emptyList(),
+        )
     }
 
     fun parseIpv6NeighborClients(
         ip6NeighOutput: String,
         includeWlan0: Boolean = false,
+        acceptedIfaces: Set<String>? = null,
+        excludedMacs: Set<String> = emptySet(),
+        requireActiveState: Boolean = false,
     ): List<Triple<String, String, String>> {
+        val acceptedLower = acceptedIfaces?.map { it.trim().lowercase(Locale.ROOT) }?.toSet()
+        val excludedMacsLower = excludedMacs.mapNotNull(::normalizeMac).toSet()
+        val allowedStates = if (requireActiveState) ACTIVE_NEIGH_STATES else VALID_NEIGH_STATES
         val out = mutableListOf<Triple<String, String, String>>()
         for (line in ip6NeighOutput.lineSequence()) {
             val parts = line.trim().split(WHITESPACE_REGEX)
@@ -280,11 +346,16 @@ internal object TetherClientDiscovery {
                 continue
             }
             val iface = parts[devIdx + 1].trim()
+            val lower = iface.lowercase(Locale.ROOT)
             val mac = normalizeMac(parts[lladdrIdx + 1]) ?: continue
+            if (mac in excludedMacsLower) continue
             val state = parts.last().trim().uppercase(Locale.ROOT)
-            val accepted = isDownstreamHotspotInterfaceName(iface) ||
-                (includeWlan0 && iface.equals("wlan0", ignoreCase = true))
-            if (!accepted || state !in VALID_NEIGH_STATES) continue
+            val accepted = if (acceptedLower != null) {
+                lower in acceptedLower
+            } else {
+                isDownstreamHotspotInterfaceName(lower) || (includeWlan0 && lower == "wlan0")
+            }
+            if (!accepted || state !in allowedStates) continue
             out.add(Triple("", mac, ""))
         }
         return mergeConnectedClients(out, emptyList())
@@ -337,16 +408,24 @@ internal object TetherClientDiscovery {
     fun enrichClientsWithMetaCache(
         clients: List<Triple<String, String, String>>,
         cache: MutableMap<String, Pair<String, String>>,
+        upstreamSubnets: List<Ipv4Subnet> = emptyList(),
+        excludedIps: Set<String> = emptySet(),
     ): List<Triple<String, String, String>> {
+        fun usableCachedIp(ip: String): String {
+            val trimmed = ip.trim()
+            if (trimmed.isEmpty() || trimmed in excludedIps) return ""
+            if (upstreamSubnets.any { it.containsAddress(trimmed) }) return ""
+            return trimmed
+        }
         return clients.map { (rawIp, rawMac, rawHost) ->
-            val ip = rawIp.trim()
+            val ip = usableCachedIp(rawIp)
             val mac = rawMac.trim().lowercase(Locale.ROOT)
             val host = rawHost.trim()
             if (mac.isEmpty()) {
                 return@map Triple(ip, mac, host)
             }
             val prev = cache[mac]
-            val finalIp = ip.ifEmpty { prev?.first.orEmpty() }
+            val finalIp = ip.ifEmpty { usableCachedIp(prev?.first.orEmpty()) }
             val finalHost = host.ifEmpty { prev?.second.orEmpty() }
             if (finalIp.isNotEmpty() || finalHost.isNotEmpty()) {
                 cache[mac] = finalIp to finalHost

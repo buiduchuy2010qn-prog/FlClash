@@ -12,7 +12,6 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.annotation.Keep
 import java.lang.reflect.Proxy
-import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.concurrent.Executor
@@ -274,35 +273,27 @@ class TetherUserService() : ITetherService.Stub() {
 
     override fun getConnectedClientsJson(): String {
         val context = runCatching { resolveShellContext() }.getOrNull()
+        val wifiStarted = synchronized(lock) { TETHERING_WIFI in activeTetheringTypes }
         return clientCollector.collectConnectedClientsJson(
             context = context,
-            includeWlan0 = isWlan0HostingSoftAp(context),
+            wifiTetheringStarted = wifiStarted,
+            liveWifiApState = liveWifiApState.get(),
             liveTetheredIfaces = liveTetheredIfaces.get(),
         )
     }
 
-    private fun isWlan0HostingSoftAp(context: Context?): Boolean {
-        val apState = if (context != null) TetherSoftApHelper.readWifiManagerApState(context, liveWifiApState.get()) else -1
-        val apActive = apState == 12 || apState == 13
-        val explicitDisabled = apState == 10 || apState == 11
-        if (!apActive && explicitDisabled) return false
-        return runCatching {
-            val ni = NetworkInterface.getByName("wlan0") ?: return@runCatching false
-            if (!ni.isUp) return@runCatching false
-            ni.interfaceAddresses.any { addr ->
-                val host = (addr.address as? Inet4Address)?.hostAddress.orEmpty()
-                isWlan0HotspotIpv4(
-                    host = host,
-                    wifiTetheringStarted = TETHERING_WIFI in activeTetheringTypes || apActive,
-                    apExplicitlyDisabled = explicitDisabled,
-                )
-            }
-        }.getOrDefault(false)
-    }
-
     override fun getClientTrafficStatsJson(): String {
-        val iface = synchronized(lock) { testInterfaceName }
-        return clientCollector.collectClientTrafficStatsJson(iface, liveTetheredIfaces.get())
+        val context = runCatching { resolveShellContext() }.getOrNull()
+        val (iface, wifiStarted) = synchronized(lock) {
+            testInterfaceName to (TETHERING_WIFI in activeTetheringTypes)
+        }
+        return clientCollector.collectClientTrafficStatsJson(
+            context = context,
+            testInterfaceName = iface,
+            wifiTetheringStarted = wifiStarted,
+            liveWifiApState = liveWifiApState.get(),
+            liveTetheredIfaces = liveTetheredIfaces.get(),
+        )
     }
 
     override fun setBlockedClientMacs(macs: Array<String>?): Boolean {
@@ -389,34 +380,16 @@ class TetherUserService() : ITetherService.Stub() {
             return false
         }
         val reported = liveTetheredIfaces.get()
-        if (reported.any { isDownstreamHotspotInterfaceName(it) || it.startsWith("wlan", true) }) return true
+        if (reported.any { isDownstreamHotspotInterfaceName(it) }) return true
         if (TetherNetworkBridge.hasTetheredIfaces(tm)) return true
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE)
         if (TetherNetworkBridge.hasTetheredIfaces(cm)) return true
-        if (hasDownstreamNetworkInterface(allowWlan0GenericPrivate = true)) return true
+        val wifiStarted = synchronized(lock) { TETHERING_WIFI in activeTetheringTypes }
+        if (clientCollector.hasActiveDownstreamHotspotInterface(context, wifiStarted, apState, reported)) {
+            return true
+        }
         val ipLinkUp = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -o link show up 2>/dev/null"))
         return isHotspotActiveFromShellOutputs(ipLinkUp, "")
-    }
-
-    private fun hasDownstreamNetworkInterface(allowWlan0GenericPrivate: Boolean = true): Boolean {
-        return runCatching {
-            val wifiTetheringStarted = TETHERING_WIFI in activeTetheringTypes
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return false
-            while (interfaces.hasMoreElements()) {
-                val ni = interfaces.nextElement()
-                if (!ni.isUp || ni.isLoopback) continue
-                val name = ni.name ?: continue
-                if (isDownstreamHotspotInterfaceName(name)) return true
-                if (name.equals("wlan0", ignoreCase = true)) {
-                    val hasHotspotIp = ni.interfaceAddresses.any { addr ->
-                        val host = (addr.address as? Inet4Address)?.hostAddress.orEmpty()
-                        isWlan0HotspotIpv4(host, wifiTetheringStarted, !allowWlan0GenericPrivate)
-                    }
-                    if (hasHotspotIp) return true
-                }
-            }
-            false
-        }.getOrDefault(false)
     }
 
     @SuppressLint("PrivateApi")

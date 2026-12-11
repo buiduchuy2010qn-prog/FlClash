@@ -372,4 +372,188 @@ class TetherUserServiceParsingTest {
             ShizukuTetherManager.parseUpstreamStatusJson(null),
         )
     }
+
+    @Test
+    fun samsungWifiSharingRejectsAllUpstreamLanNeighborsAndRouterMacWhenZeroClientsConnected() {
+        val routeOut = """
+            default via 192.168.1.1 dev wlan0 table 1025 proto dhcp src 192.168.1.50 metric 600
+            192.168.1.0/24 dev wlan0 table local_network proto kernel scope link src 192.168.1.50
+            192.168.212.0/24 dev swlan0 table local_network proto static scope link src 192.168.212.148
+        """.trimIndent()
+        val defaultRouteIfaces = TetherClientFilter.parseDefaultRouteInterfaces(routeOut)
+        assertEquals(setOf("wlan0"), defaultRouteIfaces)
+
+        val includeWlan0 = TetherClientFilter.shouldIncludeWlan0AsSoftAp(
+            wlan0Ipv4s = listOf("192.168.1.50"),
+            wifiTetheringStarted = true,
+            apActive = true,
+            apExplicitlyDisabled = false,
+            hasDedicatedDownstreamApIface = true,
+            liveTetheredIfaces = setOf("swlan0"),
+            upstreamWifiIfaces = setOf("wlan0"),
+            defaultRouteIfaces = defaultRouteIfaces,
+        )
+        assertFalse(includeWlan0)
+
+        val acceptedIfaces = TetherClientFilter.resolveAcceptedDownstreamInterfaces(
+            upIfaces = setOf("wlan0", "swlan0", "rmnet_data0", "tun0", "testtun6"),
+            liveTetheredIfaces = setOf("swlan0"),
+            upstreamWifiIfaces = setOf("wlan0"),
+            defaultRouteIfaces = defaultRouteIfaces,
+            includeWlan0 = includeWlan0,
+        )
+        assertEquals(setOf("swlan0"), acceptedIfaces)
+
+        val ipNeigh = """
+            192.168.1.1 dev wlan0 lladdr 24:0b:2a:f1:40:9c REACHABLE
+            192.168.1.157 dev wlan0 lladdr aa:11:22:33:44:01 STALE
+            192.168.1.42 dev wlan0 lladdr aa:11:22:33:44:02 STALE
+            192.168.1.197 dev wlan0 lladdr aa:11:22:33:44:03 REACHABLE
+            192.168.1.125 dev wlan0 lladdr aa:11:22:33:44:04 STALE
+            192.168.1.64 dev wlan0 lladdr aa:11:22:33:44:05 STALE
+            192.168.1.223 dev wlan0 lladdr aa:11:22:33:44:06 STALE
+            192.168.1.83 dev wlan0 lladdr aa:11:22:33:44:07 STALE
+            192.168.1.195 dev wlan0 lladdr aa:11:22:33:44:08 STALE
+            192.168.1.67 dev wlan0 lladdr aa:11:22:33:44:09 STALE
+        """.trimIndent()
+        val ip6Neigh = """
+            fe80::1 dev wlan0 lladdr 24:0b:2a:f1:40:9c STALE
+            fe80::dead:beef dev swlan0 lladdr 24:0b:2a:f1:40:9d STALE
+        """.trimIndent()
+
+        val wlan0Subnet = Ipv4Subnet.fromHostAndPrefix("192.168.1.50", 24)!!
+        val swlan0Subnet = Ipv4Subnet.fromHostAndPrefix("192.168.212.148", 24)!!
+        val subnetsByIface = mapOf("wlan0" to listOf(wlan0Subnet), "swlan0" to listOf(swlan0Subnet))
+
+        val neighborDetails = TetherClientDiscovery.parseNeighborClientDetails(
+            ipNeighOutput = ipNeigh,
+            procArpOutput = "",
+            leasesOutput = "",
+            includeWlan0 = includeWlan0,
+            acceptedIfaces = acceptedIfaces,
+            subnetsByIface = subnetsByIface,
+            upstreamSubnets = listOf(wlan0Subnet),
+            excludedIps = setOf("192.168.1.50", "192.168.212.148"),
+            excludedMacs = setOf("02:11:22:33:44:55"),
+        )
+        assertTrue(neighborDetails.isEmpty())
+
+        val ipv6Active = TetherClientDiscovery.parseIpv6NeighborClients(
+            ip6NeighOutput = ip6Neigh,
+            includeWlan0 = includeWlan0,
+            acceptedIfaces = acceptedIfaces,
+            excludedMacs = setOf("02:11:22:33:44:55"),
+            requireActiveState = true,
+        )
+        assertTrue(ipv6Active.isEmpty())
+
+        val assembled = TetherClientFilter.assembleConnectedClients(
+            cbList = emptyList(),
+            apList = emptyList(),
+            semList = emptyList(),
+            iwList = emptyList(),
+            tetheringDumpClients = emptyList(),
+            neighborDetails = neighborDetails,
+            ipv6ActiveNeighbors = ipv6Active,
+            everSawWifiL2Clients = false,
+            upstreamSubnets = listOf(wlan0Subnet),
+            excludedIps = setOf("192.168.1.50", "192.168.212.148"),
+            excludedMacs = setOf("02:11:22:33:44:55"),
+        )
+        assertTrue(assembled.isEmpty())
+    }
+
+    @Test
+    fun samsungWifiSharingDetectsRealSwlan0ClientDropsOnDisconnectAndKeepsUsbAndLegacyWlan0() {
+        val wlan0Subnet = Ipv4Subnet.fromHostAndPrefix("192.168.1.50", 24)!!
+        val swlan0Subnet = Ipv4Subnet.fromHostAndPrefix("192.168.212.148", 24)!!
+        val rndis0Subnet = Ipv4Subnet.fromHostAndPrefix("192.168.42.129", 24)!!
+        val subnetsByIface = mapOf(
+            "wlan0" to listOf(wlan0Subnet),
+            "swlan0" to listOf(swlan0Subnet),
+            "rndis0" to listOf(rndis0Subnet),
+        )
+        val ipNeigh = """
+            192.168.1.42 dev wlan0 lladdr 3c:0a:f3:d7:1a:cb STALE
+            192.168.1.157 dev wlan0 lladdr aa:11:22:33:44:01 REACHABLE
+            192.168.212.148 dev swlan0 lladdr 02:11:22:33:44:55 PERMANENT
+            192.168.212.246 dev swlan0 lladdr 3c:0a:f3:d7:1a:cb REACHABLE
+            192.168.42.100 dev rndis0 lladdr 52:54:00:12:34:56 REACHABLE
+        """.trimIndent()
+        val leases = "1796999999 3c:0a:f3:d7:1a:cb 192.168.212.246 iPhone *"
+
+        val details = TetherClientDiscovery.parseNeighborClientDetails(
+            ipNeighOutput = ipNeigh,
+            procArpOutput = "",
+            leasesOutput = leases,
+            includeWlan0 = false,
+            acceptedIfaces = setOf("swlan0", "rndis0"),
+            subnetsByIface = subnetsByIface,
+            upstreamSubnets = listOf(wlan0Subnet),
+            excludedIps = setOf("192.168.1.50", "192.168.212.148", "192.168.42.129"),
+            excludedMacs = setOf("02:11:22:33:44:55"),
+        )
+        assertEquals(2, details.size)
+
+        val online = TetherClientFilter.assembleConnectedClients(
+            cbList = emptyList(),
+            apList = listOf(Triple("", "3c:0a:f3:d7:1a:cb", "")),
+            semList = emptyList(),
+            iwList = emptyList(),
+            tetheringDumpClients = emptyList(),
+            neighborDetails = details,
+            ipv6ActiveNeighbors = emptyList(),
+            everSawWifiL2Clients = true,
+            upstreamSubnets = listOf(wlan0Subnet),
+        )
+        assertEquals(
+            listOf(
+                Triple("192.168.212.246", "3c:0a:f3:d7:1a:cb", "iPhone"),
+                Triple("192.168.42.100", "52:54:00:12:34:56", ""),
+            ),
+            online,
+        )
+
+        // When iPhone disconnects from swlan0 (apList becomes empty), STALE ARP on swlan0 is dropped,
+        // while USB rndis0 client stays online.
+        val afterWifiDisconnect = TetherClientFilter.assembleConnectedClients(
+            cbList = emptyList(),
+            apList = emptyList(),
+            semList = emptyList(),
+            iwList = emptyList(),
+            tetheringDumpClients = emptyList(),
+            neighborDetails = details.map { it.copy(activeState = false) },
+            ipv6ActiveNeighbors = emptyList(),
+            everSawWifiL2Clients = true,
+            upstreamSubnets = listOf(wlan0Subnet),
+        )
+        assertEquals(
+            listOf(Triple("192.168.42.100", "52:54:00:12:34:56", "")),
+            afterWifiDisconnect,
+        )
+
+        // Dual-Wi-Fi STA (wlan0 + wlan1 both upstream) rejects wlan1 even though wlan1 is in downstream list.
+        val dualStaAccepted = TetherClientFilter.resolveAcceptedDownstreamInterfaces(
+            upIfaces = setOf("wlan0", "wlan1", "ap0"),
+            liveTetheredIfaces = setOf("ap0"),
+            upstreamWifiIfaces = setOf("wlan0", "wlan1"),
+            defaultRouteIfaces = setOf("wlan0"),
+            includeWlan0 = false,
+        )
+        assertEquals(setOf("ap0"), dualStaAccepted)
+
+        // Legacy single-radio phone (no swlan0/ap0, Wi-Fi STA off, wlan0 hosting SoftAP on 192.168.43.1) still works.
+        assertTrue(
+            TetherClientFilter.shouldIncludeWlan0AsSoftAp(
+                wlan0Ipv4s = listOf("192.168.43.1"),
+                wifiTetheringStarted = true,
+                apActive = true,
+                apExplicitlyDisabled = false,
+                hasDedicatedDownstreamApIface = false,
+                liveTetheredIfaces = emptySet(),
+                upstreamWifiIfaces = emptySet(),
+                defaultRouteIfaces = setOf("rmnet_data0"),
+            ),
+        )
+    }
 }

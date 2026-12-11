@@ -1,5 +1,6 @@
 package com.follow.clash.service
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -50,6 +51,23 @@ internal fun shouldAllowBypass(
     ipv6: Boolean,
     unvalidatedCellular: Boolean,
 ): Boolean = allowBypass && ipv6 && !unvalidatedCellular
+
+internal fun shouldAllowMainTunQuic(
+    optimize4gPreset: Boolean,
+    speedBoostPreset: Boolean,
+): Boolean = speedBoostPreset && !optimize4gPreset
+
+private fun readAllowMainTunQuic(context: Context): Boolean =
+    runCatching {
+        val prefs = context.applicationContext.getSharedPreferences(
+            "FlutterSharedPreferences",
+            Context.MODE_PRIVATE,
+        )
+        shouldAllowMainTunQuic(
+            optimize4gPreset = prefs.getBoolean("flutter.optimize_4g_preset", false),
+            speedBoostPreset = prefs.getBoolean("flutter.speed_boost_preset_v1", false),
+        )
+    }.getOrDefault(false)
 
 private const val VPN_DNS = "198.18.0.2"
 private const val VPN_DNS6 = "fdfe:dcba:9876::2"
@@ -229,6 +247,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                         address = options.tunAddress,
                         dns = options.tunDns,
                         congestionController = options.congestionController,
+                        allowQuic = readAllowMainTunQuic(this@VpnService),
                     ),
                 )
                 NetworkObserver.setUnderlyingNetworkListener { network ->

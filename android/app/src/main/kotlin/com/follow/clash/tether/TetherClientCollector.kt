@@ -1,22 +1,30 @@
 package com.follow.clash.tether
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.SystemClock
+import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Aggregates connected hotspot clients across all 5 Android/OEM telemetry sources
  * (TetheringEventCallback, SoftApCallback per-instance dual-band map, Samsung sem_wifi,
- * `iw station dump`, IPv4/IPv6 neigh + ARP + dhcp leases + dumpsys tethering) and
- * caches metadata and per-MAC traffic counters.
+ * `iw station dump`, IPv4/IPv6 neigh + ARP + dhcp leases + dumpsys tethering) while strictly
+ * excluding upstream Wi-Fi STA interfaces (Samsung Wi-Fi Sharing / Dual-Wi-Fi STA) and stale ghosts.
  */
 internal class TetherClientCollector {
     private val callbackClients = AtomicReference<List<Triple<String, String, String>>>(emptyList())
     private val softApClientsByInstance = ConcurrentHashMap<String, List<Triple<String, String, String>>>()
     private val knownClientMetaByMac = ConcurrentHashMap<String, Pair<String, String>>()
     private val iwStatsLock = Any()
+    private val routeCacheLock = Any()
+
+    @Volatile
+    private var everSawWifiL2Clients: Boolean = false
     @Volatile
     private var iwStatsCacheAtMs: Long = 0L
     @Volatile
@@ -25,9 +33,25 @@ internal class TetherClientCollector {
     private var dumpsysClientsCacheAtMs: Long = 0L
     @Volatile
     private var dumpsysClientsCache: List<Triple<String, String, String>> = emptyList()
+    @Volatile
+    private var routeCacheAtMs: Long = 0L
+    @Volatile
+    private var defaultRouteIfacesCache: Set<String> = emptySet()
+
+    private data class InterfaceTopologySnapshot(
+        val includeWlan0: Boolean,
+        val acceptedIfaces: Set<String>,
+        val subnetsByIface: Map<String, List<Ipv4Subnet>>,
+        val upstreamSubnets: List<Ipv4Subnet>,
+        val localIps: Set<String>,
+        val localMacs: Set<String>,
+        val hasAnyDownstreamHotspotIface: Boolean,
+    )
 
     fun onSoftApDisabled() {
         softApClientsByInstance.clear()
+        everSawWifiL2Clients = false
+        invalidateClientCaches()
     }
 
     fun onSoftApClientsChanged(args: Array<out Any?>?) {
@@ -41,6 +65,9 @@ internal class TetherClientCollector {
             }.getOrNull().orEmpty()
             TetherClientDiscovery.normalizeMac(rawMac)?.let { list.add(Triple("", it, "")) }
         }
+        if (list.isNotEmpty()) {
+            everSawWifiL2Clients = true
+        }
         if (args != null && args.size >= 2) {
             val info = args[0]
             val instanceKey = runCatching {
@@ -53,50 +80,115 @@ internal class TetherClientCollector {
             softApClientsByInstance.clear()
             softApClientsByInstance["default"] = list
         }
+        invalidateClientCaches()
     }
 
     fun onTetheringClientsChanged(rawClients: Any?) {
         callbackClients.set(TetherNetworkBridge.extractCallbackClients(rawClients))
+        invalidateClientCaches()
     }
 
     fun clearSoftApState() {
         softApClientsByInstance.clear()
         knownClientMetaByMac.clear()
+        everSawWifiL2Clients = false
+        invalidateClientCaches()
     }
 
     fun clearTetheringCallbackClients() {
         callbackClients.set(emptyList())
+        invalidateClientCaches()
     }
+
+    private fun invalidateClientCaches() {
+        dumpsysClientsCacheAtMs = 0L
+        iwStatsCacheAtMs = 0L
+    }
+
+    fun hasActiveDownstreamHotspotInterface(
+        context: Context?,
+        wifiTetheringStarted: Boolean,
+        liveWifiApState: Int,
+        liveTetheredIfaces: Set<String>,
+    ): Boolean = inspectInterfaceTopology(
+        context = context,
+        wifiTetheringStarted = wifiTetheringStarted,
+        liveWifiApState = liveWifiApState,
+        liveTetheredIfaces = liveTetheredIfaces,
+    ).hasAnyDownstreamHotspotIface
 
     fun collectConnectedClientsJson(
         context: Context?,
-        includeWlan0: Boolean,
+        wifiTetheringStarted: Boolean,
+        liveWifiApState: Int,
         liveTetheredIfaces: Set<String>,
     ): String {
+        val topology = inspectInterfaceTopology(
+            context = context,
+            wifiTetheringStarted = wifiTetheringStarted,
+            liveWifiApState = liveWifiApState,
+            liveTetheredIfaces = liveTetheredIfaces,
+        )
         val cbList = callbackClients.get()
         val apList = softApClientsByInstance.values.flatten()
         val semList = if (context != null) TetherSoftApHelper.readSemWifiApStaList(context) else emptyList()
-        val iwList = readIwStationStatsCached(liveTetheredIfaces).keys.map { mac -> Triple("", mac, "") }
+        val iwList = readIwStationStatsCached(topology.acceptedIfaces).keys.map { mac -> Triple("", mac, "") }
+        if (apList.isNotEmpty() || semList.isNotEmpty() || iwList.isNotEmpty()) {
+            everSawWifiL2Clients = true
+        }
         val ipNeigh = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -4 neigh show 2>/dev/null"))
         val ip6Neigh = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -6 neigh show 2>/dev/null"))
         val procArp = TetherClientDiscovery.readTextFileSafe("/proc/net/arp")
         val leases = TetherClientDiscovery.readTextFileSafe("/data/misc/dhcp/dnsmasq.leases")
             .ifBlank { TetherClientDiscovery.readTextFileSafe("/data/misc/wifi/dnsmasq.leases") }
-        val neighborList = TetherClientDiscovery.parseNeighborClients(ipNeigh, procArp, leases, includeWlan0)
-        val ipv6NeighborList = TetherClientDiscovery.parseIpv6NeighborClients(ip6Neigh, includeWlan0)
+        val neighborDetails = TetherClientDiscovery.parseNeighborClientDetails(
+            ipNeighOutput = ipNeigh,
+            procArpOutput = procArp,
+            leasesOutput = leases,
+            includeWlan0 = topology.includeWlan0,
+            acceptedIfaces = topology.acceptedIfaces,
+            subnetsByIface = topology.subnetsByIface,
+            upstreamSubnets = topology.upstreamSubnets,
+            excludedIps = topology.localIps,
+            excludedMacs = topology.localMacs,
+        )
+        val ipv6ActiveNeighbors = TetherClientDiscovery.parseIpv6NeighborClients(
+            ip6NeighOutput = ip6Neigh,
+            includeWlan0 = topology.includeWlan0,
+            acceptedIfaces = topology.acceptedIfaces,
+            excludedMacs = topology.localMacs,
+            requireActiveState = true,
+        )
         val tetheringDumpClients = readDumpsysClientsCached(
             hasPrimary = cbList.isNotEmpty() || apList.isNotEmpty() || semList.isNotEmpty(),
         )
-        val merged = TetherClientDiscovery.mergeConnectedClients(
-            cbList + neighborList + tetheringDumpClients,
-            apList + semList + iwList + ipv6NeighborList,
+        val merged = TetherClientFilter.assembleConnectedClients(
+            cbList = cbList,
+            apList = apList,
+            semList = semList,
+            iwList = iwList,
+            tetheringDumpClients = tetheringDumpClients,
+            neighborDetails = neighborDetails,
+            ipv6ActiveNeighbors = ipv6ActiveNeighbors,
+            everSawWifiL2Clients = everSawWifiL2Clients,
+            upstreamSubnets = topology.upstreamSubnets,
+            excludedIps = topology.localIps,
+            excludedMacs = topology.localMacs,
         )
-        val enriched = TetherClientDiscovery.enrichClientsWithMetaCache(merged, knownClientMetaByMac)
+        val enriched = TetherClientDiscovery.enrichClientsWithMetaCache(
+            clients = merged,
+            cache = knownClientMetaByMac,
+            upstreamSubnets = topology.upstreamSubnets,
+            excludedIps = topology.localIps,
+        )
         return TetherClientDiscovery.encodeClientsJson(enriched)
     }
 
     fun collectClientTrafficStatsJson(
+        context: Context?,
         testInterfaceName: String?,
+        wifiTetheringStarted: Boolean,
+        liveWifiApState: Int,
         liveTetheredIfaces: Set<String>,
     ): String {
         val (tunUp, tunDown) = if (!testInterfaceName.isNullOrBlank()) {
@@ -107,7 +199,13 @@ internal class TetherClientCollector {
         } else {
             0L to 0L
         }
-        val mergedPerMac = readIwStationStatsCached(liveTetheredIfaces)
+        val topology = inspectInterfaceTopology(
+            context = context,
+            wifiTetheringStarted = wifiTetheringStarted,
+            liveWifiApState = liveWifiApState,
+            liveTetheredIfaces = liveTetheredIfaces,
+        )
+        val mergedPerMac = readIwStationStatsCached(topology.acceptedIfaces)
         val sb = StringBuilder()
         sb.append("{\"tunUpBytes\":").append(tunUp)
         sb.append(",\"tunDownBytes\":").append(tunDown)
@@ -122,6 +220,133 @@ internal class TetherClientCollector {
         }
         sb.append("}}")
         return sb.toString()
+    }
+
+    private fun inspectInterfaceTopology(
+        context: Context?,
+        wifiTetheringStarted: Boolean,
+        liveWifiApState: Int,
+        liveTetheredIfaces: Set<String>,
+    ): InterfaceTopologySnapshot {
+        val apState = if (context != null) {
+            TetherSoftApHelper.readWifiManagerApState(context, liveWifiApState)
+        } else {
+            liveWifiApState
+        }
+        val apActive = apState == 12 || apState == 13
+        val apExplicitlyDisabled = apState == 10 || apState == 11
+        val upstreamWifiIfaces = resolveUpstreamWifiClientIfaces(context)
+        val defaultRouteIfaces = readDefaultRouteIfacesCached()
+
+        val upIfaces = linkedSetOf<String>()
+        val localIps = linkedSetOf<String>()
+        val localMacs = linkedSetOf<String>()
+        val subnetsByIface = linkedMapOf<String, MutableList<Ipv4Subnet>>()
+
+        runCatching {
+            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
+            while (ifaces.hasMoreElements()) {
+                val ni = ifaces.nextElement() ?: continue
+                val name = ni.name?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                TetherClientFilter.formatMacBytes(runCatching { ni.hardwareAddress }.getOrNull())
+                    ?.let(localMacs::add)
+                val isUpNonLoop = runCatching { ni.isUp && !ni.isLoopback }.getOrDefault(false)
+                if (isUpNonLoop && name.isNotEmpty()) {
+                    upIfaces.add(name)
+                }
+                for (addr in runCatching { ni.interfaceAddresses }.getOrDefault(emptyList())) {
+                    val host = (addr?.address as? Inet4Address)?.hostAddress?.trim().orEmpty()
+                    if (host.isEmpty()) continue
+                    localIps.add(host)
+                    if (isUpNonLoop && name.isNotEmpty()) {
+                        val prefix = addr.networkPrefixLength.toInt()
+                        Ipv4Subnet.fromHostAndPrefix(host, prefix)?.let { subnet ->
+                            subnetsByIface.getOrPut(name) { mutableListOf() }.add(subnet)
+                        }
+                    }
+                }
+            }
+        }
+
+        val upstreamLower = (upstreamWifiIfaces + defaultRouteIfaces)
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter(String::isNotEmpty)
+            .toSet()
+        val liveLower = liveTetheredIfaces
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter(String::isNotEmpty)
+            .toSet()
+        val hasDedicatedDownstreamApIface = upIfaces.any { iface ->
+            iface !in upstreamLower &&
+                TetherClientDiscovery.isWifiApInterfaceName(iface) &&
+                (!TetherClientFilter.isAmbiguousDualStaInterfaceName(iface) || liveLower.isEmpty() || iface in liveLower)
+        } || liveLower.any { iface ->
+            iface !in upstreamLower && TetherClientDiscovery.isWifiApInterfaceName(iface)
+        }
+
+        val wlan0Ipv4s = subnetsByIface["wlan0"]?.map { it.hostIp }.orEmpty()
+        val includeWlan0 = TetherClientFilter.shouldIncludeWlan0AsSoftAp(
+            wlan0Ipv4s = wlan0Ipv4s,
+            wifiTetheringStarted = wifiTetheringStarted,
+            apActive = apActive,
+            apExplicitlyDisabled = apExplicitlyDisabled,
+            hasDedicatedDownstreamApIface = hasDedicatedDownstreamApIface,
+            liveTetheredIfaces = liveTetheredIfaces,
+            upstreamWifiIfaces = upstreamWifiIfaces,
+            defaultRouteIfaces = defaultRouteIfaces,
+        )
+        val acceptedIfaces = TetherClientFilter.resolveAcceptedDownstreamInterfaces(
+            upIfaces = upIfaces,
+            liveTetheredIfaces = liveTetheredIfaces,
+            upstreamWifiIfaces = upstreamWifiIfaces,
+            defaultRouteIfaces = defaultRouteIfaces,
+            includeWlan0 = includeWlan0,
+        )
+        val upstreamSubnets = subnetsByIface.entries
+            .filter { (iface, _) -> iface in upstreamLower && iface !in acceptedIfaces }
+            .flatMap { it.value }
+
+        return InterfaceTopologySnapshot(
+            includeWlan0 = includeWlan0,
+            acceptedIfaces = acceptedIfaces,
+            subnetsByIface = subnetsByIface,
+            upstreamSubnets = upstreamSubnets,
+            localIps = localIps,
+            localMacs = localMacs,
+            hasAnyDownstreamHotspotIface = acceptedIfaces.any { it in upIfaces },
+        )
+    }
+
+    private fun resolveUpstreamWifiClientIfaces(context: Context?): Set<String> {
+        val cm = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return emptySet()
+        val out = linkedSetOf<String>()
+        runCatching {
+            @Suppress("DEPRECATION")
+            for (net in cm.allNetworks) {
+                val caps = cm.getNetworkCapabilities(net) ?: continue
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue
+                val iface = cm.getLinkProperties(net)?.interfaceName?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                if (iface.isNotEmpty()) out.add(iface)
+            }
+        }
+        return out
+    }
+
+    private fun readDefaultRouteIfacesCached(): Set<String> {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        synchronized(routeCacheLock) {
+            if (routeCacheAtMs > 0L && nowElapsed - routeCacheAtMs < ROUTE_CACHE_MS) {
+                return defaultRouteIfacesCache
+            }
+            val raw = TetherClientDiscovery.readCommandOutput(
+                listOf("sh", "-c", "ip -4 route show table all 2>/dev/null"),
+            )
+            return TetherClientFilter.parseDefaultRouteInterfaces(raw).also {
+                defaultRouteIfacesCache = it
+                routeCacheAtMs = nowElapsed
+            }
+        }
     }
 
     private fun readDumpsysClientsCached(hasPrimary: Boolean): List<Triple<String, String, String>> {
@@ -139,14 +364,17 @@ internal class TetherClientCollector {
         }
     }
 
-    private fun readIwStationStatsCached(liveTetheredIfaces: Set<String>): Map<String, Pair<Long, Long>> {
+    private fun readIwStationStatsCached(acceptedIfaces: Set<String>): Map<String, Pair<Long, Long>> {
         val nowElapsed = SystemClock.elapsedRealtime()
         synchronized(iwStatsLock) {
             if (iwStatsCacheAtMs > 0L && nowElapsed - iwStatsCacheAtMs < IW_STATS_CACHE_MS) {
                 return iwStatsCache
             }
             val mergedPerMac = linkedMapOf<String, Pair<Long, Long>>()
-            for (apIface in resolveDownstreamWifiApIfaces(liveTetheredIfaces)) {
+            val wifiApIfaces = acceptedIfaces.filter { iface ->
+                TetherClientDiscovery.isWifiApInterfaceName(iface) || iface == "wlan0"
+            }
+            for (apIface in wifiApIfaces) {
                 val dump = TetherClientDiscovery.readCommandOutput(
                     listOf("sh", "-c", "iw dev '$apIface' station dump 2>/dev/null"),
                 )
@@ -165,24 +393,9 @@ internal class TetherClientCollector {
         }
     }
 
-    private fun resolveDownstreamWifiApIfaces(liveTetheredIfaces: Set<String>): List<String> {
-        val names = linkedSetOf<String>()
-        for (iface in liveTetheredIfaces) {
-            if (TetherClientDiscovery.isWifiApInterfaceName(iface)) names.add(iface)
-        }
-        runCatching {
-            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
-            while (ifaces.hasMoreElements()) {
-                val ni = ifaces.nextElement()
-                val name = ni.name?.trim().orEmpty()
-                if (ni.isUp && TetherClientDiscovery.isWifiApInterfaceName(name)) names.add(name)
-            }
-        }
-        return names.toList()
-    }
-
     private companion object {
         const val IW_STATS_CACHE_MS = 1_500L
+        const val ROUTE_CACHE_MS = 1_500L
         const val DUMPSYS_CLIENTS_CACHE_MS = 10_000L
     }
 }

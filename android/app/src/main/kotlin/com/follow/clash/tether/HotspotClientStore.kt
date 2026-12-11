@@ -9,6 +9,7 @@ import java.util.Locale
 object HotspotClientStore {
     private const val PREFS_NAME = "flclash_hotspot_clients_v1"
     private const val KEY_STATE_JSON = "state_json"
+    private const val KEY_CLEANED_LAN_GHOSTS_V1 = "cleaned_lan_ghosts_v1"
     private const val PERSIST_INTERVAL_MS = 15_000L
 
     private val lock = Any()
@@ -19,8 +20,17 @@ object HotspotClientStore {
     private fun ensureLoadedLocked(context: Context) {
         if (loaded) return
         loaded = true
-        val raw = prefs(context).getString(KEY_STATE_JSON, null)
+        val p = prefs(context)
+        val raw = p.getString(KEY_STATE_JSON, null)
         tracker.loadJson(raw)
+        if (!p.getBoolean(KEY_CLEANED_LAN_GHOSTS_V1, false)) {
+            val pruned = tracker.pruneLegacyUpstreamLanGhosts()
+            val editor = p.edit().putBoolean(KEY_CLEANED_LAN_GHOSTS_V1, true)
+            if (pruned) {
+                editor.putString(KEY_STATE_JSON, tracker.encodeJson())
+            }
+            editor.apply()
+        }
     }
 
     private fun persistLocked(context: Context) {

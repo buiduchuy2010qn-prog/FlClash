@@ -247,7 +247,7 @@ class TetherClientsAndHistorySections extends StatelessWidget {
                 valueListenable: liveExtraSeconds,
                 builder: (_, extraSeconds, _) => Text(
                   '${buildHotspotClientSummaryLine(client, l, live: true, extraSeconds: liveClientExtraSeconds(client, extraSeconds))}'
-                  '${client.ip.isNotEmpty ? ' · ${client.ip}' : ''}',
+                  '${client.ip.isNotEmpty && client.displayTitle != client.ip ? ' · ${client.ip}' : ''}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

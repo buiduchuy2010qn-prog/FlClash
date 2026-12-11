@@ -300,6 +300,43 @@ class HotspotClientTracker {
         }
     }
 
+    fun pruneLegacyUpstreamLanGhosts(): Boolean {
+        var changed = false
+        val dayIterator = days.entries.iterator()
+        while (dayIterator.hasNext()) {
+            val (_, records) = dayIterator.next()
+            val recIterator = records.entries.iterator()
+            while (recIterator.hasNext()) {
+                val (key, rec) = recIterator.next()
+                val normMac = TetherUserService.normalizeMac(rec.mac).orEmpty()
+                val rule = if (normMac.isNotEmpty()) rules[normMac] else null
+                if (rule != null &&
+                    (rule.nickname.isNotEmpty() ||
+                        rule.manualBlocked ||
+                        rule.timeLimitMinutes > 0 ||
+                        rule.dataLimitMb > 0)
+                ) {
+                    continue
+                }
+                val ip = rec.ip.trim()
+                val isCommonHomeRouterLan = ip.startsWith("192.168.0.") ||
+                    ip.startsWith("192.168.1.") ||
+                    key.startsWith("ip:192.168.0.") ||
+                    key.startsWith("ip:192.168.1.")
+                val isTinyBareMacGhost = ip.isEmpty() && rec.hostname.isBlank() && rec.totalBytes < 4096L
+                if (isCommonHomeRouterLan || isTinyBareMacGhost) {
+                    recIterator.remove()
+                    changed = true
+                }
+            }
+            if (records.isEmpty()) {
+                dayIterator.remove()
+                changed = true
+            }
+        }
+        return changed
+    }
+
     fun effectiveBlockedMacs(dayKey: String): Set<String> {
         val blocked = linkedSetOf<String>()
         for ((mac, rule) in rules) {

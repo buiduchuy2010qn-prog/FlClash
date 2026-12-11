@@ -1,9 +1,11 @@
 package com.follow.clash.service.models
 
 import com.follow.clash.common.AccessControlMode
+import com.follow.clash.service.shouldAllowMainTunQuic
 import java.net.Inet4Address
 import java.net.Inet6Address
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -149,5 +151,13 @@ class TunOptionsTest {
         assertEquals(1400, optionsWithRoutes(emptyList()).copy(mtu = 1400).tunMtu)
         assertEquals(1280, optionsWithRoutes(emptyList()).copy(mtu = 500).tunMtu)
         assertEquals(65535, optionsWithRoutes(emptyList()).copy(mtu = 90000).tunMtu)
+    }
+
+    @Test
+    fun `main tun blocks quic by default and on 4G preset unless speed boost is active alone`() {
+        assertFalse(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = false))
+        assertFalse(shouldAllowMainTunQuic(optimize4gPreset = true, speedBoostPreset = false))
+        assertFalse(shouldAllowMainTunQuic(optimize4gPreset = true, speedBoostPreset = true))
+        assertTrue(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = true))
     }
 }
