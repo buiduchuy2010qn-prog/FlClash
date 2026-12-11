@@ -16,7 +16,6 @@ import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.follow.clash.AutoVpnController
-import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.SystemCaStore
 import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.VpnConsentRequest
@@ -101,6 +100,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private val nativeExtras by lazy {
         AppNativeExtras(
             application = GlobalState.application,
+            systemActions = systemActions,
             requestNotificationPermission = ::requestNotificationPermission,
             reply = ::reply,
             onMainThread = ::onMainThread,
@@ -305,7 +305,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
-            "setPrivacyScreenShield" -> {
+            "setPrivacyScreenShield", "setSecureScreen" -> {
                 val enabled = call.argument<Boolean>("enabled") == true
                 onMainThread {
                     privacyScreenShieldEnabled = enabled
@@ -338,32 +338,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 UpdateStorageCleaner.consumeCleanedBytes(GlobalState.application)
             }
 
-            "getBankPrivacyStatus" -> reply(result) {
-                DeveloperPrivacyManager.getStatusMap(GlobalState.application)
-            }
-
-            "enableBankPrivacy" -> reply(result) {
-                DeveloperPrivacyManager.enableBankPrivacy(
-                    GlobalState.application,
-                    modeOverride = call.argument<String>("mode"),
-                )
-            }
-
-            "disableBankPrivacy" -> reply(result) {
-                DeveloperPrivacyManager.disableBankPrivacy(GlobalState.application)
-            }
-
-            "exportBankPrivacyState" -> reply(result) {
-                DeveloperPrivacyManager.exportPreferencesJson(GlobalState.application)
-            }
-
-            "importBankPrivacyState" -> reply(result) {
-                DeveloperPrivacyManager.importPreferencesJson(
-                    GlobalState.application,
-                    call.argument<String>("rawJson").orEmpty(),
-                )
-            }
-
             "openDeveloperOptions" -> {
                 onMainThread { result.success(systemActions.openDeveloperOptions()) }
             }
@@ -372,7 +346,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 onMainThread { result.success(systemActions.openVpnSettings()) }
             }
 
-            "updateWidgetState" -> reply(result) {
+            "updateWidgetState", "updateHomeWidget" -> reply(result) {
                 VpnWidgetController.updateSnapshot(
                     GlobalState.application,
                     VpnWidgetSnapshot(
@@ -416,10 +390,11 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private fun reply(result: Result, block: suspend () -> Any?) {
         scope.launch(Dispatchers.IO) {
             try {
-                result.success(block())
+                val value = block()
+                onMainThread { result.success(value) }
             } catch (error: Exception) {
                 GlobalState.log("Platform call failed: $error")
-                result.error("PLATFORM_ERROR", error.toString(), null)
+                onMainThread { result.error("PLATFORM_ERROR", error.toString(), null) }
             }
         }
     }

@@ -62,11 +62,13 @@ class Preferences {
   static const _adBlockShieldKey = 'ad_block_shield_v1';
   static const _optimize4gPresetKey = 'optimize_4g_preset';
   static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
+  static const _betltone0dSyncV0936Key = 'betltone_0d_sync_v0936';
   static const _speedBoostPresetKey = 'speed_boost_preset_v1';
   static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
   static const _customSniOverrideKey = 'custom_sni_override_v1';
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
   static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
+  static const _lastSubAlertLedgerKey = 'last_sub_alert_ledger_v1';
   static const _trustedSecurityProfilesKey = 'trusted_security_profiles_v1';
   static const _subscriptionInsightsKey = 'subscription_insights_v1';
   static const _portalAccountsKey = 'portal_accounts_v1';
@@ -75,6 +77,7 @@ class Preferences {
   static const _portalSavedEmailKey = 'portal_saved_email_v1';
   static const _legacyPortalSavedPasswordKey = 'portal_saved_password_v1';
   static const _dailyTrafficEnabledKey = 'daily_traffic_enabled_v1';
+  static const _legacyDailyTrafficEnabledKey = 'daily_traffic_enabled';
   static const _dailyTrafficHistoryKey = 'daily_traffic_history_v1';
   static const _wallpaperPathKey = 'custom_wallpaper_path_v1';
   static const _wallpaperQualityKey = 'custom_wallpaper_quality_v1';
@@ -84,8 +87,12 @@ class Preferences {
   static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
   static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
   static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
+  static const _tetherIncludeUsbKey = 'tether_include_usb_v1';
   static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network_v1';
+  static const _legacyAutoSwitchNodeByNetworkKey =
+      'auto_switch_node_by_network';
   static const _rootHotspotShareKey = 'root_hotspot_share_v1';
+  static const _legacyRootHotspotShareKey = 'root_hotspot_share';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -284,6 +291,17 @@ class Preferences {
     return sharedPreferencesIns?.getBool(key) ?? fallback;
   }
 
+  Future<bool> _getBoolWithLegacy(
+    String key,
+    String legacyKey,
+    bool fallback,
+  ) async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getBool(key) ??
+        sharedPreferencesIns?.getBool(legacyKey) ??
+        fallback;
+  }
+
   Future<void> _setBool(String key, bool value) async {
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.setBool(key, value);
@@ -360,7 +378,8 @@ class Preferences {
   Future<void> setAdBlockShield(bool value) =>
       _setBool(_adBlockShieldKey, value);
 
-  Future<bool> getOptimize4gPreset() => _getBool(_optimize4gPresetKey, false);
+  Future<bool> getOptimize4gPreset() =>
+      _getBool(_optimize4gPresetKey, system.isAndroid);
 
   Future<void> setOptimize4gPreset(bool value) =>
       _setBool(_optimize4gPresetKey, value);
@@ -369,6 +388,12 @@ class Preferences {
 
   Future<void> setOptimize4gSnapshot(String? value) =>
       _setString(_optimize4gSnapshotKey, value);
+
+  Future<bool> getBetltone0dSyncV0936() =>
+      _getBool(_betltone0dSyncV0936Key, false);
+
+  Future<void> setBetltone0dSyncV0936(bool value) =>
+      _setBool(_betltone0dSyncV0936Key, value);
 
   Future<bool> getSpeedBoostPreset() => _getBool(_speedBoostPresetKey, false);
 
@@ -398,6 +423,11 @@ class Preferences {
 
   Future<void> setExpiryAlertsEnabled(bool value) =>
       _setBool(_expiryAlertsEnabledKey, value);
+
+  Future<String?> getLastSubAlertLedger() => _getString(_lastSubAlertLedgerKey);
+
+  Future<void> setLastSubAlertLedger(String? value) =>
+      _setString(_lastSubAlertLedgerKey, value);
 
   Future<String?> getTrustedSecurityProfiles() =>
       _getString(_trustedSecurityProfilesKey);
@@ -440,8 +470,11 @@ class Preferences {
   Future<void> setVersionGateCache(String? value) =>
       _setString(_versionGateCacheKey, value);
 
-  Future<bool> getDailyTrafficEnabled() =>
-      _getBool(_dailyTrafficEnabledKey, true);
+  Future<bool> getDailyTrafficEnabled() => _getBoolWithLegacy(
+    _dailyTrafficEnabledKey,
+    _legacyDailyTrafficEnabledKey,
+    true,
+  );
 
   Future<void> setDailyTrafficEnabled(bool value) =>
       _setBool(_dailyTrafficEnabledKey, value);
@@ -498,13 +531,25 @@ class Preferences {
   Future<void> setAutoShareOnVpn(bool value) =>
       _setBool(_autoShareOnVpnKey, value);
 
-  Future<bool> getAutoSwitchNodeByNetwork() =>
-      _getBool(_autoSwitchNodeByNetworkKey, false);
+  Future<bool> getTetherIncludeUsb() => _getBool(_tetherIncludeUsbKey, false);
+
+  Future<void> setTetherIncludeUsb(bool value) =>
+      _setBool(_tetherIncludeUsbKey, value);
+
+  Future<bool> getAutoSwitchNodeByNetwork() => _getBoolWithLegacy(
+    _autoSwitchNodeByNetworkKey,
+    _legacyAutoSwitchNodeByNetworkKey,
+    false,
+  );
 
   Future<void> setAutoSwitchNodeByNetwork(bool value) =>
       _setBool(_autoSwitchNodeByNetworkKey, value);
 
-  Future<bool> getRootHotspotShare() => _getBool(_rootHotspotShareKey, false);
+  Future<bool> getRootHotspotShare() => _getBoolWithLegacy(
+    _rootHotspotShareKey,
+    _legacyRootHotspotShareKey,
+    false,
+  );
 
   Future<void> setRootHotspotShare(bool value) =>
       _setBool(_rootHotspotShareKey, value);

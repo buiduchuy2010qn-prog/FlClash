@@ -56,6 +56,16 @@ object VpnWidgetController {
                 refreshNow(ctx)
             }
         }
+        GlobalState.launch {
+            LiveTelemetry.hotspotActive.collectLatest {
+                refreshNow(ctx)
+            }
+        }
+        GlobalState.launch {
+            LiveTelemetry.hotspotClientCount.collectLatest {
+                refreshNow(ctx)
+            }
+        }
     }
 
     fun refreshNow(context: Context) {

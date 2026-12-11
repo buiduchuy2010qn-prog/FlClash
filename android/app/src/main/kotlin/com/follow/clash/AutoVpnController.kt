@@ -96,6 +96,7 @@ internal fun decideAutoVpnAction(
     hasValidatedWifi: Boolean,
     hasCellular: Boolean,
     isRunRequested: Boolean,
+    hotspotActive: Boolean = false,
     trustedWifiOnly: Boolean = false,
     trustedSsids: Set<String> = emptySet(),
     currentWifiSsid: String? = null,
@@ -106,7 +107,7 @@ internal fun decideAutoVpnAction(
         val trusted = isSsidTrusted(currentWifiSsid, trustedSsids)
         if (trustedWifiOnly && trustedSsids.isNotEmpty()) {
             if (trusted) {
-                if (offWifi && isRunRequested) {
+                if (offWifi && isRunRequested && !hotspotActive) {
                     return AutoVpnAction.STOP
                 }
                 return AutoVpnAction.NONE
@@ -117,7 +118,7 @@ internal fun decideAutoVpnAction(
             return AutoVpnAction.NONE
         }
         if (offWifi) {
-            return if (isRunRequested) AutoVpnAction.STOP else AutoVpnAction.NONE
+            return if (isRunRequested && !hotspotActive) AutoVpnAction.STOP else AutoVpnAction.NONE
         }
         if (onUntrustedWifi && knownSsid && !trusted && !isRunRequested) {
             return AutoVpnAction.START
@@ -307,6 +308,7 @@ object AutoVpnController {
                 wifiSsids[network] = ssid
             }
         }
+        appContext?.let { com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(it) }
         scheduleEvaluate()
     }
 
@@ -407,6 +409,8 @@ object AutoVpnController {
                 hasValidatedWifi = hasValidatedWifi,
                 hasCellular = hasCellular,
                 isRunRequested = ServiceState.isRunRequested,
+                hotspotActive = com.follow.clash.tether.ShizukuTetherManager.isActive() ||
+                    RootHotspotManager.isActive,
                 trustedWifiOnly = trustedWifiOnly,
                 trustedSsids = trustedSsids,
                 currentWifiSsid = currentSsid,

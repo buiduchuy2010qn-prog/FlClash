@@ -94,8 +94,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final appLocalizations = context.appLocalizations;
     // The bar folds its icon actions by the number of status actions, shown or not.
     final faults = ref.watch(serviceFaultsProvider);
+    final hasWallpaper = ref.watch(
+      wallpaperProvider.select((state) => state.hasWallpaper),
+    );
     return Scaffold(
-      backgroundColor: DashboardColors.of(context).page,
+      backgroundColor: hasWallpaper
+          ? const Color(0x00000000)
+          : DashboardColors.of(context).page,
       title: appLocalizations.dashboard,
       statusActions: [
         if (!editing && faults.isNotEmpty) ServiceFaultsButton(faults),

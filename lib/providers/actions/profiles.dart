@@ -9,6 +9,21 @@ class ProfilesAction extends _$ProfilesAction {
   @override
   void build() {}
 
+  Future<void> checkCurrentProfileAlerts() async {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) return;
+    await _maybeNotifySubscriptionHealth(profile);
+    if (!ref.mounted ||
+        ref.read(profileSecurityProvider).containsKey(profile.id)) {
+      return;
+    }
+    final sec = ref.read(profileSecurityProvider.notifier);
+    unawaited(sec.scanProfile(profile, notifyIfDangerous: true));
+  }
+
+  Future<void> _maybeNotifySubscriptionHealth(Profile profile) =>
+      dispatchSubscriptionHealthAlert(ref, profile);
+
   Future<PortalSubscribeSnapshot> connectPortalAccount({
     required Profile profile,
     required String origin,
@@ -106,23 +121,17 @@ class ProfilesAction extends _$ProfilesAction {
         return item;
       }
     }
-    final fallbackLabel = email.contains('@')
-        ? email.split('@').first
-        : 'Portal';
+    final fallback = email.contains('@') ? email.split('@').first : 'Portal';
     final label = (planName?.trim().isNotEmpty ?? false)
         ? planName!.trim()
-        : fallbackLabel;
+        : fallback;
     final downloaded = await _withAgeSecretKey(
       Profile.normal(label: label, url: subUrl),
       _download,
     );
     if (!ref.mounted) return downloaded;
     putProfile(downloaded);
-    unawaited(
-      ref
-          .read(profileSecurityProvider.notifier)
-          .scanProfile(downloaded, notifyIfDangerous: true),
-    );
+    _afterProfileSaved(downloaded);
     return downloaded;
   }
 
@@ -152,6 +161,7 @@ class ProfilesAction extends _$ProfilesAction {
       subscriptionInfo: snapshot.subscriptionInfo,
     );
     ref.read(profilesProvider.notifier).put(nextProfile);
+    unawaited(_maybeNotifySubscriptionHealth(nextProfile));
     return nextProfile;
   }
 
@@ -170,9 +180,11 @@ class ProfilesAction extends _$ProfilesAction {
       return false;
     }
     try {
-      final snapshot = await ref
-          .read(portalApiClientProvider)
-          .fetchStatus(origin: binding.origin, authToken: binding.authToken);
+      final client = ref.read(portalApiClientProvider);
+      final snapshot = await client.fetchStatus(
+        origin: binding.origin,
+        authToken: binding.authToken,
+      );
       if (!ref.mounted) return false;
       _savePortalSyncResult(
         profile: profile,
@@ -184,9 +196,8 @@ class ProfilesAction extends _$ProfilesAction {
       return true;
     } on PortalAuthExpiredException {
       if (!ref.mounted) return false;
-      ref
-          .read(portalAccountsProvider.notifier)
-          .setBinding(profile.id, binding.copyWith(authExpired: true));
+      final expired = binding.copyWith(authExpired: true);
+      ref.read(portalAccountsProvider.notifier).setBinding(profile.id, expired);
       dialogs.showBanner(
         currentAppLocalizations.portalSessionExpired,
         level: BannerLevel.warning,
@@ -244,18 +255,14 @@ class ProfilesAction extends _$ProfilesAction {
     ref.read(profileSecurityProvider.notifier).remove(id);
     await clearEffect(id);
     if (!ref.mounted) return;
-    final currentProfileId = ref.read(currentProfileIdProvider);
-    if (currentProfileId == id) {
-      ref.read(currentProfileIdProvider.notifier).value = ref
-          .read(profilesProvider)
-          .firstOrNull
-          ?.id;
+    if (ref.read(currentProfileIdProvider) == id) {
+      final firstId = ref.read(profilesProvider).firstOrNull?.id;
+      ref.read(currentProfileIdProvider.notifier).value = firstId;
     }
   }
 
-  Future<String?> validateConfigWithData(List<int> data) async {
-    return _core.validateConfigWithData(data);
-  }
+  Future<String?> validateConfigWithData(List<int> data) =>
+      _core.validateConfigWithData(data);
 
   Future<void> autoUpdateProfiles() async {
     for (final id in [
@@ -284,12 +291,12 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<List<Profile>> providerUsers(Profile profile) async {
-    if (profile.type == ProfileType.custom) {
-      return const [];
-    }
-    final users = await ref
-        .read(clashProvidersActionProvider.notifier)
-        .profilesReferencing(ProviderKind.proxy, profile.realLabel);
+    if (profile.type == ProfileType.custom) return const [];
+    final action = ref.read(clashProvidersActionProvider.notifier);
+    final users = await action.profilesReferencing(
+      ProviderKind.proxy,
+      profile.realLabel,
+    );
     return [
       for (final user in users)
         if (user.id != profile.id) user,
@@ -362,9 +369,7 @@ class ProfilesAction extends _$ProfilesAction {
         : null;
     try {
       ref.read(profilesProvider.notifier).put(profile);
-      final updated = await profile.update(
-        validate: (path, key) => _core.validateProfile(path, key),
-      );
+      final updated = await _download(profile);
       // The download can take minutes; edits and deletes made meanwhile win.
       final latest = ref.read(profilesProvider).getProfile(profile.id);
       if (latest == null) {
@@ -377,6 +382,7 @@ class ProfilesAction extends _$ProfilesAction {
         lastUpdateDate: updated.lastUpdateDate,
       );
       ref.read(profilesProvider.notifier).put(newProfile);
+      _afterProfileSaved(newProfile);
       if (profile.id == ref.read(currentProfileIdProvider)) {
         final autoTest = await ref
             .read(autoTestAfterSubUpdateProvider.notifier)
@@ -395,12 +401,9 @@ class ProfilesAction extends _$ProfilesAction {
             .read(profilesProvider.notifier)
             .labeled(newProfile)
             .realLabel;
+        final providers = ref.read(clashProvidersActionProvider.notifier);
         unawaited(
-          ref.read(clashProvidersActionProvider.notifier).applyIfReferenced(
-            ProviderKind.proxy,
-            {label},
-            force: true,
-          ),
+          providers.applyIfReferenced(ProviderKind.proxy, {label}, force: true),
         );
       }
     } finally {
@@ -410,6 +413,12 @@ class ProfilesAction extends _$ProfilesAction {
             .stop(profile.updatingKey, operation);
       }
     }
+  }
+
+  void _afterProfileSaved(Profile profile) {
+    unawaited(_maybeNotifySubscriptionHealth(profile));
+    final sec = ref.read(profileSecurityProvider.notifier);
+    unawaited(sec.scanProfile(profile, notifyIfDangerous: true));
   }
 
   Future<void> addProfileFormFile() async {
@@ -431,6 +440,7 @@ class ProfilesAction extends _$ProfilesAction {
     );
     if (profile != null) {
       putProfile(profile);
+      _afterProfileSaved(profile);
     }
   }
 
@@ -582,9 +592,10 @@ class ProfilesAction extends _$ProfilesAction {
     String ageSecretKey = '',
   }) async {
     _showProfiles();
+    final isShare = link.isShareLink || isCompatShareLink(link);
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
-      () => link.isShareLink
+      () => isShare
           ? _fromShareLinks(Profile.normal(label: label), [link])
           : _withAgeSecretKey(
               Profile.normal(
@@ -597,6 +608,7 @@ class ProfilesAction extends _$ProfilesAction {
     );
     if (profile != null) {
       putProfile(profile);
+      _afterProfileSaved(profile);
     }
   }
 
@@ -604,14 +616,15 @@ class ProfilesAction extends _$ProfilesAction {
   /// links among them make up one profile, in the place of the first.
   Future<void> addProfilesFromLinks(List<String> links) async {
     _showProfiles();
+    bool isShare(String link) => link.isShareLink || isCompatShareLink(link);
     final shareLinks = [
       for (final link in links)
-        if (link.isShareLink) link,
+        if (isShare(link)) link,
     ];
     await globalState.batchRun(
       [
         for (final link in links)
-          if (!link.isShareLink)
+          if (!isShare(link))
             (profile: Profile.normal(url: link), shareLinks: const <String>[])
           else if (link == shareLinks.first)
             (profile: Profile.normal(), shareLinks: shareLinks),
@@ -627,11 +640,16 @@ class ProfilesAction extends _$ProfilesAction {
     );
   }
 
-  Future<Profile> _download(Profile profile) {
-    return profile.update(
-      validate: (path, key) => _core.validateProfile(path, key),
-    );
-  }
+  Future<Profile> _download(Profile profile) => profile.update(
+    validate: (path, key) => _core.validateProfile(path, key),
+    onDeviceMeta: (meta) {
+      if (ref.mounted) {
+        ref
+            .read(subscriptionInsightsProvider.notifier)
+            .setMeta(profile.id, meta);
+      }
+    },
+  );
 
   Future<Profile> _withAgeSecretKey(
     Profile profile,
@@ -649,16 +667,39 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<Profile> _fromShareLinks(Profile profile, List<String> links) async {
-    final appLocalizations = currentAppLocalizations;
-    final decoded = await _core.decodeShareLinks(links);
+    final l10n = currentAppLocalizations;
+    final perLink = List.generate(
+      links.length,
+      (_) => <Map<String, dynamic>>[],
+    );
+    final coreInputs = <({int owner, String link})>[];
+    for (final (index, link) in links.indexed) {
+      if (isCompatShareLink(link)) {
+        final compat = decodeCompatShareLine(link);
+        perLink[index].addAll(compat.proxies);
+        for (final inner in compat.innerLinks) {
+          coreInputs.add((owner: index, link: inner));
+        }
+      } else {
+        coreInputs.add((owner: index, link: link));
+      }
+    }
+    if (coreInputs.isNotEmpty) {
+      final decoded = await _core.decodeShareLinks([
+        for (final item in coreInputs) item.link,
+      ]);
+      for (var i = 0; i < decoded.length && i < coreInputs.length; i++) {
+        perLink[coreInputs[i].owner].addAll(decoded[i]);
+      }
+    }
     final taken = {...reservedCustomProxyNames};
     final proxies = <Map<String, dynamic>>[];
-    for (final (index, definitions) in decoded.indexed) {
+    for (final (index, definitions) in perLink.indexed) {
       if (definitions.isEmpty) {
         throw MessageException(
           links.length == 1
-              ? appLocalizations.shareLinksInvalid
-              : appLocalizations.shareLinkUnreadable(links[index]),
+              ? l10n.shareLinksInvalid
+              : l10n.shareLinkUnreadable(links[index]),
         );
       }
       for (final definition in definitions) {
@@ -669,7 +710,7 @@ class ProfilesAction extends _$ProfilesAction {
     final first = proxies.first['name'] as String;
     final label = proxies.length == 1
         ? first
-        : appLocalizations.proxiesProfileLabel(first, proxies.length);
+        : l10n.proxiesProfileLabel(first, proxies.length);
     final config = await encodeYamlTask({'proxies': proxies});
     return profile
         .copyWith(label: profile.label.takeFirstValid([label]))
@@ -681,8 +722,7 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<void> addProfileFormQrCode() async {
     final url = await globalState.safeRun(picker.pickerConfigQRCode);
-    if (url == null) return;
-    unawaited(addProfileFromLink(url));
+    if (url != null) unawaited(addProfileFromLink(url));
   }
 
   Future<WarpGeneratedProfile?> addCloudflareWarpProfile({
@@ -719,25 +759,20 @@ class ProfilesAction extends _$ProfilesAction {
       );
       return null;
     } finally {
-      if (ref.mounted) {
-        unawaited(loading.stop());
-      }
+      if (ref.mounted) unawaited(loading.stop());
     }
   }
 
   Future<void> clearEffect(int profileId) async {
-    final profilePath = await appPath.getProfilePath(profileId.toString());
-    final profileFile = File(profilePath);
-    final isExists = await profileFile.exists();
-    if (isExists) {
-      await profileFile.safeDelete(recursive: true);
-    }
+    final file = File(await appPath.getProfilePath(profileId.toString()));
+    if (await file.exists()) await file.safeDelete(recursive: true);
     try {
       await _core.api.clearEffect(profileId);
     } catch (error) {
+      final level = coreFailureLogLevel(error);
       commonPrint.log(
         'clearEffect($profileId) failed: $error',
-        logLevel: coreFailureLogLevel(error),
+        logLevel: level,
       );
     }
   }

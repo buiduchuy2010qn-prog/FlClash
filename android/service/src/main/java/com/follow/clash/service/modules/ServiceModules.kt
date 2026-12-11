@@ -16,6 +16,10 @@ internal class ServiceModules(private val service: Service) {
     private var scope: CoroutineScope? = null
     private var modules = emptyList<ServiceModule>()
 
+    val isStarted: Boolean
+        @Synchronized
+        get() = scope != null
+
     @Synchronized
     fun start() {
         if (scope != null) return
@@ -24,6 +28,8 @@ internal class ServiceModules(private val service: Service) {
         val nextModules = listOf(
             NotificationModule(service, nextScope),
             MemoryPressureModule(service, nextScope),
+            DozeWakeModule(service, nextScope),
+            BackgroundSmartFailoverModule(service, nextScope),
         )
         val startedModules = mutableListOf<ServiceModule>()
 

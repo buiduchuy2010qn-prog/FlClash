@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'models.dart';
+
 import 'package:prism_ui/prism_ui.dart';
 
 part 'generated/config.freezed.dart';
@@ -421,7 +422,7 @@ extension WindowPropsExt on WindowProps {
 abstract class VpnProps with _$VpnProps {
   const factory VpnProps({
     @Default(true) bool enable,
-    @Default(true) bool systemProxy,
+    @Default(false) bool systemProxy,
     @Default(false) bool ipv6,
     @Default(true) bool allowBypass,
     @Default(false) bool dnsHijacking,
@@ -459,7 +460,7 @@ abstract class NetworkProps with _$NetworkProps {
     @Default(false) bool pacMode,
     @Default(defaultPacScript) String pacScript,
     @Default(true) bool bypassPrivateRoute,
-    @Default(false) bool appendSystemDns,
+    @Default(true) bool appendSystemDns,
     @Default(defaultAuthenticationProps) AuthenticationProps authentication,
   }) = _NetworkProps;
 

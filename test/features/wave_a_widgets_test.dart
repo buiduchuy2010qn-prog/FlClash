@@ -337,16 +337,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Data Plan & Bank Privacy'), findsOneWidget);
-    expect(find.text('Main Plan'), findsOneWidget);
+    expect(find.text('4G Zero-Rated & Bank Shield'), findsOneWidget);
+    expect(find.text('SIM Zero-Rating Plan Detector'), findsOneWidget);
     expect(find.text('Hide Debugging (Bank)'), findsOneWidget);
-    expect(find.textContaining('Zero-Rated'), findsNothing);
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
     expect(hidden, isTrue);
-    expect(find.text('Protected · Debugging hidden'), findsOneWidget);
+    expect(find.text('Safe to Open Banking Apps'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));

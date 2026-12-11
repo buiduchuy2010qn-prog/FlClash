@@ -16,17 +16,43 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+const _orderedCarrierCategories = [
+  CarrierPlanCategory.lienquan,
+  CarrierPlanCategory.tiktok,
+  CarrierPlanCategory.youtube,
+  CarrierPlanCategory.facebook,
+  CarrierPlanCategory.zalo,
+  CarrierPlanCategory.tv360,
+  CarrierPlanCategory.mytv,
+  CarrierPlanCategory.vieon,
+  CarrierPlanCategory.fptplay,
+  CarrierPlanCategory.spotify,
+  CarrierPlanCategory.netflix,
+  CarrierPlanCategory.genericCarrier,
+  CarrierPlanCategory.standard,
+];
+
+typedef CarrierDoctorBuilder =
+    Widget Function(
+      BuildContext context,
+      CarrierPlanProbeResult probe,
+      bool smoothEnabled,
+      VoidCallback onEnableSmooth,
+    );
+
 class CarrierDiagnosticsSection extends ConsumerStatefulWidget {
   const CarrierDiagnosticsSection({
     super.key,
     required this.profile,
     this.showDiagnostics,
     this.yamlLoader,
+    this.doctorBuilder,
   });
 
   final Profile? profile;
   final bool? showDiagnostics;
   final Future<String> Function(Profile profile)? yamlLoader;
+  final CarrierDoctorBuilder? doctorBuilder;
 
   @override
   ConsumerState<CarrierDiagnosticsSection> createState() =>
@@ -43,6 +69,7 @@ class _CarrierDiagnosticsSectionState
   var _probingCustomHost = false;
   var _applyingSni = false;
   var _matching = false;
+  var _loadingProfile = true;
   var _loadSeq = 0;
 
   bool get _supportsProbe =>
@@ -52,6 +79,7 @@ class _CarrierDiagnosticsSectionState
   @override
   void initState() {
     super.initState();
+    _probe = ref.read(lastCarrierProbeProvider);
     unawaited(_loadProfileNodes());
     if (_supportsProbe) {
       unawaited(_runProbe());
@@ -110,7 +138,10 @@ class _CarrierDiagnosticsSectionState
     final profile = widget.profile;
     if (profile == null) {
       if (mounted && seq == _loadSeq) {
-        setState(() => _summary = const ProfileCarrierPlanSummary.empty());
+        setState(() {
+          _summary = const ProfileCarrierPlanSummary.empty();
+          _loadingProfile = false;
+        });
       }
       return;
     }
@@ -119,9 +150,16 @@ class _CarrierDiagnosticsSectionState
       if (!mounted || seq != _loadSeq) return;
       final parsed = await compute(classifyProfileCarrierNodesTask, rawYaml);
       if (mounted && seq == _loadSeq) {
-        setState(() => _summary = parsed);
+        setState(() {
+          _summary = parsed;
+          _loadingProfile = false;
+        });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted && seq == _loadSeq) {
+        setState(() => _loadingProfile = false);
+      }
+    }
   }
 
   Future<void> _runProbe() async {
@@ -132,6 +170,7 @@ class _CarrierDiagnosticsSectionState
           .read(systemActionProvider.notifier)
           .probeCarrierPlans();
       if (!mounted) return;
+      ref.read(lastCarrierProbeProvider.notifier).value = res;
       setState(() => _probe = res);
     } finally {
       if (mounted) setState(() => _probing = false);
@@ -188,74 +227,71 @@ class _CarrierDiagnosticsSectionState
     }
   }
 
-  Group? _resolvePrimaryGroup() {
-    final visible = ref.read(visibleGroupsStateProvider).value;
-    final allGroups = ref.read(groupsProvider);
-    final seed =
-        visible.firstWhereOrNull((g) => g.type == GroupType.Selector) ??
-        allGroups.firstWhereOrNull((g) => g.type == GroupType.Selector);
-    if (seed == null) return null;
-    final selectedMap = ref.read(selectedMapProvider);
-    var current = allGroups.getGroup(seed.name) ?? seed;
-    final visited = <String>{current.name};
-    for (var i = 0; i < 8; i++) {
-      final pick = current.getCurrentSelectedName(
-        selectedMap[current.name] ?? '',
+  Future<void> _clearSniOverride() async {
+    if (_applyingSni) return;
+    final l = context.appLocalizations;
+    setState(() => _applyingSni = true);
+    try {
+      ref.read(customSniOverrideProvider.notifier).value = '';
+      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.carrierCustomHostRevertedTip,
+        level: BannerLevel.success,
       );
-      if (pick.isEmpty || visited.contains(pick)) break;
-      final next = allGroups.getGroup(pick);
-      if (next == null || next.type != GroupType.Selector) break;
-      visited.add(pick);
-      current = next;
+    } finally {
+      if (mounted) setState(() => _applyingSni = false);
     }
-    return current;
   }
+
+  Future<void> _enableSmoothZeroRated() async {
+    await ref.read(optimize4gPresetProvider.notifier).enablePreset();
+    if (!mounted) return;
+    await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    if (!mounted) return;
+    dialogs.showBanner(
+      context.appLocalizations.optimize4gAppliedTip,
+      level: BannerLevel.success,
+    );
+  }
+
+  Group? _resolvePrimaryGroup() => resolvePrimarySelectorGroup(
+    visible: ref.read(visibleGroupsStateProvider).value,
+    allGroups: ref.read(groupsProvider),
+    selectedMap: ref.read(selectedMapProvider),
+  );
 
   Map<String, int?> _delaysForGroup(Group group) {
     final groups = ref.read(groupsProvider);
     final selectedMap = ref.read(selectedMapProvider);
     final delayMap = ref.read(delayDataSourceProvider);
     final testUrl = ref.read(realTestUrlProvider(group.testUrl));
-    final result = <String, int?>{};
-    for (final proxy in group.all) {
-      final delay = computeProxyDelayState(
-        proxyName: proxy.name,
-        testUrl: testUrl,
-        groups: groups,
-        selectedMap: selectedMap,
-        delayMap: delayMap,
-      ).delay;
-      if (delay != 0) {
-        result[proxy.name] = delay;
-      }
-    }
-    return result;
+    return {
+      for (final proxy in group.all)
+        proxy.name: computeProxyDelayState(
+          proxyName: proxy.name,
+          testUrl: testUrl,
+          groups: groups,
+          selectedMap: selectedMap,
+          delayMap: delayMap,
+        ).delay,
+    };
   }
 
-  Future<void> _autoSelectBestNode() async {
-    if (_matching) return;
+  Future<void> _selectNodeAndConnect(String proxyName) async {
     final l = context.appLocalizations;
-    final group = _resolvePrimaryGroup();
-    if (group == null) {
-      dialogs.showBanner(
-        l.carrierProbeNoMatchingNode,
-        level: BannerLevel.warning,
-      );
-      return;
-    }
-    final activeIds =
-        _probe?.reachablePlans.map((p) => p.id).toList() ?? const <String>[];
-    final available = group.all.map((p) => p.name).toSet();
-    final best = pickBestMatchingCarrierNode(
-      summary: _summary,
-      activePlanIds: activeIds,
-      availableGroupProxyNames: available,
-      delaysByProxyName: _delaysForGroup(group),
-      activeCarrier: _probe?.effectiveCarrierFamily ?? '',
-      http80Open: _probe?.http80Open == true,
-      allowTimedOutFallback: false,
-    );
-    if (best == null) {
+    final primary = _resolvePrimaryGroup();
+    final targetGroup =
+        (primary != null && primary.all.any((p) => p.name == proxyName))
+        ? primary
+        : ref
+              .read(groupsProvider)
+              .firstWhereOrNull(
+                (g) =>
+                    g.type == GroupType.Selector &&
+                    g.all.any((p) => p.name == proxyName),
+              );
+    if (targetGroup == null) {
       dialogs.showBanner(
         l.carrierProbeNoMatchingNode,
         level: BannerLevel.warning,
@@ -266,19 +302,127 @@ class _CarrierDiagnosticsSectionState
     try {
       await ref
           .read(proxiesActionProvider.notifier)
-          .changeProxy(groupName: group.name, proxyName: best.proxyName);
+          .changeProxy(groupName: targetGroup.name, proxyName: proxyName);
       if (!mounted) return;
-      final updated = ref.read(groupsProvider).getGroup(group.name);
-      final selectedMap = ref.read(selectedMapProvider);
-      final current = updated?.getCurrentSelectedName(
-        selectedMap[group.name] ?? '',
+      if (!ref.read(isStartProvider)) {
+        await ref.read(setupActionProvider.notifier).setRunning(true);
+      }
+      if (!mounted) return;
+      final proxy = targetGroup.all.firstWhereOrNull(
+        (p) => p.name == proxyName,
       );
-      if (current == best.proxyName) {
-        dialogs.showBanner(
-          l.carrierProbeAutoMatchDone(best.proxyName),
-          level: BannerLevel.success,
+      if (proxy != null && ref.read(isStartProvider)) {
+        unawaited(
+          ref
+              .read(proxiesActionProvider.notifier)
+              .proxyDelayTest(proxy, targetGroup.testUrl),
         );
       }
+      dialogs.showBanner(
+        l.carrierProbeAutoMatchDone(proxyName),
+        level: BannerLevel.success,
+      );
+    } finally {
+      if (mounted) setState(() => _matching = false);
+    }
+  }
+
+  Future<void> _autoSelectBestNode() async {
+    if (_matching) return;
+    final l = context.appLocalizations;
+    final initialGroup = _resolvePrimaryGroup();
+    if (initialGroup == null) {
+      dialogs.showBanner(
+        l.carrierProbeNoMatchingNode,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final activeIds =
+        _probe?.reachablePlans.map((p) => p.id).toList() ?? const <String>[];
+    final activeCarrier = _probe?.effectiveCarrierFamily ?? '';
+    final http80Open = _probe?.http80Open == true;
+    final pre = listCandidateCarrierNodes(
+      summary: _summary,
+      activePlanIds: activeIds,
+      availableGroupProxyNames: initialGroup.all.map((p) => p.name).toSet(),
+      activeCarrier: activeCarrier,
+      http80Open: http80Open,
+    );
+    if (pre.primary.isEmpty && pre.fallback.isEmpty) {
+      dialogs.showBanner(
+        l.carrierProbeNoMatchingNode,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    setState(() => _matching = true);
+    try {
+      if (!ref.read(isStartProvider)) {
+        await ref.read(setupActionProvider.notifier).setRunning(true);
+      }
+      if (!mounted) return;
+      final group = _resolvePrimaryGroup() ?? initialGroup;
+      final available = group.all.map((p) => p.name).toSet();
+      final candidates = listCandidateCarrierNodes(
+        summary: _summary,
+        activePlanIds: activeIds,
+        availableGroupProxyNames: available,
+        activeCarrier: activeCarrier,
+        http80Open: http80Open,
+      );
+      final byName = {for (final p in group.all) p.name: p};
+      final primaryProxies = [
+        for (final node in candidates.primary.take(12)) ?byName[node.proxyName],
+      ];
+      if (primaryProxies.isNotEmpty && ref.read(isStartProvider)) {
+        await ref
+            .read(proxiesActionProvider.notifier)
+            .delayTest(primaryProxies, group.testUrl);
+      }
+      if (!mounted) return;
+      var delays = _delaysForGroup(group);
+      final hasAlivePrimary = candidates.primary.any(
+        (n) => (delays[n.proxyName] ?? 0) > 0,
+      );
+      if (!hasAlivePrimary &&
+          candidates.fallback.isNotEmpty &&
+          ref.read(isStartProvider)) {
+        final fallbackProxies = [
+          for (final node in candidates.fallback.take(8))
+            ?byName[node.proxyName],
+        ];
+        if (fallbackProxies.isNotEmpty) {
+          await ref
+              .read(proxiesActionProvider.notifier)
+              .delayTest(fallbackProxies, group.testUrl);
+          if (!mounted) return;
+          delays = _delaysForGroup(group);
+        }
+      }
+      final best = pickBestMatchingCarrierNode(
+        summary: _summary,
+        activePlanIds: activeIds,
+        availableGroupProxyNames: available,
+        delaysByProxyName: delays,
+        activeCarrier: activeCarrier,
+        http80Open: http80Open,
+      );
+      if (best == null) {
+        dialogs.showBanner(
+          l.carrierProbeNoMatchingNode,
+          level: BannerLevel.warning,
+        );
+        return;
+      }
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: group.name, proxyName: best.proxyName);
+      if (!mounted) return;
+      dialogs.showBanner(
+        l.carrierProbeAutoMatchDone(best.proxyName),
+        level: BannerLevel.success,
+      );
     } finally {
       if (mounted) setState(() => _matching = false);
     }
@@ -296,7 +440,7 @@ class _CarrierDiagnosticsSectionState
     'fptplay' => l.carrierPlanFptPlay,
     'spotify' => l.carrierPlanSpotify,
     'netflix' => l.carrierPlanNetflix,
-    'generic_carrier' => l.carrierPlanGenericCarrier,
+    'generic_carrier' || 'generic_zero' => l.carrierPlanGenericZero,
     _ => l.carrierPlanStandard,
   };
 
@@ -325,8 +469,8 @@ class _CarrierDiagnosticsSectionState
     final colors = context.colorScheme;
     final probe = _probe;
     final (stateText, stateColor) = switch (probe?.state) {
-      'plan_hosts_reachable' ||
-      'zero_rated_detected' => (l.carrierProbeStatusPlanHosts, colors.success),
+      'plan_hosts_reachable' => (l.carrierProbeStatusPlanHosts, colors.success),
+      'zero_rated_detected' => (l.carrierProbeStatusZeroRated, colors.success),
       'general_data_active' => (
         l.carrierProbeStatusGeneralData,
         colors.primary,
@@ -339,6 +483,10 @@ class _CarrierDiagnosticsSectionState
     return generateSection(
       title: l.carrierProbeTitle,
       items: [
+        DetailRow.stacked(
+          title: l.carrierProbeSupportedSimsLabel,
+          value: l.carrierProbeSupportedSimsValue,
+        ),
         if (probe != null)
           DetailRow(
             title: l.carrierProbeCarrierLabel,
@@ -386,6 +534,19 @@ class _CarrierDiagnosticsSectionState
             ref.read(autoSwitchNodeByNetworkProvider.notifier).value = value;
           },
         ),
+        if (probe != null && probe.http80Open && !probe.hasGeneralData)
+          DetailRow(
+            title: l.carrierPlanHttp80Open,
+            value: Text(
+              probe.http80LatencyMs > 0
+                  ? 'HTTP 80 · '
+                        '${l.carrierProbeReachableMs(probe.http80LatencyMs)}'
+                  : 'HTTP 80',
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: colors.success),
+            ),
+          ),
         if (probe != null)
           for (final plan in probe.detectedPlans)
             _buildDetectedPlanRow(context, plan),
@@ -396,6 +557,7 @@ class _CarrierDiagnosticsSectionState
   List<Widget> _buildCustomHostResultItems(
     BuildContext context,
     CustomCarrierHostProbeResult hostRes,
+    String activeSniOverride,
   ) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
@@ -417,13 +579,20 @@ class _CarrierDiagnosticsSectionState
       ),
       portRow(l.carrierCustomHostTlsRow, hostRes.tls443Ok, hostRes.tls443Ms),
       portRow(l.carrierCustomHostHttpRow, hostRes.http80Ok, hostRes.http80Ms),
-      if (hostRes.anyPortOpen && hostRes.host.isNotEmpty)
+      if (hostRes.captiveDetected)
+        ListItem(
+          leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+          title: Text(l.carrierCustomHostCaptiveWarn),
+        ),
+      if (hostRes.anyPortOpen &&
+          hostRes.host.isNotEmpty &&
+          activeSniOverride != hostRes.host.toLowerCase())
         ListItem(
           leading: _applyingSni
               ? const ActivityIndicator(size: 18)
               : GlyphIcon(AppGlyphs.bolt, color: colors.primary),
           title: Text(l.carrierCustomHostApplyTitle(hostRes.host)),
-          subtitle: Text(hostRes.host),
+          subtitle: Text(l.carrierCustomHostApplyDesc),
           trailing: const GlyphIcon(AppGlyphs.chevronForward),
           onTap: _applyingSni
               ? null
@@ -432,13 +601,15 @@ class _CarrierDiagnosticsSectionState
     ];
   }
 
-  Widget _buildCustomHostSection(BuildContext context) {
+  Widget _buildCustomHostSection(
+    BuildContext context,
+    String activeSniOverride,
+  ) {
     final l = context.appLocalizations;
+    final colors = context.colorScheme;
     final hostRes = _customHostResult;
-
     return generateSection(
       title: l.carrierCustomHostSection,
-      last: _summary.isEmpty,
       items: [
         FormRow(
           title: l.carrierCustomHostLabel,
@@ -473,41 +644,123 @@ class _CarrierDiagnosticsSectionState
           ),
         ),
         if (hostRes != null && hostRes.ok)
-          ..._buildCustomHostResultItems(context, hostRes),
-      ],
-    );
-  }
-
-  Widget _buildNodesSection(BuildContext context) {
-    if (_summary.isEmpty) return const SizedBox.shrink();
-    final l = context.appLocalizations;
-    return generateSection(
-      title: l.carrierProbeNodesSection,
-      last: true,
-      items: [
-        for (final entry in _summary.byCategory.entries)
-          DetailRow.text(
-            title: _planLabel(l, entry.key.id),
-            value: '${entry.value.length}',
+          ..._buildCustomHostResultItems(context, hostRes, activeSniOverride),
+        if (activeSniOverride.isNotEmpty)
+          ListItem(
+            leading: _applyingSni
+                ? const ActivityIndicator(size: 18)
+                : GlyphIcon(AppGlyphs.checkCircle, color: colors.success),
+            title: Text(l.carrierCustomHostActiveTitle(activeSniOverride)),
+            subtitle: Text(l.carrierCustomHostActiveDesc),
+            trailing: const GlyphIcon(AppGlyphs.undo),
+            onTap: _applyingSni ? null : () => unawaited(_clearSniOverride()),
           ),
       ],
     );
   }
 
+  List<Widget> _buildNodeSections(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    if (_loadingProfile) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 20),
+          child: Center(child: ActivityIndicator(size: 20)),
+        ),
+      ];
+    }
+    if (_summary.isEmpty) {
+      return [
+        generateSection(
+          title: l.carrierProbeNodesSection,
+          last: true,
+          items: [
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.info),
+              title: Text(l.carrierProbeEmptyNodes),
+            ),
+          ],
+        ),
+      ];
+    }
+    final activeProxyName = ref.watch(
+      activeProxyTargetProvider.select((target) => target?.proxyName),
+    );
+    final sections = <Widget>[];
+    final nonEmpty = [
+      for (final category in _orderedCarrierCategories)
+        if (_summary.byCategory[category] case final nodes?
+            when nodes.isNotEmpty)
+          (category: category, nodes: nodes),
+    ];
+    for (final (index, entry) in nonEmpty.indexed) {
+      sections.add(
+        generateSection(
+          title: '${_planLabel(l, entry.category.id)} (${entry.nodes.length})',
+          last: index == nonEmpty.length - 1,
+          items: [
+            for (final node in entry.nodes)
+              ListItem(
+                leading: GlyphIcon(
+                  activeProxyName == node.proxyName
+                      ? AppGlyphs.checkCircle
+                      : AppGlyphs.bolt,
+                  color: activeProxyName == node.proxyName
+                      ? colors.success
+                      : (entry.category.isCarrierPlan
+                            ? colors.primary
+                            : colors.onSurfaceVariant),
+                ),
+                title: Text(
+                  node.proxyName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  node.serviceHost.isNotEmpty
+                      ? '${node.proxyType.toUpperCase()} · ${node.serviceHost}'
+                      : node.proxyType.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: _matching
+                    ? null
+                    : () => unawaited(_selectNodeAndConnect(node.proxyName)),
+              ),
+          ],
+        ),
+      );
+    }
+    return sections;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final visible =
+    final showProbe =
         widget.showDiagnostics ??
         (system.isAndroid || ref.watch(mobileAppPluginProvider) != null);
-    if (!visible) return const SizedBox.shrink();
     final autoSwitch = ref.watch(autoSwitchNodeByNetworkProvider);
+    final smoothEnabled = ref.watch(optimize4gPresetProvider);
+    final activeSniOverride = ref.watch(customSniOverrideProvider);
+    final probe = _probe;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildProbeSection(context, autoSwitch),
-        _buildCustomHostSection(context),
-        _buildNodesSection(context),
+        if (showProbe) ...[
+          _buildProbeSection(context, autoSwitch),
+          if (probe != null && widget.doctorBuilder != null)
+            widget.doctorBuilder!(
+              context,
+              probe,
+              smoothEnabled,
+              () => unawaited(_enableSmoothZeroRated()),
+            ),
+          _buildCustomHostSection(context, activeSniOverride),
+        ],
+        ..._buildNodeSections(context),
       ],
     );
   }

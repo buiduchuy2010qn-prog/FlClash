@@ -21,6 +21,8 @@ class AndroidManager extends ConsumerStatefulWidget {
 
 class _AndroidContainerState extends ConsumerState<AndroidManager>
     with ServiceListener {
+  Timer? _widgetSyncTimer;
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +52,106 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       (_, next) => _setUsageRecording(next),
       fireImmediately: true,
     );
+    _listenWidgetInputs();
     service?.addListener(this);
     app?.onPackagesChanged = _reloadPackages;
+    app?.onSwitchFastestProxy = _switchFastestProxy;
+    unawaited(_hydrateStartupAndroidSettings());
+    ref.listenManual(excludeSSIDsProvider, (_, _) {
+      unawaited(
+        ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings(),
+      );
+    });
+  }
+
+  void _listenWidgetInputs() {
+    ref.listenManual(
+      currentProfileProvider,
+      (_, _) => _scheduleWidgetSync(),
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      activeProxyTargetProvider,
+      (_, _) => _scheduleWidgetSync(),
+    );
+    ref.listenManual(delayDataSourceProvider, (_, _) => _scheduleWidgetSync());
+    ref.listenManual(
+      subscriptionInsightsProvider,
+      (_, _) => _scheduleWidgetSync(),
+    );
+    ref.listenManual(profileSecurityProvider, (_, _) => _scheduleWidgetSync());
+    ref.listenManual(speedBoostPresetProvider, (_, _) => _scheduleWidgetSync());
+    ref.listenManual(
+      expiryAlertsEnabledProvider,
+      (_, _) => _scheduleWidgetSync(),
+    );
+    ref.listenManual(isStartProvider, (_, _) => _scheduleWidgetSync());
+  }
+
+  Future<void> _hydrateStartupAndroidSettings() async {
+    await Future.wait<Object?>([
+      ref.read(autoVpnOnCellularProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnOffWifiProvider.notifier).ensureHydrated(),
+      ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+      ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
+      ref.read(autoFailoverProvider.notifier).ensureHydrated(),
+      ref.read(autoShareOnVpnProvider.notifier).ensureHydrated(),
+      ref.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
+    ]);
+    if (!mounted) return;
+    await ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();
+  }
+
+  void _scheduleWidgetSync() {
+    _widgetSyncTimer?.cancel();
+    _widgetSyncTimer = Timer(const Duration(milliseconds: 600), () {
+      unawaited(_syncWidgetNow());
+    });
+  }
+
+  Future<void> _syncWidgetNow() async {
+    if (!mounted) return;
+    final profile = ref.read(currentProfileProvider);
+    final target = ref.read(activeProxyTargetProvider);
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(selectedMapProvider);
+    final delayMap = ref.read(delayDataSourceProvider);
+    final delayMs = target == null
+        ? null
+        : computeProxyDelayState(
+            proxyName: target.proxyName,
+            testUrl: target.testUrl,
+            groups: groups,
+            selectedMap: selectedMap,
+            delayMap: delayMap,
+          ).delay;
+    final deviceMeta = profile == null
+        ? null
+        : ref.read(effectiveProfileDeviceMetaProvider(profile.id));
+    final security = profile == null
+        ? null
+        : ref.read(profileSecurityProvider)[profile.id];
+    final expireSec = profile?.subscriptionInfo?.expire;
+    await app?.updateWidgetState(
+      profileName: profile?.realLabel ?? '',
+      activeNode: target?.proxyName ?? '',
+      activeDelayMs: delayMs != null && delayMs > 0 ? delayMs : null,
+      onlineDevices: deviceMeta?.onlineDevices,
+      deviceLimit: deviceMeta?.deviceLimit,
+      expireEpochSec: expireSec != null && expireSec > 0 ? expireSec : null,
+      securityLevel: security?.level.name ?? 'safe',
+      securityScore: security?.score ?? 100,
+      speedBoost: ref.read(speedBoostPresetProvider),
+      expiryAlertsEnabled: ref.read(expiryAlertsEnabledProvider),
+    );
+  }
+
+  void _switchFastestProxy() {
+    unawaited(
+      ref.read(proxiesActionProvider.notifier).selectFastestActiveGroup(),
+    );
   }
 
   /// What a close kept is stored once the service has answered it.
@@ -84,9 +184,14 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
 
   @override
   void dispose() {
+    _widgetSyncTimer?.cancel();
+    _widgetSyncTimer = null;
     debouncer.cancel(FunctionTag.reloadPackages);
     if (app?.onPackagesChanged == _reloadPackages) {
       app?.onPackagesChanged = null;
+    }
+    if (app?.onSwitchFastestProxy == _switchFastestProxy) {
+      app?.onSwitchFastestProxy = null;
     }
     service?.removeListener(this);
     super.dispose();

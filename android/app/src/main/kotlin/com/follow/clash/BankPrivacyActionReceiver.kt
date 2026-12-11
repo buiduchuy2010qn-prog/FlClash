@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -17,12 +18,32 @@ class BankPrivacyActionReceiver : BroadcastReceiver() {
         GlobalState.launch(Dispatchers.IO) {
             try {
                 val result = when (action) {
-                    Components.ACTION_HIDE_BANK_PRIVACY ->
-                        DeveloperPrivacyManager.enableBankPrivacy(app)
-                    Components.ACTION_RESTORE_BANK_PRIVACY ->
-                        DeveloperPrivacyManager.disableBankPrivacy(app)
+                    Components.ACTION_HIDE_BANK_PRIVACY -> {
+                        if (!DeveloperPrivacyManager.hasWriteSecureSettings(app)) {
+                            DeveloperPrivacyManager.grantPermission(app)
+                        }
+                        val targetMode =
+                            if (DeveloperPrivacyManager.resolveStealthMode(app) ==
+                                DeveloperPrivacyManager.STEALTH_MODE_FULL
+                            ) {
+                                DeveloperPrivacyManager.STEALTH_MODE_FULL
+                            } else {
+                                DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY
+                            }
+                        val hideRes = DeveloperPrivacyManager.setBankStealthMode(
+                            app,
+                            hide = true,
+                            modeOverride = targetMode,
+                        )
+                        BankGuardService.cancelBankAlert(app)
+                        BankGuardService.sync(app)
+                        hideRes
+                    }
+                    Components.ACTION_RESTORE_BANK_PRIVACY,
+                    Components.ACTION_AUTO_RESTORE_BANK_PRIVACY ->
+                        DeveloperPrivacyManager.setBankStealthMode(app, hide = false)
                     Components.ACTION_TOGGLE_BANK_PRIVACY ->
-                        DeveloperPrivacyManager.toggleBankPrivacy(app)
+                        DeveloperPrivacyManager.toggleBankStealth(app)
                     else -> null
                 }
                 val toastText = (result?.get("message") as? String)?.takeIf { it.isNotBlank() }
@@ -30,6 +51,7 @@ class BankPrivacyActionReceiver : BroadcastReceiver() {
                 if (toastText != null) {
                     GlobalState.application.showToast(toastText)
                 }
+                VpnWidgetController.refreshNow(app)
             } catch (error: Exception) {
                 GlobalState.log("BankPrivacyActionReceiver failed: $error")
             } finally {
@@ -42,6 +64,7 @@ class BankPrivacyActionReceiver : BroadcastReceiver() {
         val SUPPORTED_ACTIONS = setOf(
             Components.ACTION_HIDE_BANK_PRIVACY,
             Components.ACTION_RESTORE_BANK_PRIVACY,
+            Components.ACTION_AUTO_RESTORE_BANK_PRIVACY,
             Components.ACTION_TOGGLE_BANK_PRIVACY,
         )
     }

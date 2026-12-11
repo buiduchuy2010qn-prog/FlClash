@@ -25,28 +25,333 @@ class _DelayWindow {
 
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
+  static const _foregroundWatchdogInterval = Duration(seconds: 60);
+  static const _resumeCheckCooldown = Duration(seconds: 30);
+  static const _failoverConfirmDelay = Duration(milliseconds: 500);
+  static const _autoSubRefreshCooldown = Duration(minutes: 15);
+
   CoreController get _core => ref.read(coreHandlerProvider);
-
   _DelayWindow? _delayWindow;
-
   final Map<String, String> _pendingSelectedRollback = {};
-
+  final Map<String, DateTime> _quarantinedUntil = {};
+  final Map<int, DateTime> _lastAutoSubRefreshAt = {};
+  Timer? _autoPingTimer;
+  Timer? _watchdogTimer;
+  int _lastAutoPingEpoch = -1;
+  DateTime? _lastAutoCheckAt;
   Future<void>? _groupBuild;
-
   Future<void>? _nextGroupBuild;
 
   @override
   void build() {
-    ref.onDispose(() => _delayWindow?.cancelled.complete());
+    ref.onDispose(() {
+      _autoPingTimer?.cancel();
+      _watchdogTimer?.cancel();
+      _delayWindow?.cancelled.complete();
+    });
     ref.listen<int>(delayTestConcurrencyProvider, (_, next) {
       _delayWindow?.pool.concurrency = next;
     });
     ref.listen<bool>(autoSortAfterDelayTestProvider, (_, _) {});
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
+        _resetWatchdogState();
         cancelDelayTests();
       }
     });
+    ref.listen(runTimeProvider.select((state) => state != null), (prev, next) {
+      if (!next) {
+        _resetWatchdogState();
+      } else if (prev != true) {
+        _scheduleAutoPing();
+        _startWatchdog();
+      }
+    });
+    ref.listen(appVisibleProvider, (prev, next) {
+      if (prev == next || ref.read(runTimeProvider) == null) return;
+      _startWatchdog();
+      if (next &&
+          (_lastAutoCheckAt == null ||
+              DateTime.now().difference(_lastAutoCheckAt!) >=
+                  _resumeCheckCooldown)) {
+        _scheduleAutoPing();
+      }
+    });
+    ref.listen(groupsProvider, (prev, next) {
+      if ((prev == null || prev.isEmpty) &&
+          next.isNotEmpty &&
+          ref.read(runTimeProvider) != null) {
+        _scheduleAutoPing();
+      }
+    });
+    ref.listen(routeTrackerProvider.select((state) => state.coreEpoch), (
+      prev,
+      next,
+    ) {
+      if (next != prev &&
+          next != _lastAutoPingEpoch &&
+          ref.read(runTimeProvider) != null) {
+        _lastAutoPingEpoch = next;
+        _scheduleAutoPing();
+      }
+    });
+    ref.listen(routeTrackerProvider.select((state) => state.routeVersion), (
+      prev,
+      next,
+    ) {
+      if (next != prev && ref.read(runTimeProvider) != null) {
+        updateGroupsDebounce();
+      }
+    });
+  }
+
+  void _resetWatchdogState() {
+    _autoPingTimer?.cancel();
+    _autoPingTimer = null;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _lastAutoPingEpoch = -1;
+    _lastAutoCheckAt = null;
+  }
+
+  void _scheduleAutoPing() {
+    if (!ref.read(autoFailoverProvider)) return;
+    _autoPingTimer?.cancel();
+    _autoPingTimer = Timer(
+      const Duration(milliseconds: 600),
+      () => unawaited(_autoTestActiveGroup()),
+    );
+  }
+
+  void _startWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    if (!ref.read(appVisibleProvider)) return;
+    _watchdogTimer = Timer.periodic(_foregroundWatchdogInterval, (_) {
+      if (!ref.mounted ||
+          !ref.read(appVisibleProvider) ||
+          ref.read(runTimeProvider) == null ||
+          ref.read(coreStatusProvider) != CoreStatus.connected ||
+          !ref.read(autoFailoverProvider) ||
+          ref.read(delayTestingGroupsProvider).isNotEmpty) {
+        return;
+      }
+      unawaited(_autoTestActiveGroup());
+    });
+  }
+
+  bool _isQuarantined(String proxyName, DateTime now) {
+    _quarantinedUntil.removeWhere((_, until) => !now.isBefore(until));
+    final until = _quarantinedUntil[proxyName];
+    return until != null && now.isBefore(until);
+  }
+
+  Group? _resolvePrimaryLeafSelectorGroup() => resolvePrimarySelectorGroup(
+    visible: ref.read(visibleGroupsStateProvider).value,
+    allGroups: ref.read(groupsProvider),
+    selectedMap: ref.read(
+      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+    ),
+    allowNonSelectorFallback: true,
+  );
+
+  bool get _isRunningAndConnected =>
+      ref.mounted &&
+      ref.read(runTimeProvider) != null &&
+      ref.read(coreStatusProvider) == CoreStatus.connected;
+
+  Future<void> _autoTestActiveGroup() async {
+    if (!_isRunningAndConnected) return;
+    final primary = _resolvePrimaryLeafSelectorGroup();
+    if (primary == null || primary.all.isEmpty) return;
+    _lastAutoCheckAt = DateTime.now();
+    final leafProxy = resolveActiveLeafProxy(
+      primary: primary,
+      groups: ref.read(groupsProvider),
+      selectedMap: ref.read(selectedMapProvider),
+    );
+    if (leafProxy == null) return;
+    final testUrl = ref.read(realTestUrlProvider(primary.testUrl));
+    await _runDelayTests([
+      (proxies: [leafProxy], testUrl: testUrl),
+    ]);
+    if (!_isRunningAndConnected) return;
+    final activeDelay = _currentDelayOf(leafProxy.name, testUrl);
+    if (activeDelay > 0 && activeDelay < failoverSlowDelayMs) return;
+    if (primary.type != GroupType.Selector || !ref.read(autoFailoverProvider)) {
+      return;
+    }
+    await Future<void>.delayed(_failoverConfirmDelay);
+    if (!_isRunningAndConnected || !ref.read(autoFailoverProvider)) return;
+    await _runDelayTests([
+      (proxies: [leafProxy], testUrl: testUrl),
+    ]);
+    if (!_isRunningAndConnected) return;
+    final confirmed = _currentDelayOf(leafProxy.name, testUrl);
+    if (confirmed > 0 && confirmed < failoverSlowDelayMs) return;
+    if (confirmed <= 0) {
+      _quarantinedUntil[leafProxy.name] = DateTime.now().add(
+        failoverQuarantineTtl,
+      );
+    }
+    await selectFastestProxy(primary.name, automatic: true);
+  }
+
+  int _currentDelayOf(String proxyName, String testUrl) =>
+      computeProxyDelayState(
+        proxyName: proxyName,
+        testUrl: testUrl,
+        groups: ref.read(groupsProvider),
+        selectedMap: ref.read(selectedMapProvider),
+        delayMap: ref.read(delayDataSourceProvider),
+      ).delay;
+
+  Future<bool> _tryRecoverDeadSubscription() async {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null ||
+        profile.type != ProfileType.url ||
+        profile.url.isEmpty) {
+      return false;
+    }
+    final now = DateTime.now();
+    final last = _lastAutoSubRefreshAt[profile.id];
+    if (last != null && now.difference(last) < _autoSubRefreshCooldown) {
+      return false;
+    }
+    _lastAutoSubRefreshAt[profile.id] = now;
+    try {
+      await ref.read(profilesActionProvider.notifier).updateProfile(profile);
+      if (!ref.mounted) return false;
+      await updateGroups();
+      return true;
+    } catch (e) {
+      commonPrint.log(
+        'auto subscription recovery failed: $e',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+  }
+
+  Future<void> selectFastestActiveGroup({
+    bool automatic = false,
+    bool manualHeal = false,
+  }) async {
+    final primary = _resolvePrimaryLeafSelectorGroup();
+    if (primary == null) return;
+    await selectFastestProxy(
+      primary.name,
+      automatic: automatic,
+      manualHeal: manualHeal,
+    );
+  }
+
+  Future<void> selectFastestProxy(
+    String groupName, {
+    bool automatic = false,
+    bool manualHeal = false,
+    bool allowSubscriptionRecovery = true,
+  }) async {
+    final allGroups = ref.read(groupsProvider);
+    final group = allGroups.getGroup(groupName);
+    if (group == null || group.all.isEmpty) return;
+    final testing = ref.read(delayTestingGroupsProvider.notifier);
+    if (!testing.start(groupName)) return;
+    var recoverNeeded = false;
+    try {
+      final testUrl = ref.read(realTestUrlProvider(group.testUrl));
+      final now = DateTime.now();
+      final probed = await probeFastestProxyCandidates(
+        group: group,
+        allGroups: allGroups,
+        selectedMap: ref.read(selectedMapProvider),
+        candidates: filterFastestProxyCandidates(group, allGroups),
+        automatic: automatic,
+        manualHeal: manualHeal,
+        autoFailoverEnabled: ref.read(autoFailoverProvider),
+        isMounted: () => ref.mounted,
+        isQuarantined: (name) => _isQuarantined(name, now),
+        delayTest: (batch) => delayTest(batch, group.testUrl),
+        delayOf: (name) => _currentDelayOf(name, testUrl),
+      );
+      if (!ref.mounted) return;
+      final picked = pickBestProbedProxy(
+        probed: probed,
+        delayOf: (name) => _currentDelayOf(name, testUrl),
+        automatic: automatic,
+        isQuarantined: (name) => _isQuarantined(name, DateTime.now()),
+      );
+      if (picked == null) {
+        recoverNeeded =
+            allowSubscriptionRecovery && await _tryRecoverDeadSubscription();
+        if (!recoverNeeded && !automatic && !manualHeal) {
+          dialogs.showBanner(
+            currentAppLocalizations.noAvailableProxyTip,
+            level: BannerLevel.warning,
+          );
+        }
+      } else {
+        await _applyFastestPick(
+          group: group,
+          picked: picked,
+          testUrl: testUrl,
+          automatic: automatic,
+          manualHeal: manualHeal,
+        );
+      }
+    } finally {
+      testing.stop(groupName);
+    }
+    if (recoverNeeded && ref.mounted) {
+      await selectFastestProxy(
+        groupName,
+        automatic: automatic,
+        manualHeal: manualHeal,
+        allowSubscriptionRecovery: false,
+      );
+    }
+  }
+
+  Future<void> _applyFastestPick({
+    required Group group,
+    required ({Proxy proxy, int delay}) picked,
+    required String testUrl,
+    required bool automatic,
+    required bool manualHeal,
+  }) async {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(selectedMapProvider);
+    final currentName = group.getCurrentSelectedName(
+      selectedMap[group.name] ?? '',
+    );
+    final switched = picked.proxy.name != currentName;
+    if ((automatic || manualHeal) && switched) {
+      final lookup = resolveCurrentLeafName(
+        group: group,
+        groups: groups,
+        selectedMap: selectedMap,
+      );
+      if (!shouldAcceptAutoSwitchDelay(
+        currentDelay: _currentDelayOf(lookup, testUrl),
+        candidateDelay: picked.delay,
+        manualHeal: manualHeal,
+      )) {
+        return;
+      }
+    }
+    if (switched && group.type == GroupType.Selector) {
+      await changeProxy(groupName: group.name, proxyName: picked.proxy.name);
+      updateGroupsDebounce();
+    }
+    if (manualHeal || (automatic && !switched)) return;
+    final label = '${picked.delay}ms';
+    final l10n = currentAppLocalizations;
+    dialogs.showBanner(
+      automatic
+          ? l10n.autoFailoverSwitchedTip(picked.proxy.name, label)
+          : l10n.fastestProxySelectedTip(picked.proxy.name, label),
+      level: BannerLevel.success,
+    );
   }
 
   void cancelDelayTests() {

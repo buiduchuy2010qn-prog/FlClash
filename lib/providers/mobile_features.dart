@@ -7,8 +7,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 export 'package:fl_clash/plugins/app.dart'
-    show BankPrivacyResult, BankPrivacyStatus;
+    show
+        AdbDiagnosticReport,
+        AdbDiagnosticResult,
+        AdbPairNotificationResult,
+        AdbPairResultData,
+        BankPrivacyResult,
+        BankPrivacyStatus,
+        CellularIpResetResult,
+        HotspotAutomationConfig,
+        HotspotDailyHistory,
+        ShizukuState,
+        ShizukuTetherActionResult,
+        ShizukuTetherStatus,
+        SoftApConfigData,
+        SoftApConfigInfo,
+        TetherConnectedClient,
+        TetherDailyHistoryDay;
+
 export 'network_presets.dart';
+export 'subscription_insights.dart';
 
 final mobileAppPluginProvider = Provider<App?>((_) => app);
 
@@ -232,6 +250,24 @@ class AutoFailoverNotifier extends PersistedBoolNotifier {
 
   @override
   Future<void> writeValue(bool value) => preferences.setAutoFailover(value);
+
+  void _syncNativeAutoFailover(bool enabled) {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin != null) {
+      unawaited(plugin.setAutoFailover(enabled));
+    }
+  }
+
+  @override
+  void onHydrated(bool saved) {
+    _syncNativeAutoFailover(saved);
+  }
+
+  @override
+  set value(bool next) {
+    super.value = next;
+    _syncNativeAutoFailover(next);
+  }
 
   void toggle() => value = !state;
 
@@ -501,11 +537,66 @@ class AutoShareOnVpnNotifier extends PersistedBoolNotifier {
 
   @override
   Future<void> writeValue(bool value) => preferences.setAutoShareOnVpn(value);
+
+  Future<void> _syncNativeAutoShare(bool autoShare) async {
+    final includeUsb = await ref
+        .read(tetherIncludeUsbProvider.notifier)
+        .ensureHydrated();
+    if (isDisposed) return;
+    await ref
+        .read(mobileAppPluginProvider)
+        ?.syncAutoShareOnVpn(autoShareOnVpn: autoShare, includeUsb: includeUsb);
+  }
+
+  @override
+  void onHydrated(bool saved) {
+    unawaited(_syncNativeAutoShare(saved));
+  }
+
+  @override
+  set value(bool next) {
+    super.value = next;
+    unawaited(_syncNativeAutoShare(next));
+  }
 }
 
 final autoShareOnVpnProvider = NotifierProvider<AutoShareOnVpnNotifier, bool>(
   AutoShareOnVpnNotifier.new,
 );
+
+class TetherIncludeUsbNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getTetherIncludeUsb();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setTetherIncludeUsb(value);
+
+  Future<void> _syncNativeIncludeUsb(bool includeUsb) async {
+    final autoShare = await ref
+        .read(autoShareOnVpnProvider.notifier)
+        .ensureHydrated();
+    if (isDisposed) return;
+    await ref
+        .read(mobileAppPluginProvider)
+        ?.syncAutoShareOnVpn(autoShareOnVpn: autoShare, includeUsb: includeUsb);
+  }
+
+  @override
+  void onHydrated(bool saved) {
+    unawaited(_syncNativeIncludeUsb(saved));
+  }
+
+  @override
+  set value(bool next) {
+    super.value = next;
+    unawaited(_syncNativeIncludeUsb(next));
+  }
+}
+
+final tetherIncludeUsbProvider =
+    NotifierProvider<TetherIncludeUsbNotifier, bool>(
+      TetherIncludeUsbNotifier.new,
+    );
 
 class AutoSwitchNodeByNetworkNotifier extends PersistedBoolNotifier {
   @override

@@ -1,0 +1,413 @@
+package com.follow.clash.tether
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.SystemClock
+import com.follow.clash.RunState
+import com.follow.clash.ServiceState
+import com.follow.clash.common.Components
+import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
+import com.follow.clash.common.postActionAlertNotification
+import com.follow.clash.common.postAlertNotification
+import com.follow.clash.core.Core
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
+
+internal object ShizukuTetherWatchdog {
+    const val WATCHDOG_INTERVAL_MS = 2500L
+    const val WATCHDOG_AP_DOWN_STRIKES = 3
+    const val WATCHDOG_AP_STARTUP_POLLS = 10
+    const val WATCHDOG_HEAL_MAX_ATTEMPTS = 6
+    const val WATCHDOG_VPN_GRACE_POLLS = 4
+    const val HOTSPOT_QUOTA_ALERT_ID = 9322
+    const val HOTSPOT_QUOTA_WARN_ALERT_ID = 9323
+    const val HOTSPOT_AUTO_STOP_ALERT_ID = 9324
+    const val HOTSPOT_NEW_CLIENT_ALERT_BASE_ID = 9400
+
+    fun decideAutomationStopReason(
+        nowMs: Long,
+        sleepTimerEndMs: Long,
+        batteryGuardPercent: Int,
+        batteryPercent: Int,
+        isCharging: Boolean,
+        idleAutoStopMinutes: Int,
+        clientCount: Int,
+        zeroClientsSinceMs: Long,
+    ): ShizukuTetherManager.AutomationStopReason {
+        if (sleepTimerEndMs > 0L && nowMs >= sleepTimerEndMs) {
+            return ShizukuTetherManager.AutomationStopReason.SLEEP_TIMER
+        }
+        if (batteryGuardPercent > 0 && batteryPercent in 1..100 && !isCharging && batteryPercent <= batteryGuardPercent) {
+            return ShizukuTetherManager.AutomationStopReason.BATTERY_LOW
+        }
+        if (idleAutoStopMinutes > 0 && clientCount == 0 && zeroClientsSinceMs > 0L) {
+            val elapsedMs = nowMs - zeroClientsSinceMs
+            if (elapsedMs >= idleAutoStopMinutes.toLong() * 60_000L) {
+                return ShizukuTetherManager.AutomationStopReason.IDLE_TIMEOUT
+            }
+        }
+        return ShizukuTetherManager.AutomationStopReason.NONE
+    }
+
+    fun decideWatchdogAction(
+        coreUp: Boolean,
+        svcUp: Boolean,
+        hotspotUp: Boolean,
+        hotspotSeenUp: Boolean,
+        consecutiveApDown: Int,
+        startupPolls: Int,
+        vpnRunning: Boolean,
+        vpnStartingOrRequested: Boolean,
+        consecutiveHealFailures: Int,
+        vpnGraceWaits: Int,
+        strictKillSwitch: Boolean = true,
+        apDownStrikeLimit: Int = WATCHDOG_AP_DOWN_STRIKES,
+        apStartupGraceLimit: Int = WATCHDOG_AP_STARTUP_POLLS,
+        healMaxAttempts: Int = WATCHDOG_HEAL_MAX_ATTEMPTS,
+        vpnGraceLimit: Int = WATCHDOG_VPN_GRACE_POLLS,
+    ): ShizukuTetherManager.WatchdogAction {
+        if (vpnRunning && coreUp) {
+            if (!svcUp) {
+                return when {
+                    consecutiveHealFailures == 0 -> ShizukuTetherManager.WatchdogAction.REATTACH_HELPER
+                    consecutiveHealFailures < healMaxAttempts -> ShizukuTetherManager.WatchdogAction.HEAL
+                    else -> ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST
+                }
+            }
+            if (hotspotUp) return ShizukuTetherManager.WatchdogAction.HEALTHY
+            if (hotspotSeenUp) {
+                return if (consecutiveApDown + 1 >= apDownStrikeLimit) {
+                    ShizukuTetherManager.WatchdogAction.STOP_AP_CLOSED
+                } else {
+                    ShizukuTetherManager.WatchdogAction.HEALTHY
+                }
+            }
+            return if (startupPolls + 1 >= apStartupGraceLimit) {
+                ShizukuTetherManager.WatchdogAction.STOP_AP_CLOSED
+            } else {
+                ShizukuTetherManager.WatchdogAction.HEALTHY
+            }
+        }
+        if (vpnRunning) {
+            if (consecutiveHealFailures < healMaxAttempts) {
+                return ShizukuTetherManager.WatchdogAction.HEAL
+            }
+            if (!svcUp || strictKillSwitch) {
+                return ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST
+            }
+            return ShizukuTetherManager.WatchdogAction.GRACE_WAIT
+        }
+        if (svcUp && hotspotSeenUp && !hotspotUp && consecutiveApDown + 1 >= apDownStrikeLimit) {
+            return ShizukuTetherManager.WatchdogAction.STOP_AP_CLOSED
+        }
+        if (!strictKillSwitch) {
+            return ShizukuTetherManager.WatchdogAction.GRACE_WAIT
+        }
+        if (vpnStartingOrRequested && vpnGraceWaits < vpnGraceLimit) {
+            return ShizukuTetherManager.WatchdogAction.GRACE_WAIT
+        }
+        if (vpnGraceWaits < 2) {
+            return ShizukuTetherManager.WatchdogAction.GRACE_WAIT
+        }
+        return ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST
+    }
+
+    fun readBatteryPercentAndCharging(context: Context): Pair<Int, Boolean> {
+        val statusIntent = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull() ?: return -1 to false
+        val level = statusIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = statusIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val status = statusIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        val pct = if (level >= 0) ((level * 100) / scale).coerceIn(0, 100) else -1
+        return pct to charging
+    }
+
+    fun dispatchEnforcementAlerts(context: Context, result: PollEnforcementResult) {
+        for (event in result.newlyBlocked) {
+            val body = if (event.reason == HotspotClientTracker.REASON_TIME_LIMIT) {
+                context.localizedString(
+                    CommonR.string.tether_quota_blocked_time_body,
+                    "%1\$s reached its %2\$d-minute daily limit and was blocked.",
+                    event.displayName,
+                    event.limitValue,
+                )
+            } else {
+                context.localizedString(
+                    CommonR.string.tether_quota_blocked_data_body,
+                    "%1\$s reached its %2\$d MB daily limit and was blocked.",
+                    event.displayName,
+                    event.limitValue,
+                )
+            }
+            context.postAlertNotification(
+                id = HOTSPOT_QUOTA_ALERT_ID,
+                title = context.localizedString(
+                    CommonR.string.tether_quota_blocked_title,
+                    "Hotspot Device Limit Reached",
+                ),
+                body = body,
+            )
+        }
+        for (warn in result.quotaWarnings) {
+            val body = if (warn.reason == HotspotClientTracker.REASON_TIME_LIMIT) {
+                context.localizedString(
+                    CommonR.string.tether_quota_warn_time_body,
+                    "%1\$s has used %2\$d%% of its %3\$d-minute daily time limit.",
+                    warn.displayName,
+                    warn.percentUsed,
+                    warn.limitValue,
+                )
+            } else {
+                context.localizedString(
+                    CommonR.string.tether_quota_warn_data_body,
+                    "%1\$s has used %2\$d%% of its %3\$d MB daily data limit.",
+                    warn.displayName,
+                    warn.percentUsed,
+                    warn.limitValue,
+                )
+            }
+            context.postAlertNotification(
+                id = HOTSPOT_QUOTA_WARN_ALERT_ID,
+                title = context.localizedString(
+                    CommonR.string.tether_quota_warn_title,
+                    "Hotspot Limit Almost Reached",
+                ),
+                body = body,
+            )
+        }
+        for (client in result.newlyConnectedClients) {
+            val notifId = HOTSPOT_NEW_CLIENT_ALERT_BASE_ID + (client.mac.hashCode() and 0x1F)
+            val blockIntent = Intent(Components.ACTION_BLOCK_HOTSPOT_CLIENT).apply {
+                component = Components.hotspotActionReceiver
+                putExtra(Components.EXTRA_CLIENT_MAC, client.mac)
+                putExtra(Components.EXTRA_NOTIFICATION_ID, notifId)
+            }
+            val blockPi = PendingIntent.getBroadcast(
+                context,
+                notifId,
+                blockIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            context.postActionAlertNotification(
+                id = notifId,
+                title = context.localizedString(
+                    CommonR.string.tether_new_client_title,
+                    "New Hotspot Device Joined",
+                ),
+                body = context.localizedString(
+                    CommonR.string.tether_new_client_body,
+                    "%1\$s (%2\$s) just connected to your VPN Wi-Fi hotspot.",
+                    client.displayName,
+                    client.ip,
+                ),
+                actionLabel = context.localizedString(
+                    CommonR.string.tether_action_block_now,
+                    "Block Now",
+                ),
+                actionIntent = blockPi,
+            )
+        }
+    }
+
+    fun dispatchAutoStopAlert(
+        appContext: Context,
+        reason: ShizukuTetherManager.AutomationStopReason,
+        batteryPercent: Int,
+        idleAutoStopMinutes: Int,
+    ) {
+        val body = when (reason) {
+            ShizukuTetherManager.AutomationStopReason.SLEEP_TIMER -> appContext.localizedString(
+                CommonR.string.tether_autostop_timer_body,
+                "Hotspot stopped automatically because the sleep timer ended.",
+            )
+            ShizukuTetherManager.AutomationStopReason.BATTERY_LOW -> appContext.localizedString(
+                CommonR.string.tether_autostop_battery_body,
+                "Hotspot stopped because phone battery dropped to %1\$d%%.",
+                batteryPercent,
+            )
+            ShizukuTetherManager.AutomationStopReason.IDLE_TIMEOUT -> appContext.localizedString(
+                CommonR.string.tether_autostop_idle_body,
+                "Hotspot stopped automatically after %1\$d minutes with no connected devices.",
+                idleAutoStopMinutes,
+            )
+            ShizukuTetherManager.AutomationStopReason.NONE -> ""
+        }
+        if (body.isNotEmpty()) {
+            appContext.postAlertNotification(
+                id = HOTSPOT_AUTO_STOP_ALERT_ID,
+                title = appContext.localizedString(
+                    CommonR.string.tether_autostop_title,
+                    "Hotspot Auto-Stopped",
+                ),
+                body = body,
+            )
+        }
+    }
+
+    internal interface LoopHost {
+        val binder: ShizukuTetherBinder
+        fun isSessionActive(): Boolean
+        fun isInVpnRestartGrace(): Boolean
+        fun isStrictKillSwitch(context: Context): Boolean
+        fun recordPolledClients(clients: List<Map<String, String>>, hotspotUp: Boolean)
+        fun applyEnforcement(context: Context, svc: ITetherService, result: PollEnforcementResult)
+        fun tryReattachHelperOnly(appContext: Context): Boolean
+        fun tryHealTether(appContext: Context): Boolean
+        fun stopForAutomation(appContext: Context)
+        fun stopForApClosed(appContext: Context)
+        fun stopForVpnLost(appContext: Context, vpnRunning: Boolean, svcUp: Boolean)
+    }
+
+    fun launchLoop(
+        scope: CoroutineScope,
+        appContext: Context,
+        host: LoopHost,
+    ): Job = scope.launch {
+        var hotspotSeenUp = false
+        var consecutiveApDown = 0
+        var startupPolls = 0
+        var consecutiveHealFailures = 0
+        var vpnGraceWaits = 0
+        var zeroClientsSinceMs = 0L
+        while (isActive && host.isSessionActive()) {
+            delay(WATCHDOG_INTERVAL_MS)
+            if (!host.isSessionActive()) break
+            val coreUp = Core.isTetherTunRunning()
+            val svc = host.binder.service ?: AdbHelperRegistry.live()?.also {
+                host.binder.service = it
+                host.binder.isAdbBound = true
+            }
+            val binderUp = if (host.binder.isAdbBound) {
+                runCatching { svc?.asBinder()?.pingBinder() == true }.getOrDefault(false)
+            } else {
+                runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+            }
+            val svcUp = binderUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
+            val hotspotUp = svcUp && runCatching { svc.isWifiHotspotActive }.getOrDefault(false)
+            val vpnRunning = ServiceState.isVpnRunning
+            val vpnStartingOrRequested = !vpnRunning && (
+                host.isInVpnRestartGrace() ||
+                    ServiceState.runState.value == RunState.STARTING ||
+                    (ServiceState.isRunRequested && !ServiceState.isRunning)
+                )
+            val strictKillSwitch = host.isStrictKillSwitch(appContext) && !host.isInVpnRestartGrace()
+
+            when (
+                decideWatchdogAction(
+                    coreUp, svcUp, hotspotUp, hotspotSeenUp, consecutiveApDown, startupPolls,
+                    vpnRunning, vpnStartingOrRequested, consecutiveHealFailures, vpnGraceWaits, strictKillSwitch,
+                )
+            ) {
+                ShizukuTetherManager.WatchdogAction.HEALTHY -> {
+                    consecutiveHealFailures = 0
+                    vpnGraceWaits = 0
+                    if (hotspotUp) {
+                        hotspotSeenUp = true
+                        consecutiveApDown = 0
+                        val clients = ShizukuTetherStatusAndDiag.parseConnectedClientsJson(
+                            runCatching { svc.connectedClientsJson }.getOrNull(),
+                        )
+                        host.recordPolledClients(clients, hotspotUp = true)
+                        val trafficJson = runCatching { svc.clientTrafficStatsJson }.getOrNull()
+                        val enforcement = HotspotClientStore.recordPoll(appContext, clients, trafficJson)
+                        host.applyEnforcement(appContext, svc, enforcement)
+                        LiveTelemetry.updateHotspot(true, clients.size)
+
+                        val nowWallMs = System.currentTimeMillis()
+                        zeroClientsSinceMs = if (clients.isEmpty()) {
+                            if (zeroClientsSinceMs == 0L) nowWallMs else zeroClientsSinceMs
+                        } else {
+                            0L
+                        }
+                        val autoCfg = HotspotClientStore.getAutomationConfig(appContext)
+                        val (batPct, charging) = if (autoCfg.batteryGuardPercent > 0) {
+                            readBatteryPercentAndCharging(appContext)
+                        } else {
+                            -1 to false
+                        }
+                        val autoStopReason = decideAutomationStopReason(
+                            nowWallMs, autoCfg.sleepTimerEndMs, autoCfg.batteryGuardPercent,
+                            batPct, charging, autoCfg.idleAutoStopMinutes, clients.size, zeroClientsSinceMs,
+                        )
+                        if (autoStopReason != ShizukuTetherManager.AutomationStopReason.NONE) {
+                            GlobalState.log("Hotspot automation stopped session: $autoStopReason")
+                            host.stopForAutomation(appContext)
+                            dispatchAutoStopAlert(
+                                appContext, autoStopReason, batPct, autoCfg.idleAutoStopMinutes,
+                            )
+                            break
+                        }
+                    } else if (hotspotSeenUp) {
+                        consecutiveApDown++
+                    } else {
+                        startupPolls++
+                    }
+                }
+
+                ShizukuTetherManager.WatchdogAction.REATTACH_HELPER -> {
+                    if (host.tryReattachHelperOnly(appContext)) {
+                        consecutiveHealFailures = 0
+                        vpnGraceWaits = 0
+                    } else {
+                        consecutiveHealFailures++
+                        vpnGraceWaits = 0
+                        if (host.tryHealTether(appContext)) {
+                            consecutiveHealFailures = 0
+                            consecutiveApDown = 0
+                        }
+                    }
+                }
+
+                ShizukuTetherManager.WatchdogAction.GRACE_WAIT -> {
+                    vpnGraceWaits++
+                    if (svcUp && hotspotSeenUp) {
+                        if (hotspotUp) consecutiveApDown = 0 else consecutiveApDown++
+                    }
+                    if (!strictKillSwitch && vpnRunning && !coreUp && vpnGraceWaits % 3 == 0) {
+                        if (host.tryHealTether(appContext)) {
+                            consecutiveHealFailures = 0
+                            consecutiveApDown = 0
+                            vpnGraceWaits = 0
+                        }
+                    }
+                }
+
+                ShizukuTetherManager.WatchdogAction.HEAL -> {
+                    consecutiveHealFailures++
+                    vpnGraceWaits = 0
+                    if (host.tryHealTether(appContext)) {
+                        consecutiveHealFailures = 0
+                        consecutiveApDown = 0
+                    }
+                }
+
+                ShizukuTetherManager.WatchdogAction.STOP_AP_CLOSED -> {
+                    GlobalState.log("Tether watchdog observed hotspot off while VPN stayed active")
+                    host.stopForApClosed(appContext)
+                    break
+                }
+
+                ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST -> {
+                    GlobalState.log(
+                        "Tether watchdog triggered teardown (core=$coreUp svc=$svcUp ap=$hotspotUp vpn=$vpnRunning)",
+                    )
+                    host.stopForVpnLost(appContext, vpnRunning, svcUp)
+                    break
+                }
+            }
+        }
+    }
+}

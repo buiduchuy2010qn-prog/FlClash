@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/ip_quality.dart';
+import 'package:fl_clash/features/smart_hub/leak_check_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/ip_quality.dart';
@@ -115,7 +118,20 @@ class _IpQualityDetail extends ConsumerWidget {
           ),
         generateSection(
           title: localizations.other,
-          items: const [_HideIpItem()],
+          items: [
+            const _HideIpItem(),
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.verified),
+              title: Text(localizations.leakCheckTitle),
+              subtitle: Text(
+                localizations.leakCheckDesc,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              onTap: () => unawaited(showLeakCheckSheet(context)),
+            ),
+          ],
         ),
         ListFooter(text: localizations.detectionTip, last: true),
       ],

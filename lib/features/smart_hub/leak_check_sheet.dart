@@ -25,11 +25,20 @@ const _ipv6ProbeUrls = [
 ];
 
 class LeakProbeRecord {
-  const LeakProbeRecord({this.ip, this.loc, this.tls, this.error});
+  const LeakProbeRecord({
+    this.ip,
+    this.loc,
+    this.tls,
+    this.exit,
+    this.delayMs,
+    this.error,
+  });
 
   final String? ip;
   final String? loc;
   final String? tls;
+  final String? exit;
+  final int? delayMs;
   final String? error;
 
   bool get hasIp => ip != null && ip!.isNotEmpty;
@@ -39,38 +48,38 @@ LeakProbeRecord parseLeakProbeResult(OutboundIpResult result) {
   if (result.error != null || result.body.trim().isEmpty) {
     return LeakProbeRecord(error: result.error);
   }
+  final trace = parseCloudflareTrace(result.body);
+  final exit = result.chains.firstOrNull?.trim();
+  final delayMs = result.delay > 0 ? result.delay : null;
   final parsedInfo = parseOutboundIp(result);
   if (parsedInfo != null && parsedInfo.ip.trim().isNotEmpty) {
     return LeakProbeRecord(
       ip: parsedInfo.ip.trim(),
       loc: parsedInfo.countryCode.trim().isEmpty
-          ? null
+          ? trace['loc']
           : parsedInfo.countryCode.trim(),
+      tls: trace['tls'],
+      exit: exit != null && exit.isNotEmpty ? exit : null,
+      delayMs: delayMs,
+    );
+  }
+  final traceIp = trace['ip'];
+  if (traceIp != null && traceIp.isNotEmpty) {
+    return LeakProbeRecord(
+      ip: traceIp,
+      loc: trace['loc'],
+      tls: trace['tls'],
+      exit: exit != null && exit.isNotEmpty ? exit : null,
+      delayMs: delayMs,
     );
   }
   final trimmed = result.body.trim();
-  String? ip;
-  String? loc;
-  String? tls;
-  for (final rawLine in trimmed.split('\n')) {
-    final line = rawLine.trim();
-    final sep = line.indexOf('=');
-    if (sep <= 0) continue;
-    final key = line.substring(0, sep).trim();
-    final value = line.substring(sep + 1).trim();
-    if (key == 'ip' && value.isNotEmpty) {
-      ip = value;
-    } else if (key == 'loc' && value.isNotEmpty) {
-      loc = value;
-    } else if (key == 'tls' && value.isNotEmpty) {
-      tls = value;
-    }
-  }
-  if (ip != null) {
-    return LeakProbeRecord(ip: ip, loc: loc, tls: tls);
-  }
   if (InternetAddress.tryParse(trimmed) != null) {
-    return LeakProbeRecord(ip: trimmed);
+    return LeakProbeRecord(
+      ip: trimmed,
+      exit: exit != null && exit.isNotEmpty ? exit : null,
+      delayMs: delayMs,
+    );
   }
   return const LeakProbeRecord();
 }
@@ -197,6 +206,11 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
         _directIpv6?.ip != null &&
         _tunnelIpv6!.ip == _directIpv6!.ip;
     final overallSafe = tunnelProtected && dnsProtected && !ipv6Leaked;
+    final metaParts = <String>[
+      if (_tunnelIpv4?.exit case final exit? when exit.isNotEmpty) exit,
+      if (_tunnelIpv4?.delayMs case final delay? when delay > 0) '$delay ms',
+      if (_tunnelIpv4?.tls case final tls? when tls.isNotEmpty) tls,
+    ];
 
     return generateSection(
       title: l.leakCheckTitle,
@@ -213,6 +227,8 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
           title: Text(overallSafe ? l.leakCheckProtected : l.leakCheckExposed),
           subtitle: Text(l.leakCheckDesc),
         ),
+        if (metaParts.isNotEmpty && !_running)
+          DetailRow(title: l.outbound, value: Text(metaParts.join(' · '))),
         DetailRow(
           title: l.leakCheckTunnelIp,
           copyText: hideIp ? null : _tunnelIpv4?.ip,

@@ -1,30 +1,46 @@
 package com.follow.clash.plugins
 
 import android.content.Context
-import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
-import com.follow.clash.RootHotspotManager
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPairingService
 import com.follow.clash.adbpair.AdbShellGrant
 import com.follow.clash.carrier.CarrierPlanProbe
+import com.follow.clash.common.ServiceRuntimeHooks
+import com.follow.clash.common.postAlertNotification
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel.Result
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Handles Wave D Android-native MethodChannel actions (carrier diagnostics,
- * OEM compatibility helpers, root hotspot sharing, and on-device Wireless ADB
- * pairing + 1-tap Bank Privacy permission grant).
+ * Dispatches Android-native MethodChannel actions for Tether/Hotspot, Bank Privacy,
+ * Wireless ADB pairing, Carrier diagnostics, OEM helpers, alerts, and auto-failover.
  */
 internal class AppNativeExtras(
     private val application: Context,
+    private val systemActions: AppSystemActions,
     private val requestNotificationPermission: ((Boolean) -> Unit) -> Unit,
     private val reply: (Result, suspend () -> Any?) -> Unit,
     private val onMainThread: (() -> Unit) -> Unit,
 ) {
+    private val tetherChannel = AppTetherChannel(
+        application = application,
+        systemActions = systemActions,
+        reply = reply,
+        onMainThread = onMainThread,
+    )
+
+    private val bankChannel = AppBankChannel(
+        application = application,
+        requestNotificationPermission = requestNotificationPermission,
+        reply = reply,
+        onMainThread = onMainThread,
+    )
+
     fun handle(call: MethodCall, result: Result): Boolean {
+        if (tetherChannel.handle(call, result)) return true
+        if (bankChannel.handle(call, result)) return true
         when (call.method) {
             "probeCarrierPlans" -> reply(result) {
                 CarrierPlanProbe.probe(application)
@@ -43,19 +59,6 @@ internal class AppNativeExtras(
 
             "openOemBackgroundSettings" -> onMainThread {
                 result.success(OemCompatHelper.openOemBackgroundSettings(application))
-            }
-
-            "setRootHotspotShare" -> reply(result) {
-                if (call.argument<Boolean>("enabled") == true) {
-                    RootHotspotManager.enable(application)
-                } else {
-                    RootHotspotManager.disable(application)
-                    false
-                }
-            }
-
-            "isRootHotspotActive", "getRootHotspotStatus" -> {
-                result.success(RootHotspotManager.isActive)
             }
 
             "startAdbPairing", "startAdbPairNotification" -> reply(result) {
@@ -90,12 +93,35 @@ internal class AppNativeExtras(
                 AdbShellGrant.getPairingStatusMap(application)
             }
 
-            "autoGrantBankPermissionViaAdb", "grantDeveloperPrivacyPermission" -> reply(result) {
-                DeveloperPrivacyManager.autoGrantPermissionViaAdb(application)
-            }
-
             "openWirelessDebuggingSettings" -> onMainThread {
                 result.success(AdbPairClient.openWirelessDebuggingSettings(application))
+            }
+
+            "showAlertNotification" -> {
+                val id = call.argument<Number>("id")?.toInt() ?: 2100
+                val title = call.argument<String>("title").orEmpty()
+                val body = call.argument<String>("body").orEmpty()
+                result.success(
+                    if (title.isNotEmpty() || body.isNotEmpty()) {
+                        application.postAlertNotification(id, title, body)
+                    } else {
+                        false
+                    },
+                )
+            }
+
+            "openApnSettings" -> onMainThread {
+                result.success(systemActions.openApnSettings())
+            }
+
+            "openDateSettings" -> onMainThread {
+                result.success(systemActions.openDateSettings())
+            }
+
+            "setAutoFailover" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                ServiceRuntimeHooks.setAutoFailoverEnabled(application, enabled)
+                result.success(true)
             }
 
             else -> return false

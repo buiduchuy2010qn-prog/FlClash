@@ -12,6 +12,7 @@ import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.RunId
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.core.Core
 import com.follow.clash.core.TunOptions
@@ -27,15 +28,58 @@ import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
 
+internal fun resolveTunDns(
+    dnsHijacking: Boolean,
+    ipv6: Boolean,
+    unvalidatedCellular: Boolean,
+): List<String> {
+    if (dnsHijacking || !ipv6 || unvalidatedCellular) {
+        return buildList {
+            add(VPN_NET_ANY)
+            if (ipv6) add(VPN_NET_ANY6)
+        }
+    }
+    return buildList {
+        add(VPN_DNS)
+        if (ipv6) add(VPN_DNS6)
+    }
+}
+
+internal fun shouldAllowBypass(
+    allowBypass: Boolean,
+    ipv6: Boolean,
+    unvalidatedCellular: Boolean,
+): Boolean = allowBypass && ipv6 && !unvalidatedCellular
+
+private const val VPN_DNS = "198.18.0.2"
+private const val VPN_DNS6 = "fdfe:dcba:9876::2"
+private const val VPN_NET_ANY = "0.0.0.0"
+private const val VPN_NET_ANY6 = "::"
+
 class VpnService : SystemVpnService(), ManagedService, RunResources {
     private val modules = ServiceModules(this)
     private val runs = ManagedRuns(this)
     private val binder = LocalBinder()
 
+    @Volatile
+    private var revoking = false
+
+    @Volatile
+    private var restartingInPlace = false
+
+    override fun onCreate() {
+        super.onCreate()
+        currentInstance = this
+    }
+
     override fun onDestroy() {
         try {
             runs.end()
         } finally {
+            clearForegroundPlaceholder()
+            if (currentInstance === this) {
+                currentInstance = null
+            }
             if (activeInstance === this) {
                 activeInstance = null
             }
@@ -77,15 +121,11 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         }
 
     private val VpnOptions.tunDns
-        get(): List<String> {
-            if (dnsHijacking) {
-                return listOf(NET_ANY)
-            }
-            return buildList {
-                add(DNS)
-                if (ipv6) add(DNS6)
-            }
-        }
+        get(): List<String> = resolveTunDns(
+            dnsHijacking = dnsHijacking,
+            ipv6 = ipv6,
+            unvalidatedCellular = NetworkObserver.isActiveNetworkUnvalidatedCellular(),
+        )
 
     override fun onLowMemory() {
         lowCoreMemory()
@@ -110,22 +150,41 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Android starts always-on VPN through this callback instead of FlClash's bound-service
-        // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
-        notifyVpnStartRequested()
-        return super.onStartCommand(intent, flags, startId)
+        // Android starts always-on VPN or sticky restarts through this callback instead of
+        // FlClash's bound-service path. Satisfy Android 12-16 FGS timing immediately.
+        val isActive = modules.isStarted || runs.isActive
+        val plan = resolveVpnStartCommand(
+            hasIntent = intent != null,
+            action = intent?.action,
+            isActive = isActive,
+        )
+        if (plan.promotePlaceholder) {
+            ensureForegroundPlaceholder()
+        }
+        if (plan.notifyStartRequested) {
+            notifyVpnStartRequested()
+        }
+        if (plan.stopSelf) {
+            stopSelf(startId)
+        }
+        return plan.startMode
     }
 
     override fun onRevoke() {
+        revoking = true
         val revoked = try {
             runs.end()
         } finally {
+            clearForegroundPlaceholder()
+            revoking = false
             stopSelf()
         }
+        ServiceRuntimeHooks.notifyVpnRevoked(this)
         revoked?.let(::notifyVpnRevoked)
     }
 
     override fun openTunnel(options: VpnOptions): Tunnel {
+        val unvalidatedCellular = NetworkObserver.isActiveNetworkUnvalidatedCellular()
         val fd = with(Builder()) {
             addAddressAndRoutes(options)
             addDnsServers(options)
@@ -136,7 +195,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 setMetered(false)
             }
-            if (options.allowBypass) {
+            if (shouldAllowBypass(options.allowBypass, options.ipv6, unvalidatedCellular)) {
                 allowBypass()
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
@@ -172,6 +231,12 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                         congestionController = options.congestionController,
                     ),
                 )
+                NetworkObserver.setUnderlyingNetworkListener { network ->
+                    runCatching {
+                        setUnderlyingNetworks(network?.let { arrayOf(it) })
+                    }
+                }
+                ServiceRuntimeHooks.notifyVpnStarted(this@VpnService)
             }
 
             override fun discard() {
@@ -185,7 +250,15 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                 if (activeInstance === this@VpnService) {
                     activeInstance = null
                 }
-                Core.stopTun()
+                NetworkObserver.setUnderlyingNetworkListener(null)
+                runCatching { setUnderlyingNetworks(null) }
+                try {
+                    Core.stopTun()
+                } finally {
+                    if (!revoking && !restartingInPlace) {
+                        ServiceRuntimeHooks.notifyVpnStopped(this@VpnService)
+                    }
+                }
             }
         }
     }
@@ -195,7 +268,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         addAddress(ipv4Address.address, ipv4Address.prefixLength)
         addRoutes(
             routes = options::getIpv4RouteAddress,
-            fallbackAddress = NET_ANY,
+            fallbackAddress = VPN_NET_ANY,
             routeAll = options.routeAddress.isEmpty(),
         )
 
@@ -208,7 +281,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             }
             addRoutes(
                 routes = options::getIpv6RouteAddress,
-                fallbackAddress = NET_ANY6,
+                fallbackAddress = VPN_NET_ANY6,
                 routeAll = options.routeAddress.isEmpty(),
             )
         }
@@ -236,9 +309,9 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     }
 
     private fun Builder.addDnsServers(options: VpnOptions) {
-        addDnsServer(DNS)
+        addDnsServer(VPN_DNS)
         if (options.ipv6) {
-            addDnsServer(DNS6)
+            addDnsServer(VPN_DNS6)
         }
     }
 
@@ -269,8 +342,18 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         }
     }
 
-    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
-        runs.start(run, options, admitted)
+    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) {
+        val replacingActive = runs.isActive
+        if (replacingActive) {
+            restartingInPlace = true
+            ServiceRuntimeHooks.notifyVpnRestarting(this)
+        }
+        try {
+            runs.start(run, options, admitted)
+        } finally {
+            restartingInPlace = false
+        }
+    }
 
     override fun holds(run: RunId): Boolean = runs.holds(run)
 
@@ -278,6 +361,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         try {
             runs.end()
         } finally {
+            clearForegroundPlaceholder()
             stopSelf()
         }
     }
@@ -288,7 +372,19 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     companion object {
         @Volatile
+        private var currentInstance: VpnService? = null
+
+        @Volatile
         private var activeInstance: VpnService? = null
+
+        fun stopActive() {
+            val current = currentInstance
+            val active = activeInstance
+            current?.stop()
+            if (active != null && active !== current) {
+                active.stop()
+            }
+        }
 
         fun protectSocket(socket: Socket): Boolean {
             val svc = activeInstance ?: return false
@@ -299,10 +395,6 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         // uses, and its fake-ip pool starts at .4, past this /30.
         private const val IPV4_ADDRESS = "198.18.0.1/30"
         private const val IPV6_ADDRESS = "fdfe:dcba:9876::1/126"
-        private const val DNS = "198.18.0.2"
-        private const val DNS6 = "fdfe:dcba:9876::2"
-        private const val NET_ANY = "0.0.0.0"
-        private const val NET_ANY6 = "::"
         private const val LOCAL_HOST = "127.0.0.1"
     }
 }

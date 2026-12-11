@@ -8,10 +8,15 @@ import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/app_bank_models.dart';
 import 'package:fl_clash/plugins/app_icon.dart';
-import 'package:flutter/widgets.dart';
+import 'package:fl_clash/plugins/app_tether_models.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:rust_api/rust_api.dart' show NetworkState;
+
+export 'package:fl_clash/plugins/app_bank_models.dart';
+export 'package:fl_clash/plugins/app_tether_models.dart';
 
 const _platformProbeTimeout = Duration(seconds: 2);
 
@@ -21,143 +26,6 @@ const _packageInstallAborted = 3;
 const _downloadSuccessful = 8;
 const _downloadFailed = 16;
 const _downloadPollInterval = Duration(milliseconds: 500);
-const _defaultBankGrantCommand =
-    'pm grant $packageName android.permission.WRITE_SECURE_SETTINGS';
-const _defaultBankAdbGrantCommand = 'adb shell $_defaultBankGrantCommand';
-
-@immutable
-class BankPrivacyStatus {
-  const BankPrivacyStatus({
-    required this.supported,
-    required this.sdkInt,
-    required this.hasWriteSecureSettings,
-    required this.developerOptionsEnabled,
-    required this.usbDebuggingEnabled,
-    required this.wirelessDebuggingEnabled,
-    required this.exposedCount,
-    required this.isBankSafe,
-    required this.debugOnlyHidden,
-    required this.stealthMode,
-    required this.stealthActive,
-    required this.grantCommand,
-    required this.adbGrantCommand,
-    this.adbPaired = false,
-    this.canAutoGrant = false,
-    this.oem = 'standard',
-  });
-
-  const BankPrivacyStatus.unsupported()
-    : supported = false,
-      sdkInt = 0,
-      hasWriteSecureSettings = false,
-      developerOptionsEnabled = false,
-      usbDebuggingEnabled = false,
-      wirelessDebuggingEnabled = false,
-      exposedCount = 0,
-      isBankSafe = false,
-      debugOnlyHidden = false,
-      stealthMode = 'debug_only',
-      stealthActive = false,
-      grantCommand = _defaultBankGrantCommand,
-      adbGrantCommand = _defaultBankAdbGrantCommand,
-      adbPaired = false,
-      canAutoGrant = false,
-      oem = 'standard';
-
-  factory BankPrivacyStatus.fromMap(Map<Object?, Object?> raw) {
-    return BankPrivacyStatus(
-      supported: raw['supported'] != false,
-      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
-      hasWriteSecureSettings: raw['hasWriteSecureSettings'] == true,
-      developerOptionsEnabled: raw['developerOptionsEnabled'] == true,
-      usbDebuggingEnabled: raw['usbDebuggingEnabled'] == true,
-      wirelessDebuggingEnabled: raw['wirelessDebuggingEnabled'] == true,
-      exposedCount: (raw['exposedCount'] as num?)?.toInt() ?? 0,
-      isBankSafe: raw['isBankSafe'] == true,
-      debugOnlyHidden: raw['debugOnlyHidden'] == true,
-      stealthMode: raw['stealthMode']?.toString() ?? 'debug_only',
-      stealthActive: raw['stealthActive'] == true,
-      grantCommand: raw['grantCommand']?.toString() ?? _defaultBankGrantCommand,
-      adbGrantCommand:
-          raw['adbGrantCommand']?.toString() ?? _defaultBankAdbGrantCommand,
-      adbPaired: raw['adbPaired'] == true,
-      canAutoGrant: raw['canAutoGrant'] == true,
-      oem: raw['oem']?.toString() ?? 'standard',
-    );
-  }
-
-  final bool supported;
-  final int sdkInt;
-  final bool hasWriteSecureSettings;
-  final bool developerOptionsEnabled;
-  final bool usbDebuggingEnabled;
-  final bool wirelessDebuggingEnabled;
-  final int exposedCount;
-  final bool isBankSafe;
-  final bool debugOnlyHidden;
-  final String stealthMode;
-  final bool stealthActive;
-  final String grantCommand;
-  final String adbGrantCommand;
-  final bool adbPaired;
-  final bool canAutoGrant;
-  final String oem;
-
-  bool get isHiddenForCurrentMode =>
-      stealthMode == 'full' ? isBankSafe : debugOnlyHidden;
-}
-
-@immutable
-class BankPrivacyResult {
-  const BankPrivacyResult({
-    required this.ok,
-    required this.permissionRequired,
-    required this.grantCommand,
-    required this.adbGrantCommand,
-    this.message = '',
-    this.error = '',
-    this.status,
-    this.alreadyGranted = false,
-    this.needsPairing = false,
-  });
-
-  const BankPrivacyResult.unavailable()
-    : ok = false,
-      permissionRequired = false,
-      grantCommand = _defaultBankGrantCommand,
-      adbGrantCommand = _defaultBankAdbGrantCommand,
-      message = '',
-      error = '',
-      status = null,
-      alreadyGranted = false,
-      needsPairing = false;
-
-  factory BankPrivacyResult.fromMap(Map<Object?, Object?> raw) {
-    final rawStatus = raw['status'];
-    return BankPrivacyResult(
-      ok: raw['ok'] == true,
-      permissionRequired: raw['permissionRequired'] == true,
-      grantCommand: raw['grantCommand']?.toString() ?? _defaultBankGrantCommand,
-      adbGrantCommand:
-          raw['adbGrantCommand']?.toString() ?? _defaultBankAdbGrantCommand,
-      message: raw['message']?.toString() ?? '',
-      error: raw['error']?.toString() ?? '',
-      status: rawStatus is Map ? BankPrivacyStatus.fromMap(rawStatus) : null,
-      alreadyGranted: raw['alreadyGranted'] == true,
-      needsPairing: raw['needsPairing'] == true,
-    );
-  }
-
-  final bool ok;
-  final bool permissionRequired;
-  final String grantCommand;
-  final String adbGrantCommand;
-  final String message;
-  final String error;
-  final BankPrivacyStatus? status;
-  final bool alreadyGranted;
-  final bool needsPairing;
-}
 
 bool packageInstallFailed(int status) =>
     status != _packageInstallSucceeded && status != _packageInstallAborted;
@@ -372,18 +240,6 @@ class App extends AppIconSource {
     await methodChannel.invokeMethod<bool>('clearDownloads');
   }
 
-  Future<int> consumeCleanedUpdateBytes() async {
-    if (!Platform.isAndroid) return 0;
-    try {
-      final bytes = await methodChannel.invokeMethod<int>(
-        'consumeCleanedUpdateBytes',
-      );
-      return bytes ?? 0;
-    } catch (_) {
-      return 0;
-    }
-  }
-
   /// An accepted update ends this process before its status can arrive.
   Future<int?> installPackage(String path) {
     return methodChannel.invokeMethod<int>('installPackage', {'path': path});
@@ -474,191 +330,6 @@ class App extends AppIconSource {
     }
   }
 
-  Future<bool> syncAutoVpnSettings({
-    required bool onCellular,
-    required bool offWifi,
-    required bool startOnBoot,
-    required bool trustedWifiOnly,
-    required bool onUntrustedWifi,
-    required List<String> trustedSsids,
-  }) async {
-    try {
-      final result = await methodChannel
-          .invokeMethod<bool>('syncAutoVpnSettings', {
-            'onCellular': onCellular,
-            'offWifi': offWifi,
-            'startOnBoot': startOnBoot,
-            'trustedWifiOnly': trustedWifiOnly,
-            'onUntrustedWifi': onUntrustedWifi,
-            'trustedSsids': trustedSsids,
-          });
-      return result ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  Future<void> notifyManualVpnAction({required bool started}) async {
-    try {
-      await methodChannel.invokeMethod<bool>('notifyManualVpnAction', {
-        'started': started,
-      });
-    } on MissingPluginException {
-      return;
-    } on PlatformException {
-      return;
-    }
-  }
-
-  Future<bool> setPrivacyScreenShield(bool enabled) async {
-    try {
-      final result = await methodChannel.invokeMethod<bool>(
-        'setPrivacyScreenShield',
-        {'enabled': enabled},
-      );
-      return result ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  Future<int> consumeCleanedUpdateBytes() async {
-    try {
-      final result = await methodChannel.invokeMethod<int>(
-        'consumeCleanedUpdateBytes',
-      );
-      return result ?? 0;
-    } on MissingPluginException {
-      return 0;
-    } on PlatformException {
-      return 0;
-    }
-  }
-
-  Future<BankPrivacyStatus> getBankPrivacyStatus() async {
-    try {
-      final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
-        'getBankPrivacyStatus',
-      );
-      if (raw == null) {
-        return const BankPrivacyStatus.unsupported();
-      }
-      return BankPrivacyStatus.fromMap(raw);
-    } on MissingPluginException {
-      return const BankPrivacyStatus.unsupported();
-    } on PlatformException {
-      return const BankPrivacyStatus.unsupported();
-    }
-  }
-
-  Future<BankPrivacyResult> enableBankPrivacy({String? mode}) async {
-    try {
-      final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
-        'enableBankPrivacy',
-        {'mode': ?mode},
-      );
-      if (raw == null) {
-        return const BankPrivacyResult.unavailable();
-      }
-      return BankPrivacyResult.fromMap(raw);
-    } on MissingPluginException {
-      return const BankPrivacyResult.unavailable();
-    } on PlatformException {
-      return const BankPrivacyResult.unavailable();
-    }
-  }
-
-  Future<BankPrivacyResult> disableBankPrivacy() async {
-    try {
-      final raw = await methodChannel.invokeMapMethod<Object?, Object?>(
-        'disableBankPrivacy',
-      );
-      if (raw == null) {
-        return const BankPrivacyResult.unavailable();
-      }
-      return BankPrivacyResult.fromMap(raw);
-    } on MissingPluginException {
-      return const BankPrivacyResult.unavailable();
-    } on PlatformException {
-      return const BankPrivacyResult.unavailable();
-    }
-  }
-
-  Future<String?> exportBankPrivacyState() async {
-    try {
-      return await methodChannel.invokeMethod<String>('exportBankPrivacyState');
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
-    }
-  }
-
-  Future<bool> importBankPrivacyState(String rawJson) async {
-    try {
-      final result = await methodChannel.invokeMethod<bool>(
-        'importBankPrivacyState',
-        {'rawJson': rawJson},
-      );
-      return result ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  Future<bool> openDeveloperOptions() async {
-    try {
-      final result = await methodChannel.invokeMethod<bool>(
-        'openDeveloperOptions',
-      );
-      return result ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  Future<bool> updateWidgetState({
-    required String profileName,
-    required String activeNode,
-    int? activeDelayMs,
-    int? onlineDevices,
-    int? deviceLimit,
-    int? expireEpochSec,
-    String securityLevel = 'safe',
-    int securityScore = 100,
-    bool speedBoost = false,
-    bool expiryAlertsEnabled = true,
-  }) async {
-    try {
-      final result = await methodChannel
-          .invokeMethod<bool>('updateWidgetState', {
-            'profileName': profileName,
-            'activeNode': activeNode,
-            'activeDelayMs': activeDelayMs,
-            'onlineDevices': onlineDevices,
-            'deviceLimit': deviceLimit,
-            'expireEpochSec': expireEpochSec,
-            'securityLevel': securityLevel,
-            'securityScore': securityScore,
-            'speedBoost': speedBoost,
-            'expiryAlertsEnabled': expiryAlertsEnabled,
-          });
-      return result ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
   Future<Map<Object?, Object?>?> _invokeMapSafe(
     String method, [
     Map<String, Object?>? arguments,
@@ -687,6 +358,204 @@ class App extends AppIconSource {
       return false;
     }
   }
+
+  Future<String?> _invokeStringSafe(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    try {
+      return await methodChannel.invokeMethod<String>(method, arguments);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<BankPrivacyResult> _invokeBankPrivacyAction(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final raw = await _invokeMapSafe(method, arguments);
+    if (raw == null) {
+      return const BankPrivacyResult.unavailable();
+    }
+    return BankPrivacyResult.fromMap(raw);
+  }
+
+  Future<ShizukuTetherStatus> _invokeTetherStatus(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final raw = await _invokeMapSafe(method, arguments);
+    return ShizukuTetherStatus.fromMap(raw);
+  }
+
+  Future<bool> syncAutoVpnSettings({
+    required bool onCellular,
+    required bool offWifi,
+    required bool startOnBoot,
+    required bool trustedWifiOnly,
+    required bool onUntrustedWifi,
+    required List<String> trustedSsids,
+  }) => _invokeBoolSafe('syncAutoVpnSettings', {
+    'onCellular': onCellular,
+    'offWifi': offWifi,
+    'startOnBoot': startOnBoot,
+    'trustedWifiOnly': trustedWifiOnly,
+    'onUntrustedWifi': onUntrustedWifi,
+    'trustedSsids': trustedSsids,
+  });
+
+  Future<void> notifyManualVpnAction({bool started = true}) async {
+    await _invokeBoolSafe('notifyManualVpnAction', {'started': started});
+  }
+
+  Future<bool> setPrivacyScreenShield(bool enabled) =>
+      _invokeBoolSafe('setPrivacyScreenShield', {'enabled': enabled});
+
+  Future<int> consumeCleanedUpdateBytes() async {
+    try {
+      return await methodChannel.invokeMethod<int>(
+            'consumeCleanedUpdateBytes',
+          ) ??
+          0;
+    } on MissingPluginException {
+      return 0;
+    } on PlatformException {
+      return 0;
+    }
+  }
+
+  // ---- Bank Privacy & Developer Stealth ----
+
+  Future<BankPrivacyStatus> getBankPrivacyStatus() async {
+    final raw = await _invokeMapSafe('getBankPrivacyStatus');
+    if (raw == null) return const BankPrivacyStatus.unsupported();
+    return BankPrivacyStatus.fromMap(raw);
+  }
+
+  Future<BankPrivacyResult> enableBankPrivacy({String? mode}) =>
+      _invokeBankPrivacyAction('enableBankPrivacy', {'mode': ?mode});
+
+  Future<BankPrivacyResult> disableBankPrivacy() =>
+      _invokeBankPrivacyAction('disableBankPrivacy');
+
+  Future<BankPrivacyResult> setBankStealthModePreference(String mode) =>
+      _invokeBankPrivacyAction('setBankStealthModePreference', {'mode': mode});
+
+  Future<BankPrivacyResult> setDeveloperPrivacyFlag({
+    required String flag,
+    required bool enabled,
+  }) => _invokeBankPrivacyAction('setDeveloperPrivacyFlag', {
+    'flag': flag,
+    'enabled': enabled,
+  });
+
+  Future<BankPrivacyResult> setBankAutoRestoreMinutes(int minutes) =>
+      _invokeBankPrivacyAction('setBankAutoRestoreMinutes', {
+        'minutes': minutes,
+      });
+
+  Future<BankPrivacyResult> launchBankAppWithStealth({
+    required String packageName,
+    String label = '',
+  }) => _invokeBankPrivacyAction('launchBankAppWithStealth', {
+    'packageName': packageName,
+    'label': label,
+  });
+
+  Future<BankPrivacyResult> pinSafeBankShortcut({
+    required String packageName,
+    String label = '',
+  }) => _invokeBankPrivacyAction('pinSafeBankShortcut', {
+    'packageName': packageName,
+    'label': label,
+  });
+
+  Future<BankPrivacyResult> setBankCustomSafeApp({
+    required String packageName,
+    required bool added,
+  }) => _invokeBankPrivacyAction('setBankCustomSafeApp', {
+    'packageName': packageName,
+    'added': added,
+  });
+
+  Future<BankPrivacyResult> setBankPersistentGuard(bool enabled) =>
+      _invokeBankPrivacyAction('setBankPersistentGuard', {'enabled': enabled});
+
+  Future<BankPrivacyResult> grantBankUsageAccess() =>
+      _invokeBankPrivacyAction('grantBankUsageAccess');
+
+  Future<bool> openUsageAccessSettings() =>
+      _invokeBoolSafe('openUsageAccessSettings');
+
+  Future<bool> openAccessibilitySettings() =>
+      _invokeBoolSafe('openAccessibilitySettings');
+
+  Future<String?> exportBankPrivacyState() =>
+      _invokeStringSafe('exportBankPrivacyState');
+
+  Future<bool> importBankPrivacyState(String rawJson) =>
+      _invokeBoolSafe('importBankPrivacyState', {'rawJson': rawJson});
+
+  Future<bool> openDeveloperOptions() =>
+      _invokeBoolSafe('openDeveloperOptions');
+
+  Future<BankPrivacyResult> autoGrantBankPermissionViaAdb() =>
+      _invokeBankPrivacyAction('autoGrantBankPermissionViaAdb');
+
+  // ---- Home Widget & Misc Native Bridges ----
+
+  Future<bool> updateWidgetState({
+    required String profileName,
+    required String activeNode,
+    int? activeDelayMs,
+    int? onlineDevices,
+    int? deviceLimit,
+    int? expireEpochSec,
+    String securityLevel = 'safe',
+    int securityScore = 100,
+    bool speedBoost = false,
+    bool expiryAlertsEnabled = true,
+  }) => _invokeBoolSafe('updateWidgetState', {
+    'profileName': profileName,
+    'activeNode': activeNode,
+    'activeDelayMs': activeDelayMs,
+    'onlineDevices': onlineDevices,
+    'deviceLimit': deviceLimit,
+    'expireEpochSec': expireEpochSec,
+    'securityLevel': securityLevel,
+    'securityScore': securityScore,
+    'speedBoost': speedBoost,
+    'expiryAlertsEnabled': expiryAlertsEnabled,
+  });
+
+  Future<bool> canPinHomeWidget() => _invokeBoolSafe('canPinHomeWidget');
+
+  Future<bool> pinHomeWidget() => _invokeBoolSafe('pinHomeWidget');
+
+  Future<bool> setAppLocale(String? localeTag) =>
+      _invokeBoolSafe('setAppLocale', {'locale': localeTag ?? ''});
+
+  Future<bool> showAlertNotification({
+    required int id,
+    required String title,
+    required String body,
+  }) => _invokeBoolSafe('showAlertNotification', {
+    'id': id,
+    'title': title,
+    'body': body,
+  });
+
+  Future<bool> openApnSettings() => _invokeBoolSafe('openApnSettings');
+
+  Future<bool> openDateSettings() => _invokeBoolSafe('openDateSettings');
+
+  Future<bool> setAutoFailover(bool enabled) =>
+      _invokeBoolSafe('setAutoFailover', {'enabled': enabled});
+
+  // ---- Carrier Probe, OEM Compat & Wireless ADB Pairing ----
 
   Future<Map<Object?, Object?>?> probeCarrierPlans() =>
       _invokeMapSafe('probeCarrierPlans');
@@ -723,22 +592,139 @@ class App extends AppIconSource {
   Future<Map<Object?, Object?>?> getAdbPairingStatus() =>
       _invokeMapSafe('getAdbPairingStatus');
 
-  Future<BankPrivacyResult> autoGrantBankPermissionViaAdb() async {
-    final raw = await _invokeMapSafe('autoGrantBankPermissionViaAdb');
-    if (raw == null) {
-      return const BankPrivacyResult.unavailable();
-    }
-    return BankPrivacyResult.fromMap(raw);
-  }
-
   Future<bool> openWirelessDebuggingSettings() =>
       _invokeBoolSafe('openWirelessDebuggingSettings');
 
   Future<bool> openVpnSettings() => _invokeBoolSafe('openVpnSettings');
 
-  Future<bool> canPinHomeWidget() => _invokeBoolSafe('canPinHomeWidget');
+  // ---- Shizuku / ADB / Root VPN Hotspot Tethering ----
 
-  Future<bool> pinHomeWidget() => _invokeBoolSafe('pinHomeWidget');
+  Future<ShizukuTetherStatus> getShizukuTetherStatus() =>
+      _invokeTetherStatus('getShizukuTetherStatus');
+
+  Future<bool> requestShizukuPermission() =>
+      _invokeBoolSafe('requestShizukuPermission');
+
+  Future<bool> openShizukuApp() => _invokeBoolSafe('openShizukuApp');
+
+  Future<ShizukuTetherActionResult> startShizukuTether({
+    bool? includeUsb,
+  }) async {
+    final raw = await _invokeMapSafe('startShizukuTether', {
+      'includeUsb': ?includeUsb,
+    });
+    return ShizukuTetherActionResult.fromMap(raw);
+  }
+
+  Future<ShizukuTetherStatus> stopShizukuTether() =>
+      _invokeTetherStatus('stopShizukuTether');
+
+  Future<ShizukuTetherStatus> setAdbTcpMode({
+    required bool enabled,
+    int? port,
+  }) =>
+      _invokeTetherStatus('setAdbTcpMode', {'enabled': enabled, 'port': ?port});
+
+  Future<ShizukuTetherStatus> syncAutoShareOnVpn({
+    bool? autoShareOnVpn,
+    bool? includeUsb,
+  }) => _invokeTetherStatus('syncAutoShareOnVpn', {
+    'autoShareOnVpn': ?autoShareOnVpn,
+    'includeUsb': ?includeUsb,
+  });
+
+  Future<ShizukuTetherStatus> setTetherStrictKillSwitch({
+    required bool enabled,
+  }) => _invokeTetherStatus('setTetherStrictKillSwitch', {'enabled': enabled});
+
+  Future<bool> prepareHotspotForVpnRestart() =>
+      _invokeBoolSafe('prepareHotspotForVpnRestart');
+
+  Future<ShizukuTetherStatus> setHotspotClientLimit({
+    required String mac,
+    required int timeLimitMinutes,
+    required int dataLimitMb,
+    String? nickname,
+  }) => _invokeTetherStatus('setHotspotClientLimit', {
+    'mac': mac,
+    'timeLimitMinutes': timeLimitMinutes,
+    'dataLimitMb': dataLimitMb,
+    'nickname': ?nickname,
+  });
+
+  Future<ShizukuTetherStatus> setHotspotClientBlocked({
+    required String mac,
+    required bool blocked,
+    bool resetTodayQuota = false,
+  }) => _invokeTetherStatus('setHotspotClientBlocked', {
+    'mac': mac,
+    'blocked': blocked,
+    'resetTodayQuota': resetTodayQuota,
+  });
+
+  Future<ShizukuTetherStatus> clearHotspotClientHistory({String? dayKey}) =>
+      _invokeTetherStatus('clearHotspotClientHistory', {'dayKey': ?dayKey});
+
+  Future<ShizukuTetherStatus> setHotspotAutomationConfig(
+    HotspotAutomationConfig config,
+  ) => _invokeTetherStatus('setHotspotAutomationConfig', config.toMap());
+
+  Future<SoftApConfigData> getSoftApConfig() async {
+    final raw = await _invokeMapSafe('getSoftApConfig');
+    return SoftApConfigData.fromMap(raw);
+  }
+
+  Future<SoftApConfigData> updateSoftApConfig({
+    required String ssid,
+    required String passphrase,
+    bool hidden = false,
+  }) async {
+    final raw = await _invokeMapSafe('updateSoftApConfig', {
+      'ssid': ssid,
+      'passphrase': passphrase,
+      'hidden': hidden,
+    });
+    return SoftApConfigData.fromMap(raw);
+  }
+
+  Future<AdbDiagnosticReport> runAdbDiagnostic() async {
+    final raw = await _invokeMapSafe('runAdbDiagnostic');
+    return AdbDiagnosticReport.fromMap(raw);
+  }
+
+  Future<String?> exportHotspotState() =>
+      _invokeStringSafe('exportHotspotState');
+
+  Future<({bool ok, ShizukuTetherStatus status})> importHotspotState(
+    String rawState,
+  ) async {
+    final raw = await _invokeMapSafe('importHotspotState', {'raw': rawState});
+    final statusRaw = raw?['status'];
+    return (
+      ok: raw?['ok'] == true,
+      status: statusRaw is Map
+          ? ShizukuTetherStatus.fromMap(statusRaw)
+          : const ShizukuTetherStatus.unsupported(),
+    );
+  }
+
+  Future<CellularIpResetResult> resetCellularIp({
+    bool airplaneMode = false,
+    int holdMs = 1800,
+  }) async {
+    final raw = await _invokeMapSafe('resetCellularIp', {
+      'airplaneMode': airplaneMode,
+      'holdMs': holdMs,
+    });
+    return CellularIpResetResult.fromMap(raw);
+  }
+
+  Future<bool> openTetheringSettings() =>
+      _invokeBoolSafe('openTetheringSettings');
+
+  Future<String> getHotspotLanGatewayIp() async {
+    return (await _invokeStringSafe('getHotspotLanGatewayIp'))?.trim() ?? '';
+  }
 }
 
 List<Package> _parsePackages(String raw) {

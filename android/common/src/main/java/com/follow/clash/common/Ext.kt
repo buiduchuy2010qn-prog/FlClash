@@ -124,6 +124,23 @@ fun Context.postAlertNotification(
     id: Int,
     title: String,
     body: String,
+): Boolean = postAlertNotificationInternal(id, title, body, null, null)
+
+fun Context.postActionAlertNotification(
+    id: Int,
+    title: String,
+    body: String,
+    actionLabel: String,
+    actionIntent: PendingIntent,
+): Boolean = postAlertNotificationInternal(id, title, body, actionLabel, actionIntent)
+
+@SuppressLint("MissingPermission")
+private fun Context.postAlertNotificationInternal(
+    id: Int,
+    title: String,
+    body: String,
+    actionLabel: String?,
+    actionIntent: PendingIntent?,
 ): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val granted = ContextCompat.checkSelfPermission(
@@ -155,6 +172,9 @@ fun Context.postAlertNotification(
         setCategory(NotificationCompat.CATEGORY_STATUS)
         setAutoCancel(true)
         setContentIntent(contentIntent)
+        if (!actionLabel.isNullOrBlank() && actionIntent != null) {
+            addAction(0, actionLabel, actionIntent)
+        }
     }.build()
     manager.notify(id, notification)
     return true

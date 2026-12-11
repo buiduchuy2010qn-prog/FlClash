@@ -14,6 +14,7 @@ data class TunOptions(
     val address: List<String>,
     val dns: List<String>,
     val congestionController: String?,
+    val allowQuic: Boolean = false,
 ) {
     fun params(handle: Long): Map<String, Any?> =
         buildMap {
@@ -22,6 +23,7 @@ data class TunOptions(
             put("address", address)
             put("dns", dns)
             congestionController?.takeIf { it.isNotEmpty() }?.let { put("congestionController", it) }
+            put("allowQuic", allowQuic)
         }
 }
 
@@ -33,6 +35,7 @@ object Core {
     private val releasing = AtomicBoolean()
     private val bridgeLock = Any()
     private val tunLock = Any()
+    private val tetherLock = Any()
     private var bridgeSession = 0L
 
     fun load() = NativeCore.load()
@@ -58,6 +61,8 @@ object Core {
 
     fun resetNetwork() = client.send("network.update", mapOf("interfaceChanged" to true))
 
+    fun wakeFromSleep() = resetNetwork()
+
     // The descriptor is the Core's from the adoption on, whatever the start does.
     fun startTun(
         fd: Int,
@@ -77,19 +82,74 @@ object Core {
         }
     }
 
-    fun stopTun() = synchronized(tunLock) {
-        try {
-            client.call("tun.stop")
-        } catch (error: CoreCallException) {
-            Log.w(TAG, "tun.stop failed: ${error.message}")
-        } finally {
-            NativeCore.setPlatformHost(null)
+    fun stopTun() {
+        stopTetherTun()
+        synchronized(tunLock) {
+            try {
+                client.call("tun.stop")
+            } catch (error: CoreCallException) {
+                Log.w(TAG, "tun.stop failed: ${error.message}")
+            } finally {
+                NativeCore.setPlatformHost(null)
+            }
         }
     }
+
+    fun startTetherTun(
+        fd: Int,
+        mtu: Int = 1400,
+        address: String = "10.129.0.1/24",
+        dns: String = "0.0.0.0",
+        allowQuic: Boolean = false,
+    ): String =
+        synchronized(tetherLock) {
+            if (fd < 0) return "invalid tun descriptor"
+            try {
+                val handle = NativeCore.adoptFd(fd)
+                check(handle != 0L) { "the core is not running" }
+                client.call("tun.startTether", tetherStartParams(handle, mtu, address, dns, allowQuic))
+                ""
+            } catch (error: Exception) {
+                Log.w(TAG, "tun.startTether failed: ${error.message}")
+                error.message.orEmpty().ifEmpty { "tun.startTether failed" }
+            }
+        }
+
+    fun stopTetherTun() =
+        synchronized(tetherLock) {
+            try {
+                client.callIfRunning("tun.stopTether")
+            } catch (error: Exception) {
+                Log.w(TAG, "tun.stopTether failed: ${error.message}")
+            }
+        }
+
+    fun isTetherTunRunning(): Boolean = client.isTetherTunRunning { Log.w(TAG, it) }
+
+    fun listProxiesJson(): String? = client.listProxiesJson { Log.w(TAG, it) }
+
+    fun testProxyDelay(
+        name: String,
+        url: String,
+        timeoutMs: Int,
+        expected: String? = "204",
+    ): Int = client.testProxyDelay(name, url, timeoutMs, expected) { Log.w(TAG, it) }
+
+    fun selectProxy(
+        group: String,
+        name: String,
+    ): Boolean = client.selectProxy(group, name) { Log.w(TAG, it) }
+
+    fun listConnectionsJson(): String? = client.listConnectionsJson { Log.w(TAG, it) }
+
+    fun closeConnection(id: String): Boolean = client.closeConnection(id) { Log.w(TAG, it) }
+
+    fun closeAllConnections(): Boolean = client.closeAllConnections { Log.w(TAG, it) }
 
     fun startListener(): Result<Unit> = client.startEngine()
 
     fun stopListener() {
+        stopTetherTun()
         try {
             if (client.engineRunning()) client.call("engine.stop")
         } catch (error: CoreCallException) {

@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/core.dart';
+import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -238,9 +239,25 @@ class ProfileSecurityNotifier
         }
       },
     );
-    unawaited(
-      ref.read(windowsAlertNotificationProvider)(title: title, body: body),
-    );
+    final alertsEnabled = await ref
+        .read(expiryAlertsEnabledProvider.notifier)
+        .ensureHydrated();
+    if (_disposed) return;
+    if (alertsEnabled) {
+      final plugin = ref.read(mobileAppPluginProvider);
+      if (plugin != null) {
+        unawaited(
+          plugin.showAlertNotification(
+            id: 2500 + (profile.id.abs() % 500),
+            title: title,
+            body: body,
+          ),
+        );
+      }
+      unawaited(
+        ref.read(windowsAlertNotificationProvider)(title: title, body: body),
+      );
+    }
   }
 
   void remove(int profileId) {

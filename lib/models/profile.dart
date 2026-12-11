@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -135,6 +136,28 @@ extension ProfilesExt on List<Profile> {
   }
 }
 
+String? parseProfileTitleHeader(String? rawHeader) {
+  final trimmed = rawHeader?.trim();
+  if (trimmed == null || trimmed.isEmpty) {
+    return null;
+  }
+  if (trimmed.toLowerCase().startsWith('base64:')) {
+    final encoded = trimmed.substring(7).trim();
+    if (encoded.isEmpty) {
+      return null;
+    }
+    try {
+      final padded = encoded.padRight((encoded.length + 3) & ~3, '=');
+      final normalized = padded.replaceAll('-', '+').replaceAll('_', '/');
+      final decoded = utf8.decode(base64.decode(normalized)).trim();
+      return decoded.isEmpty ? null : decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+  return trimmed;
+}
+
 extension ProfileExtension on Profile {
   bool get realAutoUpdate => type == ProfileType.url && autoUpdate;
 
@@ -157,6 +180,7 @@ extension ProfileExtension on Profile {
 
   Future<Profile?> checkAndUpdateAndCopy({
     required ValidateConfig validate,
+    void Function(SubscriptionDeviceMeta meta)? onDeviceMeta,
   }) async {
     if (type != ProfileType.url) {
       return null;
@@ -165,7 +189,7 @@ extension ProfileExtension on Profile {
     if (await mFile.exists()) {
       return null;
     }
-    return update(validate: validate);
+    return update(validate: validate, onDeviceMeta: onDeviceMeta);
   }
 
   Future<File> _getFile([bool autoCreate = true]) async {
@@ -182,30 +206,42 @@ extension ProfileExtension on Profile {
     return _getFile();
   }
 
-  Future<Profile> update({required ValidateConfig validate}) async {
+  Future<Profile> update({
+    required ValidateConfig validate,
+    void Function(SubscriptionDeviceMeta meta)? onDeviceMeta,
+  }) async {
     final response = await request.getSubscriptionResponseForUrl(url);
     final disposition = response.headers.firstValue('content-disposition');
+    final profileTitle = response.headers.firstValue('profile-title');
     final userinfo = response.headers.firstValue('subscription-userinfo');
+    final bytes = decompressUnlabeled(response.data ?? Uint8List(0));
+    final deviceMeta = parseSubscriptionDeviceMeta(
+      headers: response.headers.map,
+      userinfoHeader: userinfo,
+      payloadBytes: bytes,
+    );
+    if (deviceMeta != null) {
+      onDeviceMeta?.call(deviceMeta);
+    }
     return copyWith(
       label: label.takeFirstValid([
+        parseProfileTitleHeader(profileTitle),
         getFileNameForDisposition(disposition),
         defaultLabel,
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(
-      decompressUnlabeled(response.data ?? Uint8List(0)),
-      validate: validate,
-    );
+    ).saveFile(bytes, validate: validate);
   }
 
   Future<Profile> saveFile(
     Uint8List bytes, {
     required ValidateConfig validate,
   }) async {
+    final payload = normalizeCompatProfileBytes(bytes) ?? bytes;
     final path = await appPath.coreTempFilePath;
     final tempFile = File(path);
     try {
-      await tempFile.safeWriteAsBytes(bytes);
+      await tempFile.safeWriteAsBytes(payload);
       if (await validate(path, ageSecretKey) case final issue?) {
         throw MessageException(issue);
       }

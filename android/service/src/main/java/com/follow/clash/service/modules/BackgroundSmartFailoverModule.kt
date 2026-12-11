@@ -1,0 +1,178 @@
+package com.follow.clash.service.modules
+
+import android.app.Service
+import android.content.Context
+import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ServiceRuntimeHooks
+import com.follow.clash.core.Core
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Runs 24/7 Smart Failover inside the Android Foreground Service so dead/stalled/degraded
+ * nodes recover even when the Flutter UI is minimized, killed, or the screen is off.
+ */
+internal class BackgroundSmartFailoverModule(
+    service: Service,
+    private val scope: CoroutineScope,
+) : ServiceModule {
+    private val appContext: Context = service.applicationContext
+    private val running = AtomicBoolean(false)
+    private var startupJob: Job? = null
+    private var wakeJob: Job? = null
+    private var tickJob: Job? = null
+    private var autoFailoverListener: ((Boolean) -> Unit)? = null
+    private var registeredWakeScheduler: ((Long) -> Unit)? = null
+
+    private val engine = SmartFailoverEngine(
+        gateway = object : SmartFailoverGateway {
+            override suspend fun listProxiesJson(): String? = withContext(Dispatchers.IO) {
+                runCatching { Core.listProxiesJson() }.getOrNull()
+            }
+
+            override suspend fun testProxyDelay(
+                name: String,
+                url: String,
+                timeoutMs: Int,
+                expected: String?,
+            ): Int = runInterruptible(Dispatchers.IO) {
+                try {
+                    Core.testProxyDelay(name, url, timeoutMs, expected)
+                } catch (interrupted: InterruptedException) {
+                    throw interrupted
+                } catch (_: Throwable) {
+                    -2
+                }
+            }
+
+            override suspend fun selectProxy(group: String, name: String): Boolean =
+                withContext(Dispatchers.IO) {
+                    runCatching { Core.selectProxy(group, name) }.getOrDefault(false)
+                }
+
+            override suspend fun listConnectionsJson(): String? = withContext(Dispatchers.IO) {
+                runCatching { Core.listConnectionsJson() }.getOrNull()
+            }
+
+            override suspend fun closeConnection(id: String): Boolean = withContext(Dispatchers.IO) {
+                runCatching { Core.closeConnection(id) }.getOrDefault(false)
+            }
+
+            override fun isAutoFailoverEnabled(): Boolean =
+                ServiceRuntimeHooks.isAutoFailoverEnabled()
+
+            override fun isGlobalMode(parsedMode: String?): Boolean = readIsGlobalMode(parsedMode)
+
+            override fun isRunning(): Boolean = running.get()
+
+            override fun nowMs(): Long = System.currentTimeMillis()
+
+            override fun log(message: String) = GlobalState.log(message)
+        },
+    )
+
+    override fun start() {
+        if (!running.compareAndSet(false, true)) return
+        ServiceRuntimeHooks.readAutoFailoverEnabled(appContext)
+        engine.reset()
+        val scheduler: (Long) -> Unit = ::scheduleWakeCheckInternal
+        registeredWakeScheduler = scheduler
+        wakeScheduler = scheduler
+
+        val listener: (Boolean) -> Unit = { enabled ->
+            if (enabled && running.get()) {
+                scope.launch {
+                    runCatching { engine.runCheck(deadOnly = false, forceProbe = false) }
+                }
+            }
+        }
+        autoFailoverListener = listener
+        ServiceRuntimeHooks.onAutoFailoverChanged = listener
+
+        scheduleStartupCheck(STARTUP_DEAD_NODE_CHECK_DELAY_MS)
+        tickJob = scope.launch {
+            while (isActive && running.get()) {
+                delay(SMART_FAILOVER_TICK_INTERVAL_MS)
+                if (!running.get() || !ServiceRuntimeHooks.isAutoFailoverEnabled()) continue
+                runCatching { engine.runCheck(deadOnly = false, forceProbe = false) }
+            }
+        }
+    }
+
+    override fun stop() {
+        running.set(false)
+        if (wakeScheduler === registeredWakeScheduler) {
+            wakeScheduler = null
+        }
+        registeredWakeScheduler = null
+        if (ServiceRuntimeHooks.onAutoFailoverChanged === autoFailoverListener) {
+            ServiceRuntimeHooks.onAutoFailoverChanged = null
+        }
+        autoFailoverListener = null
+        startupJob?.cancel()
+        startupJob = null
+        wakeJob?.cancel()
+        wakeJob = null
+        tickJob?.cancel()
+        tickJob = null
+        engine.reset()
+    }
+
+    private fun scheduleStartupCheck(delayMs: Long) {
+        startupJob?.cancel()
+        startupJob = scope.launch {
+            delay(delayMs.coerceAtLeast(0L))
+            if (!running.get()) return@launch
+            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled()
+            runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
+        }
+    }
+
+    private fun scheduleWakeCheckInternal(delayMs: Long) {
+        if (!running.get()) return
+        wakeJob?.cancel()
+        wakeJob = scope.launch {
+            delay(delayMs.coerceAtLeast(0L))
+            if (!running.get()) return@launch
+            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled()
+            runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
+        }
+    }
+
+    private fun readIsGlobalMode(parsedMode: String?): Boolean {
+        if (!parsedMode.isNullOrBlank()) {
+            return parsedMode.equals("global", ignoreCase = true)
+        }
+        return runCatching {
+            val raw = appContext
+                .getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_FLUTTER_CONFIG, null)
+                .orEmpty()
+            if (raw.isEmpty()) return@runCatching false
+            val root = JsonParser.parseString(raw).asJsonObject
+            val clash = root.getAsJsonObject("patchClashConfig")
+            val mode = clash?.get("mode")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
+            mode.equals("global", ignoreCase = true)
+        }.getOrDefault(false)
+    }
+
+    companion object {
+        private const val FLUTTER_PREFS = "FlutterSharedPreferences"
+        private const val KEY_FLUTTER_CONFIG = "flutter.config"
+
+        @Volatile
+        private var wakeScheduler: ((Long) -> Unit)? = null
+
+        fun scheduleWakeCheck(delayMs: Long = WAKE_CHECK_DELAY_MS) {
+            wakeScheduler?.invoke(delayMs)
+        }
+    }
+}

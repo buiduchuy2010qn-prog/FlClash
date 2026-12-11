@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.follow.clash.DeveloperPrivacyManager
+import com.follow.clash.HotspotTileService
 import com.follow.clash.R
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
@@ -85,6 +86,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             val runState = ServiceState.runState.value
             val snapshot = VpnWidgetStore.load(context)
             val liveSpeed = LiveTelemetry.speedText.value
+            val hotspotActive = LiveTelemetry.hotspotActive.value
+            val hotspotClients = LiveTelemetry.hotspotClientCount.value
             val nowMs = System.currentTimeMillis()
             val (hasBankPerm, bankHidden) = DeveloperPrivacyManager.readWidgetBankState(context)
 
@@ -94,6 +97,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
                     runState = runState,
                     snapshot = snapshot,
                     liveSpeed = liveSpeed,
+                    hotspotActive = hotspotActive,
+                    hotspotClients = hotspotClients,
                     nowMs = nowMs,
                     hasBankPerm = hasBankPerm,
                     bankHidden = bankHidden,
@@ -107,6 +112,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             runState: RunState,
             snapshot: VpnWidgetSnapshot,
             liveSpeed: String,
+            hotspotActive: Boolean,
+            hotspotClients: Int,
             nowMs: Long,
             hasBankPerm: Boolean,
             bankHidden: Boolean,
@@ -145,6 +152,53 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 openAppPi
             }
             views.setOnClickPendingIntent(R.id.widget_fastest_btn, fastestPi)
+
+            // Always launch QuickActionActivity when starting hotspot from the widget so
+            // Android 10-16 BAL never blocks a VPN permission prompt if consent was revoked
+            // while stopped. Stopping an active hotspot runs silently via broadcast.
+            val hotspotPi = if (!hotspotActive) {
+                val quickHotspotIntent = Components.quickActionActivity.intent.apply {
+                    this.action = "${context.packageName}${HotspotTileService.ACTION_SUFFIX}"
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+                PendingIntent.getActivity(
+                    context,
+                    103,
+                    quickHotspotIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            } else {
+                val hotspotIntent = Intent(Components.ACTION_TOGGLE_HOTSPOT_BG)
+                    .setComponent(Components.hotspotActionReceiver)
+                PendingIntent.getBroadcast(
+                    context,
+                    103,
+                    hotspotIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            }
+            views.setOnClickPendingIntent(R.id.widget_hotspot_btn, hotspotPi)
+            if (hotspotActive) {
+                views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_on)
+                views.setTextColor(
+                    R.id.widget_hotspot_btn,
+                    ContextCompat.getColor(context, R.color.widget_btn_text),
+                )
+                views.setTextViewText(
+                    R.id.widget_hotspot_btn,
+                    context.localizedString(CommonR.string.widget_hotspot_on, "Wi-Fi · %1\$d", hotspotClients),
+                )
+            } else {
+                views.setInt(R.id.widget_hotspot_btn, "setBackgroundResource", R.drawable.widget_btn_secondary)
+                views.setTextColor(
+                    R.id.widget_hotspot_btn,
+                    ContextCompat.getColor(context, R.color.widget_text_primary),
+                )
+                views.setTextViewText(
+                    R.id.widget_hotspot_btn,
+                    context.localizedString(CommonR.string.widget_hotspot_off, "Hotspot"),
+                )
+            }
 
             if (hasBankPerm) {
                 val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_PRIVACY)

@@ -1,0 +1,104 @@
+package com.follow.clash.tether
+
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import com.follow.clash.HotspotTileService
+import com.follow.clash.common.Components
+import com.follow.clash.common.GlobalState
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.intent
+import com.follow.clash.common.localizedString
+import com.follow.clash.widget.VpnWidgetController
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+class HotspotActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+        val action = intent?.action ?: return
+        val appCtx = context?.applicationContext ?: GlobalState.application
+        when (action) {
+            Components.ACTION_TOGGLE_HOTSPOT_BG -> {
+                if (!ShizukuTetherManager.isActive() && VpnService.prepare(appCtx) != null) {
+                    val quick = Components.quickActionActivity.intent.apply {
+                        this.action = "${appCtx.packageName}${HotspotTileService.ACTION_SUFFIX}"
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    }
+                    val started = runCatching {
+                        appCtx.startActivity(quick)
+                        true
+                    }.getOrDefault(false)
+                    VpnWidgetController.refreshNow(appCtx)
+                    if (!started) {
+                        Handler(Looper.getMainLooper()).post {
+                            Toast.makeText(
+                                appCtx,
+                                appCtx.localizedString(
+                                    CommonR.string.tether_err_vpn_not_running,
+                                    "VPN must be connected before starting hotspot sharing.",
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                    return
+                }
+                val pendingResult = goAsync()
+                GlobalState.launch {
+                    try {
+                        ShizukuTetherManager.toggleFromTile(appCtx)
+                        if (!ShizukuTetherManager.isActive()) {
+                            val err = ShizukuTetherManager.getLastError(appCtx)
+                            if (err.isNotBlank()) {
+                                Handler(Looper.getMainLooper()).post {
+                                    Toast.makeText(appCtx, err, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                        VpnWidgetController.refreshNow(appCtx)
+                    } finally {
+                        runCatching { pendingResult.finish() }
+                    }
+                }
+            }
+
+            Components.ACTION_BLOCK_HOTSPOT_CLIENT -> {
+                val mac = intent.getStringExtra(Components.EXTRA_CLIENT_MAC).orEmpty().trim()
+                val notifId = intent.getIntExtra(Components.EXTRA_NOTIFICATION_ID, 0)
+                if (mac.isEmpty()) return
+                val pendingResult = goAsync()
+                GlobalState.launch {
+                    try {
+                        ShizukuTetherManager.setClientBlocked(
+                            appCtx,
+                            mac = mac,
+                            blocked = true,
+                            resetTodayQuota = false,
+                        )
+                        if (notifId != 0) {
+                            runCatching {
+                                appCtx.getSystemService(NotificationManager::class.java)?.cancel(notifId)
+                            }
+                        }
+                        val msg = appCtx.localizedString(
+                            CommonR.string.tether_client_blocked_toast,
+                            "Blocked %1\$s from hotspot",
+                            mac.uppercase(Locale.ROOT),
+                        )
+                        Handler(Looper.getMainLooper()).post {
+                            Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+                        }
+                        VpnWidgetController.refreshNow(appCtx)
+                    } finally {
+                        runCatching { pendingResult.finish() }
+                    }
+                }
+            }
+        }
+    }
+}

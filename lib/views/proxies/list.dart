@@ -73,15 +73,12 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     return GroupOffsets(state.groups, offsets);
   }
 
-  double _getGroupOffset(String groupName) {
-    if (!_controller.hasClients || _controller.position.maxScrollExtent == 0) {
-      return 0;
-    }
-    return _getGroupOffsets().offsetOf(groupName);
-  }
+  double _getGroupOffset(String groupName) =>
+      (!_controller.hasClients || _controller.position.maxScrollExtent == 0)
+      ? 0
+      : _getGroupOffsets().offsetOf(groupName);
 
   void _autoScrollToGroup(String groupName) {
-    final pixels = _controller.position.pixels;
     final offset = _getGroupOffset(groupName);
     scrollToMakeVisible(
       _controller,
@@ -89,7 +86,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
         _controller.position.viewportDimension - context.contentTopPadding,
         0,
       ),
-      pixels: pixels,
+      pixels: _controller.position.pixels,
       start: offset,
       end: offset + listHeaderHeight,
     );
@@ -98,19 +95,16 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   void _scrollToGroupSelected(String groupName) {
     final state = ref.read(proxiesListStateProvider);
     final proxies = state.groups.getGroup(groupName)?.all;
-    if (proxies == null) {
-      return;
-    }
+    if (proxies == null) return;
     final rowOffset = selectedRowOffset(
       proxies: proxies,
       selectedProxyName: ref.read(selectedProxyNameProvider(groupName)),
       columns: _columns,
       rowExtent: getRowExtent(state.proxyCardType),
     );
-    if (rowOffset == null) {
-      return;
+    if (rowOffset != null) {
+      animateScrollTo(_controller, _getGroupOffset(groupName) + rowOffset);
     }
-    animateScrollTo(_controller, _getGroupOffset(groupName) + rowOffset);
   }
 
   @override
@@ -572,24 +566,21 @@ class ListHeader extends ConsumerWidget {
               unfold: unfold,
               isDelayTesting: isDelayTesting,
               groupType: group.type.name,
-              onScrollToSelected: () {
-                onScrollToSelected(groupName);
-              },
-              onDelayTest: () {
-                ref
-                    .read(proxiesActionProvider.notifier)
-                    .delayTestPageGroup(groupName);
-              },
-              onToggle: () {
-                onChange(groupName);
-              },
+              onScrollToSelected: () => onScrollToSelected(groupName),
+              onSelectFastest: group.type == GroupType.Selector
+                  ? () => ref
+                        .read(proxiesActionProvider.notifier)
+                        .selectFastestProxy(groupName)
+                  : null,
+              onDelayTest: () => ref
+                  .read(proxiesActionProvider.notifier)
+                  .delayTestPageGroup(groupName),
+              onToggle: () => onChange(groupName),
             ),
           ],
         ),
       ),
-      onPressed: () {
-        onChange(groupName);
-      },
+      onPressed: () => onChange(groupName),
     );
     return DecoratedBox(
       decoration: ShapeDecoration(
@@ -641,50 +632,44 @@ class _GroupIcon extends ConsumerWidget {
     );
     return switch (iconStyle) {
       ProxiesIconStyle.filled => LayoutBuilder(
-        builder: (_, constraints) {
-          return Container(
-            margin: const EdgeInsets.only(right: 12),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Container(
-                height: constraints.maxHeight,
-                width: constraints.maxWidth,
-                alignment: Alignment.center,
-                padding: EdgeInsets.all(6.ap(context)),
-                decoration: ShapeDecoration(
-                  color: context.raisedSurfaceLevel.colorOf(
-                    context.colorScheme,
-                  ),
-                  shape: AppShape.all(AppCorner.xl.ap(context) - _headerInset),
+        builder: (_, constraints) => Container(
+          margin: const EdgeInsets.only(right: 12),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Container(
+              height: constraints.maxHeight,
+              width: constraints.maxWidth,
+              alignment: Alignment.center,
+              padding: EdgeInsets.all(6.ap(context)),
+              decoration: ShapeDecoration(
+                color: context.raisedSurfaceLevel.colorOf(context.colorScheme),
+                shape: AppShape.all(AppCorner.xl.ap(context) - _headerInset),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: IconTheme.merge(
+                data: IconThemeData(
+                  size: constraints.maxHeight - 12.ap(context),
+                  color: context.colorScheme.onSurfaceVariant,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: IconTheme.merge(
-                  data: IconThemeData(
-                    size: constraints.maxHeight - 12.ap(context),
-                    color: context.colorScheme.onSurfaceVariant,
-                  ),
-                  child: CommonTargetIcon(
-                    src: src,
-                    fallback: GroupMonogram(name),
-                  ),
+                child: CommonTargetIcon(
+                  src: src,
+                  fallback: GroupMonogram(name),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
       ProxiesIconStyle.plain => Container(
         margin: const EdgeInsets.only(left: 2, right: 10),
         child: LayoutBuilder(
-          builder: (_, constraints) {
-            return IconTheme.merge(
-              data: IconThemeData(
-                size: constraints.maxHeight,
-                color: context.colorScheme.primary,
-              ),
-              child: CommonTargetIcon(src: src, fallback: GroupMonogram(name)),
-            );
-          },
+          builder: (_, constraints) => IconTheme.merge(
+            data: IconThemeData(
+              size: constraints.maxHeight,
+              color: context.colorScheme.primary,
+            ),
+            child: CommonTargetIcon(src: src, fallback: GroupMonogram(name)),
+          ),
         ),
       ),
       // Lines the title up with the proxy card names below, which sit at the
@@ -728,9 +713,7 @@ class _SelectedProxyName extends ConsumerWidget {
     final proxyName = ref
         .watch(selectedProxyNameProvider(groupName))
         .takeFirstValid([]);
-    if (proxyName.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    if (proxyName.isEmpty) return const SizedBox.shrink();
     return EmojiText(
       proxyName,
       maxLines: 1,
@@ -747,6 +730,7 @@ class _GroupActions extends StatelessWidget {
     required this.isDelayTesting,
     required this.groupType,
     required this.onScrollToSelected,
+    required this.onSelectFastest,
     required this.onDelayTest,
     required this.onToggle,
   });
@@ -756,11 +740,13 @@ class _GroupActions extends StatelessWidget {
   final bool isDelayTesting;
   final String groupType;
   final VoidCallback onScrollToSelected;
+  final VoidCallback? onSelectFastest;
   final VoidCallback onDelayTest;
   final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     return TonalButtonTheme(
       size: TonalButtonSize.compact,
       child: Row(
@@ -769,14 +755,21 @@ class _GroupActions extends StatelessWidget {
             TonalButtonGroup(
               size: TonalButtonSize.compact,
               children: [
+                if (onSelectFastest != null)
+                  IconButton(
+                    tooltip: l.selectFastestProxy,
+                    onPressed: isDelayTesting ? null : onSelectFastest,
+                    iconSize: 19,
+                    icon: const GlyphIcon(AppGlyphs.sparkle),
+                  ),
                 IconButton(
-                  tooltip: context.appLocalizations.scrollToSelected,
+                  tooltip: l.scrollToSelected,
                   onPressed: onScrollToSelected,
                   iconSize: 19,
                   icon: const GlyphIcon(AppGlyphs.locate),
                 ),
                 IconButton(
-                  tooltip: context.appLocalizations.delayTest,
+                  tooltip: l.delayTest,
                   onPressed: isDelayTesting ? null : onDelayTest,
                   icon: isDelayTesting
                       ? const ActivityIndicator(size: 24)
@@ -794,9 +787,7 @@ class _GroupActions extends StatelessWidget {
           const SizedBox(width: 6),
           ElasticPress(
             child: IconButton(
-              tooltip: isExpand
-                  ? context.appLocalizations.showLess
-                  : context.appLocalizations.showMore,
+              tooltip: isExpand ? l.showLess : l.showMore,
               onPressed: onToggle,
               icon: RotationTransition(
                 turns: unfold.drive(UnfoldMotion.chevronTurns),

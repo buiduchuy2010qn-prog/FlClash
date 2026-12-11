@@ -89,31 +89,62 @@ class TunMtuPresetItem extends ConsumerWidget {
 class NetworkPresetsSection extends ConsumerWidget {
   const NetworkPresetsSection({super.key});
 
-  Future<void> _toggleOptimize4g(WidgetRef ref, bool enable) async {
+  Future<void> _ensureBatteryExemption(WidgetRef ref) async {
+    try {
+      final ignored = await ref
+          .read(batteryOptimizationIgnoredProvider.future)
+          .timeout(const Duration(seconds: 2));
+      if (!ignored) {
+        await ref.read(batteryOptimizationIgnoredProvider.notifier).request();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleOptimize4g(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    final l = context.appLocalizations;
     final notifier = ref.read(optimize4gPresetProvider.notifier);
     final setupNotifier = ref.read(setupActionProvider.notifier);
     if (enable) {
       await notifier.enablePreset();
+      if (system.isAndroid && context.mounted) {
+        unawaited(_ensureBatteryExemption(ref));
+      }
+      dialogs.showBanner(l.optimize4gAppliedTip, level: BannerLevel.success);
     } else {
       await notifier.disablePresetAndRestore();
     }
     unawaited(globalState.safeRun(setupNotifier.applyPresetAndSyncTunnel));
   }
 
-  Future<void> _toggleSpeedBoost(WidgetRef ref, bool enable) async {
+  Future<void> _toggleSpeedBoost(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    final l = context.appLocalizations;
     final notifier = ref.read(speedBoostPresetProvider.notifier);
     final setupNotifier = ref.read(setupActionProvider.notifier);
     if (enable) {
       await notifier.enablePreset();
+      dialogs.showBanner(l.speedBoostAppliedTip, level: BannerLevel.success);
     } else {
       await notifier.disablePresetAndRestore();
     }
     unawaited(globalState.safeRun(setupNotifier.applyPresetAndSyncTunnel));
   }
 
-  void _toggleAdBlock(WidgetRef ref, bool enable) {
+  void _toggleAdBlock(BuildContext context, WidgetRef ref, bool enable) {
+    final l = context.appLocalizations;
     final setupNotifier = ref.read(setupActionProvider.notifier);
     ref.read(adBlockShieldProvider.notifier).value = enable;
+    dialogs.showBanner(
+      enable ? l.adBlockShieldAppliedTip : l.adBlockShieldDisabledTip,
+      level: enable ? BannerLevel.success : BannerLevel.info,
+    );
     unawaited(
       globalState.safeRun(
         () => setupNotifier.applyProfile(force: true, silence: true),
@@ -129,24 +160,27 @@ class NetworkPresetsSection extends ConsumerWidget {
     final adBlock = ref.watch(adBlockShieldProvider);
     return generateSection(
       title: l.smartPresetsSection,
+      footer: l.optimize4gPresetFooter,
       items: [
         ListItem.toggle(
           title: Text(l.optimize4gPreset),
           subtitle: Text(l.optimize4gPresetDesc),
           value: optimize4g,
-          onChanged: (value) => unawaited(_toggleOptimize4g(ref, value)),
+          onChanged: (value) =>
+              unawaited(_toggleOptimize4g(context, ref, value)),
         ),
         ListItem.toggle(
           title: Text(l.speedBoostPreset),
           subtitle: Text(l.speedBoostPresetDesc),
           value: speedBoost,
-          onChanged: (value) => unawaited(_toggleSpeedBoost(ref, value)),
+          onChanged: (value) =>
+              unawaited(_toggleSpeedBoost(context, ref, value)),
         ),
         ListItem.toggle(
           title: Text(l.adBlockShieldTitle),
           subtitle: Text(l.adBlockShieldDesc),
           value: adBlock,
-          onChanged: (value) => _toggleAdBlock(ref, value),
+          onChanged: (value) => _toggleAdBlock(context, ref, value),
         ),
       ],
     );

@@ -1,19 +1,26 @@
 package com.follow.clash
 
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
+import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
+import com.follow.clash.tether.ShizukuTetherManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class HotspotTileService : android.service.quicksettings.TileService() {
     private var scope: CoroutineScope? = null
@@ -21,15 +28,16 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     override fun onStartListening() {
         super.onStartListening()
         scope?.cancel()
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { sc ->
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { sc ->
             sc.launch {
                 combine(
+                    ShizukuTetherManager.activeStateFlow,
                     RootHotspotManager.activeStateFlow,
-                    ServiceState.runState,
-                ) { active, runState ->
-                    active to runState
-                }.collect { (active, runState) ->
-                    updateTile(active, runState)
+                    LiveTelemetry.hotspotClientCount,
+                ) { tetherActive, rootActive, clients ->
+                    Triple(tetherActive, rootActive, clients)
+                }.collect { (tetherActive, rootActive, clients) ->
+                    updateTile(tetherActive, rootActive, clients)
                 }
             }
         }
@@ -38,34 +46,25 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     override fun onClick() {
         super.onClick()
         val appCtx = applicationContext
-        GlobalState.launch(Dispatchers.IO) {
-            val message = if (RootHotspotManager.isActive) {
+        if (RootHotspotManager.isActive && !ShizukuTetherManager.isActive()) {
+            GlobalState.launch(Dispatchers.IO) {
                 RootHotspotManager.disable(appCtx)
-                appCtx.localizedString(
-                    CommonR.string.hotspot_tile_toast_disabled,
-                    "Root VPN hotspot sharing disabled",
-                )
-            } else if (ServiceState.runState.value != RunState.STARTED) {
-                appCtx.localizedString(
-                    CommonR.string.hotspot_tile_toast_need_vpn,
-                    "Start VPN first before sharing hotspot",
-                )
-            } else if (RootHotspotManager.enable(appCtx)) {
-                appCtx.localizedString(
-                    CommonR.string.hotspot_tile_toast_enabled,
-                    "Root VPN hotspot sharing enabled",
-                )
-            } else {
-                appCtx.localizedString(
-                    CommonR.string.hotspot_tile_toast_need_root,
-                    "Root access (su) and active VPN tunnel are required",
-                )
             }
-            withContext(Dispatchers.Main.immediate) {
-                updateTile(RootHotspotManager.isActive, ServiceState.runState.value)
-                GlobalState.application.showToast(message)
-            }
+            return
         }
+        val canToggleBg = ShizukuTetherManager.isActive() ||
+            (VpnService.prepare(appCtx) == null && ShizukuTetherManager.canToggleInBackground(appCtx))
+        if (canToggleBg) {
+            GlobalState.launch {
+                ShizukuTetherManager.toggleFromTile(appCtx)
+            }
+            return
+        }
+        val intent = Components.quickActionActivity.intent.apply {
+            action = "${appCtx.packageName}$ACTION_SUFFIX"
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        }
+        launchAndCollapse(intent)
     }
 
     override fun onStopListening() {
@@ -74,21 +73,22 @@ class HotspotTileService : android.service.quicksettings.TileService() {
         super.onStopListening()
     }
 
-    private fun updateTile(active: Boolean, runState: RunState) {
+    private fun updateTile(tetherActive: Boolean, rootActive: Boolean, clients: Int) {
+        val active = tetherActive || rootActive
         qsTile?.apply {
-            state = when {
-                active -> Tile.STATE_ACTIVE
-                runState == RunState.STARTING || runState == RunState.STOPPING -> Tile.STATE_UNAVAILABLE
-                else -> Tile.STATE_INACTIVE
-            }
+            state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                subtitle = if (active) {
-                    applicationContext.localizedString(
+                subtitle = when {
+                    tetherActive -> applicationContext.localizedString(
+                        CommonR.string.hotspot_status_prefix,
+                        "Hotspot: %1\$d",
+                        clients,
+                    )
+                    rootActive -> applicationContext.localizedString(
                         CommonR.string.hotspot_tile_subtitle_active,
                         "Sharing via Root",
                     )
-                } else {
-                    applicationContext.localizedString(
+                    else -> applicationContext.localizedString(
                         CommonR.string.hotspot_tile_subtitle_ready,
                         "Ready",
                     )
@@ -98,7 +98,26 @@ class HotspotTileService : android.service.quicksettings.TileService() {
         }
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun launchAndCollapse(intent: Intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pi = PendingIntent.getActivity(
+                this,
+                REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            startActivityAndCollapse(pi)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+
     companion object {
+        const val ACTION_SUFFIX = ".action.TOGGLE_HOTSPOT"
+        private const val REQUEST_CODE = 9335
+
         fun requestSync(context: Context) {
             val app = context.applicationContext
             runCatching {

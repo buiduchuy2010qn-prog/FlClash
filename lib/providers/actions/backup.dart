@@ -85,6 +85,7 @@ class BackupAction extends _$BackupAction {
     await ref.read(dailyTrafficProvider.notifier).flush();
     final plugin = ref.read(mobileAppPluginProvider);
     configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
+      exportHotspotState: plugin?.exportHotspotState,
       exportBankPrivacyState: plugin?.exportBankPrivacyState,
       hideTimeoutProxies: config.proxiesStyleProps.hideTimeoutProxies,
     );
@@ -200,6 +201,11 @@ class BackupAction extends _$BackupAction {
     try {
       await SmartHubBackupCodec.restoreExtras(
         rawExtras,
+        importHotspotState: plugin == null
+            ? null
+            : (rawJson) async {
+                await plugin.importHotspotState(rawJson);
+              },
         importBankPrivacyState: plugin == null
             ? null
             : (rawJson) => plugin.importBankPrivacyState(rawJson),
@@ -231,6 +237,7 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(autoSortAfterDelayTestProvider);
     ref.invalidate(mobileDelayTestConcurrencyProvider);
     ref.invalidate(autoShareOnVpnProvider);
+    ref.invalidate(tetherIncludeUsbProvider);
     ref.invalidate(autoSwitchNodeByNetworkProvider);
     ref.invalidate(rootHotspotShareProvider);
     ref.invalidate(wallpaperProvider);
@@ -259,6 +266,7 @@ class BackupAction extends _$BackupAction {
       ref.read(autoSortAfterDelayTestProvider.notifier).ensureHydrated(),
       ref.read(mobileDelayTestConcurrencyProvider.notifier).ensureHydrated(),
       ref.read(autoShareOnVpnProvider.notifier).ensureHydrated(),
+      ref.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
       ref.read(autoSwitchNodeByNetworkProvider.notifier).ensureHydrated(),
       ref.read(rootHotspotShareProvider.notifier).ensureHydrated(),
       ref.read(wallpaperProvider.notifier).ensureHydrated(),

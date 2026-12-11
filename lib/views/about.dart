@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about_update_card.dart';
+import 'package:fl_clash/views/disclaimer.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,12 @@ class AboutView extends ConsumerWidget {
     return generateSection(
       title: appLocalizations.more,
       items: [
+        ListItem.open(
+          leading: const _GlyphBadge(glyph: AppGlyphs.gavel),
+          title: Text(appLocalizations.disclaimerLicenseTitle),
+          subtitle: const Text('GNU GPL-3.0'),
+          widget: const DisclaimerView(),
+        ),
         _buildLinkItem(
           glyph: AppGlyphs.code,
           title: appLocalizations.project,

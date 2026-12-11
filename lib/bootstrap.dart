@@ -139,6 +139,11 @@ class Bootstrap {
     unawaited(
       container.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
     );
+    unawaited(container.read(autoFailoverProvider.notifier).ensureHydrated());
+    unawaited(container.read(autoShareOnVpnProvider.notifier).ensureHydrated());
+    unawaited(
+      container.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
+    );
     container.read(smartFailoverControllerProvider);
     loadAppLocalizations(
       getLocaleForString(config.appSettingProps.locale) ??
@@ -166,6 +171,11 @@ class Bootstrap {
     if (!_bootDecision.isDegraded) {
       unawaited(
         _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
+      );
+      unawaited(
+        _container
+            .read(profilesActionProvider.notifier)
+            .checkCurrentProfileAlerts(),
       );
     }
     unawaited(
