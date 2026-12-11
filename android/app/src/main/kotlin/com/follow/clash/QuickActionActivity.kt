@@ -53,7 +53,9 @@ class QuickActionActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun handle(intent: Intent): Boolean {
-        if (intent.action == Components.ACTION_LAUNCH_BANK_SAFE) {
+        if (intent.action == Components.ACTION_LAUNCH_BANK_SAFE ||
+            intent.action == "${applicationContext.packageName}.action.LAUNCH_BANK_SAFE"
+        ) {
             val pkg = intent.getStringExtra(Components.EXTRA_BANK_PACKAGE)?.trim().orEmpty()
             if (pkg.isEmpty()) return true
             val appCtx = applicationContext
@@ -81,13 +83,6 @@ class QuickActionActivity : Activity() {
         if (intent.action == Components.ACTION_TOGGLE_HOTSPOT ||
             intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}"
         ) {
-            val appCtx = applicationContext
-            if (RootHotspotManager.isActive && !ShizukuTetherManager.isActive()) {
-                GlobalState.launch(Dispatchers.IO) {
-                    RootHotspotManager.disable(appCtx)
-                }
-                return true
-            }
             if (!ShizukuTetherManager.isActive()) {
                 val prepare = VpnService.prepare(this)
                 if (prepare != null) {
@@ -97,8 +92,8 @@ class QuickActionActivity : Activity() {
                 }
             }
             GlobalState.launch {
-                ShizukuTetherManager.toggleFromTile(appCtx)
-                VpnWidgetController.refreshNow(appCtx)
+                ShizukuTetherManager.toggleFromTile(applicationContext)
+                VpnWidgetController.refreshNow(applicationContext)
             }
             return true
         }

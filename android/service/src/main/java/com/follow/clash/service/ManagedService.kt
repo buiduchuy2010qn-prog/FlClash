@@ -20,12 +20,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 interface ManagedService {
-    fun start(
-        run: RunId,
-        options: VpnOptions,
-        admitted: () -> Boolean,
-    )
+    /** The Core is handed the run's tunnel only if [admitted] still says so at that moment. */
+    fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean)
 
+    /** False once the service has ended [run], whether or not anyone has heard of it. */
     fun holds(run: RunId): Boolean
 
     fun stop()
@@ -35,6 +33,10 @@ interface ManagedService {
     }
 }
 
+/**
+ * Satisfies Android's foreground service contract immediately inside `onStartCommand`
+ * before asynchronous Core/TUN startup runs.
+ */
 internal fun Service.ensureForegroundPlaceholder() {
     runCatching {
         ensureNotificationChannel()
@@ -55,14 +57,9 @@ internal fun Service.ensureForegroundPlaceholder() {
     }
 }
 
-@Suppress("DEPRECATION")
 internal fun Service.clearForegroundPlaceholder() {
     runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(Service.STOP_FOREGROUND_REMOVE)
-        } else {
-            stopForeground(true)
-        }
+        stopForeground(Service.STOP_FOREGROUND_REMOVE)
     }
 }
 
@@ -109,16 +106,16 @@ internal fun Service.notifyVpnStartRequested() {
 
 internal fun Service.notifyVpnRevoked(run: RunId) {
     GlobalState.log("VPN permission revoked")
-    BroadcastAction.VPN_REVOKED.sendBroadcast {
-        putRunId(run)
-    }
+    BroadcastAction.VPN_REVOKED.sendBroadcast { putRunId(run) }
 }
+
+// Memory callbacks run on the main thread, and a Core call can wait there for a
+// session to open.
+private val coreMemoryCalls =
+    Executors.newSingleThreadExecutor { task -> Thread(task, "core-memory").apply { isDaemon = true } }
 
 private const val TRIM_GC_COOLDOWN_MS = 10_000L
 private val lastTrimGcElapsedMs = AtomicLong(0L)
-
-private val coreMemoryCalls =
-    Executors.newSingleThreadExecutor { task -> Thread(task, "core-memory").apply { isDaemon = true } }
 
 @Suppress("DEPRECATION")
 internal fun shouldForceGcForTrimLevel(level: Int): Boolean = when (level) {
@@ -151,8 +148,9 @@ internal fun trimCoreMemory(
     }
 }
 
-internal fun lowCoreMemory(calls: Executor = coreMemoryCalls) = calls.execute {
-    MitmPressure.onLowMemory()
-    runCatching { lastTrimGcElapsedMs.set(SystemClock.elapsedRealtime()) }
-    Core.forceGC()
-}
+internal fun lowCoreMemory(calls: Executor = coreMemoryCalls) =
+    calls.execute {
+        MitmPressure.onLowMemory()
+        runCatching { lastTrimGcElapsedMs.set(SystemClock.elapsedRealtime()) }
+        Core.forceGC()
+    }

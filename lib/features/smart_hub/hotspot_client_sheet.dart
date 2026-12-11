@@ -3,17 +3,12 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/plugins/app_extras_models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'hotspot_client_history_sheet.dart';
-
-export 'hotspot_client_history_sheet.dart';
 
 String formatHotspotBytes(int bytes) {
   if (bytes <= 0) return '0 B';
@@ -129,23 +124,11 @@ Future<void> showHotspotClientLimitSheet(
   required bool clientBlockingSupported,
   required ValueChanged<ShizukuTetherStatus> onStatusUpdated,
 }) {
-  return HotspotClientLimitSheet.show(
-    context,
-    client: client,
-    clientBlockingSupported: clientBlockingSupported,
-    onStatusUpdated: onStatusUpdated,
-  );
-}
-
-Future<void> showHotspotClientHistorySheet(
-  BuildContext context, {
-  required ShizukuTetherStatus initialStatus,
-  required ValueChanged<ShizukuTetherStatus> onStatusUpdated,
-}) {
   return showNestedSheet<void>(
     context,
-    builder: (_) => HotspotClientHistorySheet(
-      initialStatus: initialStatus,
+    builder: (_) => HotspotClientLimitSheet(
+      client: client,
+      clientBlockingSupported: clientBlockingSupported,
       onStatusUpdated: onStatusUpdated,
     ),
   );
@@ -159,22 +142,6 @@ class HotspotClientLimitSheet extends ConsumerStatefulWidget {
     required this.onStatusUpdated,
   });
 
-  static Future<void> show(
-    BuildContext context, {
-    required TetherConnectedClient client,
-    required bool clientBlockingSupported,
-    required ValueChanged<ShizukuTetherStatus> onStatusUpdated,
-  }) {
-    return showNestedSheet<void>(
-      context,
-      builder: (_) => HotspotClientLimitSheet(
-        client: client,
-        clientBlockingSupported: clientBlockingSupported,
-        onStatusUpdated: onStatusUpdated,
-      ),
-    );
-  }
-
   final TetherConnectedClient client;
   final bool clientBlockingSupported;
   final ValueChanged<ShizukuTetherStatus> onStatusUpdated;
@@ -186,14 +153,14 @@ class HotspotClientLimitSheet extends ConsumerStatefulWidget {
 
 class _HotspotClientLimitSheetState
     extends ConsumerState<HotspotClientLimitSheet> {
+  late final ScrollController _controller;
   late final TextEditingController _nicknameController;
   late final TextEditingController _timeMinutesController;
   late final TextEditingController _dataMbController;
-  late final ScrollController _scrollController;
 
   late bool _blocked;
   late String _blockReason;
-  bool _saving = false;
+  var _saving = false;
 
   static const _timePresets = [0, 15, 30, 60, 120];
   static const _dataPresetsMb = [0, 100, 300, 500, 1024];
@@ -201,7 +168,7 @@ class _HotspotClientLimitSheetState
   @override
   void initState() {
     super.initState();
-    _scrollController = sheetScrollController(context);
+    _controller = sheetScrollController(context);
     _nicknameController = TextEditingController(text: widget.client.nickname);
     _timeMinutesController = TextEditingController(
       text: widget.client.timeLimitMinutes > 0
@@ -219,7 +186,7 @@ class _HotspotClientLimitSheetState
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _controller.dispose();
     _nicknameController.dispose();
     _timeMinutesController.dispose();
     _dataMbController.dispose();
@@ -233,18 +200,17 @@ class _HotspotClientLimitSheetState
       int.tryParse(_dataMbController.text.trim())?.clamp(0, 102400) ?? 0;
 
   Future<void> _saveLimits() async {
-    if (_saving || !widget.client.canControlByMac) return;
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (_saving || plugin == null || !widget.client.canControlByMac) return;
     final l = context.appLocalizations;
     setState(() => _saving = true);
     try {
-      final status = await ref
-          .read(systemActionProvider.notifier)
-          .setHotspotClientLimit(
-            mac: widget.client.normalizedMac,
-            timeLimitMinutes: _parseMinutes(),
-            dataLimitMb: _parseDataMb(),
-            nickname: _nicknameController.text.trim(),
-          );
+      final status = await plugin.setHotspotClientLimit(
+        mac: widget.client.normalizedMac,
+        timeLimitMinutes: _parseMinutes(),
+        dataLimitMb: _parseDataMb(),
+        nickname: _nicknameController.text.trim(),
+      );
       if (!mounted) return;
       widget.onStatusUpdated(status);
       dialogs.showBanner(l.tetherClientSavedTip, level: BannerLevel.success);
@@ -255,16 +221,15 @@ class _HotspotClientLimitSheetState
   }
 
   Future<void> _setBlocked(bool blocked, {bool resetTodayQuota = false}) async {
-    if (_saving || !widget.client.canControlByMac) return;
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (_saving || plugin == null || !widget.client.canControlByMac) return;
     setState(() => _saving = true);
     try {
-      final status = await ref
-          .read(systemActionProvider.notifier)
-          .setHotspotClientBlocked(
-            mac: widget.client.normalizedMac,
-            blocked: blocked,
-            resetTodayQuota: resetTodayQuota,
-          );
+      final status = await plugin.setHotspotClientBlocked(
+        mac: widget.client.normalizedMac,
+        blocked: blocked,
+        resetTodayQuota: resetTodayQuota,
+      );
       if (!mounted) return;
       setState(() {
         _blocked = blocked;
@@ -279,15 +244,16 @@ class _HotspotClientLimitSheetState
     }
   }
 
-  Widget _buildOverviewSection(
-    BuildContext context,
-    AppLocalizations l,
-    TetherConnectedClient c,
-    String usageDetail,
-  ) {
+  Widget _buildInfoSection(BuildContext context) {
+    final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final c = widget.client;
+    final approxPrefix = c.estimatedTraffic ? '~' : '';
+    final usageDetail =
+        '$approxPrefix${formatHotspotBytes(c.totalBytes)} '
+        '(↓${formatHotspotBytes(c.rxBytes)} · ↑${formatHotspotBytes(c.txBytes)})';
+
     return generateSection(
-      atTop: true,
       title: l.tetherClientControlTitle,
       items: [
         if (c.ip.isNotEmpty)
@@ -333,61 +299,78 @@ class _HotspotClientLimitSheetState
     );
   }
 
-  Widget _buildTimeSection(
-    BuildContext context,
-    AppLocalizations l,
-    int selectedMin,
-  ) {
+  Widget _buildPresetStrip({
+    required BuildContext context,
+    required List<int> presets,
+    required int selected,
+    required String Function(int value) labelOf,
+    required String Function(int value) semanticOf,
+    required ValueChanged<int> onPick,
+  }) {
     final colors = context.colorScheme;
-    return generateSection(
-      title: l.tetherClientTimeLimit,
-      items: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: ConnectedButtonGroup(
-            children: [
-              for (var i = 0; i < _timePresets.length; i++)
-                Expanded(
-                  child: ConnectedButton(
-                    selected: selectedMin == _timePresets[i],
-                    first: i == 0,
-                    last: i == _timePresets.length - 1,
-                    outer: 10,
-                    inner: 4,
-                    background: colors.surfaceContainerHighest,
-                    semanticLabel: _timePresets[i] == 0
-                        ? l.tetherClientUnlimited
-                        : l.tetherClientMinutesShort(_timePresets[i]),
-                    onTap: () => setState(() {
-                      _timeMinutesController.text = _timePresets[i] == 0
-                          ? ''
-                          : _timePresets[i].toString();
-                    }),
-                    builder: (foreground) => SizedBox(
-                      height: 34,
-                      child: Center(
-                        child: Text(
-                          _timePresets[i] == 0
-                              ? '∞'
-                              : l.tetherClientMinutesShort(_timePresets[i]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.caption1
-                              .of(context, emphasized: true)
-                              .copyWith(color: foreground),
-                        ),
-                      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: ConnectedButtonGroup(
+        children: [
+          for (var i = 0; i < presets.length; i++)
+            Expanded(
+              child: ConnectedButton(
+                selected: selected == presets[i],
+                first: i == 0,
+                last: i == presets.length - 1,
+                outer: 10,
+                inner: 4,
+                background: colors.surfaceContainerHighest,
+                semanticLabel: semanticOf(presets[i]),
+                onTap: () => onPick(presets[i]),
+                builder: (foreground) => SizedBox(
+                  height: 36,
+                  child: Center(
+                    child: Text(
+                      labelOf(presets[i]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.caption1
+                          .of(context, emphasized: true)
+                          .copyWith(color: foreground),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLimitSection({
+    required BuildContext context,
+    required String title,
+    required List<int> presets,
+    required int selected,
+    required String Function(int value) labelOf,
+    required String Function(int value) semanticOf,
+    required TextEditingController controller,
+    required String hintText,
+  }) {
+    return generateSection(
+      title: title,
+      items: [
+        _buildPresetStrip(
+          context: context,
+          presets: presets,
+          selected: selected,
+          labelOf: labelOf,
+          semanticOf: semanticOf,
+          onPick: (value) => setState(() {
+            controller.text = value == 0 ? '' : value.toString();
+          }),
         ),
         FormRow(
-          title: l.tetherClientTimeLimit,
+          title: title,
           trailing: FormRowTextField(
-            controller: _timeMinutesController,
-            hintText: l.tetherClientTimeLimitHint,
+            controller: controller,
+            hintText: hintText,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             autocorrect: false,
@@ -398,81 +381,11 @@ class _HotspotClientLimitSheetState
     );
   }
 
-  Widget _buildDataSection(
-    BuildContext context,
-    AppLocalizations l,
-    int selectedMb,
-  ) {
+  Widget _buildBlockAndSaveSection(BuildContext context) {
+    final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final c = widget.client;
     return generateSection(
-      title: l.tetherClientDataLimit,
-      items: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: ConnectedButtonGroup(
-            children: [
-              for (var i = 0; i < _dataPresetsMb.length; i++)
-                Expanded(
-                  child: ConnectedButton(
-                    selected: selectedMb == _dataPresetsMb[i],
-                    first: i == 0,
-                    last: i == _dataPresetsMb.length - 1,
-                    outer: 10,
-                    inner: 4,
-                    background: colors.surfaceContainerHighest,
-                    semanticLabel: _dataPresetsMb[i] == 0
-                        ? l.tetherClientUnlimited
-                        : '${_dataPresetsMb[i]} MB',
-                    onTap: () => setState(() {
-                      _dataMbController.text = _dataPresetsMb[i] == 0
-                          ? ''
-                          : _dataPresetsMb[i].toString();
-                    }),
-                    builder: (foreground) => SizedBox(
-                      height: 34,
-                      child: Center(
-                        child: Text(
-                          switch (_dataPresetsMb[i]) {
-                            0 => '∞',
-                            1024 => '1G',
-                            final mb => '$mb',
-                          },
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.caption1
-                              .of(context, emphasized: true)
-                              .copyWith(color: foreground),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        FormRow(
-          title: l.tetherClientDataLimit,
-          trailing: FormRowTextField(
-            controller: _dataMbController,
-            hintText: l.tetherClientDataLimitHint,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            autocorrect: false,
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionSection(
-    BuildContext context,
-    AppLocalizations l,
-    TetherConnectedClient c,
-  ) {
-    final colors = context.colorScheme;
-    return generateSection(
-      last: true,
       items: [
         ListItem.toggle(
           leading: GlyphIcon(
@@ -488,41 +401,58 @@ class _HotspotClientLimitSheetState
               : (value) => unawaited(_setBlocked(value)),
         ),
         if (_blocked && c.canControlByMac)
-          GroupedSectionItem(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
+              child: FilledButton(
                 style: ButtonStyle.from(minimumSize: const Size(64, 44)),
                 onPressed: _saving
                     ? null
                     : () =>
                           unawaited(_setBlocked(false, resetTodayQuota: true)),
-                icon: const GlyphIcon(AppGlyphs.lockOpen, fill: 1),
-                label: Text(
-                  l.tetherClientUnblockAndReset,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const GlyphIcon(AppGlyphs.lockOpen, fill: 1),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l.tetherClientUnblockAndReset,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        GroupedSectionItem(
+        Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
+            child: FilledButton(
               style: ButtonStyle.from(minimumSize: const Size(64, 44)),
               onPressed: _saving || !c.canControlByMac
                   ? null
                   : () => unawaited(_saveLimits()),
-              icon: _saving
-                  ? const ActivityIndicator(size: 16)
-                  : const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
-              label: Text(
-                l.tetherClientSaveLimits,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_saving)
+                    const ActivityIndicator(size: 16)
+                  else
+                    const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      l.tetherClientSaveLimits,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -535,34 +465,52 @@ class _HotspotClientLimitSheetState
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final c = widget.client;
-    final selectedMin = _parseMinutes();
-    final selectedMb = _parseDataMb();
-    final approxPrefix = c.estimatedTraffic ? '~' : '';
-    final usageDetail =
-        '$approxPrefix${formatHotspotBytes(c.totalBytes)} '
-        '(↓${formatHotspotBytes(c.rxBytes)} · ↑${formatHotspotBytes(c.txBytes)})';
-
     return Scaffold(
-      title: c.displayTitle,
+      title: widget.client.displayTitle,
       body: Builder(
         builder: (context) => CustomScrollView(
-          controller: _scrollController,
+          controller: _controller,
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
-                top: context.contentTopPadding,
+                top: context.sectionsTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
               sliver: SliverList.list(
                 children: [
-                  _buildOverviewSection(context, l, c, usageDetail),
+                  _buildInfoSection(context),
                   const SizedBox(height: infoSectionSpacing),
-                  _buildTimeSection(context, l, selectedMin),
+                  _buildLimitSection(
+                    context: context,
+                    title: l.tetherClientTimeLimit,
+                    presets: _timePresets,
+                    selected: _parseMinutes(),
+                    labelOf: (v) =>
+                        v == 0 ? '∞' : l.tetherClientMinutesShort(v),
+                    semanticOf: (v) => v == 0
+                        ? l.tetherClientUnlimited
+                        : l.tetherClientMinutesShort(v),
+                    controller: _timeMinutesController,
+                    hintText: l.tetherClientTimeLimitHint,
+                  ),
                   const SizedBox(height: infoSectionSpacing),
-                  _buildDataSection(context, l, selectedMb),
+                  _buildLimitSection(
+                    context: context,
+                    title: l.tetherClientDataLimit,
+                    presets: _dataPresetsMb,
+                    selected: _parseDataMb(),
+                    labelOf: (v) => switch (v) {
+                      0 => '∞',
+                      1024 => '1G',
+                      final mb => '$mb',
+                    },
+                    semanticOf: (v) =>
+                        v == 0 ? l.tetherClientUnlimited : '$v MB',
+                    controller: _dataMbController,
+                    hintText: l.tetherClientDataLimitHint,
+                  ),
                   const SizedBox(height: infoSectionSpacing),
-                  _buildActionSection(context, l, c),
+                  _buildBlockAndSaveSection(context),
                 ],
               ),
             ),

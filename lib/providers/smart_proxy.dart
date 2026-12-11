@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/banner.dart';
 
 import 'action.dart';
 import 'app.dart';
@@ -23,6 +24,11 @@ typedef SmartProxyDelayTester =
     Future<void> Function(List<Proxy> proxies, String? testUrl);
 typedef SmartProxySwitcher =
     Future<void> Function(String groupName, String proxyName);
+typedef SmartProxyFastestSelector =
+    Future<void> Function(String groupName, {bool automatic});
+
+const _networkTransitionDebounce = Duration(milliseconds: 900);
+const _wifiSavedSlowThresholdMs = 1200;
 
 final activeProxyTargetProvider = Provider<ActiveProxyTarget?>((ref) {
   final groups = ref.watch(visibleGroupsStateProvider).value;
@@ -92,21 +98,28 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     SmartProxyCarrierProber? carrierProber,
     SmartProxyDelayTester? delayTester,
     SmartProxySwitcher? proxySwitcher,
+    SmartProxyFastestSelector? fastestSelector,
+    Duration debounceDelay = _networkTransitionDebounce,
     bool? isAndroidOverride,
   }) : _yamlLoader = yamlLoader,
        _carrierProber = carrierProber,
        _delayTester = delayTester,
        _proxySwitcher = proxySwitcher,
+       _fastestSelector = fastestSelector,
+       _debounceDelay = debounceDelay,
        _isAndroidOverride = isAndroidOverride;
 
   final SmartProxyYamlLoader? _yamlLoader;
   final SmartProxyCarrierProber? _carrierProber;
   final SmartProxyDelayTester? _delayTester;
   final SmartProxySwitcher? _proxySwitcher;
+  final SmartProxyFastestSelector? _fastestSelector;
+  final Duration _debounceDelay;
   final bool? _isAndroidOverride;
 
   final Map<String, String> _savedWifiSelectionByGroup = {};
   var _transitionSeq = 0;
+  Timer? _debounceTimer;
 
   bool get _isAndroid => _isAndroidOverride ?? system.isAndroid;
 
@@ -114,12 +127,24 @@ class SmartProxyController extends Notifier<SmartProxyState> {
   SmartProxyState build() {
     _savedWifiSelectionByGroup.clear();
     _transitionSeq = 0;
+    ref.onDispose(() {
+      _debounceTimer?.cancel();
+      _debounceTimer = null;
+    });
     ref.listen(currentProfileIdProvider, (prev, next) {
       if (prev != next) {
         _savedWifiSelectionByGroup.clear();
       }
     });
     return const SmartProxyState();
+  }
+
+  void scheduleNetworkTransition({required bool isWifi}) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(_networkTransitionDebounce, () {
+      _debounceTimer = null;
+      unawaited(handleNetworkTransition(isWifi: isWifi));
+    });
   }
 
   bool _isTransitionValid(int seq, int profileId) {
@@ -138,10 +163,21 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
       return null;
     }
+    final seq = ++_transitionSeq;
+    if (_debounceDelay > Duration.zero) {
+      await Future<void>.delayed(_debounceDelay);
+      if (!ref.mounted || seq != _transitionSeq) {
+        return null;
+      }
+      if (!ref.read(isStartProvider) ||
+          ref.read(coreStatusProvider) != CoreStatus.connected) {
+        return null;
+      }
+    }
     final enabled = await ref
         .read(autoSwitchNodeByNetworkProvider.notifier)
         .ensureHydrated();
-    if (!enabled || !ref.mounted) {
+    if (!enabled || !ref.mounted || seq != _transitionSeq) {
       return null;
     }
     final primary = _resolvePrimarySelectorGroup();
@@ -150,7 +186,6 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       return null;
     }
 
-    final seq = ++_transitionSeq;
     final profileId = profile.id;
     state = state.copyWith(isSwitching: true, lastNetworkWifi: isWifi);
     try {
@@ -182,6 +217,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     }
     final probe = await _probeCarrierPlans();
     if (!_isTransitionValid(seq, profileId)) return null;
+    ref.read(lastCarrierProbeProvider.notifier).value = probe;
 
     final available = primary.all.map((p) => p.name).toSet();
     final activeIds = probe.reachablePlans.map((p) => p.id).toList();
@@ -193,32 +229,63 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       http80Open: probe.http80Open,
     );
     final byName = {for (final p in primary.all) p.name: p};
+    final orderedNodes = [
+      ...candidates.primary.take(10),
+      if (candidates.primary.isEmpty) ...candidates.fallback.take(8),
+    ];
     final probeBatch = [
-      for (final node in candidates.primary.take(8)) ?byName[node.proxyName],
+      for (final node in orderedNodes) ?byName[node.proxyName],
     ];
     if (probeBatch.isNotEmpty) {
       await _delayTest(probeBatch, primary.testUrl);
       if (!_isTransitionValid(seq, profileId)) return null;
     }
-    final best = pickBestMatchingCarrierNode(
+    var delays = _delaysForGroup(primary);
+    var best = pickBestMatchingCarrierNode(
       summary: summary,
       activePlanIds: activeIds,
       availableGroupProxyNames: available,
-      delaysByProxyName: _delaysForGroup(primary),
+      delaysByProxyName: delays,
       activeCarrier: probe.effectiveCarrierFamily,
       http80Open: probe.http80Open,
       allowTimedOutFallback: false,
     );
+    if (best == null &&
+        candidates.primary.isNotEmpty &&
+        candidates.fallback.isNotEmpty) {
+      final fallbackBatch = [
+        for (final node in candidates.fallback.take(8)) ?byName[node.proxyName],
+      ];
+      if (fallbackBatch.isNotEmpty) {
+        await _delayTest(fallbackBatch, primary.testUrl);
+        if (!_isTransitionValid(seq, profileId)) return null;
+        delays = _delaysForGroup(primary);
+        best = pickBestMatchingCarrierNode(
+          summary: summary,
+          activePlanIds: activeIds,
+          availableGroupProxyNames: available,
+          delaysByProxyName: delays,
+          activeCarrier: probe.effectiveCarrierFamily,
+          http80Open: probe.http80Open,
+          allowTimedOutFallback: false,
+        );
+      }
+    }
     if (best == null || best.proxyName == currentName) {
       return null;
     }
-    return _commitSwitch(
+    final picked = await _commitSwitch(
       seq,
       profileId,
       primary.name,
       best.proxyName,
       isWifi: false,
     );
+    if (picked != null) {
+      final delayMs = delays[picked];
+      _showSwitchBanner(isWifi: false, node: picked, delayMs: delayMs);
+    }
+    return picked;
   }
 
   Future<String?> _switchForWifi(
@@ -230,20 +297,76 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     final carrierPlanNames = _carrierPlanProxyNames(summary);
     final currentName = _currentSelectedName(primary);
     final available = primary.all.map((p) => p.name).toSet();
+    final byName = {for (final p in primary.all) p.name: p};
     final saved = _savedWifiSelectionByGroup[primary.name];
-    String? target;
     if (saved != null && available.contains(saved) && saved != currentName) {
-      target = saved;
-    } else if (carrierPlanNames.contains(currentName)) {
+      final savedProxy = byName[saved];
+      if (savedProxy != null) {
+        await _delayTest([savedProxy], primary.testUrl);
+        if (!_isTransitionValid(seq, profileId)) return null;
+        final delay = _delaysForGroup(primary)[saved];
+        final explicitlyBad =
+            delay != null && (delay < 0 || delay >= _wifiSavedSlowThresholdMs);
+        if (!explicitlyBad) {
+          _savedWifiSelectionByGroup.remove(primary.name);
+          final picked = await _commitSwitch(
+            seq,
+            profileId,
+            primary.name,
+            saved,
+            isWifi: true,
+          );
+          if (picked != null) {
+            _showSwitchBanner(isWifi: true, node: picked, delayMs: delay);
+          }
+          return picked;
+        }
+      }
+      _savedWifiSelectionByGroup.remove(primary.name);
+      await _selectFastest(primary.name, automatic: true);
+      if (!ref.mounted || seq != _transitionSeq) return null;
+      final updated = ref.read(groupsProvider).getGroup(primary.name);
+      final afterName = updated == null ? '' : _currentSelectedName(updated);
+      return afterName.isNotEmpty && afterName != currentName
+          ? afterName
+          : null;
+    }
+    if (carrierPlanNames.contains(currentName)) {
+      await _selectFastest(primary.name, automatic: true);
+      if (!ref.mounted || seq != _transitionSeq) return null;
+      final updated = ref.read(groupsProvider).getGroup(primary.name);
+      final afterName = updated == null ? '' : _currentSelectedName(updated);
+      if (afterName.isNotEmpty && afterName != currentName) {
+        return afterName;
+      }
       final standard = summary.byCategory[CarrierPlanCategory.standard]
           ?.firstWhereOrNull((node) => available.contains(node.proxyName));
-      target = standard?.proxyName;
+      if (standard != null && standard.proxyName != currentName) {
+        return _commitSwitch(
+          seq,
+          profileId,
+          primary.name,
+          standard.proxyName,
+          isWifi: true,
+        );
+      }
     }
-    if (target == null || target == currentName) {
-      return null;
-    }
-    if (!_isTransitionValid(seq, profileId)) return null;
-    return _commitSwitch(seq, profileId, primary.name, target, isWifi: true);
+    return null;
+  }
+
+  void _showSwitchBanner({
+    required bool isWifi,
+    required String node,
+    required int? delayMs,
+  }) {
+    if (delayMs == null || delayMs <= 0) return;
+    try {
+      final label = '${delayMs}ms';
+      final message = isWifi
+          ? currentAppLocalizations.networkAutoSwitchedWifiTip(node, label)
+          : currentAppLocalizations.networkAutoSwitched4gTip(node, label);
+      dialogs.showBanner(message, level: BannerLevel.info);
+    } catch (_) {}
   }
 
   Future<String?> _commitSwitch(
@@ -381,6 +504,15 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     return ref
         .read(proxiesActionProvider.notifier)
         .changeProxy(groupName: groupName, proxyName: proxyName);
+  }
+
+  Future<void> _selectFastest(String groupName, {bool automatic = true}) {
+    if (_fastestSelector case final custom?) {
+      return custom(groupName, automatic: automatic);
+    }
+    return ref
+        .read(proxiesActionProvider.notifier)
+        .selectFastestProxy(groupName, automatic: automatic);
   }
 }
 

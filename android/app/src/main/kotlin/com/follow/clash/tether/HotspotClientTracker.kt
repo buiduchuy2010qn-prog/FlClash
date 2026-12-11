@@ -1,11 +1,5 @@
 package com.follow.clash.tether
 
-import android.content.Context
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 class HotspotClientTracker {
@@ -127,7 +121,6 @@ class HotspotClientTracker {
         val activeNonPerMac = normalizedClients.filter { it.mac.isEmpty() || !perMacDeltas.containsKey(it.mac) }
         val fallbackCount = activeNonPerMac.size.coerceAtLeast(1)
 
-        // Subtract exact per-MAC bytes if only some clients have iw counters, else split tun deltas.
         val perMacUpSum = perMacDeltas.values.sumOf { it.first }
         val perMacDownSum = perMacDeltas.values.sumOf { it.second }
         val remainingTunUp = (tunUpDelta - perMacUpSum).coerceAtLeast(0L)
@@ -399,139 +392,22 @@ class HotspotClientTracker {
         )
     }
 
-    fun encodeJson(): String {
-        val root = JsonObject()
-        root.addProperty("v", 1)
-        root.add(
-            "config",
-            JsonObject().apply {
-                addProperty("notifyNewClient", automationConfig.notifyNewClient)
-                addProperty("guestTimeLimitMinutes", automationConfig.guestTimeLimitMinutes)
-                addProperty("guestDataLimitMb", automationConfig.guestDataLimitMb)
-                addProperty("warnAt80Percent", automationConfig.warnAt80Percent)
-                addProperty("batteryGuardPercent", automationConfig.batteryGuardPercent)
-                addProperty("sleepTimerEndMs", automationConfig.sleepTimerEndMs)
-                addProperty("idleAutoStopMinutes", automationConfig.idleAutoStopMinutes)
-            },
-        )
-
-        val rulesArr = JsonArray()
-        for (rule in rules.values) {
-            rulesArr.add(
-                JsonObject().apply {
-                    addProperty("mac", rule.mac)
-                    addProperty("nickname", rule.nickname)
-                    addProperty("timeLimitMinutes", rule.timeLimitMinutes)
-                    addProperty("dataLimitMb", rule.dataLimitMb)
-                    addProperty("manualBlocked", rule.manualBlocked)
-                    addProperty("quotaBlockedDayKey", rule.quotaBlockedDayKey)
-                    addProperty("quotaBlockReason", rule.quotaBlockReason)
-                },
-            )
-        }
-        root.add("rules", rulesArr)
-
-        val daysObj = JsonObject()
-        for ((dayKey, map) in days) {
-            val devArr = JsonArray()
-            for (rec in map.values) {
-                devArr.add(
-                    JsonObject().apply {
-                        addProperty("mac", rec.mac)
-                        addProperty("ip", rec.ip)
-                        addProperty("hostname", rec.hostname)
-                        addProperty("firstSeenMs", rec.firstSeenMs)
-                        addProperty("lastSeenMs", rec.lastSeenMs)
-                        addProperty("onlineSeconds", rec.onlineSeconds)
-                        addProperty("rxBytes", rec.rxBytes)
-                        addProperty("txBytes", rec.txBytes)
-                        addProperty("estimatedTraffic", rec.estimatedTraffic)
-                        addProperty("sessionCount", rec.sessionCount)
-                    },
-                )
-            }
-            daysObj.add(dayKey, devArr)
-        }
-        root.add("days", daysObj)
-        return root.toString()
-    }
+    fun encodeJson(): String = HotspotClientJsonCodec.encode(automationConfig, rules, days)
 
     fun loadJson(raw: String?) {
         rules.clear()
         days.clear()
         automationConfig = HotspotAutomationConfig()
         warnedTodayKeys.clear()
-        if (raw.isNullOrBlank()) return
-        runCatching {
-            val elem = JsonParser.parseString(raw)
-            if (!elem.isJsonObject) return@runCatching
-            val root = elem.asJsonObject
-            val cfgObj = root.optObj("config")
-            if (cfgObj != null) {
-                setAutomationConfig(
-                    HotspotAutomationConfig(
-                        notifyNewClient = cfgObj.optBoolean("notifyNewClient", true),
-                        guestTimeLimitMinutes = cfgObj.optInt("guestTimeLimitMinutes", 0),
-                        guestDataLimitMb = cfgObj.optInt("guestDataLimitMb", 0),
-                        warnAt80Percent = cfgObj.optBoolean("warnAt80Percent", true),
-                        batteryGuardPercent = cfgObj.optInt("batteryGuardPercent", 0),
-                        sleepTimerEndMs = cfgObj.optLong("sleepTimerEndMs", 0L),
-                        idleAutoStopMinutes = cfgObj.optInt("idleAutoStopMinutes", 0),
-                    ),
-                )
+        val decoded = HotspotClientJsonCodec.decode(raw) ?: return
+        decoded.config?.let(::setAutomationConfig)
+        for (rule in decoded.rules) {
+            if (!isRuleEmpty(rule)) {
+                rules[rule.mac] = rule
             }
-            val rulesArr = root.optArr("rules")
-            if (rulesArr != null) {
-                for (item in rulesArr) {
-                    if (!item.isJsonObject) continue
-                    val o = item.asJsonObject
-                    val mac = TetherUserService.normalizeMac(o.optString("mac")) ?: continue
-                    val rule = ClientQuotaRule(
-                        mac = mac,
-                        nickname = o.optString("nickname").trim(),
-                        timeLimitMinutes = o.optInt("timeLimitMinutes", 0).coerceAtLeast(0),
-                        dataLimitMb = o.optInt("dataLimitMb", 0).coerceAtLeast(0),
-                        manualBlocked = o.optBoolean("manualBlocked", false),
-                        quotaBlockedDayKey = o.optString("quotaBlockedDayKey").trim(),
-                        quotaBlockReason = o.optString("quotaBlockReason").trim(),
-                    )
-                    if (!isRuleEmpty(rule)) {
-                        rules[mac] = rule
-                    }
-                }
-            }
-            val daysObj = root.optObj("days")
-            if (daysObj != null) {
-                for (dKey in daysObj.keySet()) {
-                    if (!DAY_KEY_REGEX.matches(dKey)) continue
-                    val arr = daysObj.optArr(dKey) ?: continue
-                    val dayMap = linkedMapOf<String, DailyClientRecord>()
-                    for (item in arr) {
-                        if (!item.isJsonObject) continue
-                        val o = item.asJsonObject
-                        val rawMac = o.optString("mac").trim()
-                        val key = TetherUserService.normalizeMac(rawMac) ?: rawMac
-                        if (key.isEmpty()) continue
-                        dayMap[key] = DailyClientRecord(
-                            mac = key,
-                            ip = o.optString("ip").trim(),
-                            hostname = o.optString("hostname").trim(),
-                            firstSeenMs = o.optLong("firstSeenMs", 0L).coerceAtLeast(0L),
-                            lastSeenMs = o.optLong("lastSeenMs", 0L).coerceAtLeast(0L),
-                            onlineSeconds = o.optLong("onlineSeconds", 0L).coerceAtLeast(0L),
-                            rxBytes = o.optLong("rxBytes", 0L).coerceAtLeast(0L),
-                            txBytes = o.optLong("txBytes", 0L).coerceAtLeast(0L),
-                            estimatedTraffic = o.optBoolean("estimatedTraffic", false),
-                            sessionCount = o.optInt("sessionCount", 1).coerceAtLeast(1),
-                        )
-                    }
-                    if (dayMap.isNotEmpty()) {
-                        days[dKey] = dayMap
-                    }
-                }
-            }
-            pruneOldDaysLocked()
         }
+        days.putAll(decoded.days)
+        pruneOldDaysLocked()
     }
 
     private data class QuotaEvalResult(
@@ -719,59 +595,8 @@ class HotspotClientTracker {
         const val MAX_HISTORY_DAYS = 30
         private const val BYTES_PER_MB = 1024L * 1024L
         private const val SESSION_GAP_MS = 30_000L
-        private val DAY_KEY_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
-        private fun JsonObject.optObj(name: String): JsonObject? {
-            val elem = get(name) ?: return null
-            return if (elem.isJsonObject) elem.asJsonObject else null
-        }
-
-        private fun JsonObject.optArr(name: String): JsonArray? {
-            val elem = get(name) ?: return null
-            return if (elem.isJsonArray) elem.asJsonArray else null
-        }
-
-        private fun JsonObject.optString(name: String, default: String = ""): String {
-            val elem = get(name) ?: return default
-            return if (elem.isJsonPrimitive) runCatching { elem.asString }.getOrDefault(default) else default
-        }
-
-        private fun JsonObject.optInt(name: String, default: Int = 0): Int {
-            val elem = get(name) ?: return default
-            return if (elem.isJsonPrimitive) runCatching { elem.asInt }.getOrDefault(default) else default
-        }
-
-        private fun JsonObject.optLong(name: String, default: Long = 0L): Long {
-            val elem = get(name) ?: return default
-            return if (elem.isJsonPrimitive) runCatching { elem.asLong }.getOrDefault(default) else default
-        }
-
-        private fun JsonObject.optBoolean(name: String, default: Boolean = false): Boolean {
-            val elem = get(name) ?: return default
-            return if (elem.isJsonPrimitive) runCatching { elem.asBoolean }.getOrDefault(default) else default
-        }
-
-        fun parseTrafficSnapshotJson(raw: String?): ClientTrafficSnapshot {
-            if (raw.isNullOrBlank()) return ClientTrafficSnapshot()
-            return runCatching {
-                val elem = JsonParser.parseString(raw)
-                if (!elem.isJsonObject) return@runCatching ClientTrafficSnapshot()
-                val obj = elem.asJsonObject
-                val tunUp = obj.optLong("tunUpBytes", 0L).coerceAtLeast(0L)
-                val tunDown = obj.optLong("tunDownBytes", 0L).coerceAtLeast(0L)
-                val perMacObj = obj.optObj("perMac")
-                val perMac = linkedMapOf<String, Pair<Long, Long>>()
-                if (perMacObj != null) {
-                    for (rawMac in perMacObj.keySet()) {
-                        val norm = TetherUserService.normalizeMac(rawMac) ?: continue
-                        val entry = perMacObj.optObj(rawMac) ?: continue
-                        perMac[norm] = entry.optLong("up", 0L).coerceAtLeast(0L) to
-                            entry.optLong("down", 0L).coerceAtLeast(0L)
-                    }
-                }
-                ClientTrafficSnapshot(tunUp, tunDown, perMac)
-            }.getOrDefault(ClientTrafficSnapshot())
-        }
+        fun parseTrafficSnapshotJson(raw: String?): ClientTrafficSnapshot =
+            HotspotClientJsonCodec.parseTrafficSnapshotJson(raw)
     }
 }
-

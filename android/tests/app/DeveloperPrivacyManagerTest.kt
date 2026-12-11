@@ -24,6 +24,8 @@ private class FakeBankPrivacyHost(
     val securityExceptionKeys = mutableSetOf<String>()
     val boolPrefs = mutableMapOf<String, Boolean>()
     val stringPrefs = mutableMapOf<String, String>()
+    val intPrefs = mutableMapOf<String, Int>()
+    val longPrefs = mutableMapOf<String, Long>()
     val syncGuardCalls = mutableListOf<Boolean>()
     var cancelGuardCalls = 0
     var refreshUiCalls = 0
@@ -55,6 +57,18 @@ private class FakeBankPrivacyHost(
 
     override fun putStringPref(key: String, value: String) {
         stringPrefs[key] = value
+    }
+
+    override fun getIntPref(key: String, defaultValue: Int): Int = intPrefs[key] ?: defaultValue
+
+    override fun putIntPref(key: String, value: Int) {
+        intPrefs[key] = value
+    }
+
+    override fun getLongPref(key: String, defaultValue: Long): Long = longPrefs[key] ?: defaultValue
+
+    override fun putLongPref(key: String, value: Long) {
+        longPrefs[key] = value
     }
 
     override fun onSyncGuard(active: Boolean) {
@@ -218,16 +232,26 @@ class DeveloperPrivacyManagerTest {
     @Test
     fun exportAndImportPreferencesJsonRoundTripsCleanly() {
         val host = FakeBankPrivacyHost(permissionGranted = true)
-        assertEquals("""{"v":1,"stealthMode":"debug_only"}""", DeveloperPrivacyManager.exportPreferencesJson(host))
+        assertEquals(
+            """{"v":1,"stealthMode":"debug_only","autoRestoreMinutes":0,"persistentGuardEnabled":false,"customSafeApps":[]}""",
+            DeveloperPrivacyManager.exportPreferencesJson(host),
+        )
+
+        val payload = """{"v":1,"stealthMode":"keep_hotspot","autoRestoreMinutes":10,"persistentGuardEnabled":true,"customSafeApps":["com.example.bank","com.vnpay.bidv"]}"""
+        assertTrue(DeveloperPrivacyManager.importPreferencesJson(host, payload))
+        assertEquals(payload, DeveloperPrivacyManager.exportPreferencesJson(host))
 
         assertTrue(DeveloperPrivacyManager.importPreferencesJson(host, """{"v":1,"stealthMode":"full"}"""))
-        assertEquals("""{"v":1,"stealthMode":"full"}""", DeveloperPrivacyManager.exportPreferencesJson(host))
+        assertEquals(
+            """{"v":1,"stealthMode":"full","autoRestoreMinutes":10,"persistentGuardEnabled":true,"customSafeApps":["com.example.bank","com.vnpay.bidv"]}""",
+            DeveloperPrivacyManager.exportPreferencesJson(host),
+        )
 
         assertFalse(DeveloperPrivacyManager.importPreferencesJson(host, ""))
         assertFalse(DeveloperPrivacyManager.importPreferencesJson(host, "not-json"))
         // Unknown stealth modes are ignored safely without corrupting the stored mode.
         assertTrue(DeveloperPrivacyManager.importPreferencesJson(host, """{"v":1,"stealthMode":"invalid"}"""))
-        assertEquals("""{"v":1,"stealthMode":"full"}""", DeveloperPrivacyManager.exportPreferencesJson(host))
+        assertEquals("full", DeveloperPrivacyManager.resolveStealthMode(host))
     }
 
     @Test

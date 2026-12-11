@@ -2,7 +2,6 @@ package com.follow.clash.service.modules
 
 import android.app.Service
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.getSystemService
@@ -62,6 +61,10 @@ internal class DozeWakeTracker(
 internal class DozeWakeModule(
     private val service: Service,
     private val scope: CoroutineScope,
+    private val onWake: () -> Unit = {
+        runCatching { Core.wakeFromSleep() }
+        BackgroundSmartFailoverModule.scheduleWakeCheck(WAKE_CHECK_DELAY_MS)
+    },
 ) : ServiceModule {
     private val powerManager by lazy {
         service.getSystemService<PowerManager>()
@@ -79,15 +82,13 @@ internal class DozeWakeModule(
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
-                }
+                addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
             }.collect { intent ->
                 val nowMs = SystemClock.elapsedRealtime()
                 when (intent.action) {
                     PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                         if (tracker.onDeviceIdleChanged(isDeviceIdle(), nowMs)) {
-                            Core.wakeFromSleep()
+                            onWake()
                         }
                     }
 
@@ -99,7 +100,7 @@ internal class DozeWakeModule(
                     Intent.ACTION_USER_PRESENT,
                     -> {
                         if (tracker.onScreenWake(nowMs)) {
-                            Core.wakeFromSleep()
+                            onWake()
                         }
                     }
                 }
@@ -109,12 +110,7 @@ internal class DozeWakeModule(
 
     override fun stop() = Unit
 
-    private fun isDeviceIdle(): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            powerManager?.isDeviceIdleMode == true
-        } else {
-            false
-        }
+    private fun isDeviceIdle(): Boolean = powerManager?.isDeviceIdleMode == true
 
     private fun isScreenOn(): Boolean = powerManager?.isInteractive ?: true
 }

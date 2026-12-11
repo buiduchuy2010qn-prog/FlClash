@@ -144,8 +144,10 @@ class RouteAddressTest {
 
 class TunOptionsTest {
     @Test
-    fun `an unset mtu falls back to the core default`() {
-        assertEquals(9000, optionsWithRoutes(emptyList()).tunMtu)
+    fun `an unset mtu falls back to the 4G-safe 1500 default`() {
+        assertEquals(1500, optionsWithRoutes(emptyList()).tunMtu)
         assertEquals(1400, optionsWithRoutes(emptyList()).copy(mtu = 1400).tunMtu)
+        assertEquals(1280, optionsWithRoutes(emptyList()).copy(mtu = 500).tunMtu)
+        assertEquals(65535, optionsWithRoutes(emptyList()).copy(mtu = 90000).tunMtu)
     }
 }

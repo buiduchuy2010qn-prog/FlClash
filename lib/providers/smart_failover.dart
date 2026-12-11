@@ -15,6 +15,16 @@ import 'database.dart';
 import 'mobile_features.dart';
 import 'state.dart';
 
+export 'subscription_insights.dart'
+    show
+        classifyCarrierPlanTag,
+        detectStalledProxyInConnections,
+        fallbackFailoverProbeUrl,
+        isPushNotificationMetadata,
+        normalizeFailoverProbeUrl,
+        orderFailoverCandidatesByAffinity,
+        shouldSwitchForDegradedPing;
+
 typedef FailoverDelayProbe =
     Future<int> Function(String proxyName, String testUrl);
 typedef FailoverProxySwitcher =
@@ -103,31 +113,40 @@ typedef _FailoverSnapshot = ({
   int manualSelectionSeq,
 });
 
-const _builtinOutbounds = {
-  'DIRECT',
-  'REJECT',
-  'REJECT-DROP',
-  'PASS',
-  'COMPATIBLE',
-};
-const _maxCandidateProbes = 10;
+const _tickInterval = Duration(seconds: 15);
+const _periodicProbeInterval = Duration(seconds: 180);
+const _suspectProbeInterval = Duration(seconds: 60);
+const _defaultSwitchCooldown = Duration(seconds: 20);
+const _defaultConfirmDelay = Duration(milliseconds: 500);
+const _defaultStartupCheckDelay = Duration(milliseconds: 800);
+const _probeTimeoutMs = 4000;
+const _probeBatchSize = 4;
 
 class SmartFailoverController extends Notifier<SmartFailoverState> {
   SmartFailoverController({
     DateTime Function()? now,
-    Duration cooldown = const Duration(seconds: 45),
+    Duration cooldown = _defaultSwitchCooldown,
+    Duration confirmDelay = _defaultConfirmDelay,
+    Duration startupCheckDelay = _defaultStartupCheckDelay,
     int stallTickThreshold = 3,
+    bool enablePeriodicTimer = true,
     FailoverDelayProbe? delayProbe,
     FailoverProxySwitcher? proxySwitcher,
   }) : _now = now ?? DateTime.now,
        _cooldown = cooldown,
+       _confirmDelay = confirmDelay,
+       _startupCheckDelay = startupCheckDelay,
        _stallTickThreshold = stallTickThreshold < 1 ? 1 : stallTickThreshold,
+       _enablePeriodicTimer = enablePeriodicTimer,
        _delayProbe = delayProbe,
        _proxySwitcher = proxySwitcher;
 
   final DateTime Function() _now;
   final Duration _cooldown;
+  final Duration _confirmDelay;
+  final Duration _startupCheckDelay;
   final int _stallTickThreshold;
+  final bool _enablePeriodicTimer;
   final FailoverDelayProbe? _delayProbe;
   final FailoverProxySwitcher? _proxySwitcher;
 
@@ -138,6 +157,10 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
   var _routeEpoch = 0;
   var _manualSelectionSeq = 0;
   DateTime? _lastSwitchAt;
+  DateTime? _lastPeriodicProbeAt;
+  Timer? _periodicTimer;
+  Timer? _startupCheckTimer;
+  final Map<String, DateTime> _quarantinedUntil = {};
 
   @visibleForTesting
   int get routeEpoch => _routeEpoch;
@@ -145,8 +168,22 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
   @visibleForTesting
   int get manualSelectionSeq => _manualSelectionSeq;
 
+  @visibleForTesting
+  bool isQuarantined(String name) => _isQuarantined(name, _now());
+
+  @visibleForTesting
+  void quarantineNode(String name) => _quarantine(name, _now());
+
   @override
   SmartFailoverState build() {
+    _resetInternalState();
+    ref.onDispose(_disposeTimers);
+    _registerListeners();
+    _syncPeriodicTimer();
+    return const SmartFailoverState();
+  }
+
+  void _resetInternalState() {
     _disposed = false;
     _probing = false;
     _applyingFailoverSwitch = false;
@@ -154,43 +191,55 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     _routeEpoch = 0;
     _manualSelectionSeq = 0;
     _lastSwitchAt = null;
-    ref.onDispose(() {
-      _disposed = true;
-    });
+    _lastPeriodicProbeAt = null;
+    _quarantinedUntil.clear();
+  }
+
+  void _disposeTimers() {
+    _disposed = true;
+    _periodicTimer?.cancel();
+    _periodicTimer = null;
+    _startupCheckTimer?.cancel();
+    _startupCheckTimer = null;
+  }
+
+  void _registerListeners() {
     ref.listen(runTimeProvider, (prev, next) {
-      if (prev != next) {
-        _routeEpoch++;
-        _resetStallCounter();
-      }
+      if (prev == next) return;
+      _routeEpoch++;
+      _resetStallCounter();
+      _syncPeriodicTimer();
+      if (prev == null && next != null) _scheduleStartupCheck();
     });
     ref.listen(currentProfileIdProvider, (prev, next) {
-      if (prev != next) {
-        _routeEpoch++;
-        _resetStallCounter();
-      }
+      if (prev == next) return;
+      _routeEpoch++;
+      _resetStallCounter();
+      _quarantinedUntil.clear();
+      _scheduleStartupCheck();
     });
     ref.listen(patchClashConfigProvider.select((state) => state.mode), (
       prev,
       next,
     ) {
-      if (prev != next) {
-        _routeEpoch++;
-        _resetStallCounter();
-      }
+      if (prev == next) return;
+      _routeEpoch++;
+      _resetStallCounter();
+      _scheduleStartupCheck();
     });
     ref.listen(autoFailoverProvider, (_, next) {
-      if (!next) {
-        _resetStallCounter();
-      }
+      if (!next) _resetStallCounter();
+      _syncPeriodicTimer();
+    });
+    ref.listen(appVisibleProvider, (prev, next) {
+      if (prev == next) return;
+      _syncPeriodicTimer();
+      if (next && ref.read(isStartProvider)) _scheduleStartupCheck();
     });
     ref.listen(profilesProvider, (prev, next) {
-      if (_applyingFailoverSwitch) {
-        return;
-      }
+      if (_applyingFailoverSwitch) return;
       final id = ref.read(currentProfileIdProvider);
-      if (id == null) {
-        return;
-      }
+      if (id == null) return;
       final prevMap = prev?.getProfile(id)?.selectedMap;
       final nextMap = next.getProfile(id)?.selectedMap;
       if (!const MapEquality<String, String>().equals(prevMap, nextMap)) {
@@ -198,15 +247,55 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
         _resetStallCounter();
       }
     });
-    ref.listen(trafficsProvider, (_, next) {
-      final latest = next.list.lastOrNull;
-      if (latest == null) {
-        return;
-      }
-      final openCount = ref.read(requestsProvider).activeCount;
-      unawaited(recordTrafficTick(latest, activeConnections: openCount));
+  }
+
+  bool _shouldRunDartMonitor() {
+    if (!_enablePeriodicTimer || _disposed || !ref.mounted) return false;
+    if (!ref.read(isStartProvider) || !ref.read(autoFailoverProvider)) {
+      return false;
+    }
+    // On Android background, native BackgroundSmartFailoverModule takes over.
+    if (system.isAndroid && !ref.read(appVisibleProvider)) return false;
+    return true;
+  }
+
+  void _syncPeriodicTimer() {
+    _periodicTimer?.cancel();
+    _periodicTimer = null;
+    if (!_shouldRunDartMonitor()) return;
+    _periodicTimer = Timer.periodic(_tickInterval, (_) {
+      unawaited(_onPeriodicTick());
     });
-    return const SmartFailoverState();
+  }
+
+  void _scheduleStartupCheck() {
+    _startupCheckTimer?.cancel();
+    _startupCheckTimer = null;
+    if (!_shouldRunDartMonitor()) return;
+    _startupCheckTimer = Timer(_startupCheckDelay, () {
+      unawaited(probeAndFailoverIfStalled());
+    });
+  }
+
+  Future<void> _onPeriodicTick() async {
+    if (!_shouldRunDartMonitor() || _probing || _inCooldown()) return;
+    final resolved = _resolveTargetGroupAndCandidates();
+    if (resolved == null) return;
+    final now = _now();
+    final lastProbe = _lastPeriodicProbeAt;
+    final periodicDue =
+        lastProbe == null ||
+        now.difference(lastProbe) >= _periodicProbeInterval;
+    final suspectDue =
+        lastProbe == null || now.difference(lastProbe) >= _suspectProbeInterval;
+    final stalled = detectStalledProxyInConnections(
+      ref.read(requestsProvider).list,
+      activeLeaf: resolved.currentPick,
+      now: now,
+    );
+    if (!periodicDue && !(stalled && suspectDue)) return;
+    _lastPeriodicProbeAt = now;
+    await probeAndFailoverIfStalled(stalledSuspected: stalled);
   }
 
   void _resetStallCounter() {
@@ -216,13 +305,23 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     }
   }
 
+  void _quarantine(String name, DateTime now) {
+    if (name.isEmpty) return;
+    _quarantinedUntil.removeWhere((_, until) => !now.isBefore(until));
+    _quarantinedUntil[name] = now.add(failoverQuarantineTtl);
+  }
+
+  bool _isQuarantined(String name, DateTime now) {
+    _quarantinedUntil.removeWhere((_, until) => !now.isBefore(until));
+    final until = _quarantinedUntil[name];
+    return until != null && now.isBefore(until);
+  }
+
   Future<SmartFailoverOutcome> recordTrafficTick(
     Traffic traffic, {
     int? activeConnections,
   }) async {
-    if (_disposed || !ref.mounted) {
-      return SmartFailoverOutcome.disabled;
-    }
+    if (_disposed || !ref.mounted) return SmartFailoverOutcome.disabled;
     if (!ref.read(autoFailoverProvider) || !ref.read(isStartProvider)) {
       _resetStallCounter();
       return SmartFailoverOutcome.disabled;
@@ -244,24 +343,18 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     return probeAndFailoverIfStalled();
   }
 
-  Future<SmartFailoverOutcome> probeAndFailoverIfStalled() async {
-    if (_disposed || !ref.mounted) {
-      return SmartFailoverOutcome.disabled;
-    }
+  Future<SmartFailoverOutcome> probeAndFailoverIfStalled({
+    bool stalledSuspected = false,
+  }) async {
+    if (_disposed || !ref.mounted) return SmartFailoverOutcome.disabled;
     if (!ref.read(autoFailoverProvider) || !ref.read(isStartProvider)) {
       _resetStallCounter();
       return SmartFailoverOutcome.disabled;
     }
-    if (_probing) {
-      return SmartFailoverOutcome.busy;
-    }
-    if (_inCooldown()) {
-      return SmartFailoverOutcome.cooldown;
-    }
+    if (_probing) return SmartFailoverOutcome.busy;
+    if (_inCooldown()) return SmartFailoverOutcome.cooldown;
     final resolved = _resolveTargetGroupAndCandidates();
-    if (resolved == null) {
-      return SmartFailoverOutcome.noCandidates;
-    }
+    if (resolved == null) return SmartFailoverOutcome.noCandidates;
     final snapshot = (
       groupName: resolved.group.name,
       currentPick: resolved.currentPick,
@@ -274,7 +367,8 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
       return await _runProbeAndMaybeSwitch(
         snapshot: snapshot,
         candidates: resolved.candidates,
-        testUrl: resolved.testUrl,
+        testUrl: normalizeFailoverProbeUrl(resolved.testUrl),
+        stalledSuspected: stalledSuspected,
       );
     } finally {
       _probing = false;
@@ -288,44 +382,147 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     required _FailoverSnapshot snapshot,
     required List<Proxy> candidates,
     required String testUrl,
+    required bool stalledSuspected,
   }) async {
-    final currentDelay = await _probeDelay(snapshot.currentPick, testUrl);
-    if (!_canCommitSwitch(snapshot)) {
-      return SmartFailoverOutcome.aborted;
-    }
-    if (currentDelay > 0) {
+    final firstDelay = await _probeDelay(snapshot.currentPick, testUrl);
+    if (!_canCommitSwitch(snapshot)) return SmartFailoverOutcome.aborted;
+    if (firstDelay > 0 &&
+        firstDelay < failoverSlowDelayMs &&
+        !stalledSuspected) {
       _resetStallCounter();
       return SmartFailoverOutcome.currentHealthy;
     }
-    final backups = [
-      for (final proxy in candidates)
-        if (proxy.name != snapshot.currentPick) proxy,
-    ].take(_maxCandidateProbes);
-    String? bestName;
-    int? bestDelay;
-    for (final proxy in backups) {
-      final delay = await _probeDelay(proxy.name, testUrl);
-      if (!_canCommitSwitch(snapshot)) {
-        return SmartFailoverOutcome.aborted;
-      }
-      if (delay > 0 && (bestDelay == null || delay < bestDelay)) {
-        bestDelay = delay;
-        bestName = proxy.name;
-      }
+    if (_confirmDelay > Duration.zero) {
+      await Future<void>.delayed(_confirmDelay);
     }
-    if (bestName == null) {
+    if (!_canCommitSwitch(snapshot)) return SmartFailoverOutcome.aborted;
+    final confirmedDelay = await _probeDelay(snapshot.currentPick, testUrl);
+    if (!_canCommitSwitch(snapshot)) return SmartFailoverOutcome.aborted;
+    if (confirmedDelay > 0 &&
+        confirmedDelay < failoverSlowDelayMs &&
+        !stalledSuspected) {
+      _resetStallCounter();
+      return SmartFailoverOutcome.currentHealthy;
+    }
+    if (confirmedDelay <= 0 || stalledSuspected) {
+      _quarantine(snapshot.currentPick, _now());
+    }
+    final picked = await _selectBestCandidate(
+      snapshot: snapshot,
+      candidates: candidates,
+      testUrl: testUrl,
+    );
+    if (!_canCommitSwitch(snapshot)) return SmartFailoverOutcome.aborted;
+    if (picked == null) {
       _resetStallCounter();
       return SmartFailoverOutcome.noHealthyCandidate;
     }
-    if (!_canCommitSwitch(snapshot)) {
-      return SmartFailoverOutcome.aborted;
+    if (!shouldSwitchForDegradedPing(
+      confirmedDelay,
+      picked.delay,
+      stalledSuspected: stalledSuspected,
+    )) {
+      _resetStallCounter();
+      return SmartFailoverOutcome.currentHealthy;
     }
-    return _commitSwitch(snapshot: snapshot, nextProxy: bestName);
+    return _commitSwitch(
+      snapshot: snapshot,
+      nextProxy: picked.name,
+      testUrl: testUrl,
+    );
+  }
+
+  Future<({String name, int delay})?> _selectBestCandidate({
+    required _FailoverSnapshot snapshot,
+    required List<Proxy> candidates,
+    required String testUrl,
+  }) async {
+    final now = _now();
+    final names = [
+      for (final proxy in candidates)
+        if (proxy.name != snapshot.currentPick) proxy.name,
+    ];
+    final tiers = orderFailoverCandidatesByAffinity(
+      names,
+      snapshot.currentPick,
+    );
+    final quarantinedByTier = <List<String>>[];
+    for (final tier in tiers) {
+      final clean = <String>[];
+      final quarantined = <String>[];
+      for (final name in tier) {
+        (_isQuarantined(name, now) ? quarantined : clean).add(name);
+      }
+      quarantinedByTier.add(quarantined);
+      final hit = await _probePoolInWaves(
+        pool: clean,
+        snapshot: snapshot,
+        testUrl: testUrl,
+        quarantined: false,
+      );
+      if (hit != null || !_canCommitSwitch(snapshot)) return hit;
+    }
+    for (final quarantined in quarantinedByTier) {
+      final hit = await _probePoolInWaves(
+        pool: quarantined,
+        snapshot: snapshot,
+        testUrl: testUrl,
+        quarantined: true,
+      );
+      if (hit != null || !_canCommitSwitch(snapshot)) return hit;
+    }
+    return null;
+  }
+
+  Future<({String name, int delay})?> _probePoolInWaves({
+    required List<String> pool,
+    required _FailoverSnapshot snapshot,
+    required String testUrl,
+    required bool quarantined,
+  }) async {
+    if (pool.isEmpty) return null;
+    String? bestName;
+    var bestScore = 1 << 30;
+    var bestRaw = 1 << 30;
+    for (var start = 0; start < pool.length; start += _probeBatchSize) {
+      if (!_canCommitSwitch(snapshot)) return null;
+      final end = (start + _probeBatchSize).clamp(0, pool.length);
+      final wave = pool.sublist(start, end);
+      final results = await Future.wait([
+        for (final name in wave) _probeDelay(name, testUrl),
+      ]);
+      if (!_canCommitSwitch(snapshot)) return null;
+      String? waveFastName;
+      var waveFastDelay = 1 << 30;
+      for (var i = 0; i < wave.length; i++) {
+        final name = wave[i];
+        final delay = results[i];
+        if (delay <= 0) {
+          _quarantine(name, _now());
+          continue;
+        }
+        if (delay < failoverFastCandidateMs && delay < waveFastDelay) {
+          waveFastDelay = delay;
+          waveFastName = name;
+        }
+        final score = delay + (quarantined ? failoverQuarantinePenaltyMs : 0);
+        if (score < bestScore || (score == bestScore && delay < bestRaw)) {
+          bestScore = score;
+          bestRaw = delay;
+          bestName = name;
+        }
+      }
+      if (waveFastName != null) {
+        return (name: waveFastName, delay: waveFastDelay);
+      }
+    }
+    return bestName == null ? null : (name: bestName, delay: bestRaw);
   }
 
   Future<SmartFailoverOutcome> _commitSwitch({
     required _FailoverSnapshot snapshot,
     required String nextProxy,
+    required String testUrl,
   }) async {
     _applyingFailoverSwitch = true;
     try {
@@ -339,12 +536,16 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     } finally {
       _applyingFailoverSwitch = false;
     }
-    if (_disposed || !ref.mounted) {
-      return SmartFailoverOutcome.aborted;
-    }
+    if (_disposed || !ref.mounted) return SmartFailoverOutcome.aborted;
     if (_currentPickForGroup(snapshot.groupName) != nextProxy) {
       return SmartFailoverOutcome.aborted;
     }
+    await _alignMirroredGroups(
+      switchedGroupName: snapshot.groupName,
+      deadLeaf: snapshot.currentPick,
+      nextLeaf: nextProxy,
+      testUrl: testUrl,
+    );
     final switchedAt = _now();
     _lastSwitchAt = switchedAt;
     _consecutiveStallTicks = 0;
@@ -359,22 +560,68 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     return SmartFailoverOutcome.switched;
   }
 
+  Future<void> _alignMirroredGroups({
+    required String switchedGroupName,
+    required String deadLeaf,
+    required String nextLeaf,
+    required String testUrl,
+  }) async {
+    if (_disposed || !ref.mounted) return;
+    final allGroups = ref.read(groupsProvider);
+    final groupNames = {for (final g in allGroups) g.name};
+    final targets = switchedGroupName == GroupName.GLOBAL.name
+        ? [
+            for (final g in allGroups)
+              if (g.name != switchedGroupName &&
+                  g.type == GroupType.Selector &&
+                  g.hidden != true &&
+                  g.all.any((p) => p.name == nextLeaf))
+                g,
+          ]
+        : [
+            if (allGroups.getGroup(GroupName.GLOBAL.name) case final g?
+                when g.type == GroupType.Selector &&
+                    g.all.any((p) => p.name == nextLeaf))
+              g,
+          ];
+    for (final target in targets) {
+      if (_disposed || !ref.mounted) return;
+      final current = _currentPickForGroup(target.name);
+      if (current == nextLeaf ||
+          failoverBuiltinOutbounds.contains(current.toUpperCase()) ||
+          groupNames.contains(current)) {
+        continue;
+      }
+      var shouldReplace =
+          current.isEmpty ||
+          current == deadLeaf ||
+          _isQuarantined(current, _now());
+      if (!shouldReplace) {
+        final delay = await _probeDelay(current, testUrl);
+        if (delay <= 0) {
+          _quarantine(current, _now());
+          shouldReplace = true;
+        }
+      }
+      if (!shouldReplace || _disposed || !ref.mounted) continue;
+      _applyingFailoverSwitch = true;
+      try {
+        await _switchProxy(target.name, nextLeaf);
+      } catch (_) {
+      } finally {
+        _applyingFailoverSwitch = false;
+      }
+    }
+  }
+
   bool _inCooldown() {
     final last = _lastSwitchAt;
-    if (last == null) {
-      return false;
-    }
-    return _now().difference(last) < _cooldown;
+    return last != null && _now().difference(last) < _cooldown;
   }
 
   bool _canCommitSwitch(_FailoverSnapshot snapshot) {
-    if (_disposed || !ref.mounted) {
-      return false;
-    }
-    if (!ref.read(autoFailoverProvider)) {
-      return false;
-    }
-    if (!ref.read(isStartProvider)) {
+    if (_disposed || !ref.mounted) return false;
+    if (!ref.read(autoFailoverProvider) || !ref.read(isStartProvider)) {
       return false;
     }
     if (ref.read(patchClashConfigProvider.select((s) => s.mode)) ==
@@ -385,68 +632,39 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
         _manualSelectionSeq != snapshot.manualSelectionSeq) {
       return false;
     }
-    if (_inCooldown()) {
-      return false;
-    }
+    if (_inCooldown()) return false;
     return _currentPickForGroup(snapshot.groupName) == snapshot.currentPick;
   }
 
   String _currentPickForGroup(String groupName) {
     final group = ref.read(groupsProvider).getGroup(groupName);
-    if (group == null) {
-      return '';
-    }
+    if (group == null) return '';
     final selectedMap = ref.read(selectedMapProvider);
     return group.getCurrentSelectedName(selectedMap[groupName] ?? '');
   }
 
   ({Group group, String currentPick, List<Proxy> candidates, String testUrl})?
   _resolveTargetGroupAndCandidates() {
-    if (ref.read(patchClashConfigProvider.select((s) => s.mode)) ==
-        Mode.direct) {
-      return null;
-    }
+    final mode = ref.read(patchClashConfigProvider.select((s) => s.mode));
+    if (mode == Mode.direct) return null;
     final allGroups = ref.read(groupsProvider);
-    if (allGroups.isEmpty) {
-      return null;
-    }
-    final visible = ref.read(visibleGroupsStateProvider).value;
     final selectedMap = ref.read(selectedMapProvider);
-    final seed =
-        visible.firstWhereOrNull((g) => g.type == GroupType.Selector) ??
-        allGroups.firstWhereOrNull((g) => g.type == GroupType.Selector);
-    if (seed == null) {
-      return null;
-    }
-    var current = allGroups.getGroup(seed.name) ?? seed;
-    final visited = <String>{current.name};
-    for (var i = 0; i < 8; i++) {
-      final pick = current.getCurrentSelectedName(
-        selectedMap[current.name] ?? '',
-      );
-      if (pick.isEmpty || visited.contains(pick)) {
-        break;
-      }
-      final next = allGroups.getGroup(pick);
-      if (next == null || next.type != GroupType.Selector) {
-        break;
-      }
-      visited.add(pick);
-      current = next;
-    }
-    if (current.type != GroupType.Selector) {
-      return null;
-    }
+    final current = resolvePrimarySelectorGroup(
+      visible: ref.read(visibleGroupsStateProvider).value,
+      allGroups: allGroups,
+      selectedMap: selectedMap,
+      preferGlobal: mode == Mode.global,
+    );
+    if (current == null || current.type != GroupType.Selector) return null;
     final groupNames = {for (final g in allGroups) g.name};
     final candidates = [
       for (final proxy in current.all)
-        if (!_builtinOutbounds.contains(proxy.name.toUpperCase()) &&
-            !groupNames.contains(proxy.name))
+        if (!failoverBuiltinOutbounds.contains(proxy.name.toUpperCase()) &&
+            !groupNames.contains(proxy.name) &&
+            !isDummyInfoProxyName(proxy.name))
           proxy,
     ];
-    if (candidates.length < 2) {
-      return null;
-    }
+    if (candidates.length < 2) return null;
     final currentPick = current.getCurrentSelectedName(
       selectedMap[current.name] ?? '',
     );
@@ -454,12 +672,11 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
         !candidates.any((proxy) => proxy.name == currentPick)) {
       return null;
     }
-    final testUrl = ref.read(realTestUrlProvider(current.testUrl));
     return (
       group: current,
       currentPick: currentPick,
       candidates: candidates,
-      testUrl: testUrl,
+      testUrl: ref.read(realTestUrlProvider(current.testUrl)),
     );
   }
 
@@ -468,17 +685,23 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
       if (_delayProbe case final custom?) {
         return await custom(proxyName, testUrl);
       }
-      final timeout = ref.read(appSettingProvider).delayTestTimeout;
-      final result = await ref
-          .read(coreHandlerProvider)
-          .api
-          .testDelay(
-            proxyName,
-            url: testUrl,
-            timeout: timeout,
-            expected: expectedStatusForTestUrl(testUrl),
-          );
-      return result.value;
+      final api = ref.read(coreHandlerProvider).api;
+      final primary = await api.testDelay(
+        proxyName,
+        url: testUrl,
+        timeout: _probeTimeoutMs,
+        expected: expectedStatusForTestUrl(testUrl) ?? '204',
+      );
+      if (primary.value > 0) return primary.value;
+      final fallbackUrl = fallbackFailoverProbeUrl(testUrl);
+      if (fallbackUrl == testUrl) return primary.value;
+      final retry = await api.testDelay(
+        proxyName,
+        url: fallbackUrl,
+        timeout: _probeTimeoutMs,
+        expected: '204',
+      );
+      return retry.value;
     } catch (_) {
       return delayTimedOutValue;
     }

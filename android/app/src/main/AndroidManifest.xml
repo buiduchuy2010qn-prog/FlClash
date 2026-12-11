@@ -200,6 +200,15 @@
             android:exported="false" />
 
         <receiver
+            android:name="com.follow.clash.tether.AdbHelperReceiver"
+            android:exported="true" />
+
+        <receiver
+            android:name="com.follow.clash.tether.HotspotActionReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".UpdateCleanupReceiver"
             android:enabled="true"
             android:exported="false">
@@ -257,15 +266,6 @@
             android:enabled="true"
             android:exported="true"
             android:multiprocess="false" />
-
-        <receiver
-            android:name="com.follow.clash.tether.AdbHelperReceiver"
-            android:exported="true" />
-
-        <receiver
-            android:name="com.follow.clash.tether.HotspotActionReceiver"
-            android:enabled="true"
-            android:exported="false" />
 
         <meta-data
             android:name="flutterEmbedding"

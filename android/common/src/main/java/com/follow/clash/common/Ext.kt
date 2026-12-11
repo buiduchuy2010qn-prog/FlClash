@@ -126,7 +126,6 @@ fun Context.postAlertNotification(
     body: String,
 ): Boolean = postAlertNotificationInternal(id, title, body, null, null)
 
-@SuppressLint("MissingPermission")
 fun Context.postActionAlertNotification(
     id: Int,
     title: String,

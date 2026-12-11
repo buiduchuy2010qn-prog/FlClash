@@ -97,6 +97,12 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     val isRunRequested: Boolean
         get() = arbiter.isRunningRequested
 
+    val isRunning: Boolean
+        get() = liveRuntime() != null
+
+    val isVpnRunning: Boolean
+        get() = liveRuntime()?.let { ServiceMode.of(it.options) == ServiceMode.VPN } == true
+
     suspend fun handleToggleAction() {
         if (isRunRequested) {
             handleStopAction()
@@ -360,6 +366,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
                 else -> transitioning(RunState.STARTING) {
                     if (kind == StartKind.RESTART && runtime != null) {
+                        host.notifyVpnRestarting()
                         stopService()
                     }
                     StartFailure.SERVICE.takeUnless {

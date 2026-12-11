@@ -68,7 +68,11 @@ Future<_FailoverHarness> _createHarness({
   bool enableFailover = true,
   bool autoDispose = true,
   Duration cooldown = const Duration(seconds: 45),
+  Duration confirmDelay = Duration.zero,
   int stallThreshold = 3,
+  List<Group>? groups,
+  Map<String, String> selectedMap = const {'Proxy': 'Node-A'},
+  Mode mode = Mode.rule,
 }) async {
   var clock = DateTime(2026, 12, 10, 12);
   final switched = <(String, String)>[];
@@ -82,6 +86,8 @@ Future<_FailoverHarness> _createHarness({
         () => SmartFailoverController(
           now: () => clock,
           cooldown: cooldown,
+          confirmDelay: confirmDelay,
+          enablePeriodicTimer: false,
           stallTickThreshold: stallThreshold,
           delayProbe: (name, url) {
             probed.add(name);
@@ -112,10 +118,15 @@ Future<_FailoverHarness> _createHarness({
     addTearDown(container.dispose);
   }
 
-  final profile = _profile(1, selectedMap: const {'Proxy': 'Node-A'});
+  final profile = _profile(1, selectedMap: selectedMap);
   container.read(profilesProvider.notifier).put(profile);
   container.read(currentProfileIdProvider.notifier).value = profile.id;
-  container.read(groupsProvider.notifier).value = _selectorGroups();
+  container.read(groupsProvider.notifier).value = groups ?? _selectorGroups();
+  if (mode != Mode.rule) {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((s) => s.copyWith(mode: mode));
+  }
   if (startVpn) {
     container.read(runTimeProvider.notifier).value = 1000;
   }
@@ -212,7 +223,7 @@ void main() {
     );
 
     expect(outcome, SmartFailoverOutcome.switched);
-    expect(harness.probed, ['Node-A', 'Node-B', 'Node-C']);
+    expect(harness.probed, ['Node-A', 'Node-A', 'Node-B', 'Node-C']);
     expect(harness.switched, [('Proxy', 'Node-C')]);
     expect(harness.state.lastSwitchedFrom, 'Node-A');
     expect(harness.state.lastSwitchedTo, 'Node-C');
@@ -394,4 +405,253 @@ void main() {
     expect(await pending, SmartFailoverOutcome.aborted);
     expect(harness.switched, isEmpty);
   });
+
+  test('double-confirmation avoids false failover on transient drop', () async {
+    var nodeACalls = 0;
+    final harness = await _createHarness(
+      delayProbe: (name, _) async {
+        if (name == 'Node-A') {
+          nodeACalls++;
+          return nodeACalls == 1 ? -1 : 95;
+        }
+        return 40;
+      },
+    );
+
+    final outcome = await harness.controller.probeAndFailoverIfStalled();
+    expect(outcome, SmartFailoverOutcome.currentHealthy);
+    expect(harness.probed, ['Node-A', 'Node-A']);
+    expect(harness.switched, isEmpty);
+  });
+
+  test(
+    'degraded ping switches only when candidate is <650ms and >=300ms faster',
+    () async {
+      final delays = {'Node-A': 1400, 'Node-B': 720, 'Node-C': 680};
+      final harness = await _createHarness(
+        delayProbe: (name, _) async => delays[name] ?? -1,
+      );
+
+      expect(
+        await harness.controller.probeAndFailoverIfStalled(),
+        SmartFailoverOutcome.currentHealthy,
+      );
+      expect(harness.switched, isEmpty);
+
+      delays['Node-C'] = 420;
+      expect(
+        await harness.controller.probeAndFailoverIfStalled(),
+        SmartFailoverOutcome.switched,
+      );
+      expect(harness.switched, [('Proxy', 'Node-C')]);
+    },
+  );
+
+  test('3-minute quarantine penalizes failed node by +1500ms', () async {
+    final delays = {'Node-A': -1, 'Node-B': 180, 'Node-C': 220};
+    final harness = await _createHarness(
+      cooldown: Duration.zero,
+      delayProbe: (name, _) async => delays[name] ?? -1,
+    );
+
+    expect(
+      await harness.controller.probeAndFailoverIfStalled(),
+      SmartFailoverOutcome.switched,
+    );
+    expect(harness.switched.last, ('Proxy', 'Node-B'));
+
+    delays['Node-A'] = 50;
+    delays['Node-B'] = -1;
+    expect(
+      await harness.controller.probeAndFailoverIfStalled(),
+      SmartFailoverOutcome.switched,
+    );
+    expect(harness.switched.last, ('Proxy', 'Node-C'));
+
+    harness.advanceClock(const Duration(minutes: 4));
+    delays['Node-C'] = -1;
+    delays['Node-B'] = 300;
+    expect(
+      await harness.controller.probeAndFailoverIfStalled(),
+      SmartFailoverOutcome.switched,
+    );
+    expect(harness.switched.last, ('Proxy', 'Node-A'));
+  });
+
+  test(
+    'filters dummy info banners, preserves carrier affinity, and early-exits wave 1',
+    () async {
+      const group = Group(
+        name: 'Proxy',
+        type: GroupType.Selector,
+        now: 'SG-TikTok-01',
+        all: [
+          Proxy(name: 'Hạn sử dụng: 2026-12-31', type: 'Trojan'),
+          Proxy(name: 'Traffic còn lại: 90GB', type: 'Trojan'),
+          Proxy(name: 'SG-TikTok-01', type: 'Trojan'),
+          Proxy(name: 'US-Standard-01', type: 'Trojan'),
+          Proxy(name: 'VN-LQ-01', type: 'Trojan'),
+          Proxy(name: 'SG-TikTok-02', type: 'Trojan'),
+          Proxy(name: 'JP-Standard-02', type: 'Trojan'),
+          Proxy(name: 'HK-Standard-03', type: 'Trojan'),
+        ],
+      );
+      final delays = {
+        'SG-TikTok-01': -1,
+        'SG-TikTok-02': 95,
+        'VN-LQ-01': 110,
+        'US-Standard-01': 80,
+        'JP-Standard-02': 50,
+        'HK-Standard-03': 40,
+      };
+      final harness = await _createHarness(
+        groups: [group],
+        selectedMap: const {'Proxy': 'SG-TikTok-01'},
+        delayProbe: (name, _) async => delays[name] ?? -1,
+      );
+
+      expect(
+        await harness.controller.probeAndFailoverIfStalled(),
+        SmartFailoverOutcome.switched,
+      );
+      expect(harness.probed, isNot(contains('Hạn sử dụng: 2026-12-31')));
+      expect(harness.probed, isNot(contains('Traffic còn lại: 90GB')));
+      expect(harness.probed, isNot(contains('HK-Standard-03')));
+      expect(harness.switched.last, ('Proxy', 'SG-TikTok-02'));
+    },
+  );
+
+  test('Mode.global priority aligns mirrored selector groups', () async {
+    const groups = [
+      Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: 'Node-A',
+        all: [
+          Proxy(name: 'DIRECT', type: 'Direct'),
+          Proxy(name: 'Node-A', type: 'Trojan'),
+          Proxy(name: 'Node-B', type: 'Trojan'),
+        ],
+      ),
+      Group(
+        name: 'Proxy',
+        type: GroupType.Selector,
+        now: 'Node-A',
+        all: [
+          Proxy(name: 'Node-A', type: 'Trojan'),
+          Proxy(name: 'Node-B', type: 'Trojan'),
+        ],
+      ),
+    ];
+    final harness = await _createHarness(
+      groups: groups,
+      mode: Mode.global,
+      selectedMap: const {'GLOBAL': 'Node-A', 'Proxy': 'Node-A'},
+      delayProbe: (name, _) async => name == 'Node-A' ? -1 : 75,
+    );
+
+    expect(
+      await harness.controller.probeAndFailoverIfStalled(),
+      SmartFailoverOutcome.switched,
+    );
+    expect(harness.switched, [('GLOBAL', 'Node-B'), ('Proxy', 'Node-B')]);
+  });
+
+  test(
+    'helper rules: affinity tags, probe URLs, and push-safe stall detection',
+    () {
+      expect(classifyCarrierPlanTag('Vina-TikTok-01'), 'tiktok');
+      expect(classifyCarrierPlanTag('VN-LienQuan-02'), 'lienquan');
+      expect(classifyCarrierPlanTag('MyTV-01'), 'mytv');
+      expect(classifyCarrierPlanTag('VN-Standard-01'), isEmpty);
+
+      final tiers = orderFailoverCandidatesByAffinity(const [
+        'US-Std',
+        'VN-LQ-1',
+        'SG-TikTok-2',
+        'JP-YouTube-1',
+      ], 'SG-TikTok-1');
+      expect(tiers, [
+        ['SG-TikTok-2'],
+        ['VN-LQ-1', 'JP-YouTube-1'],
+        ['US-Std'],
+      ]);
+
+      expect(
+        normalizeFailoverProbeUrl('http://www.gstatic.com/generate_204'),
+        'https://www.gstatic.com/generate_204',
+      );
+      expect(
+        fallbackFailoverProbeUrl('https://www.gstatic.com/generate_204'),
+        'https://cp.cloudflare.com/generate_204',
+      );
+      expect(
+        fallbackFailoverProbeUrl('https://cp.cloudflare.com/generate_204'),
+        'https://www.gstatic.com/generate_204',
+      );
+
+      final now = DateTime(2026, 12, 11, 12, 0, 30);
+      final pushOnly = [
+        TrackerInfo(
+          id: 1,
+          upload: 1200,
+          download: 0,
+          start: now.subtract(const Duration(seconds: 25)),
+          metadata: const Metadata(
+            host: 'mtalk.google.com',
+            destinationPort: '5228',
+          ),
+          chains: const ['Node-A', 'Proxy'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+      ];
+      expect(
+        detectStalledProxyInConnections(
+          pushOnly,
+          activeLeaf: 'Node-A',
+          now: now,
+        ),
+        isFalse,
+      );
+
+      final stalledHttps = [
+        ...pushOnly,
+        TrackerInfo(
+          id: 2,
+          upload: 2048,
+          download: 0,
+          start: now.subtract(const Duration(seconds: 20)),
+          metadata: const Metadata(
+            host: 'api.example.com',
+            destinationPort: '443',
+          ),
+          chains: const ['Node-A', 'Proxy'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+        TrackerInfo(
+          id: 3,
+          upload: 1024,
+          download: 0,
+          start: now.subtract(const Duration(seconds: 20)),
+          metadata: const Metadata(
+            host: 'cdn.example.com',
+            destinationPort: '443',
+          ),
+          chains: const ['Node-A', 'Proxy'],
+          rule: 'MATCH',
+          rulePayload: '',
+        ),
+      ];
+      expect(
+        detectStalledProxyInConnections(
+          stalledHttps,
+          activeLeaf: 'Node-A',
+          now: now,
+        ),
+        isTrue,
+      );
+    },
+  );
 }

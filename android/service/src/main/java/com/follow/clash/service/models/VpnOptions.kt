@@ -26,7 +26,7 @@ data class VpnOptions(
     val congestionController: String? = null,
 )
 
-private const val DEFAULT_TUN_MTU = 9000
+private const val DEFAULT_TUN_MTU = 1500
 
 // establish() rejects an MTU above 65535, and below 1280 the kernel drops the
 // IPv6 address.

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -24,8 +25,10 @@ class CarrierBankCard extends ConsumerStatefulWidget {
 class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     with WidgetsBindingObserver {
   BankPrivacyStatus _privacy = const BankPrivacyStatus.unsupported();
-  var _refreshing = false;
+  var _probing = false;
   var _togglingBank = false;
+
+  bool get _hasMobilePlugin => ref.read(mobileAppPluginProvider) != null;
 
   @override
   void initState() {
@@ -34,6 +37,9 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_refreshPrivacy());
+      if (_hasMobilePlugin && ref.read(lastCarrierProbeProvider) == null) {
+        unawaited(_probeCarrier());
+      }
     });
   }
 
@@ -58,24 +64,51 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     setState(() => _privacy = status);
   }
 
-  Future<void> _refreshAll(Profile? profile) async {
-    if (_refreshing) return;
-    setState(() => _refreshing = true);
+  Future<void> _probeCarrier() async {
+    if (_probing || !_hasMobilePlugin) return;
+    setState(() => _probing = true);
     try {
-      await _refreshPrivacy();
-      if (profile != null && profile.type == ProfileType.url) {
-        await ref
-            .read(profilesActionProvider.notifier)
-            .refreshPortalStatus(profile, force: true);
-      }
+      final res = await ref
+          .read(systemActionProvider.notifier)
+          .probeCarrierPlans();
+      if (!mounted) return;
+      ref.read(lastCarrierProbeProvider.notifier).value = res;
+    } catch (_) {
+      // Best-effort probe; sheet allows manual retries.
     } finally {
       if (mounted) {
-        setState(() => _refreshing = false);
+        setState(() => _probing = false);
       }
     }
   }
 
-  Future<void> _openDataPlanSheet(Profile? profile) async {
+  Future<void> _refreshAll(Profile? profile) async {
+    if (_probing) return;
+    setState(() => _probing = true);
+    try {
+      await _refreshPrivacy();
+      if (_hasMobilePlugin) {
+        final res = await ref
+            .read(systemActionProvider.notifier)
+            .probeCarrierPlans();
+        if (mounted) {
+          ref.read(lastCarrierProbeProvider.notifier).value = res;
+        }
+      } else if (profile != null && profile.type == ProfileType.url) {
+        await ref
+            .read(profilesActionProvider.notifier)
+            .refreshPortalStatus(profile, force: true);
+      }
+    } catch (_) {
+      // Best-effort refresh; sheet allows manual retries.
+    } finally {
+      if (mounted) {
+        setState(() => _probing = false);
+      }
+    }
+  }
+
+  Future<void> _openCarrierSheet(Profile? profile) async {
     await showCarrierPlanSheet(context, profile: profile);
     if (mounted) {
       unawaited(_refreshPrivacy());
@@ -94,10 +127,26 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     setState(() => _togglingBank = true);
     try {
       final actions = ref.read(systemActionProvider.notifier);
-      final result = enable
-          ? await actions.enableBankPrivacy(mode: _privacy.stealthMode)
+      final mode = _privacy.stealthMode;
+      var result = enable
+          ? await actions.enableBankPrivacy(mode: mode)
           : await actions.disableBankPrivacy();
       if (!mounted) return;
+      if (!result.ok &&
+          result.status != null &&
+          !result.status!.hasWriteSecureSettings &&
+          result.status!.canAutoGrant) {
+        final grantRes = await actions.autoGrantBankPermissionViaAdb();
+        if (!mounted) return;
+        if (grantRes.ok) {
+          result = enable
+              ? await actions.enableBankPrivacy(mode: mode)
+              : await actions.disableBankPrivacy();
+          if (!mounted) return;
+        } else {
+          result = grantRes;
+        }
+      }
       if (result.status case final updated?) {
         setState(() => _privacy = updated);
       } else {
@@ -120,38 +169,80 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
     }
   }
 
-  Widget _buildDataPlanBlock(
+  String _planLabel(AppLocalizations l, String id) => switch (id) {
+    'lienquan' => l.carrierPlanLienQuan,
+    'tiktok' => l.carrierPlanTikTok,
+    'youtube' => l.carrierPlanYouTube,
+    'facebook' => l.carrierPlanFacebook,
+    'zalo' => l.carrierPlanZalo,
+    'tv360' => l.carrierPlanTv360,
+    'mytv' => l.carrierPlanMyTv,
+    'vieon' => l.carrierPlanVieOn,
+    'fptplay' => l.carrierPlanFptPlay,
+    'spotify' => l.carrierPlanSpotify,
+    'netflix' => l.carrierPlanNetflix,
+    'generic_zero' || 'generic_carrier' => l.carrierPlanGenericZero,
+    _ => l.carrierPlanStandard,
+  };
+
+  Widget _buildCarrierBlock(
     BuildContext context, {
     required Profile? profile,
+    required CarrierPlanProbeResult? probe,
+    required bool showCarrier,
     required bool dense,
   }) {
     final l = context.appLocalizations;
     final colorScheme = context.colorScheme;
-    final summary = summarizeDataPlan(profile?.subscriptionInfo);
-    final title = profile != null && profile.realLabel.isNotEmpty
-        ? profile.realLabel
-        : l.dataPlanTitle;
-    final subtitle = switch (summary) {
-      null => l.dataPlanSubtitle,
-      final s when s.hasQuota =>
-        '${dashboardTraffic(s.remainingBytes)} / '
-            '${dashboardTraffic(s.totalBytes)} · '
-            '${formatDataPlanCountdown(l, s)}',
-      final s => formatDataPlanCountdown(l, s),
-    };
-    final accent = switch (summary?.alertLevel) {
-      DataPlanAlertLevel.healthy => colorScheme.success,
-      DataPlanAlertLevel.caution => colorScheme.warning,
-      DataPlanAlertLevel.critical ||
-      DataPlanAlertLevel.expired => colorScheme.error,
-      null => colorScheme.onSurfaceVariant,
-    };
+    final String title;
+    final String subtitle;
+    final Color accent;
+    if (showCarrier) {
+      title = probe == null ? l.carrierProbeTitle : probe.carrierDisplayLabel;
+      final reachable =
+          probe?.reachablePlans.take(3).map((p) => p.id).toList() ??
+          const <String>[];
+      subtitle = switch (probe) {
+        null => l.dashboardCarrierBankTapProbe,
+        _ when reachable.isNotEmpty =>
+          reachable.map((id) => _planLabel(l, id)).join(' · '),
+        _ when probe.hasGeneralData => l.carrierProbeStatusGeneralData,
+        _ when probe.http80Open => l.carrierPlanHttp80Open,
+        _ when probe.state == 'no_cellular' => l.carrierProbeStatusNoCellular,
+        _ => l.carrierProbeStatusAllBlocked,
+      };
+      accent = switch (probe?.state) {
+        'zero_rated_detected' || 'plan_hosts_reachable' => colorScheme.success,
+        'general_data_active' => colorScheme.primary,
+        _ => colorScheme.onSurfaceVariant,
+      };
+    } else {
+      final summary = summarizeDataPlan(profile?.subscriptionInfo);
+      title = profile != null && profile.realLabel.isNotEmpty
+          ? profile.realLabel
+          : l.dataPlanTitle;
+      subtitle = switch (summary) {
+        null => l.dataPlanSubtitle,
+        final s when s.hasQuota =>
+          '${dashboardTraffic(s.remainingBytes)} / '
+              '${dashboardTraffic(s.totalBytes)} · '
+              '${formatDataPlanCountdown(l, s)}',
+        final s => formatDataPlanCountdown(l, s),
+      };
+      accent = switch (summary?.alertLevel) {
+        DataPlanAlertLevel.healthy => colorScheme.success,
+        DataPlanAlertLevel.caution => colorScheme.warning,
+        DataPlanAlertLevel.critical ||
+        DataPlanAlertLevel.expired => colorScheme.error,
+        null => colorScheme.onSurfaceVariant,
+      };
+    }
 
     return DashboardBlock(
       radius: 18,
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: dense ? 6 : 10),
-      onTap: () => unawaited(_openDataPlanSheet(profile)),
-      semanticLabel: l.dataPlanTitle,
+      onTap: () => unawaited(_openCarrierSheet(profile)),
+      semanticLabel: showCarrier ? l.carrierProbeTitle : l.dataPlanTitle,
       child: Row(
         spacing: 10,
         children: [
@@ -180,7 +271,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
               ],
             ),
           ),
-          if (_refreshing)
+          if (_probing)
             const ActivityIndicator(size: 16)
           else
             GlyphIcon(
@@ -196,9 +287,17 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
   Widget _buildBankRow(BuildContext context, {required bool dense}) {
     final l = context.appLocalizations;
     final isHidden = _privacy.isHiddenForCurrentMode;
-    final bankSub = isHidden
-        ? l.bankPrivacyStatusSafe
-        : l.bankPrivacyStatusExposed(_privacy.exposedCount);
+    final bankSub = _privacy.isBankSafe
+        ? l.bankPrivacyHeroSafeTitle
+        : (_privacy.debugOnlyHidden
+              ? l.bankPrivacyHeroDebugOnlyTitle
+              : (_privacy.hotspotSafeHidden
+                    ? l.bankPrivacyHeroHotspotSafeTitle
+                    : l.bankPrivacyHotspotShortcutDescExposed(
+                        _privacy.debugExposedCount > 0
+                            ? _privacy.debugExposedCount
+                            : _privacy.exposedCount,
+                      )));
     final rowPadding = dense
         ? const EdgeInsets.fromLTRB(10, 6, 12, 6)
         : const EdgeInsets.fromLTRB(10, 10, 12, 10);
@@ -214,7 +313,7 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
           titles: [title],
         );
         return DashboardSwitchRow(
-          glyph: _privacy.isBankSafe
+          glyph: _privacy.isBankReady
               ? AppGlyphs.verified
               : (isHidden ? AppGlyphs.wifi : AppGlyphs.lock),
           title: title,
@@ -237,6 +336,9 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final profile = ref.watch(currentProfileProvider);
+    final probe = ref.watch(lastCarrierProbeProvider);
+    final showCarrier =
+        ref.watch(mobileAppPluginProvider) != null || probe != null;
     final density = DashboardDensityScope.of(context);
     final dense = density.isDesktop;
 
@@ -254,8 +356,10 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
                 offset: const Offset(8, 0),
                 child: DashboardIconButton(
                   glyph: AppGlyphs.refresh,
-                  tooltip: l.appTrafficRefresh,
-                  onPressed: _refreshing
+                  tooltip: showCarrier
+                      ? l.carrierProbeRun
+                      : l.appTrafficRefresh,
+                  onPressed: _probing
                       ? null
                       : () => unawaited(_refreshAll(profile)),
                 ),
@@ -263,7 +367,13 @@ class _CarrierBankCardState extends ConsumerState<CarrierBankCard>
             ],
           ),
           SizedBox(height: dense ? 6 : 10),
-          _buildDataPlanBlock(context, profile: profile, dense: dense),
+          _buildCarrierBlock(
+            context,
+            profile: profile,
+            probe: probe,
+            showCarrier: showCarrier,
+            dense: dense,
+          ),
           if (dense) const Spacer() else const SizedBox(height: 10),
           _buildBankRow(context, dense: dense),
         ],

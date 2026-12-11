@@ -32,6 +32,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        aidl = true
+    }
+
     defaultConfig {
         applicationId = "com.follow.clash"
         minSdk = flutter.minSdkVersion
@@ -84,10 +88,6 @@ android {
         // Unit tests live under android/tests/ instead of each module's src/test.
         getByName("test").java.setSrcDirs(listOf("../tests/app"))
         getByName("test").kotlin.setSrcDirs(listOf("../tests/app"))
-    }
-
-    buildFeatures {
-        aidl = true
     }
 }
 

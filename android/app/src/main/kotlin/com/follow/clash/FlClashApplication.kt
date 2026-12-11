@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Build
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.ServiceRuntimeHooks
+import com.follow.clash.common.TetherLifecycleListener
 import com.follow.clash.tether.ShizukuTetherManager
 import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.Dispatchers
@@ -19,33 +20,54 @@ class FlClashApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        UsageCollector.launch()
-        VpnWidgetController.start(this)
-        AutoVpnController.launch()
-        ServiceRuntimeHooks.onVpnStateChanged = { appCtx, vpnRunning ->
-            if (vpnRunning) {
-                if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
-                    ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
-                } else if (
-                    (ShizukuTetherManager.isAutoShareOnVpn(appCtx) ||
-                        ShizukuTetherManager.shouldRestoreSession(appCtx)) &&
-                    !ShizukuTetherManager.isActive()
-                ) {
-                    GlobalState.launch(Dispatchers.IO) {
+        ServiceRuntimeHooks.tetherListener = object : TetherLifecycleListener {
+            override fun onVpnStarted(context: Context) {
+                val appCtx = context.applicationContext
+                GlobalState.launch(Dispatchers.IO) {
+                    if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
+                        ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
+                    } else if (
+                        (ShizukuTetherManager.isAutoShareOnVpn(appCtx) ||
+                            ShizukuTetherManager.shouldRestoreSession(appCtx)) &&
+                        !ShizukuTetherManager.isActive()
+                    ) {
                         ShizukuTetherManager.start(appCtx, vpnRunning = true)
                     }
                 }
-            } else {
-                if (ShizukuTetherManager.isInVpnRestartGrace()) {
-                    ShizukuTetherManager.stopForVpnRestart(appCtx)
-                } else {
-                    ShizukuTetherManager.onVpnDisconnected(appCtx)
-                }
+            }
+
+            override fun onVpnRestarting(context: Context) {
+                val appCtx = context.applicationContext
+                ShizukuTetherManager.prepareForVpnRestart()
+                ShizukuTetherManager.stopForVpnRestart(appCtx)
+            }
+
+            override fun onVpnStopped(context: Context) {
+                val appCtx = context.applicationContext
                 GlobalState.launch(Dispatchers.IO) {
+                    if (ShizukuTetherManager.isInVpnRestartGrace()) {
+                        ShizukuTetherManager.stopForVpnRestart(appCtx)
+                    } else {
+                        ShizukuTetherManager.stopIfActive(appCtx)
+                    }
                     RootHotspotManager.disableIfActive(appCtx)
                 }
             }
+
+            override fun onVpnRevoked(context: Context) {
+                val appCtx = context.applicationContext
+                GlobalState.launch(Dispatchers.IO) {
+                    ShizukuTetherManager.stopForVpnLoss(appCtx)
+                    RootHotspotManager.disableIfActive(appCtx)
+                }
+            }
+
+            override fun isHotspotActive(): Boolean =
+                ShizukuTetherManager.isActive() || RootHotspotManager.isActive
         }
+        UsageCollector.launch()
+        VpnWidgetController.launch()
+        AutoVpnController.launch()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             OemCompatHelper.isBatteryUnrestricted(this)
         ) {

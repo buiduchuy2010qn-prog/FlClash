@@ -27,21 +27,4 @@ object Mobile {
 
     @JvmStatic
     external fun adoptFd(fd: Int): Long
-
-    @JvmStatic
-    external fun startTetherTun(
-        fd: Int,
-        address: String,
-        dns: String,
-        options: String,
-        socksPort: Int,
-        dnsPort: Int,
-        credential: String,
-    ): Boolean
-
-    @JvmStatic
-    external fun stopTetherTun()
-
-    @JvmStatic
-    external fun isTetherTunRunning(): Boolean
 }

@@ -74,11 +74,16 @@ void main() {
     final boosted = container.read(patchClashConfigProvider);
     expect(container.read(speedBoostPresetProvider), isTrue);
     expect(boosted.tun.enable, system.isDesktop);
-    expect(boosted.tun.congestionController, 'bbr');
-    expect(boosted.tun.mtu, system.isDesktop ? defaultTunMtu : 1500);
-    expect(boosted.tunOverride.strictRoute, isTrue);
+    expect(boosted.tun.congestionController, defaultCongestionController);
+    expect(boosted.tun.mtu, system.isDesktop ? defaultTunMtu : 1400);
+    expect(boosted.tunOverride.strictRoute, system.isDesktop);
+    expect(boosted.tcpConcurrent, isFalse);
+    expect(boosted.keepAliveInterval, 15);
+    expect(boosted.keepAliveIdle, 15);
+    expect(boosted.disableKeepAlive, isFalse);
     expect(boosted.dns.enable, isTrue);
-    expect(boosted.dns.preferH3, isTrue);
+    expect(boosted.dns.preferH3, isFalse);
+    expect(boosted.dns.respectRules, isTrue);
     expect(boosted.dns.enhancedMode, DnsMode.fakeIp);
 
     await notifier.disablePresetAndRestore();
@@ -126,8 +131,9 @@ void main() {
     expect(container.read(speedBoostPresetProvider), isTrue);
     expect(
       container.read(patchClashConfigProvider).tun.congestionController,
-      'bbr',
+      defaultCongestionController,
     );
+    expect(container.read(patchClashConfigProvider).unifiedDelay, isTrue);
 
     await speed.disablePresetAndRestore();
     final restored = container.read(patchClashConfigProvider);
@@ -413,4 +419,80 @@ void main() {
     expect(recorder.lastForce, isTrue);
     expect(recorder.lastSilence, isTrue);
   });
+
+  test('Optimize4g Android migration and zero-rated Vina 0d preset', () async {
+    final container = createPresetContainer(
+      overrides: [
+        presetPlatformIsAndroidProvider.overrideWithValue(true),
+        presetPlatformIsDesktopProvider.overrideWithValue(false),
+      ],
+    );
+
+    final notifier = container.read(optimize4gPresetProvider.notifier);
+    expect(container.read(optimize4gPresetProvider), isTrue);
+    expect(await notifier.ensureHydrated(), isTrue);
+    expect(await preferences.getBetltone0dSyncV0936(), isTrue);
+
+    final clash = container.read(patchClashConfigProvider);
+    expect(clash.mode, Mode.global);
+    expect(clash.ipv6, isFalse);
+    expect(clash.tcpConcurrent, isFalse);
+    expect(clash.findProcessMode, FindProcessMode.strict);
+    expect(clash.tun.mtu, 1400);
+    expect(clash.tunOverride.mtu, 1400);
+    expect(clash.tunOverride.strictRoute, isFalse);
+    expect(clash.tunOverrideKeys, contains(TunOverrideKey.mtu));
+    expect(clash.tunOverrideKeys, isNot(contains(TunOverrideKey.strictRoute)));
+    expect(clash.dns.enable, isTrue);
+    expect(clash.dns.ipv6, isFalse);
+    expect(clash.dns.preferH3, isFalse);
+    expect(clash.dns.respectRules, isTrue);
+    expect(clash.dns.defaultNameserver, const ['system']);
+    expect(clash.dns.proxyServerNameserver, const ['system']);
+    expect(clash.dns.nameserver, const [
+      'tcp://1.1.1.1:53',
+      'tcp://8.8.8.8:53',
+      'https://1.1.1.1/dns-query',
+      'https://8.8.8.8/dns-query',
+    ]);
+
+    final vpn = container.read(vpnSettingProvider);
+    expect(vpn.enable, isTrue);
+    expect(vpn.systemProxy, isFalse);
+    expect(vpn.ipv6, isFalse);
+    expect(vpn.dnsHijacking, isTrue);
+    expect(vpn.allowBypass, isFalse);
+
+    final net = container.read(networkSettingProvider);
+    expect(net.bypassPrivateRoute, isTrue);
+    expect(net.appendSystemDns, isFalse);
+  });
+
+  test(
+    'SpeedBoost on Android keeps cubic, 1400 MTU, and system bootstrap',
+    () async {
+      await mockPreferences({'betltone_0d_sync_v0936': true});
+      final container = createPresetContainer(
+        overrides: [
+          presetPlatformIsAndroidProvider.overrideWithValue(true),
+          presetPlatformIsDesktopProvider.overrideWithValue(false),
+        ],
+      );
+      await container.read(speedBoostPresetProvider.notifier).enablePreset();
+
+      final clash = container.read(patchClashConfigProvider);
+      expect(clash.tcpConcurrent, isFalse);
+      expect(clash.unifiedDelay, isTrue);
+      expect(clash.keepAliveInterval, 15);
+      expect(clash.keepAliveIdle, 15);
+      expect(clash.disableKeepAlive, isFalse);
+      expect(clash.findProcessMode, FindProcessMode.strict);
+      expect(clash.tun.mtu, 1400);
+      expect(clash.tun.congestionController, 'cubic');
+      expect(clash.tunOverride.strictRoute, isFalse);
+      expect(clash.dns.preferH3, isFalse);
+      expect(clash.dns.respectRules, isTrue);
+      expect(clash.dns.defaultNameserver, const ['system']);
+    },
+  );
 }

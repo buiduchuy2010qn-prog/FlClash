@@ -13,10 +13,19 @@ class ProxyService : Service(), ManagedService, RunResources {
     private val runs = ManagedRuns(this)
     private val binder = LocalBinder()
 
+    override fun onCreate() {
+        super.onCreate()
+        currentInstance = this
+    }
+
     override fun onDestroy() {
         try {
             runs.end()
         } finally {
+            clearForegroundPlaceholder()
+            if (currentInstance === this) {
+                currentInstance = null
+            }
             super.onDestroy()
         }
     }
@@ -38,6 +47,17 @@ class ProxyService : Service(), ManagedService, RunResources {
 
     override fun onBind(intent: Intent): IBinder = binder
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val isInternal = intent?.action == ManagedService.ACTION_INTERNAL_START
+        if (!modules.isStarted && !runs.isActive) {
+            ensureForegroundPlaceholder()
+            if (!isInternal) {
+                stopSelf(startId)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
     override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
         runs.start(run, options, admitted)
 
@@ -47,28 +67,23 @@ class ProxyService : Service(), ManagedService, RunResources {
         try {
             runs.end()
         } finally {
+            clearForegroundPlaceholder()
             stopSelf()
         }
     }
 
-    override fun startModules() {
-        activeInstance = java.lang.ref.WeakReference(this)
-        modules.start()
-    }
+    override fun startModules() = modules.start()
 
-    override fun stopModules() {
-        activeInstance?.clear()
-        modules.stop()
-    }
+    override fun stopModules() = modules.stop()
 
     override fun openTunnel(options: VpnOptions): Tunnel? = null
 
     companion object {
         @Volatile
-        private var activeInstance: java.lang.ref.WeakReference<ProxyService>? = null
+        private var currentInstance: ProxyService? = null
 
         fun stopActive() {
-            activeInstance?.get()?.stop()
+            currentInstance?.stop()
         }
     }
 }

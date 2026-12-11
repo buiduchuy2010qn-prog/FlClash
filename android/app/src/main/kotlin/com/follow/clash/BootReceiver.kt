@@ -18,7 +18,6 @@ class BootReceiver : BroadcastReceiver() {
         if (userManager != null && !userManager.isUserUnlocked) {
             return
         }
-        com.follow.clash.tether.ShizukuTetherManager.clearSessionRestore(ctx)
         val pendingResult = goAsync()
         GlobalState.launch {
             try {

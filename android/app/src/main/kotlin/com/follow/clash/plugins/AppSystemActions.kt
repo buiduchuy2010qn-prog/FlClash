@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
 internal fun parseShortcutLabels(arguments: Any?): Map<QuickAction, String>? {
     val map = arguments as? Map<*, *> ?: return null
@@ -105,6 +107,7 @@ internal class AppSystemActions(
     fun openDeveloperOptions(): Boolean {
         val intents = listOf(
             Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent("com.android.settings.APPLICATION_DEVELOPMENT_SETTINGS"),
             Intent(Settings.ACTION_SETTINGS),
         )
         return intents.any(::startSettings)
@@ -113,6 +116,7 @@ internal class AppSystemActions(
     fun openVpnSettings(): Boolean {
         val intents = listOf(
             Intent(Settings.ACTION_VPN_SETTINGS),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
             Intent(Settings.ACTION_SETTINGS),
         )
         return intents.any(::startSettings)
@@ -131,8 +135,45 @@ internal class AppSystemActions(
         startSettings(Intent(Settings.ACTION_APN_SETTINGS)) ||
             startSettings(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
 
-    fun openDateSettings(): Boolean =
-        startSettings(Intent(Settings.ACTION_DATE_SETTINGS))
+    fun openDateSettings(): Boolean = startSettings(Intent(Settings.ACTION_DATE_SETTINGS))
+
+    fun getHotspotLanGatewayIp(): String {
+        val candidates = mutableListOf<Pair<Int, String>>()
+        runCatching {
+            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
+            while (ifaces.hasMoreElements()) {
+                val iface = ifaces.nextElement()
+                val up = runCatching { iface.isUp && !iface.isLoopback }.getOrDefault(false)
+                if (!up) continue
+                val name = iface.name.orEmpty().lowercase()
+                if (name.startsWith("tun") ||
+                    name.startsWith("rmnet") ||
+                    name.startsWith("ccmni") ||
+                    name.startsWith("dummy")
+                ) {
+                    continue
+                }
+                val priority = when {
+                    name.startsWith("swlan") || name.startsWith("softap") || name.startsWith("ap") -> 4
+                    name == "wlan1" || name == "wlan2" || name.startsWith("rndis") || name.startsWith("usb") -> 3
+                    name.startsWith("wlan") || name.startsWith("eth") -> 1
+                    else -> 0
+                }
+                if (priority == 0) continue
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
+                        val ip = addr.hostAddress?.trim().orEmpty()
+                        if (ip.isNotEmpty()) {
+                            candidates.add(priority to ip)
+                        }
+                    }
+                }
+            }
+        }
+        return candidates.maxByOrNull { it.first }?.second.orEmpty()
+    }
 
     fun extractAsset(flutterAssets: FlutterPlugin.FlutterAssets, asset: String, path: String) {
         val partial = File("$path.part")

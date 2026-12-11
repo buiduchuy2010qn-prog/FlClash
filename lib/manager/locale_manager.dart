@@ -25,12 +25,12 @@ class _LocaleManagerState extends ConsumerState<LocaleManager> {
       return;
     }
     _locale = locale;
+    unawaited(app?.setAppLocale(locale?.toLanguageTag()));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _locale != locale) {
         return;
       }
       ref.read(loadedLocaleProvider.notifier).value = locale;
-      unawaited(app?.setAppLocale(locale?.toLanguageTag()));
     });
   }
 

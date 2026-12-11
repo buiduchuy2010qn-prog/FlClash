@@ -27,6 +27,7 @@ import com.follow.clash.common.Components
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
+import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -345,6 +346,8 @@ class AdbPairingService : Service() {
                             postPairDelayMs = 400L,
                         )
                     }.getOrNull()
+                    AdbTetherLauncher.resetWarmCooldown()
+                    AdbTetherLauncher.ensureDaemonWarmAsync(applicationContext)
                     BankModeTileService.requestSync(applicationContext)
                     VpnWidgetController.refreshNow(applicationContext)
                     postSuccessNotification(permissionGranted = grantRes?.granted == true)

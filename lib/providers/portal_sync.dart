@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 abstract interface class PortalApiClient {
@@ -195,33 +193,3 @@ final portalAccountsProvider =
     NotifierProvider<PortalAccountsNotifier, PortalAccountsLedger>(
       PortalAccountsNotifier.new,
     );
-
-final effectiveProfileDeviceMetaProvider =
-    Provider.family<SubscriptionDeviceMeta?, int>((ref, profileId) {
-      final stored = ref.watch(
-        subscriptionInsightsProvider.select((s) => s[profileId]),
-      );
-      if (stored != null && stored.hasCounts) {
-        return stored;
-      }
-      final currentId = ref.watch(currentProfileIdProvider);
-      if (currentId != profileId) {
-        return stored;
-      }
-      final groups = ref.watch(groupsProvider);
-      if (groups.isEmpty) {
-        return stored;
-      }
-      final names = <String>[
-        for (final group in groups)
-          for (final proxy in group.all) proxy.name,
-      ];
-      final fromLive = parseDeviceMetaFromNodeNames(
-        names,
-        source: DeviceMetaSource.liveGroup,
-      );
-      if (fromLive == null) {
-        return stored;
-      }
-      return fromLive.withPortalUrl(stored?.portalUrl);
-    });

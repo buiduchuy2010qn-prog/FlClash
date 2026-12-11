@@ -36,30 +36,31 @@ class _SetupProfileBuilder {
         ),
       ),
     );
-    final effectiveAdBlock =
-        adBlockShield ??
-        await _ref.read(adBlockShieldProvider.notifier).ensureHydrated();
-    final rawSni =
-        sniOverride ??
-        await _ref.read(customSniOverrideProvider.notifier).ensureHydrated();
-    final sniHost = sanitizeSniOverrideHost(rawSni);
+    final flags = await _readProfileFlags(
+      adBlockShield: adBlockShield,
+      sniOverride: sniOverride,
+    );
     final isCustom = setupState.profileType == ProfileType.custom;
     final (:rawConfig, :profileBase) = await _prepareRawConfig(
       core: core,
       setupState: setupState,
       isCustom: isCustom,
-      sniHost: sniHost,
+      sniHost: flags.sniHost,
+      optimize4g: flags.optimize4g,
+      forceSnifferEnable: flags.forceSnifferEnable,
     );
-    final adBlockRules = effectiveAdBlock
-        ? buildAdBlockRules()
-        : const <Rule>[];
+    final adBlockRules = flags.adBlock ? buildAdBlockRules() : const <Rule>[];
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
     final rules = isCustom
         ? _injectAdBlockRules(setupState.rules, adBlockRules)
         : <Rule>[];
-    final addedRules = !isCustom && effectiveAdBlock
+    final addedRules = !isCustom && flags.adBlock
         ? [...setupState.addedRules, ...adBlockRules]
         : setupState.addedRules;
+    final effectiveOverrides = _effectiveOverrides(
+      setupState.overrides,
+      forceSnifferEnable: flags.forceSnifferEnable,
+    );
     final directory = await appPath.profilesPath;
     final hasCustomExit =
         setupState.addedRules.any((rule) => rule.customExit) ||
@@ -79,7 +80,7 @@ class _SetupProfileBuilder {
         profileId: profileId,
         rawConfig: rawConfig,
         realPatchConfig: patchConfig,
-        overrides: setupState.overrides,
+        overrides: effectiveOverrides,
         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
         appendSystemDns: networkSetting.appendSystemDns,
         addedRules: addedRules,
@@ -123,31 +124,89 @@ class _SetupProfileBuilder {
     );
   }
 
+  Future<
+    ({bool adBlock, bool optimize4g, bool forceSnifferEnable, String sniHost})
+  >
+  _readProfileFlags({bool? adBlockShield, String? sniOverride}) async {
+    final adBlock =
+        adBlockShield ??
+        await _ref.read(adBlockShieldProvider.notifier).ensureHydrated();
+    final optimize4g = await _ref
+        .read(optimize4gPresetProvider.notifier)
+        .ensureHydrated();
+    final speedBoost = await _ref
+        .read(speedBoostPresetProvider.notifier)
+        .ensureHydrated();
+    final rawSni =
+        sniOverride ??
+        await _ref.read(customSniOverrideProvider.notifier).ensureHydrated();
+    return (
+      adBlock: adBlock,
+      optimize4g: optimize4g,
+      forceSnifferEnable: optimize4g || speedBoost || adBlock,
+      sniHost: sanitizeSniOverrideHost(rawSni),
+    );
+  }
+
+  ProfileOverrides _effectiveOverrides(
+    ProfileOverrides overrides, {
+    required bool forceSnifferEnable,
+  }) {
+    var result = overrides;
+    if (forceSnifferEnable) {
+      result = result.copyWith(
+        sniffer: result.sniffer.copyWith(enable: true),
+        snifferOverrideKeys: {
+          ...result.snifferOverrideKeys,
+          SnifferOverrideKey.enable,
+        },
+      );
+    }
+    if (system.isAndroid &&
+        result.dnsOverrideKeys.contains(DnsOverrideKey.fakeIpFilter) &&
+        result.dns.fakeIpFilterMode == FakeIpFilterMode.blacklist) {
+      final mergedFilter = {
+        ...result.dns.fakeIpFilter,
+        ...androidFakeIpBypass,
+      }.toList();
+      result = result.copyWith(
+        dns: result.dns.copyWith(fakeIpFilter: mergedFilter),
+      );
+    }
+    return result;
+  }
+
   Future<({Map<String, dynamic> rawConfig, _ProfileBaseEntry? profileBase})>
   _prepareRawConfig({
     required CoreController core,
     required SetupState setupState,
     required bool isCustom,
     required String sniHost,
+    required bool optimize4g,
+    required bool forceSnifferEnable,
   }) async {
     final profileId = setupState.profileId;
     final scriptContent = isCustom ? null : await setupState.script?.content;
     final hasScript = scriptContent?.isNotEmpty == true;
-    final oversized =
-        sniHost.isNotEmpty &&
-        profileId != null &&
-        !isCustom &&
-        await exceedsDartSniOverrideLimit(
-          await appPath.getProfilePath(profileId.toString()),
-        );
+    final profilePath = profileId != null && !isCustom
+        ? await appPath.getProfilePath(profileId.toString())
+        : null;
+    final fileOversized =
+        profilePath != null && await exceedsDartSniOverrideLimit(profilePath);
+    final oversized = sniHost.isNotEmpty && fileOversized;
     final wasOversized = _ref.read(sniOverrideOversizedWarningProvider);
     _ref.read(sniOverrideOversizedWarningProvider.notifier).value = oversized;
     if (oversized && !wasOversized) {
       _announceOversizedSniSkip();
     }
     final applySni = sniHost.isNotEmpty && !oversized;
+    final needsFullAndroidHygiene = system.isAndroid && !fileOversized;
     final profileBase =
-        profileId != null && !isCustom && !hasScript && !applySni
+        profileId != null &&
+            !isCustom &&
+            !hasScript &&
+            !applySni &&
+            !needsFullAndroidHygiene
         ? await core.getProfileBase(profileId)
         : null;
     Map<String, dynamic> rawConfig = isCustom
@@ -172,6 +231,13 @@ class _SetupProfileBuilder {
       rawConfig = Map<String, dynamic>.from(rawConfig)
         ..remove('x-sni-override');
     }
+    rawConfig = optimizeAndroid4gConfig(
+      rawConfig,
+      isAndroid: system.isAndroid,
+      isWindows: system.isWindows,
+      optimize4gActive: optimize4g,
+      forceSnifferEnable: forceSnifferEnable,
+    );
     return (rawConfig: rawConfig, profileBase: profileBase);
   }
 

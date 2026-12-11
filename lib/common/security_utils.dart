@@ -1,9 +1,32 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:fl_clash/common/portal_sync.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:flutter/foundation.dart' show immutable;
+
+const maskedSensitiveValue = '*****';
+
+String maskIfHidden(String value, {required bool hideIp}) =>
+    hideIp ? maskedSensitiveValue : value;
+
+Map<String, String> parseCloudflareTrace(String body) {
+  final result = <String, String>{};
+  for (final rawLine in body.split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    final eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    final key = line.substring(0, eq).trim();
+    final value = line.substring(eq + 1).trim();
+    if (key.isNotEmpty) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
 
 const _essentialBypassExactPackages = <String>{
   'vn.gov.etax.etaxmobile',
@@ -158,6 +181,7 @@ enum SubscriptionAlertKind {
   expiringSoon,
 }
 
+@immutable
 class SubscriptionAlert {
   const SubscriptionAlert({
     required this.kind,
@@ -321,4 +345,240 @@ String recordDispatchedSubscriptionAlert(
     'at': refNow.millisecondsSinceEpoch,
   };
   return json.encode(map);
+}
+
+String _normalizeRawShareAuthority(String rawLine) {
+  final schemeEnd = rawLine.indexOf('://');
+  if (schemeEnd < 0) return rawLine;
+  final rest = rawLine.substring(schemeEnd + 3);
+  final atIdx = rest.indexOf('@');
+  if (atIdx < 0) return rawLine;
+  final qIdx = rest.indexOf(RegExp('[?#]'));
+  if (qIdx >= 0 && atIdx >= qIdx) return rawLine;
+  final userInfo = rest.substring(0, atIdx).replaceAll('/', '%2F');
+  return '${rawLine.substring(0, schemeEnd + 3)}$userInfo${rest.substring(atIdx)}';
+}
+
+String _restoreBase64Plus(String val) =>
+    val.contains(' ') && !val.contains('://') ? val.replaceAll(' ', '+') : val;
+
+String _firstQueryParam(Map<String, String> query, List<String> keys) {
+  for (final key in keys) {
+    final lower = key.toLowerCase();
+    for (final entry in query.entries) {
+      if (entry.key.toLowerCase() == lower && entry.value.trim().isNotEmpty) {
+        return entry.value.trim();
+      }
+    }
+  }
+  return '';
+}
+
+(String, String) splitWireGuardAddresses(String raw) {
+  var ipv4 = '';
+  var ipv6 = '';
+  for (final part in raw.split(',')) {
+    final addr = part.trim();
+    if (addr.isEmpty) continue;
+    if (addr.contains(':')) {
+      if (ipv6.isEmpty) ipv6 = addr;
+    } else if (ipv4.isEmpty) {
+      ipv4 = addr;
+    }
+  }
+  return (ipv4, ipv6);
+}
+
+List<int>? _parseWireGuardReserved(String raw) {
+  final cleaned = raw.trim();
+  if (cleaned.isEmpty) return null;
+  final stripped = cleaned.replaceAll('[', '').replaceAll(']', '');
+  if (stripped.contains(',')) {
+    final parts = stripped.split(',');
+    if (parts.length != 3) return null;
+    final out = <int>[];
+    for (final part in parts) {
+      final val = int.tryParse(part.trim());
+      if (val == null || val < 0 || val > 255) return null;
+      out.add(val);
+    }
+    return out;
+  }
+  final decoded = decodeCompatBase64(cleaned);
+  return decoded != null && decoded.length == 3
+      ? [decoded[0], decoded[1], decoded[2]]
+      : null;
+}
+
+Uint8List? decodeCompatBase64(String raw) {
+  final cleaned = raw
+      .replaceAll(RegExp(r'\s+'), '')
+      .replaceAll('-', '+')
+      .replaceAll('_', '/')
+      .replaceAll(RegExp(r'=+$'), '');
+  if (cleaned.isEmpty || cleaned.length % 4 == 1) return null;
+  final padded = cleaned.padRight((cleaned.length + 3) ~/ 4 * 4, '=');
+  try {
+    return base64.decode(padded);
+  } catch (_) {
+    return null;
+  }
+}
+
+(String, int)? splitCompatHostPort(String endpoint) {
+  final trimmed = endpoint.trim();
+  if (trimmed.isEmpty) return null;
+  if (trimmed.startsWith('[')) {
+    final end = trimmed.indexOf(']:');
+    if (end <= 1) return null;
+    final port = int.tryParse(trimmed.substring(end + 2));
+    if (port == null || port < 1 || port > 65535) return null;
+    return (trimmed.substring(1, end), port);
+  }
+  final colon = trimmed.lastIndexOf(':');
+  if (colon <= 0) return null;
+  final port = int.tryParse(trimmed.substring(colon + 1));
+  if (port == null || port < 1 || port > 65535) return null;
+  return (trimmed.substring(0, colon), port);
+}
+
+List<Map<String, dynamic>> parseWireGuardShareLink(String rawLine) {
+  final uri = Uri.tryParse(_normalizeRawShareAuthority(rawLine));
+  if (uri == null || uri.host.isEmpty) return const [];
+  final port = uri.hasPort ? uri.port : 51820;
+  if (port < 1 || port > 65535) return const [];
+  final query = uri.queryParameters;
+  var privateKey = uri.userInfo.split(':').first.trim();
+  if (privateKey.isNotEmpty) {
+    privateKey = Uri.decodeComponent(privateKey);
+  } else {
+    privateKey = _firstQueryParam(query, const [
+      'privatekey',
+      'private-key',
+      'secretkey',
+    ]);
+  }
+  privateKey = _restoreBase64Plus(privateKey);
+  final publicKey = _restoreBase64Plus(
+    _firstQueryParam(query, const ['publickey', 'public-key', 'pk']),
+  );
+  if (privateKey.isEmpty || publicKey.isEmpty) return const [];
+  final fragment = Uri.decodeComponent(uri.fragment).trim();
+  final proxy = <String, dynamic>{
+    'name': fragment.isNotEmpty ? fragment : 'wireguard-${uri.host}',
+    'type': 'wireguard',
+    'server': uri.host,
+    'port': port,
+    'private-key': privateKey,
+    'public-key': publicKey,
+    'udp': true,
+    'remote-dns-resolve': true,
+  };
+  final psk = _restoreBase64Plus(
+    _firstQueryParam(query, const ['presharedkey', 'pre-shared-key', 'psk']),
+  );
+  if (psk.isNotEmpty) proxy['pre-shared-key'] = psk;
+  final (ipv4, ipv6) = splitWireGuardAddresses(
+    _firstQueryParam(query, const ['address', 'ip']),
+  );
+  if (ipv4.isNotEmpty) proxy['ip'] = ipv4;
+  if (ipv6.isNotEmpty) proxy['ipv6'] = ipv6;
+  final mtu = int.tryParse(_firstQueryParam(query, const ['mtu']));
+  if (mtu != null && mtu > 0) proxy['mtu'] = mtu;
+  final reserved = _parseWireGuardReserved(
+    _firstQueryParam(query, const ['reserved']),
+  );
+  if (reserved != null) proxy['reserved'] = reserved;
+  return [proxy];
+}
+
+List<Map<String, dynamic>> parseSocks4ShareLink(String rawLine) {
+  final uri = Uri.tryParse(rawLine);
+  if (uri == null || uri.host.isEmpty) return const [];
+  final port = uri.hasPort ? uri.port : 1080;
+  if (port < 1 || port > 65535) return const [];
+  final fragment = Uri.decodeComponent(uri.fragment).trim();
+  final proxy = <String, dynamic>{
+    'name': fragment.isNotEmpty ? fragment : 'socks-${uri.host}:$port',
+    'type': 'socks5',
+    'server': uri.host,
+    'port': port,
+    'udp': false,
+  };
+  if (uri.userInfo.isNotEmpty) {
+    final parts = uri.userInfo.split(':');
+    if (parts.first.isNotEmpty) {
+      proxy['username'] = Uri.decodeComponent(parts.first);
+    }
+    if (parts.length > 1 && parts[1].isNotEmpty) {
+      proxy['password'] = Uri.decodeComponent(parts.sublist(1).join(':'));
+    }
+  }
+  return [proxy];
+}
+
+List<Map<String, dynamic>> parseWireGuardConf(String content) {
+  var section = '';
+  var privateKey = '';
+  var ipv4 = '';
+  var ipv6 = '';
+  var rawReserved = '';
+  var mtu = 0;
+  final peers = <Map<String, String>>[];
+  for (final raw in content.split('\n')) {
+    var line = raw.trim();
+    if (!line.startsWith('[')) {
+      final comment = line.indexOf(RegExp('[#;]'));
+      if (comment >= 0) line = line.substring(0, comment).trim();
+    }
+    if (line.isEmpty) continue;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      section = line.substring(1, line.length - 1).trim().toLowerCase();
+      if (section == 'peer') peers.add(<String, String>{});
+      continue;
+    }
+    final eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    final key = line.substring(0, eq).trim().toLowerCase();
+    final val = line.substring(eq + 1).trim();
+    if (section == 'interface') {
+      if (key == 'privatekey') privateKey = val;
+      if (key == 'address') (ipv4, ipv6) = splitWireGuardAddresses(val);
+      if (key == 'mtu') mtu = int.tryParse(val) ?? mtu;
+      if (key == 'reserved') rawReserved = val;
+    } else if (section == 'peer' && peers.isNotEmpty) {
+      peers.last[key] = val;
+    }
+  }
+  if (privateKey.isEmpty || peers.isEmpty) return const [];
+  final reserved = _parseWireGuardReserved(rawReserved);
+  final proxies = <Map<String, dynamic>>[];
+  for (var i = 0; i < peers.length; i++) {
+    final peer = peers[i];
+    final pub = peer['publickey'] ?? '';
+    final endpoint = splitCompatHostPort(peer['endpoint'] ?? '');
+    if (pub.isEmpty || endpoint == null) continue;
+    final proxy = <String, dynamic>{
+      'name': peers.length > 1 ? 'WireGuard-${i + 1}' : 'WireGuard',
+      'type': 'wireguard',
+      'server': endpoint.$1,
+      'port': endpoint.$2,
+      'private-key': privateKey,
+      'public-key': pub,
+      'udp': true,
+      'remote-dns-resolve': true,
+    };
+    final psk = peer['presharedkey'] ?? '';
+    if (psk.isNotEmpty) proxy['pre-shared-key'] = psk;
+    if (ipv4.isNotEmpty) proxy['ip'] = ipv4;
+    if (ipv6.isNotEmpty) proxy['ipv6'] = ipv6;
+    if (mtu > 0) proxy['mtu'] = mtu;
+    final keepalive = int.tryParse(peer['persistentkeepalive'] ?? '');
+    if (keepalive != null && keepalive > 0) {
+      proxy['persistent-keepalive'] = keepalive;
+    }
+    if (reserved != null) proxy['reserved'] = reserved;
+    proxies.add(proxy);
+  }
+  return proxies;
 }

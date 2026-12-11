@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/smart_hub/portal_connect_sheet.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -150,9 +151,138 @@ class ProfileDetailSheet extends ConsumerStatefulWidget {
 
 class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     with ConfigCountsWatch<ProfileDetailSheet> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final profile = ref.read(currentProfileProvider);
+      if (profile == null) return;
+      unawaited(
+        ref.read(profilesActionProvider.notifier).refreshPortalStatus(profile),
+      );
+      if (!ref.read(profileSecurityProvider).containsKey(profile.id)) {
+        unawaited(
+          ref.read(profileSecurityProvider.notifier).scanProfile(profile),
+        );
+      }
+    });
+  }
+
   void _handlePreview(Profile profile) {
     unawaited(
       pushNestedPage<void>(context, PreviewProfileView(profile: profile)),
+    );
+  }
+
+  String _formatForecast(BuildContext context, QuotaForecast forecast) {
+    final l = context.appLocalizations;
+    if (forecast.status == QuotaBurnStatus.exhausted) {
+      return l.quotaExhaustedHint;
+    }
+    final avg = forecast.avgDailyBytes.traffic.show;
+    if (forecast.daysUntilExpiry != null &&
+        forecast.estimatedDaysLeft != null &&
+        forecast.estimatedDaysLeft! >= forecast.daysUntilExpiry!) {
+      return l.quotaSafeUntilExpiry(avg);
+    }
+    if (forecast.estimatedDaysLeft != null) {
+      return l.quotaDaysEstimate(avg, forecast.estimatedDaysLeft!);
+    }
+    return l.quotaAvgDaily(avg);
+  }
+
+  Widget? _buildSubscriptionSection(BuildContext context, Profile profile) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final sub = profile.subscriptionInfo;
+    final deviceMeta = ref.watch(
+      effectiveProfileDeviceMetaProvider(profile.id),
+    );
+    final portalBinding = ref.watch(
+      portalAccountsProvider.select((s) => s[profile.id]),
+    );
+    final forecast = ref.watch(currentQuotaForecastProvider);
+    final securityReport = ref.watch(
+      profileSecurityProvider.select((s) => s[profile.id]),
+    );
+    final hasDetails =
+        (sub != null && sub.total > 0) ||
+        deviceMeta != null ||
+        portalBinding != null ||
+        profile.type == ProfileType.url;
+    if (!hasDetails) return null;
+
+    final deviceColor = deviceMeta == null
+        ? colors.onSurfaceVariant
+        : deviceMeta.isOverLimit
+        ? colors.error
+        : deviceMeta.isAtLimit
+        ? colors.warning
+        : colors.success;
+    final deviceLabel = deviceMeta?.badgeLabel != null
+        ? l.devicesShort(deviceMeta!.badgeLabel!)
+        : l.devicesNotReported;
+    final portalSubtitle = switch (portalBinding) {
+      null => l.portalConnectSubtitle,
+      final b when b.authExpired => l.portalSessionExpired,
+      final b => l.portalConnectedAs(b.email),
+    };
+
+    return generateSection(
+      title: l.subscriptionInfo,
+      items: [
+        if (sub != null && sub.total > 0)
+          ListItem(title: SubscriptionInfoView(subscriptionInfo: sub)),
+        if (deviceMeta?.planName case final planName?)
+          _InfoRow(
+            label: l.planName,
+            value: Text(planName, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        if (deviceMeta != null ||
+            portalBinding != null ||
+            profile.type == ProfileType.url)
+          _InfoRow(
+            label: l.activeDevices,
+            value: Text(
+              deviceLabel,
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: deviceColor),
+            ),
+          ),
+        if (forecast != null &&
+            (forecast.avgDailyBytes > 0 ||
+                forecast.status == QuotaBurnStatus.exhausted))
+          _InfoRow(
+            label: l.quotaForecast,
+            value: Text(_formatForecast(context, forecast)),
+          ),
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.account),
+          title: Text(l.portalAccountSync),
+          subtitle: Text(
+            portalSubtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => unawaited(showPortalConnectSheet(context, profile)),
+        ),
+        buildProfileSecurityAuditItem(
+          context: context,
+          ref: ref,
+          profile: profile,
+          securityReport: securityReport,
+        ),
+        if (deviceMeta?.portalUrl case final portalUrl?)
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.openExternal),
+            title: Text(l.openPlanPortal),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(dialogs.openUrl(portalUrl)),
+          ),
+      ],
     );
   }
 
@@ -173,10 +303,10 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
       ),
     );
     final appLocalizations = context.appLocalizations;
-    final subscriptionInfo = profile.subscriptionInfo;
-    final securityReport = ref.watch(
-      profileSecurityProvider.select((s) => s[profile.id]),
-    );
+    final subSection = _buildSubscriptionSection(context, profile);
+    final securityReport = subSection == null
+        ? ref.watch(profileSecurityProvider.select((s) => s[profile.id]))
+        : null;
     return Scaffold(
       title: profile.realLabel,
       iconActions: [
@@ -211,17 +341,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                       },
                       failed: configCountsFailed,
                     ),
-                    if (subscriptionInfo != null && subscriptionInfo.total > 0)
-                      generateSection(
-                        title: appLocalizations.subscriptionInfo,
-                        items: [
-                          ListItem(
-                            title: SubscriptionInfoView(
-                              subscriptionInfo: subscriptionInfo,
-                            ),
-                          ),
-                        ],
-                      ),
+                    ?subSection,
                     generateSection(
                       title: appLocalizations.profile,
                       items: [
@@ -236,12 +356,13 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                             label: appLocalizations.extendScript,
                             value: Text(scriptLabel ?? appLocalizations.none),
                           ),
-                        buildProfileSecurityAuditItem(
-                          context: context,
-                          ref: ref,
-                          profile: profile,
-                          securityReport: securityReport,
-                        ),
+                        if (subSection == null)
+                          buildProfileSecurityAuditItem(
+                            context: context,
+                            ref: ref,
+                            profile: profile,
+                            securityReport: securityReport,
+                          ),
                       ],
                     ),
                   ],

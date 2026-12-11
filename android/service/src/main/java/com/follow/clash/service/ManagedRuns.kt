@@ -62,6 +62,9 @@ class ManagedRuns(private val resources: RunResources) {
 
     fun holds(id: RunId): Boolean = current.get()?.id == id
 
+    val isActive: Boolean
+        get() = current.get() != null
+
     fun end(): RunId? {
         val run = current.getAndSet(null) ?: return null
         synchronized(lock) { release(run) }

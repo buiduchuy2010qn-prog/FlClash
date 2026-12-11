@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.follow.clash.DeveloperPrivacyManager
+import com.follow.clash.HotspotTileService
 import com.follow.clash.R
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
@@ -152,9 +153,12 @@ class VpnWidgetProvider : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(R.id.widget_fastest_btn, fastestPi)
 
+            // Always launch QuickActionActivity when starting hotspot from the widget so
+            // Android 10-16 BAL never blocks a VPN permission prompt if consent was revoked
+            // while stopped. Stopping an active hotspot runs silently via broadcast.
             val hotspotPi = if (!hotspotActive) {
                 val quickHotspotIntent = Components.quickActionActivity.intent.apply {
-                    this.action = "${context.packageName}${com.follow.clash.HotspotTileService.ACTION_SUFFIX}"
+                    this.action = "${context.packageName}${HotspotTileService.ACTION_SUFFIX}"
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 }
                 PendingIntent.getActivity(
@@ -197,8 +201,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             }
 
             if (hasBankPerm) {
-                val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_BG)
-                    .setComponent(Components.hotspotActionReceiver)
+                val bankIntent = Intent(Components.ACTION_TOGGLE_BANK_PRIVACY)
+                    .setComponent(Components.bankPrivacyActionReceiver)
                 val bankPi = PendingIntent.getBroadcast(
                     context,
                     104,

@@ -14,6 +14,7 @@ data class TunOptions(
     val address: List<String>,
     val dns: List<String>,
     val congestionController: String?,
+    val allowQuic: Boolean = false,
 ) {
     fun params(handle: Long): Map<String, Any?> =
         buildMap {
@@ -22,6 +23,7 @@ data class TunOptions(
             put("address", address)
             put("dns", dns)
             congestionController?.takeIf { it.isNotEmpty() }?.let { put("congestionController", it) }
+            put("allowQuic", allowQuic)
         }
 }
 
@@ -33,6 +35,7 @@ object Core {
     private val releasing = AtomicBoolean()
     private val bridgeLock = Any()
     private val tunLock = Any()
+    private val tetherLock = Any()
     private var bridgeSession = 0L
 
     fun load() = NativeCore.load()
@@ -54,53 +57,11 @@ object Core {
     /** Ends the Core's recording and drops what it holds; no Core running holds nothing. */
     fun stopUsage() = client.callIfRunning("usage.stop")
 
-    @Volatile
-    private var cachedHostCredential = ""
-
-    fun updateHostCredential(credential: String) {
-        cachedHostCredential = credential.trim()
-    }
-
     fun updateDns(servers: List<String>) = client.send("network.update", mapOf("dnsServers" to servers))
 
     fun resetNetwork() = client.send("network.update", mapOf("interfaceChanged" to true))
 
-    fun wakeFromSleep() {
-        client.send("network.reset")
-        client.send("dns.clearCache")
-    }
-
-    fun getProxyGroupsJson(): String =
-        runCatching { client.call("proxy.groups", timeoutMillis = 4_000L)?.toString().orEmpty() }.getOrDefault("")
-
-    fun probeProxyDelayMs(
-        proxyName: String,
-        url: String,
-        timeoutMs: Long = 3_500L,
-    ): Int =
-        runCatching {
-            val bounded = timeoutMs.coerceIn(500L, 10_000L)
-            val params = buildMap<String, Any?> {
-                put("proxy", proxyName)
-                if (url.isNotBlank()) put("url", url)
-                put("timeout", bounded)
-            }
-            val res = client.call("delay.test", params, timeoutMillis = bounded + 1_500L)?.asJsonObject
-            res?.get("value")?.asInt ?: -2
-        }.getOrDefault(-2)
-
-    fun selectProxy(
-        groupName: String,
-        proxyName: String,
-    ): Boolean =
-        runCatching {
-            val res = client.call(
-                "proxy.select",
-                mapOf("group" to groupName, "proxy" to proxyName),
-                timeoutMillis = 3_000L,
-            )?.asJsonObject
-            res?.get("changed")?.asBoolean ?: false
-        }.getOrDefault(false)
+    fun wakeFromSleep() = resetNetwork()
 
     // The descriptor is the Core's from the adoption on, whatever the start does.
     fun startTun(
@@ -121,50 +82,74 @@ object Core {
         }
     }
 
-    fun stopTun() = synchronized(tunLock) {
-        try {
-            runCatching { NativeCore.stopTetherTun() }
-            client.call("tun.stop")
-        } catch (error: CoreCallException) {
-            Log.w(TAG, "tun.stop failed: ${error.message}")
-        } finally {
-            NativeCore.setPlatformHost(null)
+    fun stopTun() {
+        stopTetherTun()
+        synchronized(tunLock) {
+            try {
+                client.call("tun.stop")
+            } catch (error: CoreCallException) {
+                Log.w(TAG, "tun.stop failed: ${error.message}")
+            } finally {
+                NativeCore.setPlatformHost(null)
+            }
         }
     }
 
     fun startTetherTun(
         fd: Int,
-        @Suppress("UNUSED_PARAMETER") stack: String,
-        address: String,
-        dns: String,
-        options: String,
-        credential: String = "",
-    ): Boolean {
-        val general = runCatching {
-            client.call("config.general", timeoutMillis = 3_000L)?.asJsonObject
-        }.getOrNull()
-        val socksPort = general?.get("socksPort")?.asInt?.takeIf { it > 0 }
-            ?: general?.get("mixedPort")?.asInt?.takeIf { it > 0 }
-            ?: 7890
-        val cred = credential.ifBlank { cachedHostCredential }
-        return NativeCore.startTetherTun(
-            fd = fd,
-            address = address,
-            dns = dns,
-            options = options,
-            socksPort = socksPort,
-            dnsPort = 0,
-            credential = cred,
-        )
-    }
+        mtu: Int = 1400,
+        address: String = "10.129.0.1/24",
+        dns: String = "0.0.0.0",
+        allowQuic: Boolean = false,
+    ): String =
+        synchronized(tetherLock) {
+            if (fd < 0) return "invalid tun descriptor"
+            try {
+                val handle = NativeCore.adoptFd(fd)
+                check(handle != 0L) { "the core is not running" }
+                client.call("tun.startTether", tetherStartParams(handle, mtu, address, dns, allowQuic))
+                ""
+            } catch (error: Exception) {
+                Log.w(TAG, "tun.startTether failed: ${error.message}")
+                error.message.orEmpty().ifEmpty { "tun.startTether failed" }
+            }
+        }
 
-    fun stopTetherTun() = NativeCore.stopTetherTun()
+    fun stopTetherTun() =
+        synchronized(tetherLock) {
+            try {
+                client.callIfRunning("tun.stopTether")
+            } catch (error: Exception) {
+                Log.w(TAG, "tun.stopTether failed: ${error.message}")
+            }
+        }
 
-    fun isTetherTunRunning(): Boolean = NativeCore.isTetherTunRunning()
+    fun isTetherTunRunning(): Boolean = client.isTetherTunRunning { Log.w(TAG, it) }
+
+    fun listProxiesJson(): String? = client.listProxiesJson { Log.w(TAG, it) }
+
+    fun testProxyDelay(
+        name: String,
+        url: String,
+        timeoutMs: Int,
+        expected: String? = "204",
+    ): Int = client.testProxyDelay(name, url, timeoutMs, expected) { Log.w(TAG, it) }
+
+    fun selectProxy(
+        group: String,
+        name: String,
+    ): Boolean = client.selectProxy(group, name) { Log.w(TAG, it) }
+
+    fun listConnectionsJson(): String? = client.listConnectionsJson { Log.w(TAG, it) }
+
+    fun closeConnection(id: String): Boolean = client.closeConnection(id) { Log.w(TAG, it) }
+
+    fun closeAllConnections(): Boolean = client.closeAllConnections { Log.w(TAG, it) }
 
     fun startListener(): Result<Unit> = client.startEngine()
 
     fun stopListener() {
+        stopTetherTun()
         try {
             if (client.engineRunning()) client.call("engine.stop")
         } catch (error: CoreCallException) {
@@ -186,17 +171,7 @@ object Core {
     ) {
         val steps: CompletableFuture<JsonElement?> =
             try {
-                val parsedSetup = JsonParser.parseString(setupParams)
-                val credential = runCatching {
-                    parsedSetup.asJsonObject
-                        ?.getAsJsonObject("host")
-                        ?.get("hostCredential")
-                        ?.asString
-                }.getOrNull()
-                if (!credential.isNullOrBlank()) {
-                    updateHostCredential(credential)
-                }
-                client.quickSetup(JsonParser.parseString(initParams), parsedSetup, trustsCa)
+                client.quickSetup(JsonParser.parseString(initParams), JsonParser.parseString(setupParams), trustsCa)
             } catch (error: Exception) {
                 CompletableFuture.failedFuture(error)
             }

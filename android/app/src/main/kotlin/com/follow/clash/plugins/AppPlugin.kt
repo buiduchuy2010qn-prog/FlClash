@@ -16,13 +16,11 @@ import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.follow.clash.AutoVpnController
-import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.SystemCaStore
 import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.VpnConsentRequest
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
-import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.common.saveAppLocale
 import com.follow.clash.getPackageIconPath
@@ -102,6 +100,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private val nativeExtras by lazy {
         AppNativeExtras(
             application = GlobalState.application,
+            systemActions = systemActions,
             requestNotificationPermission = ::requestNotificationPermission,
             reply = ::reply,
             onMainThread = ::onMainThread,
@@ -125,10 +124,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private val switchFastestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val action = intent?.action ?: return
-            if (action == "${GlobalState.application.packageName}.action.SWITCH_FASTEST" ||
-                action == Components.ACTION_SWITCH_FASTEST
-            ) {
+            if (intent?.action == "${GlobalState.application.packageName}.action.SWITCH_FASTEST") {
                 onMainThread { channel.invokeMethod("switchFastestProxy", null) }
             }
         }
@@ -342,50 +338,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 UpdateStorageCleaner.consumeCleanedBytes(GlobalState.application)
             }
 
-            "getBankPrivacyStatus" -> reply(result) {
-                DeveloperPrivacyManager.getStatusMap(GlobalState.application)
-            }
-
-            "enableBankPrivacy" -> reply(result) {
-                DeveloperPrivacyManager.enableBankPrivacy(
-                    GlobalState.application,
-                    modeOverride = call.argument<String>("mode"),
-                )
-            }
-
-            "disableBankPrivacy" -> reply(result) {
-                DeveloperPrivacyManager.disableBankPrivacy(GlobalState.application)
-            }
-
-            "exportBankPrivacyState" -> reply(result) {
-                DeveloperPrivacyManager.exportPreferencesJson(GlobalState.application)
-            }
-
-            "importBankPrivacyState" -> reply(result) {
-                DeveloperPrivacyManager.importPreferencesJson(
-                    GlobalState.application,
-                    call.argument<String>("rawJson").orEmpty(),
-                )
-            }
-
             "openDeveloperOptions" -> {
                 onMainThread { result.success(systemActions.openDeveloperOptions()) }
             }
 
             "openVpnSettings" -> {
                 onMainThread { result.success(systemActions.openVpnSettings()) }
-            }
-
-            "openTetheringSettings" -> {
-                onMainThread { result.success(systemActions.openTetheringSettings()) }
-            }
-
-            "openApnSettings" -> {
-                onMainThread { result.success(systemActions.openApnSettings()) }
-            }
-
-            "openDateSettings" -> {
-                onMainThread { result.success(systemActions.openDateSettings()) }
             }
 
             "updateWidgetState", "updateHomeWidget" -> reply(result) {
@@ -432,10 +390,11 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     private fun reply(result: Result, block: suspend () -> Any?) {
         scope.launch(Dispatchers.IO) {
             try {
-                result.success(block())
+                val value = block()
+                onMainThread { result.success(value) }
             } catch (error: Exception) {
                 GlobalState.log("Platform call failed: $error")
-                result.error("PLATFORM_ERROR", error.toString(), null)
+                onMainThread { result.error("PLATFORM_ERROR", error.toString(), null) }
             }
         }
     }
@@ -461,10 +420,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         flutterAssets = flutterPluginBinding.flutterAssets
         watchPackageChanges(flutterPluginBinding.applicationContext)
         watchSwitchFastest(flutterPluginBinding.applicationContext)
-        ServiceRuntimeHooks.switchFastestHandler = { _ ->
-            onMainThread { channel.invokeMethod("switchFastestProxy", null) }
-            true
-        }
         networkWatcher = flutterPluginBinding.applicationContext
             .getSystemService(ConnectivityManager::class.java)
             ?.let { connectivity ->
@@ -476,10 +431,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     private fun watchSwitchFastest(context: Context) {
-        val filter = IntentFilter().apply {
-            addAction("${GlobalState.application.packageName}.action.SWITCH_FASTEST")
-            addAction(Components.ACTION_SWITCH_FASTEST)
-        }
+        val filter = IntentFilter("${GlobalState.application.packageName}.action.SWITCH_FASTEST")
         context.registerReceiverCompat(switchFastestReceiver, filter, exported = false)
         switchFastestContext = context
     }
@@ -506,9 +458,6 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         attachedEngineCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
-        if (attachedEngineCount.get() == 0) {
-            ServiceRuntimeHooks.switchFastestHandler = null
-        }
         val appCtx = binding.applicationContext
         GlobalState.launch(Dispatchers.IO) {
             VpnWidgetController.refreshNow(appCtx)

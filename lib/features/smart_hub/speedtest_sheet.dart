@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -10,6 +11,101 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 typedef SpeedtestRunner =
     Future<ActiveSpeedtestResult> Function({required int mixedPort});
+
+const _multiNodeMaxBytes = 1024 * 1024;
+const _multiNodeCandidatePool = 12;
+const _multiNodeTopCount = 5;
+
+@immutable
+class NodeSpeedtestResult {
+  const NodeSpeedtestResult({
+    required this.name,
+    this.mbps = 0,
+    this.ttfbMs = 0,
+    this.delayMs = 0,
+    this.bytesDownloaded = 0,
+    this.endpoint = '',
+    this.error = '',
+    this.quarantined = false,
+  });
+
+  final String name;
+  final double mbps;
+  final int ttfbMs;
+  final int delayMs;
+  final int bytesDownloaded;
+  final String endpoint;
+  final String error;
+  final bool quarantined;
+
+  bool get ok =>
+      error.isEmpty && bytesDownloaded >= minSpeedtestBytes && mbps > 0;
+
+  static int compareByQuality(NodeSpeedtestResult a, NodeSpeedtestResult b) {
+    if (a.ok != b.ok) return a.ok ? -1 : 1;
+    if (a.quarantined != b.quarantined) return a.quarantined ? 1 : -1;
+    if (a.ok && b.ok) {
+      final mbpsDiff = b.mbps - a.mbps;
+      if (mbpsDiff.abs() >= 0.05) return mbpsDiff > 0 ? 1 : -1;
+      final aLatency = a.delayMs > 0 ? a.delayMs : a.ttfbMs;
+      final bLatency = b.delayMs > 0 ? b.delayMs : b.ttfbMs;
+      if (aLatency > 0 && bLatency > 0) {
+        final cmp = aLatency.compareTo(bLatency);
+        if (cmp != 0) return cmp;
+      }
+    }
+    return a.name.compareTo(b.name);
+  }
+}
+
+List<Proxy> selectSpeedtestCandidates({
+  required Group group,
+  required List<Group> groups,
+  required Map<String, String> selectedMap,
+  required Map<String, Map<String, int?>> delayMap,
+  required String testUrl,
+  String? currentProxyName,
+  int limit = _multiNodeTopCount,
+}) {
+  final groupNames = {for (final g in groups) g.name};
+  final rawLeaves = [
+    for (final proxy in group.all)
+      if (!failoverBuiltinOutbounds.contains(proxy.name.toUpperCase()) &&
+          !groupNames.contains(proxy.name) &&
+          !isDummyInfoProxyName(proxy.name))
+        proxy,
+  ];
+  final scored = [
+    for (final (idx, proxy) in rawLeaves.indexed)
+      (
+        idx: idx,
+        proxy: proxy,
+        delay: computeProxyDelayState(
+          proxyName: proxy.name,
+          testUrl: testUrl,
+          groups: groups,
+          selectedMap: selectedMap,
+          delayMap: delayMap,
+        ).delay,
+      ),
+  ];
+
+  scored.sort((a, b) {
+    final aAlive = a.delay > 0;
+    final bAlive = b.delay > 0;
+    if (aAlive != bAlive) return aAlive ? -1 : 1;
+    if (aAlive && bAlive) {
+      final cmp = a.delay.compareTo(b.delay);
+      if (cmp != 0) return cmp;
+    } else if (currentProxyName != null && currentProxyName.isNotEmpty) {
+      final aCur = a.proxy.name == currentProxyName;
+      final bCur = b.proxy.name == currentProxyName;
+      if (aCur != bCur) return aCur ? -1 : 1;
+    }
+    return a.idx.compareTo(b.idx);
+  });
+  return [for (final entry in scored.take(limit)) entry.proxy];
+}
 
 Future<void> showSpeedtestSheet(BuildContext context) {
   return showNestedSheet<void>(context, builder: (_) => const SpeedtestSheet());
@@ -26,12 +122,30 @@ class SpeedtestSheet extends ConsumerStatefulWidget {
 
 class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   var _running = false;
-  ActiveSpeedtestResult? _result;
+  var _testedCount = 0;
+  var _totalCount = 0;
+  var _userSwitched = false;
+  String? _targetGroupName;
+  ActiveSpeedtestResult? _singleResult;
+  List<NodeSpeedtestResult> _results = const [];
 
   Future<ActiveSpeedtestResult> _defaultRunner({required int mixedPort}) {
     return runActiveProxySpeedtest(
       mixedPort: mixedPort,
       proxyCredential: ref.read(hostCredentialProvider),
+      maxBytes: _multiNodeMaxBytes,
+    );
+  }
+
+  Group? _resolveLeafSelectorGroup() {
+    final visible = ref.read(visibleGroupsStateProvider).value;
+    final allGroups = ref.read(groupsProvider);
+    final selectedMap = ref.read(selectedMapProvider);
+    return resolvePrimarySelectorGroup(
+      visible: visible,
+      allGroups: allGroups,
+      selectedMap: selectedMap,
+      allowNonSelectorFallback: false,
     );
   }
 
@@ -46,16 +160,65 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       dialogs.showBanner(l.speedtestVpnRequired, level: BannerLevel.warning);
       return;
     }
-    setState(() => _running = true);
+    final runner = widget.speedtestRunner ?? _defaultRunner;
+    final group = _resolveLeafSelectorGroup();
+    if (group == null) {
+      await _runSingleActiveTest(runner: runner, mixedPort: mixedPort);
+      return;
+    }
+    final preCandidates = _pickCandidatesFor(
+      group,
+      limit: _multiNodeCandidatePool,
+    );
+    if (preCandidates.isEmpty) {
+      await _runSingleActiveTest(runner: runner, mixedPort: mixedPort);
+      return;
+    }
+    await _runMultiNodeTest(
+      group: group,
+      preCandidates: preCandidates,
+      runner: runner,
+      mixedPort: mixedPort,
+    );
+  }
+
+  List<Proxy> _pickCandidatesFor(Group group, {required int limit}) {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(selectedMapProvider);
+    final delayMap = ref.read(delayDataSourceProvider);
+    final testUrl = ref.read(realTestUrlProvider(group.testUrl));
+    final currentSelected = group.getCurrentSelectedName(
+      selectedMap[group.name] ?? '',
+    );
+    return selectSpeedtestCandidates(
+      group: group,
+      groups: groups,
+      selectedMap: selectedMap,
+      delayMap: delayMap,
+      testUrl: testUrl,
+      currentProxyName: currentSelected,
+      limit: limit,
+    );
+  }
+
+  Future<void> _runSingleActiveTest({
+    required SpeedtestRunner runner,
+    required int mixedPort,
+  }) async {
+    setState(() {
+      _running = true;
+      _testedCount = 0;
+      _totalCount = 0;
+      _results = const [];
+    });
     try {
-      final runner = widget.speedtestRunner ?? _defaultRunner;
       final result = await runner(mixedPort: mixedPort);
       if (!mounted) return;
-      setState(() => _result = result);
+      setState(() => _singleResult = result);
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _result = ActiveSpeedtestResult(
+        () => _singleResult = ActiveSpeedtestResult(
           endpoint: defaultSpeedtestEndpoints.first.toString(),
           error: compactError(error),
         ),
@@ -67,14 +230,174 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     }
   }
 
+  Future<void> _runMultiNodeTest({
+    required Group group,
+    required List<Proxy> preCandidates,
+    required SpeedtestRunner runner,
+    required int mixedPort,
+  }) async {
+    final selectedMap = ref.read(selectedMapProvider);
+    final originalSelected = group.getCurrentSelectedName(
+      selectedMap[group.name] ?? '',
+    );
+    final testUrl = ref.read(realTestUrlProvider(group.testUrl));
+    final hasCachedAlive = preCandidates.any(
+      (proxy) =>
+          computeProxyDelayState(
+            proxyName: proxy.name,
+            testUrl: testUrl,
+            groups: ref.read(groupsProvider),
+            selectedMap: selectedMap,
+            delayMap: ref.read(delayDataSourceProvider),
+          ).delay >
+          0,
+    );
+    setState(() {
+      _running = true;
+      _userSwitched = false;
+      _singleResult = null;
+      _testedCount = 0;
+      _totalCount = preCandidates.length > _multiNodeTopCount
+          ? _multiNodeTopCount
+          : preCandidates.length;
+      _targetGroupName = group.name;
+      _results = const [];
+    });
+
+    var activeNode = originalSelected;
+    try {
+      var candidates = preCandidates.take(_multiNodeTopCount).toList();
+      if (!hasCachedAlive) {
+        try {
+          await ref
+              .read(proxiesActionProvider.notifier)
+              .delayTest(preCandidates, group.testUrl);
+        } catch (_) {}
+        if (!mounted) return;
+        final latestGroup =
+            ref.read(groupsProvider).getGroup(group.name) ?? group;
+        candidates = _pickCandidatesFor(latestGroup, limit: _multiNodeTopCount);
+      }
+      if (candidates.length != _totalCount) {
+        setState(() => _totalCount = candidates.length);
+      }
+      final collected = <NodeSpeedtestResult>[];
+      final proxiesActions = ref.read(proxiesActionProvider.notifier);
+      for (final proxy in candidates) {
+        if (!mounted) return;
+        if (activeNode != proxy.name) {
+          await proxiesActions.changeProxy(
+            groupName: group.name,
+            proxyName: proxy.name,
+          );
+          activeNode = proxy.name;
+          if (widget.speedtestRunner == null) {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+          }
+        }
+        if (!mounted) return;
+        collected.add(
+          await _measureCandidate(
+            proxy: proxy,
+            testUrl: testUrl,
+            runner: runner,
+            mixedPort: mixedPort,
+          ),
+        );
+        if (!mounted) return;
+        collected.sort(NodeSpeedtestResult.compareByQuality);
+        setState(() {
+          _testedCount++;
+          _results = List<NodeSpeedtestResult>.unmodifiable(collected);
+        });
+      }
+    } finally {
+      if (!_userSwitched &&
+          originalSelected.isNotEmpty &&
+          activeNode != originalSelected &&
+          mounted) {
+        unawaited(
+          ref
+              .read(proxiesActionProvider.notifier)
+              .changeProxy(groupName: group.name, proxyName: originalSelected),
+        );
+      }
+      if (mounted) {
+        setState(() => _running = false);
+      }
+    }
+  }
+
+  Future<NodeSpeedtestResult> _measureCandidate({
+    required Proxy proxy,
+    required String testUrl,
+    required SpeedtestRunner runner,
+    required int mixedPort,
+  }) async {
+    final cachedDelay = computeProxyDelayState(
+      proxyName: proxy.name,
+      testUrl: testUrl,
+      groups: ref.read(groupsProvider),
+      selectedMap: ref.read(selectedMapProvider),
+      delayMap: ref.read(delayDataSourceProvider),
+    ).delay;
+    try {
+      final res = await runner(mixedPort: mixedPort);
+      final latency = cachedDelay > 0 ? cachedDelay : res.ttfbMs;
+      final quarantined =
+          res.ok && (cachedDelay >= failoverSlowDelayMs || res.mbps < 0.8);
+      return NodeSpeedtestResult(
+        name: proxy.name,
+        mbps: res.mbps,
+        ttfbMs: res.ttfbMs,
+        delayMs: latency,
+        bytesDownloaded: res.bytesDownloaded,
+        endpoint: res.endpoint,
+        error: res.error,
+        quarantined: quarantined,
+      );
+    } catch (error) {
+      return NodeSpeedtestResult(name: proxy.name, error: compactError(error));
+    }
+  }
+
+  Future<void> _switchTo(NodeSpeedtestResult result) async {
+    final groupName = _targetGroupName ?? _resolveLeafSelectorGroup()?.name;
+    if (groupName == null) return;
+    _userSwitched = true;
+    final l = context.appLocalizations;
+    await ref
+        .read(proxiesActionProvider.notifier)
+        .changeProxy(groupName: groupName, proxyName: result.name);
+    if (!mounted) return;
+    await ref.read(proxiesActionProvider.notifier).updateGroups();
+    if (!mounted) return;
+    dialogs.showBanner(
+      l.speedtestSwitchedTip(result.name, result.mbps.toStringAsFixed(1)),
+      level: BannerLevel.success,
+    );
+  }
+
   Widget _buildStatusSection(
     BuildContext context, {
     required bool isStart,
     required int mixedPort,
+    required Group? group,
+    required NodeSpeedtestResult? best,
   }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final ready = isStart && mixedPort > 0;
+    final progressLabel = _totalCount > 0
+        ? '$_testedCount/$_totalCount · ${l.speedtestRunning}'
+        : l.speedtestRunning;
+    final titleText = _running
+        ? progressLabel
+        : !ready
+        ? l.speedtestVpnRequired
+        : best != null
+        ? l.speedtestBestBanner(best.name, best.mbps.toStringAsFixed(1))
+        : l.speedtestTitle;
     return generateSection(
       title: l.status,
       items: [
@@ -82,17 +405,22 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
           leading: _running
               ? const ActivityIndicator(size: 18)
               : GlyphIcon(
-                  ready ? AppGlyphs.speed : AppGlyphs.warning,
-                  color: ready ? colors.primary : colors.warning,
+                  !ready
+                      ? AppGlyphs.warning
+                      : best != null
+                      ? AppGlyphs.speed
+                      : AppGlyphs.bolt,
+                  color: !ready
+                      ? colors.warning
+                      : best != null
+                      ? colors.success
+                      : colors.primary,
                 ),
           title: Text(
-            _running
-                ? l.speedtestRunning
-                : ready
-                ? l.speedtestTitle
-                : l.speedtestVpnRequired,
+            titleText,
+            style: AppTextStyle.subheadline.of(context).toTabular,
           ),
-          subtitle: Text(l.speedtestSubtitle),
+          subtitle: Text(group != null ? group.name : l.speedtestSubtitle),
         ),
       ],
     );
@@ -100,6 +428,11 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
 
   Widget _buildRunButton(BuildContext context) {
     final l = context.appLocalizations;
+    final label = _running
+        ? (_totalCount > 0
+              ? '$_testedCount/$_totalCount · ${l.speedtestRunning}'
+              : l.speedtestRunning)
+        : l.speedtestRun;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: SizedBox(
@@ -110,13 +443,76 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
           icon: _running
               ? const ActivityIndicator(size: 16)
               : const GlyphIcon(AppGlyphs.speed, fill: 1),
-          label: Text(_running ? l.speedtestRunning : l.speedtestRun),
+          label: Text(label),
         ),
       ),
     );
   }
 
-  Widget _buildResultSection(
+  Widget _buildMultiResultsSection(
+    BuildContext context, {
+    required String currentSelected,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return generateSection(
+      title: l.speedtestTitle,
+      items: [
+        for (final item in _results)
+          ListItem(
+            leading: GlyphIcon(
+              item.ok ? AppGlyphs.checkCircle : AppGlyphs.info,
+              color: item.ok
+                  ? (item.quarantined ? colors.warning : colors.success)
+                  : colors.error,
+            ),
+            title: Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              _formatNodeSubtitle(context, item, currentSelected),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: colors.onSurfaceVariant)
+                  .toTabular,
+            ),
+            trailing: item.ok && item.name != currentSelected
+                ? FilledButton(
+                    onPressed: () => unawaited(_switchTo(item)),
+                    child: Text(l.speedtestSwitchAction),
+                  )
+                : null,
+          ),
+      ],
+    );
+  }
+
+  String _formatNodeSubtitle(
+    BuildContext context,
+    NodeSpeedtestResult item,
+    String currentSelected,
+  ) {
+    final l = context.appLocalizations;
+    if (!item.ok) {
+      return item.error.isNotEmpty
+          ? '${l.speedtestFailedLabel}: ${item.error}'
+          : l.speedtestFailedLabel;
+    }
+    final parts = <String>[
+      '${item.mbps.toStringAsFixed(1)} Mbps',
+      if (item.ttfbMs > 0) 'TTFB ${item.ttfbMs}ms',
+      if (item.delayMs > 0 && item.delayMs != item.ttfbMs) '${item.delayMs}ms',
+      if (item.quarantined) l.speedtestQuarantinedTag,
+      if (item.name == currentSelected) l.speedtestCurrentBadge,
+    ];
+    return parts.join(' · ');
+  }
+
+  Widget _buildSingleResultSection(
     BuildContext context,
     ActiveSpeedtestResult result,
   ) {
@@ -173,7 +569,18 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     final mixedPort = ref.watch(
       patchClashConfigProvider.select((state) => state.mixedPort),
     );
-    final result = _result;
+    final groups = ref.watch(groupsProvider);
+    final group = _targetGroupName != null
+        ? groups.getGroup(_targetGroupName!)
+        : _resolveLeafSelectorGroup();
+    final selectedMap = ref.watch(selectedMapProvider);
+    final currentSelected = group == null
+        ? ''
+        : group.getCurrentSelectedName(selectedMap[group.name] ?? '');
+    final best =
+        _results.firstWhereOrNull((r) => r.ok && !r.quarantined) ??
+        _results.firstWhereOrNull((r) => r.ok);
+    final singleResult = _singleResult;
 
     return Scaffold(
       title: l.speedtestTitle,
@@ -199,9 +606,17 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
                     context,
                     isStart: isStart,
                     mixedPort: mixedPort,
+                    group: group,
+                    best: best,
                   ),
                   _buildRunButton(context),
-                  if (result != null) _buildResultSection(context, result),
+                  if (_results.isNotEmpty)
+                    _buildMultiResultsSection(
+                      context,
+                      currentSelected: currentSelected,
+                    )
+                  else if (singleResult != null)
+                    _buildSingleResultSection(context, singleResult),
                   ListFooter(text: l.speedtestActiveNote, last: true),
                 ],
               ),

@@ -4892,36 +4892,37 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get smartHubSubtitle =>
-      'Chế độ nhanh, chẩn đoán, đo tốc độ, gói cước và đồng bộ cổng';
+      'Điểm ổn định, tự sửa mạng 1 chạm, giám sát thiết bị & chế độ nhanh';
 
   @override
   String get smartPresetsSection => 'Chế độ nhanh & Bảo vệ';
 
   @override
-  String get smartDiagnosticsSection => 'Chẩn đoán & Công cụ';
+  String get smartDiagnosticsSection => 'Chẩn đoán & Sửa lỗi';
 
   @override
   String get smartAccountSection => 'Gói cước & Tài khoản';
 
   @override
-  String get optimize4gPreset => 'Tối ưu mạng di động 4G/5G';
+  String get optimize4gPreset =>
+      'Chế độ 0đ / 4G Mượt (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Tinh chỉnh TUN MTU 1400, định tuyến DNS và độ ổn định IPv4';
+      'Định tuyến toàn bộ qua VPN, DNS qua VPN, thuần TUN MTU 1400 và tự rơi QUIC về TCP mượt';
 
   @override
-  String get optimize4gAppliedTip => 'Đã áp dụng Tối ưu mạng di động 4G/5G';
+  String get optimize4gAppliedTip => 'Đã bật chế độ 0đ / 4G Mượt';
 
   @override
-  String get speedBoostPreset => 'Tăng tốc kết nối';
+  String get speedBoostPreset => 'Tăng tốc mạng tối đa';
 
   @override
   String get speedBoostPresetDesc =>
-      'Bật kết nối TCP song song, đo trễ thống nhất và điều khiển BBR';
+      'Tối ưu MTU 1400 (di động) / 9000 (máy tính), keep-alive 15s, DNS nhanh và cửa sổ băng thông rộng (an toàn 1 thiết bị)';
 
   @override
-  String get speedBoostAppliedTip => 'Đã áp dụng chế độ Tăng tốc kết nối';
+  String get speedBoostAppliedTip => 'Đã bật Tăng tốc mạng tối đa';
 
   @override
   String get adBlockShieldTitle => 'Lá chắn quảng cáo & theo dõi';
@@ -4984,20 +4985,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hồ sơ vượt quá 4 MB; đã bỏ qua ghi đè SNI để đảm bảo an toàn.';
 
   @override
-  String get speedtestTitle => 'Đo tốc độ nút đang dùng';
+  String get speedtestTitle => 'Đo tốc độ tải thực (Speedtest)';
 
   @override
   String get speedtestSubtitle =>
-      'Đo tốc độ tải thực tế và TTFB qua proxy đang kết nối';
+      'Tải thử 1 MB qua 5 node ping thấp nhất để đo Mbps thật và chuyển 1 chạm';
 
   @override
-  String get speedtestRun => 'Chạy đo tốc độ';
+  String get speedtestRun => 'Đo Top 5 Node';
 
   @override
   String get speedtestRunning => 'Đang đo tốc độ kết nối hiện tại...';
 
   @override
-  String get speedtestVpnRequired => 'Hãy bật VPN trước khi chạy đo tốc độ';
+  String get speedtestVpnRequired => 'Hãy bật VPN trước khi đo tốc độ tải thực';
 
   @override
   String get speedtestThroughputLabel => 'Tốc độ tải xuống';
@@ -5012,7 +5013,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get speedtestEndpointLabel => 'Máy chủ kiểm tra';
 
   @override
-  String get speedtestFailedLabel => 'Đo tốc độ thất bại';
+  String get speedtestFailedLabel => 'Lỗi đo';
 
   @override
   String get speedtestActiveNote =>
@@ -5223,11 +5224,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get portalOpenTickets => 'Yêu cầu hỗ trợ';
 
   @override
-  String get bankPrivacyTitle => 'Bảo vệ Ngân hàng';
+  String get bankPrivacyTitle => 'Ẩn Gỡ lỗi & Dùng Bank';
 
   @override
   String get bankPrivacySubtitle =>
-      'Ẩn cờ gỡ lỗi trước khi mở ứng dụng ngân hàng';
+      'Ẩn nhanh Gỡ lỗi USB & Không dây 1 chạm để mở Bank (không cần bật VPN)';
 
   @override
   String get bankPrivacyStatusSafe => 'An toàn · Đã ẩn gỡ lỗi';
@@ -5274,7 +5275,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bankPrivacyRecheckPermission => 'Kiểm tra lại quyền';
 
   @override
-  String get bankPrivacyFlagsSection => 'Trạng thái nhà phát triển';
+  String get bankPrivacyFlagsSection => 'Chi tiết từng mục trên máy';
 
   @override
   String get bankPrivacyFlagUsb => 'Gỡ lỗi USB';
@@ -5292,13 +5293,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bankPrivacyFlagHidden => 'Đã ẩn';
 
   @override
-  String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển';
+  String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển của máy';
 
   @override
-  String get tetherHubTitle => 'Chia sẻ Proxy LAN';
+  String get tetherHubTitle => 'Phát Wi-Fi VPN (ADB / Shizuku)';
 
   @override
-  String get tetherHubSubtitle => 'Chia sẻ VPN qua proxy Wi-Fi/LAN & mã QR';
+  String get tetherHubSubtitle =>
+      'Phát mạng VPN qua Gỡ lỗi không dây (không cần Shizuku) hoặc Shizuku';
 
   @override
   String get tetherRefreshIp => 'Làm mới IP LAN';
@@ -5538,14 +5540,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get dashboardCarrierBankTitle => 'Gói cước & Bảo vệ Ngân hàng';
+  String get dashboardCarrierBankTitle => 'SIM 4G & Ẩn Gỡ lỗi Bank';
 
   @override
   String get dashboardCarrierBankDesc =>
-      'Theo dõi dung lượng gói cước và gạt 1 chạm ẩn gỡ lỗi khi mở ứng dụng ngân hàng';
+      'Theo dõi gói nền SIM và gạt 1 chạm ẩn Gỡ lỗi mở app Ngân hàng';
 
   @override
-  String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Ngân hàng)';
+  String get dashboardCarrierBankToggleTitle => 'Ẩn Gỡ lỗi (Bank)';
 
   @override
   String get wallpaperSectionTitle => 'Ảnh nền ứng dụng tùy chỉnh';
@@ -5743,7 +5745,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String carrierCustomHostAppliedTip(String host) {
-    return 'Đã áp dụng SNI $host vào Hồ sơ (giữ nguyên node Reality).';
+    return 'Đã áp dụng SNI 0đ $host vào Profile (giữ nguyên node Reality).';
   }
 
   @override
@@ -5775,7 +5777,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get carrierCustomHostRunning => 'Đang thử qua 4G gốc...';
 
   @override
-  String get carrierCustomHostSection => 'Kiểm tra nhanh Host / SNI qua 4G';
+  String get carrierCustomHostSection => 'Thử nhanh Host / SNI 0đ qua 4G gốc';
 
   @override
   String get carrierCustomHostTlsRow => 'Bắt tay TLS cổng 443';
@@ -5820,7 +5822,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get carrierPlanZalo => 'Zalo';
 
   @override
-  String get carrierProbeAutoMatch => 'Tự chọn máy chủ phù hợp gói cước';
+  String get carrierProbeAutoMatch => 'Tự chọn máy chủ khớp gói nền';
 
   @override
   String carrierProbeAutoMatchDone(Object node) {
@@ -5835,10 +5837,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get carrierProbeNoMatchingNode =>
-      'Không tìm thấy máy chủ phù hợp gói cước trong hồ sơ hiện tại';
+      'Không tìm thấy máy chủ khớp gói nền trong hồ sơ hiện tại';
 
   @override
-  String get carrierProbeNodesSection => 'Phân loại máy chủ theo gói cước';
+  String get carrierProbeNodesSection => 'Phân loại máy chủ theo gói nền';
 
   @override
   String carrierProbeReachableMs(Object ms) {
@@ -5846,14 +5848,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get carrierProbeRun => 'Quét gói cước SIM trên 4G ngay';
+  String get carrierProbeRun => 'Quét gói nền SIM trên 4G ngay';
 
   @override
-  String get carrierProbeRunning => 'Đang kiểm tra gói cước qua 4G...';
+  String get carrierProbeRunning => 'Đang dò gói nền trực tiếp qua 4G...';
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'Chưa phát hiện máy chủ gói cước khả dụng trên cổng 443 hoặc 80';
+      'Chưa phát hiện gói nền mở trên cả cổng 443 lẫn cổng 80';
 
   @override
   String get carrierProbeStatusGeneralData =>
@@ -5869,10 +5871,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get carrierProbeSubtitle =>
-      'Kiểm tra gói dữ liệu SIM 4G (Liên Quân, TikTok, YouTube, TV360…) và tự khớp máy chủ';
+      'Tự dò SIM 4G đang có gói nền nào (Liên Quân, TikTok, YouTube, TV360…) và chọn đúng máy chủ';
 
   @override
-  String get carrierProbeTitle => 'Kiểm tra gói cước SIM & Chọn máy chủ';
+  String get carrierProbeTitle => 'Dò gói nền SIM & Chọn máy chủ';
 
   @override
   String get delayTestConcurrency => 'Số luồng quét ping';

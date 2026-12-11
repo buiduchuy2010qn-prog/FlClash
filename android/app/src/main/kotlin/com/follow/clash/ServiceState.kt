@@ -11,14 +11,11 @@ object ServiceState {
     val isRunRequested: Boolean
         get() = machine.isRunRequested
 
-    val isVpnActive: Boolean
-        get() = runState.value == RunState.STARTED && machine.runtime?.options?.enable == true
+    val isRunning: Boolean
+        get() = machine.isRunning
 
-    val isProxyOnlyActive: Boolean
-        get() = runState.value == RunState.STARTED && machine.runtime?.options?.enable == false
-
-    val hasRuntime: Boolean
-        get() = machine.runtime != null
+    val isVpnRunning: Boolean
+        get() = machine.isVpnRunning
 
     fun attachFlutterEngine(engine: FlutterEngine) =
         AndroidServiceStateHost.attachFlutterEngine(engine)

@@ -154,9 +154,9 @@ void main() {
       tester,
       wrapInSheet: false,
       withAndroidPlugin: true,
-      child: const SingleChildScrollView(
+      child: SingleChildScrollView(
         child: Column(
-          children: [
+          children: const [
             SecurityAndPrivacySection(showAndroidKillSwitch: true),
             HotspotShareSection(showRootHotspot: true),
           ],
@@ -211,9 +211,9 @@ void main() {
       tester,
       wrapInSheet: false,
       withAndroidPlugin: true,
-      child: const SingleChildScrollView(
+      child: SingleChildScrollView(
         child: Column(
-          children: [
+          children: const [
             SmartHubAutoVpnSection(showAndroidControls: true),
             SmartHubDeviceToolsSection(showAndroidControls: true),
           ],
@@ -350,7 +350,7 @@ void main() {
           return null;
         });
 
-    const profile = Profile(
+    final profile = Profile(
       id: 9,
       label: 'Carrier SIM',
       autoUpdateDuration: Duration.zero,

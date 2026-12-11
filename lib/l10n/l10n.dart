@@ -8522,7 +8522,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartHubSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Presets, diagnostics, speedtest, data plan & portal sync'**
+  /// **'Health score, 1-tap network self-heal, device monitor & modes'**
   String get smartHubSubtitle;
 
   /// No description provided for @smartPresetsSection.
@@ -8534,7 +8534,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartDiagnosticsSection.
   ///
   /// In en, this message translates to:
-  /// **'Diagnostics & Tools'**
+  /// **'Diagnostics & Self-Heal'**
   String get smartDiagnosticsSection;
 
   /// No description provided for @smartAccountSection.
@@ -8546,37 +8546,37 @@ abstract class AppLocalizations {
   /// No description provided for @optimize4gPreset.
   ///
   /// In en, this message translates to:
-  /// **'4G/5G Mobile Optimize'**
+  /// **'0d / 4G Smooth Mode (Global · TUN · MTU 1400)'**
   String get optimize4gPreset;
 
   /// No description provided for @optimize4gPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Tune mobile TUN MTU 1400, DNS routing, and IPv4 stability'**
+  /// **'Route all traffic over VPN with pure TUN (MTU 1400), proxy DNS, and QUIC/DoT fallback'**
   String get optimize4gPresetDesc;
 
   /// No description provided for @optimize4gAppliedTip.
   ///
   /// In en, this message translates to:
-  /// **'4G/5G Mobile Optimize applied'**
+  /// **'0d / 4G Smooth Mode applied'**
   String get optimize4gAppliedTip;
 
   /// No description provided for @speedBoostPreset.
   ///
   /// In en, this message translates to:
-  /// **'SpeedBoost'**
+  /// **'Max Network Speed Boost'**
   String get speedBoostPreset;
 
   /// No description provided for @speedBoostPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Enable TCP concurrency, unified delay, and BBR congestion control'**
+  /// **'Tune MTU 1400 (mobile) / 9000 (desktop), TCP keep-alive 15s, fast DNS & low-latency QUIC windows (safe for 1-device plans)'**
   String get speedBoostPresetDesc;
 
   /// No description provided for @speedBoostAppliedTip.
   ///
   /// In en, this message translates to:
-  /// **'SpeedBoost applied'**
+  /// **'Speed Boost enabled (MTU 1400 mobile / 9000 desktop)'**
   String get speedBoostAppliedTip;
 
   /// No description provided for @adBlockShieldTitle.
@@ -8684,19 +8684,19 @@ abstract class AppLocalizations {
   /// No description provided for @speedtestTitle.
   ///
   /// In en, this message translates to:
-  /// **'Active-Node Speedtest'**
+  /// **'Real Download Speedtest'**
   String get speedtestTitle;
 
   /// No description provided for @speedtestSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Measure real download speed and TTFB through your current proxy'**
+  /// **'Test 1 MB real download throughput on top low-ping nodes and switch in 1 tap'**
   String get speedtestSubtitle;
 
   /// No description provided for @speedtestRun.
   ///
   /// In en, this message translates to:
-  /// **'Run Speedtest'**
+  /// **'Test Top 5 Nodes'**
   String get speedtestRun;
 
   /// No description provided for @speedtestRunning.
@@ -8708,7 +8708,7 @@ abstract class AppLocalizations {
   /// No description provided for @speedtestVpnRequired.
   ///
   /// In en, this message translates to:
-  /// **'Start VPN before running speedtest'**
+  /// **'Connect VPN first before running download speedtest'**
   String get speedtestVpnRequired;
 
   /// No description provided for @speedtestThroughputLabel.
@@ -8738,7 +8738,7 @@ abstract class AppLocalizations {
   /// No description provided for @speedtestFailedLabel.
   ///
   /// In en, this message translates to:
-  /// **'Speedtest failed'**
+  /// **'Failed'**
   String get speedtestFailedLabel;
 
   /// No description provided for @speedtestActiveNote.
@@ -9104,13 +9104,13 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Bank Privacy'**
+  /// **'Hide Debugging & Banking'**
   String get bankPrivacyTitle;
 
   /// No description provided for @bankPrivacySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Hide debugging flags before opening banking apps'**
+  /// **'Hide USB & Wireless debugging in 1 tap before banking (no VPN needed)'**
   String get bankPrivacySubtitle;
 
   /// No description provided for @bankPrivacyStatusSafe.
@@ -9194,7 +9194,7 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyFlagsSection.
   ///
   /// In en, this message translates to:
-  /// **'Developer flags'**
+  /// **'Live Debugging Flags'**
   String get bankPrivacyFlagsSection;
 
   /// No description provided for @bankPrivacyFlagUsb.
@@ -9230,19 +9230,19 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyOpenDevSettings.
   ///
   /// In en, this message translates to:
-  /// **'Open Developer Options'**
+  /// **'Open System Developer Options'**
   String get bankPrivacyOpenDevSettings;
 
   /// No description provided for @tetherHubTitle.
   ///
   /// In en, this message translates to:
-  /// **'LAN Proxy Sharing'**
+  /// **'VPN Hotspot (ADB / Shizuku)'**
   String get tetherHubTitle;
 
   /// No description provided for @tetherHubSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Share VPN over Wi-Fi/LAN proxy & QR code'**
+  /// **'Share VPN via Wireless ADB (no Shizuku needed) or Shizuku'**
   String get tetherHubSubtitle;
 
   /// No description provided for @tetherRefreshIp.
@@ -9662,13 +9662,13 @@ abstract class AppLocalizations {
   /// No description provided for @dashboardCarrierBankTitle.
   ///
   /// In en, this message translates to:
-  /// **'Data Plan & Bank Privacy'**
+  /// **'4G Zero-Rated & Bank Shield'**
   String get dashboardCarrierBankTitle;
 
   /// No description provided for @dashboardCarrierBankDesc.
   ///
   /// In en, this message translates to:
-  /// **'Live data plan status and one-tap debugging privacy for banking apps'**
+  /// **'Live SIM zero-rated status and 1-tap debugging stealth for banking apps'**
   String get dashboardCarrierBankDesc;
 
   /// No description provided for @dashboardCarrierBankToggleTitle.
@@ -10016,7 +10016,7 @@ abstract class AppLocalizations {
   /// No description provided for @carrierCustomHostAppliedTip.
   ///
   /// In en, this message translates to:
-  /// **'Applied {host} as SNI override (Reality nodes preserved).'**
+  /// **'Applied {host} as 0d SNI override (Reality nodes preserved).'**
   String carrierCustomHostAppliedTip(String host);
 
   /// No description provided for @carrierCustomHostApplyTitle.
@@ -10070,7 +10070,7 @@ abstract class AppLocalizations {
   /// No description provided for @carrierCustomHostSection.
   ///
   /// In en, this message translates to:
-  /// **'Custom 4G SNI / Host Tester'**
+  /// **'Custom 4G Zero-Rated SNI / Host Tester'**
   String get carrierCustomHostSection;
 
   /// No description provided for @carrierCustomHostTlsRow.
@@ -10184,7 +10184,7 @@ abstract class AppLocalizations {
   /// No description provided for @carrierProbeNoMatchingNode.
   ///
   /// In en, this message translates to:
-  /// **'No matching data-plan node found in current profile'**
+  /// **'No matching zero-rating node found in current profile'**
   String get carrierProbeNoMatchingNode;
 
   /// No description provided for @carrierProbeNodesSection.
@@ -10214,7 +10214,7 @@ abstract class AppLocalizations {
   /// No description provided for @carrierProbeStatusAllBlocked.
   ///
   /// In en, this message translates to:
-  /// **'No plan-specific hosts reachable on port 443 or 80'**
+  /// **'No active zero-rating plan detected on port 443 or 80'**
   String get carrierProbeStatusAllBlocked;
 
   /// No description provided for @carrierProbeStatusGeneralData.
@@ -10244,7 +10244,7 @@ abstract class AppLocalizations {
   /// No description provided for @carrierProbeTitle.
   ///
   /// In en, this message translates to:
-  /// **'SIM Data Plan Diagnostics'**
+  /// **'SIM Zero-Rating Plan Detector'**
   String get carrierProbeTitle;
 
   /// No description provided for @delayTestConcurrency.

@@ -299,6 +299,18 @@ void main() {
                 'error': '',
                 'status': _bankStatusMap(hidden: false),
               };
+            case 'probeCarrierPlans':
+              return <String, Object?>{
+                'ok': true,
+                'carrier': 'VinaPhone',
+                'state': 'zero_rated_detected',
+                'hasGeneralData': false,
+                'dnsWorks': true,
+                'http80Open': true,
+                'reachablePlans': [
+                  {'id': 'tiktok', 'protocol': 'TLS 443', 'latencyMs': 42},
+                ],
+              };
             default:
               return null;
           }
@@ -337,16 +349,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Data Plan & Bank Privacy'), findsOneWidget);
-    expect(find.text('Main Plan'), findsOneWidget);
+    expect(find.text('4G Zero-Rated & Bank Shield'), findsOneWidget);
+    expect(find.text('VinaPhone'), findsOneWidget);
     expect(find.text('Hide Debugging (Bank)'), findsOneWidget);
-    expect(find.textContaining('Zero-Rated'), findsNothing);
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
     expect(hidden, isTrue);
-    expect(find.text('Protected · Debugging hidden'), findsOneWidget);
+    expect(find.text('Safe to Open Banking Apps'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));

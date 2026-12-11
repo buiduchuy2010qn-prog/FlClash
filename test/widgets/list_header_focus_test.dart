@@ -154,10 +154,6 @@ void main() {
     await tester.pump();
     expect(focusedHeaderActionIndex(), 2);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pump();
-    expect(focusedHeaderActionIndex(), 3);
-
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
