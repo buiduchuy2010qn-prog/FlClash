@@ -118,6 +118,22 @@ internal class AppSystemActions(
         return intents.any(::startSettings)
     }
 
+    fun openTetheringSettings(): Boolean {
+        val intents = listOf(
+            Intent("android.settings.TETHER_SETTINGS"),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        return intents.any(::startSettings)
+    }
+
+    fun openApnSettings(): Boolean =
+        startSettings(Intent(Settings.ACTION_APN_SETTINGS)) ||
+            startSettings(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
+
+    fun openDateSettings(): Boolean =
+        startSettings(Intent(Settings.ACTION_DATE_SETTINGS))
+
     fun extractAsset(flutterAssets: FlutterPlugin.FlutterAssets, asset: String, path: String) {
         val partial = File("$path.part")
         val key = flutterAssets.getAssetFilePathByName(asset)

@@ -5,6 +5,7 @@ class ProfilesAction extends _$ProfilesAction {
   static const _portalRefreshCooldown = Duration(seconds: 15);
 
   CoreController get _core => ref.read(coreHandlerProvider);
+  Ref get _alertsRef => ref;
 
   @override
   void build() {}

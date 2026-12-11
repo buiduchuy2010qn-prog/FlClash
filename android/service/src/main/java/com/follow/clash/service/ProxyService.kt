@@ -51,9 +51,24 @@ class ProxyService : Service(), ManagedService, RunResources {
         }
     }
 
-    override fun startModules() = modules.start()
+    override fun startModules() {
+        activeInstance = java.lang.ref.WeakReference(this)
+        modules.start()
+    }
 
-    override fun stopModules() = modules.stop()
+    override fun stopModules() {
+        activeInstance?.clear()
+        modules.stop()
+    }
 
     override fun openTunnel(options: VpnOptions): Tunnel? = null
+
+    companion object {
+        @Volatile
+        private var activeInstance: java.lang.ref.WeakReference<ProxyService>? = null
+
+        fun stopActive() {
+            activeInstance?.get()?.stop()
+        }
+    }
 }

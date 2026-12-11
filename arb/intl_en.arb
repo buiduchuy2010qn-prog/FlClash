@@ -2176,5 +2176,807 @@
     }
   },
   "winHotspotToggleDesc": "Auto-enable FlClash TUN (NAT-friendly) and turn on Windows Mobile Hotspot in 1 tap",
-  "winHotspotToggleTitle": "Share VPN via Windows Mobile Hotspot"
+  "winHotspotToggleTitle": "Share VPN via Windows Mobile Hotspot",
+  "localNetworkDeniedTip": "Local network permission denied: using the gvisor stack, LAN is unreachable.",
+  "geodataLoader": "Geo low-memory mode",
+  "stackMode": "Stack mode",
+  "sourceIp": "Source IP",
+  "restartCoreTip": "Are you sure you want to restart the core?",
+  "forceRestartCoreTip": "Are you sure you want to force restart the core?",
+  "ipQualityLevel": "Level",
+  "ipFlags": "Flags",
+  "ipQualitySource": "Answered by",
+  "congestionControllerDesc": "TCP congestion control works only with the mips stack.",
+  "ipQualityShort": "Quality",
+  "totalDownload": "Downloaded",
+  "totalUpload": "Uploaded",
+  "editDashboard": "Edit dashboard",
+  "mitmSkipHttpRulePolicy": "URL-REGEX and USER-AGENT rules only take a REJECT policy",
+  "mitmSkipConditional": "Conditional rewrites are not supported",
+  "mitmSkipNotDownloaded": "Its file has not been downloaded",
+  "batchLineInputTip": "One item per line",
+  "updateCleanedTip": "Updated to v{version} and deleted installer APK ({size}).",
+  "@updateCleanedTip": {
+    "placeholders": {
+      "version": {},
+      "size": {}
+    }
+  },
+  "selectFastestProxy": "Select fastest node",
+  "autoFailover": "Auto-switch on drop",
+  "fastestProxySelectedTip": "Switched to fastest node {proxy} ({delay})",
+  "@fastestProxySelectedTip": {
+    "placeholders": {
+      "proxy": {},
+      "delay": {}
+    }
+  },
+  "autoFailoverSwitchedTip": "Auto-switched to {proxy} ({delay})",
+  "@autoFailoverSwitchedTip": {
+    "placeholders": {
+      "proxy": {},
+      "delay": {}
+    }
+  },
+  "noAvailableProxyTip": "No reachable node found",
+  "optimize4gTitle": "4G & Global Preset",
+  "optimize4gPresetFooter": "Routes DNS through proxy with pure TUN MTU 1400 and drops UDP 443/853 for instant TCP fallback.",
+  "versionGateTitle": "Update Required",
+  "versionGateDefaultDesc": "This version is no longer supported. Please update FlClash to continue.",
+  "versionGateDownload": "Download update",
+  "versionGateRetry": "Check again",
+  "bypassEssentialApps": "Bypass Banking & Gov Apps",
+  "bypassEssentialAppsTip": "Applied VPN bypass to {count} essential banking/public apps",
+  "@bypassEssentialAppsTip": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "subQuotaLowWarning": "Active subscription data is running low (~{percent}% left)",
+  "@subQuotaLowWarning": {
+    "placeholders": {
+      "percent": {}
+    }
+  },
+  "subExpiringSoonWarning": "Active subscription expires in about {days} day(s)",
+  "@subExpiringSoonWarning": {
+    "placeholders": {
+      "days": {}
+    }
+  },
+  "subExpiredOrExhaustedWarning": "Active subscription has expired or run out of data",
+  "activeDevices": "Active Devices",
+  "devicesShort": "{value} devices",
+  "@devicesShort": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "devicesNotReported": "Not reported by plan",
+  "openPlanPortal": "Open Plan Management Portal",
+  "subDeviceLimitExceededWarning": "Active devices ({online}/{limit}) exceed your plan limit",
+  "@subDeviceLimitExceededWarning": {
+    "placeholders": {
+      "online": {},
+      "limit": {}
+    }
+  },
+  "quotaForecast": "Quota Forecast",
+  "quotaDailyBudget": "Safe budget ~{budget}/day",
+  "@quotaDailyBudget": {
+    "placeholders": {
+      "budget": {}
+    }
+  },
+  "smartHealthTitle": "Connection Health",
+  "smartHealthExcellent": "Excellent",
+  "smartHealthStable": "Stable",
+  "smartHealthAttention": "Needs Attention",
+  "smartHealthStopped": "VPN Stopped",
+  "smartSelfHealTitle": "1-Tap Network Self-Heal",
+  "smartSelfHealDesc": "Flush stale DNS, verify active node, switch only if unresponsive",
+  "smartSelfHealRun": "Run Self-Heal",
+  "smartSelfHealRunning": "Healing...",
+  "smartHealStartVpnFirst": "Turn on VPN first to run self-heal",
+  "smartHealStepClean": "Step 1/4: Flushing DNS & closing stalled streams...",
+  "smartHealStepProbe": "Step 2/4: Checking active node...",
+  "smartHealStepFallback": "Step 3/4: Finding first responsive backup node...",
+  "smartHealStepVerify": "Step 4/4: Verifying session footprint...",
+  "smartHealDoneHealthy": "Active node {node} is healthy ({delay})",
+  "@smartHealDoneHealthy": {
+    "placeholders": {
+      "node": {},
+      "delay": {}
+    }
+  },
+  "smartHealDoneSwitched": "Switched cleanly to responsive node {node}",
+  "@smartHealDoneSwitched": {
+    "placeholders": {
+      "node": {}
+    }
+  },
+  "smartHealDoneFailed": "Could not verify active node. Try refreshing your subscription.",
+  "smartFootprintTitle": "This Device Session",
+  "smartFootprintIdle": "Idle (VPN off)",
+  "smartFootprintSingle": "1 node ({node}) · {count} streams",
+  "@smartFootprintSingle": {
+    "placeholders": {
+      "node": {},
+      "count": {}
+    }
+  },
+  "smartFootprintMultiWarn": "{nodes} nodes active simultaneously ({count} streams)",
+  "@smartFootprintMultiWarn": {
+    "placeholders": {
+      "nodes": {},
+      "count": {}
+    }
+  },
+  "smartFootprintCleanup": "Reset streams back to 1 active node",
+  "smartFootprintCleanedTip": "Closed old connections cleanly",
+  "smartModesSection": "Smart Protection Modes",
+  "smartModeSingleDevice": "Single-Device Strict Guard",
+  "smartModeSingleDeviceDesc": "Lock 1 active node, close old streams on switch, disable IPv6 racing",
+  "smartModeSingleDeviceApplied": "Single-Device Strict Guard applied",
+  "smartModePrivacyMax": "Privacy Max Shield",
+  "smartModePrivacyMaxDesc": "Mask IP displays and block Android Recents screenshots",
+  "smartModePrivacyMaxApplied": "Privacy Max Shield enabled",
+  "smartTopConsumers": "Top Session Usage",
+  "smartTopConsumersEmpty": "No active traffic streams yet",
+  "planName": "Plan Name",
+  "subExpiringHoursWarning": "Plan expires in ~{hours}h. Renew soon to avoid interruption.",
+  "@subExpiringHoursWarning": {
+    "placeholders": {
+      "hours": {}
+    }
+  },
+  "subAlertNotificationTitle": "{profile} · Plan Alert",
+  "@subAlertNotificationTitle": {
+    "placeholders": {
+      "profile": {}
+    }
+  },
+  "smartMultiWebTitle": "Multi-website & ping check",
+  "smartMultiWebRunning": "Checking multiple websites...",
+  "smartMultiWebDesc": "Test Google, YouTube, TikTok, ChatGPT, GitHub & Discord simultaneously",
+  "smartMultiWebSummary": "{ok}/{total} websites reachable · Avg {avgMs}ms",
+  "@smartMultiWebSummary": {
+    "placeholders": {
+      "ok": {},
+      "total": {},
+      "avgMs": {}
+    }
+  },
+  "portalQuotaUsed": "Data Used",
+  "portalQuotaRemaining": "Remaining Data",
+  "portalQuotaResetDay": "Monthly Reset",
+  "portalSubLinkCopied": "Copied subscription link to clipboard",
+  "shizukuStatusTitle": "Privilege Engine (ADB / Shizuku)",
+  "shizukuStateNotInstalled": "Shizuku not installed",
+  "shizukuStateNotRunning": "Shizuku installed, service stopped",
+  "shizukuStateNoPermission": "Permission required for FlClash",
+  "shizukuStateReady": "Ready",
+  "shizukuStateActive": "Hotspot sharing active",
+  "shizukuRequestPermission": "Grant Shizuku Permission",
+  "shizukuOpenApp": "Open Shizuku",
+  "tetherHotspotToggle": "Start VPN Wi-Fi Hotspot",
+  "tetherHotspotToggleDesc": "Auto-starts VPN if off, routes hotspot through VPN & auto-stops if VPN drops",
+  "tetherVpnRequired": "Could not start VPN before turning on Wi-Fi Hotspot",
+  "tetherIncludeUsb": "Include USB & Ethernet Tethering",
+  "tetherIncludeUsbDesc": "Also bridge USB or USB-C Ethernet devices through the VPN tunnel",
+  "tetherBackendLabel": "Mode",
+  "tetherBackendAdb": "Built-in ADB (No Shizuku)",
+  "tetherBackendShizuku": "Shizuku",
+  "tetherBackendNone": "Pair ADB or start Shizuku",
+  "adbTcpModeTitle": "Keep TCP Port 5555 (Offline 4G)",
+  "adbTcpModeDesc": "Allows restarting hotspot later on 4G without Wi-Fi once started after boot (requires keeping USB Debugging ON)",
+  "adbTcpActiveBadge": "TCP {port} ready (4G offline OK)",
+  "@adbTcpActiveBadge": {
+    "placeholders": {
+      "port": {}
+    }
+  },
+  "tetherFallbackSection": "Fallback LAN Proxy & Root",
+  "hideTimeoutProxiesLabel": "Hide timed-out servers",
+  "shizukuOptionalNote": "Shizuku not installed — optional when using Wireless ADB",
+  "smartSharingTrafficSection": "Network Sharing & Traffic",
+  "tetherBackendRoot": "Auto Root (su)",
+  "quotaDailyBudgetLabel": "Daily Budget",
+  "adbDaemonReadyBadge": "Background daemon ready (4G offline OK)",
+  "tetherLegacyAndroidTitle": "Android 8–10 device detected",
+  "tetherLegacyAndroidDesc": "Wireless Debugging hotspot requires Android 11+. Use Root mode or LAN Proxy sharing below.",
+  "oemOpenDeveloperOptions": "Open Developer Options",
+  "carrierProbeStatusZeroRated": "0d SIM — Active zero-rating plan(s) found!",
+  "carrierProbeEmptyNodes": "No active profile nodes to classify",
+  "carrierPlanGenericZero": "0d / Other Bug-Host",
+  "networkAutoSwitched4gTip": "Switched to 4G zero-rated node: {node} ({delay})",
+  "@networkAutoSwitched4gTip": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      },
+      "delay": {
+        "type": "String"
+      }
+    }
+  },
+  "networkAutoSwitchedWifiTip": "Back on Wi-Fi, restored node: {node} ({delay})",
+  "@networkAutoSwitchedWifiTip": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      },
+      "delay": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherConnectedClientsEmpty": "No devices connected to the hotspot yet",
+  "carrierDoctorSectionTitle": "SIM & Zero-Rated Doctor (7 Checks)",
+  "carrierDoctorSimTitle": "1. 4G/5G SIM Signal & Data",
+  "carrierDoctorSimOk": "{carrier} cellular connection is active",
+  "@carrierDoctorSimOk": {
+    "placeholders": {
+      "carrier": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierDoctorSimFail": "No active 4G/5G cellular network detected. Turn on Mobile Data.",
+  "carrierDoctorDataTitle": "2. General Data vs Zero-Rated Gate",
+  "carrierDoctorDataGeneral": "SIM still has regular data — both normal and zero-rated nodes work",
+  "carrierDoctorDataZeroRated": "Main data is 0, but {count} zero-rated plan host(s) are open — use matching SNI node",
+  "@carrierDoctorDataZeroRated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorDataBlocked": "All probed hosts blocked — verify plan renewal or toggle Airplane Mode for a new IP",
+  "carrierDoctorDnsTitle": "3. Carrier 4G DNS Resolution",
+  "carrierDoctorDnsOk": "Cellular DNS resolving normally ({count} server(s))",
+  "@carrierDoctorDnsOk": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorDnsFail": "Carrier DNS failed on 4G — FlClash Fake-IP/DoH will bypass this automatically",
+  "carrierDoctorPortsTitle": "4. TLS 443 / HTTP 80 & Captive Portal",
+  "carrierDoctorPortsCaptive": "Carrier recharge/captive redirect detected on HTTP 80 — verify zero-rated plan status",
+  "carrierDoctorPortsTlsOk": "TLS 443 handshake verified ({count} open zero-rated host(s))",
+  "@carrierDoctorPortsTlsOk": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorPortsHttpOnly": "Only HTTP 80 open ({count} host(s)) — prefer WebSocket port 80 nodes",
+  "@carrierDoctorPortsHttpOnly": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorPortsBlocked": "Neither TLS 443 nor HTTP 80 responded on cellular",
+  "carrierDoctorSmoothTitle": "5. Zero-Rated Smooth Mode & MTU",
+  "carrierDoctorSmoothOn": "Enabled (QUIC blocked, TCP/TLS forced · MTU {mtu})",
+  "@carrierDoctorSmoothOn": {
+    "placeholders": {
+      "mtu": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorSmoothOff": "Off — tap to enable Smooth 0đ Mode (blocks QUIC to prevent 4G stalls)",
+  "carrierDoctorApnTitle": "6. APN Proxy & IPv4 Translation (clatd)",
+  "carrierDoctorApnProxyWarn": "Old APN HTTP proxy detected ({proxy}) — tap to reset APN to default (v-internet / m3-world / m-wap)",
+  "@carrierDoctorApnProxyWarn": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierDoctorApnClatWarn": "IPv6-only SIM without IPv4 clatd — IPv4 VPN servers may fail. Tap to reset APN (v-internet / m3-world / m-wap)",
+  "carrierDoctorApnOk": "Clean APN (IPv4 ready, no legacy HTTP proxy)",
+  "carrierDoctorClockTitle": "7. Device Clock (VMess / Trojan / TLS)",
+  "carrierDoctorClockSkewWarn": "Phone clock off by {seconds}s (> 90s) — VMess/Trojan/TLS will reject connections! Tap to fix Date & Time",
+  "@carrierDoctorClockSkewWarn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorClockOk": "Accurate (offset {seconds}s · within 90s TLS limit)",
+  "@carrierDoctorClockOk": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierDoctorClockUnknown": "Could not read HTTP Date header on 4G yet",
+  "tetherStrictKillSwitch": "Auto-stop hotspot if VPN drops",
+  "tetherStrictKillSwitchDesc": "Off keeps Wi-Fi hotspot on and freezes raw 4G traffic until VPN reconnects",
+  "tetherClientControlTitle": "Device Usage & Limits",
+  "tetherClientNicknameLabel": "Device Nickname",
+  "tetherClientNicknameHint": "e.g. Mom's Phone",
+  "tetherClientUsageToday": "Today's Data",
+  "tetherClientOnlineTime": "Online Time Today",
+  "tetherClientTimeLimit": "Daily Time Limit (minutes)",
+  "tetherClientTimeLimitHint": "0 = unlimited",
+  "tetherClientDataLimit": "Daily Data Limit (MB)",
+  "tetherClientDataLimitHint": "0 = unlimited",
+  "tetherClientUnlimited": "Unlimited",
+  "tetherClientMinutesShort": "{minutes}m",
+  "@tetherClientMinutesShort": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherClientBlockToggle": "Block this device",
+  "tetherClientBlockDesc": "Disconnect and block this MAC address from Wi-Fi hotspot",
+  "tetherClientUnblockAndReset": "Unblock & Reset Today's Usage",
+  "tetherClientBlockedBadge": "Blocked",
+  "tetherClientReasonTime": "Daily time limit reached",
+  "tetherClientReasonData": "Daily data limit reached",
+  "tetherClientReasonManual": "Manually blocked",
+  "tetherClientSaveLimits": "Save Device Limits",
+  "tetherClientSavedTip": "Updated hotspot limits for device",
+  "tetherClientLimitNotice": "Time limits disconnect clients on Android 11+ or Root. Per-device data uses Wi-Fi AP counters when available, or hotspot tunnel totals.",
+  "tetherClientBlockedSection": "Blocked Devices ({count})",
+  "@tetherClientBlockedSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherClientHistorySection": "Daily Hotspot History",
+  "tetherClientHistoryTitle": "Hotspot Client History",
+  "tetherClientHistoryEmpty": "No client connections recorded yet",
+  "tetherClientHistoryViewAll": "View Full Daily History ({days} days)",
+  "@tetherClientHistoryViewAll": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherClientHistoryClear": "Clear History",
+  "tetherClientHistoryCleared": "Hotspot connection history cleared",
+  "tetherClientTodayLabel": "Today",
+  "tetherClientYesterdayLabel": "Yesterday",
+  "tetherClientDaySummary": "{label} · {devices} devices · {data}",
+  "@tetherClientDaySummary": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "devices": {
+        "type": "int"
+      },
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherClientSessionsCount": "{count} session(s)",
+  "@tetherClientSessionsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "speedtestNoNodes": "No selectable nodes available in current group",
+  "speedtestBestBanner": "Fastest: {node} ({mbps} Mbps)",
+  "@speedtestBestBanner": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      },
+      "mbps": {
+        "type": "String"
+      }
+    }
+  },
+  "speedtestSwitchAction": "Use",
+  "speedtestSwitchedTip": "Switched to {node} ({mbps} Mbps)",
+  "@speedtestSwitchedTip": {
+    "placeholders": {
+      "node": {
+        "type": "String"
+      },
+      "mbps": {
+        "type": "String"
+      }
+    }
+  },
+  "speedtestQuarantinedTag": "Quarantined",
+  "speedtestCurrentBadge": "Current",
+  "hotspotQrTitle": "Hotspot QR & Wi-Fi Config",
+  "hotspotQrDesc": "Scan QR to connect guests instantly or edit hotspot SSID and password",
+  "hotspotQrScanHint": "Scan with another phone camera to join VPN hotspot",
+  "hotspotCopyPassword": "Copy Password",
+  "hotspotPasswordCopied": "Hotspot password copied",
+  "hotspotSsidLabel": "Hotspot Name (SSID)",
+  "hotspotPasswordLabel": "Password (min 8 chars, blank = open)",
+  "hotspotHiddenSsidToggle": "Hide Wi-Fi name (Hidden SSID)",
+  "hotspotSaveWifiConfig": "Save Wi-Fi Config",
+  "hotspotWifiSavedTip": "Updated hotspot Wi-Fi configuration",
+  "hotspotSsidEmptyError": "Hotspot name cannot be empty",
+  "hotspotPasswordMinLenError": "Password must be blank or 8–63 characters",
+  "hotspotSoftApUnsupported": "This ROM or current privilege state does not expose SoftAP Wi-Fi configuration",
+  "hotspotAutoTitle": "Hotspot Automation & Guest Defaults",
+  "hotspotAutoDesc": "New-client alerts, guest limits, 80% warning, battery guard, sleep timer & idle stop",
+  "hotspotAutoNotifyNewClient": "Alert when a new device joins",
+  "hotspotAutoNotifyNewClientDesc": "Show a notification with 1-tap Block button for unknown devices",
+  "hotspotAutoWarn80": "Warn at 80% time or data limit",
+  "hotspotAutoWarn80Desc": "Notify before auto-blocking a client who reaches their daily limit",
+  "hotspotAutoGuestTimeLabel": "Default guest time limit",
+  "hotspotAutoGuestDataLabel": "Default guest data limit",
+  "hotspotAutoBatteryGuardLabel": "Battery guard (auto-stop below)",
+  "hotspotAutoSleepTimerLabel": "Sleep timer (auto-stop after)",
+  "hotspotAutoIdleStopLabel": "Idle auto-stop (0 clients)",
+  "hotspotAutoOff": "Off",
+  "hotspotAutoBatteryOption": "{percent}%",
+  "@hotspotAutoBatteryOption": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "hotspotAutoMbOption": "{mb} MB",
+  "@hotspotAutoMbOption": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "hotspotAutoMinOption": "{minutes}m",
+  "@hotspotAutoMinOption": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hotspotAutoSleepActiveUntil": "Active until {time}",
+  "@hotspotAutoSleepActiveUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hotspotAutoSavedTip": "Saved hotspot automation settings",
+  "adbDiagTitle": "1-Tap ADB & Shizuku Diagnostic",
+  "adbDiagDesc": "Inspect Wireless Debugging, TCP 5555 daemon, contract version & Shizuku readiness",
+  "adbDiagRun": "Run Diagnostic",
+  "adbDiagSdkRow": "Android SDK",
+  "adbDiagWifiRow": "Wi-Fi Internet Connected",
+  "adbDiagPairedRow": "Wireless Debugging Paired",
+  "adbDiagDaemonRow": "Helper Daemon Alive",
+  "adbDiagContractRow": "Helper Contract Version",
+  "adbDiagTcpRow": "TCP Port 5555 Ready",
+  "adbDiagWirelessPortRow": "mDNS Connect Port",
+  "adbDiagShizukuRow": "Shizuku Service / Permission",
+  "adbDiagRootRow": "Root (su) Binary",
+  "adbDiagRecReadyOffline": "Ready — daemon/TCP 5555 is warm; hotspot works offline on 4G.",
+  "adbDiagRecReadyWifi": "Paired on Wi-Fi — you can start VPN hotspot directly.",
+  "adbDiagRecReadyShizuku": "Shizuku permission granted and ready.",
+  "adbDiagRecReadyRoot": "Root access available as fallback.",
+  "adbDiagRecNeedAndroid11": "Android 11+ is required for Wireless Debugging; use Root or LAN Proxy.",
+  "adbDiagRecNeedPair": "Tap auto-pair notification, then pair once in Wireless Debugging settings.",
+  "adbDiagRecNeedWifiOrTcp": "Turn on Wi-Fi + Wireless Debugging briefly after reboot so TCP 5555 warms up for 4G offline use.",
+  "adbDiagRecNeedToggle": "Toggle Wireless Debugging off and back on while on Wi-Fi so FlClash discovers the connect port.",
+  "tetherHistoryChart7dTitle": "7-Day Hotspot Usage",
+  "tetherHistoryTopDevicesTitle": "Top Data Devices (7 Days)",
+  "tetherHistoryExportJson": "Export JSON",
+  "tetherHistoryImportJson": "Import JSON",
+  "tetherHistoryExportCopied": "Copied hotspot rules & history JSON to clipboard",
+  "tetherHistoryImportHint": "Paste exported hotspot JSON here",
+  "tetherHistoryImportSuccess": "Imported hotspot rules & history cleanly",
+  "tetherHistoryImportFailed": "Invalid or unsupported hotspot JSON",
+  "addCurrentWifiSsid": "Add current Wi-Fi",
+  "addedCurrentWifiSsidTip": "Added trusted Wi-Fi: {ssid}",
+  "@addedCurrentWifiSsidTip": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "currentWifiSsidUnavailable": "Cannot read current Wi-Fi SSID (connect to Wi-Fi and grant Location permission)",
+  "adbUsbDebugOfflineWarnTitle": "Keep USB Debugging ON for offline 4G",
+  "adbUsbDebugOfflineWarnDesc": "Android 11+ stops TCP 5555 when Wi-Fi turns off if USB Debugging is off. Tap to open Developer Options and keep USB Debugging enabled (no cable needed).",
+  "adbDiagUsbDebugRow": "USB Debugging (Keeps TCP 5555 Offline)",
+  "adbDiagRecReadyNeedUsbDebug": "Working now, but USB Debugging is OFF — turning off Wi-Fi will stop TCP 5555 on Android 11+. Keep USB Debugging ON to share 4G offline.",
+  "adbDiagRecNeedUsbDebugOffline": "Wi-Fi and USB Debugging are both OFF, so Android stopped ADB/TCP 5555. Enable USB Debugging in Developer Options, then turn on Wi-Fi + Wireless Debugging once to warm up TCP 5555.",
+  "tetherHotspotStarting": "Starting VPN hotspot...",
+  "tetherHotspotStopping": "Stopping VPN hotspot...",
+  "tetherSystemHotspotOnWarnTitle": "System Hotspot is ON (not routed through VPN)",
+  "tetherSystemHotspotOnWarnDesc": "Turn on VPN Hotspot above to route clients through VPN and track live devices.",
+  "tetherUpstreamRouteLabel": "IP Leak Protection",
+  "tetherUpstreamVpnLocked": "VPN Locked ({iface})",
+  "@tetherUpstreamVpnLocked": {
+    "placeholders": {
+      "iface": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherUpstreamHealing": "Reconnecting VPN tunnel...",
+  "tetherUpstreamVerifying": "Verifying VPN route...",
+  "bankPrivacyHeroSafeTitle": "Safe to Open Banking Apps",
+  "bankPrivacyHeroSafeDesc": "Developer Options, USB debugging, and Wireless debugging are all hidden. Banking apps and VNeID will not trigger debugging alerts.",
+  "bankPrivacyHeroExposedTitle": "{count} debugging flag(s) still ON",
+  "@bankPrivacyHeroExposedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyHeroExposedDesc": "Some banking apps & e-wallets may block login while Developer Options or Debugging is enabled.",
+  "bankPrivacyChipDev": "Dev Options",
+  "bankPrivacyChipUsb": "USB Debug",
+  "bankPrivacyChipWifi": "Wireless ADB",
+  "bankPrivacyChipHidden": "Hidden",
+  "bankPrivacyChipOn": "ON",
+  "bankPrivacyControlSection": "Stealth Mode & Setup",
+  "bankPrivacyMasterToggleTitle": "Hide Debugging for Banking",
+  "bankPrivacyMasterToggleDescOff": "Turn ON to hide according to your chosen mode below (settings are saved for 1-tap restore)",
+  "bankPrivacyMasterToggleDescOn": "All debugging flags are hidden — toggle OFF anytime to restore your developer settings",
+  "bankPrivacyCopyAdbTitle": "Copy PC ADB Permission Command",
+  "bankPrivacyCopyAdbCopied": "Copied ADB grant command to clipboard",
+  "bankPrivacyHotspotWarnTitle": "VPN Hotspot is currently active",
+  "bankPrivacyHotspotWarnDesc": "Hiding USB Debugging stops Android's background ADB service on Android 11+, which may pause VPN Hotspot until you turn off Hide Dev Mode.",
+  "bankPrivacyFlagDevTitle": "Developer Options",
+  "bankPrivacyFlagUsbTitle": "USB Debugging",
+  "bankPrivacyFlagWifiTitle": "Wireless Debugging",
+  "bankPrivacyBankToolsSection": "Banking VPN Bypass & Quick Shortcut",
+  "bankPrivacyBypassBankTitle": "Bypass Banking & VNeID from VPN",
+  "bankPrivacyBypassBankDesc": "Exclude banking apps, e-wallets, and VNeID from VPN IP so they don't reject foreign nodes",
+  "bankPrivacyManageAccessTitle": "Customize App Access Control",
+  "bankPrivacyTileTipTitle": "Quick Settings Tile: \"Hide Dev Mode\"",
+  "bankPrivacyTileTipDesc": "Pull down Quick Settings -> Edit -> drag \"Hide Dev Mode\" tile to toggle stealth in 1 tap from any app",
+  "bankPrivacyHotspotShortcutTitle": "Hide Dev Mode for Banking Apps",
+  "bankPrivacyHotspotShortcutDescSafe": "Developer & debugging flags are hidden — safe for banking",
+  "bankPrivacyHotspotShortcutDescExposed": "{count} debugging flag(s) ON — tap to hide before opening banking apps",
+  "@bankPrivacyHotspotShortcutDescExposed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carrierProbeSupportedSimsLabel": "Supported SIMs",
+  "carrierProbeSupportedSimsValue": "Viettel · Vina · Mobi · Local · Wintel · Saymee · iTel · VNM · VNSKY",
+  "carrierPlanHttp80Open": "HTTP 80 Open (KLVTLT / WebSocket)",
+  "carrierDoctorDataHttp80Only": "Main data is 0, HTTP port 80 (KLVTLT) is open — pick a WebSocket 80 / KLVTLT node",
+  "carrierDoctorPortsHttp80Klvtlt": "HTTP port 80 (KLVTLT) is open while TLS 443 is blocked — prefer WebSocket port 80 nodes",
+  "bankPrivacyHeroHotspotSafeTitle": "Dev Hidden · USB Debug Kept",
+  "bankPrivacyHeroHotspotSafeDesc": "Developer Options & Wireless ADB are hidden while keeping USB Debugging active so Wi-Fi VPN Hotspot never drops (works on 4G/5G too).",
+  "bankPrivacyMasterToggleDescKeepHotspot": "Dev Options hidden · USB Debugging stays ON for Hotspot (strict banks may still check USB Debug)",
+  "bankPrivacyModeKeepHotspotTitle": "Keep USB Debug · Hotspot Mode",
+  "bankPrivacyModeKeepHotspotDesc": "Keeps USB Debugging ON so Wi-Fi VPN Hotspot works on 4G/5G, and only hides Dev Options & Wireless ADB. Strict banks may still block.",
+  "bankPrivacyModeFullTitle": "Hide All · Strictest Bank Mode",
+  "bankPrivacyModeFullDesc": "Hides Dev Options, USB Debugging, and Wireless ADB. Pauses ADB Wi-Fi Hotspot until restored.",
+  "bankPrivacyOfflineFullWarnTitle": "On 4G/5G without Wi-Fi right now",
+  "bankPrivacyOfflineFullWarnDesc": "Hiding USB Debugging stops TCP 5555 on Android 11+. Restore while on Wi-Fi (or use Proxy LAN) if you need Wi-Fi sharing again.",
+  "bankPrivacyBypassBankActiveDesc": "Bypassed {count} banking/wallet & VNeID apps (applied cleanly)",
+  "@bankPrivacyBypassBankActiveDesc": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyBypassBankRemovedTip": "Removed VPN bypass for {count} banking/wallet apps",
+  "@bankPrivacyBypassBankRemovedTip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyBypassBankZeroDongNote": "SIM 0d / zero-rated plan: keep OFF and use a Vietnam VPN server so banks still have internet.",
+  "bankPrivacyHeroDebugOnlyTitle": "2 Debugging Flags Hidden · Bank Ready",
+  "bankPrivacyMasterToggleDescDebugOnly": "USB & Wireless Debugging are OFF (Developer Options stayed ON) — toggle OFF anytime to restore",
+  "bankPrivacyModeDebugOnlyTitle": "Hide 2 Debugging Flags · Keep Dev Options (Default)",
+  "bankPrivacyModeDebugOnlyDesc": "Turns OFF USB & Wireless Debugging for banking apps while leaving Developer Options ON. Pauses ADB Hotspot until restored.",
+  "bankPrivacyHotspotCompatLabel": "ADB Wi-Fi VPN Hotspot",
+  "bankPrivacyHotspotCompatReady": "Available (USB Debug ON)",
+  "bankPrivacyHotspotCompatPaused": "Paused (USB Debug OFF)",
+  "bankPrivacyFlagUsbDescOn": "Currently ON (needed for ADB Wi-Fi Hotspot · toggle OFF before strict banking)",
+  "bankPrivacyFlagWifiDescOn": "Currently ON (toggle OFF to hide from banking apps)",
+  "bankPrivacyFlagDevDescOn": "Currently ON (most banks allow this when USB & Wireless Debugging are OFF)",
+  "bankPrivacyFlagHiddenDesc": "Turned OFF · Hidden from banking apps",
+  "bankPrivacyFlagToggledOffTip": "Turned OFF & hidden: {flag}",
+  "@bankPrivacyFlagToggledOffTip": {
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPrivacyFlagToggledOnTip": "Turned ON: {flag}",
+  "@bankPrivacyFlagToggledOnTip": {
+    "placeholders": {
+      "flag": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPrivacyQuickLaunchSection": "1-Tap Safe Banking Launcher",
+  "bankPrivacyQuickLaunchEmpty": "No installed Vietnamese banking apps detected yet",
+  "bankPrivacyQuickLaunchHint": "Tap to hide debugging and open app directly",
+  "bankPrivacyQuickLaunchMore": "Show {count} more banking apps",
+  "@bankPrivacyQuickLaunchMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyQuickLaunchLess": "Show fewer banking apps",
+  "bankPrivacyLaunchedTip": "Debugging hidden · Opened {app}",
+  "@bankPrivacyLaunchedTip": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPrivacyAutoRestoreTitle": "Auto-Restore Debugging Timer",
+  "bankPrivacyAutoRestoreOff": "Off",
+  "bankPrivacyAutoRestoreMinutes": "{minutes} min",
+  "@bankPrivacyAutoRestoreMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAutoRestoreDesc": "Automatically re-enable debugging after a countdown so Hotspot never stays locked",
+  "bankPrivacyAutoRestoreActiveDesc": "Auto-restores debugging in about {minutes} min (or tap Done in notification)",
+  "@bankPrivacyAutoRestoreActiveDesc": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAutoRestoreSetTip": "Auto-restore timer: {value}",
+  "@bankPrivacyAutoRestoreSetTip": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherBankProxySection": "Bank-Safe Wi-Fi Sharing (Proxy LAN · No ADB)",
+  "tetherBankProxyToggleTitle": "Share VPN via HTTP Proxy (Allow LAN)",
+  "tetherBankProxyToggleDesc": "Share 0d/VPN without keeping USB Debugging ON — works alongside strict banking apps",
+  "tetherBankProxyOpenSystemHotspot": "Open System Wi-Fi Hotspot Settings",
+  "tetherBankProxyHideDebugNow": "Hide 2 Debugging Flags now (keep Proxy LAN running)",
+  "tetherBankProxyGuideTitle": "2-Step Client Setup",
+  "tetherBankProxyGuideDesc": "Turn on System Hotspot -> On the other device, set Wi-Fi Proxy to Manual: {address}",
+  "@tetherBankProxyGuideDesc": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierCustomHostCaptiveWarn": "Carrier captive/recharge redirect detected on HTTP 80",
+  "dashboardCarrierBankTapProbe": "Tap to inspect SIM plans & test SNI hosts",
+  "bankPrivacyAuditSection": "Pre-Flight Bank Audit",
+  "bankPrivacyAuditFlagsTitle": "USB & Wireless Debugging",
+  "bankPrivacyAuditFlagsOk": "Hidden · safe for banking",
+  "bankPrivacyAuditFlagsWarn": "{count} debugging flag(s) exposed · Tap to hide",
+  "@bankPrivacyAuditFlagsWarn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAuditBypassTitle": "Banking VPN Bypass",
+  "bankPrivacyAuditBypassNone": "No supported banking apps detected yet",
+  "bankPrivacyAuditBypassOk": "{bypassed} banking app(s) go DIRECT",
+  "@bankPrivacyAuditBypassOk": {
+    "placeholders": {
+      "bypassed": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAuditBypassWarn": "{bypassed}/{total} banking apps bypassed · Tap to add",
+  "@bankPrivacyAuditBypassWarn": {
+    "placeholders": {
+      "bypassed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPrivacyAuditA11yTitle": "Accessibility Services",
+  "bankPrivacyAuditA11yOk": "0 third-party services enabled · Safe",
+  "bankPrivacyAuditA11yWarn": "{count} enabled ({names}) · Strict banks may warn",
+  "@bankPrivacyAuditA11yWarn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "bankPrivacyPinShortcutTooltip": "Pin safe shortcut to Home Screen",
+  "bankPrivacyManageCustomAppsTitle": "Pin custom safe apps",
+  "bankPrivacyManageCustomAppsDesc": "Include extra apps in 1-tap safe banking launcher",
+  "bankPrivacyManageCustomAppsSearchHint": "App or package name",
+  "bankPrivacyManageCustomAppsEmpty": "No matching apps found.",
+  "tetherBankProxyPacTitle": "Auto Proxy Config (PAC URL)",
+  "tetherBankProxyPacCopied": "Copied PAC URL: {url}",
+  "@tetherBankProxyPacCopied": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "tetherBankProxyPacQrTitle": "Show PAC QR Code & Setup Guide",
+  "tetherBankProxyPacQrSubtitle": "Auto-direct LAN & Vietnamese banking apps on client devices",
+  "tetherBankProxyPacQrDesc": "On iPhone/iPad Wi-Fi → HTTP Proxy → Auto, or macOS/Windows Auto Proxy Configuration, paste this PAC URL. Banking & LAN traffic goes DIRECT automatically.",
+  "carrierCustomHostActiveTitle": "Active SNI override: {host}",
+  "@carrierCustomHostActiveTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "carrierCustomHostActiveDesc": "Tap to revert all nodes to their original profile SNI/Host",
+  "carrierCustomHostApplyDesc": "Overrides TLS SNI / WS Host non-destructively (skips Reality nodes)",
+  "carrierCustomHostRevertedTip": "Reverted Profile back to original SNI/Host settings.",
+  "bankPrivacyGuardSection": "Continuous Bank Guard & Alerts",
+  "bankPrivacyGuardTitle": "Persistent Status Notification",
+  "bankPrivacyGuardDesc": "Always show live USB Debugging state (tap to hide/restore) and alert automatically when opening banking apps",
+  "bankPrivacyGuardUsageTitle": "Detect Banking App Launch",
+  "bankPrivacyGuardUsageReady": "Active · Pops a 1-tap alert whenever you open a banking/wallet app with Debugging ON",
+  "bankPrivacyGuardUsageNeed": "Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)",
+  "bankPrivacyGuardNotifPermTitle": "Notification Permission Required",
+  "bankPrivacyGuardNotifPermDesc": "Tap to open App Info and allow notifications for FlClash",
+  "bankPrivacyGuardNeedSecureDesc": "Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately",
+  "coreMemoryMode": "Core memory budget",
+  "coreMemoryModeDesc": "Soft Go runtime limit to help prevent Android background kills",
+  "coreMemoryModeLow": "Low RAM (96 MB)",
+  "coreMemoryModeBalanced": "Balanced (160 MB)",
+  "coreMemoryModeMaximum": "Maximum (Unlimited)",
+  "resetCellularIpTitle": "Reset 4G/5G cellular IP",
+  "resetCellularIpDesc": "Cycles mobile data for ~2s via Shizuku / Root to obtain a fresh carrier IP and reset sockets",
+  "resetCellularIpRunning": "Resetting 4G/5G IP...",
+  "resetCellularIpDone": "Cellular data cycled — sockets refreshed for your new IP.",
+  "resetCellularIpNeedPrivilege": "Start Shizuku or pair Wireless Debugging in Hotspot Hub first to cycle mobile data.",
+  "resetCellularIpFailed": "Unable to toggle mobile data automatically on this device.",
+  "resetCellularIpConfirmDesc": "Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.",
+  "dashboardMoveUp": "Move up",
+  "dashboardMoveDown": "Move down"
 }

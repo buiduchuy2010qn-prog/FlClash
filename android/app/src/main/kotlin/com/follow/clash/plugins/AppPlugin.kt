@@ -22,6 +22,7 @@ import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.VpnConsentRequest
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.common.saveAppLocale
 import com.follow.clash.getPackageIconPath
@@ -109,7 +110,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private val activityResultListener =
         PluginRegistry.ActivityResultListener { requestCode, resultCode, data ->
-            permissions.onActivityResult(requestCode, resultCode, data)
+            installer.onActivityResult(requestCode, resultCode, data) ||
+                permissions.onActivityResult(requestCode, resultCode, data)
         }
 
     private val permissionsResultListener =
@@ -123,7 +125,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private val switchFastestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == "${GlobalState.application.packageName}.action.SWITCH_FASTEST") {
+            val action = intent?.action ?: return
+            if (action == "${GlobalState.application.packageName}.action.SWITCH_FASTEST" ||
+                action == Components.ACTION_SWITCH_FASTEST
+            ) {
                 onMainThread { channel.invokeMethod("switchFastestProxy", null) }
             }
         }
@@ -304,7 +309,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
-            "setPrivacyScreenShield" -> {
+            "setPrivacyScreenShield", "setSecureScreen" -> {
                 val enabled = call.argument<Boolean>("enabled") == true
                 onMainThread {
                     privacyScreenShieldEnabled = enabled
@@ -371,7 +376,19 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 onMainThread { result.success(systemActions.openVpnSettings()) }
             }
 
-            "updateWidgetState" -> reply(result) {
+            "openTetheringSettings" -> {
+                onMainThread { result.success(systemActions.openTetheringSettings()) }
+            }
+
+            "openApnSettings" -> {
+                onMainThread { result.success(systemActions.openApnSettings()) }
+            }
+
+            "openDateSettings" -> {
+                onMainThread { result.success(systemActions.openDateSettings()) }
+            }
+
+            "updateWidgetState", "updateHomeWidget" -> reply(result) {
                 VpnWidgetController.updateSnapshot(
                     GlobalState.application,
                     VpnWidgetSnapshot(
@@ -444,6 +461,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         flutterAssets = flutterPluginBinding.flutterAssets
         watchPackageChanges(flutterPluginBinding.applicationContext)
         watchSwitchFastest(flutterPluginBinding.applicationContext)
+        ServiceRuntimeHooks.switchFastestHandler = { _ ->
+            onMainThread { channel.invokeMethod("switchFastestProxy", null) }
+            true
+        }
         networkWatcher = flutterPluginBinding.applicationContext
             .getSystemService(ConnectivityManager::class.java)
             ?.let { connectivity ->
@@ -455,7 +476,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     private fun watchSwitchFastest(context: Context) {
-        val filter = IntentFilter("${GlobalState.application.packageName}.action.SWITCH_FASTEST")
+        val filter = IntentFilter().apply {
+            addAction("${GlobalState.application.packageName}.action.SWITCH_FASTEST")
+            addAction(Components.ACTION_SWITCH_FASTEST)
+        }
         context.registerReceiverCompat(switchFastestReceiver, filter, exported = false)
         switchFastestContext = context
     }
@@ -482,6 +506,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         attachedEngineCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
+        if (attachedEngineCount.get() == 0) {
+            ServiceRuntimeHooks.switchFastestHandler = null
+        }
         val appCtx = binding.applicationContext
         GlobalState.launch(Dispatchers.IO) {
             VpnWidgetController.refreshNow(appCtx)

@@ -1,6 +1,6 @@
 package com.follow.clash.service.modules
 
-import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
+import android.app.NotificationManager
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
@@ -12,7 +12,9 @@ import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.ensureNotificationChannel
+import com.follow.clash.common.localizedString
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.receiveBroadcastFlow
 import com.follow.clash.common.startForeground
@@ -20,8 +22,8 @@ import com.follow.clash.common.toPendingIntent
 import com.follow.clash.service.R
 import com.follow.clash.service.ServiceConfig
 import com.follow.clash.service.idleSpeedText
-import com.follow.clash.service.speedTexts
 import com.follow.clash.service.models.NotificationParams
+import com.follow.clash.service.speedTexts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -37,13 +39,21 @@ private data class ExtendedNotificationParams(
     val stopText: String,
     val showStopAction: Boolean,
     val contentText: String,
+    val hotspotActive: Boolean,
+    val hotspotClients: Int,
 )
 
-private fun NotificationParams.extended(speedText: String) = ExtendedNotificationParams(
-    title,
-    stopText,
-    showStopAction,
-    speedText,
+private fun NotificationParams.extended(
+    speedText: String,
+    hotspotActive: Boolean,
+    hotspotClients: Int,
+) = ExtendedNotificationParams(
+    title = title,
+    stopText = stopText,
+    showStopAction = showStopAction,
+    contentText = speedText,
+    hotspotActive = hotspotActive,
+    hotspotClients = hotspotClients,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,14 +61,23 @@ internal class NotificationModule(
     private val service: Service,
     private val scope: CoroutineScope,
 ) : ServiceModule {
+    @Volatile
+    private var foregroundStarted = false
+
+    private val notificationManager by lazy {
+        service.getSystemService<NotificationManager>()
+    }
+
     override fun start() {
         service.ensureNotificationChannel()
-        update(ServiceConfig.notificationParams.value.extended(idleSpeedText))
+        update(
+            ServiceConfig.notificationParams.value.extended(
+                idleSpeedText,
+                LiveTelemetry.hotspotActive.value,
+                LiveTelemetry.hotspotClientCount.value,
+            ),
+        )
         scope.launch {
-            // Some ROMs, vivo's among them, drop updates posted behind the
-            // keyguard, so unlocking restarts the loop to post once more.
-            // SystemUI, an app, sends USER_PRESENT, which a receiver that is
-            // not exported never gets; all three actions are protected.
             service.receiveBroadcastFlow(exported = true) {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -70,11 +89,16 @@ internal class NotificationModule(
             }.collectLatest { screenOn ->
                 if (!screenOn) return@collectLatest
                 val params = ServiceConfig.notificationParams
-                params.map { it.onlyStatisticsProxy }
-                    .distinctUntilChanged()
-                    .flatMapLatest(::speedTexts)
-                    .combine(params) { speedText, current -> current.extended(speedText) }
-                    .distinctUntilChanged()
+                combine(
+                    params.map { it.onlyStatisticsProxy }
+                        .distinctUntilChanged()
+                        .flatMapLatest(::speedTexts),
+                    params,
+                    LiveTelemetry.hotspotActive,
+                    LiveTelemetry.hotspotClientCount,
+                ) { speedText, current, hotspotActive, hotspotClients ->
+                    current.extended(speedText, hotspotActive, hotspotClients)
+                }.distinctUntilChanged()
                     .collect(::update)
             }
         }
@@ -97,7 +121,7 @@ internal class NotificationModule(
             setCategory(NotificationCompat.CATEGORY_SERVICE)
             setOngoing(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                foregroundServiceBehavior = FOREGROUND_SERVICE_IMMEDIATE
+                foregroundServiceBehavior = NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
             }
             setShowWhen(true)
             setOnlyAlertOnce(true)
@@ -106,23 +130,69 @@ internal class NotificationModule(
 
     private val stopIntent by lazy { QuickAction.STOP.quickIntent.toPendingIntent }
 
+    private val switchFastestIntent by lazy {
+        android.app.PendingIntent.getBroadcast(
+            service,
+            1,
+            Intent(Components.ACTION_SWITCH_FASTEST).setPackage(service.packageName),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private val hotspotIntent by lazy {
+        android.app.PendingIntent.getBroadcast(
+            service,
+            3,
+            Intent(Components.ACTION_TOGGLE_HOTSPOT_BG).setComponent(Components.hotspotActionReceiver),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     private fun update(params: ExtendedNotificationParams) {
         LiveTelemetry.updateSpeedText(params.contentText)
-        service.startForeground(
-            with(notificationBuilder) {
-                setContentTitle(params.title)
-                setContentText(params.contentText)
-                clearActions()
-                if (params.showStopAction) {
-                    addAction(0, params.stopText, stopIntent)
-                }
-                build()
-            },
-        )
+        val displayText = if (params.hotspotActive) {
+            val prefix = service.localizedString(
+                CommonR.string.hotspot_status_prefix,
+                "Hotspot: %1\$d",
+                params.hotspotClients,
+            )
+            if (params.contentText.isNotBlank()) "$prefix · ${params.contentText}" else prefix
+        } else {
+            params.contentText
+        }
+        val hotspotLabel = if (params.hotspotActive) {
+            service.localizedString(CommonR.string.hotspot_action_stop, "Stop Hotspot")
+        } else {
+            service.localizedString(CommonR.string.hotspot_action_start, "Hotspot")
+        }
+        val notification = with(notificationBuilder) {
+            setContentTitle(params.title)
+            setContentText(displayText)
+            clearActions()
+            addAction(
+                0,
+                service.localizedString(CommonR.string.notification_switch_fastest, "Fastest"),
+                switchFastestIntent,
+            )
+            addAction(0, hotspotLabel, hotspotIntent)
+            if (params.showStopAction) {
+                addAction(0, params.stopText, stopIntent)
+            }
+            build()
+        }
+        if (!foregroundStarted) {
+            service.startForeground(notification)
+            foregroundStarted = true
+        } else {
+            runCatching {
+                notificationManager?.notify(GlobalState.NOTIFICATION_ID, notification)
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
     override fun stop() {
+        foregroundStarted = false
         LiveTelemetry.resetSpeedText()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             service.stopForeground(STOP_FOREGROUND_REMOVE)

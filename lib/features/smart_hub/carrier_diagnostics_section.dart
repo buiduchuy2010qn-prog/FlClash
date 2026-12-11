@@ -494,6 +494,176 @@ class _CarrierDiagnosticsSectionState
     );
   }
 
+  Future<void> _enableSmoothZeroRated() async {
+    final l = context.appLocalizations;
+    unawaited(ref.read(optimize4gPresetProvider.notifier).enablePreset());
+    ref.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+    await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    if (!mounted) return;
+    dialogs.showBanner(l.optimize4gAppliedTip, level: BannerLevel.success);
+  }
+
+  List<Widget> _buildDoctorItems(
+    BuildContext context,
+    CarrierPlanProbeResult probe,
+    bool smoothEnabled,
+  ) {
+    return [
+      ..._buildDoctorNetworkItems(context, probe, smoothEnabled),
+      ..._buildDoctorSystemItems(context, probe),
+    ];
+  }
+
+  List<Widget> _buildDoctorNetworkItems(
+    BuildContext context,
+    CarrierPlanProbeResult probe,
+    bool smoothEnabled,
+  ) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final tlsCount = probe.detectedPlans
+        .where((p) => p.reachable && p.protocol == 'TLS')
+        .length;
+    final httpCount = probe.detectedPlans
+        .where((p) => p.reachable && p.protocol == 'HTTP')
+        .length;
+    final simOk = probe.state != 'no_cellular';
+    final dataOk =
+        probe.state == 'general_data_active' ||
+        probe.state == 'plan_hosts_reachable' ||
+        probe.state == 'zero_rated_detected';
+    final portsOk =
+        !probe.captivePortalDetected &&
+        (probe.hasGeneralData ||
+            tlsCount > 0 ||
+            httpCount > 0 ||
+            probe.http80Open);
+    return [
+      ListItem(
+        leading: GlyphIcon(
+          simOk ? AppGlyphs.checkCircle : AppGlyphs.error,
+          color: simOk ? colors.success : colors.error,
+        ),
+        title: Text(l.carrierDoctorSimTitle),
+        subtitle: Text(
+          simOk
+              ? l.carrierDoctorSimOk(probe.carrierDisplayLabel)
+              : l.carrierDoctorSimFail,
+        ),
+      ),
+      ListItem(
+        leading: GlyphIcon(
+          dataOk ? AppGlyphs.checkCircle : AppGlyphs.warning,
+          color: dataOk ? colors.success : colors.warning,
+        ),
+        title: Text(l.carrierDoctorDataTitle),
+        subtitle: Text(switch (probe.state) {
+          'general_data_active' => l.carrierDoctorDataGeneral,
+          'plan_hosts_reachable' || 'zero_rated_detected' =>
+            (probe.http80Open && probe.reachablePlans.isEmpty)
+                ? l.carrierDoctorDataHttp80Only
+                : l.carrierDoctorDataZeroRated(probe.reachablePlans.length),
+          'all_blocked' => l.carrierDoctorDataBlocked,
+          _ => l.carrierDoctorSimFail,
+        }),
+      ),
+      ListItem(
+        leading: GlyphIcon(
+          probe.dnsWorks ? AppGlyphs.checkCircle : AppGlyphs.warning,
+          color: probe.dnsWorks ? colors.success : colors.warning,
+        ),
+        title: Text(l.carrierDoctorDnsTitle),
+        subtitle: Text(
+          probe.dnsWorks
+              ? l.carrierDoctorDnsOk(probe.dnsCount > 0 ? probe.dnsCount : 1)
+              : l.carrierDoctorDnsFail,
+        ),
+      ),
+      ListItem(
+        leading: GlyphIcon(
+          portsOk ? AppGlyphs.checkCircle : AppGlyphs.warning,
+          color: portsOk
+              ? colors.success
+              : (probe.captivePortalDetected ? colors.error : colors.warning),
+        ),
+        title: Text(l.carrierDoctorPortsTitle),
+        subtitle: Text(
+          probe.captivePortalDetected
+              ? l.carrierDoctorPortsCaptive
+              : (tlsCount > 0 || probe.hasGeneralData)
+              ? l.carrierDoctorPortsTlsOk(tlsCount)
+              : probe.http80Open
+              ? l.carrierDoctorPortsHttp80Klvtlt
+              : httpCount > 0
+              ? l.carrierDoctorPortsHttpOnly(httpCount)
+              : l.carrierDoctorPortsBlocked,
+        ),
+      ),
+      ListItem(
+        leading: GlyphIcon(
+          smoothEnabled ? AppGlyphs.checkCircle : AppGlyphs.warning,
+          color: smoothEnabled ? colors.success : colors.warning,
+        ),
+        title: Text(l.carrierDoctorSmoothTitle),
+        subtitle: Text(
+          smoothEnabled
+              ? l.carrierDoctorSmoothOn(probe.mtu > 0 ? probe.mtu : 1400)
+              : l.carrierDoctorSmoothOff,
+        ),
+        trailing: smoothEnabled
+            ? null
+            : const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: smoothEnabled ? null : () => unawaited(_enableSmoothZeroRated()),
+      ),
+    ];
+  }
+
+  List<Widget> _buildDoctorSystemItems(
+    BuildContext context,
+    CarrierPlanProbeResult probe,
+  ) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final actions = ref.read(systemActionProvider.notifier);
+    final apnOk = !probe.hasApnProxyIssue && !probe.missingClatIpv4;
+    final clockOk = !probe.hasClockSkewIssue;
+    final skewAbs = probe.clockSkewSeconds?.abs();
+    final apnSubtitle = probe.hasApnProxyIssue
+        ? l.carrierDoctorApnProxyWarn(probe.apnHttpProxy)
+        : probe.missingClatIpv4
+        ? l.carrierDoctorApnClatWarn
+        : l.carrierDoctorApnOk;
+    final clockSubtitle = probe.hasClockSkewIssue
+        ? l.carrierDoctorClockSkewWarn(skewAbs ?? 0)
+        : skewAbs != null
+        ? l.carrierDoctorClockOk(skewAbs)
+        : l.carrierDoctorClockUnknown;
+    return [
+      ListItem(
+        leading: GlyphIcon(
+          apnOk ? AppGlyphs.checkCircle : AppGlyphs.error,
+          color: apnOk ? colors.success : colors.error,
+        ),
+        title: Text(l.carrierDoctorApnTitle),
+        subtitle: Text(apnSubtitle),
+        trailing: apnOk ? null : const GlyphIcon(AppGlyphs.openExternal),
+        onTap: apnOk ? null : () => unawaited(actions.openApnSettings()),
+      ),
+      ListItem(
+        leading: GlyphIcon(
+          clockOk ? AppGlyphs.checkCircle : AppGlyphs.error,
+          color: clockOk
+              ? (skewAbs != null ? colors.success : colors.onSurfaceVariant)
+              : colors.error,
+        ),
+        title: Text(l.carrierDoctorClockTitle),
+        subtitle: Text(clockSubtitle),
+        trailing: clockOk ? null : const GlyphIcon(AppGlyphs.openExternal),
+        onTap: clockOk ? null : () => unawaited(actions.openDateSettings()),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible =
@@ -501,11 +671,18 @@ class _CarrierDiagnosticsSectionState
         (system.isAndroid || ref.watch(mobileAppPluginProvider) != null);
     if (!visible) return const SizedBox.shrink();
     final autoSwitch = ref.watch(autoSwitchNodeByNetworkProvider);
+    final smoothEnabled = ref.watch(optimize4gPresetProvider);
+    final probe = _probe;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildProbeSection(context, autoSwitch),
+        if (probe != null)
+          generateSection(
+            title: context.appLocalizations.carrierDoctorSectionTitle,
+            items: _buildDoctorItems(context, probe, smoothEnabled),
+          ),
         _buildCustomHostSection(context),
         _buildNodesSection(context),
       ],

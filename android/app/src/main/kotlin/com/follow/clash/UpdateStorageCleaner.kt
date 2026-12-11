@@ -16,18 +16,7 @@ object UpdateStorageCleaner {
         }.getOrDefault(0L)
     }
 
-    fun clean(context: Context): Long {
-        val dirsToClean = buildList {
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { extDownloads ->
-                add(File(extDownloads, UPDATE_DIR))
-            }
-            add(File(context.cacheDir, UPDATE_DIR))
-        }
-        val looseApks = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?.listFiles { file -> file.isFile && file.extension.equals("apk", ignoreCase = true) }
-            ?.toList()
-            .orEmpty()
-
+    internal fun cleanDirectories(dirsToClean: List<File>, looseApks: List<File>): Long {
         var freedBytes = 0L
         for (dir in dirsToClean) {
             freedBytes += dirSize(dir)
@@ -35,6 +24,30 @@ object UpdateStorageCleaner {
         for (apk in looseApks) {
             freedBytes += runCatching { apk.length() }.getOrDefault(0L)
         }
+        for (dir in dirsToClean) {
+            runCatching { dir.deleteRecursively() }
+        }
+        for (apk in looseApks) {
+            runCatching { apk.delete() }
+        }
+        return freedBytes
+    }
+
+    fun clean(context: Context): Long {
+        val dirsToClean = buildList {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { extDownloads ->
+                add(File(extDownloads, UPDATE_DIR))
+            }
+            context.externalCacheDir?.let { extCache ->
+                add(File(extCache, UPDATE_DIR))
+            }
+            add(File(context.cacheDir, UPDATE_DIR))
+            add(File(context.filesDir, UPDATE_DIR))
+        }
+        val looseApks = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?.listFiles { file -> file.isFile && file.extension.equals("apk", ignoreCase = true) }
+            ?.toList()
+            .orEmpty()
 
         runCatching {
             val downloadManager = context.getSystemService(DownloadManager::class.java)
@@ -47,13 +60,7 @@ object UpdateStorageCleaner {
             }
         }
 
-        for (dir in dirsToClean) {
-            runCatching { dir.deleteRecursively() }
-        }
-        for (apk in looseApks) {
-            runCatching { apk.delete() }
-        }
-        return freedBytes
+        return cleanDirectories(dirsToClean, looseApks)
     }
 
     fun recordCleanedBytes(context: Context, bytes: Long) {

@@ -139,6 +139,11 @@ class Bootstrap {
     unawaited(
       container.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
     );
+    unawaited(container.read(autoFailoverProvider.notifier).ensureHydrated());
+    unawaited(container.read(autoShareOnVpnProvider.notifier).ensureHydrated());
+    unawaited(
+      container.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
+    );
     container.read(smartFailoverControllerProvider);
     loadAppLocalizations(
       getLocaleForString(config.appSettingProps.locale) ??
