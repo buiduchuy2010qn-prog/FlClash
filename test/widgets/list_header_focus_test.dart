@@ -174,7 +174,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
-    expect(focusedHeaderActionIndex(), 2);
+    expect(focusedHeaderActionIndex(), 3);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();

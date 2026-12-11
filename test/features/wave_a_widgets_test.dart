@@ -299,6 +299,18 @@ void main() {
                 'error': '',
                 'status': _bankStatusMap(hidden: false),
               };
+            case 'probeCarrierPlans':
+              return <String, Object?>{
+                'ok': true,
+                'carrierName': 'VinaPhone',
+                'state': 'zero_rated_detected',
+                'hasGeneralData': false,
+                'dnsWorks': true,
+                'http80Open': true,
+                'reachablePlans': [
+                  {'id': 'tiktok', 'protocol': 'TLS 443', 'latencyMs': 42},
+                ],
+              };
             default:
               return null;
           }
@@ -338,7 +350,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('4G Zero-Rated & Bank Shield'), findsOneWidget);
-    expect(find.text('SIM Zero-Rating Plan Detector'), findsOneWidget);
+    expect(find.text('VinaPhone'), findsOneWidget);
     expect(find.text('Hide Debugging (Bank)'), findsOneWidget);
 
     await tester.tap(find.byType(Switch));

@@ -55,6 +55,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await Scrollable.ensureVisible(tester.element(logs), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(logs);
       await tester.pumpAndSettle();
 
@@ -89,7 +91,7 @@ void main() {
 
     expect(find.text('Control Center'), findsOneWidget);
     expect(find.text('Smart Hub'), findsOneWidget);
-    expect(find.text('LAN Proxy Sharing'), findsOneWidget);
+    expect(find.text('VPN Wi-Fi Hotspot (ADB / Shizuku)'), findsOneWidget);
     expect(find.text('App Network Usage'), findsOneWidget);
     expect(find.text('Daily traffic'), findsOneWidget);
     expect(find.text('DNS & IP Leak Check'), findsOneWidget);

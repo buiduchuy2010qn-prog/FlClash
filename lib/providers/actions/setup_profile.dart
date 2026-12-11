@@ -55,7 +55,7 @@ class _SetupProfileBuilder {
         ? _injectAdBlockRules(setupState.rules, adBlockRules)
         : <Rule>[];
     final addedRules = !isCustom && flags.adBlock
-        ? [...adBlockRules, ...setupState.addedRules]
+        ? [...setupState.addedRules, ...adBlockRules]
         : setupState.addedRules;
     final effectiveOverrides = _effectiveOverrides(
       setupState.overrides,

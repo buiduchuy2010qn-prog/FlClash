@@ -302,15 +302,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(speedBoostPresetProvider), isTrue);
 
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text(l10n.adBlockShieldTitle),
+      150,
+      scrollable: scrollable,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.adBlockShieldTitle)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.adBlockShieldTitle));
     await tester.pumpAndSettle();
     expect(container.read(adBlockShieldProvider), isTrue);
 
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.smartFailoverTitle)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.smartFailoverTitle));
     await tester.pumpAndSettle();
     expect(container.read(autoFailoverProvider), isTrue);
 
-    final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text(l10n.privacyScreenShield),
       150,

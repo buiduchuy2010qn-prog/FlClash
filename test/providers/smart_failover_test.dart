@@ -517,7 +517,7 @@ void main() {
       expect(harness.probed, isNot(contains('Hạn sử dụng: 2026-12-31')));
       expect(harness.probed, isNot(contains('Traffic còn lại: 90GB')));
       expect(harness.probed, isNot(contains('HK-Standard-03')));
-      expect(harness.switched.last, ('Proxy', 'US-Standard-01'));
+      expect(harness.switched.last, ('Proxy', 'SG-TikTok-02'));
     },
   );
 

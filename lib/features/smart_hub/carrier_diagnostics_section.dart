@@ -148,7 +148,9 @@ class _CarrierDiagnosticsSectionState
     try {
       final rawYaml = await _readProfileYaml(profile);
       if (!mounted || seq != _loadSeq) return;
-      final parsed = await compute(classifyProfileCarrierNodesTask, rawYaml);
+      final parsed = rawYaml.length > 128 * 1024
+          ? await compute(classifyProfileCarrierNodesTask, rawYaml)
+          : classifyProfileCarrierNodesTask(rawYaml);
       if (mounted && seq == _loadSeq) {
         setState(() {
           _summary = parsed;

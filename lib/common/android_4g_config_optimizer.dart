@@ -106,7 +106,8 @@ const _quicMaxConnRecvWin = 48 * 1024 * 1024;
 
 final _dummyProxyNamePattern = RegExp(
   r'(剩余流量|套餐到期|距离下次重置|官网|群组|频道|'
-  r'traffic\s*[:：]|expire\s*[:：]|dung\s*lượng\s*[:：]|hạn\s*dùng\s*[:：])',
+  r'traffic\s*[:：]|expire\s*[:：]|dung\s*lượng\s*[:：]|'
+  r'hạn\s*(?:sử\s*)?d[uùụ]ng\s*[:：])',
   caseSensitive: false,
 );
 
@@ -442,6 +443,9 @@ void _optimizeProxyNodes(Map<String, dynamic> config) {
         _optimizeStreamProxy(item, type);
       case 'hysteria2':
         _optimizeHysteria2Proxy(item);
+      case 'wireguard':
+        final mtu = (item['mtu'] as num?)?.toInt();
+        if (mtu != null && mtu > 1280) item['mtu'] = 1280;
       case 'tuic':
         item.putIfAbsent('recv-window-conn', () => _quicMaxStreamRecvWin);
         item.putIfAbsent('recv-window', () => _quicMaxConnRecvWin);
@@ -486,6 +490,7 @@ void _optimizeStreamProxy(Map<String, Object?> item, String type) {
 }
 
 void _optimizeHysteria2Proxy(Map<String, Object?> item) {
+  item.putIfAbsent('udp', () => true);
   final upBps = _parseRateBps(item['up']?.toString());
   final downBps = _parseRateBps(item['down']?.toString());
   if ((upBps > 0 && upBps <= _maxTemplateBrutalCapBps) ||

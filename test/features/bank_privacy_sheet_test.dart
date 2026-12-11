@@ -151,7 +151,16 @@ void main() {
       FilledButton,
       l10n.bankPrivacyCopyAdbCommand,
     );
-    await tester.ensureVisible(copyAdbButton);
+    await tester.scrollUntilVisible(
+      copyAdbButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(copyAdbButton),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     expect(tester.getSize(copyAdbButton).height, greaterThanOrEqualTo(44));
     await tester.tap(copyAdbButton);
     await tester.pumpAndSettle();
@@ -161,7 +170,11 @@ void main() {
       OutlinedButton,
       l10n.bankPrivacyCopyShellCommand,
     );
-    await tester.ensureVisible(copyShellButton);
+    await Scrollable.ensureVisible(
+      tester.element(copyShellButton),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     expect(tester.getSize(copyShellButton).height, greaterThanOrEqualTo(44));
     await tester.tap(copyShellButton);
     await tester.pumpAndSettle();
@@ -171,7 +184,11 @@ void main() {
       OutlinedButton,
       l10n.bankPrivacyRecheckPermission,
     );
-    await tester.ensureVisible(recheckButton);
+    await Scrollable.ensureVisible(
+      tester.element(recheckButton),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     expect(tester.getSize(recheckButton).height, greaterThanOrEqualTo(44));
     hasPermission = true;
     await tester.tap(recheckButton);
@@ -182,7 +199,16 @@ void main() {
     expect(find.text(l10n.bankPrivacySetupSection), findsNothing);
 
     final devSettingsRow = find.text(l10n.bankPrivacyOpenDevSettings);
-    await tester.ensureVisible(devSettingsRow);
+    await tester.scrollUntilVisible(
+      devSettingsRow,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(devSettingsRow),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(devSettingsRow);
     await tester.pumpAndSettle();
     expect(openDevSettingsCalls, 1);

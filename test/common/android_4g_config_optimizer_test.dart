@@ -14,7 +14,7 @@ void main() {
         expect(androidFakeIpBypass.length, greaterThanOrEqualTo(65));
         expect(androidFakeIpBypass, contains('mtalk.google.com'));
         expect(androidFakeIpBypass, contains('connectivitycheck.gstatic.com'));
-        expect(androidFakeIpBypass, contains('+.ntp.org'));
+        expect(androidFakeIpBypass, contains('*.ntp.org'));
       },
     );
 

@@ -253,14 +253,14 @@ Uint8List? normalizeCompatProfileBytes(Uint8List bytes) {
     return null;
   }
   if (text.isEmpty) return null;
-  if (text.startsWith('{') || text.startsWith('[')) {
-    final proxies = parseXrayJsonOutbounds(text);
-    if (proxies.isEmpty) return null;
-    return Uint8List.fromList(utf8.encode(writeYaml({'proxies': proxies})));
-  }
   final lower = text.toLowerCase();
   if (lower.contains('[interface]') && lower.contains('[peer]')) {
     final proxies = parseWireGuardConf(text);
+    if (proxies.isEmpty) return null;
+    return Uint8List.fromList(utf8.encode(writeYaml({'proxies': proxies})));
+  }
+  if (text.startsWith('{') || text.startsWith('[')) {
+    final proxies = parseXrayJsonOutbounds(text);
     if (proxies.isEmpty) return null;
     return Uint8List.fromList(utf8.encode(writeYaml({'proxies': proxies})));
   }
