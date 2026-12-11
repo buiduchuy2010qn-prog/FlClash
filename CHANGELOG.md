@@ -1,10 +1,10 @@
 # Changelog
 
-## Fork Modifications (`v0.9.69` — Concord Rust Stable, December 2026)
+## Fork Modifications (`v0.9.70` — Concord Rust Stable, December 2026)
 
 Modified fork maintained by **Bùi Đức Huy (`@buiduchuy2010qn-prog`)** under GNU GPL-3.0 (see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
-- **2026-12-11 (`v0.9.69` — Full `v0.9.67` Restoration on Concord Rust: 4G/Zero-Rated Core, Transparent Wi-Fi Hotspot, Bank Guard, 24/7 Smart Failover & OTA Hardening, Android ARM64/ARMv7)**:
+- **2026-12-11 (`v0.9.70` — Full `v0.9.67` Restoration on Concord Rust: 4G/Zero-Rated Core, Transparent Wi-Fi Hotspot, Bank Guard, 24/7 Smart Failover & UI Parity, Android ARM64/ARMv7)**:
   - **Concord Rust Core 4G/Mobile & Tether Upgrades**: Added secondary `tether_tun` slot (`tun.startTether`/`tun.stopTether`/`tun.tetherStatus`) with UDP 443/853 QUIC filtering, added `allowQuic` support to main VPN TUN (`tun.start`, defaulting `false` on Android), added resilient proxy-host DNS poisoned-IP filtering + cache (`proxy_host_cache`), and added Android outbound TCP keep-alive (`20s/5s/3`) + `TCP_USER_TIMEOUT = 12s`.
   - **Full Android Service 4G/Doze & 24/7 Background Smart Failover**: Restored `NetworkObserver` unvalidated-cellular priority, 25ms fast handoff, IPv4-first DNS, and 5s `PARTIAL_WAKE_LOCK`; restored `VpnService` unvalidated-cellular DNS/bypass protection, `setUnderlyingNetworks`, `DEFAULT_TUN_MTU = 1500`, and Android 12–16 foreground guards; restored `DozeWakeModule`, `MemoryPressureModule` 30s GC monitor, Notification `"Fastest"` + `"Hotspot"` actions, and native 24/7 `BackgroundSmartFailoverModule` inside the foreground service (push-safe stall detection, 1200/650/300ms slow-node hysteresis, 500ms double-confirm, 3m quarantine, 12-tag carrier affinity, 4-wave `<350ms` early exit).
   - **Full VPN Wi-Fi Hotspot (ADB / Shizuku / Root) & Reordered UI**: Restored `ITetherService.aidl` (v14), `TetherUserService`, `ShizukuTetherManager`, `HotspotClientStore`/`Tracker`, `AdbTetherLauncher`, `TetherBinderProvider`, `HotspotTileService`, Widget Hotspot button, `HotspotClientLimitSheet`, `HotspotAutomationSheet`, `HotspotClientHistorySheet`, `HotspotQrSheet` (SoftAP QR + SSID/password editor), and `AdbDiagnosticSheet`; reordered `TetherHubSheet` with Transparent Wi-Fi VPN Hotspot at #1 top, Live Clients/History #2, Wireless ADB #3, OEM Guide #4, Bank-Safe LAN Proxy #5, and Shizuku/Root #6.
