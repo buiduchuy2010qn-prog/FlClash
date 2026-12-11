@@ -369,11 +369,16 @@ jobs:
           sed "s/^version: .*/version: $APP_VERSION/" pubspec.yaml > pubspec.yaml.tmp
           mv pubspec.yaml.tmp pubspec.yaml
 
-      - name: Install NASM
+      - name: Install NASM, Inno Setup & Git UNIX tools
         shell: bash
         run: |
+          echo 'C:\Program Files\Git\usr\bin' >> "$GITHUB_PATH"
           choco install nasm --no-progress -y > /dev/null
+          if [ ! -f 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' ] && ! command -v iscc >/dev/null 2>&1; then
+            choco install innosetup --no-progress -y > /dev/null
+          fi
           echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
+          echo 'C:\Program Files (x86)\Inno Setup 6' >> "$GITHUB_PATH"
           echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
 
       - name: Setup Go
