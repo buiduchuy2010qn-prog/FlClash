@@ -91,7 +91,7 @@ void main() {
 
     expect(find.text('Control Center'), findsOneWidget);
     expect(find.text('Smart Hub'), findsOneWidget);
-    expect(find.text('VPN Wi-Fi Hotspot (ADB / Shizuku)'), findsOneWidget);
+    expect(find.text('VPN Hotspot (ADB / Shizuku)'), findsOneWidget);
     expect(find.text('App Network Usage'), findsOneWidget);
     expect(find.text('Daily traffic'), findsOneWidget);
     expect(find.text('DNS & IP Leak Check'), findsOneWidget);

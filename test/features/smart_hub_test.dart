@@ -487,7 +487,10 @@ void main() {
     final container = await _pumpSheet(
       tester,
       profile: profile,
-      child: CarrierPlanSheet(initialProfile: profile),
+      child: CarrierPlanSheet(
+        initialProfile: profile,
+        yamlLoader: (_) async => '',
+      ),
     );
     final l10n = AppLocalizations.of(
       tester.element(find.byType(CustomScrollView)),

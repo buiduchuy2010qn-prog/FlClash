@@ -64,20 +64,21 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
   bool build() {
     _disposed = false;
     _overridden = false;
+    final initial = defaultValue;
     final completer = Completer<bool>();
     _hydratedCompleter = completer;
     ref.onDispose(() {
       _disposed = true;
       if (!completer.isCompleted) {
-        completer.complete(defaultValue);
+        completer.complete(initial);
       }
     });
-    unawaited(_hydrate(completer));
-    return defaultValue;
+    unawaited(_hydrate(completer, initial));
+    return initial;
   }
 
-  Future<void> _hydrate(Completer<bool> completer) async {
-    var result = defaultValue;
+  Future<void> _hydrate(Completer<bool> completer, bool initial) async {
+    var result = initial;
     try {
       final saved = await readValue();
       if (_disposed) return;

@@ -302,7 +302,7 @@ void main() {
             case 'probeCarrierPlans':
               return <String, Object?>{
                 'ok': true,
-                'carrierName': 'VinaPhone',
+                'carrier': 'VinaPhone',
                 'state': 'zero_rated_detected',
                 'hasGeneralData': false,
                 'dnsWorks': true,

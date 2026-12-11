@@ -215,7 +215,7 @@ PersistentKeepalive = 25
         );
         expect(wgBytes, isNotNull);
         final wgYaml = utf8.decode(wgBytes!);
-        expect(wgYaml, contains('type: wireguard'));
+        expect(wgYaml, contains('type: "wireguard"'));
         expect(wgYaml, contains('engage.cloudflareclient.com'));
         expect(wgYaml, contains('persistent-keepalive: 25'));
 

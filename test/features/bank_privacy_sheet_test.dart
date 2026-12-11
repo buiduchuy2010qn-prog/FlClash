@@ -195,6 +195,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(statusCalls, greaterThanOrEqualTo(2));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
     expect(find.text(l10n.bankPrivacyPermissionGranted), findsOneWidget);
     expect(find.text(l10n.bankPrivacySetupSection), findsNothing);
 
