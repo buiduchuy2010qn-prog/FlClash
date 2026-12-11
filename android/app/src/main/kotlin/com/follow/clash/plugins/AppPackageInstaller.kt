@@ -162,13 +162,12 @@ internal class AppPackageInstaller(
                 )
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(INSTALLER_LAUNCH_FLAGS)
                     putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-                    putExtra(Intent.EXTRA_RETURN_RESULT, true)
                     putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, application.packageName)
                 }
-                @Suppress("DEPRECATION")
-                activity.startActivityForResult(intent, INSTALL_APK_REQUEST_CODE)
+                activity.startActivity(intent)
+                installPackageCallback.resolve(PackageInstaller.STATUS_SUCCESS)
                 return
             } catch (error: Exception) {
                 GlobalState.log(
@@ -271,8 +270,10 @@ internal class AppPackageInstaller(
 
     internal companion object {
         const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
-        const val INSTALL_PACKAGES_PERMISSION_REQUEST_CODE = 1005
-        const val INSTALL_APK_REQUEST_CODE = 1006
+        const val INSTALL_PACKAGES_PERMISSION_REQUEST_CODE = 1007
+        const val INSTALL_APK_REQUEST_CODE = 1008
+        const val INSTALLER_LAUNCH_FLAGS =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
         const val URI_GRANT_FLAGS =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION or

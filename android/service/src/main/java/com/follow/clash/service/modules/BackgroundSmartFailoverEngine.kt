@@ -14,7 +14,8 @@ internal interface SmartFailoverGateway {
     fun isAutoFailoverEnabled(): Boolean
     fun isGlobalMode(parsedMode: String?): Boolean
     fun isRunning(): Boolean
-    fun nowMs(): Long
+    fun monotonicNowMs(): Long
+    fun wallNowMs(): Long
     fun log(message: String)
 }
 
@@ -60,14 +61,17 @@ internal class SmartFailoverEngine(
 
     suspend fun runCheck(deadOnly: Boolean, forceProbe: Boolean): SwitchOutcome? {
         if (!gateway.isRunning() || !currentCoroutineContext().isActive) return null
-        val nowMs = gateway.nowMs()
-        if (!forceProbe && lastAutoSwitchAtMs > 0L && nowMs - lastAutoSwitchAtMs < SMART_FAILOVER_SWITCH_COOLDOWN_MS) {
+        val monoNowMs = gateway.monotonicNowMs()
+        if (!forceProbe &&
+            lastAutoSwitchAtMs > 0L &&
+            monoNowMs - lastAutoSwitchAtMs < SMART_FAILOVER_SWITCH_COOLDOWN_MS
+        ) {
             return null
         }
         val periodicDue = lastPeriodicProbeAtMs == 0L ||
-            nowMs - lastPeriodicProbeAtMs >= SMART_FAILOVER_PERIODIC_PROBE_INTERVAL_MS
+            monoNowMs - lastPeriodicProbeAtMs >= SMART_FAILOVER_PERIODIC_PROBE_INTERVAL_MS
         val suspectDue = lastPeriodicProbeAtMs == 0L ||
-            nowMs - lastPeriodicProbeAtMs >= SMART_FAILOVER_SUSPECT_PROBE_INTERVAL_MS
+            monoNowMs - lastPeriodicProbeAtMs >= SMART_FAILOVER_SUSPECT_PROBE_INTERVAL_MS
         if (!rescueInFlight.compareAndSet(false, true)) return null
         try {
             val snapshot = parseProxiesSnapshot(gateway.listProxiesJson()) ?: return null
@@ -78,12 +82,12 @@ internal class SmartFailoverEngine(
 
             val stalledSuspected = if (!deadOnly && suspectDue) {
                 val conns = parseConnectionsSnapshot(gateway.listConnectionsJson())
-                detectStalledProxy(conns, currentPick, nowMs) == currentPick
+                detectStalledProxy(conns, currentPick, gateway.wallNowMs()) == currentPick
             } else {
                 false
             }
             if (!forceProbe && !periodicDue && !stalledSuspected) return null
-            if (!forceProbe) lastPeriodicProbeAtMs = nowMs
+            if (!forceProbe) lastPeriodicProbeAtMs = monoNowMs
 
             val firstDelay = probeLeafWithFallback(currentPick, SMART_FAILOVER_PROBE_TIMEOUT_MS)
             if (deadOnly) {
@@ -106,7 +110,7 @@ internal class SmartFailoverEngine(
                 return null
             }
             if (confirmedDelay <= 0 || stalledSuspected) {
-                quarantine.quarantine(currentPick, gateway.nowMs())
+                quarantine.quarantine(currentPick, gateway.monotonicNowMs())
             }
 
             val candidates = primary.group.all.filter { name ->
@@ -118,13 +122,13 @@ internal class SmartFailoverEngine(
             val best = selectFailoverCandidateBatched(
                 candidates = candidates,
                 currentPick = currentPick,
-                nowMs = gateway.nowMs(),
+                nowMs = gateway.monotonicNowMs(),
                 batchSize = batchSize,
                 quarantine = quarantine,
             ) { name ->
                 val d = probeLeafWithFallback(name, SMART_FAILOVER_PROBE_TIMEOUT_MS)
                 if (d <= 0 && currentCoroutineContext().isActive && gateway.isRunning()) {
-                    quarantine.quarantine(name, gateway.nowMs())
+                    quarantine.quarantine(name, gateway.monotonicNowMs())
                 }
                 d
             } ?: return null
@@ -141,9 +145,58 @@ internal class SmartFailoverEngine(
 
             if (!gateway.selectProxy(groupName, best.name)) return null
             alignMirroredSelectorGroups(preSwitchSnapshot, groupName, currentPick, best.name, deadOnly)
-            lastAutoSwitchAtMs = gateway.nowMs()
+            lastAutoSwitchAtMs = gateway.monotonicNowMs()
             closeConnectionsForReplacedLeaf(groupName, currentPick)
             gateway.log("[SmartFailover] switched $groupName: $currentPick -> ${best.name} (${best.delayMs}ms)")
+            return SwitchOutcome(groupName, currentPick, best.name, best.delayMs)
+        } finally {
+            rescueInFlight.set(false)
+        }
+    }
+
+    suspend fun switchFastest(): SwitchOutcome? {
+        if (!gateway.isRunning() || !currentCoroutineContext().isActive) return null
+        if (!rescueInFlight.compareAndSet(false, true)) return null
+        try {
+            val snapshot = parseProxiesSnapshot(gateway.listProxiesJson()) ?: return null
+            val primary = findPrimarySelectorGroup(snapshot, gateway.isGlobalMode(snapshot.mode)) ?: return null
+            val groupName = primary.groupName
+            val currentPick = primary.currentPick
+            val candidates = primary.group.all.filter { name ->
+                snapshot.isLeafSwitchTarget(name) && !isDummyInfoProxyName(name)
+            }
+            if (candidates.isEmpty()) return null
+
+            val best = probeFastestCandidateBatched(
+                candidates = candidates,
+                batchSize = SMART_FAILOVER_PROBE_BATCH_SIZE,
+            ) { name ->
+                val d = probeLeafWithFallback(name, SMART_FAILOVER_PROBE_TIMEOUT_MS)
+                if (d <= 0 && currentCoroutineContext().isActive && gateway.isRunning()) {
+                    quarantine.quarantine(name, gateway.monotonicNowMs())
+                }
+                d
+            } ?: return null
+
+            if (best.name == currentPick) return null
+            if (!currentCoroutineContext().isActive || !gateway.isRunning()) return null
+            val preSwitchSnapshot = parseProxiesSnapshot(gateway.listProxiesJson()) ?: return null
+            val activePickNow = preSwitchSnapshot.currentGroupPick(groupName).orEmpty()
+            if (activePickNow.isNotEmpty() && activePickNow != currentPick) return null
+
+            if (!gateway.selectProxy(groupName, best.name)) return null
+            alignMirroredSelectorGroups(
+                snapshot = preSwitchSnapshot,
+                switchedGroupName = groupName,
+                deadLeaf = currentPick,
+                nextLeaf = best.name,
+                deadOnly = true,
+            )
+            lastAutoSwitchAtMs = gateway.monotonicNowMs()
+            if (currentPick.isNotEmpty()) {
+                closeConnectionsForReplacedLeaf(groupName, currentPick)
+            }
+            gateway.log("[SmartFailover] manual fastest $groupName: $currentPick -> ${best.name} (${best.delayMs}ms)")
             return SwitchOutcome(groupName, currentPick, best.name, best.delayMs)
         } finally {
             rescueInFlight.set(false)
@@ -159,13 +212,16 @@ internal class SmartFailoverEngine(
     ) {
         suspend fun shouldReplace(otherNow: String): Boolean {
             if (otherNow == nextLeaf || otherNow == "DIRECT" || otherNow == "COMPATIBLE") return false
-            if (otherNow.isEmpty() || otherNow == deadLeaf || quarantine.isQuarantined(otherNow, gateway.nowMs())) {
+            if (otherNow.isEmpty() ||
+                otherNow == deadLeaf ||
+                quarantine.isQuarantined(otherNow, gateway.monotonicNowMs())
+            ) {
                 return true
             }
             if (!snapshot.isLeafSwitchTarget(otherNow)) return false
             val delay = probeLeafWithFallback(otherNow, SMART_FAILOVER_MIRROR_PROBE_TIMEOUT_MS)
             if (delay <= 0 && currentCoroutineContext().isActive && gateway.isRunning()) {
-                quarantine.quarantine(otherNow, gateway.nowMs())
+                quarantine.quarantine(otherNow, gateway.monotonicNowMs())
                 return true
             }
             return false

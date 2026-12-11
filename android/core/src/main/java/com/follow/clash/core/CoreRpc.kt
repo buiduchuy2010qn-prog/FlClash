@@ -7,14 +7,31 @@ private val MAX_U64 = BigInteger("18446744073709551615")
 private val MAX_I64 = BigInteger.valueOf(Long.MAX_VALUE)
 
 internal fun normalizeDnsAddress(entry: String): String {
-    val trimmed = entry.trim()
-    if (trimmed.startsWith("[")) {
-        return if (trimmed.contains("]:")) trimmed else "$trimmed:53"
+    var value = entry.trim()
+    val schemeEnd = value.indexOf("://")
+    if (schemeEnd > 0) {
+        val scheme = value.substring(0, schemeEnd).lowercase()
+        if (scheme == "udp" || scheme == "tcp" || scheme == "any") {
+            value = value.substring(schemeEnd + 3).trim()
+            if (scheme == "any" && value.isEmpty()) {
+                value = "0.0.0.0"
+            }
+        }
     }
-    return when (trimmed.count { it == ':' }) {
-        0 -> "$trimmed:53"
-        1 -> trimmed
-        else -> "[$trimmed]:53"
+    if (value.equals("any", ignoreCase = true)) {
+        value = "0.0.0.0"
+    } else if (value.startsWith(":") && !value.startsWith("::")) {
+        value = "0.0.0.0$value"
+    } else if (value.length > 4 && value.substring(0, 4).equals("any:", ignoreCase = true)) {
+        value = "0.0.0.0:${value.substring(4)}"
+    }
+    if (value.startsWith("[")) {
+        return if (value.contains("]:")) value else "$value:53"
+    }
+    return when (value.count { it == ':' }) {
+        0 -> "$value:53"
+        1 -> value
+        else -> "[$value]:53"
     }
 }
 
@@ -105,7 +122,7 @@ internal fun CoreClient.selectProxy(
 
 internal fun CoreClient.listConnectionsJson(log: (String) -> Unit = {}): String? =
     try {
-        val opened = snapshot("connection.watch", mapOf("counters" to true))
+        val opened = snapshot("connection.watch", mapOf("counters" to false))
         opened?.get("snapshot")?.takeUnless { it.isJsonNull }?.toString()
     } catch (error: CoreCallException) {
         if (error.kind != CoreCallException.NOT_RUNNING) log("connection.watch snapshot failed: ${error.message}")

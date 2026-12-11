@@ -542,18 +542,78 @@ class CoreClientTest {
         val core = FakeCore { _, _ -> null }
         val client = CoreClient(core)
         val sending = CountDownLatch(1)
+        var interruptedFlag = false
         core.onSend = { method ->
             if (method == "engine.state") sending.countDown()
             true
         }
-        val waiter = thread { runCatching { client.snapshot("engine.state", emptyMap()) } }
+        val waiter =
+            thread {
+                runCatching { client.snapshot("engine.state", emptyMap()) }
+                interruptedFlag = Thread.currentThread().isInterrupted
+            }
         sending.await()
 
         waiter.interrupt()
         waiter.join(5_000)
 
         assertFalse(waiter.isAlive)
+        assertTrue(interruptedFlag)
         assertEquals(listOf(core.idOf("engine.state")), core.cancelled())
+    }
+
+    @Test
+    fun `an interrupted unary call withdraws from the Core and preserves interrupt status`() {
+        val core = FakeCore { _, _ -> null }
+        val client = CoreClient(core)
+        val sending = CountDownLatch(1)
+        var thrown: Throwable? = null
+        var interruptedFlag = false
+        core.onSend = { method ->
+            if (method == "delay.test") sending.countDown()
+            true
+        }
+        val waiter =
+            thread {
+                thrown = runCatching { client.call("delay.test") }.exceptionOrNull()
+                interruptedFlag = Thread.currentThread().isInterrupted
+            }
+        sending.await()
+
+        waiter.interrupt()
+        waiter.join(5_000)
+
+        assertFalse(waiter.isAlive)
+        assertTrue(thrown is InterruptedException)
+        assertTrue(interruptedFlag)
+        assertEquals(listOf(core.idOf("delay.test")), core.cancelled())
+    }
+
+    @Test
+    fun `throwing watch callbacks are logged without escaping onFrame or starving credit`() {
+        val core = FakeCore { method, _ -> if (method == "traffic.watch") """"result":{"sub":7,"snapshot":{"up":0}}""" else RESULT }
+        val logged = CopyOnWriteArrayList<String>()
+        val client = CoreClient(core, log = { logged.add(it) })
+        val seen = mutableListOf<Int>()
+
+        client.watch(
+            "traffic.watch",
+            emptyMap(),
+            onLost = { throw IllegalStateException("boom-lost") },
+            onSnapshot = { throw IllegalStateException("boom-snapshot") },
+        ) { element ->
+            val up = element.asJsonObject.get("up").asInt
+            if (up == 1) throw IllegalStateException("boom-event")
+            seen.add(up)
+        }
+        core.push("""{"jsonrpc":"2.0","method":"${'$'}/event","params":{"sub":7,"seq":1,"data":[{"up":1},{"up":2}]}}""")
+        core.push("""{"jsonrpc":"2.0","method":"${'$'}/event","params":{"sub":7,"seq":2,"resync":true}}""")
+
+        assertEquals(listOf(2), seen)
+        assertTrue(core.sent.any { it.get("method").asString == "${'$'}/credit" })
+        assertTrue(logged.any { it.contains("boom-snapshot") })
+        assertTrue(logged.any { it.contains("boom-event") })
+        assertTrue(logged.any { it.contains("boom-lost") })
     }
 
     @Test

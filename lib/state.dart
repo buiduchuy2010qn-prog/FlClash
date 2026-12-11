@@ -19,6 +19,8 @@ typedef AppliedInputs = (
   SetupParams,
   bool,
   String,
+  bool,
+  bool,
 );
 
 sealed class AppliedConfig {
@@ -40,7 +42,12 @@ final class AppliedRunning extends AppliedConfig {
   final String md5;
 
   /// Absent for a run taken over by its saved md5.
-  final ({ConfigCounts counts, AppliedInputs inputs})? built;
+  final ({ConfigCounts counts, Record inputs})? built;
+
+  AppliedInputs? get inputs => switch (built?.inputs) {
+    final AppliedInputs inputs => inputs,
+    _ => null,
+  };
 }
 
 class GlobalState {

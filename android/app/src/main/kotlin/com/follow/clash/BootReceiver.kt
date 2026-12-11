@@ -23,6 +23,9 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 runCatching { DeveloperPrivacyManager.handleDeviceBoot(ctx) }
                     .onFailure { GlobalState.log("BootReceiver bank recovery failed: $it") }
+                if (!com.follow.clash.tether.ShizukuTetherManager.isActive()) {
+                    runCatching { com.follow.clash.tether.TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(ctx) }
+                }
                 if (action != Intent.ACTION_MY_PACKAGE_REPLACED &&
                     AutoVpnController.shouldStartOnBoot(ctx) &&
                     VpnService.prepare(ctx) == null

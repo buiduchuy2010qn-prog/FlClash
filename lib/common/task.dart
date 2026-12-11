@@ -402,14 +402,14 @@ void _applyProviders(
 
 void _applyDnsAndNtp(
   Map<dynamic, dynamic> rawConfig,
-  MakeRealProfileState data,
-) {
+  MakeRealProfileState data, {
+  required bool isAndroid,
+}) {
   final overrides = data.overrides;
   var rawDns = rawConfig['dns'] is Map
       ? Map<String, dynamic>.from(rawConfig['dns'] as Map)
       : <String, dynamic>{};
-  final isEnableDns = rawDns['enable'] == true;
-  if (!isEnableDns) {
+  if (rawDns['enable'] != true) {
     rawDns = mergeDnsOverride(
       rawDns,
       baselineDns.overrideJson(baselineDnsOverrideKeys),
@@ -419,6 +419,7 @@ void _applyDnsAndNtp(
     rawDns,
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
+  if (isAndroid) ensureAndroidFakeIpBypass(rawDns);
   rawConfig['dns'] = rawDns;
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
   if (ntpOverride.isNotEmpty) {
@@ -503,7 +504,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   final tun = _applyTunConfig(rawConfig, data);
   _applySnifferAndMitm(rawConfig, data, os, tun);
   _applyProviders(rawConfig, data);
-  _applyDnsAndNtp(rawConfig, data);
+  _applyDnsAndNtp(rawConfig, data, isAndroid: os == 'android');
   if (data.safeMode) {
     disableHostEffects(rawConfig);
     final dns = rawConfig['dns'];

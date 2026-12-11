@@ -60,8 +60,14 @@ object TetherMain {
             System.err.println("usage: TetherMain <package> <secret>")
             exitProcess(2)
         }
-        val packageName = args[0]
-        val secret = args[1]
+        val packageName = args[0].trim()
+        val secret = args[1].trim()
+        if (!TetherLaunchCommands.isValidPackageName(packageName) ||
+            !TetherLaunchCommands.isValidSecret(secret)
+        ) {
+            System.err.println("invalid package or secret format")
+            exitProcess(2)
+        }
 
         TetherUserService.exemptHiddenApis()
         Looper.prepareMainLooper()
@@ -100,17 +106,22 @@ object TetherMain {
         val pkg = packageName?.trim().orEmpty()
         val tok = secret?.trim().orEmpty()
         if (apk.isEmpty() || libs.isEmpty() || pkg.isEmpty() || tok.isEmpty()) return false
+        if (!TetherLaunchCommands.isValidPackageName(pkg) || !TetherLaunchCommands.isValidSecret(tok)) return false
         if (!File(apk).exists()) return false
+
+        val appProc = if (Process.is64Bit()) "app_process64" else "app_process32"
+        val cmd = TetherLaunchCommands.buildRespawnCommand(
+            apkPath = apk,
+            libPath = libs,
+            appProc = appProc,
+            packageName = pkg,
+            secret = tok,
+        ) ?: return false
 
         val serverToClose = wakeServer
         wakeServer = null
         runCatching { serverToClose?.close() }
 
-        val appProc = if (Process.is64Bit()) "app_process64" else "app_process32"
-        val inner = "sleep 0.35; exec $appProc -Djava.library.path='$libs' /system/bin " +
-            "--nice-name=$pkg:adb ${TetherMain::class.java.name} $pkg $tok"
-        val cmd = "trap '' HUP TERM; (nohup setsid sh -c \"CLASSPATH='$apk' $inner\" " +
-            "</dev/null >/data/local/tmp/flclash_tether.log 2>&1 &) &"
         return runCatching {
             ProcessBuilder("sh", "-c", cmd).start()
             thread(name = "flclash-tether-respawn-exit", isDaemon = true) {

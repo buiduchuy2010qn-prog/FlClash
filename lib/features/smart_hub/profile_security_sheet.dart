@@ -10,6 +10,15 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+const _runtimeMitigableFindingCodes = {
+  SecurityFindingCode.mitmEnabled,
+  SecurityFindingCode.externalControllerExposed,
+  SecurityFindingCode.sensitiveHostsHijack,
+  SecurityFindingCode.allowLanForced,
+  SecurityFindingCode.privateLanRoutedToProxy,
+  SecurityFindingCode.unencryptedCustomDns,
+};
+
 Future<void> showProfileSecuritySheet(BuildContext context, Profile profile) {
   return showNestedSheet<void>(
     context,
@@ -113,25 +122,35 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
     }
   }
 
-  void _applyHardeningConfig() {
-    final hardDns = system.isDesktop
-        ? const [
-            '1.1.1.1',
-            '8.8.8.8',
-            'https://1.1.1.1/dns-query',
-            'https://8.8.8.8/dns-query',
-          ]
-        : const [
-            'https://1.1.1.1/dns-query',
-            'https://8.8.8.8/dns-query',
-            'tcp://1.1.1.1:53',
-            'tcp://8.8.8.8:53',
-          ];
+  void _applyHardeningConfig({required Set<String> hijackedHostKeys}) {
+    const hardDns = ['https://1.1.1.1/dns-query', 'https://8.8.8.8/dns-query'];
     final bootstrapDns = system.isDesktop
         ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
         : const ['1.1.1.1', '8.8.8.8', 'system'];
     const directDns = ['1.1.1.1', '8.8.8.8'];
     ref.read(patchClashConfigProvider.notifier).update((state) {
+      final nextHosts = Map<String, String>.from(state.hosts);
+      for (final rawHost in hijackedHostKeys) {
+        final trimmed = rawHost.trim();
+        if (trimmed.isEmpty) continue;
+        final hasUserEntry = nextHosts.keys.any(
+          (k) => k.trim().toLowerCase() == trimmed.toLowerCase(),
+        );
+        if (!hasUserEntry) {
+          nextHosts[trimmed] = trimmed;
+        }
+      }
+      final isBlacklistFilter =
+          state.dns.fakeIpFilterMode == FakeIpFilterMode.blacklist;
+      final nextFakeIpFilter = isBlacklistFilter
+          ? {
+              ...state.dns.fakeIpFilter,
+              'localhost',
+              '+.localhost',
+              '+.local',
+              '+.lan',
+            }.toList()
+          : state.dns.fakeIpFilter;
       return state.copyWith(
         allowLan: false,
         ipv6: false,
@@ -140,7 +159,13 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
           GeneralOverrideKey.ipv6,
         },
         externalController: ExternalControllerStatus.close,
-        hosts: const {},
+        hosts: nextHosts,
+        mitm: state.mitm.copyWith(
+          enable: false,
+          decryptUntrusted: false,
+          capture: false,
+          skipServerCertVerify: false,
+        ),
         tunOverride: system.isDesktop
             ? state.tunOverride.copyWith(strictRoute: true)
             : state.tunOverride,
@@ -154,6 +179,7 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
           useHosts: true,
           respectRules: false,
           enhancedMode: DnsMode.fakeIp,
+          fakeIpFilter: nextFakeIpFilter,
           nameserver: hardDns,
           defaultNameserver: bootstrapDns,
           proxyServerNameserver: bootstrapDns,
@@ -167,6 +193,7 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
           DnsOverrideKey.useHosts,
           DnsOverrideKey.respectRules,
           DnsOverrideKey.enhancedMode,
+          if (isBlacklistFilter) DnsOverrideKey.fakeIpFilter,
           DnsOverrideKey.nameserver,
           DnsOverrideKey.defaultNameserver,
           DnsOverrideKey.proxyServerNameserver,
@@ -182,7 +209,9 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
         );
     ref
         .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(hideIp: true));
+        .update(
+          (state) => state.copyWith(hideIp: true, checkCertificate: true),
+        );
     if (system.isAndroid || system.isWindows) {
       ref.read(privacyScreenShieldProvider.notifier).value = true;
     }
@@ -199,12 +228,40 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
     }
   }
 
+  Future<Set<String>> _collectHijackedHostKeys() async {
+    final currentReport = ref.read(profileSecurityProvider)[widget.profile.id];
+    final hijackedKeys = <String>{
+      ...await ref
+          .read(profileSecurityProvider.notifier)
+          .readHijackedSensitiveHostKeys(widget.profile),
+    };
+    if (currentReport != null) {
+      final seenLower = {for (final key in hijackedKeys) key.toLowerCase()};
+      for (final finding in currentReport.findings) {
+        if (finding.code != SecurityFindingCode.sensitiveHostsHijack) continue;
+        for (final sample in finding.samples) {
+          final trimmed = sample.trim();
+          if (trimmed.isNotEmpty && seenLower.add(trimmed.toLowerCase())) {
+            hijackedKeys.add(trimmed);
+          }
+        }
+      }
+    }
+    return hijackedKeys;
+  }
+
   Future<void> _applyAutoHarden() async {
     if (_hardening) return;
     setState(() => _hardening = true);
     final l = context.appLocalizations;
     try {
-      _applyHardeningConfig();
+      final hijackedHostKeys = await _collectHijackedHostKeys();
+      if (!mounted) return;
+      _applyHardeningConfig(hijackedHostKeys: hijackedHostKeys);
+      await ref
+          .read(trustedSecurityProfilesProvider.notifier)
+          .hardenProfile(widget.profile.id);
+      if (!mounted) return;
       await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
       if (!mounted) return;
       await ref
@@ -294,6 +351,7 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
     BuildContext context, {
     required ProfileSecurityReport? report,
     required bool isTrusted,
+    required bool showHardenAction,
     required String levelLabel,
     required Color levelColor,
   }) {
@@ -326,15 +384,22 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
               ),
             ),
           ),
-        ListItem(
-          leading: _hardening
-              ? const ActivityIndicator(size: 18)
-              : const GlyphIcon(AppGlyphs.verified),
-          title: Text(l.securityAutoHarden),
-          subtitle: Text(l.securityAutoHardenDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: _hardening ? null : () => unawaited(_applyAutoHarden()),
-        ),
+        if (showHardenAction)
+          ListItem(
+            leading: _hardening
+                ? const ActivityIndicator(size: 18)
+                : const GlyphIcon(AppGlyphs.verified),
+            title: Text(l.securityAutoHarden),
+            subtitle: Text(l.securityAutoHardenDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: _hardening ? null : () => unawaited(_applyAutoHarden()),
+          )
+        else
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.verified, color: colors.success),
+            title: Text(l.securityAutoHardenApplied),
+            subtitle: Text(l.securityAutoHardenDesc),
+          ),
         if (report != null && (report.findings.isNotEmpty || isTrusted))
           ListItem(
             leading: GlyphIcon(
@@ -410,9 +475,20 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
       profileSecurityProvider.select((s) => s[widget.profile.id]),
     );
     final trustedMap = ref.watch(trustedSecurityProfilesProvider);
+    final hardenedIds = ref.watch(hardenedSecurityProfilesProvider);
+    final checkCert = ref.watch(
+      appSettingProvider.select((s) => s.checkCertificate),
+    );
     final isTrusted =
         report != null &&
         isProfileReportTrusted(trustedMap, widget.profile.id, report);
+    final isHardened = hardenedIds.contains(widget.profile.id);
+    final hasMitigableFindings =
+        report == null ||
+        report.findings.any(
+          (f) => _runtimeMitigableFindingCodes.contains(f.code),
+        );
+    final showHardenAction = !isHardened || hasMitigableFindings || !checkCert;
 
     final (levelLabel, levelColor) = switch (report?.level) {
       _ when isTrusted => (l.securityLevelTrusted, colors.success),
@@ -446,6 +522,7 @@ class _ProfileSecuritySheetState extends ConsumerState<ProfileSecuritySheet> {
                     context,
                     report: report,
                     isTrusted: isTrusted,
+                    showHardenAction: showHardenAction,
                     levelLabel: levelLabel,
                     levelColor: levelColor,
                   ),

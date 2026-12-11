@@ -27,4 +27,7 @@ object Mobile {
 
     @JvmStatic
     external fun adoptFd(fd: Int): Long
+
+    @JvmStatic
+    external fun discardFd(handle: Long)
 }

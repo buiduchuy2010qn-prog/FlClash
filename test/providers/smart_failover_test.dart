@@ -557,6 +557,41 @@ void main() {
     expect(harness.switched, [('GLOBAL', 'Node-B'), ('Proxy', 'Node-B')]);
   });
 
+  test('external background selection sync clears cooldown and unquarantines '
+      'selected node on resume', () async {
+    final delays = {'Node-A': -1, 'Node-B': 90, 'Node-C': 120};
+    final harness = await _createHarness(
+      cooldown: const Duration(seconds: 45),
+      delayProbe: (name, _) async => delays[name] ?? -1,
+    );
+
+    expect(
+      await harness.controller.probeAndFailoverIfStalled(),
+      SmartFailoverOutcome.switched,
+    );
+    expect(harness.switched.last, ('Proxy', 'Node-B'));
+
+    // App goes to background and native failover switches to Node-A after it recovers.
+    harness.container.read(appVisibleProvider.notifier).value = false;
+    final current = harness.container.read(currentProfileProvider)!;
+    harness.container
+        .read(profilesProvider.notifier)
+        .put(current.copyWith(selectedMap: const {'Proxy': 'Node-A'}));
+    harness.container.read(groupsProvider.notifier).value = _selectorGroups(
+      now: 'Node-A',
+    );
+
+    // App resumes within the original 45s cooldown window; Node-A stalls again.
+    harness.advanceClock(const Duration(seconds: 10));
+    harness.container.read(appVisibleProvider.notifier).value = true;
+    delays['Node-A'] = -1;
+    delays['Node-B'] = 70;
+
+    final outcome = await harness.controller.probeAndFailoverIfStalled();
+    expect(outcome, SmartFailoverOutcome.switched);
+    expect(harness.switched.last, ('Proxy', 'Node-B'));
+  });
+
   test(
     'helper rules: affinity tags, probe URLs, and push-safe stall detection',
     () {

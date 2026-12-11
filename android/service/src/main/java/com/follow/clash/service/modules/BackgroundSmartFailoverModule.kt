@@ -1,9 +1,15 @@
 package com.follow.clash.service.modules
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.SystemClock
+import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.ServiceRuntimeHooks
+import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.core.Core
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +37,17 @@ internal class BackgroundSmartFailoverModule(
     private var tickJob: Job? = null
     private var autoFailoverListener: ((Boolean) -> Unit)? = null
     private var registeredWakeScheduler: ((Long) -> Unit)? = null
+    private var switchFastestRegistered = false
+
+    private val switchFastestReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Components.ACTION_SWITCH_FASTEST) return
+            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return
+            scope.launch {
+                runCatching { engine.switchFastest() }
+            }
+        }
+    }
 
     private val engine = SmartFailoverEngine(
         gateway = object : SmartFailoverGateway {
@@ -73,7 +90,9 @@ internal class BackgroundSmartFailoverModule(
 
             override fun isRunning(): Boolean = running.get()
 
-            override fun nowMs(): Long = System.currentTimeMillis()
+            override fun monotonicNowMs(): Long = SystemClock.elapsedRealtime()
+
+            override fun wallNowMs(): Long = System.currentTimeMillis()
 
             override fun log(message: String) = GlobalState.log(message)
         },
@@ -88,7 +107,7 @@ internal class BackgroundSmartFailoverModule(
         wakeScheduler = scheduler
 
         val listener: (Boolean) -> Unit = { enabled ->
-            if (enabled && running.get()) {
+            if (enabled && running.get() && !ServiceRuntimeHooks.isFlutterUiVisible()) {
                 scope.launch {
                     runCatching { engine.runCheck(deadOnly = false, forceProbe = false) }
                 }
@@ -97,11 +116,25 @@ internal class BackgroundSmartFailoverModule(
         autoFailoverListener = listener
         ServiceRuntimeHooks.onAutoFailoverChanged = listener
 
+        runCatching {
+            appContext.registerReceiverCompat(
+                switchFastestReceiver,
+                IntentFilter(Components.ACTION_SWITCH_FASTEST),
+                exported = false,
+            )
+            switchFastestRegistered = true
+        }
+
         scheduleStartupCheck(STARTUP_DEAD_NODE_CHECK_DELAY_MS)
         tickJob = scope.launch {
             while (isActive && running.get()) {
                 delay(SMART_FAILOVER_TICK_INTERVAL_MS)
-                if (!running.get() || !ServiceRuntimeHooks.isAutoFailoverEnabled()) continue
+                if (!running.get() ||
+                    !ServiceRuntimeHooks.isAutoFailoverEnabled() ||
+                    ServiceRuntimeHooks.isFlutterUiVisible()
+                ) {
+                    continue
+                }
                 runCatching { engine.runCheck(deadOnly = false, forceProbe = false) }
             }
         }
@@ -109,6 +142,10 @@ internal class BackgroundSmartFailoverModule(
 
     override fun stop() {
         running.set(false)
+        if (switchFastestRegistered) {
+            switchFastestRegistered = false
+            runCatching { appContext.unregisterReceiver(switchFastestReceiver) }
+        }
         if (wakeScheduler === registeredWakeScheduler) {
             wakeScheduler = null
         }

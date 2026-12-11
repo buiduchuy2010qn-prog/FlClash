@@ -1,11 +1,14 @@
 package com.follow.clash.tether
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 internal object TetherClientDiscovery {
+    private const val MAX_COMMAND_OUTPUT_BYTES = 512 * 1024
     private val VALID_NEIGH_STATES = setOf("REACHABLE", "STALE", "DELAY", "PROBE", "PERMANENT")
     private val ACTIVE_NEIGH_STATES = setOf("REACHABLE", "DELAY", "PROBE", "PERMANENT")
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -603,13 +606,40 @@ internal object TetherClientDiscovery {
         return sb.toString()
     }
 
-    fun readCommandOutput(command: List<String>): String = runCatching {
-        val proc = ProcessBuilder(command).redirectErrorStream(false).start()
-        val text = proc.inputStream.bufferedReader().use { it.readText() }
-        if (!proc.waitFor(1500L, TimeUnit.MILLISECONDS)) {
-            proc.destroyForcibly()
+    fun readCommandOutput(
+        command: List<String>,
+        timeoutMs: Long = 1500L,
+    ): String = runCatching {
+        val proc = ProcessBuilder(command).redirectErrorStream(true).start()
+        val buffer = ByteArrayOutputStream()
+        val reader = thread(name = "flclash-cmd-reader", isDaemon = true) {
+            runCatching {
+                proc.inputStream.use { input ->
+                    val chunk = ByteArray(4096)
+                    while (true) {
+                        val read = input.read(chunk)
+                        if (read < 0) break
+                        if (read > 0) {
+                            synchronized(buffer) {
+                                if (buffer.size() < MAX_COMMAND_OUTPUT_BYTES) {
+                                    val copyLen = minOf(read, MAX_COMMAND_OUTPUT_BYTES - buffer.size())
+                                    buffer.write(chunk, 0, copyLen)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        text
+        val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        if (!finished) {
+            runCatching { proc.destroyForcibly() }
+            runCatching { proc.inputStream.close() }
+        }
+        runCatching { reader.join(200L) }
+        synchronized(buffer) {
+            buffer.toString(Charsets.UTF_8.name())
+        }
     }.getOrDefault("")
 
     fun readTextFileSafe(path: String): String = runCatching {

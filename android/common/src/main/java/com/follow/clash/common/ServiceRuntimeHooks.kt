@@ -27,6 +27,13 @@ object ServiceRuntimeHooks {
     var onAutoFailoverChanged: ((Boolean) -> Unit)? = null
 
     private val cachedAutoFailover = AtomicBoolean(true)
+    private val flutterUiVisible = AtomicBoolean(false)
+
+    fun isFlutterUiVisible(): Boolean = flutterUiVisible.get()
+
+    fun setFlutterUiVisible(visible: Boolean) {
+        flutterUiVisible.set(visible)
+    }
 
     fun readAutoFailoverEnabled(context: Context): Boolean {
         val enabled = runCatching {

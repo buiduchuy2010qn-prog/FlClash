@@ -9,7 +9,10 @@ class FilesProviderTest {
     private val root = File("/data/user/0/com.follow.clash/files")
 
     @Test
-    fun `hides host state and MITM CA files`() {
+    fun `hides host state, wireless ADB keys, and MITM CA files`() {
+        assertTrue(isProtectedFilesProviderPath(root, File(root, "adbpair")))
+        assertTrue(isProtectedFilesProviderPath(root, File(root, "adbpair/adbkey_pkcs8.der")))
+        assertTrue(isProtectedFilesProviderPath(root, File(root, "adbpair/adbcert.der")))
         assertTrue(isProtectedFilesProviderPath(root, File(root, "database.sqlite")))
         assertTrue(isProtectedFilesProviderPath(root, File(root, "database.sqlite-wal")))
         assertTrue(isProtectedFilesProviderPath(root, File(root, "shared_preferences.json")))

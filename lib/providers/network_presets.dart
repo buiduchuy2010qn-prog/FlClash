@@ -141,21 +141,65 @@ void _applyPresetVpn(Ref ref, {required bool isAndroid}) {
   });
 }
 
-void _restoreVpnAndNetworkFallback(Ref ref, {required bool isAndroid}) {
+void _restoreVpnAndNetworkFallback(
+  Ref ref, {
+  required bool isAndroid,
+  required bool isDesktop,
+}) {
   if (isAndroid) {
     ref.read(vpnSettingProvider.notifier).update((state) {
       return state.copyWith(dnsHijacking: false, allowBypass: true);
     });
   }
   ref.read(networkSettingProvider.notifier).update((state) {
-    return state.copyWith(appendSystemDns: true);
+    return state.copyWith(
+      bypassPrivateRoute: defaultNetworkProps.bypassPrivateRoute,
+      appendSystemDns: defaultNetworkProps.appendSystemDns,
+      systemProxy: isDesktop
+          ? defaultNetworkProps.systemProxy
+          : state.systemProxy,
+    );
   });
 }
 
+String _defaultPresetBaselineJson() => json.encode({
+  'clash': defaultClashConfig.toJson(),
+  'vpn': defaultVpnProps.toJson(),
+  'network': defaultNetworkProps.toJson(),
+});
+
 abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
+  String _initialBaseline = '';
+
   bool get _isAndroid => ref.read(presetPlatformIsAndroidProvider);
 
   bool get _isDesktop => ref.read(presetPlatformIsDesktopProvider);
+
+  @override
+  bool build() {
+    _initialBaseline = _capturePresetBaseline(ref);
+    return super.build();
+  }
+
+  @override
+  Future<void> onOverriddenDuringHydrate() async {
+    if (isDisposed || !state) return;
+    final own = await readOwnSnapshot();
+    if (isDisposed) return;
+    if (own != null && decodeSafePresetSnapshot(own) != null) {
+      return;
+    }
+    final sibling = await readSiblingSnapshot();
+    if (isDisposed) return;
+    if (sibling != null && decodeSafePresetSnapshot(sibling) != null) {
+      await writeOwnSnapshot(sibling);
+      return;
+    }
+    final fallback = (!isSiblingActive && _initialBaseline.isNotEmpty)
+        ? _initialBaseline
+        : _defaultPresetBaselineJson();
+    await writeOwnSnapshot(fallback);
+  }
 
   Future<void> _runSerialized(Future<void> Function() task) =>
       ref.read(_presetSchedulerProvider).run(task);
@@ -232,9 +276,20 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
   Future<bool> readValue() async {
     _migratedOnRead = false;
     if (_isAndroid && !(await preferences.getBetltone0dSyncV0936())) {
-      await preferences.setBetltone0dSyncV0936(true);
-      await preferences.setOptimize4gSnapshot(null);
+      final existingOwn = await preferences.getOptimize4gSnapshot();
+      final existingSibling = await preferences.getSpeedBoostSnapshot();
+      final baseline =
+          (existingOwn != null && decodeSafePresetSnapshot(existingOwn) != null)
+          ? existingOwn
+          : (existingSibling != null &&
+                decodeSafePresetSnapshot(existingSibling) != null)
+          ? existingSibling
+          : (_initialBaseline.isNotEmpty
+                ? _initialBaseline
+                : _defaultPresetBaselineJson());
+      await preferences.setOptimize4gSnapshot(baseline);
       await preferences.setOptimize4gPreset(true);
+      await preferences.setBetltone0dSyncV0936(true);
       _migratedOnRead = true;
       return true;
     }
@@ -245,11 +300,21 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
   Future<void> writeValue(bool value) => preferences.setOptimize4gPreset(value);
 
   @override
+  Future<void> onOverriddenDuringHydrate() async {
+    if (_migratedOnRead && !state) {
+      _migratedOnRead = false;
+      await writeValue(false);
+      await writeOwnSnapshot(null);
+      return;
+    }
+    _migratedOnRead = false;
+    await super.onOverriddenDuringHydrate();
+  }
+
+  @override
   void onHydrated(bool saved) {
     if (saved && _migratedOnRead) {
       _migratedOnRead = false;
-      final baseline = _capturePresetBaseline(ref);
-      unawaited(preferences.setOptimize4gSnapshot(baseline));
       applyMobilePreset();
     }
   }
@@ -286,6 +351,7 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.rule,
+        findProcessMode: defaultClashConfig.findProcessMode,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
             if (key != GeneralOverrideKey.ipv6 &&
@@ -305,13 +371,20 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
           for (final key in state.tunOverrideKeys)
             if (!_presetTunOverrideKeys.contains(key)) key,
         },
+        dns: defaultDns,
         dnsOverrideKeys: {
           for (final key in state.dnsOverrideKeys)
             if (!_sharedPresetDnsOverrideKeys.contains(key)) key,
         },
       );
     });
-    _restoreVpnAndNetworkFallback(ref, isAndroid: isAndroid);
+    if (!isSiblingActive) {
+      _restoreVpnAndNetworkFallback(
+        ref,
+        isAndroid: isAndroid,
+        isDesktop: isDesktop,
+      );
+    }
   }
 
   void applyMobilePreset() {
@@ -416,9 +489,7 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
         disableKeepAlive: false,
         keepAliveInterval: defaultKeepAliveInterval,
         keepAliveIdle: defaultKeepAliveInterval,
-        findProcessMode: isAndroid
-            ? defaultClashConfig.findProcessMode
-            : state.findProcessMode,
+        findProcessMode: defaultClashConfig.findProcessMode,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
             if (!_speedGeneralOverrideKeys.contains(key)) key,
@@ -437,6 +508,7 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
           for (final key in state.tunOverrideKeys)
             if (!_speedTunOverrideKeys.contains(key)) key,
         },
+        dns: defaultDns,
         dnsOverrideKeys: {
           for (final key in state.dnsOverrideKeys)
             if (!_sharedPresetDnsOverrideKeys.contains(key)) key,
@@ -444,7 +516,11 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
       );
     });
     if (!isSiblingActive) {
-      _restoreVpnAndNetworkFallback(ref, isAndroid: isAndroid);
+      _restoreVpnAndNetworkFallback(
+        ref,
+        isAndroid: isAndroid,
+        isDesktop: isDesktop,
+      );
     }
   }
 

@@ -36,7 +36,9 @@ class SmartHubHealthValue extends ConsumerWidget {
     final colors = context.colorScheme;
     final isStart = ref.watch(isStartProvider);
     final suspended = isStart && ref.watch(suspendProvider);
-    final dns = ref.watch(patchClashConfigProvider.select((s) => s.dns));
+    final currentProfileId = ref.watch(currentProfileIdProvider);
+    final overrides = ref.watch(profileOverridesProvider(currentProfileId));
+    final dns = resolveEffectiveDns(overrides: overrides);
     final ipv6Enabled = system.isAndroid
         ? ref.watch(vpnSettingProvider.select((s) => s.ipv6))
         : ref.watch(patchClashConfigProvider.select((s) => s.ipv6));

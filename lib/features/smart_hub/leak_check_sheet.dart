@@ -13,6 +13,9 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+export 'package:fl_clash/common/subscription_insights.dart'
+    show isEncryptedDnsConfig, isEncryptedDnsUrl, resolveEffectiveDns;
+
 const _leakProbeTimeoutMs = 6000;
 const _ipv4ProbeUrls = [
   'https://1.1.1.1/cdn-cgi/trace',
@@ -84,16 +87,25 @@ LeakProbeRecord parseLeakProbeResult(OutboundIpResult result) {
   return const LeakProbeRecord();
 }
 
-bool isEncryptedDnsConfig(Dns dns) {
-  if (!dns.enable) return false;
-  if (dns.enhancedMode == DnsMode.fakeIp) return true;
-  return dns.nameserver.any((entry) {
-    final lower = entry.trim().toLowerCase();
-    return lower.startsWith('https://') ||
-        lower.startsWith('tls://') ||
-        lower.startsWith('quic://') ||
-        lower.startsWith('h3://');
-  });
+bool isIpv6LeakDetected({
+  required bool isStart,
+  required bool tunEnabled,
+  required bool ipv6Enabled,
+  required LeakProbeRecord? tunnelIpv6,
+  required LeakProbeRecord? directIpv6,
+}) {
+  final tunnelHasIp = tunnelIpv6?.hasIp ?? false;
+  final directHasIp = directIpv6?.hasIp ?? false;
+  if (tunnelHasIp && directHasIp && tunnelIpv6!.ip == directIpv6!.ip) {
+    return true;
+  }
+  if (isStart &&
+      !(tunEnabled && ipv6Enabled) &&
+      directHasIp &&
+      !(tunnelHasIp && tunnelIpv6!.ip != directIpv6!.ip)) {
+    return true;
+  }
+  return false;
 }
 
 Future<void> showLeakCheckSheet(BuildContext context) {
@@ -115,6 +127,8 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
   LeakProbeRecord? _directIpv4;
   LeakProbeRecord? _tunnelIpv6;
   LeakProbeRecord? _directIpv6;
+  int? _loadedProfileDnsId;
+  Map<String, dynamic>? _profileDns;
 
   @override
   void initState() {
@@ -147,6 +161,30 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
     }
   }
 
+  Future<Map<String, dynamic>?> _loadProfileRawDns(Profile? profile) async {
+    if (profile == null || profile.type == ProfileType.custom) return null;
+    try {
+      final path = await appPath.getProfilePath(profile.id.toString());
+      final file = File(path);
+      if (!await file.exists() ||
+          await file.length() > defaultMaxAuditYamlBytes) {
+        return null;
+      }
+      final parsed = loadPlainYaml(await file.readAsString());
+      if (parsed is! Map) return null;
+      for (final entry in parsed.entries) {
+        if (entry.key?.toString().toLowerCase() == 'dns' &&
+            entry.value is Map) {
+          return {
+            for (final sub in (entry.value as Map).entries)
+              if (sub.key != null) sub.key.toString().toLowerCase(): sub.value,
+          };
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _runCheck() async {
     if (_running) return;
     if (mounted) {
@@ -154,20 +192,26 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
     }
     final core = ref.read(coreHandlerProvider);
     final isStart = ref.read(isStartProvider);
+    final profile = ref.read(currentProfileProvider);
     final tunnelTarget = isStart ? routedOutbound : directOutbound;
     try {
-      final results = await Future.wait([
-        _probe(core: core, proxyName: tunnelTarget, urls: _ipv4ProbeUrls),
-        _probe(core: core, proxyName: directOutbound, urls: _ipv4ProbeUrls),
-        _probe(core: core, proxyName: tunnelTarget, urls: _ipv6ProbeUrls),
-        _probe(core: core, proxyName: directOutbound, urls: _ipv6ProbeUrls),
-      ]);
+      final (probes, rawDns) = await (
+        Future.wait([
+          _probe(core: core, proxyName: tunnelTarget, urls: _ipv4ProbeUrls),
+          _probe(core: core, proxyName: directOutbound, urls: _ipv4ProbeUrls),
+          _probe(core: core, proxyName: tunnelTarget, urls: _ipv6ProbeUrls),
+          _probe(core: core, proxyName: directOutbound, urls: _ipv6ProbeUrls),
+        ]),
+        _loadProfileRawDns(profile),
+      ).wait;
       if (!mounted) return;
       setState(() {
-        _tunnelIpv4 = results[0];
-        _directIpv4 = results[1];
-        _tunnelIpv6 = results[2];
-        _directIpv6 = results[3];
+        _tunnelIpv4 = probes[0];
+        _directIpv4 = probes[1];
+        _tunnelIpv6 = probes[2];
+        _directIpv6 = probes[3];
+        _loadedProfileDnsId = profile?.id;
+        _profileDns = rawDns;
       });
     } finally {
       if (mounted) {
@@ -189,6 +233,8 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
   Widget _buildReportSection(
     BuildContext context, {
     required bool isStart,
+    required bool tunEnabled,
+    required bool ipv6Enabled,
     required bool hideIp,
     required bool dnsProtected,
   }) {
@@ -196,16 +242,37 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
     final colors = context.colorScheme;
     final tunnelIp = _tunnelIpv4?.ip;
     final directIp = _directIpv4?.ip;
+    final hasAnyProbeResult =
+        (_tunnelIpv4?.hasIp ?? false) ||
+        (_directIpv4?.hasIp ?? false) ||
+        (_tunnelIpv6?.hasIp ?? false) ||
+        (_directIpv6?.hasIp ?? false);
+    final probesAttempted =
+        _tunnelIpv4 != null ||
+        _directIpv4 != null ||
+        _tunnelIpv6 != null ||
+        _directIpv6 != null;
     final tunnelProtected =
         isStart &&
         tunnelIp != null &&
         (directIp == null || tunnelIp != directIp);
-    final ipv6Leaked =
-        isStart &&
-        _tunnelIpv6?.ip != null &&
-        _directIpv6?.ip != null &&
-        _tunnelIpv6!.ip == _directIpv6!.ip;
-    final overallSafe = tunnelProtected && dnsProtected && !ipv6Leaked;
+    final ipv6Leaked = isIpv6LeakDetected(
+      isStart: isStart,
+      tunEnabled: tunEnabled,
+      ipv6Enabled: ipv6Enabled,
+      tunnelIpv6: _tunnelIpv6,
+      directIpv6: _directIpv6,
+    );
+    final overallSafe =
+        hasAnyProbeResult && tunnelProtected && dnsProtected && !ipv6Leaked;
+    final (ipv6Text, ipv6Color) = !hasAnyProbeResult
+        ? (
+            probesAttempted ? l.unknown : '-',
+            probesAttempted ? colors.warning : colors.onSurfaceVariant,
+          )
+        : ipv6Leaked
+        ? (l.leakCheckIpv6Warn, colors.error)
+        : (l.leakCheckIpv6Safe, colors.success);
     final metaParts = <String>[
       if (_tunnelIpv4?.exit case final exit? when exit.isNotEmpty) exit,
       if (_tunnelIpv4?.delayMs case final delay? when delay > 0) '$delay ms',
@@ -259,12 +326,10 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
           value: _running && _tunnelIpv6 == null
               ? const SkeletonText(width: 96)
               : Text(
-                  ipv6Leaked ? l.leakCheckIpv6Warn : l.leakCheckIpv6Safe,
+                  ipv6Text,
                   style: AppTextStyle.subheadline
                       .of(context, emphasized: true)
-                      .copyWith(
-                        color: ipv6Leaked ? colors.error : colors.success,
-                      ),
+                      .copyWith(color: ipv6Color),
                 ),
         ),
       ],
@@ -278,10 +343,29 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
     final hideIp = ref.watch(
       appSettingProvider.select((state) => state.hideIp),
     );
-    final dns = ref.watch(
-      patchClashConfigProvider.select((state) => state.dns),
+    final currentProfileId = ref.watch(currentProfileIdProvider);
+    final overrides = ref.watch(profileOverridesProvider(currentProfileId));
+    final rawProfileDns =
+        currentProfileId != null && currentProfileId == _loadedProfileDnsId
+        ? _profileDns
+        : null;
+    final effectiveDns = resolveEffectiveDns(
+      overrides: overrides,
+      profileDns: rawProfileDns,
     );
-    final dnsProtected = isEncryptedDnsConfig(dns);
+    final dnsProtected = isEncryptedDnsConfig(effectiveDns);
+    final safeMode = ref.watch(safeModeProvider);
+    final tunEnabled =
+        !safeMode &&
+        (system.isAndroid
+            ? ref.watch(vpnSettingProvider.select((s) => s.enable))
+            : (ref.watch(
+                    patchClashConfigProvider.select((s) => s.tun.enable),
+                  ) &&
+                  !ref.watch(tunDisabledThisRunProvider)));
+    final ipv6Enabled = system.isAndroid
+        ? ref.watch(vpnSettingProvider.select((s) => s.ipv6))
+        : ref.watch(patchClashConfigProvider.select((s) => s.ipv6));
 
     return Scaffold(
       title: l.leakCheckTitle,
@@ -306,6 +390,8 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
                   _buildReportSection(
                     context,
                     isStart: isStart,
+                    tunEnabled: tunEnabled,
+                    ipv6Enabled: ipv6Enabled,
                     hideIp: hideIp,
                     dnsProtected: dnsProtected,
                   ),

@@ -104,6 +104,38 @@ void main() {
       await preferences.setWallpaperQuality('ultra8k');
       await preferences.setWallpaperScrimOpacity(0.55);
       await preferences.setTrustedSecurityProfiles(trustedPayload);
+      await preferences.setSubscriptionInsights(
+        const SubscriptionInsightsLedger()
+            .withEntry(
+              7,
+              const SubscriptionDeviceMeta(
+                onlineDevices: 2,
+                deviceLimit: 5,
+                portalUrl: 'https://portal.example.com',
+                planName: 'VIP 4G',
+                source: DeviceMetaSource.portal,
+              ),
+            )
+            .encode(),
+      );
+      await preferences.setPortalAccounts(
+        const PortalAccountsLedger()
+            .withEntry(
+              7,
+              PortalAccountBinding(
+                origin: 'https://portal.example.com',
+                email: 'user@example.com',
+                authToken: 'super-secret-jwt-token',
+                lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(
+                  1700000000000,
+                ),
+              ),
+            )
+            .encode(),
+      );
+      await preferences.setPortalRememberLogin(true);
+      await preferences.setPortalSavedOrigin('https://portal.example.com/path');
+      await preferences.setPortalSavedEmail('  user@example.com  ');
       await preferences.setOptimize4gSnapshot(opt4gSnap);
       await preferences.setSpeedBoostSnapshot(speedSnap);
       await preferences.setCustomSniOverride('  CDN.Example.COM. ');
@@ -123,6 +155,12 @@ void main() {
       expect(exported['mobileDelayTestConcurrency'], 10);
       expect(exported['wallpaperQuality'], 'ultra8k');
       expect(exported['wallpaperScrimOpacity'], 0.55);
+      expect(exported['portalRememberLogin'], isTrue);
+      expect(exported['portalSavedOrigin'], 'https://portal.example.com');
+      expect(exported['portalSavedEmail'], 'user@example.com');
+      final exportedPortalJson = exported['portalAccounts'] as String;
+      expect(exportedPortalJson.contains('super-secret-jwt-token'), isFalse);
+      expect(exportedPortalJson.contains('authToken'), isFalse);
 
       await preferences.clearPreferences();
       String? importedHotspot;
@@ -166,6 +204,25 @@ void main() {
       expect(await preferences.getWallpaperScrimOpacity(), 0.55);
       expect(importedHideTimeout, isTrue);
       expect(await preferences.getTrustedSecurityProfiles(), trustedPayload);
+      final restoredInsights = SubscriptionInsightsLedger.decode(
+        await preferences.getSubscriptionInsights(),
+      );
+      expect(restoredInsights[7]?.onlineDevices, 2);
+      expect(restoredInsights[7]?.deviceLimit, 5);
+      expect(restoredInsights[7]?.planName, 'VIP 4G');
+      final restoredAccounts = PortalAccountsLedger.decode(
+        await preferences.getPortalAccounts(),
+      );
+      expect(restoredAccounts[7]?.origin, 'https://portal.example.com');
+      expect(restoredAccounts[7]?.email, 'user@example.com');
+      expect(restoredAccounts[7]?.authExpired, isTrue);
+      expect(restoredAccounts[7]?.authToken, isNot('super-secret-jwt-token'));
+      expect(await preferences.getPortalRememberLogin(), isTrue);
+      expect(
+        await preferences.getPortalSavedOrigin(),
+        'https://portal.example.com',
+      );
+      expect(await preferences.getPortalSavedEmail(), 'user@example.com');
       expect(await preferences.getOptimize4gSnapshot(), opt4gSnap);
       expect(await preferences.getSpeedBoostSnapshot(), speedSnap);
       expect(await preferences.getCustomSniOverride(), 'cdn.example.com');
@@ -391,7 +448,11 @@ void main() {
         };
 
         final target = buildContainer(
-          overrides: [mobileAppPluginProvider.overrideWithValue(App())],
+          overrides: [
+            mobileAppPluginProvider.overrideWithValue(App()),
+            presetPlatformIsAndroidProvider.overrideWithValue(false),
+            presetPlatformIsDesktopProvider.overrideWithValue(true),
+          ],
         );
         await target
             .read(backupActionProvider.notifier)
@@ -442,12 +503,103 @@ void main() {
           'trustedSsids': ['HomeWiFi', 'OfficeWiFi'],
         });
         expect(shieldCalls, contains(true));
-        final restoredTun = target.read(patchClashConfigProvider).tun;
-        expect(restoredTun.mtu, 1440);
-        expect(restoredTun.congestionController, defaultCongestionController);
+        final restoredClash = target.read(patchClashConfigProvider);
+        expect(restoredClash.tun.mtu, defaultTunMtu);
+        expect(
+          restoredClash.tun.congestionController,
+          defaultCongestionController,
+        );
+        expect(restoredClash.dns.defaultNameserver, isNot(contains('system')));
         final restoredNet = target.read(networkSettingProvider);
-        expect(restoredNet.bypassPrivateRoute, isFalse);
-        expect(restoredNet.appendSystemDns, isTrue);
+        expect(restoredNet.bypassPrivateRoute, isTrue);
+        expect(restoredNet.appendSystemDns, isFalse);
+      },
+    );
+
+    test(
+      'cross-OS restore re-applies active preset DNS/MTU for target OS and '
+      'wakes subscriptionInsights & redacted portalAccounts providers',
+      () async {
+        final insightsJson = const SubscriptionInsightsLedger()
+            .withEntry(
+              11,
+              const SubscriptionDeviceMeta(onlineDevices: 1, deviceLimit: 3),
+            )
+            .encode();
+        final maliciousPortalJson = json.encode({
+          'v': 1,
+          'entries': {
+            '11': {
+              'origin': 'https://panel.carrier.vn',
+              'email': ' victim@carrier.vn ',
+              'authToken': 'attacker-injected-token',
+              'authExpired': false,
+            },
+          },
+        });
+        final source = buildContainer(
+          overrides: [
+            presetPlatformIsAndroidProvider.overrideWithValue(true),
+            presetPlatformIsDesktopProvider.overrideWithValue(false),
+          ],
+        );
+        await source.read(optimize4gPresetProvider.notifier).enablePreset();
+        expect(
+          source.read(patchClashConfigProvider).dns.defaultNameserver,
+          const ['system'],
+        );
+        expect(source.read(patchClashConfigProvider).tun.mtu, 1400);
+
+        final configMap =
+            jsonDecode(jsonEncode(source.read(configProvider).toJson()))
+                as Map<String, Object?>;
+        configMap[SmartHubBackupCodec.key] = {
+          'v': 2,
+          'optimize4gPreset': true,
+          'speedBoostPreset': true,
+          'subscriptionInsights': insightsJson,
+          'portalAccounts': maliciousPortalJson,
+        };
+
+        final desktopTarget = buildContainer(
+          overrides: [
+            presetPlatformIsAndroidProvider.overrideWithValue(false),
+            presetPlatformIsDesktopProvider.overrideWithValue(true),
+          ],
+        );
+        await desktopTarget
+            .read(backupActionProvider.notifier)
+            .applyRestore(
+              MigrationData(configMap: configMap),
+              RestoreOption.all,
+            );
+        await pumpEventQueue();
+
+        final clash = desktopTarget.read(patchClashConfigProvider);
+        expect(clash.tun.mtu, defaultTunMtu);
+        expect(clash.dns.defaultNameserver, const [
+          '1.1.1.1',
+          '8.8.8.8',
+          '223.5.5.5',
+        ]);
+        expect(clash.dns.nameserver, const [
+          '1.1.1.1',
+          '8.8.8.8',
+          'https://1.1.1.1/dns-query',
+          'https://8.8.8.8/dns-query',
+        ]);
+        expect(desktopTarget.read(networkSettingProvider).systemProxy, isTrue);
+
+        expect(
+          desktopTarget.read(subscriptionInsightsProvider)[11]?.deviceLimit,
+          3,
+        );
+        final binding = desktopTarget.read(portalAccountsProvider)[11];
+        expect(binding, isNotNull);
+        expect(binding!.origin, 'https://panel.carrier.vn');
+        expect(binding.email, 'victim@carrier.vn');
+        expect(binding.authExpired, isTrue);
+        expect(binding.authToken, isNot('attacker-injected-token'));
       },
     );
 

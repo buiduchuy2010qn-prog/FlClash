@@ -25,6 +25,10 @@ internal data class AdbPacket(
     val payload: ByteArray = ByteArray(0),
 )
 
+class AdbAuthRejectedException(
+    message: String = "ADB authentication rejected by device",
+) : IOException(message)
+
 class AdbProtocolClient private constructor(
     private var socket: Socket,
     private var input: DataInputStream,
@@ -184,7 +188,7 @@ class AdbProtocolClient private constructor(
                                 activeSocket.soTimeout = maxOf(timeoutMs, 12000)
                                 writePacket(output, AdbPacket(A_AUTH, AUTH_RSAPUBLICKEY, 0, pubLine))
                             } else {
-                                throw IOException("ADB authentication rejected by device")
+                                throw AdbAuthRejectedException("ADB authentication rejected by device")
                             }
                         }
                         else -> throw IOException(

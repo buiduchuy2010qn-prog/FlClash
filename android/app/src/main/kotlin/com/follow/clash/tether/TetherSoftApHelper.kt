@@ -13,7 +13,77 @@ import java.util.concurrent.TimeUnit
 
 internal object TetherSoftApHelper {
     private const val IPTABLES_BLOCK_CHAIN = "FLCLASH_CLIENT_BLOCK"
-    private const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
+    internal const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
+    private const val TIMEOUT_PREFS_NAME = "flclash_shizuku_tether"
+    internal const val KEY_SAVED_SOFT_AP_TIMEOUT = "saved_soft_ap_timeout_enabled"
+
+    internal interface TimeoutStorage {
+        fun readGlobalTimeout(): Int?
+        fun writeGlobalTimeout(value: Int): Boolean
+        fun readPersistedTimeout(): Int?
+        fun writePersistedTimeout(value: Int)
+        fun clearPersistedTimeout()
+    }
+
+    private fun androidTimeoutStorage(context: Context): TimeoutStorage = object : TimeoutStorage {
+        override fun readGlobalTimeout(): Int? = runCatching {
+            val v = Settings.Global.getInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, -1)
+            if (v >= 0) v else null
+        }.getOrNull()
+
+        override fun writeGlobalTimeout(value: Int): Boolean = runCatching {
+            Settings.Global.putInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, value)
+        }.getOrDefault(false)
+
+        override fun readPersistedTimeout(): Int? = runCatching {
+            val prefs = context.getSharedPreferences(TIMEOUT_PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.contains(KEY_SAVED_SOFT_AP_TIMEOUT)) {
+                prefs.getInt(KEY_SAVED_SOFT_AP_TIMEOUT, -1).takeIf { it >= 0 }
+            } else {
+                null
+            }
+        }.getOrNull()
+
+        override fun writePersistedTimeout(value: Int) {
+            runCatching {
+                context.getSharedPreferences(TIMEOUT_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt(KEY_SAVED_SOFT_AP_TIMEOUT, value)
+                    .apply()
+            }
+        }
+
+        override fun clearPersistedTimeout() {
+            runCatching {
+                context.getSharedPreferences(TIMEOUT_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(KEY_SAVED_SOFT_AP_TIMEOUT)
+                    .apply()
+            }
+        }
+    }
+
+    fun recordAppSideTimeoutSnapshot(context: Context?) {
+        if (context == null) return
+        val storage = androidTimeoutStorage(context.applicationContext)
+        if (storage.readPersistedTimeout() != null) return
+        val current = storage.readGlobalTimeout() ?: return
+        storage.writePersistedTimeout(current)
+    }
+
+    fun restoreOrphanedTimeoutIfNeeded(context: Context?): Boolean {
+        if (context == null) return false
+        return restoreOrphanedTimeoutIfNeeded(androidTimeoutStorage(context))
+    }
+
+    internal fun restoreOrphanedTimeoutIfNeeded(storage: TimeoutStorage): Boolean {
+        val orphaned = storage.readPersistedTimeout() ?: return false
+        val wrote = storage.writeGlobalTimeout(orphaned)
+        if (wrote) {
+            storage.clearPersistedTimeout()
+        }
+        return wrote
+    }
 
     @SuppressLint("PrivateApi")
     fun resolveSoftApManagers(context: Context): List<Any> = listOfNotNull(
@@ -407,14 +477,7 @@ internal object TetherSoftApHelper {
         }
 
         fun disableIdleTimeout(context: Context) {
-            runCatching {
-                val cr = context.contentResolver
-                if (savedSoftApTimeoutEnabled == null) {
-                    val existing = Settings.Global.getInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, -1)
-                    if (existing >= 0) savedSoftApTimeoutEnabled = existing
-                }
-                Settings.Global.putInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, 0)
-            }
+            disableIdleTimeoutWithStorage(androidTimeoutStorage(context))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching {
                     val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
@@ -442,13 +505,29 @@ internal object TetherSoftApHelper {
             }
         }
 
-        fun restoreIdleTimeout(context: Context?) {
-            val prev = savedSoftApTimeoutEnabled
-            savedSoftApTimeoutEnabled = null
-            if (prev != null && context != null) {
-                runCatching {
-                    Settings.Global.putInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, prev)
+        internal fun disableIdleTimeoutWithStorage(storage: TimeoutStorage) {
+            val persisted = storage.readPersistedTimeout()
+            if (savedSoftApTimeoutEnabled == null) {
+                if (persisted != null) {
+                    savedSoftApTimeoutEnabled = persisted
+                } else {
+                    val existing = storage.readGlobalTimeout()
+                    if (existing != null && existing >= 0) {
+                        savedSoftApTimeoutEnabled = existing
+                        storage.writePersistedTimeout(existing)
+                    }
                 }
+            } else if (persisted == null) {
+                storage.writePersistedTimeout(savedSoftApTimeoutEnabled!!)
+            }
+            storage.writeGlobalTimeout(0)
+        }
+
+        fun restoreIdleTimeout(context: Context?) {
+            if (context != null) {
+                restoreIdleTimeoutWithStorage(androidTimeoutStorage(context))
+            } else {
+                savedSoftApTimeoutEnabled = null
             }
             val prevAutoShutdown = savedSoftApAutoShutdown
             savedSoftApAutoShutdown = null
@@ -469,6 +548,18 @@ internal object TetherSoftApHelper {
                     val updated = builderClass.getMethod("build").invoke(builder)
                     setCfg.invoke(wm, updated)
                 }
+            }
+        }
+
+        internal fun restoreIdleTimeoutWithStorage(storage: TimeoutStorage) {
+            val prev = savedSoftApTimeoutEnabled ?: storage.readPersistedTimeout()
+            savedSoftApTimeoutEnabled = null
+            if (prev != null) {
+                if (storage.writeGlobalTimeout(prev)) {
+                    storage.clearPersistedTimeout()
+                }
+            } else {
+                storage.clearPersistedTimeout()
             }
         }
     }

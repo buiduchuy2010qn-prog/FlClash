@@ -112,6 +112,8 @@ object NetworkObserver {
     private var currentLinkSignature = ""
     private var started = false
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    private val wakeLockMonitor = Any()
+    private var handoffWakeLock: PowerManager.WakeLock? = null
 
     @Volatile
     private var underlyingListener: ((Network?) -> Unit)? = null
@@ -309,13 +311,11 @@ object NetworkObserver {
         // Sockets protected onto the network we left stay bound to it; closing
         // them makes apps reconnect now instead of after a TCP timeout.
         if (needsReset) {
-            runWithTimedWakeLock(
+            acquireHandoffWakeLock(
                 context = GlobalState.application,
-                tag = "FlClash:NetworkHandoff",
                 timeoutMs = HANDOFF_WAKELOCK_MS,
-            ) {
-                Core.resetNetwork()
-            }
+            )
+            Core.resetNetwork()
         }
     }
 
@@ -332,24 +332,17 @@ object NetworkObserver {
         return "$iface#$mtu#$addrs"
     }
 
-    private fun runWithTimedWakeLock(
+    private fun acquireHandoffWakeLock(
         context: Context,
-        tag: String,
         timeoutMs: Long,
-        block: () -> Unit,
     ) {
-        val pm = context.getSystemService<PowerManager>()
-        val wl = runCatching {
-            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)?.apply {
-                setReferenceCounted(false)
-                acquire(timeoutMs)
-            }
-        }.getOrNull()
-        try {
-            block()
-        } finally {
-            if (wl?.isHeld == true) {
-                runCatching { wl.release() }
+        synchronized(wakeLockMonitor) {
+            runCatching {
+                val wl = handoffWakeLock ?: context.getSystemService<PowerManager>()
+                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, HANDOFF_WAKELOCK_TAG)
+                    ?.apply { setReferenceCounted(false) }
+                    ?.also { handoffWakeLock = it }
+                wl?.acquire(timeoutMs)
             }
         }
     }
@@ -359,6 +352,7 @@ private const val DNS_PORT = 53
 private const val FAST_SWITCH_DELAY_MILLIS = 25L
 private const val DNS_UPDATE_DELAY_MILLIS = 120L
 private const val HANDOFF_WAKELOCK_MS = 5_000L
+private const val HANDOFF_WAKELOCK_TAG = "FlClash:NetworkHandoff"
 
 private fun InetAddress.asSocketAddressText(port: Int): String = when (this) {
     is Inet6Address -> "[$hostAddress]:$port"

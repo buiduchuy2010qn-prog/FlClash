@@ -29,6 +29,7 @@ internal object ShizukuTetherWatchdog {
     const val WATCHDOG_AP_STARTUP_POLLS = 10
     const val WATCHDOG_HEAL_MAX_ATTEMPTS = 6
     const val WATCHDOG_VPN_GRACE_POLLS = 4
+    const val WATCHDOG_SOFT_VPN_GRACE_POLLS = 24
     const val HOTSPOT_QUOTA_ALERT_ID = 9322
     const val HOTSPOT_QUOTA_WARN_ALERT_ID = 9323
     const val HOTSPOT_AUTO_STOP_ALERT_ID = 9324
@@ -43,6 +44,7 @@ internal object ShizukuTetherWatchdog {
         idleAutoStopMinutes: Int,
         clientCount: Int,
         zeroClientsSinceMs: Long,
+        monotonicNowMs: Long = nowMs,
     ): ShizukuTetherManager.AutomationStopReason {
         if (sleepTimerEndMs > 0L && nowMs >= sleepTimerEndMs) {
             return ShizukuTetherManager.AutomationStopReason.SLEEP_TIMER
@@ -51,7 +53,7 @@ internal object ShizukuTetherWatchdog {
             return ShizukuTetherManager.AutomationStopReason.BATTERY_LOW
         }
         if (idleAutoStopMinutes > 0 && clientCount == 0 && zeroClientsSinceMs > 0L) {
-            val elapsedMs = nowMs - zeroClientsSinceMs
+            val elapsedMs = monotonicNowMs - zeroClientsSinceMs
             if (elapsedMs >= idleAutoStopMinutes.toLong() * 60_000L) {
                 return ShizukuTetherManager.AutomationStopReason.IDLE_TIMEOUT
             }
@@ -75,6 +77,7 @@ internal object ShizukuTetherWatchdog {
         apStartupGraceLimit: Int = WATCHDOG_AP_STARTUP_POLLS,
         healMaxAttempts: Int = WATCHDOG_HEAL_MAX_ATTEMPTS,
         vpnGraceLimit: Int = WATCHDOG_VPN_GRACE_POLLS,
+        softVpnGraceLimit: Int = WATCHDOG_SOFT_VPN_GRACE_POLLS,
     ): ShizukuTetherManager.WatchdogAction {
         if (vpnRunning && coreUp) {
             if (!svcUp) {
@@ -111,6 +114,9 @@ internal object ShizukuTetherWatchdog {
             return ShizukuTetherManager.WatchdogAction.STOP_AP_CLOSED
         }
         if (!strictKillSwitch) {
+            if (!vpnStartingOrRequested && vpnGraceWaits >= softVpnGraceLimit) {
+                return ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST
+            }
             return ShizukuTetherManager.WatchdogAction.GRACE_WAIT
         }
         if (vpnStartingOrRequested && vpnGraceWaits < vpnGraceLimit) {
@@ -327,27 +333,22 @@ internal object ShizukuTetherWatchdog {
                         LiveTelemetry.updateHotspot(true, clients.size)
 
                         val nowWallMs = System.currentTimeMillis()
+                        val nowMonoMs = SystemClock.elapsedRealtime()
                         zeroClientsSinceMs = if (clients.isEmpty()) {
-                            if (zeroClientsSinceMs == 0L) nowWallMs else zeroClientsSinceMs
+                            if (zeroClientsSinceMs == 0L) nowMonoMs else zeroClientsSinceMs
                         } else {
                             0L
                         }
-                        val autoCfg = HotspotClientStore.getAutomationConfig(appContext)
-                        val (batPct, charging) = if (autoCfg.batteryGuardPercent > 0) {
-                            readBatteryPercentAndCharging(appContext)
-                        } else {
-                            -1 to false
-                        }
-                        val autoStopReason = decideAutomationStopReason(
-                            nowWallMs, autoCfg.sleepTimerEndMs, autoCfg.batteryGuardPercent,
-                            batPct, charging, autoCfg.idleAutoStopMinutes, clients.size, zeroClientsSinceMs,
-                        )
-                        if (autoStopReason != ShizukuTetherManager.AutomationStopReason.NONE) {
-                            GlobalState.log("Hotspot automation stopped session: $autoStopReason")
-                            host.stopForAutomation(appContext)
-                            dispatchAutoStopAlert(
-                                appContext, autoStopReason, batPct, autoCfg.idleAutoStopMinutes,
+                        if (evaluateAndStopForAutomation(
+                                appContext = appContext,
+                                host = host,
+                                nowWallMs = nowWallMs,
+                                nowMonoMs = nowMonoMs,
+                                evaluateIdleTimeout = true,
+                                clientCount = clients.size,
+                                zeroClientsSinceMs = zeroClientsSinceMs,
                             )
+                        ) {
                             break
                         }
                     } else if (hotspotSeenUp) {
@@ -375,6 +376,18 @@ internal object ShizukuTetherWatchdog {
                     vpnGraceWaits++
                     if (svcUp && hotspotSeenUp) {
                         if (hotspotUp) consecutiveApDown = 0 else consecutiveApDown++
+                    }
+                    if (evaluateAndStopForAutomation(
+                            appContext = appContext,
+                            host = host,
+                            nowWallMs = System.currentTimeMillis(),
+                            nowMonoMs = SystemClock.elapsedRealtime(),
+                            evaluateIdleTimeout = false,
+                            clientCount = 0,
+                            zeroClientsSinceMs = 0L,
+                        )
+                    ) {
+                        break
                     }
                     if (!strictKillSwitch && vpnRunning && !coreUp && vpnGraceWaits % 3 == 0) {
                         if (host.tryHealTether(appContext)) {
@@ -409,5 +422,39 @@ internal object ShizukuTetherWatchdog {
                 }
             }
         }
+    }
+
+    private fun evaluateAndStopForAutomation(
+        appContext: Context,
+        host: LoopHost,
+        nowWallMs: Long,
+        nowMonoMs: Long,
+        evaluateIdleTimeout: Boolean,
+        clientCount: Int,
+        zeroClientsSinceMs: Long,
+    ): Boolean {
+        val autoCfg = HotspotClientStore.getAutomationConfig(appContext)
+        val (batPct, charging) = if (autoCfg.batteryGuardPercent > 0) {
+            readBatteryPercentAndCharging(appContext)
+        } else {
+            -1 to false
+        }
+        val effectiveIdleMinutes = if (evaluateIdleTimeout) autoCfg.idleAutoStopMinutes else 0
+        val autoStopReason = decideAutomationStopReason(
+            nowMs = nowWallMs,
+            sleepTimerEndMs = autoCfg.sleepTimerEndMs,
+            batteryGuardPercent = autoCfg.batteryGuardPercent,
+            batteryPercent = batPct,
+            isCharging = charging,
+            idleAutoStopMinutes = effectiveIdleMinutes,
+            clientCount = clientCount,
+            zeroClientsSinceMs = zeroClientsSinceMs,
+            monotonicNowMs = nowMonoMs,
+        )
+        if (autoStopReason == ShizukuTetherManager.AutomationStopReason.NONE) return false
+        GlobalState.log("Hotspot automation stopped session: $autoStopReason")
+        host.stopForAutomation(appContext)
+        dispatchAutoStopAlert(appContext, autoStopReason, batPct, autoCfg.idleAutoStopMinutes)
+        return true
     }
 }

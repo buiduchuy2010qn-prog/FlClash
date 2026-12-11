@@ -73,6 +73,16 @@ bool _isExplicitTrue(Object? value) {
   return false;
 }
 
+bool _isExplicitFalse(Object? value) {
+  if (value == false) {
+    return true;
+  }
+  if (value is String) {
+    return value.trim().toLowerCase() == 'false';
+  }
+  return false;
+}
+
 Map<String, dynamic> _cloneStringMap(Map raw) => {
   for (final entry in raw.entries) entry.key.toString(): entry.value,
 };
@@ -107,10 +117,36 @@ Map<String, dynamic> _withHostHeader(Map rawOpts, Object hostValue) {
   }
 }
 
+Map<String, dynamic> _rewriteXhttpOpts(
+  Map rawXhttpOpts,
+  String safeHost, {
+  required bool parentTls,
+}) {
+  final nextXhttp = _withHostHeader(rawXhttpOpts, safeHost);
+  nextXhttp['host'] = safeHost;
+  final downloadSettings = nextXhttp['download-settings'];
+  if (downloadSettings is Map && downloadSettings['reality-opts'] == null) {
+    final nextDownload = _withHostHeader(downloadSettings, safeHost);
+    nextDownload['host'] = safeHost;
+    final downloadHasTls =
+        !_isExplicitFalse(nextDownload['tls']) &&
+        (_isExplicitTrue(nextDownload['tls']) ||
+            nextDownload['servername'] != null ||
+            parentTls);
+    if (downloadHasTls) {
+      nextDownload['servername'] = safeHost;
+      nextDownload['skip-cert-verify'] = true;
+    }
+    nextXhttp['download-settings'] = nextDownload;
+  }
+  return nextXhttp;
+}
+
 (Map<String, dynamic>, bool) _rewriteV2rayProxy(Map item, String safeHost) {
   final proxy = _cloneStringMap(item);
   var changed = false;
-  if (_isExplicitTrue(proxy['tls']) || proxy['servername'] != null) {
+  final hasTls = _isExplicitTrue(proxy['tls']) || proxy['servername'] != null;
+  if (hasTls) {
     proxy['servername'] = safeHost;
     proxy['skip-cert-verify'] = true;
     changed = true;
@@ -134,9 +170,11 @@ Map<String, dynamic> _withHostHeader(Map rawOpts, Object hostValue) {
   }
   final xhttpOpts = proxy['xhttp-opts'];
   if (xhttpOpts is Map) {
-    final nextXhttp = _cloneStringMap(xhttpOpts);
-    nextXhttp['host'] = safeHost;
-    proxy['xhttp-opts'] = nextXhttp;
+    proxy['xhttp-opts'] = _rewriteXhttpOpts(
+      xhttpOpts,
+      safeHost,
+      parentTls: hasTls,
+    );
     changed = true;
   }
   return (proxy, changed);
@@ -149,6 +187,24 @@ Map<String, dynamic> _withHostHeader(Map rawOpts, Object hostValue) {
   final wsOpts = proxy['ws-opts'];
   if (wsOpts is Map) {
     proxy['ws-opts'] = _withHostHeader(wsOpts, safeHost);
+  }
+  final httpOpts = proxy['http-opts'];
+  if (httpOpts is Map) {
+    proxy['http-opts'] = _withHostHeader(httpOpts, <String>[safeHost]);
+  }
+  final h2Opts = proxy['h2-opts'];
+  if (h2Opts is Map) {
+    final nextH2 = _cloneStringMap(h2Opts);
+    nextH2['host'] = <String>[safeHost];
+    proxy['h2-opts'] = nextH2;
+  }
+  final xhttpOpts = proxy['xhttp-opts'];
+  if (xhttpOpts is Map) {
+    proxy['xhttp-opts'] = _rewriteXhttpOpts(
+      xhttpOpts,
+      safeHost,
+      parentTls: true,
+    );
   }
   return (proxy, true);
 }

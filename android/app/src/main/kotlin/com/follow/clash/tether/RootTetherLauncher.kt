@@ -57,20 +57,20 @@ object RootTetherLauncher {
             )
         }
         val secret = AdbHelperRegistry.secret(app)
-        val binderFuture = AdbHelperRegistry.expectNew()
-
+        val pkg = app.packageName
+        if (!TetherLaunchCommands.isValidPackageName(pkg) || !TetherLaunchCommands.isValidSecret(secret)) {
+            error("Invalid package name or helper secret format")
+        }
         val (apk, libs, appProc) = AdbTetherLauncher.buildLaunchPaths(app)
-        val innerCmd = "(trap '' HUP; CLASSPATH='$apk' setsid $appProc -Djava.library.path='$libs' /system/bin " +
-            "--nice-name=${app.packageName}:adb ${TetherMain::class.java.name} " +
-            "${app.packageName} $secret >$LOG_FILE 2>&1 </dev/null &)"
-        val script = """
-            if su 2000 -c 'id -u' 2>/dev/null | grep -q '^2000$'; then
-              su 2000 -c "$innerCmd"
-            else
-              $innerCmd
-            fi
-            exit 0
-        """.trimIndent()
+        val script = TetherLaunchCommands.buildRootLaunchScript(
+            apkPath = apk,
+            libPath = libs,
+            appProc = appProc,
+            packageName = pkg,
+            secret = secret,
+            logFile = LOG_FILE,
+        ) ?: error("Invalid root helper launch parameters")
+        val binderFuture = AdbHelperRegistry.expectNew()
 
         val proc = ProcessBuilder("su").redirectErrorStream(true).start()
         proc.outputStream.bufferedWriter().use { writer ->

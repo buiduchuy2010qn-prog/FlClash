@@ -367,3 +367,53 @@ internal suspend fun selectFailoverCandidateBatched(
     }
     return null
 }
+
+internal suspend fun probeFastestCandidateBatched(
+    candidates: List<String>,
+    batchSize: Int = SMART_FAILOVER_PROBE_BATCH_SIZE,
+    probe: suspend (name: String) -> Int,
+): CandidateDelay? {
+    val pool = candidates.filter { it.isNotBlank() }.distinct()
+    if (pool.isEmpty()) return null
+    val effectiveBatch = batchSize.coerceAtLeast(1)
+    val delays = LinkedHashMap<String, Int>(pool.size)
+
+    for (wave in pool.chunked(effectiveBatch)) {
+        if (!currentCoroutineContext().isActive) break
+        val results = Channel<CandidateDelay>(capacity = wave.size)
+        val waveScope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext[Job]))
+        try {
+            for (name in wave) {
+                waveScope.launch {
+                    val d = try {
+                        probe(name)
+                    } catch (cancelled: CancellationException) {
+                        if (!waveScope.isActive) throw cancelled
+                        -2
+                    } catch (_: Throwable) {
+                        -2
+                    }
+                    results.trySend(CandidateDelay(name, d))
+                }
+            }
+            repeat(wave.size) {
+                val res = results.receive()
+                if (res.delayMs > 0) {
+                    delays[res.name] = res.delayMs
+                }
+            }
+        } finally {
+            waveScope.cancel()
+            results.close()
+        }
+    }
+
+    var best: CandidateDelay? = null
+    for (name in pool) {
+        val d = delays[name] ?: continue
+        if (d > 0 && (best == null || d < best.delayMs)) {
+            best = CandidateDelay(name, d)
+        }
+    }
+    return best
+}

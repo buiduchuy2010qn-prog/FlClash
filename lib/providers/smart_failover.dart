@@ -234,7 +234,14 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
     ref.listen(appVisibleProvider, (prev, next) {
       if (prev == next) return;
       _syncPeriodicTimer();
-      if (next && ref.read(isStartProvider)) _scheduleStartupCheck();
+      if (!next) {
+        _startupCheckTimer?.cancel();
+        _startupCheckTimer = null;
+        _resetStallCounter();
+      } else if (ref.read(isStartProvider)) {
+        _lastPeriodicProbeAt = null;
+        _scheduleStartupCheck();
+      }
     });
     ref.listen(profilesProvider, (prev, next) {
       if (_applyingFailoverSwitch) return;
@@ -245,6 +252,15 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
       if (!const MapEquality<String, String>().equals(prevMap, nextMap)) {
         _manualSelectionSeq++;
         _resetStallCounter();
+        if (nextMap != null) {
+          for (final proxy in nextMap.values) {
+            _quarantinedUntil.remove(proxy);
+          }
+        }
+        if (!ref.read(appVisibleProvider)) {
+          _lastSwitchAt = null;
+          _lastPeriodicProbeAt = null;
+        }
       }
     });
   }
@@ -622,6 +638,9 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
   bool _canCommitSwitch(_FailoverSnapshot snapshot) {
     if (_disposed || !ref.mounted) return false;
     if (!ref.read(autoFailoverProvider) || !ref.read(isStartProvider)) {
+      return false;
+    }
+    if (system.isAndroid && !ref.read(appVisibleProvider)) {
       return false;
     }
     if (ref.read(patchClashConfigProvider.select((s) => s.mode)) ==

@@ -18,6 +18,7 @@ import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
@@ -139,8 +140,8 @@ class VpnWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_power_btn, togglePi)
 
-            val fastestPi = if (AppPlugin.hasAttachedEngine) {
-                val fastestIntent = Intent("${context.packageName}.action.SWITCH_FASTEST")
+            val fastestPi = if (runState == RunState.STARTED || AppPlugin.hasAttachedEngine) {
+                val fastestIntent = Intent(Components.ACTION_SWITCH_FASTEST)
                     .setPackage(context.packageName)
                 PendingIntent.getBroadcast(
                     context,
@@ -157,10 +158,13 @@ class VpnWidgetProvider : AppWidgetProvider() {
             // Android 10-16 BAL never blocks a VPN permission prompt if consent was revoked
             // while stopped. Stopping an active hotspot runs silently via broadcast.
             val hotspotPi = if (!hotspotActive) {
-                val quickHotspotIntent = Components.quickActionActivity.intent.apply {
-                    this.action = "${context.packageName}${HotspotTileService.ACTION_SUFFIX}"
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                }
+                val quickHotspotIntent = QuickActionAuth.attach(
+                    context,
+                    Components.quickActionActivity.intent.apply {
+                        this.action = "${context.packageName}${HotspotTileService.ACTION_SUFFIX}"
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    },
+                )
                 PendingIntent.getActivity(
                     context,
                     103,

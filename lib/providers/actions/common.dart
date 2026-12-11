@@ -491,7 +491,7 @@ class CommonAction extends _$CommonAction {
     if (freed > 0) {
       commonPrint.log('Cleaned previous update APK ($freed bytes)');
     }
-    await clearUpdateDownloads();
+    await cleanObsoleteUpdateDownloads(globalState.packageInfo.version);
     if (failure == null) return;
     commonPrint.log(
       'Update install failed: ${failure.reason}',

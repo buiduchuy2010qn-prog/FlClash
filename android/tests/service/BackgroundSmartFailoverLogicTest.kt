@@ -372,7 +372,7 @@ class BackgroundSmartFailoverLogicTest {
         assertNotNull(engine.runCheck(deadOnly = false, forceProbe = false))
 
         // Immediately make VN-TikTok-2 dead, advance less than cooldown -> blocked
-        gateway.now += SMART_FAILOVER_SWITCH_COOLDOWN_MS - 1_000L
+        gateway.monotonicNow += SMART_FAILOVER_SWITCH_COOLDOWN_MS - 1_000L
         assertNull(engine.runCheck(deadOnly = false, forceProbe = false))
     }
 
@@ -428,6 +428,97 @@ class BackgroundSmartFailoverLogicTest {
         )
     }
 
+    @Test
+    fun `monotonic timers survive wall-clock NTP jumps while stall detection uses wallNowMs`() = runTest {
+        val initialWall = 1_750_000_000_000L
+        val gateway = FakeGateway(
+            autoFailover = true,
+            proxyPick = "VN-TikTok-1",
+            globalPick = "VN-TikTok-1",
+            delays = mapOf(
+                ("VN-TikTok-1" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 220,
+                ("VN-TikTok-2" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 95,
+            ),
+            connectionsJson = """
+                {
+                  "connections": [
+                    {"id": 201, "start": ${initialWall - 10_000L}, "destinationPort": 443, "host": "a.com", "chains": ["VN-TikTok-1", "Proxy"], "upload": 512, "download": 0},
+                    {"id": 202, "start": ${initialWall - 11_000L}, "destinationPort": 443, "host": "b.com", "chains": ["VN-TikTok-1", "Proxy"], "upload": 1024, "download": 0}
+                  ]
+                }
+            """.trimIndent(),
+        )
+        gateway.wallNow = initialWall
+        gateway.monotonicNow = 100_000L
+
+        val engine = SmartFailoverEngine(gateway, confirmWaitMs = 0L)
+        // Stall detected against wallNowMs even though ping (220ms) is fast!
+        val firstSwitch = engine.runCheck(deadOnly = false, forceProbe = false)
+        assertNotNull(firstSwitch)
+        assertEquals("VN-TikTok-2", firstSwitch?.toLeaf)
+        assertTrue(engine.quarantine.isQuarantined("VN-TikTok-1", gateway.monotonicNow + 1_000L))
+
+        // Simulate huge backward & forward NTP wall-clock jumps while monotonic clock barely moved:
+        // cooldown & quarantine must remain anchored to monotonicNowMs!
+        gateway.wallNow -= 86_400_000L
+        gateway.monotonicNow += 2_000L
+        assertNull("Backward NTP jump must not bypass switch cooldown", engine.runCheck(deadOnly = false, forceProbe = false))
+
+        gateway.wallNow += 2 * 86_400_000L
+        assertNull("Forward NTP jump must not bypass monotonic switch cooldown", engine.runCheck(deadOnly = false, forceProbe = false))
+        assertTrue(
+            "Forward NTP jump must not prematurely expire monotonic quarantine",
+            engine.quarantine.isQuarantined("VN-TikTok-1", gateway.monotonicNow),
+        )
+    }
+
+    @Test
+    fun `switchFastest probes across batches, picks fastest alive candidate, aligns mirror, and closes old conns`() = runTest {
+        val gateway = FakeGateway(
+            autoFailover = false, // Manual notification/widget Fastest works even with auto-failover disabled
+            proxyPick = "VN-TikTok-1",
+            globalPick = "VN-TikTok-1",
+            extraNodes = listOf("VN-Fast-Wave2", "VN-Dead"),
+            delays = mapOf(
+                ("VN-TikTok-1" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 210,
+                ("VN-TikTok-2" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 150,
+                ("VN-Manual" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 180,
+                ("VN-Dead" to SMART_FAILOVER_PRIMARY_PROBE_URL) to -1,
+                ("VN-Dead" to SMART_FAILOVER_FALLBACK_PROBE_URL) to -1,
+                ("VN-Fast-Wave2" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 42,
+            ),
+            connectionsJson = """
+                {
+                  "connections": [
+                    {"id": 301, "start": 1000, "destinationPort": 443, "host": "old.com", "chains": ["VN-TikTok-1", "Proxy"], "upload": 64, "download": 64},
+                    {"id": 302, "start": 1000, "destinationPort": 443, "host": "keep.com", "chains": ["VN-Fast-Wave2", "Proxy"], "upload": 64, "download": 64}
+                  ]
+                }
+            """.trimIndent(),
+        )
+        val engine = SmartFailoverEngine(gateway, confirmWaitMs = 0L)
+        val outcome = engine.switchFastest()
+
+        assertNotNull(outcome)
+        assertEquals("Proxy", outcome?.groupName)
+        assertEquals("VN-TikTok-1", outcome?.fromLeaf)
+        assertEquals("VN-Fast-Wave2", outcome?.toLeaf)
+        assertEquals(42, outcome?.delayMs)
+        assertEquals(
+            listOf("Proxy" to "VN-Fast-Wave2", "GLOBAL" to "VN-Fast-Wave2"),
+            gateway.selections,
+        )
+        assertEquals(listOf("301"), gateway.closedConnections)
+        assertTrue(engine.quarantine.isQuarantined("VN-Dead", gateway.monotonicNow))
+
+        // Running switchFastest again when already on fastest node keeps it without closing connections
+        gateway.selections.clear()
+        gateway.closedConnections.clear()
+        assertNull(engine.switchFastest())
+        assertTrue(gateway.selections.isEmpty())
+        assertTrue(gateway.closedConnections.isEmpty())
+    }
+
     private class FakeGateway(
         private val autoFailover: Boolean,
         private val globalMode: Boolean = false,
@@ -435,30 +526,33 @@ class BackgroundSmartFailoverLogicTest {
         private var globalPick: String,
         private val delays: Map<Pair<String, String>, Int>,
         private val connectionsJson: String = """{"connections":[]}""",
+        private val extraNodes: List<String> = emptyList(),
         private val onProbe: (String) -> Unit = {},
         private val overridePick: () -> String? = { null },
         private val dynamicDelay: (String, String) -> Int? = { _, _ -> null },
     ) : SmartFailoverGateway {
-        var now: Long = 500_000L
+        var monotonicNow: Long = 500_000L
+        var wallNow: Long = 1_700_000_000_000L
         val selections = mutableListOf<Pair<String, String>>()
         val closedConnections = mutableListOf<String>()
         val probedUrls = mutableListOf<Pair<String, String>>()
 
         override suspend fun listProxiesJson(): String {
             val activeProxyPick = overridePick() ?: proxyPick
+            val baseLeaves = listOf("VN-TikTok-1", "VN-TikTok-2", "VN-Manual") + extraNodes
+            val globalAll = baseLeaves.joinToString(",") { "\"$it\"" }
+            val proxyAll = (listOf("剩余流量：10GB") + baseLeaves).joinToString(",") { "\"$it\"" }
+            val nodeEntries = (listOf("剩余流量：10GB") + baseLeaves).joinToString(",") {
+                """{"name": "$it", "type": "Vless"}"""
+            }
             return """
                 {
                   "order": ["GLOBAL", "Proxy"],
                   "groups": [
-                    {"name": "GLOBAL", "type": "Selector", "now": "$globalPick", "all": ["VN-TikTok-1", "VN-TikTok-2", "VN-Manual"], "hidden": true},
-                    {"name": "Proxy", "type": "Selector", "now": "$activeProxyPick", "all": ["剩余流量：10GB", "VN-TikTok-1", "VN-TikTok-2", "VN-Manual"], "hidden": false}
+                    {"name": "GLOBAL", "type": "Selector", "now": "$globalPick", "all": [$globalAll], "hidden": true},
+                    {"name": "Proxy", "type": "Selector", "now": "$activeProxyPick", "all": [$proxyAll], "hidden": false}
                   ],
-                  "nodes": [
-                    {"name": "剩余流量：10GB", "type": "Vless"},
-                    {"name": "VN-TikTok-1", "type": "Vless"},
-                    {"name": "VN-TikTok-2", "type": "Vless"},
-                    {"name": "VN-Manual", "type": "Vless"}
-                  ]
+                  "nodes": [$nodeEntries]
                 }
             """.trimIndent()
         }
@@ -489,7 +583,9 @@ class BackgroundSmartFailoverLogicTest {
 
         override fun isRunning(): Boolean = true
 
-        override fun nowMs(): Long = now
+        override fun monotonicNowMs(): Long = monotonicNow
+
+        override fun wallNowMs(): Long = wallNow
 
         override fun log(message: String) = Unit
     }

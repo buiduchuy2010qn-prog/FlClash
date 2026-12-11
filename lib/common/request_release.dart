@@ -267,6 +267,25 @@ class ReleaseDiscovery {
     }
   }
 
+  Map<String, dynamic>? _pickNewerRelease(
+    Map<String, dynamic>? a,
+    Map<String, dynamic>? b,
+  ) {
+    if (a == null) return b;
+    if (b == null) return a;
+    final va = switch (a['tag_name']) {
+      final String tag => ReleaseVersion.tryParse(tag),
+      _ => null,
+    };
+    final vb = switch (b['tag_name']) {
+      final String tag => ReleaseVersion.tryParse(tag),
+      _ => null,
+    };
+    if (va == null) return b;
+    if (vb == null) return a;
+    return vb > va ? b : a;
+  }
+
   Future<Map<String, dynamic>?> latestPlatformRelease({
     SelfUpdateAsset? asset,
     ReleaseOs? os,
@@ -290,16 +309,14 @@ class ReleaseDiscovery {
       asset: targetAsset,
       os: targetOs,
     );
-    if (fallback.release != null) {
-      return fallback.release;
-    }
     final feed = await _latestPlatformReleaseFromFeed(
-      skipTag: fallback.latestTag,
+      skipTag: fallback.answered ? fallback.latestTag : null,
       asset: targetAsset,
       os: targetOs,
     );
-    if (feed.release != null) {
-      return feed.release;
+    final chosen = _pickNewerRelease(fallback.release, feed.release);
+    if (chosen != null) {
+      return chosen;
     }
     if (fallback.answered || feed.answered) {
       return null;

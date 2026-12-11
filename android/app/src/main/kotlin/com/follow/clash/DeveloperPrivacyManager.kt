@@ -88,6 +88,8 @@ internal interface BankPrivacyHost {
     fun onCancelBankAlert() = Unit
 
     fun onRewarmAdbDaemonAsync() = Unit
+
+    fun onRewarmAdbDaemonImmediate() = onRewarmAdbDaemonAsync()
 }
 
 object DeveloperPrivacyManager {
@@ -541,6 +543,9 @@ object DeveloperPrivacyManager {
 
     fun setSingleFlag(context: Context, flag: String, enabled: Boolean): Map<String, Any?> =
         DeveloperPrivacyBankOps.setSingleFlag(context, flag, enabled)
+
+    internal fun setSingleFlag(host: BankPrivacyHost, flag: String, enabled: Boolean): Map<String, Any?> =
+        DeveloperPrivacyBankOps.setSingleFlag(host, flag, enabled)
 
     fun setAutoRestoreMinutes(context: Context, minutes: Int): Map<String, Any?> =
         DeveloperPrivacyAutoRestore.setAutoRestoreMinutes(context, minutes)

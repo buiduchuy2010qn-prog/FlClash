@@ -1,0 +1,406 @@
+package com.follow.clash.tether
+
+import android.os.Process
+import com.follow.clash.RootHotspotManager
+import com.follow.clash.adbpair.AdbAuthRejectedException
+import com.follow.clash.adbpair.AdbPacket
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.adbpair.AdbProtocolClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.security.KeyPairGenerator
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import kotlin.concurrent.thread
+
+class TetherSecurityAndWatchdogTest {
+
+    @Test
+    fun softKillSwitchGraceTerminatesAtBounded24PollsUnlessVpnStarting() {
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.GRACE_WAIT,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 10,
+                strictKillSwitch = false,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.GRACE_WAIT,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 23,
+                strictKillSwitch = false,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.STOP_VPN_LOST,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 24,
+                strictKillSwitch = false,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.GRACE_WAIT,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = false,
+                svcUp = true,
+                hotspotUp = true,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = false,
+                vpnStartingOrRequested = true,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 24,
+                strictKillSwitch = false,
+            ),
+        )
+    }
+
+    @Test
+    fun automationIdleTimeoutUsesMonotonicClockIndependentOfWallClockJumps() {
+        // Wall clock jumped forward 10 hours, but monotonic elapsed is only 30s -> must NOT idle-stop
+        assertEquals(
+            ShizukuTetherManager.AutomationStopReason.NONE,
+            ShizukuTetherManager.decideAutomationStopReason(
+                nowMs = 1_750_036_000_000L,
+                sleepTimerEndMs = 0L,
+                batteryGuardPercent = 0,
+                batteryPercent = 80,
+                isCharging = false,
+                idleAutoStopMinutes = 5,
+                clientCount = 0,
+                zeroClientsSinceMs = 100_000L,
+                monotonicNowMs = 130_000L,
+            ),
+        )
+        // Monotonic elapsed reaches 5 minutes -> stops even if wall clock jumped backward
+        assertEquals(
+            ShizukuTetherManager.AutomationStopReason.IDLE_TIMEOUT,
+            ShizukuTetherManager.decideAutomationStopReason(
+                nowMs = 1_000L,
+                sleepTimerEndMs = 0L,
+                batteryGuardPercent = 0,
+                batteryPercent = 80,
+                isCharging = false,
+                idleAutoStopMinutes = 5,
+                clientCount = 0,
+                zeroClientsSinceMs = 100_000L,
+                monotonicNowMs = 400_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun readCommandOutputCapturesMergedOutputAndNeverHangsBeyondTimeout() {
+        val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("win")
+        val fastCmd = if (isWindows) {
+            listOf("cmd", "/c", "echo hello-out && echo hello-err 1>&2")
+        } else {
+            listOf("sh", "-c", "echo hello-out; echo hello-err >&2")
+        }
+        val fastOut = TetherClientDiscovery.readCommandOutput(fastCmd, timeoutMs = 1500L)
+        assertTrue(fastOut.contains("hello-out"))
+        assertTrue(fastOut.contains("hello-err"))
+
+        val javaBin = File(System.getProperty("java.home"), if (isWindows) "bin/java.exe" else "bin/java").absolutePath
+        val hangCmd = listOf(javaBin, "-version")
+        assertTrue(TetherClientDiscovery.readCommandOutput(hangCmd, timeoutMs = 1500L).isNotBlank())
+
+        // Spawn a process that sleeps 10 seconds and verify readCommandOutput returns in < 2.2s
+        val slowCmd = if (isWindows) {
+            listOf("powershell", "-NoProfile", "-Command", "Write-Output 'partial'; Start-Sleep -Seconds 10")
+        } else {
+            listOf("sh", "-c", "echo partial; sleep 10")
+        }
+        val startNanos = System.nanoTime()
+        TetherClientDiscovery.readCommandOutput(slowCmd, timeoutMs = 400L)
+        val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+        assertTrue("Expected non-blocking timeout < 2200ms, got ${elapsedMs}ms", elapsedMs < 2200L)
+    }
+
+    @Test
+    fun shizukuUnbindRaceHelperDetectsStaleEpochAndInactiveSession() {
+        assertTrue(
+            ShizukuTetherManager.shouldUnbindAfterAsyncBind(
+                entryEpoch = 3L,
+                currentEpoch = 4L,
+                isSessionActive = false,
+                requireActive = false,
+                isVpnRunning = true,
+            ),
+        )
+        assertTrue(
+            ShizukuTetherManager.shouldUnbindAfterAsyncBind(
+                entryEpoch = 3L,
+                currentEpoch = 3L,
+                isSessionActive = false,
+                requireActive = true,
+                isVpnRunning = true,
+            ),
+        )
+        assertFalse(
+            ShizukuTetherManager.shouldUnbindAfterAsyncBind(
+                entryEpoch = 3L,
+                currentEpoch = 3L,
+                isSessionActive = true,
+                requireActive = true,
+                isVpnRunning = true,
+            ),
+        )
+    }
+
+    @Test
+    fun tetherBinderProviderAllowsOnlyShellRootAndSelfUid() {
+        assertTrue(TetherBinderProvider.isAuthorizedCallerUid(Process.SHELL_UID, 10245))
+        assertTrue(TetherBinderProvider.isAuthorizedCallerUid(Process.ROOT_UID, 10245))
+        assertTrue(TetherBinderProvider.isAuthorizedCallerUid(10245, 10245))
+        assertFalse(TetherBinderProvider.isAuthorizedCallerUid(10999, 10245))
+        assertFalse(TetherBinderProvider.isAuthorizedCallerUid(1000, 10245))
+        assertFalse(TetherBinderProvider.isAuthorizedCallerUid(-1, -1))
+    }
+
+    @Test
+    fun launchCommandsStrictlyValidateInputsAndSingleQuoteHazardousPaths() {
+        assertTrue(TetherLaunchCommands.isValidPackageName("com.follow.clash.dev"))
+        assertFalse(TetherLaunchCommands.isValidPackageName("com.follow.clash;id"))
+        assertFalse(TetherLaunchCommands.isValidPackageName("com.follow.clash\$(id)"))
+        assertFalse(TetherLaunchCommands.isValidPackageName(""))
+
+        val validSecret = "0123456789abcdef0123456789abcdef"
+        assertTrue(TetherLaunchCommands.isValidSecret(validSecret))
+        assertFalse(TetherLaunchCommands.isValidSecret("0123456789abcde")) // < 16 chars
+        assertFalse(TetherLaunchCommands.isValidSecret("0123456789abcdef_not_hex"))
+
+        assertNull(
+            TetherLaunchCommands.buildRespawnCommand(
+                apkPath = "/data/app/base.apk",
+                libPath = "/data/app/lib/arm64",
+                appProc = "app_process64",
+                packageName = "com.follow.clash;rm",
+                secret = validSecret,
+            ),
+        )
+
+        val trickyApk = "/data/app/~~a'b\$HOME`id`\"c==/com.follow.clash/base.apk"
+        val trickyLibs = "$trickyApk!/lib/arm64-v8a:/data/app/lib's"
+        assertEquals(
+            "'/data/app/~~a'\\''b\$HOME`id`\"c==/com.follow.clash/base.apk'",
+            TetherLaunchCommands.posixSingleQuote(trickyApk),
+        )
+
+        val respawn = TetherLaunchCommands.buildRespawnCommand(
+            apkPath = trickyApk,
+            libPath = trickyLibs,
+            appProc = "app_process64",
+            packageName = "com.follow.clash",
+            secret = validSecret,
+        )
+        val adbCmd = TetherLaunchCommands.buildAdbLaunchCommand(
+            apkPath = trickyApk,
+            libPath = trickyLibs,
+            appProc = "app_process64",
+            packageName = "com.follow.clash",
+            secret = validSecret,
+            logFile = "/data/local/tmp/flclash_tether.log",
+        )
+        val rootScript = TetherLaunchCommands.buildRootLaunchScript(
+            apkPath = trickyApk,
+            libPath = trickyLibs,
+            appProc = "app_process64",
+            packageName = "com.follow.clash",
+            secret = validSecret,
+            logFile = "/data/local/tmp/flclash_tether.log",
+        )
+        assertNotNull(respawn)
+        assertNotNull(adbCmd)
+        assertNotNull(rootScript)
+        assertFalse("Must not use outer double-quoted sh -c", respawn!!.contains("sh -c \""))
+        assertFalse("Must not use outer double-quoted sh -c", adbCmd!!.contains("sh -c \""))
+        assertFalse("Must not use outer double-quoted su 2000 -c", rootScript!!.contains("su 2000 -c \""))
+    }
+
+    @Test
+    fun rootHotspotExcludesUpstreamWlan0DefaultRouteAndHonorsPersistedCleanupFlag() {
+        val routeTableAll = """
+            default via 192.168.1.1 dev wlan0 table 1022 proto static mtu 1500
+            default via 10.64.0.1 dev rmnet_data1 table 1015 proto static
+            192.168.43.0/24 dev swlan0 proto kernel scope link src 192.168.43.1
+            default dev tun0 table 1030 proto static scope link
+        """.trimIndent()
+        val upstreams = RootHotspotManager.parseUpstreamDefaultRouteIfaces(routeTableAll)
+        assertEquals(setOf("wlan0", "rmnet_data1"), upstreams)
+
+        val filtered = RootHotspotManager.filterDownstreamInterfaces(
+            candidateIfaces = listOf("wlan0", "swlan0", "rndis0", "tun0"),
+            tunIface = "tun0",
+            upstreamDefaultIfaces = upstreams,
+        )
+        assertEquals(listOf("swlan0", "rndis0"), filtered)
+
+        val enableScript = RootHotspotManager.buildEnableScript()
+        assertTrue(enableScript.contains("ip -4 route show table all"))
+        assertTrue(enableScript.contains("UPSTREAM_IFACES"))
+
+        assertTrue(RootHotspotManager.shouldCleanupOnDisableIfActive(inMemoryActive = false, persistedActive = true))
+        assertTrue(RootHotspotManager.shouldCleanupOnDisableIfActive(inMemoryActive = true, persistedActive = false))
+        assertFalse(RootHotspotManager.shouldCleanupOnDisableIfActive(inMemoryActive = false, persistedActive = false))
+    }
+
+    @Test
+    fun softApTimeoutControllerPersistsBeforeZeroWriteAndRecoversOrphanedCrashState() {
+        var globalTimeout: Int? = 1
+        var persistedTimeout: Int? = null
+        val storage = object : TetherSoftApHelper.TimeoutStorage {
+            override fun readGlobalTimeout(): Int? = globalTimeout
+            override fun writeGlobalTimeout(value: Int): Boolean {
+                globalTimeout = value
+                return true
+            }
+            override fun readPersistedTimeout(): Int? = persistedTimeout
+            override fun writePersistedTimeout(value: Int) {
+                persistedTimeout = value
+            }
+            override fun clearPersistedTimeout() {
+                persistedTimeout = null
+            }
+        }
+
+        val firstSession = TetherSoftApHelper.KeepAwakeAndTimeoutController()
+        firstSession.disableIdleTimeoutWithStorage(storage)
+        assertEquals(0, globalTimeout)
+        assertEquals("Must persist original timeout=1 before writing 0", 1, persistedTimeout)
+
+        // Simulate crash + restarted controller calling disableIdleTimeout again while global is still 0
+        val secondSessionAfterCrash = TetherSoftApHelper.KeepAwakeAndTimeoutController()
+        secondSessionAfterCrash.disableIdleTimeoutWithStorage(storage)
+        assertEquals("Must not clobber persisted timeout=1 with crashed 0", 1, persistedTimeout)
+
+        // Simulate another crash, then hotspot confirmed inactive -> restoreOrphanedTimeoutIfNeeded
+        assertTrue(TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(storage))
+        assertEquals(1, globalTimeout)
+        assertNull(persistedTimeout)
+        assertFalse(TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(storage))
+    }
+
+    @Test
+    fun adbProtocolClientThrowsAdbAuthRejectedExceptionWhenDeviceRejectsPublicKey() {
+        val kpg = KeyPairGenerator.getInstance("RSA")
+        kpg.initialize(2048)
+        val kp = kpg.generateKeyPair()
+        val certDer = AdbPairClient.buildSelfSignedX509Der(kp)
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(ByteArrayInputStream(certDer)) as X509Certificate
+
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val token = ByteArray(20) { (it + 7).toByte() }
+        val serverThread = thread {
+            server.use { srv ->
+                srv.accept().use { sock ->
+                    val input = DataInputStream(sock.inputStream)
+                    val output = sock.outputStream
+                    assertEquals(AdbProtocolClient.A_CNXN, AdbProtocolClient.readPacket(input).command)
+                    // 1. Challenge -> expect AUTH_SIGNATURE
+                    AdbProtocolClient.writePacket(
+                        output,
+                        AdbPacket(AdbProtocolClient.A_AUTH, AdbProtocolClient.AUTH_TOKEN, 0, token),
+                    )
+                    val sigPkt = AdbProtocolClient.readPacket(input)
+                    assertEquals(AdbProtocolClient.AUTH_SIGNATURE, sigPkt.arg0)
+                    // 2. Reject signature -> expect AUTH_RSAPUBLICKEY
+                    AdbProtocolClient.writePacket(
+                        output,
+                        AdbPacket(AdbProtocolClient.A_AUTH, AdbProtocolClient.AUTH_TOKEN, 0, token),
+                    )
+                    val pubPkt = AdbProtocolClient.readPacket(input)
+                    assertEquals(AdbProtocolClient.AUTH_RSAPUBLICKEY, pubPkt.arg0)
+                    // 3. Reject RSA public key -> client must throw AdbAuthRejectedException
+                    AdbProtocolClient.writePacket(
+                        output,
+                        AdbPacket(AdbProtocolClient.A_AUTH, AdbProtocolClient.AUTH_TOKEN, 0, token),
+                    )
+                }
+            }
+        }
+
+        try {
+            AdbProtocolClient.connect(
+                host = "127.0.0.1",
+                port = server.localPort,
+                privateKey = kp.private,
+                certificate = cert,
+                timeoutMs = 4000,
+            )
+            fail("Expected AdbAuthRejectedException")
+        } catch (rejected: AdbAuthRejectedException) {
+            assertTrue(rejected.message.orEmpty().contains("ADB authentication rejected by device"))
+            assertTrue(AdbTetherLauncher.isAuthRejected(rejected))
+            assertTrue(AdbTetherLauncher.isAuthRejected(IOException("wrap", rejected)))
+        }
+        serverThread.join(4000)
+    }
+
+    @Test
+    fun manifestAndBackupXmlRulesEnforceSecurityInvariants() {
+        val manifestText = File("src/main/AndroidManifest.xml").readText()
+        assertFalse(
+            "QuickActionActivity must not expose TOGGLE_HOTSPOT intent-filter",
+            manifestText.contains(".action.TOGGLE_HOTSPOT"),
+        )
+
+        val expectedExclusions = listOf(
+            """domain="file" path="adbpair"""",
+            """domain="sharedpref" path="flclash_adb_helper.xml"""",
+            """domain="sharedpref" path="flclash_shizuku_tether.xml"""",
+            """domain="sharedpref" path="flclash_dev_privacy.xml"""",
+            """domain="sharedpref" path="flclash_quick_action_auth.xml"""",
+        )
+        val backupXml = File("src/main/res/xml/backup_rules.xml").readText()
+        val extractionXml = File("src/main/res/xml/data_extraction_rules.xml").readText()
+        val cloudSection = extractionXml.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>")
+        val transferSection = extractionXml.substringAfter("<device-transfer>").substringBefore("</device-transfer>")
+
+        for (rule in expectedExclusions) {
+            assertTrue("backup_rules.xml missing $rule", backupXml.contains(rule))
+            assertTrue("data_extraction_rules.xml cloud-backup missing $rule", cloudSection.contains(rule))
+            assertTrue("data_extraction_rules.xml device-transfer missing $rule", transferSection.contains(rule))
+        }
+    }
+}

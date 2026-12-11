@@ -215,7 +215,11 @@ class TetherUserService() : ITetherService.Stub() {
     override fun isWifiHotspotActive(): Boolean = runCatching {
         val context = resolveShellContext()
         val tm = context.getSystemService("tethering")
-        isWifiHotspotActiveInternal(context, tm)
+        val active = isWifiHotspotActiveInternal(context, tm)
+        if (!active && !isTetheringActive()) {
+            TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(context)
+        }
+        active
     }.getOrDefault(false)
 
     override fun getUpstreamStatusJson(): String {

@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/smart_hub/leak_check_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,4 +41,148 @@ void main() {
     expect(isBlockedByAdBlock('google.com'), isFalse);
     expect(isBlockedByAdBlock('tiktok.com'), isFalse);
   });
+
+  test(
+    'isEncryptedDnsUrl and isEncryptedDnsConfig require real encrypted upstreams',
+    () {
+      for (final encrypted in const [
+        'https://1.1.1.1/dns-query',
+        'tls://1.1.1.1:853',
+        'quic://dns.adguard-dns.com',
+        'h3://dns.google/dns-query',
+        'doh://cloudflare-dns.com/dns-query',
+        'dot://dns.quad9.net',
+        'doq://dns.adguard.com',
+      ]) {
+        expect(isEncryptedDnsUrl(encrypted), isTrue, reason: encrypted);
+      }
+      for (final plain in const [
+        '1.1.1.1',
+        'udp://1.1.1.1:53',
+        'tcp://8.8.8.8:53',
+        'http://1.1.1.1/dns-query',
+        'system',
+        'dhcp://en0',
+      ]) {
+        expect(isEncryptedDnsUrl(plain), isFalse, reason: plain);
+      }
+
+      expect(isEncryptedDnsConfig(baselineDns), isTrue);
+      expect(isEncryptedDnsConfig(const Dns(enable: false)), isFalse);
+      expect(
+        isEncryptedDnsConfig(
+          const Dns(
+            enable: true,
+            enhancedMode: DnsMode.fakeIp,
+            nameserver: ['udp://1.1.1.1:53', 'tcp://8.8.8.8:53'],
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        isEncryptedDnsConfig(
+          const Dns(
+            enable: true,
+            enhancedMode: DnsMode.normal,
+            nameserver: ['1.1.1.1'],
+            fallback: ['tls://1.0.0.1:853'],
+          ),
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'resolveEffectiveDns applies baselineDns fallback and active overrides',
+    () {
+      final defaultResolved = resolveEffectiveDns(
+        overrides: const ProfileOverrides(),
+      );
+      expect(defaultResolved.enable, isTrue);
+      expect(isEncryptedDnsConfig(defaultResolved), isTrue);
+
+      final plainProfileNoOverrides = resolveEffectiveDns(
+        overrides: const ProfileOverrides(),
+        profileDns: const {
+          'enable': true,
+          'enhanced-mode': 'fake-ip',
+          'nameserver': ['udp://1.1.1.1:53'],
+        },
+      );
+      expect(isEncryptedDnsConfig(plainProfileNoOverrides), isFalse);
+
+      final overriddenToDoh = resolveEffectiveDns(
+        overrides: const ProfileOverrides(
+          dns: Dns(enable: true, nameserver: ['https://1.1.1.1/dns-query']),
+          dnsOverrideKeys: {DnsOverrideKey.enable, DnsOverrideKey.nameserver},
+        ),
+        profileDns: const {
+          'enable': true,
+          'nameserver': ['udp://1.1.1.1:53'],
+        },
+      );
+      expect(isEncryptedDnsConfig(overriddenToDoh), isTrue);
+    },
+  );
+
+  test(
+    'isIpv6LeakDetected flags direct IPv6 exposure without IPv6 TUN capture',
+    () {
+      const v6Isp = LeakProbeRecord(ip: '2001:db8::10');
+      const v6Proxy = LeakProbeRecord(ip: '2606:4700::99');
+      const v6Empty = LeakProbeRecord();
+
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: true,
+          ipv6Enabled: true,
+          tunnelIpv6: v6Isp,
+          directIpv6: v6Isp,
+        ),
+        isTrue,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: false,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Empty,
+          directIpv6: v6Isp,
+        ),
+        isTrue,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: true,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Empty,
+          directIpv6: v6Isp,
+        ),
+        isTrue,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: false,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Proxy,
+          directIpv6: v6Isp,
+        ),
+        isFalse,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: false,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Empty,
+          directIpv6: v6Empty,
+        ),
+        isFalse,
+      );
+    },
+  );
 }

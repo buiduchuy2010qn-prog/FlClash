@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
@@ -10,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/app_paths.dart';
 import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
@@ -33,6 +36,10 @@ class _StubProfileSecurityNotifier extends ProfileSecurityNotifier {
 
   ProfileSecurityReport nextReport;
   var scanCalls = 0;
+
+  @override
+  Future<Set<String>> readHijackedSensitiveHostKeys(Profile profile) async =>
+      const {'ibanking.vietcombank.com.vn'};
 
   @override
   Future<ProfileSecurityReport?> scanProfile(
@@ -366,4 +373,189 @@ void main() {
     expect(find.byType(ProfileSecuritySheet), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Auto Harden preserves user hosts, disables MITM, enforces cert verify, '
+    'persists hardening, and resolves mitigated findings on rescan',
+    (tester) async {
+      final home = Directory.systemTemp.createTempSync('flclash-harden-sheet-');
+      addTearDown(() {
+        if (home.existsSync()) home.deleteSync(recursive: true);
+      });
+      await useAppPaths(home);
+
+      final profile = _testProfile(501, label: 'Hardening Profile');
+      File(await appPath.getProfilePath('501'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('''
+allow-lan: true
+external-controller: 0.0.0.0:9090
+mitm:
+  enable: true
+  decrypt-untrusted: true
+hosts:
+  ibanking.vietcombank.com.vn: 203.0.113.99
+  accounts.google.com: 198.51.100.42
+dns:
+  enable: true
+  nameserver:
+    - 203.0.113.55
+proxies:
+  - name: Plain-HTTP
+    type: http
+    server: 198.51.100.10
+    port: 8080
+  - name: SG-TLS
+    type: trojan
+    server: sg.example.com
+    port: 443
+    password: secret
+  - name: JP-TLS
+    type: trojan
+    server: jp.example.com
+    port: 443
+    password: secret
+rules:
+  - IP-CIDR,192.168.1.0/24,Proxy
+  - DOMAIN,router.lan,Proxy
+  - MATCH,Proxy
+''');
+
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1
+        ..padding = const FakeViewPadding(top: 24, bottom: 16);
+      addTearDown(tester.view.reset);
+
+      final setupAction = _RecordingSetupAction();
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          setupActionProvider.overrideWith(() => setupAction),
+        ],
+      );
+      container.listen(configProvider, (_, _) {});
+      addTearDown(container.dispose);
+      globalState.container = container;
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update(
+            (state) => state.copyWith(
+              hosts: const {'my-nas.home': '192.168.1.50'},
+              mitm: const Mitm(
+                enable: true,
+                decryptUntrusted: true,
+                capture: true,
+                skipServerCertVerify: true,
+              ),
+            ),
+          );
+      container
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(checkCertificate: false));
+
+      Future<void> pumpRealIoUntil(bool Function() done) async {
+        for (var i = 0; i < 100 && !done(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+      }
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: ProfileSecuritySheet(profile: profile),
+            ),
+          ),
+        ),
+      );
+      await pumpRealIoUntil(
+        () => container.read(profileSecurityProvider)[501] != null,
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
+      final beforeReport = container.read(profileSecurityProvider)[501]!;
+      expect(beforeReport.isDangerous, isTrue);
+      expect(
+        beforeReport.findings.map((f) => f.code),
+        containsAll([
+          SecurityFindingCode.mitmEnabled,
+          SecurityFindingCode.externalControllerExposed,
+          SecurityFindingCode.sensitiveHostsHijack,
+          SecurityFindingCode.allowLanForced,
+          SecurityFindingCode.unencryptedCustomDns,
+          SecurityFindingCode.privateLanRoutedToProxy,
+          SecurityFindingCode.plaintextNodes,
+        ]),
+      );
+
+      await tester.tap(find.text(l10n.securityAutoHarden));
+      await tester.pump();
+      await pumpRealIoUntil(() {
+        final current = container.read(profileSecurityProvider)[501];
+        return current != null && !current.isDangerous;
+      });
+      await tester.pumpAndSettle();
+
+      final patch = container.read(patchClashConfigProvider);
+      expect(patch.hosts['my-nas.home'], '192.168.1.50');
+      expect(
+        patch.hosts['ibanking.vietcombank.com.vn'],
+        'ibanking.vietcombank.com.vn',
+      );
+      expect(patch.hosts['accounts.google.com'], 'accounts.google.com');
+      expect(patch.mitm.enable, isFalse);
+      expect(patch.mitm.decryptUntrusted, isFalse);
+      expect(patch.mitm.capture, isFalse);
+      expect(patch.mitm.skipServerCertVerify, isFalse);
+      expect(container.read(appSettingProvider).checkCertificate, isTrue);
+      expect(container.read(hardenedSecurityProfilesProvider), contains(501));
+
+      final afterReport = container.read(profileSecurityProvider)[501]!;
+      expect(afterReport.isDangerous, isFalse);
+      expect(afterReport.score, 88);
+      expect(afterReport.level, ProfileRiskLevel.caution);
+      expect(afterReport.findings.map((f) => f.code).toList(), [
+        SecurityFindingCode.plaintextNodes,
+      ]);
+      expect(afterReport.scannedRules, 3);
+      expect(
+        find.text('88/100 · ${l10n.securityLevelCaution}'),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.securityAutoHarden), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ListItem),
+          matching: find.text(l10n.securityAutoHardenApplied),
+        ),
+        findsOneWidget,
+      );
+
+      final reloaded = ProviderContainer();
+      addTearDown(reloaded.dispose);
+      await reloaded
+          .read(trustedSecurityProfilesProvider.notifier)
+          .ensureHydrated();
+      expect(
+        reloaded
+            .read(trustedSecurityProfilesProvider.notifier)
+            .isProfileHardened(501),
+        isTrue,
+      );
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

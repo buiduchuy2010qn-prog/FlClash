@@ -28,6 +28,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import kotlinx.coroutines.CoroutineScope
@@ -154,12 +155,15 @@ class BankGuardService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
         }
+        // SCREEN_ON, SCREEN_OFF, and USER_PRESENT are OS protected broadcasts, and
+        // SystemUI sends USER_PRESENT from an app UID on Android 14-16, which a
+        // RECEIVER_NOT_EXPORTED receiver never receives.
         runCatching {
             ContextCompat.registerReceiver(
                 this,
                 screenReceiver,
                 filter,
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                ContextCompat.RECEIVER_EXPORTED,
             )
         }
     }
@@ -290,11 +294,14 @@ class BankGuardService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        val reopenIntent = Intent(Components.ACTION_LAUNCH_BANK_SAFE).apply {
-            component = Components.quickActionActivity
-            putExtra(Components.EXTRA_BANK_PACKAGE, bankPkg)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
+        val reopenIntent = QuickActionAuth.attach(
+            appCtx,
+            Intent(Components.ACTION_LAUNCH_BANK_SAFE).apply {
+                component = Components.quickActionActivity
+                putExtra(Components.EXTRA_BANK_PACKAGE, bankPkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+        )
         val reopenPi = PendingIntent.getActivity(
             appCtx,
             REQ_ALERT_REOPEN,

@@ -1,10 +1,14 @@
 package com.follow.clash
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageInstaller
 import com.follow.clash.plugins.AppPackageInstaller
+import com.follow.clash.plugins.AppPermissionBridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -78,6 +82,60 @@ class UpdateInstallerAndCleanerTest {
             assertFalse(filesUpdate.exists())
             assertFalse(looseApk.exists())
             assertTrue(keptFile.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun installerRequestCodesAvoidBatteryAndPermissionCollisionsAndIncludeLaunchFlags() {
+        val batteryPluginRequestCode = 1005
+        assertEquals(1007, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
+        assertEquals(1008, AppPackageInstaller.INSTALL_APK_REQUEST_CODE)
+        assertNotEquals(batteryPluginRequestCode, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
+        assertNotEquals(batteryPluginRequestCode, AppPackageInstaller.INSTALL_APK_REQUEST_CODE)
+        assertNotEquals(AppPermissionBridge.VPN_PERMISSION_REQUEST_CODE, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
+        assertNotEquals(AppPermissionBridge.LOCAL_NETWORK_PERMISSION_REQUEST_CODE, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
+
+        val flags = AppPackageInstaller.INSTALLER_LAUNCH_FLAGS
+        assertTrue((flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+        assertTrue((flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
+    }
+
+    @Test
+    fun cleanerMeasuresAndDeduplicatesBytesBeforeDownloadManagerRemovalDeletesFiles() {
+        val root = Files.createTempDirectory("cleaner_dm_test").toFile()
+        try {
+            val extUpdate = File(root, "ext/update").apply { mkdirs() }
+            val looseApk = File(root, "ext/FlClash-loose.apk")
+            val dmOnlyApk = File(root, "dm/FlClash-dm.apk").apply { parentFile?.mkdirs() }
+            val overlapInUpdateDir = File(extUpdate, "FlClash-overlap.apk")
+
+            overlapInUpdateDir.writeBytes(ByteArray(4096))
+            looseApk.writeBytes(ByteArray(1024))
+            dmOnlyApk.writeBytes(ByteArray(2048))
+
+            val resolvedDmFile = UpdateStorageCleaner.resolveDownloadLocalFile(dmOnlyApk.toURI().toString())
+            val resolvedOverlap = UpdateStorageCleaner.resolveDownloadLocalFile(overlapInUpdateDir.toURI().toString())
+            assertEquals(dmOnlyApk.canonicalPath, resolvedDmFile?.canonicalPath)
+            assertNull(UpdateStorageCleaner.resolveDownloadLocalFile("content://downloads/public_downloads/1"))
+            assertNull(UpdateStorageCleaner.resolveDownloadLocalFile(""))
+
+            val freed = UpdateStorageCleaner.cleanDirectories(
+                dirsToClean = listOf(extUpdate),
+                looseApks = listOf(looseApk, File(extUpdate, "../update/FlClash-overlap.apk")),
+                downloadFiles = listOfNotNull(resolvedDmFile, resolvedOverlap),
+                beforeDelete = {
+                    // Simulate DownloadManager.remove(...) deleting tracked files on disk first!
+                    overlapInUpdateDir.delete()
+                    dmOnlyApk.delete()
+                },
+            )
+
+            assertEquals(4096L + 1024L + 2048L, freed)
+            assertFalse(extUpdate.exists())
+            assertFalse(looseApk.exists())
+            assertFalse(dmOnlyApk.exists())
         } finally {
             root.deleteRecursively()
         }

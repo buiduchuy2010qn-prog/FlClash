@@ -38,7 +38,7 @@ object AdbHelperRegistry {
 
     fun secret(context: Context): String {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.getString(KEY_SECRET, null)?.let { if (it.length >= 16) return it }
+        prefs.getString(KEY_SECRET, null)?.let { if (TetherLaunchCommands.isValidSecret(it)) return it }
         val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val created = bytes.joinToString("") { "%02x".format(it) }
         prefs.edit().putString(KEY_SECRET, created).apply()

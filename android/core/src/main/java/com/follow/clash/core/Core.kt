@@ -72,11 +72,13 @@ object Core {
         options: TunOptions,
     ) = synchronized(tunLock) {
         NativeCore.setPlatformHost(Host(protect, resolveUid, resolvePackage))
+        var handle = 0L
         try {
-            val handle = NativeCore.adoptFd(fd)
+            handle = NativeCore.adoptFd(fd)
             check(handle != 0L) { "the core is not running" }
             client.call("tun.start", options.params(handle))
         } catch (error: Exception) {
+            if (handle != 0L) runCatching { NativeCore.discardFd(handle) }
             NativeCore.setPlatformHost(null)
             throw error
         }
@@ -88,6 +90,11 @@ object Core {
             try {
                 client.call("tun.stop")
             } catch (error: CoreCallException) {
+                if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "created") {
+                    Log.w(TAG, "tun.stop failed: ${error.message}")
+                }
+            } catch (error: Exception) {
+                if (error is InterruptedException) Thread.currentThread().interrupt()
                 Log.w(TAG, "tun.stop failed: ${error.message}")
             } finally {
                 NativeCore.setPlatformHost(null)
@@ -104,12 +111,15 @@ object Core {
     ): String =
         synchronized(tetherLock) {
             if (fd < 0) return "invalid tun descriptor"
+            var handle = 0L
             try {
-                val handle = NativeCore.adoptFd(fd)
+                handle = NativeCore.adoptFd(fd)
                 check(handle != 0L) { "the core is not running" }
                 client.call("tun.startTether", tetherStartParams(handle, mtu, address, dns, allowQuic))
                 ""
             } catch (error: Exception) {
+                if (handle != 0L) runCatching { NativeCore.discardFd(handle) }
+                if (error is InterruptedException) Thread.currentThread().interrupt()
                 Log.w(TAG, "tun.startTether failed: ${error.message}")
                 error.message.orEmpty().ifEmpty { "tun.startTether failed" }
             }
@@ -151,8 +161,13 @@ object Core {
     fun stopListener() {
         stopTetherTun()
         try {
-            if (client.engineRunning()) client.call("engine.stop")
+            client.call("engine.stop")
         } catch (error: CoreCallException) {
+            if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "created") {
+                Log.w(TAG, "engine.stop failed: ${error.message}")
+            }
+        } catch (error: Exception) {
+            if (error is InterruptedException) Thread.currentThread().interrupt()
             Log.w(TAG, "engine.stop failed: ${error.message}")
         }
     }
@@ -187,7 +202,11 @@ object Core {
             if (previous != 0L) NativeCore.close(previous)
             if (callback != null) {
                 bridgeSession = NativeCore.open { frame ->
-                    callback(frame)
+                    try {
+                        callback(frame)
+                    } catch (error: Throwable) {
+                        Log.w(TAG, "event listener callback failed: ${error.message}")
+                    }
                     true
                 }
             }

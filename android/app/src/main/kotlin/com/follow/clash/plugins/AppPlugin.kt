@@ -21,6 +21,7 @@ import com.follow.clash.UpdateStorageCleaner
 import com.follow.clash.VpnConsentRequest
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.common.saveAppLocale
 import com.follow.clash.getPackageIconPath
@@ -124,7 +125,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private val switchFastestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == "${GlobalState.application.packageName}.action.SWITCH_FASTEST") {
+            if (intent?.action == Components.ACTION_SWITCH_FASTEST &&
+                ServiceRuntimeHooks.isFlutterUiVisible()
+            ) {
                 onMainThread { channel.invokeMethod("switchFastestProxy", null) }
             }
         }
@@ -431,7 +434,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     private fun watchSwitchFastest(context: Context) {
-        val filter = IntentFilter("${GlobalState.application.packageName}.action.SWITCH_FASTEST")
+        val filter = IntentFilter(Components.ACTION_SWITCH_FASTEST)
         context.registerReceiverCompat(switchFastestReceiver, filter, exported = false)
         switchFastestContext = context
     }
@@ -457,6 +460,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        ServiceRuntimeHooks.setFlutterUiVisible(false)
         attachedEngineCount.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
         val appCtx = binding.applicationContext
         GlobalState.launch(Dispatchers.IO) {

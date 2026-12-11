@@ -4,4 +4,9 @@
     <exclude domain="file" path="usage.sqlite-wal" />
     <exclude domain="file" path="usage.sqlite-shm" />
     <exclude domain="file" path="usage.sqlite-journal" />
+    <exclude domain="file" path="adbpair" />
+    <exclude domain="sharedpref" path="flclash_adb_helper.xml" />
+    <exclude domain="sharedpref" path="flclash_shizuku_tether.xml" />
+    <exclude domain="sharedpref" path="flclash_dev_privacy.xml" />
+    <exclude domain="sharedpref" path="flclash_quick_action_auth.xml" />
 </full-backup-content>

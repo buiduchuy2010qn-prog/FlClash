@@ -1,5 +1,6 @@
 package com.follow.clash
 
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.plugins.AppPlugin
 import com.follow.clash.plugins.BatteryPlugin
 import com.follow.clash.plugins.LinkPlugin
@@ -21,7 +22,18 @@ class MainActivity : FlutterActivity() {
         ServiceState.attachFlutterEngine(flutterEngine)
     }
 
+    override fun onStart() {
+        super.onStart()
+        ServiceRuntimeHooks.setFlutterUiVisible(true)
+    }
+
+    override fun onStop() {
+        ServiceRuntimeHooks.setFlutterUiVisible(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        ServiceRuntimeHooks.setFlutterUiVisible(false)
         flutterEngine?.let(ServiceState::detachFlutterEngine)
         super.onDestroy()
     }

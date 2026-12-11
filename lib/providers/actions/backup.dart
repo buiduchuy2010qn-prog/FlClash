@@ -8,6 +8,8 @@ typedef BackupFetch = Future<String?> Function(String downloadPath);
 
 @Riverpod(keepAlive: true)
 class BackupAction extends _$BackupAction {
+  static const _customWallpaperEntry = 'custom_wallpaper.img';
+
   @override
   void build() {}
 
@@ -90,18 +92,26 @@ class BackupAction extends _$BackupAction {
       hideTimeoutProxies: config.proxiesStyleProps.hideTimeoutProxies,
     );
     final archivePath = join(workDir, 'backup.zip');
+    final homeDirPath = await appPath.homeDirPath;
+    final entries = [
+      ...BackupEntries.of(
+        profileIds: profileIds,
+        scriptIds: scriptIds,
+        providers: providers,
+        mitmModules: mitmModules,
+      ),
+      if (await File(
+        BackupEntries.resolve(homeDirPath, _customWallpaperEntry),
+      ).exists())
+        _customWallpaperEntry,
+    ];
     try {
       await backupTask((
         archivePath: archivePath,
         configMap: configMap,
         databaseSnapshotPath: databaseSnapshotPath,
-        homeDirPath: await appPath.homeDirPath,
-        entries: BackupEntries.of(
-          profileIds: profileIds,
-          scriptIds: scriptIds,
-          providers: providers,
-          mitmModules: mitmModules,
-        ),
+        homeDirPath: homeDirPath,
+        entries: entries,
       ));
     } on BackupException catch (e) {
       throw _backupError(e);
@@ -125,7 +135,11 @@ class BackupAction extends _$BackupAction {
     final previousProviders = await database.clashProvidersDao.query().get();
     final putBack = stagingDirPath == null
         ? null
-        : await _copyStagedFiles(data, stagingDirPath);
+        : await _copyStagedFiles(
+            data,
+            stagingDirPath,
+            includeSettingsFiles: config != null,
+          );
     try {
       await database.restore(
         data.profiles,
@@ -149,6 +163,10 @@ class BackupAction extends _$BackupAction {
       await _restoreMitmModules();
       return;
     }
+    await _syncRestoredWallpaper(
+      stagingDirPath: stagingDirPath,
+      isOverride: isOverride,
+    );
     final rawExtras = switch (configMap?[SmartHubBackupCodec.key]) {
       final Map map => Map<String, dynamic>.from(map),
       _ => null,
@@ -187,11 +205,35 @@ class BackupAction extends _$BackupAction {
     }
     if (rawExtras != null && ref.mounted) {
       await _wakeRestoredSmartHubProviders();
+    } else if (ref.mounted) {
+      ref.invalidate(wallpaperProvider);
+      await ref.read(wallpaperProvider.notifier).ensureHydrated();
     }
     if (!ref.mounted) {
       return;
     }
     await _restoreMitmModules();
+  }
+
+  Future<void> _syncRestoredWallpaper({
+    required String? stagingDirPath,
+    required bool isOverride,
+  }) async {
+    if (stagingDirPath == null) return;
+    final homeDirPath = await appPath.homeDirPath;
+    final targetPath = BackupEntries.resolve(
+      homeDirPath,
+      _customWallpaperEntry,
+    );
+    final staged = File(
+      BackupEntries.resolve(stagingDirPath, _customWallpaperEntry),
+    );
+    if (await staged.exists()) {
+      await preferences.setWallpaperPath(targetPath);
+    } else if (isOverride) {
+      await File(targetPath).safeDelete();
+      await preferences.setWallpaperPath(null);
+    }
   }
 
   Future<bool?> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
@@ -240,6 +282,8 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(tetherIncludeUsbProvider);
     ref.invalidate(autoSwitchNodeByNetworkProvider);
     ref.invalidate(rootHotspotShareProvider);
+    ref.invalidate(subscriptionInsightsProvider);
+    ref.invalidate(portalAccountsProvider);
     ref.invalidate(wallpaperProvider);
     return restoredHideTimeout;
   }
@@ -274,6 +318,16 @@ class BackupAction extends _$BackupAction {
     if (!ref.mounted) {
       return;
     }
+    ref.invalidate(subscriptionInsightsProvider);
+    ref.invalidate(portalAccountsProvider);
+    ref.read(subscriptionInsightsProvider);
+    ref.read(portalAccountsProvider);
+    if (ref.read(optimize4gPresetProvider)) {
+      ref.read(optimize4gPresetProvider.notifier).applyOwnPreset();
+    }
+    if (ref.read(speedBoostPresetProvider)) {
+      ref.read(speedBoostPresetProvider.notifier).applyOwnPreset();
+    }
     if (ref.read(mobileAppPluginProvider) != null) {
       await cellular.pushAutoVpnSettings();
       if (!ref.mounted) {
@@ -300,8 +354,9 @@ class BackupAction extends _$BackupAction {
   /// is how a restore whose rows fail takes them back out.
   Future<Future<void> Function()> _copyStagedFiles(
     MigrationData data,
-    String stagingDirPath,
-  ) async {
+    String stagingDirPath, {
+    required bool includeSettingsFiles,
+  }) async {
     final homeDirPath = await appPath.homeDirPath;
     final replacedDirPath = join(stagingDirPath, 'replaced');
     final copied = <String, bool>{};
@@ -318,8 +373,12 @@ class BackupAction extends _$BackupAction {
       }
     }
 
+    final entries = [
+      ...BackupEntries.ofData(data),
+      if (includeSettingsFiles) _customWallpaperEntry,
+    ];
     try {
-      for (final entry in BackupEntries.ofData(data)) {
+      for (final entry in entries) {
         final staged = File(BackupEntries.resolve(stagingDirPath, entry));
         if (!await staged.exists()) {
           continue;

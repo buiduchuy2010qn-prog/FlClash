@@ -126,16 +126,13 @@ class CoreStateSync {
       return const [];
     }
     _seen = event.seq;
-    if (event.origin == ChangeOrigin.host) {
-      return const [];
-    }
     return switch (event.change) {
       SelectedChange(:final group, :final proxy)
           when _picks(group, event.seq) =>
         [SelectionWrite(group, proxy)],
-      final GeneralChange change when _ownPatch < event.seq => [
-        GeneralWrite(change),
-      ],
+      final GeneralChange change
+          when event.origin != ChangeOrigin.host && _ownPatch < event.seq =>
+        [GeneralWrite(change)],
       _ => const [],
     };
   }

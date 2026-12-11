@@ -11,6 +11,7 @@ import android.widget.Toast
 import com.follow.clash.HotspotTileService
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
@@ -25,10 +26,13 @@ class HotspotActionReceiver : BroadcastReceiver() {
         when (action) {
             Components.ACTION_TOGGLE_HOTSPOT_BG -> {
                 if (!ShizukuTetherManager.isActive() && VpnService.prepare(appCtx) != null) {
-                    val quick = Components.quickActionActivity.intent.apply {
-                        this.action = "${appCtx.packageName}${HotspotTileService.ACTION_SUFFIX}"
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                    }
+                    val quick = QuickActionAuth.attach(
+                        appCtx,
+                        Components.quickActionActivity.intent.apply {
+                            this.action = "${appCtx.packageName}${HotspotTileService.ACTION_SUFFIX}"
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                        },
+                    )
                     val started = runCatching {
                         appCtx.startActivity(quick)
                         true

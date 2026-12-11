@@ -113,19 +113,25 @@ class _SetupConfigApplier {
     );
   }
 
-  Future<(bool, String)> _readFeatureInputs() async {
+  Future<(bool, String, bool, bool)> _readFeatureInputs() async {
+    final optimize4gPreset = await _ref
+        .read(optimize4gPresetProvider.notifier)
+        .ensureHydrated();
+    final speedBoostPreset = await _ref
+        .read(speedBoostPresetProvider.notifier)
+        .ensureHydrated();
     final adBlockShield = await _ref
         .read(adBlockShieldProvider.notifier)
         .ensureHydrated();
     final sniOverride = sanitizeSniOverrideHost(
       await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
     );
-    return (adBlockShield, sniOverride);
+    return (adBlockShield, sniOverride, optimize4gPreset, speedBoostPreset);
   }
 
   Future<bool> inputsApplied() async {
     final applied = switch (globalState.appliedConfig) {
-      AppliedRunning(:final built?) => built.inputs,
+      AppliedRunning(:final inputs?) => inputs,
       _ => null,
     };
     if (applied == null) {
@@ -138,19 +144,22 @@ class _SetupConfigApplier {
     } catch (_) {
       return false;
     }
-    final (adBlockShield, sniOverride) = await _readFeatureInputs();
-    return applied ==
-        (
-          setupState,
-          effectivePatchConfig(
-            _ref.read(patchClashConfigProvider),
-            _core().session,
-          ),
-          _ref.read(networkSettingProvider),
-          _appliedParams,
-          adBlockShield,
-          sniOverride,
-        );
+    final (adBlockShield, sniOverride, optimize4gPreset, speedBoostPreset) =
+        await _readFeatureInputs();
+    final AppliedInputs currentInputs = (
+      setupState,
+      effectivePatchConfig(
+        _ref.read(patchClashConfigProvider),
+        _core().session,
+      ),
+      _ref.read(networkSettingProvider),
+      _appliedParams,
+      adBlockShield,
+      sniOverride,
+      optimize4gPreset,
+      speedBoostPreset,
+    );
+    return applied == currentInputs;
   }
 
   Future<void> _loadConfigWarnings() async {
@@ -317,12 +326,13 @@ class _SetupConfigApplier {
         session = admitted;
     }
     final pushWatch = Stopwatch()..start();
+    final (adBlockShield, sniOverride, optimize4gPreset, speedBoostPreset) =
+        await _readFeatureInputs();
     final realPatchConfig = effectivePatchConfig(
       _ref.read(patchClashConfigProvider),
       session,
     );
     final networkSetting = _ref.read(networkSettingProvider);
-    final (adBlockShield, sniOverride) = await _readFeatureInputs();
     // Recaptured so _start's catch can roll back after safeRun swallows it.
     (Object, StackTrace)? handoffFailure;
     // Rethrown once the progress ends, so it reaches the caller and not safeRun's banner.
@@ -349,17 +359,22 @@ class _SetupConfigApplier {
         try {
           setupParams = _setupParams.copyWith(base: realProfile?.base);
           onceApplied = switch ((setupState, realProfile)) {
-            (final state?, final built?) => AppliedRunning(built.md5, (
-              counts: built.counts,
-              inputs: (
+            (final state?, final built?) => () {
+              final AppliedInputs appliedInputs = (
                 state,
                 realPatchConfig,
                 networkSetting,
                 _appliedParams,
                 adBlockShield,
                 sniOverride,
-              ),
-            )),
+                optimize4gPreset,
+                speedBoostPreset,
+              );
+              return AppliedRunning(built.md5, (
+                counts: built.counts,
+                inputs: appliedInputs,
+              ));
+            }(),
             _ => const AppliedFallback(),
           };
           if (onceApplied case AppliedRunning(

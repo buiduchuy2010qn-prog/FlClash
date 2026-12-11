@@ -455,9 +455,12 @@ int _auditCoreExposure(
       final targets = val is List
           ? [for (final item in val) _str(item)]
           : [_str(val)];
-      final suspicious = targets.any(
-        (ip) => ip.isNotEmpty && !_safeHijackIps.contains(ip.toLowerCase()),
-      );
+      final suspicious = targets.any((ip) {
+        final lower = ip.toLowerCase();
+        return lower.isNotEmpty &&
+            !_safeHijackIps.contains(lower) &&
+            lower != domain.toLowerCase();
+      });
       if (suspicious) hijacked.add(domain);
     }
     if (hijacked.isNotEmpty) {

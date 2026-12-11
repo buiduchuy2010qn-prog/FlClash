@@ -33,6 +33,16 @@ abstract final class SmartHubBackupCodec {
         (await preferences.getSpeedBoostSnapshot())?.trim() ?? '';
     final trustedProfiles =
         (await preferences.getTrustedSecurityProfiles())?.trim() ?? '';
+    final subscriptionInsights =
+        (await preferences.getSubscriptionInsights())?.trim() ?? '';
+    final portalAccounts = _exportRedactedPortalAccounts(
+      await preferences.getPortalAccounts(),
+    );
+    final portalSavedOrigin = derivePortalOrigin(
+      await preferences.getPortalSavedOrigin(),
+    );
+    final portalSavedEmail =
+        (await preferences.getPortalSavedEmail())?.trim() ?? '';
     final dailyTrafficHistory =
         (await preferences.getDailyTrafficHistory())?.trim() ?? '';
     final wallpaperQuality =
@@ -59,6 +69,7 @@ abstract final class SmartHubBackupCodec {
       'tetherIncludeUsb': await preferences.getTetherIncludeUsb(),
       'autoSwitchNodeByNetwork': await preferences.getAutoSwitchNodeByNetwork(),
       'rootHotspotShare': await preferences.getRootHotspotShare(),
+      'portalRememberLogin': await preferences.getPortalRememberLogin(),
       'wallpaperScrimOpacity': await preferences.getWallpaperScrimOpacity(),
       'hideTimeoutProxies': ?hideTimeoutProxies,
       if (_validWallpaperQualities.contains(wallpaperQuality))
@@ -67,6 +78,11 @@ abstract final class SmartHubBackupCodec {
         'dailyTrafficHistory': dailyTrafficHistory,
       if (trustedProfiles.isNotEmpty)
         'trustedSecurityProfiles': trustedProfiles,
+      if (subscriptionInsights.isNotEmpty)
+        'subscriptionInsights': subscriptionInsights,
+      'portalAccounts': ?portalAccounts,
+      'portalSavedOrigin': ?portalSavedOrigin,
+      if (portalSavedEmail.isNotEmpty) 'portalSavedEmail': portalSavedEmail,
       if (optimize4gSnapshot.isNotEmpty)
         'optimize4gSnapshot': optimize4gSnapshot,
       if (speedBoostSnapshot.isNotEmpty)
@@ -119,6 +135,7 @@ abstract final class SmartHubBackupCodec {
       'tetherIncludeUsb': preferences.setTetherIncludeUsb,
       'autoSwitchNodeByNetwork': preferences.setAutoSwitchNodeByNetwork,
       'rootHotspotShare': preferences.setRootHotspotShare,
+      'portalRememberLogin': preferences.setPortalRememberLogin,
     };
     if (raw['optimize4gPreset'] is bool) {
       await preferences.setBetltone0dSyncV0936(true);
@@ -164,6 +181,7 @@ abstract final class SmartHubBackupCodec {
     final jsonWriters = <String, Future<void> Function(String?)>{
       'dailyTrafficHistory': preferences.setDailyTrafficHistory,
       'trustedSecurityProfiles': preferences.setTrustedSecurityProfiles,
+      'subscriptionInsights': preferences.setSubscriptionInsights,
       'optimize4gSnapshot': preferences.setOptimize4gSnapshot,
       'speedBoostSnapshot': preferences.setSpeedBoostSnapshot,
     };
@@ -175,6 +193,7 @@ abstract final class SmartHubBackupCodec {
         await entry.value(null);
       }
     }
+    await _restorePortalFields(raw, schemaV: schemaV);
     if (raw['customSniOverride'] case final String rawSni) {
       final clean = sanitizeSniOverrideHost(rawSni);
       await preferences.setCustomSniOverride(clean.isEmpty ? null : clean);
@@ -192,6 +211,93 @@ abstract final class SmartHubBackupCodec {
           when _isValidJsonObject(bankJson)) {
         await importBankPrivacyState(bankJson);
       }
+    }
+  }
+
+  static Future<void> _restorePortalFields(
+    Map<String, dynamic> raw, {
+    required int schemaV,
+  }) async {
+    await preferences.clearLegacyPortalSavedPassword();
+    final restoredAccounts = switch (raw['portalAccounts']) {
+      final String rawAccounts => _sanitizeRestoredPortalAccounts(rawAccounts),
+      _ => null,
+    };
+    if (restoredAccounts != null) {
+      await preferences.setPortalAccounts(restoredAccounts);
+    } else if (schemaV >= 2) {
+      await preferences.setPortalAccounts(null);
+    }
+    final savedOrigin = switch (raw['portalSavedOrigin']) {
+      final String origin => derivePortalOrigin(origin),
+      _ => null,
+    };
+    if (savedOrigin != null) {
+      await preferences.setPortalSavedOrigin(savedOrigin);
+    } else if (schemaV >= 2) {
+      await preferences.setPortalSavedOrigin(null);
+    }
+    final savedEmail = switch (raw['portalSavedEmail']) {
+      final String email => email.trim(),
+      _ => '',
+    };
+    if (savedEmail.isNotEmpty) {
+      await preferences.setPortalSavedEmail(savedEmail);
+    } else if (schemaV >= 2) {
+      await preferences.setPortalSavedEmail(null);
+    }
+  }
+
+  static String? _exportRedactedPortalAccounts(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final ledger = PortalAccountsLedger.decode(raw);
+    if (ledger.entries.isEmpty) return null;
+    return json.encode({
+      'v': 1,
+      'entries': {
+        for (final entry in ledger.entries.entries)
+          entry.key.toString(): {
+            'origin': entry.value.origin,
+            'email': entry.value.email,
+            if (entry.value.lastSyncedAt != null)
+              'lastSyncedAt': entry.value.lastSyncedAt!.millisecondsSinceEpoch,
+            'authExpired': true,
+          },
+      },
+    });
+  }
+
+  static String? _sanitizeRestoredPortalAccounts(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final decoded = json.decode(trimmed);
+      if (decoded is! Map) return null;
+      final rawEntries = decoded['entries'];
+      if (rawEntries is! Map) return null;
+      final parsed = <int, PortalAccountBinding>{};
+      for (final entry in rawEntries.entries) {
+        final id = int.tryParse(entry.key?.toString() ?? '');
+        final val = entry.value;
+        if (id == null || val is! Map) continue;
+        final origin = derivePortalOrigin(val['origin']?.toString());
+        final email = val['email']?.toString().trim() ?? '';
+        if (origin == null || email.isEmpty) continue;
+        final syncedMs = (val['lastSyncedAt'] as num?)?.toInt();
+        parsed[id] = PortalAccountBinding(
+          origin: origin,
+          email: email,
+          authToken: '<redacted>',
+          lastSyncedAt: syncedMs != null
+              ? DateTime.fromMillisecondsSinceEpoch(syncedMs)
+              : null,
+          authExpired: true,
+        );
+      }
+      if (parsed.isEmpty) return null;
+      return PortalAccountsLedger(entries: parsed).encode();
+    } catch (_) {
+      return null;
     }
   }
 

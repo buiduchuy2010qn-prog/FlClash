@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/wallpaper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -264,6 +265,52 @@ void main() {
 
       expect(legacyArchive.existsSync(), isFalse);
       expect(legacyStaging.existsSync(), isFalse);
+    });
+
+    test('packs and restores custom_wallpaper.img on full restore and skips it '
+        'on onlyProfiles restore', () async {
+      final wallpaperBytes = Uint8List.fromList([137, 80, 78, 71, 1, 2, 3]);
+      final source = buildContainer();
+      await source
+          .read(wallpaperProvider.notifier)
+          .setWallpaperBytes(wallpaperBytes);
+      final wallpaperFile = File(join(home.path, 'custom_wallpaper.img'));
+      expect(wallpaperFile.existsSync(), isTrue);
+
+      final archivePath = await backupToKept(actionOf(source));
+      final archive = ZipDecoder().decodeBytes(
+        File(archivePath).readAsBytesSync(),
+      );
+      expect(
+        archive.files.any((f) => f.name == 'custom_wallpaper.img'),
+        isTrue,
+      );
+
+      await source.read(wallpaperProvider.notifier).clearWallpaper();
+      expect(wallpaperFile.existsSync(), isFalse);
+
+      // onlyProfiles restore leaves wallpaper untouched.
+      final profilesOnlyTarget = buildContainer();
+      await actionOf(
+        profilesOnlyTarget,
+      ).restore(RestoreOption.onlyProfiles, (_) async => archivePath);
+      expect(wallpaperFile.existsSync(), isFalse);
+
+      // Full restore brings custom_wallpaper.img back and refreshes wallpaperProvider.
+      final fullTarget = buildContainer();
+      await fullTarget.read(wallpaperProvider.notifier).ensureHydrated();
+      expect(fullTarget.read(wallpaperProvider).hasWallpaper, isFalse);
+
+      await actionOf(
+        fullTarget,
+      ).restore(RestoreOption.all, (_) async => archivePath);
+      final restoredState = await fullTarget
+          .read(wallpaperProvider.notifier)
+          .ensureHydrated();
+      expect(wallpaperFile.existsSync(), isTrue);
+      expect(wallpaperFile.readAsBytesSync(), wallpaperBytes);
+      expect(restoredState.hasWallpaper, isTrue);
+      expect(restoredState.path, wallpaperFile.path);
     });
   });
 

@@ -363,6 +363,26 @@ void _ensureSniffProtocol(
   sniff[key] = section;
 }
 
+void ensureAndroidFakeIpBypass(Map<String, dynamic> dns) {
+  if (dns['enable'] != true) return;
+  final enhancedMode = (dns['enhanced-mode']?.toString() ?? '')
+      .trim()
+      .toLowerCase();
+  if (enhancedMode != 'fake-ip') return;
+  final filterMode = (dns['fake-ip-filter-mode']?.toString() ?? '')
+      .trim()
+      .toLowerCase();
+  if (filterMode == 'whitelist' || filterMode == 'rule') return;
+  final existing = dns['fake-ip-filter'] is List
+      ? [for (final item in dns['fake-ip-filter'] as List) item.toString()]
+      : <String>[];
+  final seen = existing.toSet();
+  for (final domain in androidFakeIpBypass) {
+    if (seen.add(domain)) existing.add(domain);
+  }
+  dns['fake-ip-filter'] = existing;
+}
+
 void _ensureAndroidDnsDefaults(Map<String, dynamic> config) {
   final rawDns = config['dns'];
   if (rawDns is! Map) return;

@@ -43,7 +43,15 @@ type HostRef = Global<Host<'static>>;
 
 fn attached<T>(what: &str, run: impl FnOnce(&mut Env<'_>) -> Result<T, Error>) -> Option<T> {
     let outcome = catch_unwind(AssertUnwindSafe(|| {
-        JavaVM::singleton().and_then(|vm| vm.attach_current_thread(run))
+        JavaVM::singleton().and_then(|vm| {
+            vm.attach_current_thread(|env| {
+                let res = run(env);
+                if res.is_err() && env.exception_check() {
+                    env.exception_clear();
+                }
+                res
+            })
+        })
     }));
     match outcome {
         Ok(Ok(value)) => Some(value),
@@ -256,6 +264,17 @@ pub fn set_platform_host<'local>(
 pub fn adopt_fd<'local>(mut env: EnvUnowned<'local>, _class: JObject<'local>, fd: jint) -> jlong {
     env.with_env(|_| -> Result<jlong, Error> {
         Ok(unsafe { concord::concord_adopt_fd(fd) } as jlong)
+    })
+    .resolve::<Logcat>()
+}
+
+#[jni_mangle("com.follow.clash.core.mobile.Mobile")]
+pub fn discard_fd<'local>(mut env: EnvUnowned<'local>, _class: JObject<'local>, handle: jlong) {
+    env.with_env(|_| -> Result<(), Error> {
+        if handle != 0 {
+            unsafe { concord::concord_discard_fd(handle as u64) };
+        }
+        Ok(())
     })
     .resolve::<Logcat>()
 }

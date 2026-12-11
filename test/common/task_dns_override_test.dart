@@ -31,6 +31,7 @@ Future<YamlMap> _dnsOf({
   required Map<String, dynamic> rawConfig,
   Dns dns = _dns,
   Set<DnsOverrideKey> keys = _keys,
+  String? os = 'windows',
 }) async {
   final result = await makeRealProfileTask(
     MakeRealProfileState(
@@ -40,6 +41,7 @@ Future<YamlMap> _dnsOf({
       realPatchConfig: const PatchClashConfig(),
       overrides: ProfileOverrides(dns: dns, dnsOverrideKeys: keys),
       appendSystemDns: false,
+      os: os,
       proxyGroups: const [],
       rules: const [],
       addedRules: const [],
@@ -108,4 +110,78 @@ void main() {
     expect(dns['listen'], '');
     expect(dns['fallback-filter'], {'geoip': false, 'domain': []});
   });
+
+  test('injects androidFakeIpBypass for DNS-less and dns.enable:false Android '
+      'fake-ip profiles without duplicating entries', () async {
+    final shareLinkDns = await _dnsOf(
+      rawConfig: const {},
+      keys: const {},
+      os: 'android',
+    );
+    expect(shareLinkDns['enable'], isTrue);
+    expect(shareLinkDns['enhanced-mode'], 'fake-ip');
+    final shareFilters = (shareLinkDns['fake-ip-filter'] as YamlList)
+        .cast<String>();
+    expect(shareFilters, containsAll(androidFakeIpBypass));
+
+    final disabledProfileDns = await _dnsOf(
+      rawConfig: {
+        'dns': {
+          'enable': false,
+          'fake-ip-filter': ['+.corp.internal', androidFakeIpBypass.first],
+        },
+      },
+      keys: const {},
+      os: 'android',
+    );
+    final mergedFilters = (disabledProfileDns['fake-ip-filter'] as YamlList)
+        .cast<String>();
+    expect(mergedFilters.first, '+.corp.internal');
+    expect(mergedFilters, containsAll(androidFakeIpBypass));
+    expect(
+      mergedFilters.where((e) => e == androidFakeIpBypass.first),
+      hasLength(1),
+    );
+  });
+
+  test(
+    'skips androidFakeIpBypass on whitelist/rule filter modes or redir-host',
+    () async {
+      final whitelistDns = await _dnsOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'enhanced-mode': 'fake-ip',
+            'fake-ip-filter-mode': 'whitelist',
+            'fake-ip-filter': ['+.only.example'],
+          },
+        },
+        keys: const {},
+        os: 'android',
+      );
+      expect(whitelistDns['fake-ip-filter'], ['+.only.example']);
+
+      final ruleModeDns = await _dnsOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'enhanced-mode': 'fake-ip',
+            'fake-ip-filter-mode': 'rule',
+            'fake-ip-filter': ['RULE-SET,private,real-ip'],
+          },
+        },
+        keys: const {},
+        os: 'android',
+      );
+      expect(ruleModeDns['fake-ip-filter'], ['RULE-SET,private,real-ip']);
+
+      final redirHostDns = await _dnsOf(
+        rawConfig: const {},
+        dns: const Dns(enhancedMode: DnsMode.normal),
+        keys: const {DnsOverrideKey.enhancedMode},
+        os: 'android',
+      );
+      expect(redirHostDns.containsKey('fake-ip-filter'), isFalse);
+    },
+  );
 }

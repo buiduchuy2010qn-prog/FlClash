@@ -54,7 +54,7 @@ private class StubCore(
 
 class CoreRpcTest {
     @Test
-    fun `normalizeDnsAddress appends port 53 only when missing`() {
+    fun `normalizeDnsAddress strips scheme maps any to 0_0_0_0 and appends port 53 when missing`() {
         assertEquals("0.0.0.0:53", normalizeDnsAddress("0.0.0.0"))
         assertEquals("0.0.0.0:53", normalizeDnsAddress("0.0.0.0:53"))
         assertEquals("10.129.0.1:5353", normalizeDnsAddress("10.129.0.1:5353"))
@@ -62,6 +62,18 @@ class CoreRpcTest {
         assertEquals("[::]:53", normalizeDnsAddress("[::]:53"))
         assertEquals("[::]:53", normalizeDnsAddress("[::]"))
         assertEquals("[fdfe:dcba:9876::1]:53", normalizeDnsAddress("fdfe:dcba:9876::1"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("any"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("ANY"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("any:53"))
+        assertEquals("0.0.0.0:5353", normalizeDnsAddress("any:5353"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("udp://any"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("udp://any:53"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("tcp://ANY:53"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("any://"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress("any://0.0.0.0:53"))
+        assertEquals("0.0.0.0:53", normalizeDnsAddress(":53"))
+        assertEquals("10.129.0.1:5353", normalizeDnsAddress("udp://10.129.0.1:5353"))
+        assertEquals("[::]:53", normalizeDnsAddress("tcp://[::]:53"))
     }
 
     @Test
@@ -177,7 +189,7 @@ class CoreRpcTest {
         assertEquals(JsonParser.parseString(snapshot), JsonParser.parseString(json))
         val request = core.sent.first { it.get("method").asString == "connection.watch" }
         assertEquals(0, request.getAsJsonObject("params").get("credit").asInt)
-        assertTrue(request.getAsJsonObject("params").get("counters").asBoolean)
+        assertFalse(request.getAsJsonObject("params").get("counters").asBoolean)
         assertEquals("${'$'}/cancel", core.sent.last().get("method").asString)
     }
 

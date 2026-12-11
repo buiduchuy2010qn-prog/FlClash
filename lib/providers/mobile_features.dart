@@ -52,6 +52,9 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
 
   void onHydrated(bool saved) {}
 
+  @protected
+  Future<void> onOverriddenDuringHydrate() async {}
+
   Future<bool> ensureHydrated() async {
     final completer = _hydratedCompleter;
     if (completer != null && !completer.isCompleted) {
@@ -84,6 +87,7 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
       if (_disposed) return;
       if (_overridden) {
         result = state;
+        await onOverriddenDuringHydrate();
         return;
       }
       state = saved;
@@ -531,6 +535,10 @@ final autoSortAfterDelayTestProvider =
     NotifierProvider<AutoSortAfterDelayTestNotifier, bool>(
       AutoSortAfterDelayTestNotifier.new,
     );
+
+final autoPingOnStartProvider = Provider<bool>(
+  (ref) => system.isAndroid || ref.watch(autoFailoverProvider),
+);
 
 class AutoShareOnVpnNotifier extends PersistedBoolNotifier {
   @override

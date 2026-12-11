@@ -198,15 +198,19 @@ void main() {
       );
     });
 
-    test('auto-sorts proxies by delay when autoSortAfterDelayTest', () async {
+    test('auto-sorts proxies by delay when autoSortAfterDelayTest and restores '
+        'previous sortType on toggle-off', () async {
       final container = buildContainer();
+      container
+          .read(proxiesStyleSettingProvider.notifier)
+          .update((state) => state.copyWith(sortType: ProxiesSortType.name));
       await container
           .read(autoSortAfterDelayTestProvider.notifier)
           .ensureHydrated();
       container.read(autoSortAfterDelayTestProvider.notifier).value = true;
       expect(
         container.read(proxiesStyleSettingProvider).sortType,
-        ProxiesSortType.none,
+        ProxiesSortType.name,
       );
 
       when(() => _anyDelayCall(mocks.api)).thenAnswer((invocation) async {
@@ -223,6 +227,59 @@ void main() {
         container.read(proxiesStyleSettingProvider).sortType,
         ProxiesSortType.delay,
       );
+
+      container.read(autoSortAfterDelayTestProvider.notifier).value = false;
+      expect(
+        container.read(proxiesStyleSettingProvider).sortType,
+        ProxiesSortType.name,
+      );
+    });
+
+    test('ProxiesAction initial auto-ping measures active leaf without '
+        'competing failover node switch', () async {
+      final container = ProviderContainer(
+        overrides: [
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          profilesProvider.overrideWith(() => TestProfiles(const [])),
+          autoPingOnStartProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(initProvider.notifier).value = true;
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(testUrl: _generate204Url);
+      final profile = Profile.normal(
+        label: 'Primary',
+      ).copyWith(selectedMap: const {'Proxy': 'Node-A'});
+      container.read(profilesProvider.notifier).put(profile);
+      container.read(currentProfileIdProvider.notifier).value = profile.id;
+      container.read(proxiesActionProvider);
+
+      final probed = <String>[];
+      when(() => _anyDelayCall(mocks.api)).thenAnswer((invocation) async {
+        final name = invocation.positionalArguments[0] as String;
+        probed.add(name);
+        return DelayResult(name: name, url: _generate204Url, value: 0);
+      });
+
+      container.read(groupsProvider.notifier).value = const [
+        Group(
+          type: GroupType.Selector,
+          name: 'Proxy',
+          now: 'Node-A',
+          testUrl: _generate204Url,
+          all: [
+            Proxy(name: 'Node-A', type: 'ss'),
+            Proxy(name: 'Node-B', type: 'ss'),
+          ],
+        ),
+      ];
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+
+      expect(probed, ['Node-A']);
+      verifyNever(() => mocks.api.selectProxy(any(), any()));
     });
 
     test('SmartFailover sends expected 204 for generate_204', () async {

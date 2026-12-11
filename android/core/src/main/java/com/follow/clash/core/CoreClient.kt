@@ -115,7 +115,7 @@ class CoreClient(
         try {
             return await(call, method, timeoutMillis) as? JsonObject
         } finally {
-            cancel(call)
+            if (!call.result.isCancelled) cancel(call)
         }
     }
 
@@ -126,6 +126,10 @@ class CoreClient(
     ): JsonElement? {
         try {
             return call.result.get(timeoutMillis, TimeUnit.MILLISECONDS)
+        } catch (error: InterruptedException) {
+            if (call.result.cancel(true)) cancel(call)
+            Thread.currentThread().interrupt()
+            throw error
         } catch (error: ExecutionException) {
             throw error.cause as? CoreCallException ?: CoreCallException(null, error.message.orEmpty(), error)
         } catch (error: TimeoutException) {
@@ -178,16 +182,36 @@ class CoreClient(
     ): AutoCloseable {
         val sub = AtomicLong(-1)
         val closed = AtomicBoolean()
-        val lose = { if (!closed.getAndSet(true)) onLost() }
+        val lose = {
+            if (!closed.getAndSet(true)) {
+                try {
+                    onLost()
+                } catch (error: Throwable) {
+                    log("$method onLost callback failed: ${error.message}")
+                }
+            }
+        }
         val call =
             begin(method, params + ("credit" to INITIAL_CREDIT), onLost = lose) { live, callId, opened ->
                 val id = opened.get("sub").asLong
                 if (closed.get()) return@begin
-                opened.get("snapshot")?.takeUnless { it.isJsonNull }?.let(onSnapshot)
+                opened.get("snapshot")?.takeUnless { it.isJsonNull }?.let { snapshot ->
+                    try {
+                        onSnapshot(snapshot)
+                    } catch (error: Throwable) {
+                        log("$method onSnapshot callback failed: ${error.message}")
+                    }
+                }
                 live.watches[id] =
                     Watch(callId) { batch ->
                         val elements = if (batch is JsonArray) batch.toList() else listOf(batch)
-                        elements.forEach(onEvent)
+                        elements.forEach { element ->
+                            try {
+                                onEvent(element)
+                            } catch (error: Throwable) {
+                                log("$method event callback failed: ${error.message}")
+                            }
+                        }
                         notify(live, "\$/credit", mapOf("sub" to id, "n" to 1))
                     }
                 sub.set(id)
@@ -202,7 +226,13 @@ class CoreClient(
                     it.endings.remove(call.id)
                     it.watches.remove(sub.get())
                 }
-                if (first) onLost()
+                if (first) {
+                    try {
+                        onLost()
+                    } catch (callbackError: Throwable) {
+                        log("$method onLost callback failed: ${callbackError.message}")
+                    }
+                }
             }
         }
         expire(call, method, asyncTimeoutMillis)
@@ -332,28 +362,39 @@ class CoreClient(
         if (live.ended.compareAndSet(false, true)) transport.close(live.handle)
         live.pending.values.toList().forEach { it.result.completeExceptionally(error) }
         live.watches.clear()
-        live.endings.keys.toList().forEach { live.endings.remove(it)?.invoke() }
+        live.endings.keys.toList().forEach { key ->
+            try {
+                live.endings.remove(key)?.invoke()
+            } catch (callbackError: Throwable) {
+                log("session ending callback failed: ${callbackError.message}")
+            }
+        }
     }
 
     private fun onFrame(
         live: Session,
         bytes: ByteArray,
     ): Boolean {
-        val message =
-            try {
-                JsonParser.parseString(String(bytes, Charsets.UTF_8)).asJsonObject
-            } catch (error: Exception) {
-                log("an unreadable message from the core: ${error.message}")
-                return true
+        try {
+            val message =
+                try {
+                    JsonParser.parseString(String(bytes, Charsets.UTF_8)).asJsonObject
+                } catch (error: Exception) {
+                    log("an unreadable message from the core: ${error.message}")
+                    return true
+                }
+            val id = message.get("id")
+            when {
+                id != null && !id.isJsonNull -> answer(live, id.asLong, message)
+                message.get("method")?.asString == "\$/event" ->
+                    message.getAsJsonObject("params")?.let { event(live, it) }
+                message.get("error") is JsonObject -> {
+                    val error = failure(message.getAsJsonObject("error"))
+                    log("the core refused a message it could not tie to a call: ${error.message}")
+                }
             }
-        val id = message.get("id")
-        when {
-            id != null && !id.isJsonNull -> answer(live, id.asLong, message)
-            message.get("method")?.asString == "\$/event" -> event(live, message.getAsJsonObject("params"))
-            message.get("error") is JsonObject -> {
-                val error = failure(message.getAsJsonObject("error"))
-                log("the core refused a message it could not tie to a call: ${error.message}")
-            }
+        } catch (error: Throwable) {
+            log("onFrame callback failed: ${error.message}")
         }
         return true
     }
@@ -373,7 +414,7 @@ class CoreClient(
         try {
             if (result != null && result.isJsonObject) entry.onResult?.invoke(live, id, result.asJsonObject)
             entry.result.complete(result)
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             entry.result.completeExceptionally(CoreCallException(null, error.message.orEmpty(), error))
         }
     }
@@ -382,13 +423,17 @@ class CoreClient(
         live: Session,
         params: JsonObject,
     ) {
-        val sub = params.get("sub").asLong
-        if (params.get("resync")?.asBoolean == true) {
-            live.watches.remove(sub)?.let { live.endings.remove(it.callId)?.invoke() }
-            return
+        try {
+            val sub = params.get("sub")?.asLong ?: return
+            if (params.get("resync")?.asBoolean == true) {
+                live.watches.remove(sub)?.let { live.endings.remove(it.callId)?.invoke() }
+                return
+            }
+            val data = params.get("data") ?: return
+            live.watches[sub]?.onBatch?.invoke(data)
+        } catch (error: Throwable) {
+            log("event callback failed: ${error.message}")
         }
-        val data = params.get("data") ?: return
-        live.watches[sub]?.onBatch?.invoke(data)
     }
 
     private fun failure(error: JsonObject): CoreCallException {

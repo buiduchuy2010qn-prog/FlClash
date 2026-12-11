@@ -14,8 +14,7 @@ class VersionGateOverlay extends ConsumerWidget {
 
   final Widget child;
 
-  static const _fallbackDownloadUrl =
-      'https://github.com/$repository/releases/latest';
+  static const _fallbackDownloadUrl = 'https://github.com/$repository/releases';
 
   Future<void> _openDownload(String rawUrl) async {
     final trimmed = rawUrl.trim();

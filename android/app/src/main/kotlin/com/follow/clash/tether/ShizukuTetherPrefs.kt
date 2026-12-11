@@ -1,0 +1,109 @@
+package com.follow.clash.tether
+
+import android.content.Context
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
+import com.follow.clash.common.postAlertNotification
+
+internal object ShizukuTetherPrefs {
+    private const val PREFS_NAME = "flclash_shizuku_tether"
+    private const val KEY_AUTO_SHARE_ON_VPN = "auto_share_on_vpn"
+    private const val KEY_INCLUDE_USB = "tether_include_usb"
+    private const val KEY_SESSION_ACTIVE = "tether_session_active"
+    private const val KEY_SESSION_STARTED_AT_MS = "tether_session_started_at_ms"
+    private const val KEY_STRICT_KILL_SWITCH = "tether_strict_kill_switch"
+    private const val KEY_MANAGED_SOFTAP_BLOCKS = "tether_managed_softap_blocks"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun isAutoShareOnVpn(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_SHARE_ON_VPN, false)
+
+    fun setAutoShareOnVpn(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_SHARE_ON_VPN, enabled).apply()
+    }
+
+    fun isIncludeUsb(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_INCLUDE_USB, false)
+
+    fun setIncludeUsb(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_INCLUDE_USB, enabled).apply()
+    }
+
+    fun isStrictKillSwitch(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_STRICT_KILL_SWITCH, false)
+
+    fun setStrictKillSwitch(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_STRICT_KILL_SWITCH, enabled).apply()
+    }
+
+    fun shouldRestoreSession(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SESSION_ACTIVE, false)
+
+    fun clearSessionRestore(context: Context) {
+        prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, false).apply()
+    }
+
+    fun readSessionStartedAtMs(context: Context): Long =
+        prefs(context).getLong(KEY_SESSION_STARTED_AT_MS, 0L)
+
+    fun markSessionActive(context: Context, running: Boolean, startedAtMs: Long) {
+        val editor = prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, running)
+        if (running && startedAtMs > 0L) {
+            editor.putLong(KEY_SESSION_STARTED_AT_MS, startedAtMs)
+        } else if (!running) {
+            editor.putLong(KEY_SESSION_STARTED_AT_MS, 0L)
+        }
+        editor.apply()
+    }
+
+    fun hasManagedSoftApBlocks(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MANAGED_SOFTAP_BLOCKS, false)
+
+    fun setManagedSoftApBlocks(context: Context, hasBlocks: Boolean) {
+        prefs(context).edit().putBoolean(KEY_MANAGED_SOFTAP_BLOCKS, hasBlocks).apply()
+    }
+
+    fun resolveHealthyHelperForReconcile(
+        appContext: Context,
+        binder: ShizukuTetherBinder,
+        candidateHelper: ITetherService?,
+    ): ITetherService? {
+        candidateHelper?.takeIf(binder::isServiceHealthy)?.let { return it }
+        if ((shouldRestoreSession(appContext) || AdbPairClient.isPaired(appContext)) &&
+            AdbHelperRegistry.isDaemonWakePortAlive(appContext)
+        ) {
+            return AdbHelperRegistry.wakeExistingDaemon(appContext, 1200L)?.takeIf(binder::isServiceHealthy)
+        }
+        return null
+    }
+
+    fun postKillswitchAlert(context: Context, alertId: Int) {
+        context.postAlertNotification(
+            id = alertId,
+            title = context.localizedString(
+                CommonR.string.tether_killswitch_title,
+                "Hotspot Stopped — IP Protected",
+            ),
+            body = context.localizedString(
+                CommonR.string.tether_killswitch_body,
+                "Wi-Fi hotspot was stopped automatically because the VPN tunnel closed.",
+            ),
+        )
+    }
+
+    fun resolveVpnLostErrorMessage(context: Context, vpnRunning: Boolean): String =
+        if (vpnRunning) {
+            context.localizedString(
+                CommonR.string.tether_err_tunnel_lost,
+                "Hotspot tunnel lost connection to VPN core.",
+            )
+        } else {
+            context.localizedString(
+                CommonR.string.tether_err_watchdog_stopped,
+                "Hotspot was stopped automatically to prevent cellular IP leak.",
+            )
+        }
+}

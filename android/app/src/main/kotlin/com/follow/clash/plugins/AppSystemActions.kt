@@ -19,6 +19,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import com.follow.clash.R
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.shortcutId
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -191,7 +192,7 @@ internal class AppSystemActions(
             with(ShortcutInfoCompat.Builder(application, action.shortcutId)) {
                 setShortLabel(labels.getValue(action))
                 setIcon(IconCompat.createWithResource(application, action.shortcutIcon))
-                setIntent(action.quickIntent)
+                setIntent(QuickActionAuth.attach(application, action.quickIntent))
                 setRank(rank)
                 build()
             }

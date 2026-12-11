@@ -3,12 +3,15 @@ package com.follow.clash
 import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.action
 import com.follow.clash.common.shortcutId
 import com.follow.clash.tether.ShizukuTetherManager
@@ -53,6 +56,10 @@ class QuickActionActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun handle(intent: Intent): Boolean {
+        if (!isAuthorizedCaller(intent)) {
+            GlobalState.log("QuickActionActivity rejected unauthorized caller for action=${intent.action}")
+            return true
+        }
         if (intent.action == Components.ACTION_LAUNCH_BANK_SAFE ||
             intent.action == "${applicationContext.packageName}.action.LAUNCH_BANK_SAFE"
         ) {
@@ -108,6 +115,35 @@ class QuickActionActivity : Activity() {
             }
         }
         return true
+    }
+
+    private fun isAuthorizedCaller(intent: Intent): Boolean {
+        val callerUid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            launchedFromUid
+        } else {
+            -1
+        }
+        val callerPkg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            launchedFromPackage
+        } else {
+            callingPackage ?: runCatching {
+                val field = Activity::class.java.getDeclaredField("mReferrer")
+                field.isAccessible = true
+                field.get(this) as? String
+            }.getOrNull()
+        }
+        val intentToken = runCatching {
+            intent.getStringExtra(QuickActionAuth.EXTRA_QUICK_ACTION_TOKEN)
+        }.getOrNull()
+        return QuickActionAuth.isCallerAuthorized(
+            sdkInt = Build.VERSION.SDK_INT,
+            myUid = Process.myUid(),
+            launchedFromUid = callerUid,
+            expectedToken = QuickActionAuth.token(applicationContext),
+            intentToken = intentToken,
+            launchedFromPackage = callerPkg,
+            defaultHomePackage = QuickActionAuth.resolveDefaultHomePackage(applicationContext),
+        )
     }
 
     companion object {

@@ -17,14 +17,14 @@ void main() {
       expect(state.group, false);
     });
 
-    test('resolves to leaf proxy not in any group', () {
+    test('resolves to leaf proxy not in any group without setting group', () {
       final state = computeRealSelectedProxyState(
         'proxy-a',
         groups: [],
         selectedMap: {},
       );
       expect(state.proxyName, 'proxy-a');
-      expect(state.group, true);
+      expect(state.group, false);
     });
 
     test('resolves single-hop chain via selectedMap', () {
@@ -133,6 +133,53 @@ void main() {
         selectedMap: {'selector': 'proxy-b'},
       );
       expect(state.proxyName, 'proxy-b');
+    });
+
+    test('breaks self and multi-hop group cycles without stack overflow', () {
+      const selfCycle = [
+        Group(
+          name: 'group-a',
+          type: GroupType.Selector,
+          now: 'group-a',
+          all: [Proxy(name: 'group-a', type: 'Selector')],
+        ),
+      ];
+      final selfState = computeRealSelectedProxyState(
+        'group-a',
+        groups: selfCycle,
+        selectedMap: const {'group-a': 'group-a'},
+      );
+      expect(selfState.proxyName, 'group-a');
+      expect(selfState.group, isTrue);
+
+      const twoHopCycle = [
+        Group(
+          name: 'entry',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'loop-a', type: 'Selector')],
+        ),
+        Group(
+          name: 'loop-a',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'loop-b', type: 'Selector')],
+        ),
+        Group(
+          name: 'loop-b',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'loop-a', type: 'Selector')],
+        ),
+      ];
+      final cycleState = computeRealSelectedProxyState(
+        'entry',
+        groups: twoHopCycle,
+        selectedMap: const {
+          'entry': 'loop-a',
+          'loop-a': 'loop-b',
+          'loop-b': 'loop-a',
+        },
+      );
+      expect(cycleState.proxyName, 'loop-a');
+      expect(cycleState.group, isTrue);
     });
   });
 

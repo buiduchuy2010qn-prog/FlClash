@@ -45,4 +45,6 @@ object NativeCore : FrameTransport {
     fun setPlatformHost(host: PlatformHost?) = Mobile.setPlatformHost(host)
 
     fun adoptFd(fd: Int): Long = Mobile.adoptFd(fd)
+
+    fun discardFd(handle: Long) = Mobile.discardFd(handle)
 }

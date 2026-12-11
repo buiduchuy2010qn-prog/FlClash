@@ -35,4 +35,5 @@ unsafe extern "C" {
     pub fn concord_send(session: u64, data: *const u8, len: usize) -> i32;
     pub fn concord_close(session: u64);
     pub fn concord_adopt_fd(fd: i32) -> u64;
+    pub fn concord_discard_fd(handle: u64);
 }

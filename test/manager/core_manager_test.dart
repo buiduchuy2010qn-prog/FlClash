@@ -1684,13 +1684,38 @@ void main() {
       StateChangedEvent(
         seq: 5,
         origin: ChangeOrigin.host,
-        change: SelectedChange(group: 'G', proxy: 'C'),
+        change: GeneralChange(mode: 'direct'),
       ),
     ]);
     await tester.pump();
 
     expect(container.read(currentProfileProvider)?.selectedMap, {'G': 'B'});
     expect(container.read(patchClashConfigProvider).mode, Mode.global);
+
+    container.read(coreStateSyncProvider)
+      ..selectStarted('G')
+      ..selectEnded('G', 6);
+    harness.feeds.events.add(const [
+      StateChangedEvent(
+        seq: 6,
+        origin: ChangeOrigin.host,
+        change: SelectedChange(group: 'G', proxy: 'C'),
+      ),
+    ]);
+    await tester.pump();
+    expect(container.read(currentProfileProvider)?.selectedMap, {'G': 'B'});
+
+    harness.feeds.events.add(const [
+      StateChangedEvent(
+        seq: 7,
+        origin: ChangeOrigin.host,
+        change: SelectedChange(group: 'G', proxy: 'BG-Failover'),
+      ),
+    ]);
+    await tester.pump();
+    expect(container.read(currentProfileProvider)?.selectedMap, {
+      'G': 'BG-Failover',
+    });
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

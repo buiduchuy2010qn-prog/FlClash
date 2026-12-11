@@ -123,11 +123,14 @@ SelectedProxyState getRealSelectedProxyState(
   SelectedProxyState state, {
   required List<Group> groups,
   required Map<String, String> selectedMap,
+  Set<String>? visited,
 }) {
   if (state.proxyName.isEmpty) return state;
+  final seen = visited ?? <String>{};
+  if (!seen.add(state.proxyName)) return state;
   final group = groups.getGroup(state.proxyName);
+  if (group == null) return state;
   final newState = state.copyWith(group: true);
-  if (group == null) return newState;
   final currentSelectedName = group.getCurrentSelectedName(
     selectedMap[newState.proxyName] ?? '',
   );
@@ -138,6 +141,7 @@ SelectedProxyState getRealSelectedProxyState(
     newState.copyWith(proxyName: currentSelectedName, testUrl: group.testUrl),
     groups: groups,
     selectedMap: selectedMap,
+    visited: seen,
   );
 }
 

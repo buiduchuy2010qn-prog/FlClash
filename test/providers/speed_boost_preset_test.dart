@@ -1,16 +1,27 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod/misc.dart' show Override;
+import 'package:yaml/yaml.dart';
 
+import '../helpers/app_paths.dart';
+import '../helpers/core_mocks.dart';
+import '../helpers/database.dart';
 import '../helpers/preferences.dart';
+import '../helpers/test_profiles.dart';
 
 class _RecordingSetupAction extends SetupAction {
   var applyCalls = 0;
@@ -493,6 +504,166 @@ void main() {
       expect(clash.dns.preferH3, isFalse);
       expect(clash.dns.respectRules, isTrue);
       expect(clash.dns.defaultNameserver, const ['system']);
+    },
+  );
+
+  test(
+    'Optimize4g migration saves baseline snapshot and restoreFallback resets '
+    'dns, findProcessMode, bypassPrivateRoute, and desktop systemProxy',
+    () async {
+      final migContainer = createPresetContainer(
+        overrides: [
+          presetPlatformIsAndroidProvider.overrideWithValue(true),
+          presetPlatformIsDesktopProvider.overrideWithValue(false),
+        ],
+      );
+      await migContainer
+          .read(optimize4gPresetProvider.notifier)
+          .ensureHydrated();
+      final savedSnap = await preferences.getOptimize4gSnapshot();
+      expect(savedSnap, isNotNull);
+      expect(decodeSafePresetSnapshot(savedSnap!), isNotNull);
+      expect(await preferences.getBetltone0dSyncV0936(), isTrue);
+
+      // Verify overriding during hydrate still writes a fallback snapshot.
+      await mockPreferences({'betltone_0d_sync_v0936': true});
+      final overrideContainer = createPresetContainer(
+        overrides: [
+          presetPlatformIsAndroidProvider.overrideWithValue(false),
+          presetPlatformIsDesktopProvider.overrideWithValue(true),
+        ],
+      );
+      overrideContainer.read(speedBoostPresetProvider.notifier).value = true;
+      await pumpEventQueue();
+      expect(await preferences.getSpeedBoostSnapshot(), isNotNull);
+
+      // Verify restoreFallback resets dns, findProcessMode, bypassPrivateRoute, systemProxy.
+      await mockPreferences({
+        'speed_boost_preset_v1': true,
+        'speed_boost_snapshot_v1': '{corrupted',
+      });
+      final fbContainer = createPresetContainer(
+        overrides: [
+          presetPlatformIsAndroidProvider.overrideWithValue(false),
+          presetPlatformIsDesktopProvider.overrideWithValue(true),
+        ],
+      );
+      fbContainer.read(speedBoostPresetProvider.notifier).applySpeedPreset();
+      fbContainer.read(patchClashConfigProvider.notifier).update((s) {
+        return s.copyWith(findProcessMode: FindProcessMode.always);
+      });
+      expect(fbContainer.read(networkSettingProvider).bypassPrivateRoute, true);
+      expect(fbContainer.read(networkSettingProvider).systemProxy, true);
+
+      await fbContainer
+          .read(speedBoostPresetProvider.notifier)
+          .disablePresetAndRestore();
+      final clash = fbContainer.read(patchClashConfigProvider);
+      final net = fbContainer.read(networkSettingProvider);
+      expect(clash.dns, defaultDns);
+      expect(clash.findProcessMode, defaultClashConfig.findProcessMode);
+      expect(net.bypassPrivateRoute, defaultNetworkProps.bypassPrivateRoute);
+      expect(net.systemProxy, defaultNetworkProps.systemProxy);
+    },
+  );
+
+  test(
+    'SetupAction.applyProfile hydrates presets before reading PatchClashConfig '
+    'and records preset flags in AppliedInputs',
+    () async {
+      final tempDir = Directory.systemTemp.createTempSync('preset_apply_test');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      await useAppPaths(tempDir);
+      useTestDatabase();
+      loadAppLocalizations(const Locale('en'));
+      globalState.packageInfo = PackageInfo(
+        appName: appName,
+        packageName: packageName,
+        version: '0.9.68',
+        buildNumber: '1',
+      );
+      addTearDown(() => globalState.appliedConfig = const AppliedUnknown());
+
+      final profilePath = await appPath.getProfilePath('1');
+      File(profilePath)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('proxies: []\n');
+
+      registerFallbackValue(const CoreOptionsArg(testUrl: ''));
+      final mocks = coreMocks();
+      String? capturedSentYaml;
+      when(() => mocks.api.inspectProfile(any())).thenAnswer(
+        (_) async => const ProfileInspect(
+          config: {},
+          digest: 'd1',
+          matchRules: ['MATCH,DIRECT'],
+          proxies: 0,
+          proxyGroups: 0,
+          rules: 1,
+        ),
+      );
+      when(
+        () => mocks.api.applyConfig(
+          profilePath: any(named: 'profilePath'),
+          overlay: any(named: 'overlay'),
+          selection: any(named: 'selection'),
+          options: any(named: 'options'),
+          host: any(named: 'host'),
+          generation: any(named: 'generation'),
+        ),
+      ).thenAnswer((invocation) async {
+        final overlay =
+            invocation.namedArguments[#overlay] as Map<String, dynamic>?;
+        if (overlay != null) {
+          capturedSentYaml = json.encode(overlay);
+        }
+        return const [];
+      });
+      when(() => mocks.api.lastWarnings()).thenAnswer((_) async => const []);
+
+      const profile = Profile(
+        id: 1,
+        label: 'First Launch',
+        autoUpdateDuration: Duration.zero,
+      );
+      final container = createPresetContainer(
+        overrides: [
+          presetPlatformIsAndroidProvider.overrideWithValue(true),
+          presetPlatformIsDesktopProvider.overrideWithValue(false),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+          profilesProvider.overrideWith(() => TestProfiles(const [profile])),
+          setupActionProvider.overrideWith(SetupAction.new),
+        ],
+      );
+      container.read(currentProfileIdProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+      // Before applyProfile, PatchClashConfig still has default Mode.rule because
+      // Optimize4gPresetNotifier has not been read or hydrated yet!
+      expect(container.read(patchClashConfigProvider).mode, Mode.rule);
+
+      final applied = await container
+          .read(setupActionProvider.notifier)
+          .applyProfile(silence: true);
+      expect(applied, isTrue);
+
+      expect(container.read(patchClashConfigProvider).mode, Mode.global);
+      if (capturedSentYaml != null) {
+        final overlayMap =
+            json.decode(capturedSentYaml!) as Map<String, dynamic>;
+        expect(overlayMap['mode'], 'global');
+      } else {
+        final configFile = File(await appPath.configFilePath);
+        final sentYaml = loadYaml(configFile.readAsStringSync()) as YamlMap;
+        expect(sentYaml['mode'], 'global');
+      }
+
+      final running = globalState.appliedConfig;
+      expect(running, isA<AppliedRunning>());
+      final inputs = (running as AppliedRunning).inputs;
+      expect(inputs, isNotNull);
+      expect(inputs!.$7, isTrue);
+      expect(inputs.$8, isFalse);
     },
   );
 }

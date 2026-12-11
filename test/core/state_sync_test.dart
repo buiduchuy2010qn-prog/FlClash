@@ -73,14 +73,21 @@ void main() {
     ]);
   });
 
-  test('the host\'s own changes only move the seq on', () {
+  test('the host\'s own tracked changes only move the seq on while untracked '
+      'host selections from background failover write back', () {
     final sync = _settled(1);
+    sync.selectStarted('G');
+    sync.selectEnded('G', 2);
     expect(
       sync.take(_selected(2, 'G', 'mine', origin: ChangeOrigin.host)),
       isEmpty,
     );
     expect(sync.take(_mode(3, 'global', origin: ChangeOrigin.host)), isEmpty);
     expect(sync.take(_selected(2, 'G', 'late')), isEmpty);
+    expect(
+      sync.take(_selected(4, 'G', 'bg-failover', origin: ChangeOrigin.host)),
+      const [SelectionWrite('G', 'bg-failover')],
+    );
   });
 
   test('a dashboard pick and a pick the Core drops are written back', () {

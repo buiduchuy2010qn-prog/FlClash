@@ -111,10 +111,6 @@
             </intent-filter>
             <intent-filter>
                 <category android:name="android.intent.category.DEFAULT" />
-                <action android:name="${applicationId}.action.TOGGLE_HOTSPOT" />
-            </intent-filter>
-            <intent-filter>
-                <category android:name="android.intent.category.DEFAULT" />
                 <action android:name="${applicationId}.action.LAUNCH_BANK_SAFE" />
             </intent-filter>
         </activity>

@@ -221,7 +221,11 @@ object AdbShellGrant {
             client.use { adb -> adb.execShell(shellCmd) }
             AdbPairClient.markPaired(app, true)
             null
-        }.exceptionOrNull()
+        }.exceptionOrNull()?.also { err ->
+            if (AdbTetherLauncher.isAuthRejected(err)) {
+                AdbPairClient.markPaired(app, false)
+            }
+        }
 
         repeat(4) { attempt ->
             if (DeveloperPrivacyManager.hasWriteSecureSettingsPermission(app)) {
@@ -321,7 +325,7 @@ object AdbShellGrant {
         val tcpCandidates = listOf(activeTcp, configuredTcp).filter { it in 1024..65535 }.distinct()
         for (port in tcpCandidates) {
             if (AdbPorts.isPortListening(port, 180)) {
-                runCatching {
+                val conn = try {
                     AdbProtocolClient.connect(
                         host = "127.0.0.1",
                         port = port,
@@ -329,7 +333,13 @@ object AdbShellGrant {
                         certificate = certificate,
                         timeoutMs = 4500,
                     )
-                }.getOrNull()?.let { conn ->
+                } catch (_: AdbAuthRejectedException) {
+                    AdbPairClient.markPaired(app, false)
+                    return null
+                } catch (_: Throwable) {
+                    null
+                }
+                if (conn != null) {
                     AdbPairClient.setActiveTcpPortThisBoot(app, port)
                     return conn
                 }
@@ -337,7 +347,7 @@ object AdbShellGrant {
         }
 
         val tlsEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = 5000L) ?: return null
-        return runCatching {
+        return try {
             AdbProtocolClient.connect(
                 host = tlsEndpoint.host,
                 port = tlsEndpoint.port,
@@ -345,11 +355,14 @@ object AdbShellGrant {
                 certificate = certificate,
                 timeoutMs = 6000,
             )
-        }.getOrElse {
+        } catch (_: AdbAuthRejectedException) {
+            AdbPairClient.markPaired(app, false)
+            null
+        } catch (_: Throwable) {
             if (tlsEndpoint.host == "127.0.0.1") {
                 null
             } else {
-                runCatching {
+                try {
                     AdbProtocolClient.connect(
                         host = "127.0.0.1",
                         port = tlsEndpoint.port,
@@ -357,7 +370,12 @@ object AdbShellGrant {
                         certificate = certificate,
                         timeoutMs = 6000,
                     )
-                }.getOrNull()
+                } catch (_: AdbAuthRejectedException) {
+                    AdbPairClient.markPaired(app, false)
+                    null
+                } catch (_: Throwable) {
+                    null
+                }
             }
         }
     }

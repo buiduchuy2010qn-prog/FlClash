@@ -15,6 +15,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.follow.clash.common.Components
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.tether.ShizukuTetherManager
@@ -179,11 +180,14 @@ internal object DeveloperPrivacyAutoRestore {
         }.getOrElse {
             IconCompat.createWithResource(app, R.mipmap.ic_launcher)
         }
-        val shortcutIntent = Intent(Components.ACTION_LAUNCH_BANK_SAFE).apply {
-            component = Components.quickActionActivity
-            putExtra(Components.EXTRA_BANK_PACKAGE, cleanPkg)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        }
+        val shortcutIntent = QuickActionAuth.attach(
+            app,
+            Intent(Components.ACTION_LAUNCH_BANK_SAFE).apply {
+                component = Components.quickActionActivity
+                putExtra(Components.EXTRA_BANK_PACKAGE, cleanPkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            },
+        )
         val shortcut = ShortcutInfoCompat.Builder(app, "bank_safe_$cleanPkg")
             .setShortLabel(resolvedLabel)
             .setLongLabel("$resolvedLabel · Bank")

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -11,8 +13,10 @@ import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' show join;
 import 'package:riverpod/riverpod.dart';
 
+import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
 
 const runningVersion = '0.8.96';
@@ -250,6 +254,46 @@ void main() {
         container.read(commonActionProvider.notifier).autoCheckUpdate(),
         completion(isFalse),
       );
+    });
+  });
+
+  group('CommonAction.settleUpdateDownloads', () {
+    late Directory tempHome;
+
+    setUpAll(() async {
+      tempHome = Directory.systemTemp.createTempSync('flclash-common-action-');
+      await useAppPaths(tempHome);
+    });
+
+    tearDownAll(() {
+      if (tempHome.existsSync()) {
+        tempHome.deleteSync(recursive: true);
+      }
+    });
+
+    test('preserves newer downloaded OTA packages while cleaning obsolete and '
+        'partial downloads', () async {
+      final dir = Directory(await appPath.updateDirPath)
+        ..createSync(recursive: true);
+      final older = File(join(dir.path, 'FlClash-0.8.95-android-arm64.apk'))
+        ..writeAsStringSync('old');
+      final current = File(
+        join(dir.path, 'FlClash-$runningVersion-android-arm64.apk'),
+      )..writeAsStringSync('same');
+      final partial = File(join(dir.path, 'pending-update.part'))
+        ..writeAsStringSync('part');
+      final newer = File(join(dir.path, 'FlClash-0.9.68-android-arm64.apk'))
+        ..writeAsStringSync('newer');
+
+      final container = buildContainer();
+      await container
+          .read(commonActionProvider.notifier)
+          .settleUpdateDownloads();
+
+      expect(older.existsSync(), isFalse);
+      expect(current.existsSync(), isFalse);
+      expect(partial.existsSync(), isFalse);
+      expect(newer.existsSync(), isTrue);
     });
   });
 }

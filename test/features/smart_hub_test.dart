@@ -459,17 +459,47 @@ void main() {
       tester.element(find.byType(CustomScrollView)),
     );
 
-    expect(find.text(l10n.leakCheckDnsWarn), findsOneWidget);
-    container
-        .read(patchClashConfigProvider.notifier)
-        .update((s) => s.copyWith(dns: baselineDns));
-    await tester.pumpAndSettle();
-
     expect(find.text(l10n.leakCheckProtected), findsOneWidget);
     expect(find.text('203.0.113.99 · SG'), findsOneWidget);
     expect(find.text('198.51.100.10 · VN'), findsOneWidget);
     expect(find.text(l10n.leakCheckDnsSafe), findsOneWidget);
     expect(find.text(l10n.leakCheckIpv6Safe), findsOneWidget);
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            dns: s.dns.copyWith(
+              enable: true,
+              enhancedMode: DnsMode.fakeIp,
+              nameserver: const ['udp://1.1.1.1:53', 'tcp://8.8.8.8:53'],
+            ),
+            dnsOverrideKeys: const {
+              DnsOverrideKey.enable,
+              DnsOverrideKey.enhancedMode,
+              DnsOverrideKey.nameserver,
+            },
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.leakCheckDnsWarn), findsOneWidget);
+    expect(find.text(l10n.leakCheckExposed), findsOneWidget);
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            dns: baselineDns,
+            dnsOverrideKeys: const {
+              DnsOverrideKey.enable,
+              DnsOverrideKey.enhancedMode,
+              DnsOverrideKey.nameserver,
+            },
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.leakCheckDnsSafe), findsOneWidget);
+    expect(find.text(l10n.leakCheckProtected), findsOneWidget);
 
     container
         .read(appSettingProvider.notifier)

@@ -573,10 +573,13 @@ class AdbPairingService : Service() {
     }
 
     private fun buildOpenSettingsPendingIntent(): PendingIntent {
-        val intent = Components.quickActionActivity.intent.apply {
-            action = Components.ACTION_OPEN_WIRELESS_DEBUGGING
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
+        val intent = com.follow.clash.common.QuickActionAuth.attach(
+            this,
+            Components.quickActionActivity.intent.apply {
+                action = Components.ACTION_OPEN_WIRELESS_DEBUGGING
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+        )
         return PendingIntent.getActivity(
             this,
             REQ_OPEN_SETTINGS,

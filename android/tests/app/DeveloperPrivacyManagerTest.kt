@@ -12,6 +12,7 @@ private class FakeBankPrivacyHost(
     var wifiConnected: Boolean = true,
     var adbPaired: Boolean = false,
     var oemName: String = "standard",
+    var privilegedBackendAvailable: Boolean = false,
 ) : BankPrivacyHost {
     val globalSettings = mutableMapOf(
         DeveloperPrivacyManager.SETTING_DEV_OPTIONS to 1,
@@ -20,6 +21,7 @@ private class FakeBankPrivacyHost(
         DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER to 0,
     )
     val writeLog = mutableListOf<Pair<String, Int>>()
+    val privilegedPlans = mutableListOf<List<Pair<String, Int>>>()
     val blockedWriteKeys = mutableSetOf<String>()
     val securityExceptionKeys = mutableSetOf<String>()
     val boolPrefs = mutableMapOf<String, Boolean>()
@@ -88,6 +90,19 @@ private class FakeBankPrivacyHost(
     override fun isAdbPaired(): Boolean = adbPaired
 
     override fun detectOem(): String = oemName
+
+    override fun hasPrivilegedAutoGrantBackend(): Boolean = privilegedBackendAvailable
+
+    override fun tryPrivilegedWrite(plan: List<Pair<String, Int>>): Boolean {
+        if (!privilegedBackendAvailable) return false
+        privilegedPlans += plan.toList()
+        for ((key, value) in plan) {
+            if (key !in blockedWriteKeys) {
+                globalSettings[key] = value
+            }
+        }
+        return true
+    }
 }
 
 private class FakeBankGuardHost(
@@ -310,5 +325,75 @@ class DeveloperPrivacyManagerTest {
         assertEquals(true, status29["adbPaired"])
         assertEquals(false, status29["canAutoGrant"])
         assertEquals("samsung", status29["oem"])
+    }
+
+    @Test
+    fun disableBankPrivacyResetsSnapshotFlagSoNextCycleDoesNotStickyOrOldWifiState() {
+        val host = FakeBankPrivacyHost(permissionGranted = true, sdkInt = 34, wifiConnected = true)
+        // Cycle 1: Wireless Debugging starts ON (1)
+        assertEquals(true, DeveloperPrivacyManager.enableBankPrivacy(host, DeveloperPrivacyManager.STEALTH_MODE_FULL)["ok"])
+        assertTrue(host.getBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false))
+
+        assertEquals(true, DeveloperPrivacyManager.disableBankPrivacy(host)["ok"])
+        assertFalse(
+            "Verified restore must clear KEY_SNAPSHOT_SAVED",
+            host.getBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false),
+        )
+        assertEquals(1, host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI])
+
+        // User later manually turns Wireless Debugging OFF before Cycle 2
+        host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI] = 0
+        assertEquals(true, DeveloperPrivacyManager.enableBankPrivacy(host, DeveloperPrivacyManager.STEALTH_MODE_FULL)["ok"])
+        assertEquals(true, DeveloperPrivacyManager.disableBankPrivacy(host)["ok"])
+        assertEquals(
+            "Cycle 2 restore must respect that user had turned Wireless Debugging OFF",
+            0,
+            host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI],
+        )
+    }
+
+    @Test
+    fun setSingleFlagOffSnapshotsPreChangeStateBeforeFullStealthAndRestore() {
+        val host = FakeBankPrivacyHost(permissionGranted = true, sdkInt = 34, wifiConnected = true)
+        host.globalSettings[DeveloperPrivacyManager.SETTING_DEV_OPTIONS] = 1
+        host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_USB] = 1
+        host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI] = 0
+
+        // User turns USB Debugging OFF via single-flag toggle first
+        val offRes = DeveloperPrivacyManager.setSingleFlag(
+            host,
+            DeveloperPrivacyManager.FLAG_USB_DEBUGGING,
+            enabled = false,
+        )
+        assertEquals(true, offRes["ok"])
+        assertEquals(0, host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_USB])
+        assertTrue(host.getBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false))
+        assertTrue(host.getBooleanPref(DeveloperPrivacyManager.KEY_SAVED_USB, false))
+
+        // User then enters Full Stealth and later Restores -> USB Debugging is restored to 1!
+        assertEquals(true, DeveloperPrivacyManager.enableBankPrivacy(host, DeveloperPrivacyManager.STEALTH_MODE_FULL)["ok"])
+        assertEquals(0, host.globalSettings[DeveloperPrivacyManager.SETTING_DEV_OPTIONS])
+        assertEquals(true, DeveloperPrivacyManager.disableBankPrivacy(host)["ok"])
+        assertEquals(1, host.globalSettings[DeveloperPrivacyManager.SETTING_DEV_OPTIONS])
+        assertEquals(1, host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_USB])
+    }
+
+    @Test
+    fun executePlanIncludesWaitForDebuggerClearInPrivilegedFallbackPlan() {
+        val host = FakeBankPrivacyHost(
+            permissionGranted = false,
+            privilegedBackendAvailable = true,
+            sdkInt = 34,
+        )
+        host.globalSettings[DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER] = 1
+
+        val res = DeveloperPrivacyManager.enableBankPrivacy(host, DeveloperPrivacyManager.STEALTH_MODE_FULL)
+        assertEquals(true, res["ok"])
+        assertEquals(1, host.privilegedPlans.size)
+        assertTrue(
+            "Privileged fallback plan must clear wait_for_debugger",
+            (DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER to 0) in host.privilegedPlans.first(),
+        )
+        assertEquals(0, host.globalSettings[DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER])
     }
 }

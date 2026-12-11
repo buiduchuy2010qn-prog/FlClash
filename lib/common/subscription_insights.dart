@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/portal_sync.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
@@ -430,6 +429,47 @@ SessionFootprint analyzeSessionFootprint(
   );
 }
 
+bool isEncryptedDnsUrl(String raw) {
+  final lower = raw.trim().toLowerCase();
+  return lower.startsWith('https://') ||
+      lower.startsWith('tls://') ||
+      lower.startsWith('quic://') ||
+      lower.startsWith('h3://') ||
+      lower.startsWith('doh://') ||
+      lower.startsWith('dot://') ||
+      lower.startsWith('doq://');
+}
+
+bool isEncryptedDnsConfig(Dns dns) {
+  if (!dns.enable) return false;
+  return dns.nameserver.any(isEncryptedDnsUrl) ||
+      dns.fallback.any(isEncryptedDnsUrl);
+}
+
+Dns resolveEffectiveDns({
+  required ProfileOverrides overrides,
+  Map<String, dynamic>? profileDns,
+}) {
+  var rawDns = profileDns != null
+      ? Map<String, dynamic>.from(profileDns)
+      : <String, dynamic>{};
+  final rawEnable = rawDns['enable'];
+  final isEnableDns =
+      rawEnable == true ||
+      (rawEnable is String && rawEnable.trim().toLowerCase() == 'true');
+  if (!isEnableDns) {
+    rawDns = mergeDnsOverride(
+      rawDns,
+      baselineDns.overrideJson(baselineDnsOverrideKeys),
+    );
+  }
+  rawDns = mergeDnsOverride(
+    rawDns,
+    overrides.dns.overrideJson(overrides.dnsOverrideKeys),
+  );
+  return Dns.safeDnsFromJson(rawDns);
+}
+
 enum HealthGrade { excellent, stable, attention, stopped }
 
 @immutable
@@ -458,15 +498,7 @@ ConnectionHealthReport evaluateConnectionHealth({
   required bool isMobile,
   required SessionFootprint? footprint,
 }) {
-  final encryptedDns =
-      dns.enable &&
-      (dns.enhancedMode == DnsMode.fakeIp ||
-          dns.nameserver.any(
-            (s) =>
-                s.startsWith('https://') ||
-                s.startsWith('tls://') ||
-                s.startsWith('quic://'),
-          ));
+  final encryptedDns = isEncryptedDnsConfig(dns);
   final singleNodeSafe = footprint == null || footprint.isSingleNodeSafe;
   final ipv6Safe = !isMobile || !ipv6Enabled;
 

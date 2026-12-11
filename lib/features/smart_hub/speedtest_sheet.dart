@@ -122,12 +122,27 @@ class SpeedtestSheet extends ConsumerStatefulWidget {
 
 class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   var _running = false;
+  var _cancelled = false;
   var _testedCount = 0;
   var _totalCount = 0;
   var _userSwitched = false;
   String? _targetGroupName;
   ActiveSpeedtestResult? _singleResult;
   List<NodeSpeedtestResult> _results = const [];
+
+  @override
+  void dispose() {
+    _cancelled = true;
+    super.dispose();
+  }
+
+  void _cancelTest() {
+    if (!_running || _cancelled) return;
+    setState(() => _cancelled = true);
+    try {
+      ref.read(proxiesActionProvider.notifier).cancelDelayTests();
+    } catch (_) {}
+  }
 
   Future<ActiveSpeedtestResult> _defaultRunner({required int mixedPort}) {
     return runActiveProxySpeedtest(
@@ -207,16 +222,17 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   }) async {
     setState(() {
       _running = true;
+      _cancelled = false;
       _testedCount = 0;
       _totalCount = 0;
       _results = const [];
     });
     try {
       final result = await runner(mixedPort: mixedPort);
-      if (!mounted) return;
+      if (!mounted || _cancelled) return;
       setState(() => _singleResult = result);
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _cancelled) return;
       setState(
         () => _singleResult = ActiveSpeedtestResult(
           endpoint: defaultSpeedtestEndpoints.first.toString(),
@@ -225,9 +241,32 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       );
     } finally {
       if (mounted) {
-        setState(() => _running = false);
+        setState(() {
+          _running = false;
+          _cancelled = false;
+        });
       }
     }
+  }
+
+  bool _hasCachedAliveProxy({
+    required List<Proxy> preCandidates,
+    required String testUrl,
+    required Map<String, String> selectedMap,
+  }) {
+    final groups = ref.read(groupsProvider);
+    final delayMap = ref.read(delayDataSourceProvider);
+    return preCandidates.any(
+      (proxy) =>
+          computeProxyDelayState(
+            proxyName: proxy.name,
+            testUrl: testUrl,
+            groups: groups,
+            selectedMap: selectedMap,
+            delayMap: delayMap,
+          ).delay >
+          0,
+    );
   }
 
   Future<void> _runMultiNodeTest({
@@ -236,24 +275,20 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     required SpeedtestRunner runner,
     required int mixedPort,
   }) async {
+    final proxiesActions = ref.read(proxiesActionProvider.notifier);
     final selectedMap = ref.read(selectedMapProvider);
     final originalSelected = group.getCurrentSelectedName(
       selectedMap[group.name] ?? '',
     );
     final testUrl = ref.read(realTestUrlProvider(group.testUrl));
-    final hasCachedAlive = preCandidates.any(
-      (proxy) =>
-          computeProxyDelayState(
-            proxyName: proxy.name,
-            testUrl: testUrl,
-            groups: ref.read(groupsProvider),
-            selectedMap: selectedMap,
-            delayMap: ref.read(delayDataSourceProvider),
-          ).delay >
-          0,
+    final hasCachedAlive = _hasCachedAliveProxy(
+      preCandidates: preCandidates,
+      testUrl: testUrl,
+      selectedMap: selectedMap,
     );
     setState(() {
       _running = true;
+      _cancelled = false;
       _userSwitched = false;
       _singleResult = null;
       _testedCount = 0;
@@ -269,22 +304,20 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       var candidates = preCandidates.take(_multiNodeTopCount).toList();
       if (!hasCachedAlive) {
         try {
-          await ref
-              .read(proxiesActionProvider.notifier)
-              .delayTest(preCandidates, group.testUrl);
+          await proxiesActions.delayTest(preCandidates, group.testUrl);
         } catch (_) {}
-        if (!mounted) return;
+        if (_cancelled || !mounted) return;
         final latestGroup =
             ref.read(groupsProvider).getGroup(group.name) ?? group;
         candidates = _pickCandidatesFor(latestGroup, limit: _multiNodeTopCount);
       }
+      if (_cancelled || !mounted) return;
       if (candidates.length != _totalCount) {
         setState(() => _totalCount = candidates.length);
       }
       final collected = <NodeSpeedtestResult>[];
-      final proxiesActions = ref.read(proxiesActionProvider.notifier);
       for (final proxy in candidates) {
-        if (!mounted) return;
+        if (_cancelled || !mounted) break;
         if (activeNode != proxy.name) {
           await proxiesActions.changeProxy(
             groupName: group.name,
@@ -295,16 +328,15 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
             await Future<void>.delayed(const Duration(milliseconds: 150));
           }
         }
-        if (!mounted) return;
-        collected.add(
-          await _measureCandidate(
-            proxy: proxy,
-            testUrl: testUrl,
-            runner: runner,
-            mixedPort: mixedPort,
-          ),
+        if (_cancelled || !mounted) break;
+        final measured = await _measureCandidate(
+          proxy: proxy,
+          testUrl: testUrl,
+          runner: runner,
+          mixedPort: mixedPort,
         );
-        if (!mounted) return;
+        if (_cancelled || !mounted) break;
+        collected.add(measured);
         collected.sort(NodeSpeedtestResult.compareByQuality);
         setState(() {
           _testedCount++;
@@ -314,16 +346,20 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     } finally {
       if (!_userSwitched &&
           originalSelected.isNotEmpty &&
-          activeNode != originalSelected &&
-          mounted) {
-        unawaited(
-          ref
-              .read(proxiesActionProvider.notifier)
-              .changeProxy(groupName: group.name, proxyName: originalSelected),
-        );
+          activeNode != originalSelected) {
+        try {
+          await proxiesActions.changeProxy(
+            groupName: group.name,
+            proxyName: originalSelected,
+          );
+          proxiesActions.updateGroupsDebounce();
+        } catch (_) {}
       }
       if (mounted) {
-        setState(() => _running = false);
+        setState(() {
+          _running = false;
+          _cancelled = false;
+        });
       }
     }
   }
@@ -365,6 +401,9 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     final groupName = _targetGroupName ?? _resolveLeafSelectorGroup()?.name;
     if (groupName == null) return;
     _userSwitched = true;
+    if (_running) {
+      _cancelled = true;
+    }
     final l = context.appLocalizations;
     await ref
         .read(proxiesActionProvider.notifier)
@@ -428,22 +467,31 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
 
   Widget _buildRunButton(BuildContext context) {
     final l = context.appLocalizations;
-    final label = _running
-        ? (_totalCount > 0
-              ? '$_testedCount/$_totalCount · ${l.speedtestRunning}'
-              : l.speedtestRunning)
-        : l.speedtestRun;
+    if (_running) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+            onPressed: _cancelled ? null : _cancelTest,
+            icon: _cancelled
+                ? const ActivityIndicator(size: 16)
+                : const GlyphIcon(AppGlyphs.close),
+            label: Text(l.cancel),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
           style: ButtonStyle.from(minimumSize: const Size(64, 44)),
-          onPressed: _running ? null : () => unawaited(_runTest()),
-          icon: _running
-              ? const ActivityIndicator(size: 16)
-              : const GlyphIcon(AppGlyphs.speed, fill: 1),
-          label: Text(label),
+          onPressed: () => unawaited(_runTest()),
+          icon: const GlyphIcon(AppGlyphs.speed, fill: 1),
+          label: Text(l.speedtestRun),
         ),
       ),
     );
@@ -585,12 +633,18 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     return Scaffold(
       title: l.speedtestTitle,
       iconActions: [
-        IconButtonData(
-          glyph: AppGlyphs.refresh,
-          tooltip: l.speedtestRun,
-          isLoading: _running,
-          onPressed: _running ? null : () => unawaited(_runTest()),
-        ),
+        if (_running)
+          IconButtonData(
+            glyph: AppGlyphs.close,
+            tooltip: l.stop,
+            onPressed: _cancelled ? null : _cancelTest,
+          )
+        else
+          IconButtonData(
+            glyph: AppGlyphs.refresh,
+            tooltip: l.speedtestRun,
+            onPressed: () => unawaited(_runTest()),
+          ),
       ],
       body: Builder(
         builder: (context) => CustomScrollView(

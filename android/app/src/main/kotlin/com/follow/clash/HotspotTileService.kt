@@ -11,6 +11,7 @@ import android.service.quicksettings.Tile
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
@@ -60,10 +61,13 @@ class HotspotTileService : android.service.quicksettings.TileService() {
             }
             return
         }
-        val intent = Components.quickActionActivity.intent.apply {
-            action = "${appCtx.packageName}$ACTION_SUFFIX"
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-        }
+        val intent = QuickActionAuth.attach(
+            appCtx,
+            Components.quickActionActivity.intent.apply {
+                action = "${appCtx.packageName}$ACTION_SUFFIX"
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            },
+        )
         launchAndCollapse(intent)
     }
 

@@ -53,9 +53,12 @@ jobs:
         id: meta
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           INPUT_TAG: ${{ inputs.release_tag }}
           INPUT_PLATFORM: ${{ inputs.platform }}
+          RUN_NUM: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
@@ -80,12 +83,28 @@ jobs:
           fi
           committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
           floor=2026121001
-          if ((${committed:-0} > floor)); then
-            floor="$committed"
+          if ((10#${committed:-0} > floor)); then
+            floor=$((10#$committed))
           fi
-          build="$(date -u +%Y%m%d%H)"
+          utc_date="$(date -u +%Y-%m-%d)"
+          day_base=$((10#$(date -u +%Y%m%d) * 100))
+          utc_min=$((10#$(date -u +%H) * 60 + 10#$(date -u +%M)))
+          today_runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build.yaml/runs?created=>=${utc_date}&per_page=100" --jq '.total_count' 2>/dev/null || echo 1)"
+          if [[ ! "$today_runs" =~ ^[0-9]+$ ]] || ((today_runs < 1)); then
+            today_runs=1
+          fi
+          attempt=$((10#${RUN_ATTEMPT:-1} - 1))
+          if ((attempt < 0)); then
+            attempt=0
+          fi
+          slot=$((utc_min * 50 / 1000 + today_runs + attempt))
+          build=$((day_base + slot))
           if ((build <= floor)); then
             build=$((floor + 1))
+          fi
+          if ((build > 2140000000)); then
+            echo "::error::Computed build $build exceeds safe Android versionCode ceiling 2140000000"
+            exit 1
           fi
           app_version="${base}+${build}"
           target_platform="${INPUT_PLATFORM:-all}"
@@ -448,10 +467,17 @@ jobs:
           find ./artifacts -maxdepth 2 -type f -name 'FlClash-*-SHA256SUMS' -exec cat {} + | tr -d '\r' | sort -k2 -u > "./dist/${sum_name}.local"
           (cd dist && sha256sum -c "${sum_name}.local")
 
-          existing_is_latest=""
           if [ "$TARGET_PLATFORM" != "all" ] && gh release view "$CUR_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            existing_is_latest="$(gh release view "$CUR_TAG" --repo "${{ github.repository }}" --json isLatest --jq '.isLatest' || echo '')"
-            gh release download "$CUR_TAG" --repo "${{ github.repository }}" --dir ./existing --pattern "$sum_name" --pattern "manifest.json" --clobber || true
+            gh release download "$CUR_TAG" --repo "${{ github.repository }}" --dir ./existing \
+              --pattern "*.apk" --pattern "*.exe" --pattern "*.zip" \
+              --pattern "$sum_name" --pattern "manifest.json" --clobber || true
+            for prev_bin in ./existing/*.apk ./existing/*.exe ./existing/*.zip; do
+              [ -f "$prev_bin" ] || continue
+              base_bin="$(basename "$prev_bin")"
+              if [ ! -f "./dist/$base_bin" ]; then
+                cp "$prev_bin" "./dist/$base_bin"
+              fi
+            done
           fi
 
           if [ -s "./existing/$sum_name" ]; then
@@ -460,6 +486,7 @@ jobs:
             cp "./dist/${sum_name}.local" "./dist/$sum_name"
           fi
           rm -f "./dist/${sum_name}.local"
+          (cd dist && sha256sum -c "$sum_name")
 
           manifest_inputs=(./artifacts/*/manifest.json)
           if [ -s "./existing/manifest.json" ]; then
@@ -467,11 +494,15 @@ jobs:
           fi
           jq -s --arg checksums "$sum_name" '{checksums: $checksums, artifacts: ([.[].artifacts[]] | unique_by(.name))}' "${manifest_inputs[@]}" > ./dist/manifest.json
 
-          if [ "$IS_PRE" = "true" ]; then
-            make_latest="false"
-          elif [ "$existing_is_latest" = "true" ]; then
-            make_latest="true"
-          elif [ "$TARGET_PLATFORM" != "windows" ]; then
+          has_apk="false"
+          has_exe="false"
+          if compgen -G "./dist/*.apk" >/dev/null; then
+            has_apk="true"
+          fi
+          if compgen -G "./dist/*.exe" >/dev/null; then
+            has_exe="true"
+          fi
+          if [ "$IS_PRE" != "true" ] && [ "$has_apk" = "true" ] && [ "$has_exe" = "true" ]; then
             make_latest="true"
           else
             make_latest="false"

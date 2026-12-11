@@ -1074,6 +1074,74 @@ void main() {
       );
       await expectLater(req.checkForUpdate(), throwsA(isA<DioException>()));
     });
+
+    test(
+      'rate-limited latestPlatformRelease compares fallback and feed to pick '
+      'newer single-platform patch release',
+      () async {
+        const atom =
+            '''
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/$repository/releases/tag/v0.9.69"/>
+  </entry>
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/$repository/releases/tag/v0.9.68"/>
+  </entry>
+</feed>
+''';
+        const sums68 =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  '
+            'FlClash-0.9.68-android-arm64.apk\n'
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  '
+            'FlClash-0.9.68-windows-amd64-setup.exe\n';
+        const sums69 =
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  '
+            'FlClash-0.9.69-android-arm64.apk\n';
+
+        final req = Request();
+        req.dio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.host == 'api.github.com') {
+            return ResponseBody.fromString('{"message":"rate limit"}', 403);
+          }
+          if (options.uri.path == '/$repository/releases/latest') {
+            return ResponseBody.fromString(
+              '',
+              302,
+              headers: {
+                HttpHeaders.locationHeader: [
+                  'https://github.com/$repository/releases/tag/v0.9.68',
+                ],
+              },
+            );
+          }
+          if (options.uri.path == '/$repository/releases.atom') {
+            return ResponseBody.fromString(atom, 200);
+          }
+          return ResponseBody.fromString('', 404);
+        });
+        req.releaseDio.httpClientAdapter = _CaptureAdapter((options) {
+          if (options.uri.path.endsWith('/v0.9.68/FlClash-0.9.68-SHA256SUMS')) {
+            return ResponseBody.fromString(sums68, 200);
+          }
+          if (options.uri.path.endsWith('/v0.9.69/FlClash-0.9.69-SHA256SUMS')) {
+            return ResponseBody.fromString(sums69, 200);
+          }
+          return ResponseBody.fromString('', 404);
+        });
+
+        final androidRelease = await req.latestPlatformRelease(
+          os: ReleaseOs.android,
+        );
+        expect(androidRelease?['tag_name'], 'v0.9.69');
+
+        final windowsRelease = await req.latestPlatformRelease(
+          os: ReleaseOs.windows,
+        );
+        expect(windowsRelease?['tag_name'], 'v0.9.68');
+      },
+    );
   });
 
   group('subscription device identity and routing', () {

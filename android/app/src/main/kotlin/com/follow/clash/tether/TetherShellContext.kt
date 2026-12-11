@@ -252,6 +252,9 @@ internal object TetherShellContext {
         val uid = Process.myUid()
         if (uid != 2000 && uid != 0) return false
         val writes = mutableListOf<Pair<String, Int>>()
+        if (devEnabled == 0 || adbEnabled == 0 || adbWifiEnabled == 0) {
+            writes.add("wait_for_debugger" to 0)
+        }
         if (devEnabled == 0) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && adbWifiEnabled >= 0) {
                 writes.add("adb_wifi_enabled" to if (adbWifiEnabled == 0) 0 else 1)

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import com.follow.clash.OemCompatHelper
+import com.follow.clash.adbpair.AdbAuthRejectedException
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.adbpair.AdbProtocolClient
@@ -59,7 +60,10 @@ object AdbTetherLauncher {
                 if (hasWifiTransport(app) || hasTcpPort) {
                     runCatching { launchOrAttach(app, backgroundWarm = true) }
                         .onSuccess { lastWarmFailureAtMs = 0L }
-                        .onFailure { lastWarmFailureAtMs = SystemClock.elapsedRealtime() }
+                        .onFailure { err ->
+                            handleAuthRejectedIfPresent(app, err)
+                            lastWarmFailureAtMs = SystemClock.elapsedRealtime()
+                        }
                 }
             } finally {
                 warming.set(false)
@@ -91,16 +95,24 @@ object AdbTetherLauncher {
             val identity = AdbPairClient.loadOrCreateIdentity(app)
                 ?: error(app.localizedString(CommonR.string.adb_err_identity_failed, "Failed to load ADB RSA identity"))
             val secret = AdbHelperRegistry.secret(app)
+            val pkg = app.packageName
+            if (!TetherLaunchCommands.isValidPackageName(pkg) || !TetherLaunchCommands.isValidSecret(secret)) {
+                error("Invalid package name or helper secret format")
+            }
+            val (apk, libs, appProc) = buildLaunchPaths(app)
+            val cmd = TetherLaunchCommands.buildAdbLaunchCommand(
+                apkPath = apk,
+                libPath = libs,
+                appProc = appProc,
+                packageName = pkg,
+                secret = secret,
+                logFile = LOG_FILE,
+            ) ?: error("Invalid ADB helper launch parameters")
             val binderFuture = AdbHelperRegistry.expectNew(clearLatest = false)
 
             var client: AdbProtocolClient? = null
             try {
                 client = connectForLaunch(app, identity.first, identity.second, backgroundWarm)
-                val (apk, libs, appProc) = buildLaunchPaths(app)
-                val cmd = "trap '' HUP TERM; (nohup setsid sh -c \"CLASSPATH='$apk' exec $appProc " +
-                    "-Djava.library.path='$libs' /system/bin --nice-name=${app.packageName}:adb " +
-                    "${TetherMain::class.java.name} ${app.packageName} $secret\" " +
-                    "</dev/null >$LOG_FILE 2>&1 &) & echo launched uid=\$(id -u)"
                 val reply = client.execShell(cmd)
                 if (reply.contains("uid=") && !reply.contains("uid=2000") && !reply.contains("uid=0")) {
                     error(
@@ -111,6 +123,10 @@ object AdbTetherLauncher {
                         ),
                     )
                 }
+            } catch (err: Throwable) {
+                handleAuthRejectedIfPresent(app, err)
+                AdbHelperRegistry.cancelWaiting(binderFuture)
+                throw err
             } finally {
                 runCatching { client?.close() }
             }
@@ -244,6 +260,8 @@ object AdbTetherLauncher {
                 certificate = certificate,
                 timeoutMs = timeoutMs,
             )
+        } catch (authErr: AdbAuthRejectedException) {
+            throw authErr
         } catch (err: Throwable) {
             if (host == "127.0.0.1") throw err
             AdbProtocolClient.connect(
@@ -263,7 +281,7 @@ object AdbTetherLauncher {
         attempts: Int,
     ): AdbProtocolClient? {
         repeat(attempts) {
-            runCatching {
+            try {
                 return AdbProtocolClient.connect(
                     host = "127.0.0.1",
                     port = port,
@@ -271,10 +289,30 @@ object AdbTetherLauncher {
                     certificate = certificate,
                     timeoutMs = 4000,
                 )
+            } catch (authErr: AdbAuthRejectedException) {
+                throw authErr
+            } catch (_: Throwable) {
             }
             runCatching { Thread.sleep(350L) }
         }
         return null
+    }
+
+    internal fun isAuthRejected(error: Throwable?): Boolean {
+        var cur = error
+        var depth = 0
+        while (cur != null && depth < 6) {
+            if (cur is AdbAuthRejectedException) return true
+            cur = cur.cause
+            depth++
+        }
+        return false
+    }
+
+    internal fun handleAuthRejectedIfPresent(context: Context, error: Throwable?): Boolean {
+        if (!isAuthRejected(error)) return false
+        AdbPairClient.markPaired(context.applicationContext, false)
+        return true
     }
 
     private fun isCurrentContract(service: ITetherService): Boolean {

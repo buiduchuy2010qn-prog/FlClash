@@ -66,11 +66,15 @@ internal class NotificationModule(
     @Volatile
     private var foregroundStarted = false
 
+    @Volatile
+    private var stopped = false
+
     private val notificationManager by lazy {
         service.getSystemService<NotificationManager>()
     }
 
     override fun start() {
+        stopped = false
         service.ensureNotificationChannel()
         update(
             ServiceConfig.notificationParams.value.extended(
@@ -155,6 +159,7 @@ internal class NotificationModule(
     }
 
     private fun update(params: ExtendedNotificationParams) {
+        if (stopped) return
         LiveTelemetry.updateSpeedText(params.speedText)
         val displayText = if (params.hotspotActive) {
             val prefix = service.localizedString(
@@ -186,6 +191,7 @@ internal class NotificationModule(
             }
             build()
         }
+        if (stopped) return
         if (!foregroundStarted) {
             service.startForeground(notification)
             foregroundStarted = true
@@ -197,6 +203,7 @@ internal class NotificationModule(
     }
 
     override fun stop() {
+        stopped = true
         foregroundStarted = false
         LiveTelemetry.resetSpeedText()
         service.stopForeground(STOP_FOREGROUND_REMOVE)

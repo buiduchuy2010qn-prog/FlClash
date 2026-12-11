@@ -273,6 +273,16 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
         _feeds[name]?.resume();
       }
     }
+    if (!away && ref.read(coreStatusProvider) == CoreStatus.connected) {
+      unawaited(_resyncOnResume());
+    }
+  }
+
+  Future<void> _resyncOnResume() async {
+    await _resyncState();
+    if (mounted && ref.read(coreStatusProvider) == CoreStatus.connected) {
+      await ref.read(proxiesActionProvider.notifier).updateGroups();
+    }
   }
 
   void _closeFeeds() {
@@ -390,19 +400,33 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   }
 
   void _writeState(List<StateWrite> writes) {
+    var selectionChanged = false;
     for (final write in writes) {
       switch (write) {
         case SelectionWrite(:final group, :final proxy):
           final profileId =
               _sync.profileId ?? ref.read(currentProfileIdProvider);
           if (profileId != null) {
+            final before =
+                ref
+                    .read(profilesProvider)
+                    .getProfile(profileId)
+                    ?.selectedMap[group] ??
+                '';
             ref
                 .read(profilesActionProvider.notifier)
                 .setSelection(profileId, group, proxy);
+            if (before != proxy) {
+              selectionChanged = true;
+            }
           }
         case GeneralWrite(:final change):
           ref.read(setupActionProvider.notifier).adoptCoreGeneral(change);
       }
+    }
+    if (selectionChanged &&
+        ref.read(coreStatusProvider) == CoreStatus.connected) {
+      unawaited(ref.read(proxiesActionProvider.notifier).updateGroups());
     }
   }
 

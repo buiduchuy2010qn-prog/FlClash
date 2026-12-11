@@ -25,9 +25,7 @@ class _DelayWindow {
 
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
-  static const _foregroundWatchdogInterval = Duration(seconds: 60);
   static const _resumeCheckCooldown = Duration(seconds: 30);
-  static const _failoverConfirmDelay = Duration(milliseconds: 500);
   static const _autoSubRefreshCooldown = Duration(minutes: 15);
 
   CoreController get _core => ref.read(coreHandlerProvider);
@@ -36,9 +34,10 @@ class ProxiesAction extends _$ProxiesAction {
   final Map<String, DateTime> _quarantinedUntil = {};
   final Map<int, DateTime> _lastAutoSubRefreshAt = {};
   Timer? _autoPingTimer;
-  Timer? _watchdogTimer;
   int _lastAutoPingEpoch = -1;
   DateTime? _lastAutoCheckAt;
+  ProxiesSortType? _sortTypeBeforeAutoSort;
+  bool _applyingAutoDelaySort = false;
   Future<void>? _groupBuild;
   Future<void>? _nextGroupBuild;
 
@@ -46,30 +45,47 @@ class ProxiesAction extends _$ProxiesAction {
   void build() {
     ref.onDispose(() {
       _autoPingTimer?.cancel();
-      _watchdogTimer?.cancel();
       _delayWindow?.cancelled.complete();
     });
     ref.listen<int>(delayTestConcurrencyProvider, (_, next) {
       _delayWindow?.pool.concurrency = next;
     });
-    ref.listen<bool>(autoSortAfterDelayTestProvider, (_, _) {});
+    ref.listen<ProxiesSortType>(
+      proxiesStyleSettingProvider.select((state) => state.sortType),
+      (prev, next) {
+        if (!_applyingAutoDelaySort && prev != next) {
+          _sortTypeBeforeAutoSort = null;
+        }
+      },
+    );
+    ref.listen<bool>(autoSortAfterDelayTestProvider, (prev, next) {
+      if (prev == true && !next) {
+        final saved = _sortTypeBeforeAutoSort;
+        _sortTypeBeforeAutoSort = null;
+        if (saved != null &&
+            ref.read(proxiesStyleSettingProvider).sortType ==
+                ProxiesSortType.delay) {
+          ref
+              .read(proxiesStyleSettingProvider.notifier)
+              .update((state) => state.copyWith(sortType: saved));
+        }
+      }
+    });
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
-        _resetWatchdogState();
+        _resetAutoPingState();
         cancelDelayTests();
       }
     });
     ref.listen(runTimeProvider.select((state) => state != null), (prev, next) {
       if (!next) {
-        _resetWatchdogState();
+        _resetAutoPingState();
       } else if (prev != true) {
         _scheduleAutoPing();
-        _startWatchdog();
       }
     });
     ref.listen(appVisibleProvider, (prev, next) {
       if (prev == next || ref.read(runTimeProvider) == null) return;
-      _startWatchdog();
       if (next &&
           (_lastAutoCheckAt == null ||
               DateTime.now().difference(_lastAutoCheckAt!) >=
@@ -105,39 +121,20 @@ class ProxiesAction extends _$ProxiesAction {
     });
   }
 
-  void _resetWatchdogState() {
+  void _resetAutoPingState() {
     _autoPingTimer?.cancel();
     _autoPingTimer = null;
-    _watchdogTimer?.cancel();
-    _watchdogTimer = null;
     _lastAutoPingEpoch = -1;
     _lastAutoCheckAt = null;
   }
 
   void _scheduleAutoPing() {
-    if (!ref.read(autoFailoverProvider)) return;
+    if (!ref.read(autoPingOnStartProvider)) return;
     _autoPingTimer?.cancel();
     _autoPingTimer = Timer(
       const Duration(milliseconds: 600),
       () => unawaited(_autoTestActiveGroup()),
     );
-  }
-
-  void _startWatchdog() {
-    _watchdogTimer?.cancel();
-    _watchdogTimer = null;
-    if (!ref.read(appVisibleProvider)) return;
-    _watchdogTimer = Timer.periodic(_foregroundWatchdogInterval, (_) {
-      if (!ref.mounted ||
-          !ref.read(appVisibleProvider) ||
-          ref.read(runTimeProvider) == null ||
-          ref.read(coreStatusProvider) != CoreStatus.connected ||
-          !ref.read(autoFailoverProvider) ||
-          ref.read(delayTestingGroupsProvider).isNotEmpty) {
-        return;
-      }
-      unawaited(_autoTestActiveGroup());
-    });
   }
 
   bool _isQuarantined(String proxyName, DateTime now) {
@@ -161,7 +158,7 @@ class ProxiesAction extends _$ProxiesAction {
       ref.read(coreStatusProvider) == CoreStatus.connected;
 
   Future<void> _autoTestActiveGroup() async {
-    if (!_isRunningAndConnected) return;
+    if (!_isRunningAndConnected || !ref.read(autoPingOnStartProvider)) return;
     final primary = _resolvePrimaryLeafSelectorGroup();
     if (primary == null || primary.all.isEmpty) return;
     _lastAutoCheckAt = DateTime.now();
@@ -175,26 +172,6 @@ class ProxiesAction extends _$ProxiesAction {
     await _runDelayTests([
       (proxies: [leafProxy], testUrl: testUrl),
     ]);
-    if (!_isRunningAndConnected) return;
-    final activeDelay = _currentDelayOf(leafProxy.name, testUrl);
-    if (activeDelay > 0 && activeDelay < failoverSlowDelayMs) return;
-    if (primary.type != GroupType.Selector || !ref.read(autoFailoverProvider)) {
-      return;
-    }
-    await Future<void>.delayed(_failoverConfirmDelay);
-    if (!_isRunningAndConnected || !ref.read(autoFailoverProvider)) return;
-    await _runDelayTests([
-      (proxies: [leafProxy], testUrl: testUrl),
-    ]);
-    if (!_isRunningAndConnected) return;
-    final confirmed = _currentDelayOf(leafProxy.name, testUrl);
-    if (confirmed > 0 && confirmed < failoverSlowDelayMs) return;
-    if (confirmed <= 0) {
-      _quarantinedUntil[leafProxy.name] = DateTime.now().add(
-        failoverQuarantineTtl,
-      );
-    }
-    await selectFastestProxy(primary.name, automatic: true);
   }
 
   int _currentDelayOf(String proxyName, String testUrl) =>
@@ -620,11 +597,17 @@ class ProxiesAction extends _$ProxiesAction {
 
   void _applyAutoDelaySortIfEnabled() {
     if (!ref.mounted || !ref.read(autoSortAfterDelayTestProvider)) return;
-    if (ref.read(proxiesStyleSettingProvider).sortType !=
-        ProxiesSortType.delay) {
-      ref
-          .read(proxiesStyleSettingProvider.notifier)
-          .update((state) => state.copyWith(sortType: ProxiesSortType.delay));
+    final current = ref.read(proxiesStyleSettingProvider).sortType;
+    if (current != ProxiesSortType.delay) {
+      _sortTypeBeforeAutoSort ??= current;
+      _applyingAutoDelaySort = true;
+      try {
+        ref
+            .read(proxiesStyleSettingProvider.notifier)
+            .update((state) => state.copyWith(sortType: ProxiesSortType.delay));
+      } finally {
+        _applyingAutoDelaySort = false;
+      }
     }
   }
 

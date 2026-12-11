@@ -175,6 +175,109 @@ void main() {
         expect(first['sni'], 'orig.example.com');
       }
     });
+
+    test(
+      'rewrites xhttp-opts and nested download-settings on vless, vmess, and '
+      'trojan while respecting tls:false and reality-opts',
+      () {
+        final input = <String, dynamic>{
+          'proxies': [
+            {
+              'name': 'vless-xhttp-split',
+              'type': 'vless',
+              'tls': true,
+              'servername': 'old.up.example',
+              'xhttp-opts': {
+                'path': '/xhttp',
+                'host': 'old.up.example',
+                'headers': {'host': 'old-h.up.example', 'X-Custom': '1'},
+                'download-settings': {
+                  'path': '/dl',
+                  'host': 'old.dl.example',
+                  'headers': {'host': 'old-h.dl.example'},
+                  'servername': 'old-sni.dl.example',
+                },
+              },
+            },
+            {
+              'name': 'trojan-xhttp',
+              'type': 'trojan',
+              'sni': 'old.tr.example',
+              'xhttp-opts': {
+                'host': 'old.tr.example',
+                'download-settings': {'path': '/tr-dl'},
+              },
+            },
+            {
+              'name': 'vmess-xhttp-plain-dl',
+              'type': 'vmess',
+              'tls': true,
+              'xhttp-opts': {
+                'download-settings': {'tls': false, 'host': 'plain.dl.example'},
+              },
+            },
+            {
+              'name': 'vless-xhttp-reality-dl',
+              'type': 'vless',
+              'tls': true,
+              'xhttp-opts': {
+                'host': 'old.up.example',
+                'download-settings': {
+                  'servername': 'real.dl.example',
+                  'reality-opts': {'public-key': 'pk'},
+                },
+              },
+            },
+          ],
+        };
+
+        final result = applySniOverrideToRawConfig(input, 'Bug.Carrier.VN.');
+        expect(result.applied, isTrue);
+        expect(result.modifiedCount, 4);
+
+        final proxies = (result.config['proxies'] as List)
+            .cast<Map<String, dynamic>>();
+
+        final vlessXhttp = proxies[0]['xhttp-opts'] as Map<String, dynamic>;
+        expect(vlessXhttp['host'], 'bug.carrier.vn');
+        expect(vlessXhttp['headers'], {
+          'X-Custom': '1',
+          'Host': 'bug.carrier.vn',
+        });
+        final vlessDl = vlessXhttp['download-settings'] as Map<String, dynamic>;
+        expect(vlessDl['host'], 'bug.carrier.vn');
+        expect(vlessDl['headers'], {'Host': 'bug.carrier.vn'});
+        expect(vlessDl['servername'], 'bug.carrier.vn');
+        expect(vlessDl['skip-cert-verify'], isTrue);
+
+        final trojan = proxies[1];
+        expect(trojan['sni'], 'bug.carrier.vn');
+        expect(trojan['skip-cert-verify'], isTrue);
+        final trojanXhttp = trojan['xhttp-opts'] as Map<String, dynamic>;
+        expect(trojanXhttp['host'], 'bug.carrier.vn');
+        expect(trojanXhttp['headers'], {'Host': 'bug.carrier.vn'});
+        final trojanDl =
+            trojanXhttp['download-settings'] as Map<String, dynamic>;
+        expect(trojanDl['host'], 'bug.carrier.vn');
+        expect(trojanDl['headers'], {'Host': 'bug.carrier.vn'});
+        expect(trojanDl['servername'], 'bug.carrier.vn');
+        expect(trojanDl['skip-cert-verify'], isTrue);
+        expect(trojanDl.containsKey('sni'), isFalse);
+
+        final plainDl =
+            (proxies[2]['xhttp-opts'] as Map)['download-settings']
+                as Map<String, dynamic>;
+        expect(plainDl['host'], 'bug.carrier.vn');
+        expect(plainDl['headers'], {'Host': 'bug.carrier.vn'});
+        expect(plainDl.containsKey('servername'), isFalse);
+        expect(plainDl.containsKey('skip-cert-verify'), isFalse);
+
+        final realityDl =
+            (proxies[3]['xhttp-opts'] as Map)['download-settings'] as Map;
+        expect(realityDl['servername'], 'real.dl.example');
+        expect(realityDl.containsKey('skip-cert-verify'), isFalse);
+      },
+    );
   });
 
   group('exceedsDartSniOverrideLimit', () {
