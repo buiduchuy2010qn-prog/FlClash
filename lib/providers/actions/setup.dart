@@ -99,7 +99,8 @@ class SetupAction extends _$SetupAction
     ref.read(proxiesActionProvider.notifier).cancelDelayTests();
     ref.read(delayDataSourceProvider.notifier).value = {};
     final setupResult = applyProfile(force: true);
-    ref.read(logsProvider.notifier).value = FixedList(maxLogsLength);
+    final logs = FixedList<Log>(maxLogsLength);
+    ref.read(logsProvider.notifier).value = logs;
     ref.read(requestsProvider.notifier).value = ConnectionLog(
       maxRequestsLength,
     );
@@ -196,13 +197,14 @@ class SetupAction extends _$SetupAction
     if (running && !initialize && !ref.read(initProvider)) {
       return Future.value(true);
     }
-    return _run(
-      !running
-          ? _RunKind.stop
-          : initialize
-          ? _RunKind.initialize
-          : _RunKind.start,
-    );
+    if (!initialize) {
+      final plugin = ref.read(mobileAppPluginProvider);
+      unawaited(plugin?.notifyManualVpnAction(started: running));
+    }
+    final kind = !running
+        ? _RunKind.stop
+        : (initialize ? _RunKind.initialize : _RunKind.start);
+    return _run(kind);
   }
 
   Future<bool> _run(_RunKind kind) {
@@ -244,13 +246,11 @@ class SetupAction extends _$SetupAction
     _RunRequest request, {
     required bool force,
     CoreRestart? restart,
-  }) {
-    return runSetup(
-      force: force,
-      preloadInvoke: () => _startCoreRunning(request),
-      restart: restart,
-    );
-  }
+  }) => runSetup(
+    force: force,
+    preloadInvoke: () => _startCoreRunning(request),
+    restart: restart,
+  );
 
   _RunRequest? get _openRun => switch (_latestRunRequest) {
     final run? when run.initialize && !run.ended.isCompleted => run,
@@ -272,12 +272,9 @@ class SetupAction extends _$SetupAction
   }
 
   void _reportStartFailure(_RunRequest request, Object error) {
-    if (_isCurrent(request)) {
-      dialogs.showBanner(
-        userFacingErrorMessage(error, currentAppLocalizations),
-        level: BannerLevel.error,
-      );
-    }
+    if (!_isCurrent(request)) return;
+    final msg = userFacingErrorMessage(error, currentAppLocalizations);
+    dialogs.showBanner(msg, level: BannerLevel.error);
   }
 
   @override
@@ -496,16 +493,14 @@ class SetupAction extends _$SetupAction
   }
 
   Future<void> restartVpn() async {
-    if (!ref.read(isStartProvider)) {
-      return;
-    }
+    if (!ref.read(isStartProvider)) return;
+    await ref.read(mobileAppPluginProvider)?.prepareHotspotForVpnRestart();
+    if (!ref.mounted || !ref.read(isStartProvider)) return;
     await _run(_RunKind.restart);
   }
 
   void _rollbackRunning(_RunRequest request) {
-    if (_isCurrent(request)) {
-      _showConfirmed();
-    }
+    if (_isCurrent(request)) _showConfirmed();
   }
 
   void _showConfirmed() {
@@ -533,17 +528,13 @@ class SetupAction extends _$SetupAction
   }
 
   @protected
-  void resetCoreTraffic() {
-    _core.api.resetTraffic();
-  }
+  void resetCoreTraffic() => _core.api.resetTraffic();
 
   /// Queued with applies, so one built before it cannot land after it.
   @visibleForTesting
-  Future<void> updateConfig() async {
-    await globalState.safeRun(() async {
-      await _settleSetup(await _setupScheduler.run(_patchConfig));
-    });
-  }
+  Future<void> updateConfig() => globalState.safeRun(() async {
+    await _settleSetup(await _setupScheduler.run(_patchConfig));
+  });
 
   Future<SetupResult> _patchConfig() async {
     final DesktopCoreSession? session;
@@ -656,17 +647,13 @@ class SetupAction extends _$SetupAction
   /// already runs is not rebuilt, which on a large profile takes a while.
   void autoApplyProfile() {
     runAfterFrame(() async {
-      if (!await inputsApplied()) {
-        await applyProfile();
-      }
+      if (!await inputsApplied()) await applyProfile();
     });
   }
 
   void applyIfGlobalRulesUsed() {
     final profile = ref.read(currentProfileProvider);
-    if (profile == null || profile.type == ProfileType.custom) {
-      return;
-    }
+    if (profile == null || profile.type == ProfileType.custom) return;
     applyProfileDebounce(silence: true);
   }
 
@@ -681,15 +668,13 @@ class SetupAction extends _$SetupAction
     bool silence = false,
     bool force = false,
     Future<void> Function()? preloadInvoke,
-  }) async {
-    return _settleSetup(
-      await runSetup(
-        force: force,
-        silence: silence,
-        preloadInvoke: preloadInvoke,
-      ),
-    );
-  }
+  }) async => _settleSetup(
+    await runSetup(
+      force: force,
+      silence: silence,
+      preloadInvoke: preloadInvoke,
+    ),
+  );
 
   @protected
   Future<SetupResult> runSetup({
@@ -697,30 +682,26 @@ class SetupAction extends _$SetupAction
     bool force = false,
     Future<void> Function()? preloadInvoke,
     CoreRestart? restart,
-  }) {
-    return _setupScheduler.run(() {
-      return _applier.apply(
-        force: force,
-        silence: silence,
-        preloadInvoke: preloadInvoke,
-        restart: restart,
-        onUpdated: () async {
-          await ref.read(proxiesActionProvider.notifier).updateGroups();
-          await ref.read(providersProvider.notifier).syncProviders();
-        },
-      );
-    });
-  }
+  }) => _setupScheduler.run(
+    () => _applier.apply(
+      force: force,
+      silence: silence,
+      preloadInvoke: preloadInvoke,
+      restart: restart,
+      onUpdated: () async {
+        await ref.read(proxiesActionProvider.notifier).updateGroups();
+        await ref.read(providersProvider.notifier).syncProviders();
+      },
+    ),
+  );
 
   /// Out of the setup queue, which the restart's own apply needs.
-  Future<bool> _settleSetup(SetupResult result) {
-    return switch (result) {
-      _Applied() => Future.value(true),
-      _Failed() => Future.value(false),
-      _FreshSessionNeeded(:final restarted) => restarted,
-      _NoSession() => _joinRunning() ?? Future.value(false),
-    };
-  }
+  Future<bool> _settleSetup(SetupResult result) => switch (result) {
+    _Applied() => Future.value(true),
+    _Failed() => Future.value(false),
+    _FreshSessionNeeded(:final restarted) => restarted,
+    _NoSession() => _joinRunning() ?? Future.value(false),
+  };
 
   @override
   Future<SetupResult> _applyAfterRestart(CoreRestart restart) {
@@ -742,14 +723,12 @@ class SetupAction extends _$SetupAction
     required PatchClashConfig patchConfig,
     bool? adBlockShield,
     String? sniOverride,
-  }) {
-    return _profileBuilder.build(
-      setupState: setupState,
-      patchConfig: patchConfig,
-      adBlockShield: adBlockShield,
-      sniOverride: sniOverride,
-    );
-  }
+  }) => _profileBuilder.build(
+    setupState: setupState,
+    patchConfig: patchConfig,
+    adBlockShield: adBlockShield,
+    sniOverride: sniOverride,
+  );
 
   Future<String> getProfileWithId(int profileId) async {
     try {

@@ -8,18 +8,6 @@ description = "The JNI glue between FlClash's :core module and Concord's C ABI"
 [lib]
 crate-type = ["cdylib"]
 
-[dependencies]
-async-trait = "0.1"
-bytes = "1.12.1"
-concord-common = { path = "../../../concord/crates/common", features = ["io"] }
-concord-tun = { path = "../../../concord/crates/tun" }
-serde_json = "1.0.157"
-tokio = { version = "1.54.1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
-tokio-util = { version = "0.7.20", features = ["rt"] }
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
-
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22.4"
 
@@ -29,8 +17,3 @@ lto = true
 codegen-units = 1
 panic = "unwind"
 strip = true
-
-[patch.crates-io]
-tun-rs = { path = "../../../concord/vendor/tun-rs" }
-mio = { path = "../../../concord/vendor/mio" }
-tokio = { path = "../../../concord/vendor/tokio" }

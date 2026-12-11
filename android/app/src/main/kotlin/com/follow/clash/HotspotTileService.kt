@@ -28,16 +28,16 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     override fun onStartListening() {
         super.onStartListening()
         scope?.cancel()
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { sc ->
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { sc ->
             sc.launch {
                 combine(
                     ShizukuTetherManager.activeStateFlow,
                     RootHotspotManager.activeStateFlow,
                     LiveTelemetry.hotspotClientCount,
-                ) { shizukuActive, rootActive, clients ->
-                    (shizukuActive || rootActive) to clients
-                }.collect { (active, clients) ->
-                    updateTile(active, clients)
+                ) { tetherActive, rootActive, clients ->
+                    Triple(tetherActive, rootActive, clients)
+                }.collect { (tetherActive, rootActive, clients) ->
+                    updateTile(tetherActive, rootActive, clients)
                 }
             }
         }
@@ -46,17 +46,14 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     override fun onClick() {
         super.onClick()
         val appCtx = applicationContext
-        val shizukuOrAdbActive = ShizukuTetherManager.isActive()
-        val rootActive = RootHotspotManager.isActive
-        if (rootActive && !shizukuOrAdbActive) {
+        if (RootHotspotManager.isActive && !ShizukuTetherManager.isActive()) {
             GlobalState.launch(Dispatchers.IO) {
                 RootHotspotManager.disable(appCtx)
             }
             return
         }
-        val canToggleBg = shizukuOrAdbActive ||
-            ((ServiceState.isVpnActive || VpnService.prepare(appCtx) == null) &&
-                ShizukuTetherManager.canToggleInBackground(appCtx))
+        val canToggleBg = ShizukuTetherManager.isActive() ||
+            (VpnService.prepare(appCtx) == null && ShizukuTetherManager.canToggleInBackground(appCtx))
         if (canToggleBg) {
             GlobalState.launch {
                 ShizukuTetherManager.toggleFromTile(appCtx)
@@ -76,18 +73,22 @@ class HotspotTileService : android.service.quicksettings.TileService() {
         super.onStopListening()
     }
 
-    private fun updateTile(active: Boolean, clients: Int) {
+    private fun updateTile(tetherActive: Boolean, rootActive: Boolean, clients: Int) {
+        val active = tetherActive || rootActive
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                subtitle = if (active) {
-                    applicationContext.localizedString(
-                        CommonR.string.hotspot_tile_subtitle_active,
-                        "Sharing · %1\$d devices",
+                subtitle = when {
+                    tetherActive -> applicationContext.localizedString(
+                        CommonR.string.hotspot_status_prefix,
+                        "Hotspot: %1\$d",
                         clients,
                     )
-                } else {
-                    applicationContext.localizedString(
+                    rootActive -> applicationContext.localizedString(
+                        CommonR.string.hotspot_tile_subtitle_active,
+                        "Sharing via Root",
+                    )
+                    else -> applicationContext.localizedString(
                         CommonR.string.hotspot_tile_subtitle_ready,
                         "Ready",
                     )

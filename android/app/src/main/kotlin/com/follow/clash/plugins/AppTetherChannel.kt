@@ -1,0 +1,186 @@
+package com.follow.clash.plugins
+
+import android.content.Context
+import com.follow.clash.RootHotspotManager
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.tether.AdbTetherLauncher
+import com.follow.clash.tether.HotspotAutomationConfig
+import com.follow.clash.tether.ShizukuTetherManager
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel.Result
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * Handles MethodChannel actions for the VPN Wi-Fi Hotspot / Tether engine
+ * (Shizuku / Wireless ADB / Root) and LAN gateway/tethering utilities.
+ */
+internal class AppTetherChannel(
+    private val application: Context,
+    private val systemActions: AppSystemActions,
+    private val reply: (Result, suspend () -> Any?) -> Unit,
+    private val onMainThread: (() -> Unit) -> Unit,
+) {
+    fun handle(call: MethodCall, result: Result): Boolean {
+        when (call.method) {
+            "getShizukuTetherStatus" -> reply(result) {
+                ShizukuTetherManager.getStatus(application)
+            }
+
+            "requestShizukuPermission" -> reply(result) {
+                suspendCancellableCoroutine { cont ->
+                    ShizukuTetherManager.requestPermission { granted ->
+                        if (cont.isActive) cont.resume(granted)
+                    }
+                }
+            }
+
+            "openShizukuApp" -> onMainThread {
+                result.success(ShizukuTetherManager.openShizukuApp(application))
+            }
+
+            "startShizukuTether" -> reply(result) {
+                val includeUsb = call.argument<Boolean>("includeUsb")
+                    ?: ShizukuTetherManager.isIncludeUsb(application)
+                ShizukuTetherManager.startWithAutoVpn(application, includeUsb)
+            }
+
+            "stopShizukuTether" -> reply(result) {
+                ShizukuTetherManager.stop(application)
+            }
+
+            "setAdbTcpMode" -> reply(result) {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                AdbPairClient.setTcpMode(application, enabled)
+                call.argument<Number>("port")?.toInt()?.let { port ->
+                    AdbPairClient.setTcpPort(application, port)
+                }
+                AdbTetherLauncher.resetWarmCooldown()
+                ShizukuTetherManager.getStatus(application)
+            }
+
+            "syncAutoShareOnVpn" -> reply(result) {
+                call.argument<Boolean>("autoShareOnVpn")?.let {
+                    ShizukuTetherManager.setAutoShareOnVpn(application, it)
+                }
+                call.argument<Boolean>("includeUsb")?.let {
+                    ShizukuTetherManager.setIncludeUsb(application, it)
+                }
+                ShizukuTetherManager.getStatus(application)
+            }
+
+            "setTetherStrictKillSwitch" -> reply(result) {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                ShizukuTetherManager.setStrictKillSwitch(application, enabled)
+                ShizukuTetherManager.getStatus(application)
+            }
+
+            "prepareHotspotForVpnRestart" -> {
+                ShizukuTetherManager.prepareForVpnRestart()
+                result.success(true)
+            }
+
+            "setHotspotClientLimit" -> reply(result) {
+                ShizukuTetherManager.setClientLimit(
+                    context = application,
+                    mac = call.argument<String>("mac").orEmpty(),
+                    timeLimitMinutes = call.argument<Number>("timeLimitMinutes")?.toInt() ?: 0,
+                    dataLimitMb = call.argument<Number>("dataLimitMb")?.toInt() ?: 0,
+                    nickname = call.argument<String>("nickname"),
+                )
+            }
+
+            "setHotspotClientBlocked" -> reply(result) {
+                ShizukuTetherManager.setClientBlocked(
+                    context = application,
+                    mac = call.argument<String>("mac").orEmpty(),
+                    blocked = call.argument<Boolean>("blocked") ?: false,
+                    resetTodayQuota = call.argument<Boolean>("resetTodayQuota") ?: false,
+                )
+            }
+
+            "clearHotspotClientHistory" -> reply(result) {
+                ShizukuTetherManager.clearClientHistory(
+                    context = application,
+                    dayKey = call.argument<String>("dayKey"),
+                )
+            }
+
+            "setHotspotAutomationConfig" -> reply(result) {
+                val cfg = HotspotAutomationConfig(
+                    notifyNewClient = call.argument<Boolean>("notifyNewClient") ?: true,
+                    guestTimeLimitMinutes = call.argument<Number>("guestTimeLimitMinutes")?.toInt() ?: 0,
+                    guestDataLimitMb = call.argument<Number>("guestDataLimitMb")?.toInt() ?: 0,
+                    warnAt80Percent = call.argument<Boolean>("warnAt80Percent") ?: true,
+                    batteryGuardPercent = call.argument<Number>("batteryGuardPercent")?.toInt() ?: 0,
+                    sleepTimerEndMs = call.argument<Number>("sleepTimerEndMs")?.toLong() ?: 0L,
+                    idleAutoStopMinutes = call.argument<Number>("idleAutoStopMinutes")?.toInt() ?: 0,
+                )
+                ShizukuTetherManager.setAutomationConfig(application, cfg)
+            }
+
+            "getSoftApConfig" -> reply(result) {
+                ShizukuTetherManager.getSoftApConfig(application)
+            }
+
+            "updateSoftApConfig" -> reply(result) {
+                ShizukuTetherManager.updateSoftApConfig(
+                    context = application,
+                    ssid = call.argument<String>("ssid").orEmpty(),
+                    passphrase = call.argument<String>("passphrase").orEmpty(),
+                    hidden = call.argument<Boolean>("hidden") ?: false,
+                )
+            }
+
+            "runAdbDiagnostic" -> reply(result) {
+                ShizukuTetherManager.runAdbDiagnostic(application)
+            }
+
+            "exportHotspotState" -> reply(result) {
+                ShizukuTetherManager.exportHotspotState(application)
+            }
+
+            "importHotspotState" -> reply(result) {
+                ShizukuTetherManager.importHotspotState(
+                    context = application,
+                    raw = call.argument<String>("raw").orEmpty(),
+                )
+            }
+
+            "resetCellularIp" -> reply(result) {
+                ShizukuTetherManager.resetCellularIp(
+                    context = application,
+                    airplaneMode = call.argument<Boolean>("airplaneMode") ?: false,
+                    holdMs = call.argument<Number>("holdMs")?.toInt() ?: 1800,
+                )
+            }
+
+            "openTetheringSettings" -> onMainThread {
+                result.success(systemActions.openTetheringSettings())
+            }
+
+            "getHotspotLanGatewayIp" -> reply(result) {
+                systemActions.getHotspotLanGatewayIp()
+            }
+
+            "setRootHotspotShare" -> reply(result) {
+                if (call.argument<Boolean>("enabled") == true) {
+                    if (ShizukuTetherManager.isActive()) {
+                        ShizukuTetherManager.stop(application)
+                    }
+                    RootHotspotManager.enable(application)
+                } else {
+                    RootHotspotManager.disable(application)
+                    false
+                }
+            }
+
+            "isRootHotspotActive", "getRootHotspotStatus" -> {
+                result.success(RootHotspotManager.isActive)
+            }
+
+            else -> return false
+        }
+        return true
+    }
+}

@@ -13,26 +13,15 @@ object LiveTelemetry {
     val hotspotClientCount = mutableHotspotClientCount.asStateFlow()
 
     fun updateSpeedText(text: String) {
-        if (mutableSpeedText.value != text) {
-            mutableSpeedText.value = text
-        }
-    }
-
-    fun updateSpeed(text: String) = updateSpeedText(text)
-
-    fun updateHotspot(active: Boolean, clientCount: Int) {
-        if (mutableHotspotActive.value != active) {
-            mutableHotspotActive.value = active
-        }
-        val normalized = if (active) clientCount.coerceAtLeast(0) else 0
-        if (mutableHotspotClientCount.value != normalized) {
-            mutableHotspotClientCount.value = normalized
-        }
+        mutableSpeedText.value = text
     }
 
     fun resetSpeedText() {
         mutableSpeedText.value = ""
     }
 
-    fun clear() = resetSpeedText()
+    fun updateHotspot(active: Boolean, clientCount: Int = 0) {
+        mutableHotspotActive.value = active
+        mutableHotspotClientCount.value = if (active) clientCount.coerceAtLeast(0) else 0
+    }
 }

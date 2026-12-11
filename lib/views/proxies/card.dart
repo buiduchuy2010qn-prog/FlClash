@@ -273,6 +273,7 @@ class _DelayText extends ConsumerStatefulWidget {
 class _DelayTextState extends ConsumerState<_DelayText> {
   final FocusNode _focusNode = SkipTraversalFocusNode();
   bool _isFocused = false;
+  bool _pressed = false;
 
   @override
   void initState() {
@@ -330,6 +331,45 @@ class _DelayTextState extends ConsumerState<_DelayText> {
     );
   }
 
+  Widget _buildTapTarget(
+    BuildContext context, {
+    required bool enabled,
+    required String semanticLabel,
+    required double minHeight,
+    required Widget child,
+  }) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: (_) {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTapCancel: () {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTap: enabled ? _handleTestCurrentDelay : () {},
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: 48, minHeight: minHeight),
+          child: Align(
+            alignment: widget.alignment,
+            widthFactor: 1,
+            child: AnimatedOpacity(
+              opacity: (_pressed && enabled) ? 0.55 : 1.0,
+              duration: context.disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 100),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final slot = globalState.measure.textHeight(AppTextStyle.footnote);
@@ -342,6 +382,53 @@ class _DelayTextState extends ConsumerState<_DelayText> {
         testUrl: widget.testUrl,
       ),
     );
+    if (phase != null && _pressed) {
+      _pressed = false;
+    }
+    final l = context.appLocalizations;
+    final delayLabel = delay == null
+        ? l.delayTest
+        : (delay > 0 ? '$delay ms' : delayFailureText(delay, l));
+    final semanticLabel = '${widget.proxy.name}, $delayLabel, ${l.delayTest}';
+    final content = phase != null || delay == null
+        ? _buildTapTarget(
+            context,
+            enabled: phase == null,
+            semanticLabel: semanticLabel,
+            minHeight: slot,
+            child: _withFocusRing(context, switch (phase) {
+              DelayTestPhase.running => ActivityIndicator(size: slot),
+              DelayTestPhase.queued => GlyphIcon(
+                AppGlyphs.clock,
+                size: slot,
+                color: context.colorScheme.onSurfaceVariant.opacity38,
+              ),
+              null => HoverTooltip(
+                message: l.delayTest,
+                child: GlyphIcon(AppGlyphs.bolt, size: slot),
+              ),
+            }),
+          )
+        : _buildTapTarget(
+            context,
+            enabled: true,
+            semanticLabel: semanticLabel,
+            minHeight: slot,
+            child: _withFocusRing(
+              context,
+              Text(
+                delayLabel,
+                maxLines: 1,
+                style: AppTextStyle.caption2
+                    .of(context, emphasized: true)
+                    .toTabular
+                    .copyWith(
+                      overflow: TextOverflow.ellipsis,
+                      color: context.colorScheme.delayColor(delay),
+                    ),
+              ),
+            ),
+          );
     return Actions(
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
@@ -355,48 +442,7 @@ class _DelayTextState extends ConsumerState<_DelayText> {
         focusNode: _focusNode,
         child: SizedBox(
           height: slot,
-          child: FadeBox(
-            alignment: widget.alignment,
-            child: phase != null || delay == null
-                ? SizedBox(
-                    height: slot,
-                    width: slot,
-                    child: _withFocusRing(context, switch (phase) {
-                      DelayTestPhase.running => ActivityIndicator(size: slot),
-                      DelayTestPhase.queued => GlyphIcon(
-                        AppGlyphs.clock,
-                        size: slot,
-                        color: context.colorScheme.onSurfaceVariant.opacity38,
-                      ),
-                      null => HoverTooltip(
-                        message: context.appLocalizations.delayTest,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _handleTestCurrentDelay,
-                          child: GlyphIcon(AppGlyphs.bolt, size: slot),
-                        ),
-                      ),
-                    }),
-                  )
-                : GestureDetector(
-                    onTap: _handleTestCurrentDelay,
-                    child: _withFocusRing(
-                      context,
-                      Text(
-                        delay > 0
-                            ? '$delay ms'
-                            : delayFailureText(delay, context.appLocalizations),
-                        maxLines: 1,
-                        style: AppTextStyle.caption2
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              overflow: TextOverflow.ellipsis,
-                              color: context.colorScheme.delayColor(delay),
-                            ),
-                      ),
-                    ),
-                  ),
-          ),
+          child: FadeBox(alignment: widget.alignment, child: content),
         ),
       ),
     );

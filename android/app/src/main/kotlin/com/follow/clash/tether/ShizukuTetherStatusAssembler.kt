@@ -1,0 +1,318 @@
+package com.follow.clash.tether
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
+import com.follow.clash.DeveloperPrivacyManager
+import com.follow.clash.OemCompatHelper
+import com.follow.clash.RunState
+import com.follow.clash.ServiceState
+import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.common.LiveTelemetry
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
+import com.follow.clash.common.postAlertNotification
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+
+/**
+ * Caches short-lived IPC poll snapshots and builds the Flutter status map +
+ * SoftAP update control payloads for [ShizukuTetherManager].
+ */
+internal class ShizukuTetherStatusAssembler {
+    @Volatile
+    private var lastClientPollElapsedMs = 0L
+    @Volatile
+    private var lastPolledClients: List<Map<String, String>> = emptyList()
+    @Volatile
+    private var lastPolledHotspotUp = false
+    @Volatile
+    private var lastUpstreamJson: String? = null
+    @Volatile
+    private var lastUpstreamElapsedMs = 0L
+
+    fun recordPolledClients(clients: List<Map<String, String>>, hotspotUp: Boolean) {
+        lastPolledClients = clients
+        lastPolledHotspotUp = hotspotUp
+        lastClientPollElapsedMs = SystemClock.elapsedRealtime()
+    }
+
+    fun buildStatus(
+        context: Context,
+        binder: ShizukuTetherBinder,
+        activeHelper: ITetherService?,
+        isRunning: Boolean,
+        sessionStartedAtMs: Long,
+        savedSessionStartedAtMs: Long,
+        currentLastError: () -> String,
+        clearLastError: () -> Unit,
+        healNowAsync: (Context) -> Unit,
+        applyEnforcement: (Context, ITetherService, PollEnforcementResult) -> Unit,
+    ): Map<String, Any?> {
+        val daemonAlive = (binder.isAdbBound && activeHelper != null) || AdbTetherLauncher.isDaemonReachable(context)
+        val (privilegeMode, state) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(
+            context = context,
+            isRunning = isRunning,
+            daemonAliveOverride = daemonAlive,
+        )
+        val installed = ShizukuTetherStatusAndDiag.isShizukuInstalled(context)
+        val rootAvail = RootTetherLauncher.hasSuBinary()
+        if (!isRunning &&
+            AdbPairClient.isPaired(context) &&
+            AdbHelperRegistry.live() == null &&
+            !DeveloperPrivacyManager.isFullStealthHidden(context)
+        ) {
+            AdbTetherLauncher.ensureDaemonWarmAsync(context)
+        }
+        if (isRunning && (activeHelper == null || !binder.isServiceHealthy(activeHelper)) && ServiceState.isVpnRunning) {
+            healNowAsync(context)
+        }
+        if (ShizukuTetherStatusAndDiag.shouldClearStaleError(isRunning, daemonAlive, state, currentLastError())) {
+            clearLastError()
+        }
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val recentClientCache = isRunning &&
+            activeHelper != null &&
+            lastClientPollElapsedMs > 0L &&
+            nowElapsed - lastClientPollElapsedMs < STATUS_IPC_CACHE_MS
+        val hotspotUp = if (recentClientCache) {
+            lastPolledHotspotUp
+        } else {
+            runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
+        }
+        val rawClients = if (recentClientCache) {
+            lastPolledClients
+        } else if (isRunning && activeHelper != null) {
+            ShizukuTetherStatusAndDiag.parseConnectedClientsJson(
+                runCatching { activeHelper.connectedClientsJson }.getOrNull(),
+            ).also {
+                lastPolledClients = it
+                lastPolledHotspotUp = hotspotUp
+                lastClientPollElapsedMs = nowElapsed
+            }
+        } else {
+            emptyList()
+        }
+        if (isRunning && activeHelper != null && hotspotUp && !recentClientCache) {
+            val trafficJson = runCatching { activeHelper.clientTrafficStatsJson }.getOrNull()
+            val enforcement = HotspotClientStore.recordPoll(context, rawClients, trafficJson)
+            applyEnforcement(context, activeHelper, enforcement)
+        }
+        val clientPayload = HotspotClientStore.buildStatusPayload(context, rawClients)
+        @Suppress("UNCHECKED_CAST")
+        val enrichedClients = (clientPayload["connectedClients"] as? List<Map<String, Any?>>).orEmpty()
+        val blockingSupported = runCatching {
+            activeHelper?.isClientBlockingSupported
+        }.getOrNull() ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || rootAvail)
+        val upstreamJson = if (isRunning && activeHelper != null) {
+            if (lastUpstreamElapsedMs > 0L && nowElapsed - lastUpstreamElapsedMs < STATUS_IPC_CACHE_MS) {
+                lastUpstreamJson
+            } else {
+                runCatching { activeHelper.upstreamStatusJson }.getOrNull()?.also {
+                    lastUpstreamJson = it
+                    lastUpstreamElapsedMs = nowElapsed
+                }
+            }
+        } else {
+            null
+        }
+        val (upstreamStatus, upstreamIface) = when {
+            !isRunning -> "off" to ""
+            activeHelper == null -> "healing" to ""
+            else -> ShizukuTetherStatusAndDiag.parseUpstreamStatusJson(upstreamJson)
+        }
+        LiveTelemetry.updateHotspot(isRunning, rawClients.size)
+        val shizukuVersion = if (privilegeMode == "shizuku") {
+            runCatching { Shizuku.getVersion() }.getOrNull()
+        } else {
+            null
+        }
+        val rawErr = currentLastError()
+        val safeError = if (privilegeMode == "none" && !installed && rawErr.startsWith("Shizuku")) {
+            ""
+        } else {
+            ShizukuTetherStatusAndDiag.sanitizeErrorMessage(context, rawErr)
+        }
+        val resolvedStartedAtMs = if (isRunning) {
+            sessionStartedAtMs.takeIf { it > 0L } ?: savedSessionStartedAtMs
+        } else {
+            0L
+        }
+        return mapOf(
+            "state" to state,
+            "privilegeMode" to privilegeMode,
+            "shizukuInstalled" to installed,
+            "rootAvailable" to rootAvail,
+            "active" to isRunning,
+            "wifiHotspotActive" to hotspotUp,
+            "connectedClients" to enrichedClients,
+            "connectedClientCount" to enrichedClients.size,
+            "blockedClients" to clientPayload["blockedClients"],
+            "dailyClientHistory" to clientPayload["dailyClientHistory"],
+            "todayHotspotBytes" to clientPayload["todayHotspotBytes"],
+            "automationConfig" to clientPayload["automationConfig"],
+            "strictKillSwitch" to ShizukuTetherManager.isStrictKillSwitch(context),
+            "clientBlockingSupported" to blockingSupported,
+            "autoShareOnVpn" to ShizukuTetherManager.isAutoShareOnVpn(context),
+            "includeUsb" to ShizukuTetherManager.isIncludeUsb(context),
+            "lastError" to safeError,
+            "shizukuVersion" to shizukuVersion,
+            "adbPaired" to AdbPairClient.isPaired(context),
+            "adbHelperRunning" to (AdbHelperRegistry.live() != null),
+            "adbDaemonAlive" to daemonAlive,
+            "adbTcpMode" to AdbPairClient.isTcpMode(context),
+            "adbTcpPort" to AdbPairClient.getTcpPort(context),
+            "adbTcpActivePort" to AdbPairClient.getActiveTcpPortThisBoot(context),
+            "usbDebuggingEnabled" to OemCompatHelper.isUsbDebuggingEnabled(context),
+            "oem" to OemCompatHelper.detectOem(),
+            "sdkInt" to Build.VERSION.SDK_INT,
+            "batteryUnrestricted" to OemCompatHelper.isBatteryUnrestricted(context),
+            "upstreamStatus" to upstreamStatus,
+            "upstreamIface" to upstreamIface,
+            "sessionStartedAtMs" to resolvedStartedAtMs,
+            "serverNowMs" to System.currentTimeMillis(),
+        )
+    }
+
+    fun updateSoftApConfig(
+        context: Context,
+        helper: ITetherService?,
+        lastError: String,
+        ssid: String,
+        passphrase: String,
+        hidden: Boolean,
+        readConfig: () -> Map<String, Any?>,
+    ): Map<String, Any?> {
+        if (helper == null) {
+            return mapOf(
+                "ok" to false,
+                "supported" to false,
+                "error" to lastError.ifEmpty {
+                    context.localizedString(
+                        CommonR.string.tether_err_need_privilege,
+                        "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+                    )
+                },
+            )
+        }
+        val updated = runCatching { helper.updateSoftApConfig(ssid, passphrase, hidden) }.getOrDefault(false)
+        val err = if (updated) "" else runCatching { helper.lastError }.getOrNull().orEmpty()
+        val latest = readConfig().toMutableMap()
+        latest["ok"] = updated
+        if (err.isNotEmpty()) latest["error"] = ShizukuTetherStatusAndDiag.sanitizeErrorMessage(context, err)
+        return latest
+    }
+
+    fun requestPermission(reqCode: Int, onResult: (Boolean) -> Unit) {
+        if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+            onResult(false)
+            return
+        }
+        val granted = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (granted) {
+            onResult(true)
+            return
+        }
+        val listener = object : Shizuku.OnRequestPermissionResultListener {
+            override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+                if (requestCode == reqCode) {
+                    Shizuku.removeRequestPermissionResultListener(this)
+                    onResult(grantResult == PackageManager.PERMISSION_GRANTED)
+                }
+            }
+        }
+        Shizuku.addRequestPermissionResultListener(listener)
+        runCatching {
+            Shizuku.requestPermission(reqCode)
+        }.onFailure {
+            Shizuku.removeRequestPermissionResultListener(listener)
+            onResult(false)
+        }
+    }
+
+    fun openShizukuApp(context: Context): Boolean {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(ShizukuTetherStatusAndDiag.SHIZUKU_PACKAGE)
+            ?: return false
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(launchIntent)
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun startWithAutoVpn(
+        context: Context,
+        includeUsb: Boolean,
+        setLastError: (String) -> Unit,
+    ): Map<String, Any?> {
+        val app = context.applicationContext
+        ShizukuTetherManager.setIncludeUsb(app, includeUsb)
+        if (ShizukuTetherManager.isActive()) return mapOf("ok" to true, "status" to ShizukuTetherManager.getStatus(app))
+        if (!ShizukuTetherManager.isShizukuUsable() &&
+            !ShizukuTetherManager.isAdbReady(app) &&
+            !RootTetherLauncher.hasSuBinary()
+        ) {
+            val (_, state) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(app, isRunning = false)
+            val err = app.localizedString(
+                CommonR.string.tether_err_need_privilege,
+                "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+            )
+            setLastError(err)
+            return mapOf("ok" to false, "error" to state, "message" to err)
+        }
+        if (!ServiceState.isVpnRunning) {
+            if (!ServiceState.isRunRequested) {
+                ServiceState.handleStartAction()
+            }
+            val startedAt = System.currentTimeMillis()
+            val deadline = startedAt + 12_000L
+            while (System.currentTimeMillis() < deadline) {
+                if (ServiceState.isVpnRunning) break
+                val elapsed = System.currentTimeMillis() - startedAt
+                if (ServiceState.isRunning && !ServiceState.isVpnRunning && ServiceState.runState.value == RunState.STARTED) {
+                    break
+                }
+                if (elapsed > 1500L &&
+                    ServiceState.runState.value == RunState.STOPPED &&
+                    !ServiceState.isRunRequested
+                ) {
+                    break
+                }
+                delay(120L)
+            }
+        }
+        val vpnReady = ServiceState.isVpnRunning
+        return withContext(Dispatchers.IO) {
+            ShizukuTetherManager.start(app, vpnRunning = vpnReady, includeUsb = includeUsb)
+        }
+    }
+
+    suspend fun toggleFromTile(context: Context, alertId: Int) {
+        val app = context.applicationContext
+        if (ShizukuTetherManager.isActive()) {
+            withContext(Dispatchers.IO) { ShizukuTetherManager.stop(app) }
+            return
+        }
+        val res = ShizukuTetherManager.startWithAutoVpn(app)
+        if (res["ok"] != true) {
+            val msg = res["message"]?.toString().orEmpty().ifEmpty {
+                app.localizedString(CommonR.string.tether_notif_hotspot_failed, "Could not start VPN hotspot.")
+            }
+            app.postAlertNotification(
+                id = alertId,
+                title = app.localizedString(CommonR.string.tether_notif_hotspot_title, "FlClash VPN Hotspot"),
+                body = msg,
+            )
+        }
+    }
+
+    private companion object {
+        const val STATUS_IPC_CACHE_MS = 1_500L
+    }
+}

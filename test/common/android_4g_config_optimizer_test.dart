@@ -1,0 +1,145 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('Android 4G / 0đ YAML config optimizer', () {
+    test(
+      'androidDoTHosts has 10 resolvers and androidFakeIpBypass has 65+',
+      () {
+        expect(androidDoTHosts.length, 10);
+        expect(androidDoTHosts['1dot1dot1dot1.cloudflare-dns.com'], isNotEmpty);
+        expect(androidDoTHosts['dns.google'], isNotEmpty);
+        expect(androidDoTHosts['dns.quad9.net'], isNotEmpty);
+        expect(androidDoTHosts['dns.adguard-dns.com'], isNotEmpty);
+        expect(androidFakeIpBypass.length, greaterThanOrEqualTo(65));
+        expect(androidFakeIpBypass, contains('mtalk.google.com'));
+        expect(androidFakeIpBypass, contains('connectivitycheck.gstatic.com'));
+        expect(androidFakeIpBypass, contains('+.ntp.org'));
+      },
+    );
+
+    test('sanitizeUntrustedHosts strips banking/gov hijacks and keeps DoH', () {
+      final sanitized = sanitizeUntrustedHosts({
+        'hosts': {
+          'vcbdigibank.vietcombank.com.vn': '10.0.0.1',
+          'dichvucong.gov.vn': '10.0.0.2',
+          'mbbank.com.vn': '10.0.0.3',
+          'dns.google': ['8.8.8.8'],
+          'custom.internal': '192.168.1.50',
+        },
+      });
+      final hosts = sanitized['hosts'] as Map;
+      expect(hosts.containsKey('vcbdigibank.vietcombank.com.vn'), isFalse);
+      expect(hosts.containsKey('dichvucong.gov.vn'), isFalse);
+      expect(hosts.containsKey('mbbank.com.vn'), isFalse);
+      expect(hosts['dns.google'], ['8.8.8.8']);
+      expect(hosts['custom.internal'], '192.168.1.50');
+    });
+
+    test('optimizeAndroid4gConfig applies full 4G hygiene on Android', () {
+      final raw = <String, dynamic>{
+        'hosts': {'mbbank.com.vn': '1.2.3.4'},
+        'sniffer': {'enable': false},
+        'dns': {
+          'enable': true,
+          'nameserver': ['https://dns.alidns.com/dns-query'],
+        },
+        'proxies': [
+          {'name': 'Hạn sử dụng: 2026-12-31', 'type': 'trojan'},
+          {
+            'name': 'SG-HY2',
+            'type': 'hysteria2',
+            'server': '1.2.3.4',
+            'port': 443,
+            'up': '100 Mbps',
+            'down': '200 Mbps',
+          },
+          {
+            'name': 'VN-WG',
+            'type': 'wireguard',
+            'server': '5.6.7.8',
+            'port': 51820,
+            'mtu': 1500,
+          },
+          {
+            'name': 'SG-VLESS',
+            'type': 'vless',
+            'server': '9.9.9.9',
+            'port': 443,
+          },
+        ],
+        'proxy-groups': [
+          {
+            'name': 'Proxy',
+            'type': 'select',
+            'proxies': [
+              'Hạn sử dụng: 2026-12-31',
+              'SG-HY2',
+              'VN-WG',
+              'SG-VLESS',
+            ],
+          },
+        ],
+        'proxy-providers': {
+          'sub1': {
+            'type': 'http',
+            'url': 'https://example.com/sub',
+            'health-check': {'enable': true, 'interval': 300},
+          },
+        },
+      };
+
+      final result = optimizeAndroid4gConfig(
+        raw,
+        isAndroid: true,
+        optimize4gActive: true,
+        forceSnifferEnable: true,
+      );
+
+      expect(result['unified-delay'], isTrue);
+      expect(result['tcp-concurrent'], isFalse);
+      expect(result['ipv6'], isFalse);
+      expect((result['profile'] as Map)['store-fake-ip'], isTrue);
+
+      final hosts = result['hosts'] as Map;
+      expect(hosts.containsKey('mbbank.com.vn'), isFalse);
+      expect(hosts.containsKey('dns.google'), isTrue);
+      expect(hosts.containsKey('1dot1dot1dot1.cloudflare-dns.com'), isTrue);
+
+      final sniffer = result['sniffer'] as Map;
+      expect(sniffer['enable'], isTrue);
+      final sniff = sniffer['sniff'] as Map;
+      expect((sniff['TLS'] as Map)['ports'], contains('5228'));
+      expect((sniff['QUIC'] as Map)['ports'], contains('443'));
+
+      final dns = result['dns'] as Map;
+      expect(dns['default-nameserver'], contains('system'));
+      expect(dns['fake-ip-filter'], contains('mtalk.google.com'));
+
+      final proxies = (result['proxies'] as List).cast<Map>();
+      final hy2 = proxies.firstWhere((p) => p['name'] == 'SG-HY2');
+      expect(hy2.containsKey('up'), isFalse);
+      expect(hy2.containsKey('down'), isFalse);
+      expect(hy2['udp'], isTrue);
+
+      final wg = proxies.firstWhere((p) => p['name'] == 'VN-WG');
+      expect(wg['mtu'], 1280);
+
+      final group = (result['proxy-groups'] as List).first as Map;
+      final ordered = (group['proxies'] as List).cast<String>();
+      expect(ordered.last, 'Hạn sử dụng: 2026-12-31');
+      expect(ordered.first, 'SG-HY2');
+
+      final provider = (result['proxy-providers'] as Map)['sub1'] as Map;
+      expect((provider['health-check'] as Map)['enable'], isFalse);
+    });
+
+    test('isDummyInfoProxyName flags info banners but keeps normal nodes', () {
+      expect(isDummyInfoProxyName('Hạn sử dụng: 30 ngày'), isTrue);
+      expect(isDummyInfoProxyName('Remaining Traffic: 120 GB'), isTrue);
+      expect(isDummyInfoProxyName('剩余流量：50G'), isTrue);
+      expect(isDummyInfoProxyName('SG-TikTok-01'), isFalse);
+      expect(isDummyInfoProxyName('VN-Vina-0d'), isFalse);
+    });
+  });
+}

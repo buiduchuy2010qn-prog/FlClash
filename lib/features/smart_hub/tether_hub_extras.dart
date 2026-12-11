@@ -2,11 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app_extras_models.dart';
-import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -14,9 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'hotspot_advanced_sheets.dart';
-import 'hotspot_client_sheet.dart';
-import 'tether_hub_shizuku_section.dart';
+import 'hotspot_qr_sheet.dart';
 
 class WindowsHotspotBackend {
   const WindowsHotspotBackend({
@@ -37,463 +30,6 @@ class WindowsHotspotBackend {
   final Future<WindowsHotspotStatus> Function() startHotspot;
   final Future<WindowsHotspotStatus> Function() stopHotspot;
   final Future<bool> Function() openSettings;
-}
-
-class TetherHubAndroidSection extends ConsumerStatefulWidget {
-  const TetherHubAndroidSection({super.key, this.showAndroidControls});
-
-  final bool? showAndroidControls;
-
-  @override
-  ConsumerState<TetherHubAndroidSection> createState() =>
-      _TetherHubAndroidSectionState();
-}
-
-class _TetherHubAndroidSectionState
-    extends ConsumerState<TetherHubAndroidSection> {
-  ShizukuTetherStatus _status = const ShizukuTetherStatus.unsupported();
-  DeveloperPrivacyStatus? _bankPrivacy;
-  AdbPairingStatus _adbStatus = const AdbPairingStatus.unsupported();
-  var _busyRoot = false;
-  var _toggling = false;
-  bool? _liveRootActive;
-  bool? _pendingActive;
-  var _refreshing = false;
-  var _pairing = false;
-  DateTime _statusSyncedAt = DateTime.now();
-  final ValueNotifier<int> _liveExtraSecondsNotifier = ValueNotifier<int>(0);
-  final Map<String, int> _liveClientFloorSec = {};
-  Timer? _pollTimer;
-  Timer? _clockTimer;
-
-  bool get _visible =>
-      widget.showAndroidControls ??
-      (system.isAndroid || ref.read(mobileAppPluginProvider) != null);
-
-  @override
-  void initState() {
-    super.initState();
-    if (_visible) {
-      unawaited(_refreshAll());
-      if (system.isAndroid) {
-        _startTimers();
-      }
-    }
-  }
-
-  void _startTimers() {
-    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (mounted &&
-          !_toggling &&
-          !_refreshing &&
-          ref.read(appVisibleProvider) &&
-          (ModalRoute.of(context)?.isCurrent ?? true)) {
-        unawaited(_refreshAll());
-      }
-    });
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted ||
-          !_status.active ||
-          _toggling ||
-          !ref.read(appVisibleProvider) ||
-          ModalRoute.of(context)?.isCurrent == false) {
-        return;
-      }
-      final elapsed = DateTime.now()
-          .difference(_statusSyncedAt)
-          .inSeconds
-          .clamp(0, 60);
-      if (elapsed != _liveExtraSecondsNotifier.value) {
-        _liveExtraSecondsNotifier.value = elapsed;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    _clockTimer?.cancel();
-    _liveExtraSecondsNotifier.dispose();
-    super.dispose();
-  }
-
-  String _clientLiveKey(TetherConnectedClient client) {
-    return client.mac.isNotEmpty ? client.mac.toLowerCase() : client.ip;
-  }
-
-  int _liveClientExtraSeconds(TetherConnectedClient client, int delta) {
-    final key = _clientLiveKey(client);
-    final raw = client.onlineSeconds + delta;
-    if (key.isEmpty) return delta;
-    final prev = _liveClientFloorSec[key] ?? 0;
-    final eff = raw >= prev ? raw : prev;
-    _liveClientFloorSec[key] = eff;
-    return (eff - client.onlineSeconds).clamp(0, 120);
-  }
-
-  bool _isClientOnlineNow(TetherConnectedClient device) {
-    if (!_status.active) return false;
-    final mac = device.mac.toLowerCase();
-    return _status.connectedClients.any(
-      (c) =>
-          (mac.isNotEmpty && c.mac.toLowerCase() == mac) ||
-          (device.ip.isNotEmpty && c.ip == device.ip),
-    );
-  }
-
-  void _applyAndroidStatus(ShizukuTetherStatus next) {
-    _status = next;
-    _statusSyncedAt = DateTime.now();
-    _liveExtraSecondsNotifier.value = 0;
-    if (!next.active) {
-      _liveClientFloorSec.clear();
-    } else {
-      final activeByKey = <String, TetherConnectedClient>{
-        for (final client in next.connectedClients)
-          if (_clientLiveKey(client).isNotEmpty) _clientLiveKey(client): client,
-      };
-      _liveClientFloorSec.removeWhere((key, floorSec) {
-        final c = activeByKey[key];
-        if (c == null) return true;
-        return c.onlineSeconds + 5 < floorSec;
-      });
-    }
-  }
-
-  Future<void> _refreshAll() async {
-    if (_refreshing) return;
-    _refreshing = true;
-    try {
-      final actions = ref.read(systemActionProvider.notifier);
-      final results = await Future.wait<Object?>([
-        actions.isRootHotspotActive(),
-        actions.getShizukuTetherStatus(),
-        actions.getDeveloperPrivacyStatus(),
-        actions.getAdbPairingStatus(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _liveRootActive = results[0] as bool;
-        _applyAndroidStatus(results[1] as ShizukuTetherStatus);
-        _bankPrivacy = results[2] as DeveloperPrivacyStatus?;
-        _adbStatus = results[3] as AdbPairingStatus;
-      });
-    } finally {
-      _refreshing = false;
-    }
-  }
-
-  Future<void> _toggleHotspot(bool enable) async {
-    if (_toggling) return;
-    final l = context.appLocalizations;
-    final actions = ref.read(systemActionProvider.notifier);
-    unawaited(HapticFeedback.selectionClick());
-    setState(() {
-      _toggling = true;
-      _pendingActive = enable;
-    });
-    try {
-      if (!enable) {
-        final stopped = await actions.stopShizukuTether();
-        if (mounted) {
-          setState(() => _applyAndroidStatus(stopped));
-        }
-        return;
-      }
-      final includeUsb = ref.read(tetherIncludeUsbProvider);
-      final wasVpnEnabled = ref.read(vpnSettingProvider).enable;
-      if (!wasVpnEnabled) {
-        ref
-            .read(vpnSettingProvider.notifier)
-            .update((state) => state.copyWith(enable: true));
-        final shared = ref.read(sharedStateProvider);
-        await preferences.saveShareState(shared);
-        await service?.syncState(shared.needSyncSharedState);
-        if (!mounted) return;
-      }
-      if (!ref.read(isStartProvider) ||
-          ref.read(coreStatusProvider) != CoreStatus.connected) {
-        await ref.read(setupActionProvider.notifier).setRunning(true);
-      } else if (!wasVpnEnabled) {
-        await ref.read(setupActionProvider.notifier).restartVpn();
-      }
-      if (!mounted) return;
-      final res = await actions.startShizukuTether(includeUsb: includeUsb);
-      if (!mounted) return;
-      if (res.ok && res.status != null) {
-        ref.read(rootHotspotShareProvider.notifier).value = false;
-        setState(() => _applyAndroidStatus(res.status!));
-      } else {
-        await _refreshAll();
-        if (!mounted) return;
-        final msg = res.error == 'vpn_not_running'
-            ? l.tetherVpnRequired
-            : (res.message.isNotEmpty ? res.message : l.hotspotRootFailed);
-        dialogs.showBanner(msg, level: BannerLevel.error);
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _toggling = false;
-          _pendingActive = null;
-        });
-      }
-    }
-  }
-
-  Future<void> _toggleRootHotspot(bool enable) async {
-    if (_busyRoot) return;
-    final l = context.appLocalizations;
-    final actions = ref.read(systemActionProvider.notifier);
-    final rootNotifier = ref.read(rootHotspotShareProvider.notifier);
-    setState(() => _busyRoot = true);
-    try {
-      if (!enable) {
-        await actions.setRootHotspotShare(false);
-        rootNotifier.value = false;
-        if (mounted) setState(() => _liveRootActive = false);
-        return;
-      }
-      final ok = await actions.setRootHotspotShare(true);
-      rootNotifier.value = ok;
-      if (!mounted) return;
-      setState(() => _liveRootActive = ok);
-      dialogs.showBanner(
-        ok ? l.hotspotRootEnabledTip : l.hotspotRootFailed,
-        level: ok ? BannerLevel.success : BannerLevel.error,
-      );
-      if (ok) await _refreshAll();
-    } finally {
-      if (mounted) setState(() => _busyRoot = false);
-    }
-  }
-
-  Future<bool> _submitAdbCode({
-    required String code,
-    String? host,
-    int? port,
-  }) async {
-    if (_pairing) return false;
-    setState(() => _pairing = true);
-    try {
-      final res = await ref
-          .read(systemActionProvider.notifier)
-          .submitAdbPairingCode(code: code, host: host, port: port);
-      if (!mounted) return false;
-      if (res.status case final updated?) {
-        setState(() => _adbStatus = updated);
-      }
-      if (res.message.isNotEmpty) {
-        dialogs.showBanner(
-          res.message,
-          level: res.ok ? BannerLevel.success : BannerLevel.error,
-        );
-      }
-      if (res.ok) await _refreshAll();
-      return res.ok;
-    } finally {
-      if (mounted) setState(() => _pairing = false);
-    }
-  }
-
-  Widget _buildPrimarySection(
-    BuildContext context,
-    AppLocalizations l,
-    bool autoShare,
-    bool includeUsb,
-  ) {
-    final actions = ref.read(systemActionProvider.notifier);
-    return generateSection(
-      title: l.tetherHotspotSection,
-      items: [
-        _buildPrimaryToggleItem(context, l),
-        if (_status.active && !_toggling) _buildUpstreamStatusRow(l),
-        if (!_toggling && !_status.active && _status.wifiHotspotActive)
-          ListItem(
-            leading: GlyphIcon(
-              AppGlyphs.info,
-              color: context.colorScheme.primary,
-            ),
-            title: Text(l.tetherSystemHotspotOnWarnTitle),
-            subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => unawaited(_toggleHotspot(true)),
-          ),
-        ListItem.toggle(
-          leading: const GlyphIcon(AppGlyphs.sync),
-          title: Text(l.tetherAutoShareOnVpn),
-          subtitle: Text(l.tetherAutoShareOnVpnDesc),
-          value: autoShare,
-          onChanged: (value) {
-            ref.read(autoShareOnVpnProvider.notifier).value = value;
-            unawaited(actions.syncAutoShareOnVpn(autoShareOnVpn: value));
-          },
-        ),
-        ListItem.toggle(
-          leading: const GlyphIcon(AppGlyphs.link),
-          title: Text(l.tetherIncludeUsb),
-          subtitle: Text(l.tetherIncludeUsbDesc),
-          value: includeUsb,
-          onChanged: (value) {
-            ref.read(tetherIncludeUsbProvider.notifier).value = value;
-            unawaited(actions.syncAutoShareOnVpn(includeUsb: value));
-          },
-        ),
-        ListItem.toggle(
-          leading: const GlyphIcon(AppGlyphs.lock),
-          title: Text(l.tetherStrictKillSwitch),
-          subtitle: Text(l.tetherStrictKillSwitchDesc),
-          value: _status.strictKillSwitch,
-          onChanged: (value) => unawaited(() async {
-            final next = await actions.setTetherStrictKillSwitch(
-              enabled: value,
-            );
-            if (mounted) setState(() => _applyAndroidStatus(next));
-          }()),
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.qrCode),
-          title: Text(l.hotspotQrTitle),
-          subtitle: Text(l.hotspotQrDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(SoftApConfigSheet.show(context)),
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.customize),
-          title: Text(l.hotspotAutoTitle),
-          subtitle: Text(l.hotspotAutoDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(
-            HotspotAutomationSheet.show(
-              context,
-              initialConfig: _status.automationConfig,
-              onStatusUpdated: (next) {
-                if (mounted) setState(() => _applyAndroidStatus(next));
-              },
-            ),
-          ),
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.settings),
-          title: Text(l.tetherBankProxyOpenSystemHotspot),
-          trailing: const GlyphIcon(AppGlyphs.openExternal),
-          onTap: () => unawaited(actions.openTetheringSettings()),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPrimaryToggleItem(BuildContext context, AppLocalizations l) {
-    final colors = context.colorScheme;
-    final effectiveActive = _pendingActive ?? _status.active;
-    final nowMs = _status.serverNowMs > 0
-        ? _status.serverNowMs
-        : DateTime.now().millisecondsSinceEpoch;
-    final baseSessionSeconds =
-        (_status.active && _status.sessionStartedAtMs > 0)
-        ? ((nowMs - _status.sessionStartedAtMs) ~/ 1000).clamp(0, 864000)
-        : 0;
-    final backendLabel = switch (_status.privilegeMode) {
-      'root' => l.tetherBackendRoot,
-      'adb' => l.tetherBackendAdb,
-      'shizuku' => l.tetherBackendShizuku,
-      _ => l.tetherBackendNone,
-    };
-    return ListItem.toggle(
-      leading: _toggling
-          ? const ActivityIndicator(size: 18)
-          : GlyphIcon(
-              effectiveActive ? AppGlyphs.wifi : AppGlyphs.wifiOff,
-              color: effectiveActive ? colors.success : null,
-            ),
-      title: Text(l.tetherHotspotToggle),
-      subtitle: (_toggling && _pendingActive != null)
-          ? Text(
-              _pendingActive!
-                  ? l.tetherHotspotStarting
-                  : l.tetherHotspotStopping,
-            )
-          : !_status.active
-          ? Text(l.tetherHotspotToggleDesc)
-          : _status.sessionStartedAtMs <= 0
-          ? Text('${l.shizukuStateActive} · $backendLabel')
-          : ValueListenableBuilder<int>(
-              valueListenable: _liveExtraSecondsNotifier,
-              builder: (_, extraSeconds, _) => Text(
-                '${l.shizukuStateActive} · '
-                '${formatHotspotSessionClock(baseSessionSeconds + extraSeconds)} · '
-                '$backendLabel',
-              ),
-            ),
-      value: effectiveActive,
-      onChanged: _toggling ? null : (value) => unawaited(_toggleHotspot(value)),
-    );
-  }
-
-  Widget _buildUpstreamStatusRow(AppLocalizations l) {
-    return DetailRow.stacked(
-      title: l.tetherUpstreamRouteLabel,
-      value: switch (_status.upstreamStatus) {
-        'vpn_locked' => l.tetherUpstreamVpnLocked(
-          _status.upstreamIface.isNotEmpty ? _status.upstreamIface : 'VPN',
-        ),
-        'healing' || 'leaked' => l.tetherUpstreamHealing,
-        _ => l.tetherUpstreamVerifying,
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final visible =
-        widget.showAndroidControls ??
-        (system.isAndroid || ref.watch(mobileAppPluginProvider) != null);
-    if (!visible) return const SizedBox.shrink();
-
-    final l = context.appLocalizations;
-    final savedRoot = ref.watch(rootHotspotShareProvider);
-    final rootShare = _liveRootActive ?? savedRoot;
-    final autoShare = ref.watch(autoShareOnVpnProvider);
-    final includeUsb = ref.watch(tetherIncludeUsbProvider);
-    final actions = ref.read(systemActionProvider.notifier);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildPrimarySection(context, l, autoShare, includeUsb),
-        TetherHubShizukuClientsSection(
-          status: _status,
-          liveExtraSecondsNotifier: _liveExtraSecondsNotifier,
-          liveClientExtraSeconds: _liveClientExtraSeconds,
-          isClientOnlineNow: _isClientOnlineNow,
-          onStatusUpdated: (next) {
-            if (mounted) setState(() => _applyAndroidStatus(next));
-          },
-        ),
-        TetherHubPrivilegeSection(
-          status: _status,
-          bankPrivacy: _bankPrivacy,
-          adbStatus: _adbStatus,
-          busy: _busyRoot || _toggling || _pairing,
-          rootShare: rootShare,
-          onToggleRoot: (value) => unawaited(_toggleRootHotspot(value)),
-          onStatusUpdated: (next) {
-            if (mounted) setState(() => _applyAndroidStatus(next));
-          },
-          onRefreshAll: _refreshAll,
-          onStartAdbPairing: () async {
-            final next = await actions.startAdbPairing();
-            if (mounted) setState(() => _adbStatus = next);
-          },
-          onCancelAdbPairing: () async {
-            await actions.cancelAdbPairing();
-            if (mounted) await _refreshAll();
-          },
-          onSubmitAdbCode: _submitAdbCode,
-        ),
-      ],
-    );
-  }
 }
 
 class TetherHubWindowsSection extends ConsumerStatefulWidget {
@@ -523,9 +59,7 @@ class _TetherHubWindowsSectionState
   @override
   void initState() {
     super.initState();
-    if (_enabled) {
-      unawaited(_refresh());
-    }
+    if (_enabled) unawaited(_refresh());
   }
 
   Future<void> _refresh() async {
@@ -591,47 +125,553 @@ class _TetherHubWindowsSectionState
     final colors = context.colorScheme;
     final ssid = _status.ssid.isNotEmpty ? _status.ssid : 'Hotspot';
 
+    return Padding(
+      padding: const EdgeInsets.only(bottom: infoSectionSpacing),
+      child: generateSection(
+        title: l.winHotspotSectionTitle,
+        items: [
+          ListItem.toggle(
+            leading: _toggling || _loading
+                ? const ActivityIndicator(size: 18)
+                : GlyphIcon(
+                    _status.active ? AppGlyphs.wifi : AppGlyphs.wifiOff,
+                    color: _status.active ? colors.success : null,
+                  ),
+            title: Text(l.winHotspotToggleTitle),
+            subtitle: Text(
+              _status.active
+                  ? l.winHotspotActiveDesc(
+                      ssid,
+                      _status.clientCount,
+                      _status.maxClients,
+                    )
+                  : l.winHotspotToggleDesc,
+            ),
+            value: _status.active,
+            onChanged: _toggling ? null : (value) => unawaited(_toggle(value)),
+          ),
+          if (_status.ssid.isNotEmpty)
+            DetailRow.text(title: l.winHotspotSsidLabel, value: _status.ssid),
+          DetailRow.text(
+            title: l.tetherConnectedClientsTitle(_status.clientCount),
+            value: '${_status.clientCount}/${_status.maxClients}',
+          ),
+          for (final client in _status.clients)
+            DetailRow.text(
+              title: client.displayName,
+              value: client.mac.isNotEmpty ? client.mac : client.ip,
+            ),
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.settings),
+            title: Text(l.winHotspotOpenSettings),
+            trailing: const GlyphIcon(AppGlyphs.openExternal),
+            onTap: () => unawaited(_backend.openSettings()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TetherDesktopLanSections extends StatelessWidget {
+  const TetherDesktopLanSections({
+    super.key,
+    required this.loadingAddresses,
+    required this.allowLan,
+    required this.applyingLan,
+    required this.applyError,
+    required this.addresses,
+    required this.activeIp,
+    required this.mixedPort,
+    required this.onToggleAllowLan,
+    required this.onSelectAddress,
+    required this.onOpenQr,
+  });
+
+  final bool loadingAddresses;
+  final bool allowLan;
+  final bool applyingLan;
+  final String? applyError;
+  final List<String> addresses;
+  final String? activeIp;
+  final int mixedPort;
+  final ValueChanged<bool> onToggleAllowLan;
+  final ValueChanged<String> onSelectAddress;
+  final void Function(String host, int port) onOpenQr;
+
+  Widget _buildOverview(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final ready = allowLan && activeIp != null;
+    final statusLabel = ready
+        ? l.tetherStatusReady
+        : !allowLan
+        ? l.tetherStatusLanOff
+        : l.tetherStatusNoIp;
+    final statusColor = ready
+        ? colors.success
+        : !allowLan
+        ? colors.warning
+        : colors.onSurfaceVariant;
     return generateSection(
-      title: l.winHotspotSectionTitle,
+      atTop: true,
       items: [
+        DetailRow(
+          title: l.status,
+          value: loadingAddresses
+              ? const SkeletonText(width: 130)
+              : Text(
+                  statusLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyle.subheadline
+                      .of(context, emphasized: true)
+                      .copyWith(color: statusColor),
+                ),
+        ),
         ListItem.toggle(
-          leading: _toggling || _loading
+          leading: applyingLan
               ? const ActivityIndicator(size: 18)
               : GlyphIcon(
-                  _status.active ? AppGlyphs.wifi : AppGlyphs.wifiOff,
-                  color: _status.active ? colors.success : null,
+                  allowLan ? AppGlyphs.wifi : AppGlyphs.wifiOff,
+                  color: allowLan ? colors.success : null,
                 ),
-          title: Text(l.winHotspotToggleTitle),
-          subtitle: Text(
-            _status.active
-                ? l.winHotspotActiveDesc(
-                    ssid,
-                    _status.clientCount,
-                    _status.maxClients,
-                  )
-                : l.winHotspotToggleDesc,
-          ),
-          value: _status.active,
-          onChanged: _toggling ? null : (value) => unawaited(_toggle(value)),
-        ),
-        if (_status.ssid.isNotEmpty)
-          DetailRow.text(title: l.winHotspotSsidLabel, value: _status.ssid),
-        DetailRow.text(
-          title: l.tetherConnectedClientsTitle(_status.clientCount),
-          value: '${_status.clientCount}/${_status.maxClients}',
-        ),
-        for (final client in _status.clients)
-          DetailRow.text(
-            title: client.displayName,
-            value: client.mac.isNotEmpty ? client.mac : client.ip,
-          ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.settings),
-          title: Text(l.winHotspotOpenSettings),
-          trailing: const GlyphIcon(AppGlyphs.openExternal),
-          onTap: () => unawaited(_backend.openSettings()),
+          title: Text(l.allowLan),
+          subtitle: Text(l.tetherAllowLanDesc),
+          value: allowLan,
+          onChanged: applyingLan ? null : onToggleAllowLan,
         ),
       ],
+    );
+  }
+
+  Widget _buildErrorBanner(BuildContext context, String message) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Card(
+        isError: true,
+        inert: true,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            GlyphIcon(AppGlyphs.error, color: colors.onErrorContainer),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(
+                    l.tetherAllowLanApplyErrorTitle,
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .copyWith(color: colors.onErrorContainer),
+                  ),
+                  Text(
+                    message,
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: colors.onErrorContainer),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEndpoint(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final ip = activeIp;
+    final endpoint = ip == null ? null : formatLanProxyEndpoint(ip, mixedPort);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        generateSection(
+          title: l.tetherEndpointSection,
+          items: [
+            if (loadingAddresses)
+              DetailRow(
+                title: l.tetherHostIpLabel,
+                value: const SkeletonText(width: 120),
+              )
+            else if (ip == null || endpoint == null)
+              ListItem(
+                leading: GlyphIcon(AppGlyphs.wifiOff, color: colors.warning),
+                title: Text(l.tetherNoLanAddressTitle),
+                subtitle: Text(l.tetherNoLanAddressDesc),
+              )
+            else ...[
+              if (addresses.length > 1)
+                ListItem<String>.options(
+                  leading: const GlyphIcon(AppGlyphs.wifi),
+                  title: Text(l.tetherInterfaceIpLabel),
+                  options: addresses,
+                  value: ip,
+                  textBuilder: (item) => item,
+                  onChanged: onSelectAddress,
+                ),
+              DetailRow.text(
+                title: l.tetherHostIpLabel,
+                value: ip,
+                copyable: true,
+              ),
+              DetailRow.text(
+                title: l.tetherPortLabel,
+                value: '$mixedPort',
+                copyable: true,
+              ),
+              DetailRow.stacked(
+                leading: const GlyphIcon(AppGlyphs.link),
+                title: l.tetherProxyUrlLabel,
+                value: endpoint,
+                copyable: true,
+              ),
+            ],
+          ],
+        ),
+        if (!loadingAddresses && ip != null && endpoint != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+                    onPressed: () => onOpenQr(ip, mixedPort),
+                    icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
+                    label: Text(
+                      l.tetherShowQrButton,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+                    onPressed: () => unawaited(dialogs.copy(endpoint)),
+                    icon: const GlyphIcon(AppGlyphs.copy),
+                    label: Text(
+                      l.tetherCopyEndpoint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildOverview(context),
+        if (applyError case final message?) _buildErrorBanner(context, message),
+        _buildEndpoint(context),
+        generateSection(
+          title: l.tetherRoadmapSection,
+          last: true,
+          items: [
+            ListItem(
+              leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+              title: Text(l.tetherPhase2InfoTitle),
+              subtitle: Text(l.tetherPhase2InfoDesc),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class TetherOemCompatSection extends StatelessWidget {
+  const TetherOemCompatSection({
+    super.key,
+    required this.status,
+    required this.onOpenDeveloperOptions,
+    required this.onRequestUnrestrictedBattery,
+    required this.onOpenOemBackgroundSettings,
+  });
+
+  final ShizukuTetherStatus status;
+  final VoidCallback onOpenDeveloperOptions;
+  final VoidCallback onRequestUnrestrictedBattery;
+  final VoidCallback onOpenOemBackgroundSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final needsOemDevGuide =
+        !status.rootAvailable &&
+        (status.oem == 'xiaomi' ||
+            status.oem == 'oppo' ||
+            status.oem == 'vivo' ||
+            status.oem == 'huawei');
+    final needsOemBgGuide =
+        (status.oem == 'samsung' || status.oem == 'transsion') &&
+        !status.batteryUnrestricted;
+    final showBrandGuide = needsOemDevGuide || needsOemBgGuide;
+    final showBgSettings =
+        !status.batteryUnrestricted ||
+        status.oem == 'xiaomi' ||
+        status.oem == 'oppo' ||
+        status.oem == 'vivo' ||
+        status.oem == 'samsung' ||
+        status.oem == 'huawei' ||
+        status.oem == 'transsion' ||
+        status.oem == 'asus';
+
+    if (!showBrandGuide && status.batteryUnrestricted && !showBgSettings) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: infoSectionSpacing),
+      child: generateSection(
+        title: l.oemCompatSectionTitle,
+        items: [
+          if (showBrandGuide)
+            ListItem(
+              leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+              title: Text(switch (status.oem) {
+                'xiaomi' => l.oemXiaomiGuideTitle,
+                'huawei' => l.oemHuaweiGuideTitle,
+                'samsung' => l.oemSamsungGuideTitle,
+                'transsion' => l.oemTranssionGuideTitle,
+                _ => l.oemOppoVivoGuideTitle,
+              }),
+              subtitle: Text(switch (status.oem) {
+                'xiaomi' => l.oemXiaomiGuideDesc,
+                'huawei' => l.oemHuaweiGuideDesc,
+                'samsung' => l.oemSamsungGuideDesc,
+                'transsion' => l.oemTranssionGuideDesc,
+                _ => l.oemOppoVivoGuideDesc,
+              }),
+            ),
+          if (needsOemDevGuide)
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.settings),
+              title: Text(l.oemOpenDeveloperOptions),
+              trailing: const GlyphIcon(AppGlyphs.openExternal),
+              onTap: onOpenDeveloperOptions,
+            ),
+          if (!status.batteryUnrestricted)
+            ListItem(
+              leading: GlyphIcon(AppGlyphs.bolt, color: colors.primary),
+              title: Text(l.batteryUnrestrictedTitle),
+              subtitle: Text(l.batteryUnrestrictedDesc),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              onTap: onRequestUnrestrictedBattery,
+            ),
+          if (showBgSettings)
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.settings),
+              title: Text(l.oemOpenBackgroundSettings),
+              trailing: const GlyphIcon(AppGlyphs.openExternal),
+              onTap: onOpenOemBackgroundSettings,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class TetherBankProxySection extends StatelessWidget {
+  const TetherBankProxySection({
+    super.key,
+    required this.allowLan,
+    required this.applyingLan,
+    required this.applyError,
+    required this.host,
+    required this.mixedPort,
+    required this.hideIp,
+    required this.bankPrivacy,
+    required this.onToggleAllowLan,
+    required this.onOpenSystemTethering,
+    required this.onHideDebugNow,
+  });
+
+  final bool allowLan;
+  final bool applyingLan;
+  final String? applyError;
+  final String host;
+  final int mixedPort;
+  final bool hideIp;
+  final BankPrivacyStatus? bankPrivacy;
+  final ValueChanged<bool> onToggleAllowLan;
+  final VoidCallback onOpenSystemTethering;
+  final VoidCallback onHideDebugNow;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final proxyAddress = '$host:$mixedPort';
+    final displayedProxyAddress = hideIp
+        ? '$maskedSensitiveValue:$mixedPort'
+        : proxyAddress;
+    return generateSection(
+      title: l.tetherBankProxySection,
+      items: [
+        ListItem.toggle(
+          leading: applyingLan
+              ? const ActivityIndicator(size: 18)
+              : GlyphIcon(
+                  AppGlyphs.wifi,
+                  color: allowLan ? colors.success : colors.primary,
+                ),
+          title: Text(l.tetherBankProxyToggleTitle),
+          subtitle: Text(l.tetherBankProxyToggleDesc),
+          value: allowLan,
+          onChanged: applyingLan ? null : onToggleAllowLan,
+        ),
+        if (applyError case final error?)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.error, color: colors.error),
+            title: Text(l.tetherAllowLanApplyErrorTitle),
+            subtitle: Text(error),
+          ),
+        if (allowLan) ...[
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.copy),
+            title: Text(l.hotspotProxyAddress),
+            subtitle: Text(displayedProxyAddress),
+            trailing: const GlyphIcon(AppGlyphs.copy),
+            onTap: () => unawaited(() async {
+              await Clipboard.setData(ClipboardData(text: proxyAddress));
+              if (!context.mounted) return;
+              dialogs.showBanner(
+                l.hotspotCopiedTip(displayedProxyAddress),
+                level: BannerLevel.success,
+              );
+            }()),
+          ),
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.qrCode, color: colors.primary),
+            title: Text(l.tetherShowQrButton),
+            subtitle: Text(displayedProxyAddress),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(
+              showLanProxyQrSheet(context, host: host, port: mixedPort),
+            ),
+          ),
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+            title: Text(l.tetherBankProxyGuideTitle),
+            subtitle: Text(l.tetherBankProxyGuideDesc(displayedProxyAddress)),
+          ),
+        ],
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.settings),
+          title: Text(l.tetherBankProxyOpenSystemHotspot),
+          trailing: const GlyphIcon(AppGlyphs.openExternal),
+          onTap: onOpenSystemTethering,
+        ),
+        if (allowLan && bankPrivacy?.usbDebuggingEnabled == true)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.lock, color: colors.primary),
+            title: Text(l.tetherBankProxyHideDebugNow),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: onHideDebugNow,
+          ),
+      ],
+    );
+  }
+}
+
+class TetherFallbackSection extends StatelessWidget {
+  const TetherFallbackSection({
+    super.key,
+    required this.status,
+    required this.rootShare,
+    required this.busyRoot,
+    required this.onRequestShizukuPermission,
+    required this.onOpenShizukuApp,
+    required this.onToggleRootHotspot,
+  });
+
+  final ShizukuTetherStatus status;
+  final bool rootShare;
+  final bool busyRoot;
+  final VoidCallback onRequestShizukuPermission;
+  final VoidCallback onOpenShizukuApp;
+  final ValueChanged<bool> onToggleRootHotspot;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final (shizukuLabel, shizukuColor) = switch (status.state) {
+      ShizukuState.notInstalled => (
+        l.shizukuStateNotInstalled,
+        colors.onSurfaceVariant,
+      ),
+      ShizukuState.notRunning => (l.shizukuStateNotRunning, colors.warning),
+      ShizukuState.noPermission => (l.shizukuStateNoPermission, colors.warning),
+      ShizukuState.ready => (l.shizukuStateReady, colors.primary),
+      ShizukuState.active => (l.shizukuStateActive, colors.success),
+    };
+    return generateSection(
+      title: l.tetherFallbackSection,
+      last: true,
+      items: [
+        if (status.shizukuInstalled) ...[
+          DetailRow(
+            title: l.tetherBackendShizuku,
+            value: Text(
+              shizukuLabel,
+              style: AppTextStyle.subheadline
+                  .of(context, emphasized: true)
+                  .copyWith(color: shizukuColor),
+            ),
+          ),
+          if (status.state == ShizukuState.noPermission)
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.verified),
+              title: Text(l.shizukuRequestPermission),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              onTap: onRequestShizukuPermission,
+            ),
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.openExternal),
+            title: Text(l.shizukuOpenApp),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: onOpenShizukuApp,
+          ),
+        ] else
+          ListItem(
+            title: Text(l.tetherBackendShizuku),
+            subtitle: Text(l.shizukuOptionalNote),
+          ),
+        ListItem.toggle(
+          leading: busyRoot
+              ? const ActivityIndicator(size: 18)
+              : GlyphIcon(
+                  AppGlyphs.bolt,
+                  color: rootShare ? colors.success : null,
+                ),
+          title: Text(l.hotspotRootShare),
+          subtitle: Text(l.hotspotRootShareDesc),
+          value: rootShare,
+          onChanged: busyRoot ? null : onToggleRootHotspot,
+        ),
+      ],
+      footer: l.hotspotSectionDesc,
     );
   }
 }

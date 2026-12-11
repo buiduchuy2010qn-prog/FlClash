@@ -72,6 +72,10 @@ void main() {
         'enabled': true,
         'packages': ['com.bank'],
       });
+      final hotspotJson = json.encode({
+        'clientLimit': 5,
+        'blockedMacs': ['aa:bb:cc:dd:ee:ff'],
+      });
 
       await preferences.setAdBlockShield(true);
       await preferences.setOptimize4gPreset(true);
@@ -94,6 +98,7 @@ void main() {
       await preferences.setAutoSortAfterDelayTest(true);
       await preferences.setMobileDelayTestConcurrency(10);
       await preferences.setAutoShareOnVpn(true);
+      await preferences.setTetherIncludeUsb(true);
       await preferences.setAutoSwitchNodeByNetwork(true);
       await preferences.setRootHotspotShare(true);
       await preferences.setWallpaperQuality('ultra8k');
@@ -104,11 +109,14 @@ void main() {
       await preferences.setCustomSniOverride('  CDN.Example.COM. ');
 
       final exported = await SmartHubBackupCodec.exportExtras(
+        exportHotspotState: () async => hotspotJson,
         exportBankPrivacyState: () async => bankJson,
         hideTimeoutProxies: true,
       );
       expect(exported['v'], SmartHubBackupCodec.schemaVersion);
       expect(exported['customSniOverride'], 'cdn.example.com');
+      expect(exported['tetherIncludeUsb'], isTrue);
+      expect(exported['hotspotStateJson'], hotspotJson);
       expect(exported['bankPrivacyStateJson'], bankJson);
       expect(exported['hideTimeoutProxies'], isTrue);
       expect(exported['dailyTrafficEnabled'], isFalse);
@@ -117,10 +125,12 @@ void main() {
       expect(exported['wallpaperScrimOpacity'], 0.55);
 
       await preferences.clearPreferences();
+      String? importedHotspot;
       String? importedBank;
       bool? importedHideTimeout;
       await SmartHubBackupCodec.restoreExtras(
         exported,
+        importHotspotState: (raw) async => importedHotspot = raw,
         importBankPrivacyState: (raw) async => importedBank = raw,
         setHideTimeoutProxies: (value) => importedHideTimeout = value,
       );
@@ -148,6 +158,8 @@ void main() {
       expect(await preferences.getAutoSortAfterDelayTest(), isTrue);
       expect(await preferences.getMobileDelayTestConcurrency(), 10);
       expect(await preferences.getAutoShareOnVpn(), isTrue);
+      expect(await preferences.getTetherIncludeUsb(), isTrue);
+      expect(await preferences.getBetltone0dSyncV0936(), isTrue);
       expect(await preferences.getAutoSwitchNodeByNetwork(), isTrue);
       expect(await preferences.getRootHotspotShare(), isTrue);
       expect(await preferences.getWallpaperQuality(), 'ultra8k');
@@ -157,6 +169,7 @@ void main() {
       expect(await preferences.getOptimize4gSnapshot(), opt4gSnap);
       expect(await preferences.getSpeedBoostSnapshot(), speedSnap);
       expect(await preferences.getCustomSniOverride(), 'cdn.example.com');
+      expect(importedHotspot, hotspotJson);
       expect(importedBank, bankJson);
     });
 

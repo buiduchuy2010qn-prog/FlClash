@@ -172,6 +172,11 @@ class Bootstrap {
       unawaited(
         _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
       );
+      unawaited(
+        _container
+            .read(profilesActionProvider.notifier)
+            .checkCurrentProfileAlerts(),
+      );
     }
     unawaited(
       _container.read(commonActionProvider.notifier).settleUpdateDownloads(),

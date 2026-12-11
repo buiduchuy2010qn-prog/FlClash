@@ -152,4 +152,19 @@ class AutoVpnControllerTest {
         assertEquals(emptySet<String>(), parseTrustedSsids(null))
         assertEquals(emptySet<String>(), parseTrustedSsids("{invalid"))
     }
+
+    @Test
+    fun activeHotspotPreventsAutoStopOnValidatedWifi() {
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                hotspotActive = true,
+            ),
+        )
+    }
 }

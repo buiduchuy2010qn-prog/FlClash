@@ -39,129 +39,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-internal enum class GuardSyncOutcome {
-    FOREGROUND_SERVICE,
-    FALLBACK_NOTIFICATION,
-    STOPPED,
-}
-
-internal interface BankGuardHost {
-    val isBankPrivacyActive: Boolean
-    val hasNotificationPermission: Boolean
-
-    fun ensureChannel()
-
-    fun startForegroundService()
-
-    fun stopService()
-
-    fun postFallbackNotification(notificationId: Int)
-
-    fun cancelNotification(notificationId: Int)
-}
-
-internal fun syncBankGuard(host: BankGuardHost): GuardSyncOutcome {
-    if (!host.isBankPrivacyActive || !host.hasNotificationPermission) {
-        runCatching { host.stopService() }
-        runCatching { host.cancelNotification(BankGuardService.NOTIFICATION_ID) }
-        return GuardSyncOutcome.STOPPED
-    }
-    runCatching { host.ensureChannel() }
-    return try {
-        host.startForegroundService()
-        GuardSyncOutcome.FOREGROUND_SERVICE
-    } catch (_: SecurityException) {
-        runCatching { host.postFallbackNotification(BankGuardService.NOTIFICATION_ID) }
-        GuardSyncOutcome.FALLBACK_NOTIFICATION
-    } catch (_: IllegalStateException) {
-        runCatching { host.postFallbackNotification(BankGuardService.NOTIFICATION_ID) }
-        GuardSyncOutcome.FALLBACK_NOTIFICATION
-    }
-}
-
-internal val BUILTIN_BANK_PACKAGES = setOf(
-    "vn.gov.etax.etaxmobile",
-    "com.vnid",
-    "com.bhxhapp",
-    "com.VCB",
-    "com.mbmobile",
-    "vn.com.techcombank.bb.app",
-    "com.vnpay.bidv",
-    "com.vietinbank.ipay",
-    "mobile.acb.com.vn",
-    "com.vnpay.vpbankonline",
-    "com.tpb.mb.gprsandroid",
-    "com.sacombank.ewallet",
-    "vn.shb.mbanking",
-    "com.vnpay.hdbank",
-    "com.ocb.omniextra",
-    "com.vnpay.Agribank3g",
-    "vn.cake.bank",
-    "xyz.be.cake",
-    "io.lifestyle.timo",
-    "com.mservice.momotransfer",
-    "vn.zalopay.app",
-    "vn.com.vng.zalopay",
-    "vn.vnpay.wallet",
-    "com.bplus.vtpay",
-    "com.MSB.mbank",
-    "com.msb.digibank.retail",
-    "ops.namabank.com.vn",
-    "com.seabank.mbanking",
-    "com.lpbank.lv24h",
-    "vn.com.lpbank.digibank",
-    "com.vib.myvib2",
-    "com.shopee.sz",
-    "com.beeasy.toppay",
-    "com.shinhan.global.vn.bank",
-    "vn.banvietbank.digimi",
-    "com.pvcombank.pvconnect",
-    "com.pvcombank.retail",
-    "com.vetc.customer",
-    "com.viettel.etc.epass",
-    "com.wooribank.smart.vn",
-    "com.uob.mightyvn",
-    "com.kienlongbank.klbplus",
-    "com.abbank.abditizen",
-    "vn.abbank.retail",
-    "com.bacabank.mobile",
-    "vn.com.eximbank.edigi",
-    "vn.com.ncb.izimobile",
-    "vn.bankhub.mobile",
-)
-
-internal val BUILTIN_BANK_PREFIXES = listOf(
-    "vn.gov.",
-    "gov.vn.",
-    "com.vnpay.",
-)
-
-internal fun isWatchedBankPackage(
-    packageName: String?,
-    customSafeApps: Collection<String> = emptyList(),
-): Boolean {
-    val clean = packageName?.trim().orEmpty()
-    if (clean.isEmpty()) return false
-    if (clean in BUILTIN_BANK_PACKAGES || clean in customSafeApps) return true
-    return BUILTIN_BANK_PREFIXES.any { clean.startsWith(it) }
-}
-
-internal fun shouldTriggerBankAlert(
-    foregroundPkg: String?,
-    isWatched: Boolean,
-    debuggingExposed: Boolean,
-    lastAlertPkg: String?,
-    lastAlertAtMs: Long,
-    nowMs: Long,
-    cooldownMs: Long = 20_000L,
-): Boolean {
-    if (!debuggingExposed || !isWatched) return false
-    val pkg = foregroundPkg?.trim().orEmpty()
-    if (pkg.isEmpty()) return false
-    if (pkg != lastAlertPkg) return true
-    return nowMs - lastAlertAtMs >= cooldownMs
-}
-
 class BankGuardService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -227,19 +104,26 @@ class BankGuardService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannels(this)
-        if (!startForegroundCompat(buildOngoingNotification())) {
+        val ongoing = buildOngoingNotification(applicationContext)
+        if (!startForegroundCompat(ongoing)) {
+            if (DeveloperPrivacyManager.isPersistentGuardEnabled(applicationContext) &&
+                hasNotificationPermission(applicationContext)
+            ) {
+                postDirectNotification(applicationContext)
+            }
+            stopSelf()
             return START_NOT_STICKY
         }
-        val shouldStay = DeveloperPrivacyManager.isPersistentGuardEnabled(applicationContext) ||
-            DeveloperPrivacyManager.isBankPrivacyActive(applicationContext)
         if (intent?.action == ACTION_STOP ||
-            !shouldStay ||
+            !DeveloperPrivacyManager.isPersistentGuardEnabled(applicationContext) ||
             !hasNotificationPermission(applicationContext)
         ) {
             stopAndCleanup()
             return START_NOT_STICKY
         }
-        NotificationManagerCompat.from(applicationContext).cancel(NOTIFICATION_ID)
+        NotificationManagerCompat.from(applicationContext).cancel(
+            DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
+        )
         scheduleRefreshState(delayMs = 0L)
         return START_STICKY
     }
@@ -287,26 +171,24 @@ class BankGuardService : Service() {
         runCatching { unregisterReceiver(screenReceiver) }
     }
 
+    @SuppressLint("MissingPermission")
     private fun refreshStateAndWatcher() {
         val appCtx = applicationContext
-        val persistent = DeveloperPrivacyManager.isPersistentGuardEnabled(appCtx)
-        val activeStealth = DeveloperPrivacyManager.isBankPrivacyActive(appCtx)
-        if ((!persistent && !activeStealth) || !hasNotificationPermission(appCtx)) {
-            if (!activeStealth) {
-                DeveloperPrivacyManager.reconcileExternalChange(appCtx)
-            }
+        if (!DeveloperPrivacyManager.isPersistentGuardEnabled(appCtx) ||
+            !hasNotificationPermission(appCtx)
+        ) {
             stopAndCleanup()
             return
         }
         runCatching {
             NotificationManagerCompat.from(appCtx).notify(
                 NOTIF_ID_GUARD_STATUS,
-                buildOngoingNotification(),
+                buildOngoingNotification(appCtx),
             )
         }
         val exposed = isDebuggingExposedNow(appCtx)
         cachedDebuggingExposed = exposed
-        if (!exposed || !persistent) {
+        if (!exposed) {
             lastAlertPkg = null
             cancelBankAlert(appCtx)
             stopWatcherLoop()
@@ -362,9 +244,7 @@ class BankGuardService : Service() {
             events.getNextEvent(event)
             if (event.eventType == resumeEventType) {
                 val pkg = event.packageName?.trim().orEmpty()
-                if (pkg.isNotEmpty()) {
-                    latestPkg = pkg
-                }
+                if (pkg.isNotEmpty()) latestPkg = pkg
             }
         }
         val resumedPkg = latestPkg ?: return
@@ -391,6 +271,7 @@ class BankGuardService : Service() {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun postBankOpenAlert(bankPkg: String) {
         val appCtx = applicationContext
         if (!hasNotificationPermission(appCtx)) return
@@ -400,8 +281,8 @@ class BankGuardService : Service() {
             appCtx.packageManager.getApplicationLabel(info).toString().trim()
         }.getOrNull()?.takeIf { it.isNotEmpty() } ?: bankPkg
 
-        val hideIntent = Intent(Components.ACTION_HIDE_BANK_STEALTH)
-            .setComponent(Components.hotspotActionReceiver)
+        val hideIntent = Intent(Components.ACTION_HIDE_BANK_PRIVACY)
+            .setComponent(Components.bankPrivacyActionReceiver)
         val hidePi = PendingIntent.getBroadcast(
             appCtx,
             REQ_ALERT_HIDE,
@@ -459,133 +340,23 @@ class BankGuardService : Service() {
         }
     }
 
-    private fun buildOngoingNotification(): Notification {
-        val appCtx = applicationContext
-        val exposed = isDebuggingExposedNow(appCtx)
-
-        val openIntent = Intent().apply {
-            component = Components.mainActivity
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        val openPi = PendingIntent.getActivity(
-            appCtx,
-            REQ_OPEN_APP,
-            openIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-        if (exposed) {
-            val hideIntent = Intent(Components.ACTION_HIDE_BANK_STEALTH)
-                .setComponent(Components.hotspotActionReceiver)
-            val hidePi = PendingIntent.getBroadcast(
-                appCtx,
-                REQ_HIDE_ACTION,
-                hideIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    private fun startForegroundCompat(notification: Notification): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIF_ID_GUARD_STATUS,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
-            val title = appCtx.localizedString(
-                CommonR.string.bank_guard_notif_exposed_title,
-                "USB Debugging ON · Bank Warning",
-            )
-            val body = appCtx.localizedString(
-                CommonR.string.bank_guard_notif_exposed_body,
-                "Tap here to turn off USB Debugging before opening banking apps.",
-            )
-            val hideActionLabel = appCtx.localizedString(
-                CommonR.string.bank_guard_action_hide,
-                "Hide Debugging · Bank",
-            )
-            val openAppLabel = appCtx.localizedString(
-                CommonR.string.bank_guard_action_open_app,
-                "Open FlClash",
-            )
-            return NotificationCompat.Builder(appCtx, CHANNEL_ID_STATUS)
-                .setSmallIcon(CommonR.drawable.ic_alert_shield)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setContentIntent(hidePi)
-                .addAction(0, hideActionLabel, hidePi)
-                .addAction(0, openAppLabel, openPi)
-                .build()
-        }
-
-        val deadlineMs = DeveloperPrivacyManager.readAutoRestoreDeadlineMs(appCtx)
-        val remainingMin = if (deadlineMs > System.currentTimeMillis()) {
-            ((deadlineMs - System.currentTimeMillis() + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
         } else {
-            0
+            startForeground(NOTIF_ID_GUARD_STATUS, notification)
         }
-        val title = appCtx.localizedString(
-            CommonR.string.bank_guard_notif_safe_title,
-            "Debugging hidden · Safe for banking",
-        )
-        val baseBody = appCtx.localizedString(
-            CommonR.string.bank_mode_notif_body,
-            "Tap below when done banking to restore USB Debugging.",
-        )
-        val body = if (remainingMin > 0) {
-            val timerLine = appCtx.localizedString(
-                CommonR.string.bank_mode_notif_body_timer,
-                "Auto-restores in ~%1\$d min. Tap below to restore now.",
-                remainingMin,
-            )
-            "$baseBody\n$timerLine"
-        } else {
-            baseBody
-        }
-        val restoreIntent = Intent(Components.ACTION_RESTORE_BANK_STEALTH)
-            .setComponent(Components.hotspotActionReceiver)
-        val restorePi = PendingIntent.getBroadcast(
-            appCtx,
-            REQ_RESTORE_ACTION,
-            restoreIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val restoreActionLabel = appCtx.localizedString(
-            CommonR.string.bank_mode_notif_action_restore,
-            "Done · Restore Debugging",
-        )
-        val openAppLabel = appCtx.localizedString(
-            CommonR.string.bank_guard_action_open_app,
-            "Open FlClash",
-        )
-        return NotificationCompat.Builder(appCtx, CHANNEL_ID_STATUS)
-            .setSmallIcon(CommonR.drawable.ic_alert_shield)
-            .setContentTitle(title)
-            .setContentText(baseBody)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(restorePi)
-            .addAction(0, restoreActionLabel, restorePi)
-            .addAction(0, openAppLabel, openPi)
-            .build()
-    }
-
-    private fun startForegroundCompat(notification: Notification): Boolean {
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(
-                    NOTIF_ID_GUARD_STATUS,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
-            } else {
-                startForeground(NOTIF_ID_GUARD_STATUS, notification)
-            }
-            true
-        }.getOrElse { error ->
-            GlobalState.log("BankGuardService startForeground failed: $error")
-            stopSelf()
-            false
-        }
+        true
+    } catch (error: SecurityException) {
+        GlobalState.log("BankGuardService startForeground denied: $error")
+        false
+    } catch (error: IllegalStateException) {
+        GlobalState.log("BankGuardService startForeground disallowed: $error")
+        false
     }
 
     private fun stopAndCleanup() {
@@ -648,20 +419,14 @@ class BankGuardService : Service() {
             val nm = app.getSystemService(NotificationManager::class.java) ?: return
             val statusChannel = NotificationChannel(
                 CHANNEL_ID_STATUS,
-                app.localizedString(
-                    CommonR.string.bank_guard_channel_status,
-                    "Bank Guard (Ongoing)",
-                ),
+                app.localizedString(CommonR.string.bank_guard_channel_status, "Bank Guard (Ongoing)"),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 setShowBadge(false)
             }
             val alertChannel = NotificationChannel(
                 CHANNEL_ID_ALERT,
-                app.localizedString(
-                    CommonR.string.bank_guard_channel_alert,
-                    "Banking App Debugging Alert",
-                ),
+                app.localizedString(CommonR.string.bank_guard_channel_alert, "Banking App Debugging Alert"),
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 enableVibration(true)
@@ -672,33 +437,132 @@ class BankGuardService : Service() {
             }
         }
 
-        fun postDirectNotification(context: Context) {
-            val app = context.applicationContext
-            if (!hasNotificationPermission(app)) return
-            ensureChannels(app)
-            val manager = NotificationManagerCompat.from(app)
-            val title = app.localizedString(
+        fun buildOngoingNotification(context: Context): Notification {
+            val appCtx = context.applicationContext
+            val exposed = isDebuggingExposedNow(appCtx)
+
+            val openIntent = Intent().apply {
+                component = Components.mainActivity
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            val openPi = PendingIntent.getActivity(
+                appCtx,
+                REQ_OPEN_APP,
+                openIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
+            if (exposed) {
+                val hideIntent = Intent(Components.ACTION_HIDE_BANK_PRIVACY)
+                    .setComponent(Components.bankPrivacyActionReceiver)
+                val hidePi = PendingIntent.getBroadcast(
+                    appCtx,
+                    REQ_HIDE_ACTION,
+                    hideIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val title = appCtx.localizedString(
+                    CommonR.string.bank_guard_notif_exposed_title,
+                    "USB Debugging ON · Bank Warning",
+                )
+                val body = appCtx.localizedString(
+                    CommonR.string.bank_guard_notif_exposed_body,
+                    "Tap here to turn off USB Debugging before opening banking apps.",
+                )
+                val hideActionLabel = appCtx.localizedString(
+                    CommonR.string.bank_guard_action_hide,
+                    "Hide Debugging · Bank",
+                )
+                val openAppLabel = appCtx.localizedString(
+                    CommonR.string.bank_guard_action_open_app,
+                    "Open FlClash",
+                )
+                return NotificationCompat.Builder(appCtx, CHANNEL_ID_STATUS)
+                    .setSmallIcon(CommonR.drawable.ic_alert_shield)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_LOW)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(hidePi)
+                    .addAction(0, hideActionLabel, hidePi)
+                    .addAction(0, openAppLabel, openPi)
+                    .build()
+            }
+
+            val deadlineMs = DeveloperPrivacyManager.readAutoRestoreDeadlineMs(appCtx)
+            val remainingMin = if (deadlineMs > System.currentTimeMillis()) {
+                ((deadlineMs - System.currentTimeMillis() + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+            } else {
+                0
+            }
+            val title = appCtx.localizedString(
                 CommonR.string.bank_guard_notif_safe_title,
                 "Debugging hidden · Safe for banking",
             )
-            val body = app.localizedString(
+            val baseBody = appCtx.localizedString(
                 CommonR.string.bank_mode_notif_body,
                 "Tap below when done banking to restore USB Debugging.",
             )
-            val notification = NotificationCompat.Builder(app, CHANNEL_ID_STATUS)
+            val body = if (remainingMin > 0) {
+                val timerLine = appCtx.localizedString(
+                    CommonR.string.bank_mode_notif_body_timer,
+                    "Auto-restores in ~%1\$d min. Tap below to restore now.",
+                    remainingMin,
+                )
+                "$baseBody\n$timerLine"
+            } else {
+                baseBody
+            }
+            val restoreIntent = Intent(Components.ACTION_RESTORE_BANK_PRIVACY)
+                .setComponent(Components.bankPrivacyActionReceiver)
+            val restorePi = PendingIntent.getBroadcast(
+                appCtx,
+                REQ_RESTORE_ACTION,
+                restoreIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val restoreActionLabel = appCtx.localizedString(
+                CommonR.string.bank_mode_notif_action_restore,
+                "Done · Restore Debugging",
+            )
+            val openAppLabel = appCtx.localizedString(
+                CommonR.string.bank_guard_action_open_app,
+                "Open FlClash",
+            )
+            return NotificationCompat.Builder(appCtx, CHANNEL_ID_STATUS)
                 .setSmallIcon(CommonR.drawable.ic_alert_shield)
                 .setContentTitle(title)
-                .setContentText(body)
+                .setContentText(baseBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setContentIntent(restorePi)
+                .addAction(0, restoreActionLabel, restorePi)
+                .addAction(0, openAppLabel, openPi)
                 .build()
-            runCatching { manager.notify(NOTIFICATION_ID, notification) }
+        }
+
+        @SuppressLint("MissingPermission")
+        internal fun postDirectNotification(context: Context) {
+            val app = context.applicationContext
+            if (!hasNotificationPermission(app)) return
+            ensureChannels(app)
+            val manager = app.getSystemService(NotificationManager::class.java) ?: return
+            runCatching { manager.notify(NOTIF_ID_GUARD_STATUS, buildOngoingNotification(app)) }
         }
 
         fun cancelNotification(context: Context) {
             val app = context.applicationContext
-            runCatching { NotificationManagerCompat.from(app).cancel(NOTIFICATION_ID) }
+            val manager = app.getSystemService(NotificationManager::class.java) ?: return
+            runCatching {
+                manager.cancel(NOTIFICATION_ID)
+                manager.cancel(NOTIF_ID_GUARD_STATUS)
+            }
         }
 
         fun cancelBankAlert(context: Context) {
@@ -709,20 +573,15 @@ class BankGuardService : Service() {
 
         fun sync(context: Context): Boolean {
             val app = context.applicationContext
-            val persistent = DeveloperPrivacyManager.isPersistentGuardEnabled(app)
-            val outcome = syncBankGuard(AndroidBankGuardHost(app, persistent))
-            if (!persistent) {
-                cancelBankAlert(app)
-            }
+            val outcome = syncBankGuard(AndroidBankGuardHost(app))
             return outcome != GuardSyncOutcome.STOPPED
         }
 
         private class AndroidBankGuardHost(
             private val app: Context,
-            private val persistent: Boolean,
         ) : BankGuardHost {
             override val isBankPrivacyActive: Boolean
-                get() = persistent
+                get() = DeveloperPrivacyManager.isPersistentGuardEnabled(app)
 
             override val hasNotificationPermission: Boolean
                 get() = BankGuardService.hasNotificationPermission(app)
@@ -734,6 +593,7 @@ class BankGuardService : Service() {
             }
 
             override fun stopService() {
+                cancelBankAlert(app)
                 app.stopService(Intent(app, BankGuardService::class.java))
             }
 
@@ -742,7 +602,8 @@ class BankGuardService : Service() {
             }
 
             override fun cancelNotification(notificationId: Int) {
-                BankGuardService.cancelNotification(app)
+                val manager = app.getSystemService(NotificationManager::class.java) ?: return
+                runCatching { manager.cancel(NOTIF_ID_GUARD_STATUS) }
             }
         }
     }

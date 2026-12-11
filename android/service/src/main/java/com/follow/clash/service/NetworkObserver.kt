@@ -1,5 +1,6 @@
 package com.follow.clash.service
 
+import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -21,16 +22,55 @@ import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 
-data class PhysicalNetwork(
-    val network: Network,
-    val addresses: Set<String>,
-)
+internal fun computeNetworkPriorityPenalty(
+    isCellular: Boolean,
+    validated: Boolean,
+    captivePortal: Boolean,
+    notSuspended: Boolean,
+    blocked: Boolean,
+    losing: Boolean,
+): Int {
+    var penalty = 0
+    if (!validated) {
+        // 0-balance cellular SIMs fail Android's direct gstatic validation
+        // probe even though tunneled proxy traffic works. Keep a small
+        // tie-breaker so a validated SIM beats an unvalidated one while
+        // unvalidated/losing Wi-Fi (+50 / +25) yields to 4G immediately.
+        penalty += if (isCellular) 12 else 50
+    }
+    if (captivePortal && !isCellular) penalty += 20
+    if (!notSuspended || blocked) penalty += 30
+    if (losing) penalty += 25
+    return penalty
+}
 
-data class AssignedAddress(
-    val address: InetAddress,
-    val prefix: Int,
-    val temporary: Boolean,
-)
+internal fun sortDnsAddressesIpv4First(addresses: List<InetAddress>): List<InetAddress> =
+    addresses.sortedBy { if (it is Inet4Address) 0 else 1 }
+
+private data class NetworkInfo(
+    @Volatile var losingUntilMillis: Long = 0,
+    @Volatile var validated: Boolean = false,
+    @Volatile var captivePortal: Boolean = false,
+    @Volatile var notSuspended: Boolean = true,
+    @Volatile var blocked: Boolean = false,
+    @Volatile var dnsList: List<InetAddress> = emptyList(),
+    @Volatile var addresses: Set<String> = emptySet(),
+    @Volatile var linkSignature: String = "",
+) {
+    fun priorityPenalty(isCellular: Boolean, nowMillis: Long = System.currentTimeMillis()): Int =
+        computeNetworkPriorityPenalty(
+            isCellular = isCellular,
+            validated = validated,
+            captivePortal = captivePortal,
+            notSuspended = notSuspended,
+            blocked = blocked,
+            losing = losingUntilMillis > nowMillis,
+        )
+}
+
+data class PhysicalNetwork(val network: Network, val addresses: Set<String>)
+
+data class AssignedAddress(val address: InetAddress, val prefix: Int, val temporary: Boolean)
 
 fun dialableAddresses(linkProperties: LinkProperties): Set<String> = dialableAddresses(
     linkProperties.linkAddresses.map {
@@ -39,6 +79,8 @@ fun dialableAddresses(linkProperties: LinkProperties): Set<String> = dialableAdd
     },
 )
 
+// A temporary privacy address rotates inside a prefix that stays, so only that
+// kind of IPv6 address counts by its prefix.
 fun dialableAddresses(addresses: List<AssignedAddress>): Set<String> = addresses
     .filterNot { it.address.isLoopbackAddress || it.address.isLinkLocalAddress }
     .mapTo(mutableSetOf()) { (address, prefix, temporary) ->
@@ -51,32 +93,11 @@ fun dialableAddresses(addresses: List<AssignedAddress>): Set<String> = addresses
         "${InetAddress.getByAddress(bytes).hostAddress}/$prefix"
     }
 
-private data class NetworkInfo(
-    @Volatile var losingUntilMillis: Long = 0,
-    @Volatile var validated: Boolean = false,
-    @Volatile var captivePortal: Boolean = false,
-    @Volatile var notSuspended: Boolean = true,
-    @Volatile var blocked: Boolean = false,
-    @Volatile var dnsList: List<InetAddress> = emptyList(),
-    @Volatile var addresses: Set<String> = emptySet(),
-    @Volatile var linkSignature: String = "",
-) {
-    fun priorityPenalty(isCellular: Boolean): Int {
-        var penalty = 0
-        if (!validated) {
-            // Zero-balance SIMs fail Android's gstatic validation probe while tunneled proxy traffic works.
-            penalty += if (isCellular) 12 else 50
-        }
-        if (captivePortal && !isCellular) penalty += 20
-        if (!notSuspended || blocked) penalty += 30
-        if (losingUntilMillis > System.currentTimeMillis()) penalty += 25
-        return penalty
-    }
-}
-
+// Outlives every service run: the Core also tests delays and updates providers
+// while stopped, and a `system` nameserver has no upstream until DNS arrives here.
 object NetworkObserver {
+
     private val networkInfos = ConcurrentHashMap<Network, NetworkInfo>()
-    private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val connectivity by lazy {
         GlobalState.application.getSystemService<ConnectivityManager>()
     }
@@ -87,27 +108,21 @@ object NetworkObserver {
 
     @Volatile
     private var currentNetwork: Network? = null
-
-    @Volatile
-    private var currentPhysical: PhysicalNetwork? = null
-
-    val physical: PhysicalNetwork?
-        get() = currentPhysical
-
-    fun addListener(listener: () -> Unit) {
-        listeners.add(listener)
-    }
-
-    fun removeListener(listener: () -> Unit) {
-        listeners.remove(listener)
-    }
-
     private var hasEverHadNetwork = false
     private var currentLinkSignature = ""
     private var started = false
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
     @Volatile
     private var underlyingListener: ((Network?) -> Unit)? = null
+
+    @Volatile
+    var physical: PhysicalNetwork? = null
+        private set
+
+    fun addListener(listener: () -> Unit) = listeners.add(listener)
+
+    fun removeListener(listener: () -> Unit) = listeners.remove(listener)
 
     private val request = NetworkRequest.Builder().apply {
         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
@@ -212,6 +227,8 @@ object NetworkObserver {
         listener?.invoke(currentNetwork)
     }
 
+    // A switch arrives as a burst, and a network that just came up has no DNS
+    // until its link properties follow; urgent handoffs cut delay to 25ms.
     private fun scheduleUpdateDns(urgent: Boolean = false) {
         handler.removeCallbacks(updateDnsTask)
         val delay = if (urgent) FAST_SWITCH_DELAY_MILLIS else DNS_UPDATE_DELAY_MILLIS
@@ -236,10 +253,12 @@ object NetworkObserver {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 1
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 capabilities.hasTransport(TRANSPORT_USB) -> 2
+
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> 3
             isCellular -> 4
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
                 capabilities.hasTransport(TRANSPORT_SATELLITE) -> 5
+
             else -> 20
         }
         return base + entry.value.priorityPenalty(isCellular = isCellular)
@@ -248,56 +267,52 @@ object NetworkObserver {
     @Synchronized
     private fun updateDns() {
         val preferred = networkInfos.entries.minByOrNull(::networkPriority)
-        val dnsList = preferred
-            ?.value
-            ?.dnsList
-            .orEmpty()
-            .sortedBy { if (it is Inet4Address) 0 else 1 }
+        val dnsList = sortDnsAddressesIpv4First(preferred?.value?.dnsList.orEmpty())
             .map { address -> address.asSocketAddressText(DNS_PORT) }
             .distinct()
         if (dnsList != currentDnsList) {
             currentDnsList = dnsList
             Core.updateDns(dnsList)
         }
+        val next = preferred?.let { PhysicalNetwork(it.key, it.value.addresses) }
+        if (next != physical) {
+            physical = next
+            listeners.forEach { it() }
+        }
         val network = preferred?.key
         if (network == null) {
-            if (currentNetwork != null || currentPhysical != null) {
+            if (currentNetwork != null) {
                 currentNetwork = null
-                currentPhysical = null
                 currentLinkSignature = ""
                 underlyingListener?.invoke(null)
-                listeners.forEach { it() }
             }
             return
         }
-        val nextPhysical = PhysicalNetwork(network, preferred.value.addresses)
-        val networkChanged = currentNetwork != network || currentPhysical != nextPhysical
+        val previous = currentNetwork
         val nextSig = preferred.value.linkSignature
+        val networkChanged = previous != network
         val linkChanged = !networkChanged &&
             nextSig.isNotEmpty() &&
             currentLinkSignature.isNotEmpty() &&
             nextSig != currentLinkSignature
         val needsReset = (hasEverHadNetwork && networkChanged) || linkChanged
-        val rawNetworkChanged = currentNetwork != network
         currentNetwork = network
-        currentPhysical = nextPhysical
         if (nextSig.isNotEmpty()) {
             currentLinkSignature = nextSig
-        } else if (rawNetworkChanged) {
+        } else if (networkChanged) {
             currentLinkSignature = ""
         }
         hasEverHadNetwork = true
-        if (rawNetworkChanged) {
+        if (networkChanged) {
             underlyingListener?.invoke(network)
         }
-        if (networkChanged) {
-            listeners.forEach { it() }
-        }
+        // Sockets protected onto the network we left stay bound to it; closing
+        // them makes apps reconnect now instead of after a TCP timeout.
         if (needsReset) {
             runWithTimedWakeLock(
-                GlobalState.application,
-                "FlClash:NetworkHandoff",
-                HANDOFF_WAKELOCK_MS,
+                context = GlobalState.application,
+                tag = "FlClash:NetworkHandoff",
+                timeoutMs = HANDOFF_WAKELOCK_MS,
             ) {
                 Core.resetNetwork()
             }
@@ -318,7 +333,7 @@ object NetworkObserver {
     }
 
     private fun runWithTimedWakeLock(
-        context: android.content.Context,
+        context: Context,
         tag: String,
         timeoutMs: Long,
         block: () -> Unit,

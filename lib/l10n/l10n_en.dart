@@ -4897,36 +4897,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smartHubSubtitle =>
-      'Presets, diagnostics, speedtest, data plan & portal sync';
+      'Health score, 1-tap network self-heal, device monitor & modes';
 
   @override
   String get smartPresetsSection => 'Quick Presets & Protection';
 
   @override
-  String get smartDiagnosticsSection => 'Diagnostics & Tools';
+  String get smartDiagnosticsSection => 'Diagnostics & Self-Heal';
 
   @override
   String get smartAccountSection => 'Subscription & Account';
 
   @override
-  String get optimize4gPreset => '4G/5G Mobile Optimize';
+  String get optimize4gPreset =>
+      '0d / 4G Smooth Mode (Global · TUN · MTU 1400)';
 
   @override
   String get optimize4gPresetDesc =>
-      'Tune mobile TUN MTU 1400, DNS routing, and IPv4 stability';
+      'Route all traffic over VPN with pure TUN (MTU 1400), proxy DNS, and QUIC/DoT fallback';
 
   @override
-  String get optimize4gAppliedTip => '4G/5G Mobile Optimize applied';
+  String get optimize4gAppliedTip => '0d / 4G Smooth Mode applied';
 
   @override
-  String get speedBoostPreset => 'SpeedBoost';
+  String get speedBoostPreset => 'Max Network Speed Boost';
 
   @override
   String get speedBoostPresetDesc =>
-      'Enable TCP concurrency, unified delay, and BBR congestion control';
+      'Tune MTU 1400 (mobile) / 9000 (desktop), TCP keep-alive 15s, fast DNS & low-latency QUIC windows (safe for 1-device plans)';
 
   @override
-  String get speedBoostAppliedTip => 'SpeedBoost applied';
+  String get speedBoostAppliedTip =>
+      'Speed Boost enabled (MTU 1400 mobile / 9000 desktop)';
 
   @override
   String get adBlockShieldTitle => 'Ad & Tracker Shield';
@@ -4989,20 +4991,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Profile exceeds 4 MB; Dart SNI override was skipped for safety.';
 
   @override
-  String get speedtestTitle => 'Active-Node Speedtest';
+  String get speedtestTitle => 'Real Download Speedtest';
 
   @override
   String get speedtestSubtitle =>
-      'Measure real download speed and TTFB through your current proxy';
+      'Test 1 MB real download throughput on top low-ping nodes and switch in 1 tap';
 
   @override
-  String get speedtestRun => 'Run Speedtest';
+  String get speedtestRun => 'Test Top 5 Nodes';
 
   @override
   String get speedtestRunning => 'Testing active connection...';
 
   @override
-  String get speedtestVpnRequired => 'Start VPN before running speedtest';
+  String get speedtestVpnRequired =>
+      'Connect VPN first before running download speedtest';
 
   @override
   String get speedtestThroughputLabel => 'Download speed';
@@ -5017,7 +5020,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get speedtestEndpointLabel => 'Test endpoint';
 
   @override
-  String get speedtestFailedLabel => 'Speedtest failed';
+  String get speedtestFailedLabel => 'Failed';
 
   @override
   String get speedtestActiveNote =>
@@ -5227,11 +5230,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get portalOpenTickets => 'Support Tickets';
 
   @override
-  String get bankPrivacyTitle => 'Bank Privacy';
+  String get bankPrivacyTitle => 'Hide Debugging & Banking';
 
   @override
   String get bankPrivacySubtitle =>
-      'Hide debugging flags before opening banking apps';
+      'Hide USB & Wireless debugging in 1 tap before banking (no VPN needed)';
 
   @override
   String get bankPrivacyStatusSafe => 'Protected · Debugging hidden';
@@ -5278,7 +5281,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bankPrivacyRecheckPermission => 'Recheck permission';
 
   @override
-  String get bankPrivacyFlagsSection => 'Developer flags';
+  String get bankPrivacyFlagsSection => 'Live Debugging Flags';
 
   @override
   String get bankPrivacyFlagUsb => 'USB debugging';
@@ -5296,13 +5299,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bankPrivacyFlagHidden => 'Hidden';
 
   @override
-  String get bankPrivacyOpenDevSettings => 'Open Developer Options';
+  String get bankPrivacyOpenDevSettings => 'Open System Developer Options';
 
   @override
-  String get tetherHubTitle => 'LAN Proxy Sharing';
+  String get tetherHubTitle => 'VPN Hotspot (ADB / Shizuku)';
 
   @override
-  String get tetherHubSubtitle => 'Share VPN over Wi-Fi/LAN proxy & QR code';
+  String get tetherHubSubtitle =>
+      'Share VPN via Wireless ADB (no Shizuku needed) or Shizuku';
 
   @override
   String get tetherRefreshIp => 'Refresh LAN IP';
@@ -5540,11 +5544,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dashboardCarrierBankTitle => 'Data Plan & Bank Privacy';
+  String get dashboardCarrierBankTitle => '4G Zero-Rated & Bank Shield';
 
   @override
   String get dashboardCarrierBankDesc =>
-      'Live data plan status and one-tap debugging privacy for banking apps';
+      'Live SIM zero-rated status and 1-tap debugging stealth for banking apps';
 
   @override
   String get dashboardCarrierBankToggleTitle => 'Hide Debugging (Bank)';
@@ -5746,7 +5750,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String carrierCustomHostAppliedTip(String host) {
-    return 'Applied $host as SNI override (Reality nodes preserved).';
+    return 'Applied $host as 0d SNI override (Reality nodes preserved).';
   }
 
   @override
@@ -5778,7 +5782,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get carrierCustomHostRunning => 'Probing over raw 4G…';
 
   @override
-  String get carrierCustomHostSection => 'Custom 4G SNI / Host Tester';
+  String get carrierCustomHostSection =>
+      'Custom 4G Zero-Rated SNI / Host Tester';
 
   @override
   String get carrierCustomHostTlsRow => 'TLS 443 Handshake';
@@ -5838,7 +5843,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get carrierProbeNoMatchingNode =>
-      'No matching data-plan node found in current profile';
+      'No matching zero-rating node found in current profile';
 
   @override
   String get carrierProbeNodesSection => 'Profile Nodes by Carrier Plan';
@@ -5856,7 +5861,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get carrierProbeStatusAllBlocked =>
-      'No plan-specific hosts reachable on port 443 or 80';
+      'No active zero-rating plan detected on port 443 or 80';
 
   @override
   String get carrierProbeStatusGeneralData =>
@@ -5875,7 +5880,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Probe 4G carrier plans (TikTok, Arena of Valor, YouTube, TV360…) and auto-match VPN nodes';
 
   @override
-  String get carrierProbeTitle => 'SIM Data Plan Diagnostics';
+  String get carrierProbeTitle => 'SIM Zero-Rating Plan Detector';
 
   @override
   String get delayTestConcurrency => 'Ping scan concurrency';

@@ -6,9 +6,12 @@ import com.follow.clash.BankModeTileService
 import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
+import com.follow.clash.tether.AdbTetherLauncher
+import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.widget.VpnWidgetController
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
 
 internal data class AdbGrantResult(
     val ok: Boolean,
@@ -19,10 +22,13 @@ internal data class AdbGrantResult(
 )
 
 /**
- * On-device Android 11+ Wireless ADB pairing coordinator and 1-tap
- * `WRITE_SECURE_SETTINGS` grant runner for Bank Privacy.
+ * On-device Android 11+ Wireless ADB pairing coordinator and privileged
+ * `WRITE_SECURE_SETTINGS` / `GET_USAGE_STATS` grant + `settings put global` shell helper.
  */
 object AdbShellGrant {
+    private val SAFE_PACKAGE_REGEX = Regex("^[a-zA-Z0-9._]+$")
+    private val SAFE_SETTING_KEY_REGEX = Regex("^[a-zA-Z0-9_]+$")
+
     internal fun classifyPairingState(
         supported: Boolean,
         paired: Boolean,
@@ -50,12 +56,15 @@ object AdbShellGrant {
         } else {
             ""
         }
+        val validPort = discoveredPort.takeIf(AdbPorts::isValidPort)
         return mapOf(
             "supported" to supported,
             "sdkInt" to Build.VERSION.SDK_INT,
             "paired" to paired,
             "pairingServiceRunning" to serviceRunning,
             "shown" to (shown ?: serviceRunning),
+            "host" to validPort?.let { discoveredHost },
+            "port" to validPort,
             "state" to classifyPairingState(
                 supported = supported,
                 paired = paired,
@@ -91,6 +100,8 @@ object AdbShellGrant {
                 val grant = grantWriteSecureSettingsViaAdb(app, postPairDelayMs = 350L)
                 permissionGranted = grant.granted
             }
+            AdbTetherLauncher.resetWarmCooldown()
+            AdbTetherLauncher.ensureDaemonWarmAsync(app)
             BankModeTileService.requestSync(app)
             VpnWidgetController.refreshNow(app)
         }
@@ -105,16 +116,48 @@ object AdbShellGrant {
         )
     }
 
+    internal fun grantPermissionsViaRoot(context: Context): Boolean {
+        val app = context.applicationContext
+        val pkg = app.packageName
+        if (!SAFE_PACKAGE_REGEX.matches(pkg)) return false
+        if (!RootTetherLauncher.canUseRoot()) return false
+        val script = "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1; " +
+            "(cmd appops set $pkg GET_USAGE_STATS allow 2>/dev/null || appops set $pkg GET_USAGE_STATS allow 2>/dev/null || true)"
+        runCatching {
+            val proc = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
+            if (!proc.waitFor(4000L, TimeUnit.MILLISECONDS)) {
+                proc.destroyForcibly()
+            }
+        }
+        return DeveloperPrivacyManager.hasWriteSecureSettingsPermission(app)
+    }
+
     internal fun grantWriteSecureSettingsViaAdb(
         context: Context,
         postPairDelayMs: Long = 0L,
     ): AdbGrantResult {
         val app = context.applicationContext
+        val pkg = app.packageName
         if (DeveloperPrivacyManager.hasWriteSecureSettingsPermission(app)) {
+            if (!DeveloperPrivacyManager.hasUsageStatsPermission(app)) {
+                grantUsageStatsViaAdb(app)
+            }
             return AdbGrantResult(
                 ok = true,
                 granted = true,
                 alreadyGranted = true,
+                needsPairing = false,
+                message = app.localizedString(
+                    CommonR.string.bank_mode_grant_ok,
+                    "One-time permission granted! You can now toggle Bank Privacy anytime.",
+                ),
+            )
+        }
+        if (grantPermissionsViaRoot(app)) {
+            return AdbGrantResult(
+                ok = true,
+                granted = true,
+                alreadyGranted = false,
                 needsPairing = false,
                 message = app.localizedString(
                     CommonR.string.bank_mode_grant_ok,
@@ -168,10 +211,14 @@ object AdbShellGrant {
                 },
             )
 
+        val shellCmd = if (SAFE_PACKAGE_REGEX.matches(pkg)) {
+            "${DeveloperPrivacyManager.grantCommand(pkg)} && " +
+                "(cmd appops set $pkg GET_USAGE_STATS allow 2>/dev/null || appops set $pkg GET_USAGE_STATS allow 2>/dev/null || true)"
+        } else {
+            DeveloperPrivacyManager.grantCommand(pkg)
+        }
         val commandError = runCatching {
-            client.use { adb ->
-                adb.execShell(DeveloperPrivacyManager.grantCommand(app.packageName))
-            }
+            client.use { adb -> adb.execShell(shellCmd) }
             AdbPairClient.markPaired(app, true)
             null
         }.exceptionOrNull()
@@ -189,9 +236,7 @@ object AdbShellGrant {
                     ),
                 )
             }
-            if (attempt < 3) {
-                runCatching { Thread.sleep(100L) }
-            }
+            if (attempt < 3) runCatching { Thread.sleep(100L) }
         }
 
         val errMsg = commandError?.message?.takeIf { it.isNotBlank() }
@@ -206,6 +251,64 @@ object AdbShellGrant {
             needsPairing = !AdbPairClient.isPaired(app),
             message = errMsg,
         )
+    }
+
+    internal fun grantUsageStatsViaAdb(context: Context): Boolean {
+        val app = context.applicationContext
+        if (DeveloperPrivacyManager.hasUsageStatsPermission(app)) return true
+        val pkg = app.packageName
+        if (!SAFE_PACKAGE_REGEX.matches(pkg)) return false
+        if (RootTetherLauncher.canUseRoot()) {
+            runCatching {
+                val proc = ProcessBuilder(
+                    "su",
+                    "-c",
+                    "cmd appops set $pkg GET_USAGE_STATS allow 2>/dev/null || appops set $pkg GET_USAGE_STATS allow 2>/dev/null",
+                ).redirectErrorStream(true).start()
+                if (!proc.waitFor(3000L, TimeUnit.MILLISECONDS)) proc.destroyForcibly()
+            }
+            if (DeveloperPrivacyManager.hasUsageStatsPermission(app)) return true
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !AdbPairClient.isPaired(app)) return false
+        val identity = AdbPairClient.loadOrCreateIdentity(app) ?: return false
+        val client = connectToLocalAdb(app, identity.first, identity.second) ?: return false
+        runCatching {
+            client.use { adb ->
+                adb.execShell("cmd appops set $pkg GET_USAGE_STATS allow 2>/dev/null || appops set $pkg GET_USAGE_STATS allow 2>/dev/null")
+            }
+        }
+        return DeveloperPrivacyManager.hasUsageStatsPermission(app)
+    }
+
+    internal fun applyGlobalSettingsViaShell(
+        context: Context,
+        writes: List<Pair<String, Int>>,
+    ): Boolean {
+        val safeWrites = writes.filter { (key, _) -> SAFE_SETTING_KEY_REGEX.matches(key) }
+        if (safeWrites.isEmpty()) return false
+        val cmd = safeWrites.joinToString(" && ") { (key, value) ->
+            "settings put global $key ${if (value == 0) 0 else 1}"
+        }
+        if (RootTetherLauncher.canUseRoot()) {
+            val ok = runCatching {
+                val proc = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+                if (!proc.waitFor(3000L, TimeUnit.MILLISECONDS)) {
+                    proc.destroyForcibly()
+                    false
+                } else {
+                    proc.exitValue() == 0
+                }
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        val app = context.applicationContext
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !AdbPairClient.isPaired(app)) return false
+        val identity = AdbPairClient.loadOrCreateIdentity(app) ?: return false
+        val client = connectToLocalAdb(app, identity.first, identity.second) ?: return false
+        return runCatching {
+            client.use { adb -> adb.execShell(cmd) }
+            true
+        }.getOrDefault(false)
     }
 
     private fun connectToLocalAdb(

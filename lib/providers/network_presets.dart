@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
@@ -5,13 +6,12 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mobile_features.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 export 'package:fl_clash/common/preset_snapshot.dart';
 
-const _androidCellularTunMtu = 1400;
-const _mobileSpeedTunMtu = 1500;
-const _speedCongestionController = 'bbr';
+const _androidZeroDongTunMtu = 1400;
 
 const _presetDirectDns = ['1.1.1.1', '8.8.8.8'];
 
@@ -28,7 +28,13 @@ const _sharedPresetDnsOverrideKeys = {
   DnsOverrideKey.directNameserver,
 };
 
-List<String> get _presetDnsResolvers => system.isDesktop
+@visibleForTesting
+final presetPlatformIsAndroidProvider = Provider<bool>((_) => system.isAndroid);
+
+@visibleForTesting
+final presetPlatformIsDesktopProvider = Provider<bool>((_) => system.isDesktop);
+
+List<String> _presetDnsResolvers(bool isDesktop) => isDesktop
     ? const [
         '1.1.1.1',
         '8.8.8.8',
@@ -42,9 +48,8 @@ List<String> get _presetDnsResolvers => system.isDesktop
         'https://8.8.8.8/dns-query',
       ];
 
-List<String> get _presetBootstrapDns => system.isDesktop
-    ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5']
-    : const ['system', '1.1.1.1'];
+List<String> _presetBootstrapDns(bool isDesktop) =>
+    isDesktop ? const ['1.1.1.1', '8.8.8.8', '223.5.5.5'] : const ['system'];
 
 final _presetSchedulerProvider = Provider<SerialTaskScheduler>(
   (_) => SerialTaskScheduler(),
@@ -56,7 +61,11 @@ String _capturePresetBaseline(Ref ref) => json.encode({
   'network': ref.read(networkSettingProvider).toJson(),
 });
 
-void _restorePresetSnapshot(Ref ref, PresetSnapshot snapshot) {
+void _restorePresetSnapshot(
+  Ref ref,
+  PresetSnapshot snapshot, {
+  required bool isDesktop,
+}) {
   final savedClash = snapshot.clash;
   final savedVpn = snapshot.vpn;
   final savedNetwork = snapshot.network;
@@ -95,29 +104,31 @@ void _restorePresetSnapshot(Ref ref, PresetSnapshot snapshot) {
     return state.copyWith(
       bypassPrivateRoute: savedNetwork.bypassPrivateRoute,
       appendSystemDns: savedNetwork.appendSystemDns,
-      systemProxy: system.isDesktop
-          ? savedNetwork.systemProxy
-          : state.systemProxy,
+      systemProxy: isDesktop ? savedNetwork.systemProxy : state.systemProxy,
     );
   });
 }
 
-Dns _applyPresetDns(Dns dns, {required bool preferH3}) => dns.copyWith(
+Dns _applyPresetDns(
+  Dns dns, {
+  required bool preferH3,
+  required bool isDesktop,
+}) => dns.copyWith(
   enable: true,
   ipv6: false,
   preferH3: preferH3,
   useHosts: true,
-  respectRules: false,
+  respectRules: true,
   enhancedMode: DnsMode.fakeIp,
-  nameserver: _presetDnsResolvers,
-  defaultNameserver: _presetBootstrapDns,
-  proxyServerNameserver: _presetBootstrapDns,
-  directNameserver: system.isDesktop ? _presetDirectDns : const [],
+  nameserver: _presetDnsResolvers(isDesktop),
+  defaultNameserver: _presetBootstrapDns(isDesktop),
+  proxyServerNameserver: _presetBootstrapDns(isDesktop),
+  directNameserver: isDesktop ? _presetDirectDns : const [],
 );
 
-void _applyPresetVpn(Ref ref) {
+void _applyPresetVpn(Ref ref, {required bool isAndroid}) {
   ref.read(vpnSettingProvider.notifier).update((state) {
-    if (system.isAndroid) {
+    if (isAndroid) {
       return state.copyWith(
         enable: true,
         systemProxy: false,
@@ -130,18 +141,22 @@ void _applyPresetVpn(Ref ref) {
   });
 }
 
-void _restoreVpnAndNetworkFallback(Ref ref) {
-  if (system.isAndroid) {
+void _restoreVpnAndNetworkFallback(Ref ref, {required bool isAndroid}) {
+  if (isAndroid) {
     ref.read(vpnSettingProvider.notifier).update((state) {
       return state.copyWith(dnsHijacking: false, allowBypass: true);
     });
   }
   ref.read(networkSettingProvider.notifier).update((state) {
-    return state.copyWith(appendSystemDns: false);
+    return state.copyWith(appendSystemDns: true);
   });
 }
 
 abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
+  bool get _isAndroid => ref.read(presetPlatformIsAndroidProvider);
+
+  bool get _isDesktop => ref.read(presetPlatformIsDesktopProvider);
+
   Future<void> _runSerialized(Future<void> Function() task) =>
       ref.read(_presetSchedulerProvider).run(task);
 
@@ -192,7 +207,7 @@ abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
     if (isDisposed) return;
     final snapshot = raw == null ? null : decodeSafePresetSnapshot(raw);
     if (snapshot != null) {
-      _restorePresetSnapshot(ref, snapshot);
+      _restorePresetSnapshot(ref, snapshot, isDesktop: _isDesktop);
     } else {
       restoreFallback();
     }
@@ -208,11 +223,36 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
     TunOverrideKey.mtu,
   };
 
+  var _migratedOnRead = false;
+
   @override
-  Future<bool> readValue() => preferences.getOptimize4gPreset();
+  bool get defaultValue => _isAndroid;
+
+  @override
+  Future<bool> readValue() async {
+    _migratedOnRead = false;
+    if (_isAndroid && !(await preferences.getBetltone0dSyncV0936())) {
+      await preferences.setBetltone0dSyncV0936(true);
+      await preferences.setOptimize4gSnapshot(null);
+      await preferences.setOptimize4gPreset(true);
+      _migratedOnRead = true;
+      return true;
+    }
+    return preferences.getOptimize4gPreset();
+  }
 
   @override
   Future<void> writeValue(bool value) => preferences.setOptimize4gPreset(value);
+
+  @override
+  void onHydrated(bool saved) {
+    if (saved && _migratedOnRead) {
+      _migratedOnRead = false;
+      final baseline = _capturePresetBaseline(ref);
+      unawaited(preferences.setOptimize4gSnapshot(baseline));
+      applyMobilePreset();
+    }
+  }
 
   @override
   Future<String?> readOwnSnapshot() => preferences.getOptimize4gSnapshot();
@@ -240,21 +280,26 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
 
   @override
   void restoreFallback() {
+    final isAndroid = _isAndroid;
+    final isDesktop = _isDesktop;
+    final restoreMtu = isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.rule,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
-            if (key != GeneralOverrideKey.ipv6) key,
+            if (key != GeneralOverrideKey.ipv6 &&
+                key != GeneralOverrideKey.tcpConcurrent)
+              key,
         },
         tun: state.tun.copyWith(
-          enable: system.isDesktop ? defaultTun.enable : state.tun.enable,
-          mtu: defaultTunMtu,
+          enable: isDesktop ? defaultTun.enable : state.tun.enable,
+          mtu: restoreMtu,
           congestionController: defaultCongestionController,
         ),
         tunOverride: state.tunOverride.copyWith(
           strictRoute: false,
-          mtu: defaultTunMtu,
+          mtu: restoreMtu,
         ),
         tunOverrideKeys: {
           for (final key in state.tunOverrideKeys)
@@ -266,37 +311,46 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
         },
       );
     });
-    _restoreVpnAndNetworkFallback(ref);
+    _restoreVpnAndNetworkFallback(ref, isAndroid: isAndroid);
   }
 
   void applyMobilePreset() {
     if (isDisposed) return;
-    final targetMtu = system.isAndroid ? _androidCellularTunMtu : defaultTunMtu;
+    final isAndroid = _isAndroid;
+    final isDesktop = _isDesktop;
+    final targetMtu = isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
+        mode: Mode.global,
         ipv6: false,
+        tcpConcurrent: false,
         findProcessMode: FindProcessMode.strict,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,
           GeneralOverrideKey.ipv6,
+          GeneralOverrideKey.tcpConcurrent,
         },
         tun: state.tun.copyWith(
-          enable: system.isDesktop ? true : state.tun.enable,
+          enable: isDesktop ? true : state.tun.enable,
           mtu: targetMtu,
         ),
         tunOverride: state.tunOverride.copyWith(
-          strictRoute: true,
+          strictRoute: isDesktop ? true : state.tunOverride.strictRoute,
           mtu: targetMtu,
         ),
-        tunOverrideKeys: {...state.tunOverrideKeys, ..._presetTunOverrideKeys},
-        dns: _applyPresetDns(state.dns, preferH3: false),
+        tunOverrideKeys: {
+          ...state.tunOverrideKeys,
+          TunOverrideKey.mtu,
+          if (isDesktop) TunOverrideKey.strictRoute,
+        },
+        dns: _applyPresetDns(state.dns, preferH3: false, isDesktop: isDesktop),
         dnsOverrideKeys: {
           ...state.dnsOverrideKeys,
           ..._sharedPresetDnsOverrideKeys,
         },
       );
     });
-    _applyPresetVpn(ref);
+    _applyPresetVpn(ref, isAndroid: isAndroid);
     ref.read(networkSettingProvider.notifier).update((state) {
       return state.copyWith(bypassPrivateRoute: true, appendSystemDns: false);
     });
@@ -352,25 +406,31 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
 
   @override
   void restoreFallback() {
+    final isAndroid = _isAndroid;
+    final isDesktop = _isDesktop;
+    final restoreMtu = isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         unifiedDelay: defaultClashConfig.unifiedDelay,
-        tcpConcurrent: defaultClashConfig.tcpConcurrent,
-        disableKeepAlive: defaultClashConfig.disableKeepAlive,
+        tcpConcurrent: false,
+        disableKeepAlive: false,
         keepAliveInterval: defaultKeepAliveInterval,
-        keepAliveIdle: defaultClashConfig.keepAliveIdle,
+        keepAliveIdle: defaultKeepAliveInterval,
+        findProcessMode: isAndroid
+            ? defaultClashConfig.findProcessMode
+            : state.findProcessMode,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
             if (!_speedGeneralOverrideKeys.contains(key)) key,
         },
         tun: state.tun.copyWith(
-          enable: system.isDesktop ? defaultTun.enable : state.tun.enable,
-          mtu: defaultTunMtu,
+          enable: isDesktop ? defaultTun.enable : state.tun.enable,
+          mtu: restoreMtu,
           congestionController: defaultCongestionController,
         ),
         tunOverride: state.tunOverride.copyWith(
           strictRoute: false,
-          mtu: defaultTunMtu,
+          mtu: restoreMtu,
           congestionController: defaultCongestionController,
         ),
         tunOverrideKeys: {
@@ -384,49 +444,59 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
       );
     });
     if (!isSiblingActive) {
-      _restoreVpnAndNetworkFallback(ref);
+      _restoreVpnAndNetworkFallback(ref, isAndroid: isAndroid);
     }
   }
 
   void applySpeedPreset() {
     if (isDisposed) return;
-    final targetMtu = system.isDesktop ? defaultTunMtu : _mobileSpeedTunMtu;
+    final isAndroid = _isAndroid;
+    final isDesktop = _isDesktop;
+    final targetMtu = isAndroid ? _androidZeroDongTunMtu : defaultTunMtu;
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         ipv6: false,
         unifiedDelay: true,
-        tcpConcurrent: true,
+        tcpConcurrent: false,
         disableKeepAlive: false,
         keepAliveInterval: 15,
         keepAliveIdle: 15,
+        findProcessMode: isAndroid
+            ? FindProcessMode.strict
+            : state.findProcessMode,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,
           ..._speedGeneralOverrideKeys,
         },
         tun: state.tun.copyWith(
-          enable: system.isDesktop ? true : state.tun.enable,
+          enable: isDesktop ? true : state.tun.enable,
           mtu: targetMtu,
-          congestionController: _speedCongestionController,
+          congestionController: defaultCongestionController,
         ),
         tunOverride: state.tunOverride.copyWith(
-          strictRoute: true,
+          strictRoute: isDesktop ? true : state.tunOverride.strictRoute,
           mtu: targetMtu,
-          congestionController: _speedCongestionController,
+          congestionController: defaultCongestionController,
         ),
-        tunOverrideKeys: {...state.tunOverrideKeys, ..._speedTunOverrideKeys},
-        dns: _applyPresetDns(state.dns, preferH3: true),
+        tunOverrideKeys: {
+          ...state.tunOverrideKeys,
+          TunOverrideKey.mtu,
+          TunOverrideKey.congestionController,
+          if (isDesktop) TunOverrideKey.strictRoute,
+        },
+        dns: _applyPresetDns(state.dns, preferH3: false, isDesktop: isDesktop),
         dnsOverrideKeys: {
           ...state.dnsOverrideKeys,
           ..._sharedPresetDnsOverrideKeys,
         },
       );
     });
-    _applyPresetVpn(ref);
+    _applyPresetVpn(ref, isAndroid: isAndroid);
     ref.read(networkSettingProvider.notifier).update((state) {
       return state.copyWith(
         bypassPrivateRoute: true,
         appendSystemDns: false,
-        systemProxy: system.isDesktop ? true : state.systemProxy,
+        systemProxy: isDesktop ? true : state.systemProxy,
       );
     });
   }

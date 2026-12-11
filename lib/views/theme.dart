@@ -347,7 +347,9 @@ class _FontFamilyItem extends ConsumerWidget {
         spacing: 12,
         children: [
           Text(
-            'Aa',
+            Localizations.localeOf(context).languageCode == 'vi'
+                ? 'Aa Ăă Đđ'
+                : 'Aa',
             style: AppTextStyle.headline
                 .of(context)
                 .copyWith(fontFamily: fontFamily),

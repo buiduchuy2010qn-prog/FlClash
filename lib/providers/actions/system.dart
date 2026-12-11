@@ -413,8 +413,6 @@ class SystemAction extends _$SystemAction {
     return app?.openCertificateSettings(userCredentials: userCredentials);
   }
 
-  App? get _mobilePlugin => ref.read(mobileAppPluginProvider);
-
   Future<BankPrivacyStatus> getBankPrivacyStatus() async {
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null) return const BankPrivacyStatus.unsupported();

@@ -58,32 +58,15 @@ private fun createAndroidServiceSystem(): ServiceSystem = object : ServiceSystem
             ServiceMode.VPN -> VpnService::class.intent
             ServiceMode.PROXY -> ProxyService::class.intent
         }
-        return ManagedServiceBinding(intent) { message ->
-            VpnService.stopActive()
-            ProxyService.stopActive()
-            val app = GlobalState.application
-            GlobalState.launch(Dispatchers.IO) {
-                runCatching { com.follow.clash.tether.ShizukuTetherManager.onVpnDisconnected(app) }
-                runCatching { RootHotspotManager.disableIfActive(app) }
-            }
-            onLost(message)
-        }.also { it.bind() }
+        return ManagedServiceBinding(intent, onLost).also { it.bind() }
     }
 
     override fun stopServices() {
-        val app = GlobalState.application
         GlobalState.launch(Dispatchers.IO) {
-            if (com.follow.clash.tether.ShizukuTetherManager.isInVpnRestartGrace()) {
-                com.follow.clash.tether.ShizukuTetherManager.stopForVpnRestart(app)
-            } else {
-                runCatching { com.follow.clash.tether.ShizukuTetherManager.stopIfActive(app) }
-            }
-            RootHotspotManager.disableIfActive(app)
+            RootHotspotManager.disableIfActive(GlobalState.application)
         }
-        VpnService.stopActive()
-        ProxyService.stopActive()
         listOf(VpnService::class.intent, ProxyService::class.intent).forEach { intent ->
-            runCatching { app.stopService(intent) }
+            runCatching { GlobalState.application.stopService(intent) }
                 .onFailure { error ->
                     GlobalState.log("Unable to stop ${intent.component?.className}: $error")
                 }

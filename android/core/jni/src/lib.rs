@@ -7,8 +7,3 @@ mod glue;
 #[cfg(target_os = "android")]
 mod logcat;
 mod open;
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-mod tether_socks;
-#[cfg(unix)]
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-mod tether_tun;

@@ -85,8 +85,8 @@ class BackupAction extends _$BackupAction {
     await ref.read(dailyTrafficProvider.notifier).flush();
     final plugin = ref.read(mobileAppPluginProvider);
     configMap[SmartHubBackupCodec.key] = await SmartHubBackupCodec.exportExtras(
-      exportBankPrivacyState: plugin?.exportBankPrivacyState,
       exportHotspotState: plugin?.exportHotspotState,
+      exportBankPrivacyState: plugin?.exportBankPrivacyState,
       hideTimeoutProxies: config.proxiesStyleProps.hideTimeoutProxies,
     );
     final archivePath = join(workDir, 'backup.zip');
@@ -201,14 +201,14 @@ class BackupAction extends _$BackupAction {
     try {
       await SmartHubBackupCodec.restoreExtras(
         rawExtras,
-        importBankPrivacyState: plugin == null
-            ? null
-            : (rawJson) => plugin.importBankPrivacyState(rawJson),
         importHotspotState: plugin == null
             ? null
             : (rawJson) async {
                 await plugin.importHotspotState(rawJson);
               },
+        importBankPrivacyState: plugin == null
+            ? null
+            : (rawJson) => plugin.importBankPrivacyState(rawJson),
         setHideTimeoutProxies: (value) => restoredHideTimeout = value,
       );
     } finally {

@@ -2,6 +2,7 @@ package com.follow.clash
 
 import android.net.VpnService
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.models.SharedState
 import com.follow.clash.plugins.AppPlugin
 import com.follow.clash.plugins.ServicePlugin
@@ -39,6 +40,8 @@ internal interface ServiceStateHost {
     fun app(): AppGateway?
 
     fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean)
+
+    fun notifyVpnRestarting() = Unit
 
     suspend fun quickSetup(initParams: String, setupParams: String): Result<String>
 }
@@ -134,6 +137,10 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) {
         attachment?.servicePlugin?.notifyStopped(failure, stillCurrent)
+    }
+
+    override fun notifyVpnRestarting() {
+        ServiceRuntimeHooks.notifyVpnRestarting(GlobalState.application)
     }
 
     override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =

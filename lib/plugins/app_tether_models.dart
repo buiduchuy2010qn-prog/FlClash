@@ -1,197 +1,8 @@
-class DeveloperPrivacyStatus {
-  const DeveloperPrivacyStatus({
-    required this.sdkInt,
-    required this.developerOptionsEnabled,
-    required this.usbDebuggingEnabled,
-    required this.wirelessDebuggingEnabled,
-    required this.waitForDebuggerEnabled,
-    required this.exposedCount,
-    required this.isBankSafe,
-    required this.hasWriteSecureSettings,
-    required this.stealthActive,
-    required this.hasSnapshot,
-    required this.savedUsbDebugging,
-    required this.savedWirelessDebugging,
-    required this.hotspotActive,
-    required this.canAutoGrant,
-    required this.oem,
-    required this.adbGrantCommand,
-    this.stealthMode = 'debug_only',
-    this.debugOnlyHidden = false,
-    this.hotspotSafeHidden = false,
-    this.hasWifi = false,
-    this.adbPaired = false,
-    this.autoRestoreMinutes = 0,
-    this.autoRestoreDeadlineMs = 0,
-    this.enabledAccessibilityServices = const [],
-    this.customSafeApps = const [],
-    this.canPinShortcuts = false,
-    this.persistentGuardEnabled = false,
-    this.hasUsageStatsPermission = false,
-    this.hasNotificationPermission = true,
-  });
+import 'package:flutter/foundation.dart' show immutable;
 
-  const DeveloperPrivacyStatus.unsupported()
-    : sdkInt = 0,
-      developerOptionsEnabled = false,
-      usbDebuggingEnabled = false,
-      wirelessDebuggingEnabled = false,
-      waitForDebuggerEnabled = false,
-      exposedCount = 0,
-      isBankSafe = true,
-      hasWriteSecureSettings = false,
-      stealthActive = false,
-      hasSnapshot = false,
-      savedUsbDebugging = true,
-      savedWirelessDebugging = false,
-      hotspotActive = false,
-      canAutoGrant = false,
-      oem = 'standard',
-      adbGrantCommand =
-          'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
-      stealthMode = 'debug_only',
-      debugOnlyHidden = false,
-      hotspotSafeHidden = false,
-      hasWifi = false,
-      adbPaired = false,
-      autoRestoreMinutes = 0,
-      autoRestoreDeadlineMs = 0,
-      enabledAccessibilityServices = const [],
-      customSafeApps = const [],
-      canPinShortcuts = false,
-      persistentGuardEnabled = false,
-      hasUsageStatsPermission = false,
-      hasNotificationPermission = true;
+enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
 
-  factory DeveloperPrivacyStatus.fromMap(Map<Object?, Object?>? raw) {
-    if (raw == null) return const DeveloperPrivacyStatus.unsupported();
-    final dev = raw['developerOptionsEnabled'] == true;
-    final usb = raw['usbDebuggingEnabled'] == true;
-    final wifi = raw['wirelessDebuggingEnabled'] == true;
-    final waitDbg = raw['waitForDebuggerEnabled'] == true;
-    final exposed =
-        (raw['exposedCount'] as num?)?.toInt() ??
-        ((dev ? 1 : 0) + (usb ? 1 : 0) + (wifi ? 1 : 0) + (waitDbg ? 1 : 0));
-    final rawA11y = raw['enabledAccessibilityServices'];
-    final a11y = <({String packageName, String label})>[];
-    if (rawA11y is List) {
-      for (final item in rawA11y) {
-        if (item is Map) {
-          final pkg = item['package']?.toString().trim() ?? '';
-          final lbl = item['label']?.toString().trim() ?? '';
-          if (pkg.isNotEmpty) {
-            a11y.add((packageName: pkg, label: lbl.isEmpty ? pkg : lbl));
-          }
-        }
-      }
-    }
-    final rawCustom = raw['customSafeApps'];
-    final customApps = <String>[
-      if (rawCustom is List)
-        for (final item in rawCustom)
-          if (item.toString().trim().isNotEmpty) item.toString().trim(),
-    ];
-    return DeveloperPrivacyStatus(
-      sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
-      developerOptionsEnabled: dev,
-      usbDebuggingEnabled: usb,
-      wirelessDebuggingEnabled: wifi,
-      waitForDebuggerEnabled: waitDbg,
-      exposedCount: exposed,
-      isBankSafe: raw['isBankSafe'] == true || exposed == 0,
-      hasWriteSecureSettings: raw['hasWriteSecureSettings'] == true,
-      stealthActive: raw['stealthActive'] == true,
-      hasSnapshot: raw['hasSnapshot'] == true,
-      savedUsbDebugging: raw['savedUsbDebugging'] != false,
-      savedWirelessDebugging: raw['savedWirelessDebugging'] == true,
-      hotspotActive: raw['hotspotActive'] == true,
-      canAutoGrant: raw['canAutoGrant'] == true,
-      oem: raw['oem']?.toString() ?? 'standard',
-      adbGrantCommand:
-          raw['adbGrantCommand']?.toString() ??
-          'adb shell pm grant com.follow.clash android.permission.WRITE_SECURE_SETTINGS',
-      stealthMode: raw['stealthMode']?.toString() ?? 'debug_only',
-      debugOnlyHidden:
-          raw['debugOnlyHidden'] == true || (!usb && !wifi && !waitDbg),
-      hotspotSafeHidden: raw['hotspotSafeHidden'] == true,
-      hasWifi: raw['hasWifi'] == true,
-      adbPaired: raw['adbPaired'] == true,
-      autoRestoreMinutes: (raw['autoRestoreMinutes'] as num?)?.toInt() ?? 0,
-      autoRestoreDeadlineMs:
-          (raw['autoRestoreDeadlineMs'] as num?)?.toInt() ?? 0,
-      enabledAccessibilityServices: a11y,
-      customSafeApps: customApps,
-      canPinShortcuts: raw['canPinShortcuts'] == true,
-      persistentGuardEnabled: raw['persistentGuardEnabled'] == true,
-      hasUsageStatsPermission: raw['hasUsageStatsPermission'] == true,
-      hasNotificationPermission: raw['hasNotificationPermission'] != false,
-    );
-  }
-
-  final int sdkInt;
-  final bool developerOptionsEnabled;
-  final bool usbDebuggingEnabled;
-  final bool wirelessDebuggingEnabled;
-  final bool waitForDebuggerEnabled;
-  final int exposedCount;
-  final bool isBankSafe;
-  final bool hasWriteSecureSettings;
-  final bool stealthActive;
-  final bool hasSnapshot;
-  final bool savedUsbDebugging;
-  final bool savedWirelessDebugging;
-  final bool hotspotActive;
-  final bool canAutoGrant;
-  final String oem;
-  final String adbGrantCommand;
-  final String stealthMode;
-  final bool debugOnlyHidden;
-  final bool hotspotSafeHidden;
-  final bool hasWifi;
-  final bool adbPaired;
-  final int autoRestoreMinutes;
-  final int autoRestoreDeadlineMs;
-  final List<({String packageName, String label})> enabledAccessibilityServices;
-  final List<String> customSafeApps;
-  final bool canPinShortcuts;
-  final bool persistentGuardEnabled;
-  final bool hasUsageStatsPermission;
-  final bool hasNotificationPermission;
-
-  bool get isDebugOnlyMode => stealthMode == 'debug_only';
-
-  bool get isKeepHotspotMode => stealthMode == 'keep_hotspot';
-
-  bool get isFullMode => stealthMode == 'full';
-
-  int get debugExposedCount =>
-      (usbDebuggingEnabled ? 1 : 0) +
-      (wirelessDebuggingEnabled ? 1 : 0) +
-      (waitForDebuggerEnabled ? 1 : 0);
-
-  bool get isBankReady => isBankSafe || debugOnlyHidden;
-
-  bool get isHiddenForCurrentMode => switch (stealthMode) {
-    'keep_hotspot' => isBankSafe || hotspotSafeHidden,
-    'debug_only' => debugOnlyHidden,
-    _ => isBankSafe,
-  };
-}
-
-class DeveloperPrivacyActionResult {
-  const DeveloperPrivacyActionResult({
-    required this.ok,
-    this.error = '',
-    this.message = '',
-    this.status,
-  });
-
-  final bool ok;
-  final String error;
-  final String message;
-  final DeveloperPrivacyStatus? status;
-}
-
+@immutable
 class TetherConnectedClient {
   const TetherConnectedClient({
     required this.ip,
@@ -264,8 +75,9 @@ class TetherConnectedClient {
   }
 }
 
-class TetherDailyHistoryDay {
-  const TetherDailyHistoryDay({
+@immutable
+class HotspotDailyHistory {
+  const HotspotDailyHistory({
     required this.dayKey,
     required this.deviceCount,
     required this.totalBytes,
@@ -273,14 +85,9 @@ class TetherDailyHistoryDay {
     this.devices = const [],
   });
 
-  factory TetherDailyHistoryDay.fromMap(Map<Object?, Object?> raw) {
-    final devicesRaw = raw['devices'];
-    final devices = <TetherConnectedClient>[
-      if (devicesRaw is List)
-        for (final entry in devicesRaw)
-          if (entry is Map) TetherConnectedClient.fromMap(entry),
-    ];
-    return TetherDailyHistoryDay(
+  factory HotspotDailyHistory.fromMap(Map<Object?, Object?> raw) {
+    final devices = _parseClients(raw['devices']);
+    return HotspotDailyHistory(
       dayKey: raw['dayKey']?.toString().trim() ?? '',
       deviceCount: (raw['deviceCount'] as num?)?.toInt() ?? devices.length,
       totalBytes: (raw['totalBytes'] as num?)?.toInt() ?? 0,
@@ -296,6 +103,9 @@ class TetherDailyHistoryDay {
   final List<TetherConnectedClient> devices;
 }
 
+typedef TetherDailyHistoryDay = HotspotDailyHistory;
+
+@immutable
 class HotspotAutomationConfig {
   const HotspotAutomationConfig({
     this.notifyNewClient = true,
@@ -350,7 +160,7 @@ class HotspotAutomationConfig {
     );
   }
 
-  Map<String, dynamic> toMap() => {
+  Map<String, Object?> toMap() => {
     'notifyNewClient': notifyNewClient,
     'guestTimeLimitMinutes': guestTimeLimitMinutes,
     'guestDataLimitMb': guestDataLimitMb,
@@ -361,8 +171,9 @@ class HotspotAutomationConfig {
   };
 }
 
-class SoftApConfigInfo {
-  const SoftApConfigInfo({
+@immutable
+class SoftApConfigData {
+  const SoftApConfigData({
     required this.supported,
     this.ok = false,
     this.ssid = '',
@@ -374,7 +185,7 @@ class SoftApConfigInfo {
     this.error = '',
   });
 
-  const SoftApConfigInfo.unsupported({this.error = ''})
+  const SoftApConfigData.unsupported({this.error = ''})
     : supported = false,
       ok = false,
       ssid = '',
@@ -384,9 +195,9 @@ class SoftApConfigInfo {
       qrPayload = '',
       active = false;
 
-  factory SoftApConfigInfo.fromMap(Map<Object?, Object?>? raw) {
-    if (raw == null) return const SoftApConfigInfo.unsupported();
-    return SoftApConfigInfo(
+  factory SoftApConfigData.fromMap(Map<Object?, Object?>? raw) {
+    if (raw == null) return const SoftApConfigData.unsupported();
+    return SoftApConfigData(
       supported: raw['supported'] == true,
       ok: raw['ok'] == true,
       ssid: raw['ssid']?.toString() ?? '',
@@ -410,8 +221,11 @@ class SoftApConfigInfo {
   final String error;
 }
 
-class AdbDiagnosticResult {
-  const AdbDiagnosticResult({
+typedef SoftApConfigInfo = SoftApConfigData;
+
+@immutable
+class AdbDiagnosticReport {
+  const AdbDiagnosticReport({
     required this.sdkInt,
     required this.wifiConnected,
     required this.adbPaired,
@@ -431,7 +245,7 @@ class AdbDiagnosticResult {
     this.recommendation = '',
   });
 
-  const AdbDiagnosticResult.unsupported()
+  const AdbDiagnosticReport.unsupported()
     : sdkInt = 0,
       wifiConnected = false,
       adbPaired = false,
@@ -450,9 +264,9 @@ class AdbDiagnosticResult {
       usbDebuggingEnabled = true,
       recommendation = '';
 
-  factory AdbDiagnosticResult.fromMap(Map<Object?, Object?>? raw) {
-    if (raw == null) return const AdbDiagnosticResult.unsupported();
-    return AdbDiagnosticResult(
+  factory AdbDiagnosticReport.fromMap(Map<Object?, Object?>? raw) {
+    if (raw == null) return const AdbDiagnosticReport.unsupported();
+    return AdbDiagnosticReport(
       sdkInt: (raw['sdkInt'] as num?)?.toInt() ?? 0,
       wifiConnected: raw['wifiConnected'] == true,
       adbPaired: raw['adbPaired'] == true,
@@ -495,8 +309,9 @@ class AdbDiagnosticResult {
   final String recommendation;
 }
 
-enum ShizukuState { notInstalled, notRunning, noPermission, ready, active }
+typedef AdbDiagnosticResult = AdbDiagnosticReport;
 
+@immutable
 class ShizukuTetherStatus {
   const ShizukuTetherStatus({
     required this.state,
@@ -576,24 +391,9 @@ class ShizukuTetherStatus {
       'active' => ShizukuState.active,
       _ => ShizukuState.notInstalled,
     };
-    final clientsRaw = raw['connectedClients'];
-    final clients = <TetherConnectedClient>[
-      if (clientsRaw is List)
-        for (final entry in clientsRaw)
-          if (entry is Map) TetherConnectedClient.fromMap(entry),
-    ];
-    final blockedRaw = raw['blockedClients'];
-    final blocked = <TetherConnectedClient>[
-      if (blockedRaw is List)
-        for (final entry in blockedRaw)
-          if (entry is Map) TetherConnectedClient.fromMap(entry),
-    ];
-    final historyRaw = raw['dailyClientHistory'];
-    final history = <TetherDailyHistoryDay>[
-      if (historyRaw is List)
-        for (final entry in historyRaw)
-          if (entry is Map) TetherDailyHistoryDay.fromMap(entry),
-    ];
+    final clients = _parseClients(raw['connectedClients']);
+    final blocked = _parseClients(raw['blockedClients']);
+    final history = _parseHistory(raw['dailyClientHistory']);
     final autoRaw = raw['automationConfig'];
     return ShizukuTetherStatus(
       state: state,
@@ -666,10 +466,11 @@ class ShizukuTetherStatus {
   final bool clientBlockingSupported;
   final int todayHotspotBytes;
   final List<TetherConnectedClient> blockedClients;
-  final List<TetherDailyHistoryDay> dailyClientHistory;
+  final List<HotspotDailyHistory> dailyClientHistory;
   final HotspotAutomationConfig automationConfig;
 }
 
+@immutable
 class ShizukuTetherActionResult {
   const ShizukuTetherActionResult({
     required this.ok,
@@ -678,12 +479,26 @@ class ShizukuTetherActionResult {
     this.status,
   });
 
+  factory ShizukuTetherActionResult.fromMap(Map<Object?, Object?>? raw) {
+    if (raw == null) {
+      return const ShizukuTetherActionResult(ok: false, error: 'unsupported');
+    }
+    final statusRaw = raw['status'];
+    return ShizukuTetherActionResult(
+      ok: raw['ok'] == true,
+      error: raw['error']?.toString() ?? '',
+      message: raw['message']?.toString() ?? '',
+      status: statusRaw is Map ? ShizukuTetherStatus.fromMap(statusRaw) : null,
+    );
+  }
+
   final bool ok;
   final String error;
   final String message;
   final ShizukuTetherStatus? status;
 }
 
+@immutable
 class CellularIpResetResult {
   const CellularIpResetResult({
     required this.ok,
@@ -711,4 +526,20 @@ class CellularIpResetResult {
   final bool downgraded;
   final bool needPrivilege;
   final String error;
+}
+
+List<TetherConnectedClient> _parseClients(Object? raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final entry in raw)
+      if (entry is Map) TetherConnectedClient.fromMap(entry),
+  ];
+}
+
+List<HotspotDailyHistory> _parseHistory(Object? raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final entry in raw)
+      if (entry is Map) HotspotDailyHistory.fromMap(entry),
+  ];
 }

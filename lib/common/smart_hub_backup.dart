@@ -1,6 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/yaml_writer.dart';
+
+export 'package:fl_clash/common/android_4g_config_optimizer.dart';
+export 'package:fl_clash/common/security_utils.dart';
+export 'package:fl_clash/common/subscription_insights.dart';
 
 abstract final class SmartHubBackupCodec {
   static const key = 'smartHubExtras';
@@ -8,16 +14,16 @@ abstract final class SmartHubBackupCodec {
   static const _validWallpaperQualities = {'standard', 'uhd2k', 'ultra8k'};
 
   static Future<Map<String, dynamic>> exportExtras({
-    Future<String?> Function()? exportBankPrivacyState,
     Future<String?> Function()? exportHotspotState,
+    Future<String?> Function()? exportBankPrivacyState,
     bool? hideTimeoutProxies,
   }) async {
-    final bankPrivacyJson = exportBankPrivacyState == null
-        ? null
-        : (await exportBankPrivacyState())?.trim();
     final hotspotJson = exportHotspotState == null
         ? null
         : (await exportHotspotState())?.trim();
+    final bankPrivacyJson = exportBankPrivacyState == null
+        ? null
+        : (await exportBankPrivacyState())?.trim();
     final customSni = sanitizeSniOverrideHost(
       await preferences.getCustomSniOverride() ?? '',
     );
@@ -66,17 +72,17 @@ abstract final class SmartHubBackupCodec {
       if (speedBoostSnapshot.isNotEmpty)
         'speedBoostSnapshot': speedBoostSnapshot,
       if (customSni.isNotEmpty) 'customSniOverride': customSni,
+      if (hotspotJson != null && hotspotJson.isNotEmpty)
+        'hotspotStateJson': hotspotJson,
       if (bankPrivacyJson != null && bankPrivacyJson.isNotEmpty)
         'bankPrivacyStateJson': bankPrivacyJson,
-      if (hotspotJson case final jsonStr? when jsonStr.isNotEmpty)
-        'hotspotStateJson': jsonStr,
     };
   }
 
   static Future<void> restoreExtras(
     Map<String, dynamic> raw, {
-    Future<void> Function(String rawJson)? importBankPrivacyState,
     Future<void> Function(String rawJson)? importHotspotState,
+    Future<void> Function(String rawJson)? importBankPrivacyState,
     void Function(bool value)? setHideTimeoutProxies,
   }) async {
     final schemaV = raw['v'] is num ? (raw['v'] as num).toInt() : 0;
@@ -85,8 +91,8 @@ abstract final class SmartHubBackupCodec {
     await _restoreStructuredFields(
       raw,
       schemaV: schemaV,
-      importBankPrivacyState: importBankPrivacyState,
       importHotspotState: importHotspotState,
+      importBankPrivacyState: importBankPrivacyState,
     );
   }
 
@@ -114,6 +120,9 @@ abstract final class SmartHubBackupCodec {
       'autoSwitchNodeByNetwork': preferences.setAutoSwitchNodeByNetwork,
       'rootHotspotShare': preferences.setRootHotspotShare,
     };
+    if (raw['optimize4gPreset'] is bool) {
+      await preferences.setBetltone0dSyncV0936(true);
+    }
     for (final entry in boolWriters.entries) {
       if (raw[entry.key] case final bool value) {
         await entry.value(value);
@@ -149,8 +158,8 @@ abstract final class SmartHubBackupCodec {
   static Future<void> _restoreStructuredFields(
     Map<String, dynamic> raw, {
     required int schemaV,
-    Future<void> Function(String rawJson)? importBankPrivacyState,
     Future<void> Function(String rawJson)? importHotspotState,
+    Future<void> Function(String rawJson)? importBankPrivacyState,
   }) async {
     final jsonWriters = <String, Future<void> Function(String?)>{
       'dailyTrafficHistory': preferences.setDailyTrafficHistory,
@@ -172,16 +181,16 @@ abstract final class SmartHubBackupCodec {
     } else if (schemaV >= 2) {
       await preferences.setCustomSniOverride(null);
     }
-    if (importBankPrivacyState != null) {
-      if (raw['bankPrivacyStateJson'] case final String bankJson
-          when _isValidJsonObject(bankJson)) {
-        await importBankPrivacyState(bankJson);
-      }
-    }
     if (importHotspotState != null) {
       if (raw['hotspotStateJson'] case final String hotspotJson
           when _isValidJsonObject(hotspotJson)) {
         await importHotspotState(hotspotJson);
+      }
+    }
+    if (importBankPrivacyState != null) {
+      if (raw['bankPrivacyStateJson'] case final String bankJson
+          when _isValidJsonObject(bankJson)) {
+        await importBankPrivacyState(bankJson);
       }
     }
   }
@@ -194,5 +203,399 @@ abstract final class SmartHubBackupCodec {
     } catch (_) {
       return false;
     }
+  }
+}
+
+typedef CompatShareDecodeResult = ({
+  List<Map<String, dynamic>> proxies,
+  List<String> innerLinks,
+});
+
+const _compatShareSchemes = {'v2rayn', 'wireguard', 'wg', 'socks4', 'socks4a'};
+
+bool isCompatShareLink(String raw) {
+  final line = raw.trim();
+  if (line.isEmpty) return false;
+  if (line.startsWith('{') || line.startsWith('[')) return true;
+  final sep = line.indexOf('://');
+  return sep > 0 &&
+      _compatShareSchemes.contains(line.substring(0, sep).toLowerCase());
+}
+
+CompatShareDecodeResult decodeCompatShareLine(String rawLine) {
+  final line = rawLine.trim();
+  if (line.isEmpty || line.startsWith('#') || line.startsWith(';')) {
+    return const (proxies: [], innerLinks: []);
+  }
+  final sep = line.indexOf('://');
+  if (sep > 0) {
+    switch (line.substring(0, sep).toLowerCase()) {
+      case 'v2rayn':
+        return _decodeV2RayNWrapper(line);
+      case 'wireguard' || 'wg':
+        return (proxies: parseWireGuardShareLink(line), innerLinks: const []);
+      case 'socks4' || 'socks4a':
+        return (proxies: parseSocks4ShareLink(line), innerLinks: const []);
+    }
+  }
+  if (line.startsWith('{') || line.startsWith('[')) {
+    return (proxies: parseXrayJsonOutbounds(line), innerLinks: const []);
+  }
+  return const (proxies: [], innerLinks: []);
+}
+
+Uint8List? normalizeCompatProfileBytes(Uint8List bytes) {
+  if (bytes.isEmpty) return null;
+  final String text;
+  try {
+    text = utf8.decode(bytes).trim();
+  } catch (_) {
+    return null;
+  }
+  if (text.isEmpty) return null;
+  if (text.startsWith('{') || text.startsWith('[')) {
+    final proxies = parseXrayJsonOutbounds(text);
+    if (proxies.isEmpty) return null;
+    return Uint8List.fromList(utf8.encode(writeYaml({'proxies': proxies})));
+  }
+  final lower = text.toLowerCase();
+  if (lower.contains('[interface]') && lower.contains('[peer]')) {
+    final proxies = parseWireGuardConf(text);
+    if (proxies.isEmpty) return null;
+    return Uint8List.fromList(utf8.encode(writeYaml({'proxies': proxies})));
+  }
+  final lines = [
+    for (final raw in text.split('\n'))
+      if (raw.trim().isNotEmpty &&
+          !raw.trim().startsWith('#') &&
+          !raw.trim().startsWith(';'))
+        raw.trim(),
+  ];
+  if (lines.isEmpty || !lines.every(isCompatShareLink)) return null;
+  final proxies = <Map<String, dynamic>>[];
+  final innerLinks = <String>[];
+  for (final line in lines) {
+    final res = decodeCompatShareLine(line);
+    proxies.addAll(res.proxies);
+    innerLinks.addAll(res.innerLinks);
+  }
+  if (proxies.isNotEmpty && innerLinks.isEmpty) {
+    return Uint8List.fromList(utf8.encode(writeYaml({'proxies': proxies})));
+  }
+  if (proxies.isEmpty && innerLinks.isNotEmpty) {
+    return Uint8List.fromList(utf8.encode(innerLinks.join('\n')));
+  }
+  return null;
+}
+
+CompatShareDecodeResult _decodeV2RayNWrapper(String line) {
+  final body = line.substring(line.indexOf('://') + 3);
+  final hash = body.indexOf('#');
+  final payload = hash >= 0 ? body.substring(0, hash) : body;
+  final fragment = hash >= 0 ? body.substring(hash + 1).trim() : '';
+  final decodedBytes = decodeCompatBase64(payload);
+  if (decodedBytes == null) return const (proxies: [], innerLinks: []);
+  final text = utf8.decode(decodedBytes, allowMalformed: true).trim();
+  if (text.isEmpty) return const (proxies: [], innerLinks: []);
+  if (text.startsWith('{') || text.startsWith('[')) {
+    final proxies = parseXrayJsonOutbounds(text);
+    if (proxies.isNotEmpty) {
+      return (
+        proxies: _applyFallbackFragmentName(proxies, fragment),
+        innerLinks: const [],
+      );
+    }
+  }
+  final wg = parseWireGuardConf(text);
+  if (wg.isNotEmpty) {
+    return (
+      proxies: _applyFallbackFragmentName(wg, fragment),
+      innerLinks: const [],
+    );
+  }
+  final proxies = <Map<String, dynamic>>[];
+  final innerLinks = <String>[];
+  for (final raw in text.split('\n')) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) continue;
+    if (isCompatShareLink(trimmed)) {
+      final nested = decodeCompatShareLine(trimmed);
+      proxies.addAll(nested.proxies);
+      innerLinks.addAll(nested.innerLinks);
+    } else if (trimmed.contains('://')) {
+      innerLinks.add(trimmed);
+    }
+  }
+  return (
+    proxies: _applyFallbackFragmentName(proxies, fragment),
+    innerLinks: innerLinks,
+  );
+}
+
+List<Map<String, dynamic>> _applyFallbackFragmentName(
+  List<Map<String, dynamic>> proxies,
+  String fragment,
+) {
+  if (fragment.isEmpty || proxies.length != 1) return proxies;
+  final name = Uri.decodeQueryComponent(fragment).trim();
+  if (name.isEmpty) return proxies;
+  final existing = proxies.first['name']?.toString().trim() ?? '';
+  if (existing.isEmpty) proxies.first['name'] = name;
+  return proxies;
+}
+
+List<Map<String, dynamic>> parseXrayJsonOutbounds(String content) {
+  final Object? raw;
+  try {
+    raw = json.decode(content);
+  } catch (_) {
+    return const [];
+  }
+  final outbounds = <Map<String, dynamic>>[];
+  if (raw is Map) {
+    final map = Map<String, dynamic>.from(raw);
+    const clashKeys = ['proxies', 'proxy-providers', 'proxy-groups', 'rules'];
+    if (clashKeys.any(map.containsKey)) return const [];
+    final list = map['outbounds'];
+    if (list is List) {
+      for (final item in list) {
+        if (item is Map) outbounds.add(Map<String, dynamic>.from(item));
+      }
+    } else if (map['protocol'] is String) {
+      outbounds.add(map);
+    }
+  } else if (raw is List) {
+    for (final item in raw) {
+      if (item is Map) outbounds.add(Map<String, dynamic>.from(item));
+    }
+  }
+  return [
+    for (var i = 0; i < outbounds.length; i++)
+      ?_convertXrayOutbound(outbounds[i], i),
+  ];
+}
+
+String _str(Map<String, dynamic>? m, String key) =>
+    m?[key] is String ? (m![key] as String).trim() : '';
+
+int _num(Map<String, dynamic>? m, String key) => switch (m?[key]) {
+  final int v => v,
+  final num v => v.toInt(),
+  final String v => int.tryParse(v.trim()) ?? 0,
+  _ => 0,
+};
+
+Map<String, dynamic>? _map(Map<String, dynamic>? m, String key) =>
+    m?[key] is Map ? Map<String, dynamic>.from(m![key] as Map) : null;
+
+Map<String, dynamic>? _firstMap(Map<String, dynamic>? m, String key) {
+  final list = m?[key];
+  if (list is List && list.isNotEmpty && list.first is Map) {
+    return Map<String, dynamic>.from(list.first as Map);
+  }
+  return null;
+}
+
+List<String> _strList(Map<String, dynamic>? m, String key) {
+  final list = m?[key];
+  if (list is! List) return const [];
+  return [
+    for (final item in list)
+      if (item is String && item.trim().isNotEmpty) item.trim(),
+  ];
+}
+
+Map<String, dynamic>? _convertXrayOutbound(
+  Map<String, dynamic> outbound,
+  int index,
+) {
+  final protocol = _str(outbound, 'protocol').toLowerCase();
+  if (protocol.isEmpty ||
+      const {'freedom', 'blackhole', 'dns', 'loopback'}.contains(protocol)) {
+    return null;
+  }
+  final settings = _map(outbound, 'settings');
+  final stream = _map(outbound, 'streamSettings');
+  var tag = _str(outbound, 'tag');
+  if (tag.isEmpty || tag == 'proxy') tag = '$protocol-${index + 1}';
+  if (protocol == 'vless' || protocol == 'vmess') {
+    final vnext = _firstMap(settings, 'vnext');
+    final user = _firstMap(vnext, 'users');
+    final server = _str(vnext, 'address');
+    final port = _num(vnext, 'port');
+    final uuid = _str(user, 'id');
+    if (server.isEmpty || port <= 0 || uuid.isEmpty) return null;
+    final proxy = <String, dynamic>{
+      'name': tag,
+      'type': protocol,
+      'server': server,
+      'port': port,
+      'uuid': uuid,
+      'udp': true,
+    };
+    if (protocol == 'vmess') {
+      final cipher = _str(user, 'security');
+      proxy['alterId'] = _num(user, 'alterId');
+      proxy['cipher'] = cipher.isEmpty ? 'auto' : cipher;
+    } else if (_str(user, 'flow').isNotEmpty) {
+      proxy['flow'] = _str(user, 'flow');
+    }
+    _applyXrayStream(proxy, stream, protocol);
+    return proxy;
+  }
+  if (protocol == 'trojan' ||
+      protocol == 'shadowsocks' ||
+      protocol == 'socks' ||
+      protocol == 'http') {
+    return _convertXrayServerOutbound(protocol, tag, settings, stream);
+  }
+  if (protocol == 'wireguard') {
+    final secretKey = _str(settings, 'secretKey');
+    final peer = _firstMap(settings, 'peers');
+    final pubKey = _str(peer, 'publicKey');
+    final ep = splitCompatHostPort(_str(peer, 'endpoint'));
+    if (secretKey.isEmpty || pubKey.isEmpty || ep == null) return null;
+    final proxy = <String, dynamic>{
+      'name': tag,
+      'type': 'wireguard',
+      'server': ep.$1,
+      'port': ep.$2,
+      'private-key': secretKey,
+      'public-key': pubKey,
+      'udp': true,
+      'remote-dns-resolve': true,
+    };
+    final psk = _str(peer, 'preSharedKey');
+    if (psk.isNotEmpty) proxy['pre-shared-key'] = psk;
+    final mtu = _num(settings, 'mtu');
+    if (mtu > 0) proxy['mtu'] = mtu;
+    final addrs = _strList(settings, 'address');
+    if (addrs.isNotEmpty) {
+      final (v4, v6) = splitWireGuardAddresses(addrs.join(','));
+      if (v4.isNotEmpty) proxy['ip'] = v4;
+      if (v6.isNotEmpty) proxy['ipv6'] = v6;
+    }
+    return proxy;
+  }
+  return null;
+}
+
+Map<String, dynamic>? _convertXrayServerOutbound(
+  String protocol,
+  String tag,
+  Map<String, dynamic>? settings,
+  Map<String, dynamic>? stream,
+) {
+  final srv = _firstMap(settings, 'servers');
+  final server = _str(srv, 'address');
+  final port = _num(srv, 'port');
+  if (server.isEmpty || port <= 0) return null;
+  if (protocol == 'trojan') {
+    final password = _str(srv, 'password');
+    if (password.isEmpty) return null;
+    final proxy = <String, dynamic>{
+      'name': tag,
+      'type': 'trojan',
+      'server': server,
+      'port': port,
+      'password': password,
+      'udp': true,
+    };
+    _applyXrayStream(proxy, stream, protocol);
+    return proxy;
+  }
+  if (protocol == 'shadowsocks') {
+    final method = _str(srv, 'method');
+    if (method.isEmpty) return null;
+    return {
+      'name': tag,
+      'type': 'ss',
+      'server': server,
+      'port': port,
+      'cipher': method,
+      'password': _str(srv, 'password'),
+      'udp': true,
+    };
+  }
+  final kind = protocol == 'http' ? 'http' : 'socks5';
+  final proxy = <String, dynamic>{
+    'name': tag,
+    'type': kind,
+    'server': server,
+    'port': port,
+  };
+  final user = _firstMap(srv, 'users');
+  if (_str(user, 'user').isNotEmpty) proxy['username'] = _str(user, 'user');
+  if (_str(user, 'pass').isNotEmpty) proxy['password'] = _str(user, 'pass');
+  _applyXrayStream(proxy, stream, kind);
+  return proxy;
+}
+
+void _applyXrayStream(
+  Map<String, dynamic> proxy,
+  Map<String, dynamic>? stream,
+  String protocol,
+) {
+  if (stream == null || stream.isEmpty) return;
+  final sniKey = protocol == 'trojan' ? 'sni' : 'servername';
+  final security = _str(stream, 'security').toLowerCase();
+  if (security == 'tls') {
+    proxy['tls'] = true;
+    final tls = _map(stream, 'tlsSettings');
+    if (_str(tls, 'serverName').isNotEmpty) {
+      proxy[sniKey] = _str(tls, 'serverName');
+    }
+    if (tls?['allowInsecure'] == true) proxy['skip-cert-verify'] = true;
+    final alpn = _strList(tls, 'alpn');
+    if (alpn.isNotEmpty) proxy['alpn'] = alpn;
+    final fp = _str(tls, 'fingerprint');
+    proxy['client-fingerprint'] = fp.isNotEmpty ? fp : 'chrome120';
+  } else if (security == 'reality') {
+    proxy['tls'] = true;
+    final reality = _map(stream, 'realitySettings');
+    if (_str(reality, 'serverName').isNotEmpty) {
+      proxy[sniKey] = _str(reality, 'serverName');
+    }
+    final fp = _str(reality, 'fingerprint');
+    proxy['client-fingerprint'] = fp.isNotEmpty ? fp : 'chrome';
+    final opts = <String, dynamic>{
+      if (_str(reality, 'publicKey').isNotEmpty)
+        'public-key': _str(reality, 'publicKey'),
+      if (_str(reality, 'shortId').isNotEmpty)
+        'short-id': _str(reality, 'shortId'),
+    };
+    if (opts.isNotEmpty) proxy['reality-opts'] = opts;
+  }
+  final network = _str(stream, 'network').toLowerCase();
+  if (network == 'ws' || network == 'httpupgrade') {
+    proxy['network'] = 'ws';
+    final ws = _map(
+      stream,
+      network == 'httpupgrade' ? 'httpupgradeSettings' : 'wsSettings',
+    );
+    final headers = <String, String>{
+      for (final e in (_map(ws, 'headers') ?? const {}).entries)
+        if (e.value is String) e.key: e.value as String,
+      if (_str(ws, 'host').isNotEmpty) 'Host': _str(ws, 'host'),
+    };
+    final opts = <String, dynamic>{
+      if (_str(ws, 'path').isNotEmpty) 'path': _str(ws, 'path'),
+      if (headers.isNotEmpty) 'headers': headers,
+      if (network == 'httpupgrade') 'v2ray-http-upgrade': true,
+    };
+    if (opts.isNotEmpty) proxy['ws-opts'] = opts;
+  } else if (network == 'grpc') {
+    proxy['network'] = 'grpc';
+    final svc = _str(_map(stream, 'grpcSettings'), 'serviceName');
+    if (svc.isNotEmpty) proxy['grpc-opts'] = {'grpc-service-name': svc};
+  } else if (network == 'h2' || network == 'http') {
+    proxy['network'] = 'h2';
+    final h2 = _map(stream, 'httpSettings');
+    final hosts = _strList(h2, 'host');
+    final opts = <String, dynamic>{
+      if (_str(h2, 'path').isNotEmpty) 'path': _str(h2, 'path'),
+      if (hosts.isNotEmpty) 'host': hosts,
+    };
+    if (opts.isNotEmpty) proxy['h2-opts'] = opts;
   }
 }

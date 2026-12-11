@@ -1,92 +1,10 @@
 package com.follow.clash.tether
 
 import android.content.Context
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-data class ClientQuotaRule(
-    val mac: String,
-    val nickname: String = "",
-    val timeLimitMinutes: Int = 0,
-    val dataLimitMb: Int = 0,
-    val manualBlocked: Boolean = false,
-    val quotaBlockedDayKey: String = "",
-    val quotaBlockReason: String = "",
-)
-
-data class DailyClientRecord(
-    val mac: String,
-    val ip: String = "",
-    val hostname: String = "",
-    val firstSeenMs: Long = 0L,
-    val lastSeenMs: Long = 0L,
-    val onlineSeconds: Long = 0L,
-    val rxBytes: Long = 0L,
-    val txBytes: Long = 0L,
-    val estimatedTraffic: Boolean = false,
-    val sessionCount: Int = 1,
-) {
-    val totalBytes: Long
-        get() = rxBytes + txBytes
-}
-
-data class ClientTrafficSnapshot(
-    val tunUpBytes: Long = 0L,
-    val tunDownBytes: Long = 0L,
-    val perMac: Map<String, Pair<Long, Long>> = emptyMap(),
-)
-
-data class QuotaBlockEvent(
-    val mac: String,
-    val displayName: String,
-    val reason: String,
-    val limitValue: Int,
-)
-
-data class HotspotAutomationConfig(
-    val notifyNewClient: Boolean = true,
-    val guestTimeLimitMinutes: Int = 0,
-    val guestDataLimitMb: Int = 0,
-    val warnAt80Percent: Boolean = true,
-    val batteryGuardPercent: Int = 0,
-    val sleepTimerEndMs: Long = 0L,
-    val idleAutoStopMinutes: Int = 0,
-) {
-    fun toPayloadMap(): Map<String, Any?> = mapOf(
-        "notifyNewClient" to notifyNewClient,
-        "guestTimeLimitMinutes" to guestTimeLimitMinutes,
-        "guestDataLimitMb" to guestDataLimitMb,
-        "warnAt80Percent" to warnAt80Percent,
-        "batteryGuardPercent" to batteryGuardPercent,
-        "sleepTimerEndMs" to sleepTimerEndMs,
-        "idleAutoStopMinutes" to idleAutoStopMinutes,
-    )
-}
-
-data class NewClientAlertEvent(
-    val mac: String,
-    val displayName: String,
-    val ip: String,
-)
-
-data class QuotaWarningEvent(
-    val mac: String,
-    val displayName: String,
-    val reason: String,
-    val percentUsed: Int,
-    val limitValue: Int,
-)
-
-data class PollEnforcementResult(
-    val blockedMacs: Set<String>,
-    val newlyBlocked: List<QuotaBlockEvent>,
-    val newlyConnectedClients: List<NewClientAlertEvent> = emptyList(),
-    val quotaWarnings: List<QuotaWarningEvent> = emptyList(),
-)
 
 object HotspotClientStore {
     private const val PREFS_NAME = "flclash_hotspot_clients_v1"

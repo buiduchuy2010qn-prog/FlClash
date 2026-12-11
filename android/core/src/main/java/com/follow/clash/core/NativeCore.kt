@@ -45,18 +45,4 @@ object NativeCore : FrameTransport {
     fun setPlatformHost(host: PlatformHost?) = Mobile.setPlatformHost(host)
 
     fun adoptFd(fd: Int): Long = Mobile.adoptFd(fd)
-
-    fun startTetherTun(
-        fd: Int,
-        address: String,
-        dns: String,
-        options: String,
-        socksPort: Int,
-        dnsPort: Int,
-        credential: String,
-    ): Boolean = Mobile.startTetherTun(fd, address, dns, options, socksPort, dnsPort, credential)
-
-    fun stopTetherTun() = Mobile.stopTetherTun()
-
-    fun isTetherTunRunning(): Boolean = Mobile.isTetherTunRunning()
 }

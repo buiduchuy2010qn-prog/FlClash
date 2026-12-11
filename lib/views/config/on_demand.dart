@@ -140,6 +140,33 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     });
   }
 
+  Future<void> _handleAddCurrentWifi() async {
+    final l = context.appLocalizations;
+    final raw = await WifiSsidManager.instance.getSsid();
+    if (!mounted) return;
+    var clean = raw?.trim() ?? '';
+    if (clean.startsWith('"') && clean.endsWith('"') && clean.length >= 2) {
+      clean = clean.substring(1, clean.length - 1).trim();
+    }
+    if (clean.isEmpty || clean == '<unknown ssid>' || clean == '0x') {
+      dialogs.showBanner(
+        l.currentWifiSsidUnavailable,
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final current = ref.read(excludeSSIDsProvider);
+    if (!current.contains(clean)) {
+      ref.read(excludeSSIDsProvider.notifier).update((state) {
+        return [...state.toSet(), clean];
+      });
+    }
+    dialogs.showBanner(
+      l.addedCurrentWifiSsidTip(clean),
+      level: BannerLevel.success,
+    );
+  }
+
   void _handleReorder(int oldIndex, newIndex) {
     ref.read(excludeSSIDsProvider.notifier).update((value) {
       return value.copyAndReorder(oldIndex, newIndex);
@@ -291,6 +318,50 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     );
   }
 
+  Widget _buildAutoVpnSection() {
+    final l = context.appLocalizations;
+    return generateSection(
+      title: l.autoVpnSectionTitle,
+      footer: l.autoVpnSectionDesc,
+      items: [
+        ListItem.toggle(
+          title: Text(l.autoVpnOnCellular),
+          subtitle: Text(l.autoVpnOnCellularDesc),
+          value: ref.watch(autoVpnOnCellularProvider),
+          onChanged: (v) =>
+              ref.read(autoVpnOnCellularProvider.notifier).value = v,
+        ),
+        ListItem.toggle(
+          title: Text(l.autoVpnOffWifi),
+          subtitle: Text(l.autoVpnOffWifiDesc),
+          value: ref.watch(autoVpnOffWifiProvider),
+          onChanged: (v) => ref.read(autoVpnOffWifiProvider.notifier).value = v,
+        ),
+        ListItem.toggle(
+          title: Text(l.autoVpnTrustedWifiOnly),
+          subtitle: Text(l.autoVpnTrustedWifiOnlyDesc),
+          value: ref.watch(autoVpnTrustedWifiOnlyProvider),
+          onChanged: (v) =>
+              ref.read(autoVpnTrustedWifiOnlyProvider.notifier).value = v,
+        ),
+        ListItem.toggle(
+          title: Text(l.autoVpnOnUntrustedWifi),
+          subtitle: Text(l.autoVpnOnUntrustedWifiDesc),
+          value: ref.watch(autoVpnOnUntrustedWifiProvider),
+          onChanged: (v) =>
+              ref.read(autoVpnOnUntrustedWifiProvider.notifier).value = v,
+        ),
+        ListItem.toggle(
+          title: Text(l.autoStartOnBoot),
+          subtitle: Text(l.autoStartOnBootDesc),
+          value: ref.watch(autoStartOnBootProvider),
+          onChanged: (v) =>
+              ref.read(autoStartOnBootProvider.notifier).value = v,
+        ),
+      ],
+    );
+  }
+
   Widget _buildPrerequisites() {
     final appLocalizations = context.appLocalizations;
     return generateSection(
@@ -322,12 +393,18 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
             tooltip: appLocalizations.selectAll,
             onPressed: _handleSelectAll,
           ),
-        ] else
+        ] else ...[
+          IconButtonData(
+            glyph: AppGlyphs.wifi,
+            tooltip: appLocalizations.addCurrentWifiSsid,
+            onPressed: () => unawaited(_handleAddCurrentWifi()),
+          ),
           IconButtonData(
             glyph: AppGlyphs.addCircle,
             tooltip: appLocalizations.add,
             onPressed: _handleAddOrUpdate,
           ),
+        ],
       ],
     );
   }
@@ -376,9 +453,16 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     return Scaffold(
       body: CustomScrollView(
         slivers: [
+          if (_isAndroid)
+            SliverPadding(
+              padding: context.listInsets.page().copyWith(
+                top: context.sectionsTopPadding,
+              ),
+              sliver: SliverToBoxAdapter(child: _buildAutoVpnSection()),
+            ),
           SliverPadding(
             padding: context.listInsets.page().copyWith(
-              top: context.sectionsTopPadding,
+              top: _isAndroid ? 0 : context.sectionsTopPadding,
             ),
             sliver: SliverToBoxAdapter(child: _buildPrerequisites()),
           ),

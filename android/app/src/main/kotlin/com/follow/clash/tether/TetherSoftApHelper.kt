@@ -1,0 +1,475 @@
+package com.follow.clash.tether
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import java.lang.reflect.Proxy
+import java.util.concurrent.TimeUnit
+
+internal object TetherSoftApHelper {
+    private const val IPTABLES_BLOCK_CHAIN = "FLCLASH_CLIENT_BLOCK"
+    private const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
+
+    @SuppressLint("PrivateApi")
+    fun resolveSoftApManagers(context: Context): List<Any> = listOfNotNull(
+        context.getSystemService(Context.WIFI_SERVICE),
+        context.getSystemService("sem_wifi"),
+    )
+
+    fun readSemWifiApStaList(context: Context): List<Triple<String, String, String>> {
+        return runCatching {
+            val managers = listOfNotNull(
+                context.getSystemService("sem_wifi"),
+                context.getSystemService(Context.WIFI_SERVICE),
+            )
+            for (mgr in managers) {
+                for (name in listOf(
+                    "semGetWifiApStaList",
+                    "getWifiApStaList",
+                    "getWifiApStaListDetail",
+                    "getSoftApConnectedClients",
+                    "getWifiApClientList",
+                    "semGetWifiApClientList",
+                )) {
+                    val m = mgr.javaClass.methods.firstOrNull {
+                        it.name == name && it.parameterTypes.isEmpty()
+                    } ?: continue
+                    val raw = runCatching { m.invoke(mgr) }.getOrNull() ?: continue
+                    val parsed = TetherClientDiscovery.parseSemWifiApStaList(raw)
+                    if (parsed.isNotEmpty()) return@runCatching parsed
+                }
+            }
+            emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    fun readWifiManagerApState(context: Context, liveCbState: Int): Int {
+        return runCatching {
+            val managers = listOfNotNull(
+                context.getSystemService("sem_wifi"),
+                context.getSystemService(Context.WIFI_SERVICE),
+            )
+            var disabledState = -1
+            for (mgr in managers) {
+                for (methodName in listOf("semGetWifiApState", "getWifiApState")) {
+                    val stateMethod = mgr.javaClass.methods.firstOrNull {
+                        it.name == methodName && it.parameterTypes.isEmpty()
+                    }
+                    if (stateMethod != null) {
+                        val state = runCatching { stateMethod.invoke(mgr) as? Int }.getOrNull()
+                        if (state == 12 || state == 13) return@runCatching state
+                        if ((state == 10 || state == 11) && disabledState == -1) {
+                            disabledState = state
+                        }
+                    }
+                }
+                val enabledMethod = mgr.javaClass.methods.firstOrNull {
+                    it.name == "isWifiApEnabled" && it.parameterTypes.isEmpty()
+                }
+                if ((enabledMethod?.invoke(mgr) as? Boolean) == true) return@runCatching 13
+            }
+            if (disabledState >= 10) return@runCatching disabledState
+            if (liveCbState >= 10) liveCbState else -1
+        }.getOrDefault(-1)
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun readSoftApConfiguration(context: Context): Any? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        for (mgr in resolveSoftApManagers(context)) {
+            val getCfg = mgr.javaClass.methods.firstOrNull {
+                (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                    it.parameterTypes.isEmpty()
+            } ?: continue
+            val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+            return current
+        }
+        return null
+    }
+
+    @SuppressLint("PrivateApi")
+    fun getSoftApConfigJson(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return "{\"supported\":false}"
+        }
+        return runCatching {
+            val cfg = readSoftApConfiguration(context) ?: return@runCatching "{\"supported\":false}"
+            val wifiSsidStr = runCatching {
+                cfg.javaClass.getMethod("getWifiSsid").invoke(cfg)?.toString()
+            }.getOrNull()
+            @Suppress("DEPRECATION")
+            val legacySsid = runCatching {
+                cfg.javaClass.getMethod("getSsid").invoke(cfg) as? String
+            }.getOrNull()
+            val ssid = (wifiSsidStr ?: legacySsid).orEmpty().trim().removeSurrounding("\"")
+            val passphrase = runCatching {
+                cfg.javaClass.getMethod("getPassphrase").invoke(cfg) as? String
+            }.getOrNull().orEmpty()
+            val hidden = runCatching {
+                cfg.javaClass.getMethod("isHiddenSsid").invoke(cfg) as? Boolean
+            }.getOrNull() ?: false
+            val securityType = runCatching {
+                cfg.javaClass.getMethod("getSecurityType").invoke(cfg) as? Int
+            }.getOrNull() ?: if (passphrase.isEmpty()) 0 else 1
+            val qrPayload = TetherClientDiscovery.formatWifiQrPayload(ssid, passphrase, hidden)
+            val sb = StringBuilder()
+            sb.append("{\"supported\":true")
+            sb.append(",\"ssid\":\"").append(TetherClientDiscovery.escapeJson(ssid)).append('"')
+            sb.append(",\"passphrase\":\"").append(TetherClientDiscovery.escapeJson(passphrase)).append('"')
+            sb.append(",\"hidden\":").append(hidden)
+            sb.append(",\"securityType\":").append(securityType)
+            sb.append(",\"qrPayload\":\"").append(TetherClientDiscovery.escapeJson(qrPayload)).append('"')
+            sb.append('}')
+            sb.toString()
+        }.getOrDefault("{\"supported\":false}")
+    }
+
+    @SuppressLint("PrivateApi")
+    fun updateSoftApConfig(
+        context: Context,
+        ssid: String?,
+        passphrase: String?,
+        hidden: Boolean,
+    ): Pair<Boolean, String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return false to "Requires Android 11+"
+        }
+        val cleanSsid = ssid?.trim().orEmpty()
+        val ssidBytes = cleanSsid.toByteArray(Charsets.UTF_8)
+        if (cleanSsid.isEmpty() || ssidBytes.size > 32) {
+            return false to "Wi-Fi SSID must be 1 to 32 bytes"
+        }
+        val cleanPass = passphrase?.trim().orEmpty()
+        if (cleanPass.isNotEmpty() && (cleanPass.length < 8 || cleanPass.length > 63)) {
+            return false to "Wi-Fi password must be empty or 8 to 63 characters"
+        }
+        return runCatching {
+            val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+            for (mgr in resolveSoftApManagers(context)) {
+                val getCfg = mgr.javaClass.methods.firstOrNull {
+                    (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                        it.parameterTypes.isEmpty()
+                } ?: continue
+                val setCfg = mgr.javaClass.methods.firstOrNull {
+                    (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
+                        it.parameterTypes.size == 1
+                } ?: continue
+                val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                val setWifiSsidOk = runCatching {
+                    val wifiSsidClass = Class.forName("android.net.wifi.WifiSsid")
+                    val fromBytes = wifiSsidClass.getMethod("fromBytes", ByteArray::class.java)
+                    val wifiSsidObj = fromBytes.invoke(null, ssidBytes)
+                    builderClass.getMethod("setWifiSsid", wifiSsidClass).invoke(builder, wifiSsidObj)
+                    true
+                }.getOrDefault(false)
+                if (!setWifiSsidOk) {
+                    runCatching {
+                        builderClass.getMethod("setSsid", String::class.java).invoke(builder, cleanSsid)
+                    }
+                }
+                val secType = if (cleanPass.isEmpty()) 0 else 1
+                runCatching {
+                    builderClass.getMethod(
+                        "setPassphrase",
+                        String::class.java,
+                        Int::class.javaPrimitiveType,
+                    ).invoke(builder, if (cleanPass.isEmpty()) null else cleanPass, secType)
+                }
+                runCatching {
+                    builderClass.getMethod(
+                        "setHiddenSsid",
+                        Boolean::class.javaPrimitiveType,
+                    ).invoke(builder, hidden)
+                }
+                val updated = builderClass.getMethod("build").invoke(builder)
+                val ok = setCfg.invoke(mgr, updated) as? Boolean ?: true
+                if (ok) return@runCatching true to ""
+            }
+            false to "Failed to update SoftAP configuration"
+        }.getOrElse { err ->
+            false to TetherClientDiscovery.unwrapThrowableMessage(err)
+        }
+    }
+
+    /**
+     * Updates SoftAP MAC blocklist WITHOUT ever calling setClientControlByUserEnabled(true),
+     * which on Android 11+ AOSP enables whitelist-only mode and disconnects all clients.
+     */
+    @SuppressLint("PrivateApi")
+    fun applySoftApBlockedClients(context: Context, macs: Set<String>): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val macClass = Class.forName("android.net.MacAddress")
+        val fromString = macClass.getMethod("fromString", String::class.java)
+        val macObjects = macs.mapNotNull { mac ->
+            runCatching { fromString.invoke(null, mac) }.getOrNull()
+        }
+        val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+        for (mgr in resolveSoftApManagers(context)) {
+            val getCfg = mgr.javaClass.methods.firstOrNull {
+                (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                    it.parameterTypes.isEmpty()
+            } ?: continue
+            val setCfg = mgr.javaClass.methods.firstOrNull {
+                (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
+                    it.parameterTypes.size == 1
+            } ?: continue
+            val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+            val applied = runCatching {
+                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                builderClass.getMethod("setBlockedClientList", List::class.java)
+                    .invoke(builder, macObjects)
+                val updated = builderClass.getMethod("build").invoke(builder)
+                setCfg.invoke(mgr, updated) as? Boolean ?: true
+            }.getOrDefault(false)
+            if (applied) return true
+        }
+        return false
+    }
+
+    fun applyIptablesBlockedClients(macs: Set<String>): Boolean {
+        val sb = StringBuilder()
+        sb.append("iptables -N $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
+        sb.append("iptables -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
+        sb.append("iptables -C FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null || iptables -I FORWARD 1 -j $IPTABLES_BLOCK_CHAIN; ")
+        for (mac in macs) {
+            sb.append("iptables -A $IPTABLES_BLOCK_CHAIN -m mac --mac-source '$mac' -j DROP; ")
+        }
+        return TetherClientDiscovery.runShellExit(sb.toString(), timeoutMs = 3000L) == 0
+    }
+
+    fun clearIptablesBlockedClients() {
+        runCatching {
+            ProcessBuilder("sh", "-c", "iptables -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true")
+                .start()
+                .waitFor(1000L, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    fun stopSoftApManagers(context: Context?) {
+        if (context == null) return
+        runCatching {
+            val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            wifiManager?.javaClass?.methods?.firstOrNull {
+                it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
+            }?.invoke(wifiManager)
+        }
+        runCatching {
+            val semWifi = context.getSystemService("sem_wifi")
+            if (semWifi != null) {
+                semWifi.javaClass.methods.firstOrNull {
+                    it.name == "stopSoftAp" && it.parameterTypes.isEmpty()
+                }?.invoke(semWifi)
+                semWifi.javaClass.methods.firstOrNull {
+                    it.name == "semSetWifiApEnabled" && it.parameterTypes.size == 2 &&
+                        it.parameterTypes[1] == Boolean::class.javaPrimitiveType
+                }?.invoke(semWifi, null, false)
+            }
+        }
+    }
+
+    fun startWifiHotspotFallback(
+        context: Context,
+        isApActive: () -> Boolean,
+    ): String? {
+        val semOk = runCatching {
+            val semWifi = context.getSystemService("sem_wifi") ?: return@runCatching false
+            val semSet = semWifi.javaClass.methods.firstOrNull {
+                it.name == "semSetWifiApEnabled" &&
+                    it.parameterTypes.size == 2 &&
+                    it.parameterTypes[1] == Boolean::class.javaPrimitiveType
+            } ?: return@runCatching false
+            semSet.isAccessible = true
+            if ((semSet.invoke(semWifi, null, true) as? Boolean) != true) return@runCatching false
+            val deadline = System.currentTimeMillis() + 2500L
+            while (System.currentTimeMillis() < deadline && !isApActive()) {
+                runCatching { Thread.sleep(150L) }
+            }
+            isApActive()
+        }.getOrDefault(false)
+        if (semOk) return null
+
+        val legacyCmOk = runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) ?: return@runCatching false
+            val cbClass = Class.forName("android.net.ConnectivityManager\$OnStartTetheringCallback")
+            val startMethod = cm.javaClass.methods.firstOrNull {
+                it.name == "startTethering" &&
+                    it.parameterTypes.size >= 3 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                    it.parameterTypes[1] == Boolean::class.javaPrimitiveType &&
+                    cbClass.isAssignableFrom(it.parameterTypes[2])
+            } ?: return@runCatching false
+            val cb = if (cbClass.isInterface) {
+                Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { _, _, _ -> null }
+            } else {
+                null
+            }
+            startMethod.isAccessible = true
+            if (startMethod.parameterTypes.size == 3) {
+                startMethod.invoke(cm, TetherUserService.TETHERING_WIFI, false, cb)
+            } else {
+                startMethod.invoke(cm, TetherUserService.TETHERING_WIFI, false, cb, Handler(Looper.getMainLooper()))
+            }
+            val deadline = System.currentTimeMillis() + 2500L
+            while (System.currentTimeMillis() < deadline && !isApActive()) {
+                runCatching { Thread.sleep(150L) }
+            }
+            isApActive()
+        }.getOrDefault(false)
+        if (legacyCmOk) return null
+
+        val wifiErr = try {
+            val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return startWifiHotspotViaCmd("wifi service unavailable")
+            val method = wifiManager.javaClass.methods.firstOrNull {
+                it.name == "startTetheredHotspot" && it.parameterTypes.size == 1
+            }
+            if (method != null) {
+                method.isAccessible = true
+                if ((method.invoke(wifiManager, null) as? Boolean) == true) return null
+                "startTetheredHotspot returned false"
+            } else {
+                "startTetheredHotspot unavailable"
+            }
+        } catch (error: Throwable) {
+            TetherClientDiscovery.unwrapThrowableMessage(error)
+        }
+        return startWifiHotspotViaCmd(wifiErr)
+    }
+
+    private fun startWifiHotspotViaCmd(priorError: String): String? {
+        val cmdOk = runCatching {
+            val proc = ProcessBuilder("cmd", "connectivity", "start-tethering", "wifi")
+                .redirectErrorStream(true)
+                .start()
+            val finished = proc.waitFor(4000L, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                false
+            } else {
+                proc.exitValue() == 0
+            }
+        }.getOrDefault(false)
+        return if (cmdOk) null else priorError
+    }
+
+    internal class KeepAwakeAndTimeoutController {
+        private var shellWakeLock: PowerManager.WakeLock? = null
+        private var shellWifiLock: WifiManager.WifiLock? = null
+        private var savedSoftApTimeoutEnabled: Int? = null
+        private var savedSoftApAutoShutdown: Boolean? = null
+
+        @Suppress("DEPRECATION")
+        fun acquireLocks(context: Context) {
+            runCatching {
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (shellWakeLock == null && pm != null) {
+                    shellWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "com.android.shell:FlClashTether").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                if (shellWakeLock?.isHeld == false) {
+                    shellWakeLock?.acquire()
+                }
+            }
+            runCatching {
+                val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                if (shellWifiLock == null && wm != null) {
+                    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    } else {
+                        WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                    }
+                    shellWifiLock = wm.createWifiLock(mode, "com.android.shell:FlClashTetherWifi").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                if (shellWifiLock?.isHeld == false) {
+                    shellWifiLock?.acquire()
+                }
+            }
+        }
+
+        fun releaseLocks() {
+            runCatching {
+                if (shellWakeLock?.isHeld == true) shellWakeLock?.release()
+            }
+            shellWakeLock = null
+            runCatching {
+                if (shellWifiLock?.isHeld == true) shellWifiLock?.release()
+            }
+            shellWifiLock = null
+        }
+
+        fun disableIdleTimeout(context: Context) {
+            runCatching {
+                val cr = context.contentResolver
+                if (savedSoftApTimeoutEnabled == null) {
+                    val existing = Settings.Global.getInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, -1)
+                    if (existing >= 0) savedSoftApTimeoutEnabled = existing
+                }
+                Settings.Global.putInt(cr, SOFT_AP_TIMEOUT_ENABLED_KEY, 0)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
+                    val getCfg = wm.javaClass.methods.firstOrNull {
+                        it.name == "getSoftApConfiguration" && it.parameterTypes.isEmpty()
+                    } ?: return@runCatching
+                    val setCfg = wm.javaClass.methods.firstOrNull {
+                        it.name == "setSoftApConfiguration" && it.parameterTypes.size == 1
+                    } ?: return@runCatching
+                    val current = getCfg.invoke(wm) ?: return@runCatching
+                    val isAutoMethod = current.javaClass.methods.firstOrNull {
+                        it.name == "isAutoShutdownEnabled" && it.parameterTypes.isEmpty()
+                    } ?: return@runCatching
+                    val currentAuto = isAutoMethod.invoke(current) as? Boolean ?: return@runCatching
+                    if (currentAuto) {
+                        if (savedSoftApAutoShutdown == null) savedSoftApAutoShutdown = true
+                        val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+                        val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                        builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
+                            .invoke(builder, false)
+                        val updated = builderClass.getMethod("build").invoke(builder)
+                        setCfg.invoke(wm, updated)
+                    }
+                }
+            }
+        }
+
+        fun restoreIdleTimeout(context: Context?) {
+            val prev = savedSoftApTimeoutEnabled
+            savedSoftApTimeoutEnabled = null
+            if (prev != null && context != null) {
+                runCatching {
+                    Settings.Global.putInt(context.contentResolver, SOFT_AP_TIMEOUT_ENABLED_KEY, prev)
+                }
+            }
+            val prevAutoShutdown = savedSoftApAutoShutdown
+            savedSoftApAutoShutdown = null
+            if (prevAutoShutdown == true && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
+                    val getCfg = wm.javaClass.methods.firstOrNull {
+                        it.name == "getSoftApConfiguration" && it.parameterTypes.isEmpty()
+                    } ?: return@runCatching
+                    val setCfg = wm.javaClass.methods.firstOrNull {
+                        it.name == "setSoftApConfiguration" && it.parameterTypes.size == 1
+                    } ?: return@runCatching
+                    val current = getCfg.invoke(wm) ?: return@runCatching
+                    val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+                    val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                    builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
+                        .invoke(builder, true)
+                    val updated = builderClass.getMethod("build").invoke(builder)
+                    setCfg.invoke(wm, updated)
+                }
+            }
+        }
+    }
+}

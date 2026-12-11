@@ -121,7 +121,6 @@ class _SmartHubDeviceToolsSectionState
   OemCompatInfo? _oemInfo;
   var _generatingWarp = false;
   var _pinningWidget = false;
-  var _resettingCellularIp = false;
 
   bool get _hasAndroidControls =>
       widget.showAndroidControls ??
@@ -177,40 +176,6 @@ class _SmartHubDeviceToolsSectionState
     }
   }
 
-  Future<void> _resetCellularIp() async {
-    if (_resettingCellularIp) return;
-    final l = context.appLocalizations;
-    final confirmed = await dialogs.showMessage(
-      title: l.resetCellularIpTitle,
-      message: TextSpan(text: l.resetCellularIpConfirmDesc),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _resettingCellularIp = true);
-    try {
-      final res = await ref
-          .read(systemActionProvider.notifier)
-          .resetCellularIp(airplaneMode: true);
-      if (!mounted) return;
-      if (res.ok) {
-        dialogs.showBanner(l.resetCellularIpDone, level: BannerLevel.success);
-      } else if (res.needPrivilege) {
-        dialogs.showBanner(
-          l.resetCellularIpNeedPrivilege,
-          level: BannerLevel.warning,
-        );
-      } else {
-        dialogs.showBanner(
-          res.error.isNotEmpty ? res.error : l.resetCellularIpFailed,
-          level: BannerLevel.warning,
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _resettingCellularIp = false);
-      }
-    }
-  }
-
   (String title, String desc) _oemGuideCopy(
     AppLocalizations l,
     OemCompatInfo info,
@@ -232,8 +197,18 @@ class _SmartHubDeviceToolsSectionState
     final showAndroid =
         widget.showAndroidControls ??
         (system.isAndroid || ref.watch(mobileAppPluginProvider) != null);
+    final batteryIgnored =
+        ref.watch(batteryOptimizationIgnoredProvider).value ?? true;
     final oem = _oemInfo;
     final oemCopy = oem == null ? null : _oemGuideCopy(l, oem);
+    final batteryRestricted =
+        showAndroid &&
+        (!batteryIgnored || (oem != null && !oem.batteryUnrestricted));
+    final showOemRow =
+        showAndroid &&
+        oem != null &&
+        oemCopy != null &&
+        (!batteryRestricted || oem.oem != 'standard');
 
     return generateSection(
       title: l.oemCompatSectionTitle,
@@ -262,7 +237,20 @@ class _SmartHubDeviceToolsSectionState
             trailing: const GlyphIcon(AppGlyphs.chevronForward),
             onTap: _pinningWidget ? null : () => unawaited(_pinHomeWidget()),
           ),
-        if (showAndroid && oem != null && oemCopy != null)
+        if (batteryRestricted)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.bolt, color: colors.primary),
+            title: Text(l.batteryUnrestrictedTitle),
+            subtitle: Text(l.batteryUnrestrictedDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(() async {
+              await ref
+                  .read(batteryOptimizationIgnoredProvider.notifier)
+                  .request();
+              if (mounted) await _loadOemInfo();
+            }()),
+          ),
+        if (showOemRow)
           ListItem(
             leading: GlyphIcon(
               oem.batteryUnrestricted
@@ -283,22 +271,6 @@ class _SmartHubDeviceToolsSectionState
                   .openOemBackgroundSettings();
               if (mounted) await _loadOemInfo();
             }()),
-          ),
-        if (showAndroid)
-          ListItem(
-            leading: _resettingCellularIp
-                ? const ActivityIndicator(size: 18)
-                : GlyphIcon(AppGlyphs.refresh, color: colors.primary),
-            title: Text(
-              _resettingCellularIp
-                  ? l.resetCellularIpRunning
-                  : l.resetCellularIpTitle,
-            ),
-            subtitle: Text(l.resetCellularIpDesc),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: _resettingCellularIp
-                ? null
-                : () => unawaited(_resetCellularIp()),
           ),
       ],
     );
