@@ -9,6 +9,7 @@ import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub_diagnostics_section.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/profile_raw_dns.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';

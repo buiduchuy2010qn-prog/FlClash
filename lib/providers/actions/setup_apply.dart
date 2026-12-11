@@ -359,8 +359,9 @@ class _SetupConfigApplier {
         try {
           setupParams = _setupParams.copyWith(base: realProfile?.base);
           onceApplied = switch ((setupState, realProfile)) {
-            (final state?, final built?) => () {
-              final AppliedInputs appliedInputs = (
+            (final state?, final built?) => AppliedRunning(built.md5, (
+              counts: built.counts,
+              inputs: (
                 state,
                 realPatchConfig,
                 networkSetting,
@@ -369,12 +370,8 @@ class _SetupConfigApplier {
                 sniOverride,
                 optimize4gPreset,
                 speedBoostPreset,
-              );
-              return AppliedRunning(built.md5, (
-                counts: built.counts,
-                inputs: appliedInputs,
-              ));
-            }(),
+              ),
+            )),
             _ => const AppliedFallback(),
           };
           if (onceApplied case AppliedRunning(
@@ -413,13 +410,13 @@ class _SetupConfigApplier {
       Error.throwWithStackTrace(prepareFailure!.$1, prepareFailure!.$2);
     }
     if (unchanged != null) {
-      globalState.appliedConfig = unchanged!;
-      _ref.read(coreStateSyncProvider).confirmProfile(profile?.id);
-      await preloadInvoke?.call();
-      await _loadConfigWarnings();
-      await _patchHostSettings(realPatchConfig, session);
-      _consumePendingSubUpdateAutoTest(_ref);
-      return SetupResult.applied;
+      return _finishUnchanged(
+        unchanged!,
+        profile: profile,
+        realPatchConfig: realPatchConfig,
+        session: session,
+        preloadInvoke: preloadInvoke,
+      );
     }
     lastPushDuration = pushWatch.elapsed;
     if (handoffFailure != null) {
@@ -428,6 +425,22 @@ class _SetupConfigApplier {
     if (setupFailed || profileFailed) {
       return SetupResult.failed;
     }
+    return SetupResult.applied;
+  }
+
+  Future<SetupResult> _finishUnchanged(
+    AppliedConfig unchanged, {
+    required Profile? profile,
+    required PatchClashConfig realPatchConfig,
+    required DesktopCoreSession? session,
+    Future<void> Function()? preloadInvoke,
+  }) async {
+    globalState.appliedConfig = unchanged;
+    _ref.read(coreStateSyncProvider).confirmProfile(profile?.id);
+    await preloadInvoke?.call();
+    await _loadConfigWarnings();
+    await _patchHostSettings(realPatchConfig, session);
+    _consumePendingSubUpdateAutoTest(_ref);
     return SetupResult.applied;
   }
 }
