@@ -167,18 +167,18 @@ internal class BackgroundSmartFailoverModule(
         startupJob?.cancel()
         startupJob = scope.launch {
             delay(delayMs.coerceAtLeast(0L))
-            if (!running.get()) return@launch
+            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return@launch
             val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled()
             runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
         }
     }
 
     private fun scheduleWakeCheckInternal(delayMs: Long) {
-        if (!running.get()) return
+        if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return
         wakeJob?.cancel()
         wakeJob = scope.launch {
             delay(delayMs.coerceAtLeast(0L))
-            if (!running.get()) return@launch
+            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return@launch
             val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled()
             runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
         }

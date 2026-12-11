@@ -173,6 +173,12 @@ class CoreStateSync {
     }
   }
 
+  void confirmProfile(int? profileId) {
+    if (!_rejected && !_applying) {
+      _profileId = profileId;
+    }
+  }
+
   void applyStarted() => _applying = true;
 
   void applyEnded(int? profileId, {required ApplyOutcome outcome}) {

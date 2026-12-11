@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:flutter/painting.dart' show FileImage, ResizeImage, imageCache;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -58,6 +59,17 @@ class WallpaperState {
 double clampWallpaperScrim(double value) {
   if (value.isNaN) return 0.72;
   return value.clamp(0.35, 0.90).toDouble();
+}
+
+void evictWallpaperImageCache(String path) {
+  if (path.isEmpty) return;
+  try {
+    final fileImage = FileImage(File(path));
+    imageCache.evict(fileImage);
+    for (final quality in WallpaperQuality.values) {
+      imageCache.evict(ResizeImage(fileImage, width: quality.maxPixels));
+    }
+  } catch (_) {}
 }
 
 class WallpaperNotifier extends Notifier<WallpaperState> {
@@ -136,6 +148,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
     final homeDir = await appPath.homeDirPath;
     final targetPath = p.join(homeDir, _wallpaperFileName);
     await File(targetPath).safeWriteAsBytes(bytes);
+    evictWallpaperImageCache(targetPath);
     await preferences.setWallpaperPath(targetPath);
     if (_disposed) return;
     state = state.copyWith(path: targetPath, revision: state.revision + 1);
@@ -165,6 +178,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
     await preferences.setWallpaperPath(null);
     if (currentPath != null && currentPath.isNotEmpty) {
       await File(currentPath).safeDelete();
+      evictWallpaperImageCache(currentPath);
     }
     if (_disposed) return;
     state = state.copyWith(clearPath: true, revision: state.revision + 1);

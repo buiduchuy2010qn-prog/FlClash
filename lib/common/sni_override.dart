@@ -145,7 +145,9 @@ Map<String, dynamic> _rewriteXhttpOpts(
 (Map<String, dynamic>, bool) _rewriteV2rayProxy(Map item, String safeHost) {
   final proxy = _cloneStringMap(item);
   var changed = false;
-  final hasTls = _isExplicitTrue(proxy['tls']) || proxy['servername'] != null;
+  final hasTls =
+      !_isExplicitFalse(proxy['tls']) &&
+      (_isExplicitTrue(proxy['tls']) || proxy['servername'] != null);
   if (hasTls) {
     proxy['servername'] = safeHost;
     proxy['skip-cert-verify'] = true;

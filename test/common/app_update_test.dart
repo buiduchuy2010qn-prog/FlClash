@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/app_update.dart';
 import 'package:fl_clash/common/release_asset.dart';
+import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -343,4 +344,43 @@ void main() {
       isTrue,
     );
   });
+
+  test(
+    'packageInstallHandedOff is non-failing and prerelease cleanup uses built tag',
+    () async {
+      expect(packageInstallHandedOff(100), isTrue);
+      expect(packageInstallHandedOff(0), isFalse);
+      expect(packageInstallFailed(100), isFalse);
+      expect(packageInstallFailed(3), isFalse);
+      expect(packageInstallFailed(0), isFalse);
+      expect(packageInstallFailed(1), isTrue);
+
+      final builtCurrent = installedVersionName(
+        '0.9.73',
+        builtTag: 'v0.9.73-pre.1',
+      );
+      expect(builtCurrent, '0.9.73-pre.1');
+
+      final directory = await Directory.systemTemp.createTemp('pre_ota_clean');
+      addTearDown(() => directory.delete(recursive: true));
+      final currentPre = File(
+        '${directory.path}/FlClash-0.9.73-pre.1-android-arm64.apk',
+      )..writeAsStringSync('cur');
+      final nextPre = File(
+        '${directory.path}/FlClash-0.9.73-pre.2-android-arm64.apk',
+      )..writeAsStringSync('next');
+      final nextStable = File(
+        '${directory.path}/FlClash-0.9.73-android-arm64.apk',
+      )..writeAsStringSync('stable');
+
+      final result = await cleanObsoleteUpdateFilesIn(
+        directory.path,
+        builtCurrent,
+      );
+      expect(currentPre.existsSync(), isFalse);
+      expect(nextPre.existsSync(), isTrue);
+      expect(nextStable.existsSync(), isTrue);
+      expect(result.keptNewer, isTrue);
+    },
+  );
 }

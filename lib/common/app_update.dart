@@ -54,7 +54,12 @@ final class UpdateReady extends UpdateDownload {
   final String path;
 }
 
+const int packageInstallHandedOffStatus = 100;
+
 bool packageInstallAborted(int status) => status == 3;
+
+bool packageInstallHandedOff(int status) =>
+    status == packageInstallHandedOffStatus;
 
 @visibleForTesting
 SelfUpdateAsset? Function() resolveSelfUpdateAsset = () => selfUpdateAssetFor(

@@ -90,6 +90,7 @@ class UpdateInstallerAndCleanerTest {
     @Test
     fun installerRequestCodesAvoidBatteryAndPermissionCollisionsAndIncludeLaunchFlags() {
         val batteryPluginRequestCode = 1005
+        assertEquals(100, AppPackageInstaller.STATUS_HANDED_OFF)
         assertEquals(1007, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
         assertEquals(1008, AppPackageInstaller.INSTALL_APK_REQUEST_CODE)
         assertNotEquals(batteryPluginRequestCode, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)

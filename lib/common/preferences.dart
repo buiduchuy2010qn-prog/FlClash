@@ -86,6 +86,7 @@ class Preferences {
       'mobile_delay_test_concurrency_v1';
   static const _autoTestAfterSubUpdateKey = 'auto_test_after_sub_update_v1';
   static const _autoSortAfterDelayTestKey = 'auto_sort_after_delay_test_v1';
+  static const _sortTypeBeforeAutoSortKey = 'sort_type_before_auto_sort_v1';
   static const _autoShareOnVpnKey = 'auto_share_on_vpn_v1';
   static const _tetherIncludeUsbKey = 'tether_include_usb_v1';
   static const _autoSwitchNodeByNetworkKey = 'auto_switch_node_by_network_v1';
@@ -525,6 +526,18 @@ class Preferences {
 
   Future<void> setAutoSortAfterDelayTest(bool value) =>
       _setBool(_autoSortAfterDelayTestKey, value);
+
+  Future<ProxiesSortType?> getSortTypeBeforeAutoSort() async {
+    final raw = await _getString(_sortTypeBeforeAutoSortKey);
+    if (raw == null || raw.isEmpty) return null;
+    for (final item in ProxiesSortType.values) {
+      if (item.name == raw) return item;
+    }
+    return null;
+  }
+
+  Future<void> setSortTypeBeforeAutoSort(ProxiesSortType? value) =>
+      _setString(_sortTypeBeforeAutoSortKey, value?.name);
 
   Future<bool> getAutoShareOnVpn() => _getBool(_autoShareOnVpnKey, false);
 

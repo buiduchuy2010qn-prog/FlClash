@@ -127,9 +127,9 @@ class QuickActionActivity : Activity() {
             launchedFromPackage
         } else {
             callingPackage ?: runCatching {
-                val field = Activity::class.java.getDeclaredField("mReferrer")
-                field.isAccessible = true
-                field.get(this) as? String
+                val hasIntentReferrer = intent.hasExtra(Intent.EXTRA_REFERRER) ||
+                    intent.hasExtra(Intent.EXTRA_REFERRER_NAME)
+                if (hasIntentReferrer) null else referrer?.takeIf { it.scheme == "android-app" }?.host
             }.getOrNull()
         }
         val intentToken = runCatching {

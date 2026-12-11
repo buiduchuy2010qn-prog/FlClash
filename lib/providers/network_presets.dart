@@ -126,6 +126,20 @@ Dns _applyPresetDns(
   directNameserver: isDesktop ? _presetDirectDns : const [],
 );
 
+Dns _restorePresetDnsFallback(Dns current) => current.copyWith(
+  enable: defaultDns.enable,
+  ipv6: defaultDns.ipv6,
+  preferH3: defaultDns.preferH3,
+  useHosts: defaultDns.useHosts,
+  useSystemHosts: defaultDns.useSystemHosts,
+  respectRules: defaultDns.respectRules,
+  enhancedMode: defaultDns.enhancedMode,
+  nameserver: defaultDns.nameserver,
+  defaultNameserver: defaultDns.defaultNameserver,
+  proxyServerNameserver: defaultDns.proxyServerNameserver,
+  directNameserver: defaultDns.directNameserver,
+);
+
 void _applyPresetVpn(Ref ref, {required bool isAndroid}) {
   ref.read(vpnSettingProvider.notifier).update((state) {
     if (isAndroid) {
@@ -371,7 +385,7 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
           for (final key in state.tunOverrideKeys)
             if (!_presetTunOverrideKeys.contains(key)) key,
         },
-        dns: defaultDns,
+        dns: _restorePresetDnsFallback(state.dns),
         dnsOverrideKeys: {
           for (final key in state.dnsOverrideKeys)
             if (!_sharedPresetDnsOverrideKeys.contains(key)) key,
@@ -508,7 +522,7 @@ class SpeedBoostPresetNotifier extends _SerializedPresetNotifier {
           for (final key in state.tunOverrideKeys)
             if (!_speedTunOverrideKeys.contains(key)) key,
         },
-        dns: defaultDns,
+        dns: _restorePresetDnsFallback(state.dns),
         dnsOverrideKeys: {
           for (final key in state.dnsOverrideKeys)
             if (!_sharedPresetDnsOverrideKeys.contains(key)) key,

@@ -127,18 +127,28 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   var _totalCount = 0;
   var _userSwitched = false;
   String? _targetGroupName;
+  Completer<void>? _activeCancelCompleter;
   ActiveSpeedtestResult? _singleResult;
   List<NodeSpeedtestResult> _results = const [];
+
+  void _completeActiveCancel() {
+    final c = _activeCancelCompleter;
+    if (c != null && !c.isCompleted) {
+      c.complete();
+    }
+  }
 
   @override
   void dispose() {
     _cancelled = true;
+    _completeActiveCancel();
     super.dispose();
   }
 
   void _cancelTest() {
     if (!_running || _cancelled) return;
     setState(() => _cancelled = true);
+    _completeActiveCancel();
     try {
       ref.read(proxiesActionProvider.notifier).cancelDelayTests();
     } catch (_) {}
@@ -149,6 +159,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       mixedPort: mixedPort,
       proxyCredential: ref.read(hostCredentialProvider),
       maxBytes: _multiNodeMaxBytes,
+      cancel: _activeCancelCompleter?.future,
     );
   }
 
@@ -220,6 +231,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     required SpeedtestRunner runner,
     required int mixedPort,
   }) async {
+    _activeCancelCompleter = Completer<void>();
     setState(() {
       _running = true;
       _cancelled = false;
@@ -240,6 +252,8 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
         ),
       );
     } finally {
+      _completeActiveCancel();
+      _activeCancelCompleter = null;
       if (mounted) {
         setState(() {
           _running = false;
@@ -286,6 +300,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       testUrl: testUrl,
       selectedMap: selectedMap,
     );
+    _activeCancelCompleter = Completer<void>();
     setState(() {
       _running = true;
       _cancelled = false;
@@ -319,10 +334,25 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       for (final proxy in candidates) {
         if (_cancelled || !mounted) break;
         if (activeNode != proxy.name) {
-          await proxiesActions.changeProxy(
+          final switched = await proxiesActions.changeProxy(
             groupName: group.name,
             proxyName: proxy.name,
           );
+          if (!switched) {
+            if (_cancelled || !mounted) break;
+            collected.add(
+              NodeSpeedtestResult(
+                name: proxy.name,
+                error: currentAppLocalizations.changeProxyFailedTip,
+              ),
+            );
+            collected.sort(NodeSpeedtestResult.compareByQuality);
+            setState(() {
+              _testedCount++;
+              _results = List<NodeSpeedtestResult>.unmodifiable(collected);
+            });
+            continue;
+          }
           activeNode = proxy.name;
           if (widget.speedtestRunner == null) {
             await Future<void>.delayed(const Duration(milliseconds: 150));
@@ -344,9 +374,12 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
         });
       }
     } finally {
+      _completeActiveCancel();
+      _activeCancelCompleter = null;
       if (!_userSwitched &&
           originalSelected.isNotEmpty &&
-          activeNode != originalSelected) {
+          activeNode != originalSelected &&
+          proxiesActions.currentSelectedName(group.name) == activeNode) {
         try {
           await proxiesActions.changeProxy(
             groupName: group.name,
@@ -403,6 +436,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     _userSwitched = true;
     if (_running) {
       _cancelled = true;
+      _completeActiveCancel();
     }
     final l = context.appLocalizations;
     await ref

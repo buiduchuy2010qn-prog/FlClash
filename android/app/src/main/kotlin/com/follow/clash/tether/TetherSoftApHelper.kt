@@ -78,6 +78,10 @@ internal object TetherSoftApHelper {
 
     internal fun restoreOrphanedTimeoutIfNeeded(storage: TimeoutStorage): Boolean {
         val orphaned = storage.readPersistedTimeout() ?: return false
+        if (storage.readGlobalTimeout() == orphaned) {
+            storage.clearPersistedTimeout()
+            return true
+        }
         val wrote = storage.writeGlobalTimeout(orphaned)
         if (wrote) {
             storage.clearPersistedTimeout()

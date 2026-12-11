@@ -182,6 +182,43 @@ void main() {
         os: 'android',
       );
       expect(redirHostDns.containsKey('fake-ip-filter'), isFalse);
+
+      final overriddenRuleDns = await _dnsOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'enhanced-mode': 'fake-ip',
+            'fake-ip-filter-mode': 'rule',
+            'fake-ip-filter': ['RULE-SET,private,real-ip'],
+          },
+        },
+        dns: const Dns(fakeIpFilter: ['DOMAIN,custom.test,real-ip']),
+        keys: const {DnsOverrideKey.fakeIpFilter},
+        os: 'android',
+      );
+      expect(overriddenRuleDns['fake-ip-filter'], [
+        'DOMAIN,custom.test,real-ip',
+      ]);
+    },
+  );
+
+  test(
+    'ensureAndroidFakeIpBypass preserves single-string fake-ip-filter entries',
+    () async {
+      final dns = await _dnsOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'enhanced-mode': 'fake-ip',
+            'fake-ip-filter': '+.corp.internal',
+          },
+        },
+        keys: const {},
+        os: 'android',
+      );
+      final filters = (dns['fake-ip-filter'] as YamlList).cast<String>();
+      expect(filters.first, '+.corp.internal');
+      expect(filters, containsAll(androidFakeIpBypass));
     },
   );
 }

@@ -340,6 +340,7 @@ class CoreClient(
                 val limit = greeted?.getAsJsonObject("limits")?.get("maxMessage")
                 opening.maxMessage = checkNotNull(limit) { "the hello names no message limit" }.asLong
             } catch (error: Exception) {
+                if (error is InterruptedException) Thread.currentThread().interrupt()
                 val failure = CoreCallException("unavailable", "the core did not greet: ${error.message}", error)
                 end(opening, failure)
                 throw failure

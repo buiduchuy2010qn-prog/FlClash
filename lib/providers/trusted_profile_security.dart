@@ -4,12 +4,14 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
+import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart';
@@ -357,6 +359,7 @@ class EffectiveSecurityOverrideContext {
     this.externalControllerClosed = true,
     this.mitmDisabled = true,
     this.bypassPrivateRoute = true,
+    this.privateLanBypassEffective = true,
     this.appHosts = const {},
     this.dnsOverrideJson = const {},
     this.hasDnsOverrides = false,
@@ -367,7 +370,18 @@ class EffectiveSecurityOverrideContext {
     required PatchClashConfig patchConfig,
     required ProfileOverrides overrides,
     required NetworkProps networkProps,
+    VpnProps? vpnProps,
+    bool? isAndroidOverride,
   }) {
+    final isAndroid = isAndroidOverride ?? system.isAndroid;
+    final effectiveVpn = vpnProps ?? defaultVpnProps;
+    final privateLanBypassEffective =
+        !patchConfig.allowLan &&
+        networkProps.bypassPrivateRoute &&
+        (isAndroid
+            ? effectiveVpn.enable
+            : (patchConfig.tun.enable ||
+                  (networkProps.systemProxy && !networkProps.pacMode)));
     return EffectiveSecurityOverrideContext(
       isHardened: isHardened,
       allowLan: patchConfig.allowLan,
@@ -381,6 +395,7 @@ class EffectiveSecurityOverrideContext {
           !patchConfig.mitm.decryptUntrusted &&
           !patchConfig.mitm.capture,
       bypassPrivateRoute: networkProps.bypassPrivateRoute,
+      privateLanBypassEffective: privateLanBypassEffective,
       appHosts: Map.unmodifiable(patchConfig.hosts),
       dnsOverrideJson: overrides.dns.overrideJson(overrides.dnsOverrideKeys),
       hasDnsOverrides: overrides.dnsOverrideKeys.isNotEmpty,
@@ -393,6 +408,7 @@ class EffectiveSecurityOverrideContext {
   final bool externalControllerClosed;
   final bool mitmDisabled;
   final bool bypassPrivateRoute;
+  final bool privateLanBypassEffective;
   final Map<String, String> appHosts;
   final Map<String, Object?> dnsOverrideJson;
   final bool hasDnsOverrides;
@@ -490,7 +506,7 @@ void _applyHardeningMask(
     root[_findCaseInsensitiveKey(root, 'authentication') ?? 'authentication'] =
         ctx.authCredentials;
   }
-  if (!ctx.bypassPrivateRoute) return;
+  if (!ctx.privateLanBypassEffective) return;
   final rulesKey = _findCaseInsensitiveKey(root, 'rules');
   if (rulesKey == null || root[rulesKey] is! List) return;
   final dnsKey = _findCaseInsensitiveKey(root, 'dns');
@@ -670,11 +686,13 @@ class ProfileSecurityNotifier
       final patchConfig = ref.read(patchClashConfigProvider);
       final overrides = effectiveOverridesForSecurity(profile, patchConfig);
       final networkProps = ref.read(networkSettingProvider);
+      final vpnProps = ref.read(vpnSettingProvider);
       final context = EffectiveSecurityOverrideContext.fromConfig(
         isHardened: trustNotifier.isProfileHardened(profile.id),
         patchConfig: patchConfig,
         overrides: overrides,
         networkProps: networkProps,
+        vpnProps: vpnProps,
       );
       final report = oversized
           ? auditProfileSecurity(
@@ -768,3 +786,48 @@ final profileSecurityProvider =
     NotifierProvider<ProfileSecurityNotifier, Map<int, ProfileSecurityReport>>(
       ProfileSecurityNotifier.new,
     );
+
+Future<Map<String, dynamic>?> loadProfileRawDnsMap({
+  required Profile? profile,
+  required CoreController core,
+}) async {
+  if (profile == null || profile.type == ProfileType.custom) return null;
+  try {
+    final path = await appPath.getProfilePath(profile.id.toString());
+    final file = File(path);
+    if (!await file.exists() ||
+        await file.length() > defaultMaxAuditYamlBytes) {
+      return null;
+    }
+    final text = await file.readAsString();
+    final Object? parsed;
+    if (profile.ageSecretKey.isNotEmpty &&
+        text.startsWith('age-encryption.org/')) {
+      parsed = await core.readConfig(profile.id);
+    } else {
+      parsed = loadPlainYaml(text);
+    }
+    if (parsed is! Map) return null;
+    for (final entry in parsed.entries) {
+      if (entry.key?.toString().toLowerCase() == 'dns' && entry.value is Map) {
+        return {
+          for (final sub in (entry.value as Map).entries)
+            if (sub.key != null) sub.key.toString().toLowerCase(): sub.value,
+        };
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+final profileRawDnsProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>?, int?>((ref, profileId) async {
+      if (profileId == null) return null;
+      final profile = ref.watch(
+        profilesProvider.select((profiles) => profiles.getProfile(profileId)),
+      );
+      return loadProfileRawDnsMap(
+        profile: profile,
+        core: ref.read(coreHandlerProvider),
+      );
+    });

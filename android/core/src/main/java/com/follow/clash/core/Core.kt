@@ -90,7 +90,7 @@ object Core {
             try {
                 client.call("tun.stop")
             } catch (error: CoreCallException) {
-                if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "created") {
+                if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "conflict") {
                     Log.w(TAG, "tun.stop failed: ${error.message}")
                 }
             } catch (error: Exception) {
@@ -163,7 +163,7 @@ object Core {
         try {
             client.call("engine.stop")
         } catch (error: CoreCallException) {
-            if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "created") {
+            if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "conflict") {
                 Log.w(TAG, "engine.stop failed: ${error.message}")
             }
         } catch (error: Exception) {

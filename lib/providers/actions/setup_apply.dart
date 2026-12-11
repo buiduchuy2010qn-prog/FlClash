@@ -414,6 +414,7 @@ class _SetupConfigApplier {
     }
     if (unchanged != null) {
       globalState.appliedConfig = unchanged!;
+      _ref.read(coreStateSyncProvider).confirmProfile(profile?.id);
       await preloadInvoke?.call();
       await _loadConfigWarnings();
       await _patchHostSettings(realPatchConfig, session);

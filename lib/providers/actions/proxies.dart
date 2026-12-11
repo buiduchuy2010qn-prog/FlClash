@@ -47,6 +47,7 @@ class ProxiesAction extends _$ProxiesAction {
       _autoPingTimer?.cancel();
       _delayWindow?.cancelled.complete();
     });
+    unawaited(_hydrateSortTypeBeforeAutoSort());
     ref.listen<int>(delayTestConcurrencyProvider, (_, next) {
       _delayWindow?.pool.concurrency = next;
     });
@@ -55,6 +56,7 @@ class ProxiesAction extends _$ProxiesAction {
       (prev, next) {
         if (!_applyingAutoDelaySort && prev != next) {
           _sortTypeBeforeAutoSort = null;
+          unawaited(preferences.setSortTypeBeforeAutoSort(null));
         }
       },
     );
@@ -62,6 +64,7 @@ class ProxiesAction extends _$ProxiesAction {
       if (prev == true && !next) {
         final saved = _sortTypeBeforeAutoSort;
         _sortTypeBeforeAutoSort = null;
+        unawaited(preferences.setSortTypeBeforeAutoSort(null));
         if (saved != null &&
             ref.read(proxiesStyleSettingProvider).sortType ==
                 ProxiesSortType.delay) {
@@ -119,6 +122,12 @@ class ProxiesAction extends _$ProxiesAction {
         updateGroupsDebounce();
       }
     });
+  }
+
+  Future<void> _hydrateSortTypeBeforeAutoSort() async {
+    final saved = await preferences.getSortTypeBeforeAutoSort();
+    if (!ref.mounted || _sortTypeBeforeAutoSort != null) return;
+    _sortTypeBeforeAutoSort = saved;
   }
 
   void _resetAutoPingState() {
@@ -359,6 +368,9 @@ class ProxiesAction extends _$ProxiesAction {
     }, args: [groupName, proxyName]);
   }
 
+  String currentSelectedName(String groupName) =>
+      _currentSelectedName(groupName);
+
   String _currentSelectedName(String groupName) {
     return ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
   }
@@ -435,7 +447,7 @@ class ProxiesAction extends _$ProxiesAction {
     ref.read(delayDataSourceProvider.notifier).setDelay(delay);
   }
 
-  Future<void> changeProxy({
+  Future<bool> changeProxy({
     required String groupName,
     required String proxyName,
   }) async {
@@ -462,10 +474,10 @@ class ProxiesAction extends _$ProxiesAction {
         currentAppLocalizations.changeProxyFailedTip,
         level: BannerLevel.error,
       );
-      return;
+      return false;
     }
     if (!changed) {
-      return;
+      return true;
     }
     try {
       if (ref.read(appSettingProvider).closeConnections) {
@@ -481,6 +493,7 @@ class ProxiesAction extends _$ProxiesAction {
     }
     // After the reset, which closes the probes out through the tunnel too.
     ref.read(routeTrackerProvider.notifier).markPicked();
+    return true;
   }
 
   Future<void> updateProvider(
@@ -599,7 +612,10 @@ class ProxiesAction extends _$ProxiesAction {
     if (!ref.mounted || !ref.read(autoSortAfterDelayTestProvider)) return;
     final current = ref.read(proxiesStyleSettingProvider).sortType;
     if (current != ProxiesSortType.delay) {
-      _sortTypeBeforeAutoSort ??= current;
+      if (_sortTypeBeforeAutoSort == null) {
+        _sortTypeBeforeAutoSort = current;
+        unawaited(preferences.setSortTypeBeforeAutoSort(current));
+      }
       _applyingAutoDelaySort = true;
       try {
         ref

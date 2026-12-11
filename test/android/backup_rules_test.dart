@@ -22,7 +22,14 @@ void main() {
     home = Directory.systemTemp.createTempSync('flclash-backup-rules-');
     await useAppPaths(home);
     final name = basename(await appPath.usageDatabasePath);
-    files = {name, '$name-wal', '$name-shm', '$name-journal', 'adbpair'};
+    files = {
+      name,
+      '$name-wal',
+      '$name-shm',
+      '$name-journal',
+      'adbpair',
+      'mitm',
+    };
   });
 
   tearDownAll(() {

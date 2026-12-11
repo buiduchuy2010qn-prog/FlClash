@@ -373,9 +373,12 @@ void ensureAndroidFakeIpBypass(Map<String, dynamic> dns) {
       .trim()
       .toLowerCase();
   if (filterMode == 'whitelist' || filterMode == 'rule') return;
-  final existing = dns['fake-ip-filter'] is List
-      ? [for (final item in dns['fake-ip-filter'] as List) item.toString()]
-      : <String>[];
+  final rawFilter = dns['fake-ip-filter'];
+  final existing = switch (rawFilter) {
+    final List list => [for (final item in list) item.toString()],
+    final String single when single.trim().isNotEmpty => [single.trim()],
+    _ => <String>[],
+  };
   final seen = existing.toSet();
   for (final domain in androidFakeIpBypass) {
     if (seen.add(domain)) existing.add(domain);

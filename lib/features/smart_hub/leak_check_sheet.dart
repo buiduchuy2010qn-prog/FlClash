@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' show InternetAddress;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -93,6 +92,7 @@ bool isIpv6LeakDetected({
   required bool ipv6Enabled,
   required LeakProbeRecord? tunnelIpv6,
   required LeakProbeRecord? directIpv6,
+  bool isAndroid = false,
 }) {
   final tunnelHasIp = tunnelIpv6?.hasIp ?? false;
   final directHasIp = directIpv6?.hasIp ?? false;
@@ -100,10 +100,17 @@ bool isIpv6LeakDetected({
     return true;
   }
   if (isStart &&
-      !(tunEnabled && ipv6Enabled) &&
       directHasIp &&
       !(tunnelHasIp && tunnelIpv6!.ip != directIpv6!.ip)) {
-    return true;
+    // On Android, when VPN TUN is enabled with ipv6=false, VpnService omits IPv6 routes
+    // and enforces allowBypass=false so third-party app IPv6 traffic is isolated, while
+    // directOutbound runs inside VpnService.protect() and still sees the cellular SIM's IPv6.
+    if (isAndroid && tunEnabled && !ipv6Enabled) {
+      return false;
+    }
+    if (!(tunEnabled && ipv6Enabled)) {
+      return true;
+    }
   }
   return false;
 }
@@ -161,30 +168,6 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
     }
   }
 
-  Future<Map<String, dynamic>?> _loadProfileRawDns(Profile? profile) async {
-    if (profile == null || profile.type == ProfileType.custom) return null;
-    try {
-      final path = await appPath.getProfilePath(profile.id.toString());
-      final file = File(path);
-      if (!await file.exists() ||
-          await file.length() > defaultMaxAuditYamlBytes) {
-        return null;
-      }
-      final parsed = loadPlainYaml(await file.readAsString());
-      if (parsed is! Map) return null;
-      for (final entry in parsed.entries) {
-        if (entry.key?.toString().toLowerCase() == 'dns' &&
-            entry.value is Map) {
-          return {
-            for (final sub in (entry.value as Map).entries)
-              if (sub.key != null) sub.key.toString().toLowerCase(): sub.value,
-          };
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
-
   Future<void> _runCheck() async {
     if (_running) return;
     if (mounted) {
@@ -202,7 +185,7 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
           _probe(core: core, proxyName: tunnelTarget, urls: _ipv6ProbeUrls),
           _probe(core: core, proxyName: directOutbound, urls: _ipv6ProbeUrls),
         ]),
-        _loadProfileRawDns(profile),
+        loadProfileRawDnsMap(profile: profile, core: core),
       ).wait;
       if (!mounted) return;
       setState(() {
@@ -262,6 +245,7 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
       ipv6Enabled: ipv6Enabled,
       tunnelIpv6: _tunnelIpv6,
       directIpv6: _directIpv6,
+      isAndroid: system.isAndroid,
     );
     final overallSafe =
         hasAnyProbeResult && tunnelProtected && dnsProtected && !ipv6Leaked;
@@ -345,10 +329,13 @@ class _LeakCheckSheetState extends ConsumerState<LeakCheckSheet> {
     );
     final currentProfileId = ref.watch(currentProfileIdProvider);
     final overrides = ref.watch(profileOverridesProvider(currentProfileId));
+    final watchedProfileDns = ref
+        .watch(profileRawDnsProvider(currentProfileId))
+        .value;
     final rawProfileDns =
-        currentProfileId != null && currentProfileId == _loadedProfileDnsId
-        ? _profileDns
-        : null;
+        (currentProfileId != null && currentProfileId == _loadedProfileDnsId)
+        ? (_profileDns ?? watchedProfileDns)
+        : watchedProfileDns;
     final effectiveDns = resolveEffectiveDns(
       overrides: overrides,
       profileDns: rawProfileDns,

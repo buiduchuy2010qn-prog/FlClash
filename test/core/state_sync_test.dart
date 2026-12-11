@@ -396,4 +396,18 @@ void main() {
     sync.reset();
     expect(_modes(sync.settle(sync.resync()!, _state(0))), ['rule']);
   });
+
+  test(
+    'confirmProfile sets profileId when idle and ignores rejected state',
+    () {
+      final sync = _settled(1);
+      sync.confirmProfile(42);
+      expect(sync.profileId, 42);
+
+      sync.applyStarted();
+      sync.applyEnded(null, outcome: ApplyOutcome.rejected);
+      sync.confirmProfile(99);
+      expect(sync.profileId, isNull);
+    },
+  );
 }

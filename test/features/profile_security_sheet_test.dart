@@ -558,4 +558,58 @@ rules:
       expect(tester.takeException(), isNull);
     },
   );
+
+  test(
+    'EffectiveSecurityOverrideContext refuses to mask privateLanRoutedToProxy '
+    'when allowLan is true or private bypass transport is inactive',
+    () {
+      const yamlInput = '''
+rules:
+  - IP-CIDR,192.168.1.0/24,Proxy
+  - MATCH,Proxy
+''';
+      final desktopAllowLan = EffectiveSecurityOverrideContext.fromConfig(
+        isHardened: true,
+        patchConfig: const PatchClashConfig(allowLan: true),
+        overrides: const ProfileOverrides(),
+        networkProps: const NetworkProps(
+          bypassPrivateRoute: true,
+          systemProxy: true,
+        ),
+        isAndroidOverride: false,
+      );
+      expect(desktopAllowLan.privateLanBypassEffective, isFalse);
+      final reportAllowLan = auditEffectiveProfileSecurityTask((
+        rawYaml: yamlInput,
+        subscriptionUrl: null,
+        context: desktopAllowLan,
+      ));
+      expect(
+        reportAllowLan.findings.map((f) => f.code),
+        contains(SecurityFindingCode.privateLanRoutedToProxy),
+      );
+
+      final androidProxyOnly = EffectiveSecurityOverrideContext.fromConfig(
+        isHardened: true,
+        patchConfig: const PatchClashConfig(allowLan: false),
+        overrides: const ProfileOverrides(),
+        networkProps: const NetworkProps(
+          bypassPrivateRoute: true,
+          systemProxy: true,
+        ),
+        vpnProps: const VpnProps(enable: false),
+        isAndroidOverride: true,
+      );
+      expect(androidProxyOnly.privateLanBypassEffective, isFalse);
+      final reportProxyOnly = auditEffectiveProfileSecurityTask((
+        rawYaml: yamlInput,
+        subscriptionUrl: null,
+        context: androidProxyOnly,
+      ));
+      expect(
+        reportProxyOnly.findings.map((f) => f.code),
+        contains(SecurityFindingCode.privateLanRoutedToProxy),
+      );
+    },
+  );
 }

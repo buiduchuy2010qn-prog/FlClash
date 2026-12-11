@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
+import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -14,8 +15,10 @@ import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.ensureNotificationChannel
+import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.receiveBroadcastFlow
@@ -68,6 +71,8 @@ internal class NotificationModule(
 
     @Volatile
     private var stopped = false
+
+    private val notificationLock = Any()
 
     private val notificationManager by lazy {
         service.getSystemService<NotificationManager>()
@@ -158,54 +163,82 @@ internal class NotificationModule(
         )
     }
 
+    private val hotspotActivityIntent by lazy {
+        val quick = QuickActionAuth.attach(
+            service,
+            Components.quickActionActivity.intent.apply {
+                action = Components.ACTION_TOGGLE_HOTSPOT
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            },
+        )
+        PendingIntent.getActivity(
+            service,
+            4,
+            quick,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     private fun update(params: ExtendedNotificationParams) {
-        if (stopped) return
-        LiveTelemetry.updateSpeedText(params.speedText)
-        val displayText = if (params.hotspotActive) {
-            val prefix = service.localizedString(
-                CommonR.string.hotspot_status_prefix,
-                "Hotspot: %1\$d",
-                params.hotspotClients,
-            )
-            if (params.speedText.isNotBlank()) "$prefix · ${params.speedText}" else prefix
-        } else {
-            params.speedText
-        }
-        val hotspotLabel = if (params.hotspotActive) {
-            service.localizedString(CommonR.string.hotspot_action_stop, "Stop Hotspot")
-        } else {
-            service.localizedString(CommonR.string.hotspot_action_start, "Hotspot")
-        }
-        val notification = with(notificationBuilder) {
-            setContentTitle(params.title)
-            setContentText(displayText)
-            clearActions()
-            addAction(
-                0,
-                service.localizedString(CommonR.string.notification_switch_fastest, "Fastest"),
-                switchFastestIntent,
-            )
-            addAction(0, hotspotLabel, hotspotIntent)
-            if (params.showStopAction) {
-                addAction(0, params.stopText, stopIntent)
+        synchronized(notificationLock) {
+            if (stopped) return
+            LiveTelemetry.updateSpeedText(params.speedText)
+            val displayText = if (params.hotspotActive) {
+                val prefix = service.localizedString(
+                    CommonR.string.hotspot_status_prefix,
+                    "Hotspot: %1\$d",
+                    params.hotspotClients,
+                )
+                if (params.speedText.isNotBlank()) "$prefix · ${params.speedText}" else prefix
+            } else {
+                params.speedText
             }
-            build()
-        }
-        if (stopped) return
-        if (!foregroundStarted) {
-            service.startForeground(notification)
-            foregroundStarted = true
-        } else {
-            runCatching {
-                notificationManager?.notify(GlobalState.NOTIFICATION_ID, notification)
+            val hotspotLabel = if (params.hotspotActive) {
+                service.localizedString(CommonR.string.hotspot_action_stop, "Stop Hotspot")
+            } else {
+                service.localizedString(CommonR.string.hotspot_action_start, "Hotspot")
+            }
+            val effectiveHotspotIntent = if (!params.hotspotActive && VpnService.prepare(service) != null) {
+                hotspotActivityIntent
+            } else {
+                hotspotIntent
+            }
+            val notification = with(notificationBuilder) {
+                setContentTitle(params.title)
+                setContentText(displayText)
+                clearActions()
+                addAction(
+                    0,
+                    service.localizedString(CommonR.string.notification_switch_fastest, "Fastest"),
+                    switchFastestIntent,
+                )
+                addAction(0, hotspotLabel, effectiveHotspotIntent)
+                if (params.showStopAction) {
+                    addAction(0, params.stopText, stopIntent)
+                }
+                build()
+            }
+            if (stopped) return
+            if (!foregroundStarted) {
+                service.startForeground(notification)
+                foregroundStarted = true
+            } else {
+                runCatching {
+                    notificationManager?.notify(GlobalState.NOTIFICATION_ID, notification)
+                }
             }
         }
     }
 
     override fun stop() {
-        stopped = true
-        foregroundStarted = false
-        LiveTelemetry.resetSpeedText()
-        service.stopForeground(STOP_FOREGROUND_REMOVE)
+        synchronized(notificationLock) {
+            stopped = true
+            foregroundStarted = false
+            LiveTelemetry.resetSpeedText()
+            service.stopForeground(STOP_FOREGROUND_REMOVE)
+            runCatching {
+                notificationManager?.cancel(GlobalState.NOTIFICATION_ID)
+            }
+        }
     }
 }

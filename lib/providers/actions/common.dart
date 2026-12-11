@@ -405,7 +405,8 @@ class CommonAction extends _$CommonAction {
     );
     if (system.isAndroid) {
       final status = await app?.installPackage(download.path);
-      if (status != null && packageInstallAborted(status)) {
+      if (status != null &&
+          (packageInstallAborted(status) || packageInstallHandedOff(status))) {
         ref.read(updateDownloadStateProvider.notifier).value = UpdateReady(
           download.tag,
           download.path,
@@ -491,7 +492,9 @@ class CommonAction extends _$CommonAction {
     if (freed > 0) {
       commonPrint.log('Cleaned previous update APK ($freed bytes)');
     }
-    await cleanObsoleteUpdateDownloads(globalState.packageInfo.version);
+    await cleanObsoleteUpdateDownloads(
+      installedVersionName(globalState.packageInfo.version),
+    );
     if (failure == null) return;
     commonPrint.log(
       'Update install failed: ${failure.reason}',

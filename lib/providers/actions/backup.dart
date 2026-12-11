@@ -230,9 +230,11 @@ class BackupAction extends _$BackupAction {
     );
     if (await staged.exists()) {
       await preferences.setWallpaperPath(targetPath);
+      evictWallpaperImageCache(targetPath);
     } else if (isOverride) {
       await File(targetPath).safeDelete();
       await preferences.setWallpaperPath(null);
+      evictWallpaperImageCache(targetPath);
     }
   }
 

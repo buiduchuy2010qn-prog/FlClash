@@ -97,10 +97,14 @@ jobs:
           if ((attempt < 0)); then
             attempt=0
           fi
-          slot=$((utc_min * 50 / 1000 + today_runs + attempt))
+          utc_slot=$((utc_min * 70 / 1440))
+          slot=$((utc_slot + today_runs + attempt))
+          if ((slot > 99)); then
+            slot=99
+          fi
           build=$((day_base + slot))
           if ((build <= floor)); then
-            build=$((floor + 1))
+            build=$((floor + today_runs + attempt))
           fi
           if ((build > 2140000000)); then
             echo "::error::Computed build $build exceeds safe Android versionCode ceiling 2140000000"

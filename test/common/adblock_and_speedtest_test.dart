@@ -176,6 +176,39 @@ void main() {
       expect(
         isIpv6LeakDetected(
           isStart: true,
+          tunEnabled: true,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Empty,
+          directIpv6: v6Isp,
+          isAndroid: true,
+        ),
+        isFalse,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: false,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Empty,
+          directIpv6: v6Isp,
+          isAndroid: true,
+        ),
+        isTrue,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
+          tunEnabled: true,
+          ipv6Enabled: false,
+          tunnelIpv6: v6Isp,
+          directIpv6: v6Isp,
+          isAndroid: true,
+        ),
+        isTrue,
+      );
+      expect(
+        isIpv6LeakDetected(
+          isStart: true,
           tunEnabled: false,
           ipv6Enabled: false,
           tunnelIpv6: v6Empty,

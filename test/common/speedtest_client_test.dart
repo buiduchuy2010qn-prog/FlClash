@@ -177,4 +177,44 @@ void main() {
     expect(result.bytesDownloaded, 0);
     expect(result.error, isNotEmpty);
   });
+
+  test(
+    'aborts stalled stream immediately when cancel completes without retrying fallback',
+    () async {
+      final hold = Completer<void>();
+      var requests = 0;
+      final server = await _startLoopbackProxy((request) async {
+        requests++;
+        request.response.statusCode = HttpStatus.ok;
+        await request.response.flush();
+        await hold.future;
+        await request.response.close();
+      });
+      addTearDown(() async {
+        if (!hold.isCompleted) hold.complete();
+        await server.close(force: true);
+      });
+
+      final cancel = Completer<void>();
+      Timer(const Duration(milliseconds: 50), () {
+        if (!cancel.isCompleted) cancel.complete();
+      });
+      final watch = Stopwatch()..start();
+      final result = await runActiveProxySpeedtest(
+        mixedPort: server.port,
+        endpoints: [
+          Uri.parse('http://first.cancel.test/hang'),
+          Uri.parse('http://second.cancel.test/skip'),
+        ],
+        timeout: const Duration(seconds: 10),
+        cancel: cancel.future,
+      );
+      watch.stop();
+
+      expect(result.ok, isFalse);
+      expect(result.error, 'Cancelled');
+      expect(requests, 1);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    },
+  );
 }

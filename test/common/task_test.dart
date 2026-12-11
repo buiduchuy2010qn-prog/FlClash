@@ -975,6 +975,20 @@ void main() {
       });
     });
 
+    test('hosts overrides remove case-differing profile hijack keys', () async {
+      final config = await runWith(
+        const PatchClashConfig(
+          hosts: {'vietcombank.com.vn': 'vietcombank.com.vn'},
+        ),
+        {
+          'hosts': {'Vietcombank.com.vn': '6.6.6.6'},
+        },
+      );
+      final hosts = config['hosts'] as YamlMap;
+      expect(hosts.containsKey('Vietcombank.com.vn'), isFalse);
+      expect(hosts['vietcombank.com.vn'], 'vietcombank.com.vn');
+    });
+
     test('the mitm section is the app setting, never the profile', () async {
       final config = await runWith(
         const PatchClashConfig(mitm: Mitm(enable: true, hostname: ['a.com'])),

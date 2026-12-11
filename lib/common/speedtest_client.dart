@@ -60,6 +60,7 @@ Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
   int maxBytes = defaultSpeedtestMaxBytes,
   Duration timeout = defaultSpeedtestTimeout,
   List<Uri>? endpoints,
+  Future<void>? cancel,
   HttpClient Function()? httpClientFactory,
 }) async {
   if (mixedPort <= 0 || mixedPort > 65535) {
@@ -73,6 +74,12 @@ Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
   if (timeout <= Duration.zero) {
     return const ActiveSpeedtestResult(error: 'Speedtest timeout expired');
   }
+  var cancelled = false;
+  if (cancel != null) {
+    unawaited(
+      cancel.then((_) => cancelled = true, onError: (_, _) => cancelled = true),
+    );
+  }
   final targets = endpoints != null && endpoints.isNotEmpty
       ? endpoints
       : defaultSpeedtestEndpoints;
@@ -80,6 +87,12 @@ Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
   var lastEndpoint = '';
   var lastError = 'Speedtest failed';
   for (final endpoint in targets) {
+    if (cancelled) {
+      return ActiveSpeedtestResult(
+        endpoint: lastEndpoint.isEmpty ? endpoint.toString() : lastEndpoint,
+        error: 'Cancelled',
+      );
+    }
     lastEndpoint = endpoint.toString();
     final attempt = await _probeSpeedtestEndpoint(
       endpoint: endpoint,
@@ -87,10 +100,15 @@ Future<ActiveSpeedtestResult> runActiveProxySpeedtest({
       proxyCredential: proxyCredential,
       maxBytes: maxBytes,
       timeout: timeout,
+      cancel: cancel,
+      isCancelled: () => cancelled,
       createClient: createClient,
     );
     if (attempt.ok) {
       return attempt;
+    }
+    if (cancelled) {
+      return ActiveSpeedtestResult(endpoint: lastEndpoint, error: 'Cancelled');
     }
     if (attempt.error.isNotEmpty) {
       lastError = attempt.error;
@@ -105,12 +123,32 @@ Future<ActiveSpeedtestResult> _probeSpeedtestEndpoint({
   required String proxyCredential,
   required int maxBytes,
   required Duration timeout,
+  required Future<void>? cancel,
+  required bool Function() isCancelled,
   required HttpClient Function() createClient,
 }) async {
   final client = createClient();
   final stopwatch = Stopwatch()..start();
   final deadline = DateTime.now().add(timeout);
+  var closed = false;
+  void closeClient() {
+    if (closed) return;
+    closed = true;
+    client.close(force: true);
+  }
+
+  if (cancel != null) {
+    unawaited(
+      cancel.then((_) => closeClient(), onError: (_, _) => closeClient()),
+    );
+  }
   try {
+    if (isCancelled()) {
+      return ActiveSpeedtestResult(
+        endpoint: endpoint.toString(),
+        error: 'Cancelled',
+      );
+    }
     client.connectionTimeout = timeout;
     client.findProxy = (_) =>
         formatSpeedtestProxy(mixedPort, proxyCredential: proxyCredential);
@@ -132,20 +170,22 @@ Future<ActiveSpeedtestResult> _probeSpeedtestEndpoint({
       maxBytes: maxBytes,
       deadline: deadline,
       stopwatch: stopwatch,
+      cancel: cancel,
+      isCancelled: isCancelled,
     );
   } on TimeoutException {
     return ActiveSpeedtestResult(
       endpoint: endpoint.toString(),
-      error: 'Timeout',
+      error: isCancelled() ? 'Cancelled' : 'Timeout',
     );
   } on Object catch (error) {
     return ActiveSpeedtestResult(
       endpoint: endpoint.toString(),
-      error: error.toString(),
+      error: isCancelled() ? 'Cancelled' : error.toString(),
     );
   } finally {
     stopwatch.stop();
-    client.close(force: true);
+    closeClient();
   }
 }
 
@@ -160,9 +200,12 @@ Future<ActiveSpeedtestResult> _measureResponseStream({
   required int maxBytes,
   required DateTime deadline,
   required Stopwatch stopwatch,
+  required Future<void>? cancel,
+  required bool Function() isCancelled,
 }) async {
   var bytes = 0;
   var timedOut = false;
+  var cancelled = isCancelled();
   int? ttfbMs;
   final completer = Completer<void>();
   late final StreamSubscription<List<int>> sub;
@@ -188,7 +231,12 @@ Future<ActiveSpeedtestResult> _measureResponseStream({
     },
     onError: (Object error, StackTrace stackTrace) {
       if (!completer.isCompleted) {
-        completer.completeError(error, stackTrace);
+        if (isCancelled() || cancelled) {
+          cancelled = true;
+          completer.complete();
+        } else {
+          completer.completeError(error, stackTrace);
+        }
       }
     },
     onDone: () {
@@ -198,11 +246,43 @@ Future<ActiveSpeedtestResult> _measureResponseStream({
     },
     cancelOnError: true,
   );
+  if (cancelled && !completer.isCompleted) {
+    unawaited(sub.cancel());
+    completer.complete();
+  } else if (cancel != null) {
+    unawaited(
+      cancel.then(
+        (_) {
+          if (!completer.isCompleted) {
+            cancelled = true;
+            unawaited(sub.cancel());
+            completer.complete();
+          }
+        },
+        onError: (_, _) {
+          if (!completer.isCompleted) {
+            cancelled = true;
+            unawaited(sub.cancel());
+            completer.complete();
+          }
+        },
+      ),
+    );
+  }
   try {
     await completer.future;
   } finally {
     timer.cancel();
     await sub.cancel();
+  }
+  if (cancelled || isCancelled()) {
+    return ActiveSpeedtestResult(
+      bytesDownloaded: bytes,
+      ttfbMs: ttfbMs ?? 0,
+      duration: stopwatch.elapsed,
+      endpoint: endpoint.toString(),
+      error: 'Cancelled',
+    );
   }
   if (bytes < minSpeedtestBytes) {
     return ActiveSpeedtestResult(

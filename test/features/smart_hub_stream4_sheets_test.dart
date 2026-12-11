@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/app_paths.dart';
 import '../helpers/core_mocks.dart';
 import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
@@ -366,6 +368,162 @@ void main() {
       expect(find.text(l10n.leakCheckIpv6Safe), findsNothing);
       expect(find.text(l10n.unknown), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SpeedtestSheet records switch failure without measuring stale node and skips '
+    'rollback if user changed node after dismiss',
+    (tester) async {
+      var runnerCalls = 0;
+      final node2Completer = Completer<ActiveSpeedtestResult>();
+      var failNode2 = true;
+      final selectedCalls = <(String, String)>[];
+
+      final (:container, :mocks) = await _pumpMultiNodeSpeedtest(
+        tester,
+        runner: ({required int mixedPort}) {
+          runnerCalls++;
+          if (runnerCalls == 1) {
+            return Future.value(
+              const ActiveSpeedtestResult(
+                endpoint: 'https://speed.cloudflare.com/__down',
+                bytesDownloaded: 1024 * 1024,
+                ttfbMs: 30,
+                duration: Duration(milliseconds: 200),
+                mbps: 40.0,
+              ),
+            );
+          }
+          return node2Completer.future;
+        },
+      );
+      when(() => mocks.api.selectProxy(any(), any())).thenAnswer((inv) async {
+        final group = inv.positionalArguments[0] as String;
+        final proxy = inv.positionalArguments[1] as String;
+        selectedCalls.add((group, proxy));
+        if (failNode2 && proxy == 'Node-2') {
+          throw Exception('core rejected switch');
+        }
+        return (changed: true, seq: selectedCalls.length);
+      });
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l10n.speedtestRun));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Node-2 switch failed -> runner should only be called for Node-1 and Node-3.
+      expect(runnerCalls, 2);
+      expect(selectedCalls, [('Proxy', 'Node-2'), ('Proxy', 'Node-3')]);
+      expect(
+        find.text('${l10n.speedtestFailedLabel}: ${l10n.changeProxyFailedTip}'),
+        findsOneWidget,
+      );
+
+      // Simulate user manually switching to Node-3 elsewhere after dismissing sheet.
+      failNode2 = false;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      // Active node is still Node-3; if user now changes externally before resolve,
+      // simulate user picking Node-2 outside sheet:
+      container
+          .read(profilesActionProvider.notifier)
+          .updateCurrentSelectedMap('Proxy', 'Node-2');
+
+      node2Completer.complete(
+        const ActiveSpeedtestResult(
+          endpoint: 'https://speed.cloudflare.com/__down',
+          bytesDownloaded: 1024 * 1024,
+          ttfbMs: 40,
+          duration: Duration(milliseconds: 200),
+          mbps: 30.0,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Should NOT have rolled back to Node-1 because user already picked Node-2.
+      expect(
+        container.read(currentProfileProvider)?.selectedMap['Proxy'],
+        'Node-2',
+      );
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'loadProfileRawDnsMap extracts plain YAML and decrypts age-encrypted profile DNS',
+    () async {
+      final home = Directory.systemTemp.createTempSync('flclash-raw-dns-');
+      addTearDown(() {
+        if (home.existsSync()) home.deleteSync(recursive: true);
+      });
+      await useAppPaths(home);
+
+      final mocks = coreMocks();
+      const plainProfile = Profile(
+        id: 701,
+        type: ProfileType.url,
+        label: 'Plain',
+        url: 'https://panel.example.com/plain',
+        autoUpdateDuration: Duration.zero,
+      );
+      File(await appPath.getProfilePath('701'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('''
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver:
+    - https://1.1.1.1/dns-query
+''');
+      final plainDns = await loadProfileRawDnsMap(
+        profile: plainProfile,
+        core: mocks.controller,
+      );
+      expect(plainDns, isNotNull);
+      expect(plainDns!['enable'], isTrue);
+      expect(plainDns['nameserver'], ['https://1.1.1.1/dns-query']);
+
+      const encryptedProfile = Profile(
+        id: 702,
+        type: ProfileType.url,
+        label: 'AgeEncrypted',
+        url: 'https://panel.example.com/age',
+        ageSecretKey: 'AGE-SECRET-KEY-TEST',
+        autoUpdateDuration: Duration.zero,
+      );
+      final encPath = await appPath.getProfilePath('702');
+      File(encPath)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('age-encryption.org/v1\n-> X25519 abc\n');
+      when(() => mocks.api.readConfig(encPath)).thenAnswer(
+        (_) async => const ConfigReadOutput(
+          config: <String, dynamic>{
+            'dns': {
+              'enable': true,
+              'nameserver': ['udp://8.8.8.8:53'],
+            },
+          },
+        ),
+      );
+      final decryptedDns = await loadProfileRawDnsMap(
+        profile: encryptedProfile,
+        core: mocks.controller,
+      );
+      expect(decryptedDns, isNotNull);
+      expect(decryptedDns!['nameserver'], ['udp://8.8.8.8:53']);
+      expect(
+        isEncryptedDnsConfig(
+          resolveEffectiveDns(
+            overrides: const ProfileOverrides(),
+            profileDns: decryptedDns,
+          ),
+        ),
+        isFalse,
+      );
     },
   );
 }

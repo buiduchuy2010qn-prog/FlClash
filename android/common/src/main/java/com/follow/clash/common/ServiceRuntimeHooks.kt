@@ -26,7 +26,7 @@ object ServiceRuntimeHooks {
     @Volatile
     var onAutoFailoverChanged: ((Boolean) -> Unit)? = null
 
-    private val cachedAutoFailover = AtomicBoolean(true)
+    private val cachedAutoFailover = AtomicBoolean(false)
     private val flutterUiVisible = AtomicBoolean(false)
 
     fun isFlutterUiVisible(): Boolean = flutterUiVisible.get()
@@ -42,11 +42,11 @@ object ServiceRuntimeHooks {
                 Context.MODE_PRIVATE,
             )
             if (prefs.contains(KEY_AUTO_FAILOVER)) {
-                prefs.getBoolean(KEY_AUTO_FAILOVER, true)
+                prefs.getBoolean(KEY_AUTO_FAILOVER, false)
             } else {
-                true
+                false
             }
-        }.getOrDefault(true)
+        }.getOrDefault(false)
         cachedAutoFailover.set(enabled)
         return enabled
     }

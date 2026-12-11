@@ -170,7 +170,8 @@ object RootHotspotManager {
     }
 
     fun hasSuBinary(): Boolean {
-        val dirs = System.getenv("PATH").orEmpty().split(':') + listOf("/system/xbin", "/sbin", "/system/bin")
+        val dirs = System.getenv("PATH").orEmpty().split(':') +
+            listOf("/system/xbin", "/sbin", "/system/bin", "/debug_ramdisk", "/system/sbin", "/vendor/bin", "/su/bin")
         return dirs.any { it.isNotEmpty() && File(it, "su").exists() }
     }
 

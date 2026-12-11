@@ -167,7 +167,7 @@ internal class AppPackageInstaller(
                     putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, application.packageName)
                 }
                 activity.startActivity(intent)
-                installPackageCallback.resolve(PackageInstaller.STATUS_SUCCESS)
+                installPackageCallback.resolve(STATUS_HANDED_OFF)
                 return
             } catch (error: Exception) {
                 GlobalState.log(
@@ -269,6 +269,7 @@ internal class AppPackageInstaller(
     }
 
     internal companion object {
+        const val STATUS_HANDED_OFF = 100
         const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
         const val INSTALL_PACKAGES_PERMISSION_REQUEST_CODE = 1007
         const val INSTALL_APK_REQUEST_CODE = 1008

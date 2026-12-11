@@ -162,17 +162,6 @@ class _SetupProfileBuilder {
         },
       );
     }
-    if (system.isAndroid &&
-        result.dnsOverrideKeys.contains(DnsOverrideKey.fakeIpFilter) &&
-        result.dns.fakeIpFilterMode == FakeIpFilterMode.blacklist) {
-      final mergedFilter = {
-        ...result.dns.fakeIpFilter,
-        ...androidFakeIpBypass,
-      }.toList();
-      result = result.copyWith(
-        dns: result.dns.copyWith(fakeIpFilter: mergedFilter),
-      );
-    }
     return result;
   }
 

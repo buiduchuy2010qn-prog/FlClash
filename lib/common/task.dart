@@ -395,8 +395,13 @@ void _applyProviders(
   if (rawConfig['hosts'] == null) {
     rawConfig['hosts'] = {};
   }
+  final hostsMap = rawConfig['hosts'] as Map;
   for (final host in realPatchConfig.hosts.entries) {
-    rawConfig['hosts'][host.key] = host.value.splitByMultipleSeparators;
+    final lowerKey = host.key.toLowerCase();
+    hostsMap.removeWhere(
+      (existingKey, _) => existingKey.toString().toLowerCase() == lowerKey,
+    );
+    hostsMap[host.key] = host.value.splitByMultipleSeparators;
   }
 }
 

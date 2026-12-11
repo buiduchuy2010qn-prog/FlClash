@@ -666,4 +666,34 @@ void main() {
       expect(inputs.$8, isFalse);
     },
   );
+
+  test(
+    'restoreFallback preserves unrelated user DNS fields such as fakeIpFilter and fallback',
+    () async {
+      final container = createPresetContainer();
+      const customFilters = ['+.corp.internal'];
+      const customFallback = ['https://9.9.9.9/dns-query'];
+      container.read(patchClashConfigProvider.notifier).update((state) {
+        return state.copyWith(
+          dns: state.dns.copyWith(
+            fakeIpFilter: customFilters,
+            fallback: customFallback,
+            nameserver: const ['https://8.8.8.8/dns-query'],
+          ),
+        );
+      });
+
+      container.read(optimize4gPresetProvider.notifier).restoreFallback();
+      var dns = container.read(patchClashConfigProvider).dns;
+      expect(dns.fakeIpFilter, customFilters);
+      expect(dns.fallback, customFallback);
+      expect(dns.nameserver, defaultDns.nameserver);
+
+      container.read(speedBoostPresetProvider.notifier).restoreFallback();
+      dns = container.read(patchClashConfigProvider).dns;
+      expect(dns.fakeIpFilter, customFilters);
+      expect(dns.fallback, customFallback);
+      expect(dns.nameserver, defaultDns.nameserver);
+    },
+  );
 }

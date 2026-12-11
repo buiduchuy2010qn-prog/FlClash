@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
     override fun onStart() {
         super.onStart()
         ServiceRuntimeHooks.setFlutterUiVisible(true)
+        BankGuardService.sync(applicationContext)
     }
 
     override fun onStop() {

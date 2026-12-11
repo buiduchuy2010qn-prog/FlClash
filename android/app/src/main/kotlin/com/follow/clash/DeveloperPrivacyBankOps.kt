@@ -280,7 +280,8 @@ internal object DeveloperPrivacyBankOps {
         val wifiOff = host.sdkInt < Build.VERSION_CODES.R ||
             !DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_WIFI)
         val usbOff = keepHotspot || !DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_USB)
-        if (!devOff || !wifiOff || !usbOff) {
+        val waitOff = !DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER)
+        if (!devOff || !wifiOff || !usbOff || !waitOff) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
             host.onSyncGuard(false)
             host.onCancelGuardNotification()
@@ -444,6 +445,16 @@ internal object DeveloperPrivacyBankOps {
             else -> !dev && !usb && !wifi
         }
         host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, stealthNow)
+        if (enabled && !stealthNow &&
+            host.getBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false)
+        ) {
+            val savedDev = host.getBooleanPref(DeveloperPrivacyManager.KEY_SAVED_DEV, false)
+            val savedUsb = host.getBooleanPref(DeveloperPrivacyManager.KEY_SAVED_USB, false)
+            val savedWifi = host.getBooleanPref(DeveloperPrivacyManager.KEY_SAVED_WIFI, false)
+            if ((!savedDev || dev) && (!savedUsb || usb) && (!savedWifi || wifi)) {
+                host.putBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false)
+            }
+        }
         if (flag == DeveloperPrivacyManager.FLAG_USB_DEBUGGING && enabled) {
             host.onCancelAutoRestore()
             host.onCancelStealthNotification()
