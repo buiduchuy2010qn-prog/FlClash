@@ -6,8 +6,11 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import android.provider.Settings
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
 import com.follow.clash.adbpair.AdbAuthRejectedException
+import com.follow.clash.adbpair.AdbEndpoint
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.adbpair.AdbPorts
 import com.follow.clash.adbpair.AdbProtocolClient
@@ -194,6 +197,19 @@ object AdbTetherLauncher {
             else -> 1200L
         }
         val tlsEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = tlsWaitMs)
+            ?: if (
+                canAutoReenableWirelessDebugging(
+                    sdkInt = Build.VERSION.SDK_INT,
+                    hasWriteSecureSettings = DeveloperPrivacyManager.hasWriteSecureSettings(app),
+                    bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+                    hasWifi = hasWifi,
+                    backgroundWarm = backgroundWarm,
+                )
+            ) {
+                tryReenableWirelessDebugging(app)
+            } else {
+                null
+            }
             ?: if (!hasWifi && !OemCompatHelper.isUsbDebuggingEnabled(app)) {
                 error(
                     app.localizedString(
@@ -296,6 +312,28 @@ object AdbTetherLauncher {
             runCatching { Thread.sleep(350L) }
         }
         return null
+    }
+
+    // Never touch ADB_ENABLED (USB debugging); only recover adb_wifi_enabled on explicit Wi-Fi launch.
+    internal fun canAutoReenableWirelessDebugging(
+        sdkInt: Int,
+        hasWriteSecureSettings: Boolean,
+        bankPrivacyActive: Boolean,
+        hasWifi: Boolean,
+        backgroundWarm: Boolean,
+    ): Boolean = sdkInt >= Build.VERSION_CODES.R &&
+        !backgroundWarm &&
+        hasWifi &&
+        hasWriteSecureSettings &&
+        !bankPrivacyActive
+
+    private fun tryReenableWirelessDebugging(app: Context): AdbEndpoint? {
+        val wrote = runCatching {
+            Settings.Global.putInt(app.contentResolver, "adb_wifi_enabled", 1)
+        }.getOrDefault(false)
+        if (!wrote) return null
+        runCatching { Thread.sleep(250L) }
+        return AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = 4500L)
     }
 
     internal fun isAuthRejected(error: Throwable?): Boolean {

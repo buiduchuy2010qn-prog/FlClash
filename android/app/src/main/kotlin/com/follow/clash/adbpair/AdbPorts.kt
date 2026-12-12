@@ -26,6 +26,12 @@ data class AdbEndpoint(
     val port: Int,
 )
 
+data class ParsedPairingInput(
+    val code: String,
+    val host: String? = null,
+    val port: Int? = null,
+)
+
 object AdbPorts {
     private const val TLS_CONNECT_SERVICE = "_adb-tls-connect._tcp"
 
@@ -41,9 +47,63 @@ object AdbPorts {
 
     internal fun isValidPort(port: Int): Boolean = port in 1..65535
 
+    internal fun isValidPairingCode(raw: String?): Boolean {
+        val s = raw?.trim() ?: return false
+        return s.length == 6 && s.all { it in '0'..'9' }
+    }
+
     internal fun parsePort(raw: String?): Int? {
         val parsed = raw?.trim()?.toIntOrNull() ?: return null
         return parsed.takeIf(::isValidPort)
+    }
+
+    internal fun parsePairingInput(raw: String?): ParsedPairingInput? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (tokens.size == 1) {
+            val single = tokens[0]
+            if (isValidPairingCode(single)) {
+                return ParsedPairingInput(code = single)
+            }
+            for (sep in charArrayOf(':', '-', ',')) {
+                val idx = single.indexOf(sep)
+                if (idx > 0 && single.indexOf(sep, idx + 1) == -1) {
+                    val left = single.substring(0, idx)
+                    val right = single.substring(idx + 1)
+                    val portLeft = parsePort(left)
+                    if (portLeft != null && isValidPairingCode(right)) {
+                        return ParsedPairingInput(code = right, port = portLeft)
+                    }
+                    val portRight = parsePort(right)
+                    if (isValidPairingCode(left) && portRight != null) {
+                        return ParsedPairingInput(code = left, port = portRight)
+                    }
+                }
+            }
+            return null
+        }
+        if (tokens.size == 2) {
+            val t1 = tokens[0]
+            val t2 = tokens[1]
+            val ep1 = parseHostPort(t1)
+            if (ep1 != null && isValidPairingCode(t2)) {
+                return ParsedPairingInput(code = t2, host = ep1.host, port = ep1.port)
+            }
+            val ep2 = parseHostPort(t2)
+            if (ep2 != null && isValidPairingCode(t1)) {
+                return ParsedPairingInput(code = t1, host = ep2.host, port = ep2.port)
+            }
+            val p1 = parsePort(t1)
+            if (p1 != null && isValidPairingCode(t2)) {
+                return ParsedPairingInput(code = t2, port = p1)
+            }
+            val p2 = parsePort(t2)
+            if (isValidPairingCode(t1) && p2 != null) {
+                return ParsedPairingInput(code = t1, port = p2)
+            }
+        }
+        return null
     }
 
     internal fun parseHostPort(raw: String?): AdbEndpoint? {

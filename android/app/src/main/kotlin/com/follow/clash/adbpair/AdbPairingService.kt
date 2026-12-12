@@ -79,7 +79,8 @@ class AdbPairingService : Service() {
                 val port = intent.getIntExtra(EXTRA_PORT, detectedPort)
                 val host = intent.getStringExtra(EXTRA_HOST)?.takeIf { it.isNotBlank() } ?: detectedHost
                 ensureChannel(this)
-                if (!startForegroundCompat(buildWorkingNotification())) {
+                val workingNotif = buildWorkingNotification()
+                if (!promoteForegroundOrNotify(workingNotif)) {
                     stopAndDismiss()
                     return START_NOT_STICKY
                 }
@@ -92,7 +93,8 @@ class AdbPairingService : Service() {
                 lastError = ""
                 ensureChannel(this)
                 detectedPort = -1
-                if (!startForegroundCompat(buildSearchingNotification())) {
+                val searchingNotif = buildSearchingNotification()
+                if (!promoteForegroundOrNotify(searchingNotif)) {
                     stopAndDismiss()
                     return START_NOT_STICKY
                 }
@@ -125,6 +127,13 @@ class AdbPairingService : Service() {
         timeoutRunnable = null
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun promoteForegroundOrNotify(notification: Notification): Boolean {
+        if (startForegroundCompat(notification)) return true
+        if (!hasNotificationPermission(this)) return false
+        notifyForeground(notification)
+        return true
     }
 
     private fun startForegroundCompat(notification: Notification): Boolean = runCatching {
@@ -314,26 +323,48 @@ class AdbPairingService : Service() {
     }
 
     private fun handleSubmittedCode(code: String, host: String, port: Int) {
+        val parsed = AdbPorts.parsePairingInput(code)
+        if (parsed == null) {
+            isVerifying = false
+            isVerifyingCode = false
+            val errMsg = localizedString(
+                CommonR.string.adb_err_invalid_code_or_port,
+                "Invalid code — enter 6 digits, or PORT CODE (e.g. 34547 684442)",
+            )
+            recordOutcome(ok = false, message = errMsg)
+            val retryPort = detectedPort.takeIf(AdbPorts::isValidPort)
+                ?: port.takeIf(AdbPorts::isValidPort)
+            val notif = if (retryPort != null) {
+                buildFoundNotification(retryPort, host.ifBlank { detectedHost }, errorMessage = errMsg, alert = true)
+            } else {
+                buildRetrySearchingNotification(errMsg)
+            }
+            notifyForeground(notif)
+            scheduleAutoTimeout()
+            return
+        }
+        val cleanCode = parsed.code
+        val cleanHost = parsed.host ?: host
         isVerifying = true
         isVerifyingCode = true
         serviceScope.launch {
             try {
-                val effectivePort = when {
+                val effectivePort = parsed.port ?: when {
                     AdbPorts.isValidPort(detectedPort) -> detectedPort
                     AdbPorts.isValidPort(port) -> port
                     else -> AdbPairClient.latestDiscoveredPairingPort
                 }
                 val res = if (AdbPorts.isValidPort(effectivePort)) {
-                    val primaryHost = AdbPairClient.pickReachablePairHost(host, effectivePort)
-                    val firstTry = AdbPairClient.pair(applicationContext, primaryHost, effectivePort, code)
-                    val altHost = AdbPairClient.orderedPairHosts(host).firstOrNull { it != primaryHost }
+                    val primaryHost = AdbPairClient.pickReachablePairHost(cleanHost, effectivePort)
+                    val firstTry = AdbPairClient.pair(applicationContext, primaryHost, effectivePort, cleanCode)
+                    val altHost = AdbPairClient.orderedPairHosts(cleanHost).firstOrNull { it != primaryHost }
                     if (firstTry.ok || firstTry.rejected || altHost == null) {
                         firstTry
                     } else {
-                        AdbPairClient.pair(applicationContext, altHost, effectivePort, code)
+                        AdbPairClient.pair(applicationContext, altHost, effectivePort, cleanCode)
                     }
                 } else {
-                    AdbPairClient.pairWithAutoDiscovery(applicationContext, code)
+                    AdbPairClient.pairWithAutoDiscovery(applicationContext, cleanCode)
                 }
 
                 if (res.ok) {
@@ -359,7 +390,7 @@ class AdbPairingService : Service() {
                     val retryPort = detectedPort.takeIf(AdbPorts::isValidPort)
                         ?: effectivePort.takeIf(AdbPorts::isValidPort)
                     val notif = if (retryPort != null) {
-                        buildFoundNotification(retryPort, detectedHost, errorMessage = res.message, alert = true)
+                        buildFoundNotification(retryPort, cleanHost.ifBlank { detectedHost }, errorMessage = res.message, alert = true)
                     } else {
                         buildRetrySearchingNotification(res.message)
                     }
@@ -433,6 +464,47 @@ class AdbPairingService : Service() {
         NotificationManagerCompat.from(this).notify(NOTIFICATION_SUCCESS_ID, notif)
     }
 
+    private fun buildReplyAction(
+        host: String,
+        port: Int,
+        portDetected: Boolean,
+    ): NotificationCompat.Action {
+        val replyIntent = Intent(this, AdbPairInputReceiver::class.java).apply {
+            action = AdbPairInputReceiver.ACTION_SUBMIT_CODE
+            putExtra(AdbPairInputReceiver.EXTRA_HOST, host)
+            if (portDetected && AdbPorts.isValidPort(port)) {
+                putExtra(AdbPairInputReceiver.EXTRA_PORT, port)
+            }
+        }
+        val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val replyPending = PendingIntent.getBroadcast(this, REQ_REPLY, replyIntent, replyFlags)
+
+        val hint = if (portDetected) {
+            localizedString(CommonR.string.adb_pair_input_hint, "Enter 6-digit pairing code")
+        } else {
+            localizedString(
+                CommonR.string.adb_pair_input_port_code_hint,
+                "6-digit code, or: port code (e.g. 34547 684442)",
+            )
+        }
+        val actionLabel = if (portDetected) {
+            localizedString(CommonR.string.adb_pair_action_enter_code, "Enter 6-digit code")
+        } else {
+            localizedString(CommonR.string.adb_pair_action_enter_port_code, "Enter port & code")
+        }
+        val remoteInput = RemoteInput.Builder(AdbPairInputReceiver.KEY_PAIR_CODE)
+            .setLabel(hint)
+            .build()
+        return NotificationCompat.Action.Builder(
+            android.R.drawable.ic_menu_send,
+            actionLabel,
+            replyPending,
+        )
+            .addRemoteInput(remoteInput)
+            .build()
+    }
+
     private fun buildSearchingNotification(): Notification {
         val title = localizedString(
             CommonR.string.adb_pair_searching_title,
@@ -440,7 +512,7 @@ class AdbPairingService : Service() {
         )
         val body = localizedString(
             CommonR.string.adb_pair_searching_body,
-            "Open Wireless Debugging and tap Pair device with pairing code.",
+            "Open Wireless Debugging and tap Pair device with pairing code. If port scan is blocked, tap Enter port & code and type PORT CODE (e.g. 34547 684442).",
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(CommonR.drawable.ic_alert_shield)
@@ -451,6 +523,7 @@ class AdbPairingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .addAction(buildReplyAction(detectedHost, -1, portDetected = false))
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_open_settings, "Open Wireless Debugging"),
@@ -470,25 +543,7 @@ class AdbPairingService : Service() {
         errorMessage: String?,
         alert: Boolean,
     ): Notification {
-        val replyIntent = Intent(this, AdbPairInputReceiver::class.java).apply {
-            action = AdbPairInputReceiver.ACTION_SUBMIT_CODE
-            putExtra(AdbPairInputReceiver.EXTRA_HOST, host)
-            putExtra(AdbPairInputReceiver.EXTRA_PORT, port)
-        }
-        val replyFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        val replyPending = PendingIntent.getBroadcast(this, REQ_REPLY, replyIntent, replyFlags)
-
-        val remoteInput = RemoteInput.Builder(AdbPairInputReceiver.KEY_PAIR_CODE)
-            .setLabel(localizedString(CommonR.string.adb_pair_input_hint, "Enter 6-digit pairing code"))
-            .build()
-        val replyAction = NotificationCompat.Action.Builder(
-            android.R.drawable.ic_menu_send,
-            localizedString(CommonR.string.adb_pair_action_enter_code, "Enter 6-digit code"),
-            replyPending,
-        )
-            .addRemoteInput(remoteInput)
-            .build()
+        val replyAction = buildReplyAction(host, port, portDetected = true)
 
         val title = if (errorMessage.isNullOrBlank()) {
             localizedString(CommonR.string.adb_pair_found_title, "Pairing code detected! (Port %1\$d)", port)
@@ -542,6 +597,7 @@ class AdbPairingService : Service() {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setOngoing(true)
             .setOnlyAlertOnce(false)
+            .addAction(buildReplyAction(detectedHost, -1, portDetected = false))
             .addAction(
                 0,
                 localizedString(CommonR.string.adb_pair_action_open_settings, "Open Wireless Debugging"),

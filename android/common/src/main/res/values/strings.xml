@@ -58,7 +58,7 @@
     <string name="adb_pair_channel_name">Wireless ADB Pairing</string>
     <string name="adb_pair_channel_desc">Auto-detect Wireless Debugging pairing port and enter 6-digit code</string>
     <string name="adb_pair_searching_title">Searching for Wireless Debugging pairing code…</string>
-    <string name="adb_pair_searching_body">Open Wireless Debugging → tap \"Pair device with pairing code\". This notification switches to code input automatically.</string>
+    <string name="adb_pair_searching_body">Open Wireless Debugging → tap \"Pair device with pairing code\". If auto-detection is blocked (Android 15+), tap \"Enter port &amp; code\" below and type PORT CODE (e.g. 34547 684442).</string>
     <string name="adb_pair_found_title">Pairing code detected! (Port %1$d)</string>
     <string name="adb_pair_found_body">Tap \"Enter 6-digit code\" below and type the 6 digits shown on screen.</string>
     <string name="adb_pair_working_title">Verifying ADB pairing code…</string>
@@ -69,11 +69,14 @@
     <string name="adb_pair_success_body">Ready for 1-tap Bank Privacy permission grant on this device.</string>
     <string name="adb_pair_success_granted_body">Paired and granted Bank Privacy permission automatically.</string>
     <string name="adb_pair_action_enter_code">Enter 6-digit code</string>
+    <string name="adb_pair_action_enter_port_code">Enter port &amp; code</string>
     <string name="adb_pair_input_hint">Enter 6-digit pairing code</string>
+    <string name="adb_pair_input_port_code_hint">6-digit code, or: port code (e.g. 34547 684442)</string>
     <string name="adb_pair_action_open_settings">Open Wireless Debugging</string>
     <string name="adb_pair_action_stop">Stop</string>
     <string name="adb_err_android11_required">Wireless ADB pairing requires Android 11 or newer.</string>
     <string name="adb_err_invalid_code">Please enter a valid 6-digit pairing code.</string>
+    <string name="adb_err_invalid_code_or_port">Invalid code — enter 6 digits, or PORT CODE (e.g. 34547 684442).</string>
     <string name="adb_err_invalid_endpoint">Invalid pairing host or port.</string>
     <string name="adb_err_identity_failed">Could not initialize local ADB key pair.</string>
     <string name="adb_err_port_missing">Pairing port not detected yet. Open \"Pair device with pairing code\" in Wireless Debugging.</string>
@@ -146,4 +149,6 @@
     <string name="bank_guard_toast_disabled">Continuous Bank Guard notification turned off.</string>
     <string name="bank_guard_usage_granted_ok">Usage Access is ready — FlClash will alert automatically when you open a banking app.</string>
     <string name="bank_guard_usage_open_settings">Opened Usage Access settings — enable FlClash so it detects when you open banking apps.</string>
+    <string name="auto_vpn_blocked_title">Background VPN start blocked</string>
+    <string name="auto_vpn_blocked_body">Android blocked automatic background start. Tap to open FlClash and connect.</string>
 </resources>

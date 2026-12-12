@@ -403,4 +403,62 @@ class TetherSecurityAndWatchdogTest {
             assertTrue("data_extraction_rules.xml device-transfer missing $rule", transferSection.contains(rule))
         }
     }
+
+    @Test
+    fun autoReenableWirelessDebuggingRequiresExplicitWifiLaunchPermissionAndNoBankPrivacy() {
+        assertTrue(
+            AdbTetherLauncher.canAutoReenableWirelessDebugging(
+                sdkInt = 34,
+                hasWriteSecureSettings = true,
+                bankPrivacyActive = false,
+                hasWifi = true,
+                backgroundWarm = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.canAutoReenableWirelessDebugging(
+                sdkInt = 34,
+                hasWriteSecureSettings = true,
+                bankPrivacyActive = true,
+                hasWifi = true,
+                backgroundWarm = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.canAutoReenableWirelessDebugging(
+                sdkInt = 34,
+                hasWriteSecureSettings = true,
+                bankPrivacyActive = false,
+                hasWifi = true,
+                backgroundWarm = true,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.canAutoReenableWirelessDebugging(
+                sdkInt = 34,
+                hasWriteSecureSettings = true,
+                bankPrivacyActive = false,
+                hasWifi = false,
+                backgroundWarm = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.canAutoReenableWirelessDebugging(
+                sdkInt = 34,
+                hasWriteSecureSettings = false,
+                bankPrivacyActive = false,
+                hasWifi = true,
+                backgroundWarm = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.canAutoReenableWirelessDebugging(
+                sdkInt = 29,
+                hasWriteSecureSettings = true,
+                bankPrivacyActive = false,
+                hasWifi = true,
+                backgroundWarm = false,
+            ),
+        )
+    }
 }

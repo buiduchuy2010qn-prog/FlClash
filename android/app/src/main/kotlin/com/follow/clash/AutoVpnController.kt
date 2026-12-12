@@ -17,6 +17,9 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.localizedString
+import com.follow.clash.common.postAlertNotification
 import com.google.gson.JsonArray
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +65,12 @@ internal fun resolveAutoVpnBool(
     flutterLookup("flutter.$key")?.let { return it }
     return false
 }
+
+internal fun shouldPostAutoVpnBlockedAlert(
+    lastAlertElapsedMs: Long,
+    nowElapsedMs: Long,
+    cooldownMs: Long = 60_000L,
+): Boolean = lastAlertElapsedMs <= 0L || nowElapsedMs - lastAlertElapsedMs >= cooldownMs
 
 internal fun encodeTrustedSsids(ssids: List<String>): String {
     val array = JsonArray()
@@ -142,6 +151,8 @@ object AutoVpnController {
     private const val KEY_TRUSTED_SSIDS = "auto_vpn_trusted_ssids"
     private const val DEBOUNCE_MS = 1_000L
     private const val MANUAL_COOLDOWN_MS = 45_000L
+    private const val AUTO_VPN_BLOCKED_ALERT_ID = 9325
+    private const val BLOCKED_ALERT_COOLDOWN_MS = 60_000L
 
     private val lock = Any()
     private val wifiValidStates = mutableMapOf<Network, Boolean>()
@@ -162,6 +173,9 @@ object AutoVpnController {
 
     @Volatile
     private var lastManualActionElapsedMs = 0L
+
+    @Volatile
+    private var lastBlockedAlertElapsedMs = 0L
 
     fun launch() {
         start(GlobalState.application)
@@ -192,9 +206,48 @@ object AutoVpnController {
             val wifiCb = createWifiCallback()
             cm.registerNetworkCallback(wifiRequest, wifiCb)
             cm.registerNetworkCallback(cellularRequest, networkCallback(isWifi = false))
+            if (seedInitialNetworks(cm) &&
+                (readBool(ctx, KEY_ON_CELLULAR) ||
+                    readBool(ctx, KEY_OFF_WIFI) ||
+                    readBool(ctx, KEY_ON_UNTRUSTED_WIFI))
+            ) {
+                scheduleEvaluate()
+            }
         }.onFailure { error ->
             GlobalState.log("AutoVpnController register failed: $error")
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun seedInitialNetworks(cm: ConnectivityManager): Boolean {
+        val networks = runCatching { cm.allNetworks }.getOrNull() ?: return false
+        var sawAny = false
+        for (network in networks) {
+            val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull() ?: continue
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+            ) {
+                continue
+            }
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                val valid = isValidatedWifiCapabilities(caps)
+                val ssid = extractSsidFromCapabilities(caps)
+                synchronized(lock) {
+                    wifiValidStates[network] = valid
+                    if (ssid != null) {
+                        wifiSsids[network] = ssid
+                    }
+                }
+                sawAny = true
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                synchronized(lock) {
+                    cellularNetworks.add(network)
+                }
+                sawAny = true
+            }
+        }
+        return sawAny
     }
 
     private fun createWifiCallback(): ConnectivityManager.NetworkCallback {
@@ -421,8 +474,13 @@ object AutoVpnController {
                 if (VpnService.prepare(ctx) == null) {
                     GlobalState.launch {
                         runCatching { ServiceState.handleStartAction() }
-                            .onFailure { GlobalState.log("AutoVpn start failed: $it") }
+                            .onFailure { err ->
+                                GlobalState.log("AutoVpn start failed: $err")
+                                notifyBlockedBackgroundStart(ctx)
+                            }
                     }
+                } else {
+                    notifyBlockedBackgroundStart(ctx)
                 }
             }
             AutoVpnAction.STOP -> {
@@ -433,5 +491,24 @@ object AutoVpnController {
             }
             AutoVpnAction.NONE -> Unit
         }
+    }
+
+    private fun notifyBlockedBackgroundStart(ctx: Context) {
+        val now = SystemClock.elapsedRealtime()
+        if (!shouldPostAutoVpnBlockedAlert(lastBlockedAlertElapsedMs, now, BLOCKED_ALERT_COOLDOWN_MS)) {
+            return
+        }
+        lastBlockedAlertElapsedMs = now
+        ctx.postAlertNotification(
+            id = AUTO_VPN_BLOCKED_ALERT_ID,
+            title = ctx.localizedString(
+                CommonR.string.auto_vpn_blocked_title,
+                "Background VPN start blocked",
+            ),
+            body = ctx.localizedString(
+                CommonR.string.auto_vpn_blocked_body,
+                "Android blocked automatic background start. Tap to open FlClash and connect.",
+            ),
+        )
     }
 }

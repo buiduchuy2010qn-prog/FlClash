@@ -74,6 +74,12 @@ class FlClashApplication : Application() {
             BankGuardService.sync(this)
         }
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&
+            !DeveloperPrivacyManager.isBankPrivacyActive(this)
+        ) {
+            com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(this)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

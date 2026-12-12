@@ -167,4 +167,12 @@ class AutoVpnControllerTest {
             ),
         )
     }
+
+    @Test
+    fun blockedBackgroundStartAlertRespectsCooldown() {
+        assertTrue(shouldPostAutoVpnBlockedAlert(lastAlertElapsedMs = 0L, nowElapsedMs = 1_000L))
+        assertFalse(shouldPostAutoVpnBlockedAlert(lastAlertElapsedMs = 1_000L, nowElapsedMs = 30_000L))
+        assertFalse(shouldPostAutoVpnBlockedAlert(lastAlertElapsedMs = 1_000L, nowElapsedMs = 60_999L))
+        assertTrue(shouldPostAutoVpnBlockedAlert(lastAlertElapsedMs = 1_000L, nowElapsedMs = 61_000L))
+    }
 }

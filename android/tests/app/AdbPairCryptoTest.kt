@@ -308,4 +308,38 @@ class AdbPairCryptoTest {
             ),
         )
     }
+
+    @Test
+    fun parsePairingInputSupportsSixDigitsAndPortCodeVariants() {
+        assertEquals(ParsedPairingInput("684442"), AdbPorts.parsePairingInput("684442"))
+        assertEquals(ParsedPairingInput("684442"), AdbPorts.parsePairingInput(" 684442 "))
+        assertEquals(ParsedPairingInput("684442", port = 34547), AdbPorts.parsePairingInput("34547 684442"))
+        assertEquals(ParsedPairingInput("684442", port = 34547), AdbPorts.parsePairingInput("34547   684442"))
+        assertEquals(ParsedPairingInput("684442", port = 34547), AdbPorts.parsePairingInput("34547:684442"))
+        assertEquals(ParsedPairingInput("684442", port = 34547), AdbPorts.parsePairingInput("34547-684442"))
+        assertEquals(ParsedPairingInput("684442", port = 34547), AdbPorts.parsePairingInput("34547,684442"))
+        assertEquals(ParsedPairingInput("684442", port = 34547), AdbPorts.parsePairingInput("684442 34547"))
+        assertEquals(
+            ParsedPairingInput("684442", host = "192.168.1.5", port = 34547),
+            AdbPorts.parsePairingInput("192.168.1.5:34547 684442"),
+        )
+        assertEquals(
+            ParsedPairingInput("684442", host = "::1", port = 34547),
+            AdbPorts.parsePairingInput("[::1]:34547 684442"),
+        )
+        assertEquals(
+            ParsedPairingInput("684442", host = "192.168.1.5", port = 34547),
+            AdbPorts.parsePairingInput("684442 192.168.1.5:34547"),
+        )
+
+        assertNull(AdbPorts.parsePairingInput(null))
+        assertNull(AdbPorts.parsePairingInput(""))
+        assertNull(AdbPorts.parsePairingInput("   "))
+        assertNull(AdbPorts.parsePairingInput("12345"))
+        assertNull(AdbPorts.parsePairingInput("1234567"))
+        assertNull(AdbPorts.parsePairingInput("0 684442"))
+        assertNull(AdbPorts.parsePairingInput("70000 684442"))
+        assertNull(AdbPorts.parsePairingInput("abc 684442"))
+        assertNull(AdbPorts.parsePairingInput("34547 684442 extra"))
+    }
 }

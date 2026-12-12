@@ -87,10 +87,33 @@ object AdbShellGrant {
         port: Int? = null,
     ): Map<String, Any?> {
         val app = context.applicationContext
-        val pairResult = if (!host.isNullOrBlank() && port != null && AdbPorts.isValidPort(port)) {
-            AdbPairClient.pair(app, host, port, code)
+        val parsed = AdbPorts.parsePairingInput(code)
+            ?: return mapOf(
+                "ok" to false,
+                "message" to app.localizedString(
+                    CommonR.string.adb_err_invalid_code_or_port,
+                    "Invalid code — enter 6 digits, or PORT CODE (e.g. 34547 684442)",
+                ),
+                "host" to null,
+                "port" to null,
+                "paired" to AdbPairClient.isPaired(app),
+                "permissionGranted" to DeveloperPrivacyManager.hasWriteSecureSettingsPermission(app),
+                "status" to getPairingStatusMap(app),
+            ).also { AdbPairingService.recordOutcome(false, it["message"] as String) }
+        val effectivePort = port?.takeIf(AdbPorts::isValidPort) ?: parsed.port
+        val rawHost = host?.trim()?.takeIf { it.isNotEmpty() } ?: parsed.host
+        val pairResult = if (effectivePort != null) {
+            val baseHost = rawHost ?: "127.0.0.1"
+            val primaryHost = AdbPairClient.pickReachablePairHost(baseHost, effectivePort)
+            val first = AdbPairClient.pair(app, primaryHost, effectivePort, parsed.code)
+            val altHost = AdbPairClient.orderedPairHosts(baseHost).firstOrNull { it != primaryHost }
+            if (first.ok || first.rejected || altHost == null) {
+                first
+            } else {
+                AdbPairClient.pair(app, altHost, effectivePort, parsed.code)
+            }
         } else {
-            AdbPairClient.pairWithAutoDiscovery(app, code)
+            AdbPairClient.pairWithAutoDiscovery(app, parsed.code)
         }
         AdbPairingService.recordOutcome(pairResult.ok, pairResult.message)
         var permissionGranted = DeveloperPrivacyManager.hasWriteSecureSettingsPermission(app)
