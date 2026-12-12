@@ -146,11 +146,13 @@ class UpdateInstallerAndCleanerTest {
 
     @Test
     fun confirmationAbandonmentAndExplicitInstallStatusReceiverAreConsistent() {
-        assertTrue(AppPackageInstaller.isConfirmationAbandoned(sessionExists = false, isActive = false, progress = 0f))
-        assertTrue(AppPackageInstaller.isConfirmationAbandoned(sessionExists = false, isActive = true, progress = 0.5f))
-        assertTrue(AppPackageInstaller.isConfirmationAbandoned(sessionExists = true, isActive = false, progress = 0f))
-        assertFalse(AppPackageInstaller.isConfirmationAbandoned(sessionExists = true, isActive = true, progress = 0f))
-        assertFalse(AppPackageInstaller.isConfirmationAbandoned(sessionExists = true, isActive = false, progress = 0.25f))
+        assertTrue(AppPackageInstaller.shouldResolveAsAbandonedOnResume(sessionExists = false))
+        assertFalse(AppPackageInstaller.shouldResolveAsAbandonedOnResume(sessionExists = true))
+
+        assertTrue(AppPackageInstaller.canLaunchConfirmationImmediately(hasLiveActivity = true, isUiVisible = true))
+        assertFalse(AppPackageInstaller.canLaunchConfirmationImmediately(hasLiveActivity = true, isUiVisible = false))
+        assertFalse(AppPackageInstaller.canLaunchConfirmationImmediately(hasLiveActivity = false, isUiVisible = true))
+        assertFalse(AppPackageInstaller.canLaunchConfirmationImmediately(hasLiveActivity = false, isUiVisible = false))
 
         assertTrue(BroadcastReceiver::class.java.isAssignableFrom(UpdateInstallStatusReceiver::class.java))
         assertEquals(

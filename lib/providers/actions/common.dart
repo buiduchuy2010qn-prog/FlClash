@@ -405,25 +405,27 @@ class CommonAction extends _$CommonAction {
     );
     if (system.isAndroid) {
       final status = await app?.installPackage(download.path);
-      if (status != null &&
-          (packageInstallAborted(status) || packageInstallHandedOff(status))) {
-        ref.read(updateDownloadStateProvider.notifier).value = UpdateReady(
-          download.tag,
-          download.path,
-        );
+      if (status == null ||
+          packageInstallAborted(status) ||
+          packageInstallHandedOff(status)) {
+        ref
+            .read(updateDownloadStateProvider.notifier)
+            .value = File(download.path).existsSync()
+            ? UpdateReady(download.tag, download.path)
+            : null;
         return;
       }
-      if (status != null && packageInstallFailed(status)) {
-        ref.read(updateDownloadStateProvider.notifier).value =
-            File(download.path).existsSync() ? download : null;
-        await _showUpdateFailure(
-          download.tag,
-          currentAppLocalizations.updateInstallFailed,
-        );
+      if (packageInstallSucceeded(status)) {
+        ref.read(updateDownloadStateProvider.notifier).value = null;
+        await clearUpdateDownloads();
         return;
       }
-      ref.read(updateDownloadStateProvider.notifier).value = null;
-      await clearUpdateDownloads();
+      ref.read(updateDownloadStateProvider.notifier).value =
+          File(download.path).existsSync() ? download : null;
+      await _showUpdateFailure(
+        download.tag,
+        currentAppLocalizations.updateInstallFailed,
+      );
       return;
     }
     if (macosAppUpdate case final macos?) {

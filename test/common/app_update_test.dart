@@ -348,6 +348,10 @@ void main() {
   test(
     'packageInstallHandedOff is non-failing and prerelease cleanup uses built tag',
     () async {
+      expect(packageInstallSucceeded(0), isTrue);
+      expect(packageInstallSucceeded(3), isFalse);
+      expect(packageInstallSucceeded(100), isFalse);
+      expect(packageInstallSucceeded(4), isFalse);
       expect(packageInstallHandedOff(100), isTrue);
       expect(packageInstallHandedOff(0), isFalse);
       expect(packageInstallFailed(100), isFalse);

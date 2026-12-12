@@ -56,6 +56,8 @@ final class UpdateReady extends UpdateDownload {
 
 const int packageInstallHandedOffStatus = 100;
 
+bool packageInstallSucceeded(int status) => status == 0;
+
 bool packageInstallAborted(int status) => status == 3;
 
 bool packageInstallHandedOff(int status) =>
