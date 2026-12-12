@@ -1,6 +1,7 @@
 package com.follow.clash
 
 import com.follow.clash.common.ServiceRuntimeHooks
+import com.follow.clash.plugins.AppPackageInstaller
 import com.follow.clash.plugins.AppPlugin
 import com.follow.clash.plugins.BatteryPlugin
 import com.follow.clash.plugins.LinkPlugin
@@ -26,6 +27,11 @@ class MainActivity : FlutterActivity() {
         super.onStart()
         ServiceRuntimeHooks.setFlutterUiVisible(true)
         BankGuardService.sync(applicationContext)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppPackageInstaller.notifyActivityResumed()
     }
 
     override fun onStop() {

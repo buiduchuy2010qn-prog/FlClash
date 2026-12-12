@@ -22,6 +22,7 @@ internal class AppDownloadManager(
         title: String?,
         userAgent: String?,
     ): Long {
+        runCatching { clear() }
         destination.parentFile?.mkdirs()
         destination.delete()
         val request = DownloadManager.Request(url.toUri())
@@ -50,6 +51,10 @@ internal class AppDownloadManager(
                 "total" to cursor.getLong(column(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
             )
         }
+    }
+
+    fun remove(id: Long) {
+        runCatching { downloadManager.remove(id) }
     }
 
     // A query only sees the downloads this app started, which are all updates;

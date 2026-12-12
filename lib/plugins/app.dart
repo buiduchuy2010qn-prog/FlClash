@@ -24,9 +24,12 @@ const _platformProbeTimeout = Duration(seconds: 2);
 const _packageInstallSucceeded = 0;
 const _packageInstallAborted = 3;
 const _packageInstallHandedOff = 100;
+const _downloadPaused = 4;
 const _downloadSuccessful = 8;
 const _downloadFailed = 16;
 const _downloadPollInterval = Duration(milliseconds: 500);
+const _downloadPausedStallTimeout = Duration(seconds: 15);
+const _downloadProgressStallTimeout = Duration(seconds: 35);
 
 bool packageInstallFailed(int status) =>
     status != _packageInstallSucceeded &&
@@ -205,12 +208,15 @@ class App extends AppIconSource {
       );
       throw const SystemDownloadException(null);
     }
+    var lastReceived = -1;
+    var lastProgressAt = DateTime.now();
     while (true) {
       await Future.any([
         Future<void>.delayed(_downloadPollInterval),
         cancelToken.whenCancel,
       ]);
       if (cancelToken.cancelError case final error?) {
+        unawaited(removeDownload(id).catchError((_) {}));
         throw error;
       }
       final Map<String, Object?>? state;
@@ -229,18 +235,36 @@ class App extends AppIconSource {
       if (state == null) {
         throw const SystemDownloadException(null);
       }
-      onReceiveProgress(state['received'] as int, state['total'] as int);
-      switch (state['status']) {
-        case _downloadSuccessful:
-          return;
-        case _downloadFailed:
-          throw SystemDownloadException(state['reason'] as int?);
+      final received = state['received'] as int;
+      final total = state['total'] as int;
+      if (received > lastReceived) {
+        lastReceived = received;
+        lastProgressAt = DateTime.now();
+      }
+      onReceiveProgress(received, total);
+      final status = state['status'];
+      if (status == _downloadSuccessful) {
+        return;
+      }
+      if (status == _downloadFailed) {
+        throw SystemDownloadException(state['reason'] as int?);
+      }
+      final stalledFor = DateTime.now().difference(lastProgressAt);
+      if ((status == _downloadPaused &&
+              stalledFor >= _downloadPausedStallTimeout) ||
+          stalledFor >= _downloadProgressStallTimeout) {
+        await removeDownload(id).catchError((_) {});
+        throw SystemDownloadException(state['reason'] as int?);
       }
     }
   }
 
   Future<void> clearDownloads() async {
     await methodChannel.invokeMethod<bool>('clearDownloads');
+  }
+
+  Future<void> removeDownload(int id) async {
+    await methodChannel.invokeMethod<bool>('removeDownload', {'id': id});
   }
 
   /// An accepted update ends this process before its status can arrive.

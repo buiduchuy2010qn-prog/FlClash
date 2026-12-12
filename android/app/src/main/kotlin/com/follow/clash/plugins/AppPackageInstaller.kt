@@ -2,22 +2,24 @@ package com.follow.clash.plugins
 
 import android.app.Activity
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
+import com.follow.clash.UpdateInstallStatusReceiver
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.PendingCallback
-import com.follow.clash.common.registerReceiverCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -32,49 +34,58 @@ internal class AppPackageInstaller(
     @Volatile
     private var activeInstallSessionId: Int? = null
 
+    @Volatile
+    private var activeApk: File? = null
+
+    @Volatile
+    private var awaitingConfirmation = false
+
+    @Volatile
+    private var confirmationLaunchedAtMs = 0L
+
     private var pendingInstallApk: File? = null
 
-    private val installStatusReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent == null) {
-                return
-            }
-            val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
-            if (sessionId == -1 || sessionId != activeInstallSessionId) {
-                return
-            }
-            val status = intent.getIntExtra(
-                PackageInstaller.EXTRA_STATUS,
-                PackageInstaller.STATUS_FAILURE,
-            )
-            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                confirmInstall(intent)
-                return
-            }
-            activeInstallSessionId = null
-            if (status != PackageInstaller.STATUS_SUCCESS) {
-                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                GlobalState.log("Package install ended with $status: $message")
-            }
-            installPackageCallback.resolve(status)
-        }
-    }
-
     fun register(context: Context) {
-        context.registerReceiverCompat(
-            installStatusReceiver,
-            IntentFilter(INSTALL_STATUS_ACTION),
-        )
+        activeInstaller = this
     }
 
     fun unregister(context: Context) {
+        if (activeInstaller === this) {
+            activeInstaller = null
+        }
         pendingInstallApk = null
+        activeApk = null
+        awaitingConfirmation = false
+        confirmationLaunchedAtMs = 0L
         activeInstallSessionId?.let { id ->
             activeInstallSessionId = null
             runCatching { application.packageManager.packageInstaller.abandonSession(id) }
         }
-        runCatching { context.unregisterReceiver(installStatusReceiver) }
         installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
+    }
+
+    private fun handleInstallStatus(intent: Intent) {
+        val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        if (sessionId == -1 || sessionId != activeInstallSessionId) {
+            return
+        }
+        val status = intent.getIntExtra(
+            PackageInstaller.EXTRA_STATUS,
+            PackageInstaller.STATUS_FAILURE,
+        )
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            confirmInstall(sessionId, intent)
+            return
+        }
+        activeInstallSessionId = null
+        awaitingConfirmation = false
+        confirmationLaunchedAtMs = 0L
+        activeApk = null
+        if (status != PackageInstaller.STATUS_SUCCESS) {
+            val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+            GlobalState.log("Package install ended with $status: $message")
+        }
+        installPackageCallback.resolve(status)
     }
 
     fun install(apk: File, callback: (Int) -> Unit) = onMainThread {
@@ -87,6 +98,9 @@ internal class AppPackageInstaller(
             callback,
             supersededValue = PackageInstaller.STATUS_FAILURE_ABORTED,
         )
+        awaitingConfirmation = false
+        confirmationLaunchedAtMs = 0L
+        activeApk = null
         activeInstallSessionId?.let { id ->
             activeInstallSessionId = null
             runCatching { application.packageManager.packageInstaller.abandonSession(id) }
@@ -143,6 +157,41 @@ internal class AppPackageInstaller(
         }
     }
 
+    private fun onActivityResumed() {
+        if (!awaitingConfirmation) {
+            return
+        }
+        val sid = activeInstallSessionId ?: return
+        val launchedAt = confirmationLaunchedAtMs
+        if (SystemClock.elapsedRealtime() - launchedAt < 300L) {
+            return
+        }
+        scope().launch(Dispatchers.IO) {
+            delay(1500L)
+            if (activeInstallSessionId != sid || !awaitingConfirmation) {
+                return@launch
+            }
+            val info = runCatching {
+                application.packageManager.packageInstaller.getSessionInfo(sid)
+            }.getOrNull()
+            if (isConfirmationAbandoned(
+                    sessionExists = info != null,
+                    isActive = info?.isActive == true,
+                    progress = info?.progress ?: 0f,
+                )
+            ) {
+                awaitingConfirmation = false
+                confirmationLaunchedAtMs = 0L
+                activeApk = null
+                if (activeInstallSessionId == sid) {
+                    activeInstallSessionId = null
+                }
+                runCatching { application.packageManager.packageInstaller.abandonSession(sid) }
+                installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
+            }
+        }
+    }
+
     private fun liveActivity(): Activity? {
         val activity = currentActivity() ?: return null
         if (activity.isFinishing || activity.isDestroyed) {
@@ -152,36 +201,67 @@ internal class AppPackageInstaller(
     }
 
     private fun launchApkInstaller(apk: File) {
-        val activity = liveActivity()
-        if (activity != null) {
-            try {
-                val uri = FileProvider.getUriForFile(
-                    application,
-                    "${application.packageName}.update.fileprovider",
-                    apk,
-                )
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(INSTALLER_LAUNCH_FLAGS)
-                    putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-                    putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, application.packageName)
-                }
-                activity.startActivity(intent)
-                installPackageCallback.resolve(STATUS_HANDED_OFF)
-                return
-            } catch (error: Exception) {
-                GlobalState.log(
-                    "FileProvider APK launch failed, falling back to PackageInstaller: $error",
-                )
-            }
-        }
+        activeApk = apk
+        awaitingConfirmation = false
+        confirmationLaunchedAtMs = 0L
         scope().launch(Dispatchers.IO) {
             try {
                 commitInstallSession(apk)
             } catch (error: Exception) {
-                GlobalState.log("Package install failed: $error")
-                installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
+                GlobalState.log("PackageInstaller session failed, falling back to FileProvider: $error")
+                onMainThread {
+                    if (activeApk == apk) {
+                        launchViaFileProviderOrFail(apk)
+                    }
+                }
             }
+        }
+    }
+
+    private fun launchViaFileProviderOrFail(apk: File) {
+        activeApk = null
+        if (!launchViaFileProvider(apk)) {
+            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
+        }
+    }
+
+    private fun launchViaFileProvider(apk: File): Boolean {
+        val activity = liveActivity() ?: return false
+        try {
+            val uri = FileProvider.getUriForFile(
+                application,
+                "${application.packageName}.update.fileprovider",
+                apk,
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                clipData = ClipData.newRawUri(null, uri)
+                addFlags(INSTALLER_LAUNCH_FLAGS)
+                putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+                putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, application.packageName)
+            }
+            @Suppress("DEPRECATION")
+            val handlers = application.packageManager.queryIntentActivities(
+                intent,
+                PackageManager.MATCH_DEFAULT_ONLY,
+            )
+            for (resolve in handlers) {
+                val pkg = resolve.activityInfo?.packageName ?: continue
+                runCatching {
+                    application.grantUriPermission(
+                        pkg,
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+            }
+            activity.startActivity(intent)
+            activeApk = null
+            installPackageCallback.resolve(STATUS_HANDED_OFF)
+            return true
+        } catch (error: Exception) {
+            GlobalState.log("FileProvider APK launch failed: $error")
+            return false
         }
     }
 
@@ -203,13 +283,19 @@ internal class AppPackageInstaller(
         ).apply {
             setAppPackageName(application.packageName)
             setSize(apk.length())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setInstallReason(PackageManager.INSTALL_REASON_USER)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+            }
         }
         val sessionId = installer.createSession(params)
         activeInstallSessionId = sessionId
         try {
             installer.openSession(sessionId).use { session ->
                 apk.inputStream().use { input ->
-                    session.openWrite(apk.name, 0, apk.length()).use { output ->
+                    session.openWrite("base.apk", 0, apk.length()).use { output ->
                         input.copyTo(output, 1 shl 16)
                         session.fsync(output)
                     }
@@ -226,7 +312,7 @@ internal class AppPackageInstaller(
     }
 
     private fun installStatusIntent(sessionId: Int): PendingIntent {
-        val intent = Intent(INSTALL_STATUS_ACTION).setPackage(application.packageName)
+        val intent = buildInstallStatusIntent(application)
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_MUTABLE
         } else {
@@ -240,18 +326,29 @@ internal class AppPackageInstaller(
         )
     }
 
-    private fun confirmInstall(intent: Intent) = onMainThread {
+    private fun confirmInstall(sessionId: Int, intent: Intent) = onMainThread {
+        if (activeInstallSessionId != sessionId) {
+            return@onMainThread
+        }
         val confirmation = IntentCompat.getParcelableExtra(
             intent,
             Intent.EXTRA_INTENT,
             Intent::class.java,
         )
         if (confirmation == null) {
+            runCatching { application.packageManager.packageInstaller.abandonSession(sessionId) }
             activeInstallSessionId = null
+            val apk = activeApk
+            activeApk = null
+            if (apk != null && launchViaFileProvider(apk)) {
+                return@onMainThread
+            }
             installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
             return@onMainThread
         }
         confirmation.flags = confirmation.flags and URI_GRANT_FLAGS.inv()
+        awaitingConfirmation = true
+        confirmationLaunchedAtMs = SystemClock.elapsedRealtime()
         try {
             val activity = liveActivity()
             if (activity != null) {
@@ -263,12 +360,23 @@ internal class AppPackageInstaller(
             }
         } catch (error: Exception) {
             GlobalState.log("Package install confirmation launch failed: $error")
+            awaitingConfirmation = false
+            confirmationLaunchedAtMs = 0L
+            runCatching { application.packageManager.packageInstaller.abandonSession(sessionId) }
             activeInstallSessionId = null
-            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
+            val apk = activeApk
+            activeApk = null
+            if (apk != null && liveActivity() != null && launchViaFileProvider(apk)) {
+                return@onMainThread
+            }
+            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
         }
     }
 
     internal companion object {
+        @Volatile
+        private var activeInstaller: AppPackageInstaller? = null
+
         const val STATUS_HANDED_OFF = 100
         const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
         const val INSTALL_PACKAGES_PERMISSION_REQUEST_CODE = 1007
@@ -280,6 +388,25 @@ internal class AppPackageInstaller(
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                 Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                 Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+
+        fun dispatchInstallStatus(intent: Intent) {
+            activeInstaller?.handleInstallStatus(intent)
+        }
+
+        fun notifyActivityResumed() {
+            activeInstaller?.onActivityResumed()
+        }
+
+        internal fun buildInstallStatusIntent(context: Context): Intent =
+            Intent(context, UpdateInstallStatusReceiver::class.java).apply {
+                action = INSTALL_STATUS_ACTION
+            }
+
+        internal fun isConfirmationAbandoned(
+            sessionExists: Boolean,
+            isActive: Boolean,
+            progress: Float,
+        ): Boolean = !sessionExists || (!isActive && progress <= 0f)
 
         fun isValidApkFile(file: File): Boolean {
             if (!file.exists() || !file.isFile || file.length() < 4L) {

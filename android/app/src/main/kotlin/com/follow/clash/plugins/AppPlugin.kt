@@ -299,6 +299,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 downloads.clear()
                 true
             }
+            "removeDownload" -> reply(result) {
+                downloads.remove(requireNotNull(call.argument<Number>("id")).toLong())
+                true
+            }
             "installPackage" -> {
                 val path = call.argument<String>("path")
                 if (path == null) {

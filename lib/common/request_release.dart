@@ -449,46 +449,94 @@ class ReleaseDiscovery {
       }
       await safeDeletePath(path);
     }
+    final partPath = '$path.part';
+    await safeDeletePath(partPath);
     final uri = releaseAssetUri(tag, name);
-    await _releaseFile(name, () async {
-      final downloader = systemReleaseDownloaderOverride ?? app?.downloadFile;
-      if (downloader != null) {
-        try {
-          await downloader(
-            uri,
-            path,
-            title: name,
-            onReceiveProgress: onReceiveProgress ?? (_, _) {},
-            cancelToken: cancelToken ?? CancelToken(),
-          );
-          return;
-        } on SystemDownloadException catch (error) {
-          if (error.reason == HttpStatus.notFound ||
-              (cancelToken?.isCancelled ?? false)) {
-            rethrow;
+    try {
+      await _releaseFile(
+        name,
+        () => _downloadAndVerifyPart(
+          uri: uri,
+          name: name,
+          partPath: partPath,
+          expected: expected,
+          onReceiveProgress: onReceiveProgress,
+          onVerifying: onVerifying,
+          cancelToken: cancelToken,
+        ),
+      );
+      await File(partPath).replaceTarget(path);
+      return path;
+    } finally {
+      await safeDeletePath(partPath);
+    }
+  }
+
+  Future<void> _downloadAndVerifyPart({
+    required Uri uri,
+    required String name,
+    required String partPath,
+    required String expected,
+    ProgressCallback? onReceiveProgress,
+    void Function()? onVerifying,
+    CancelToken? cancelToken,
+  }) async {
+    final downloader = systemReleaseDownloaderOverride ?? app?.downloadFile;
+    if (downloader != null) {
+      var fallback = false;
+      try {
+        await downloader(
+          uri,
+          partPath,
+          title: name,
+          onReceiveProgress: onReceiveProgress ?? (_, _) {},
+          cancelToken: cancelToken ?? CancelToken(),
+        );
+        final staged = File(partPath);
+        if (staged.existsSync() && staged.lengthSync() > 0) {
+          onVerifying?.call();
+          if (await fileSha256(partPath) == expected) {
+            return;
           }
           commonPrint.log(
-            'System download failed (${error.reason}), falling back to HTTP',
+            'System download digest mismatch for $name, falling back to HTTP',
             logLevel: LogLevel.warning,
           );
-          await safeDeletePath(path);
-          try {
-            await app?.clearDownloads();
-          } catch (_) {}
+        } else {
+          commonPrint.log(
+            'System download missing file for $name, falling back to HTTP',
+            logLevel: LogLevel.warning,
+          );
         }
+        fallback = true;
+      } on SystemDownloadException catch (error) {
+        if (error.reason == HttpStatus.notFound ||
+            (cancelToken?.isCancelled ?? false)) {
+          rethrow;
+        }
+        commonPrint.log(
+          'System download failed (${error.reason}), falling back to HTTP',
+          logLevel: LogLevel.warning,
+        );
+        fallback = true;
       }
-      await releaseDio.downloadUri(
-        uri,
-        path,
-        onReceiveProgress: onReceiveProgress,
-        cancelToken: cancelToken,
-      );
-    });
+      if (fallback) {
+        await safeDeletePath(partPath);
+        try {
+          await app?.clearDownloads();
+        } catch (_) {}
+      }
+    }
+    await releaseDio.downloadUri(
+      uri,
+      partPath,
+      onReceiveProgress: onReceiveProgress,
+      cancelToken: cancelToken,
+    );
     onVerifying?.call();
-    if (await fileSha256(path) != expected) {
+    if (await fileSha256(partPath) != expected) {
       throw ReleaseNotVerifiedException(name);
     }
-    return path;
   }
 }
 

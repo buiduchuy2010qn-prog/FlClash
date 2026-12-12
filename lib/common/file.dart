@@ -53,6 +53,11 @@ extension FileExt on File {
     }
   }
 
+  Future<void> replaceTarget(String target) async {
+    await safeDeletePath(target);
+    await _renameRetryingWhileHeldOpen(target);
+  }
+
   Future<void> _renameRetryingWhileHeldOpen(String target) async {
     for (var attempt = 1; ; attempt++) {
       try {

@@ -145,4 +145,77 @@ void main() {
     );
     expect(adapter.paths, [sumsPath]);
   });
+
+  test(
+    'falls back to releaseDio when DownloadManager leaves missing or corrupt part file',
+    () async {
+      for (final corruptBytes in <List<int>?>[
+        null,
+        const [9, 8, 7, 6],
+      ]) {
+        var systemAttempts = 0;
+        systemReleaseDownloaderOverride =
+            (
+              uri,
+              path, {
+              required title,
+              required onReceiveProgress,
+              required cancelToken,
+            }) async {
+              systemAttempts++;
+              if (corruptBytes != null) {
+                await File(path).writeAsBytes(corruptBytes);
+              }
+            };
+        final adapter = _MapAdapter({
+          sumsPath: () => ResponseBody.fromString('$digest  $name\n', 200),
+          '$releasePrefix/$name': () => ResponseBody.fromBytes(payload, 200),
+        });
+        final req = Request()..releaseDio.httpClientAdapter = adapter;
+
+        final path = await req.downloadVerifiedRelease(
+          tag: 'v0.9.69',
+          name: name,
+          directory: dir.path,
+        );
+
+        expect(systemAttempts, 1);
+        expect(adapter.paths, [sumsPath, '$releasePrefix/$name']);
+        expect(await File(path).readAsBytes(), payload);
+        expect(File('$path.part').existsSync(), isFalse);
+        await File(path).delete();
+      }
+    },
+  );
+
+  test('reuses verified final APK on disk without re-downloading', () async {
+    final finalFile = File('${dir.path}${Platform.pathSeparator}$name');
+    await finalFile.writeAsBytes(payload);
+    var systemAttempts = 0;
+    systemReleaseDownloaderOverride =
+        (
+          uri,
+          path, {
+          required title,
+          required onReceiveProgress,
+          required cancelToken,
+        }) async {
+          systemAttempts++;
+        };
+    final adapter = _MapAdapter({
+      sumsPath: () => ResponseBody.fromString('$digest  $name\n', 200),
+    });
+    final req = Request()..releaseDio.httpClientAdapter = adapter;
+
+    final path = await req.downloadVerifiedRelease(
+      tag: 'v0.9.69',
+      name: name,
+      directory: dir.path,
+    );
+
+    expect(path, finalFile.path);
+    expect(systemAttempts, 0);
+    expect(adapter.paths, [sumsPath]);
+    expect(File('$path.part').existsSync(), isFalse);
+  });
 }
