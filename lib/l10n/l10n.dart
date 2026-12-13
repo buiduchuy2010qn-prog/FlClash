@@ -12797,6 +12797,12 @@ abstract class AppLocalizations {
   /// **'Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)'**
   String get bankPrivacyGuardUsageNeed;
 
+  /// No description provided for @bankPrivacyGuardUsageNeedGuard.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage Access granted — tap here to enable Persistent Guard monitoring'**
+  String get bankPrivacyGuardUsageNeedGuard;
+
   /// No description provided for @bankPrivacyGuardNotifPermTitle.
   ///
   /// In en, this message translates to:
@@ -12854,7 +12860,7 @@ abstract class AppLocalizations {
   /// No description provided for @resetCellularIpDesc.
   ///
   /// In en, this message translates to:
-  /// **'Cycles mobile data for ~2s via Shizuku / Root to obtain a fresh carrier IP and reset sockets'**
+  /// **'Cycles Airplane Mode (~3s) via Shizuku / ADB / Root to obtain a fresh 4G/5G carrier IP (uses Mobile Data toggle if Hotspot is active)'**
   String get resetCellularIpDesc;
 
   /// No description provided for @resetCellularIpRunning.
@@ -12884,8 +12890,62 @@ abstract class AppLocalizations {
   /// No description provided for @resetCellularIpConfirmDesc.
   ///
   /// In en, this message translates to:
-  /// **'Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.'**
+  /// **'Briefly cycles Airplane Mode (~3s) to force a new 4G/5G carrier IP and refresh active sockets. Automatically switches to Mobile Data toggle when Hotspot or Wireless ADB over Wi-Fi is active. Note: when VPN is on, your VPN server IP only changes when switching proxy nodes.'**
   String get resetCellularIpConfirmDesc;
+
+  /// No description provided for @resetCellularIpModeAirplane.
+  ///
+  /// In en, this message translates to:
+  /// **'Airplane Mode'**
+  String get resetCellularIpModeAirplane;
+
+  /// No description provided for @resetCellularIpModeData.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile Data'**
+  String get resetCellularIpModeData;
+
+  /// No description provided for @resetCellularIpChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'4G/5G IP changed ({mode}): {before} -> {after}'**
+  String resetCellularIpChanged(String mode, String before, String after);
+
+  /// No description provided for @resetCellularIpUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycled {mode}, but the carrier assigned the same IP ({ip}). Try again in a few seconds.'**
+  String resetCellularIpUnchanged(String mode, String ip);
+
+  /// No description provided for @resetCellularIpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'4G/5G reconnected ({mode}): {ip}'**
+  String resetCellularIpReconnected(String mode, String ip);
+
+  /// No description provided for @resetCellularIpReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycled {mode}, waiting for 4G/5G to reconnect. Check signal before trying again.'**
+  String resetCellularIpReconnecting(String mode);
+
+  /// No description provided for @resetCellularIpWifiActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycled {mode} while Wi-Fi is active; turn off Wi-Fi first to see and rotate your 4G/5G IP.'**
+  String resetCellularIpWifiActive(String mode);
+
+  /// No description provided for @resetCellularIpDataOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data is turned off. Enable 4G/5G first to rotate your cellular IP.'**
+  String get resetCellularIpDataOff;
+
+  /// No description provided for @resetCellularIpAirplaneOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Airplane Mode is active. Turn it off before rotating 4G/5G IP.'**
+  String get resetCellularIpAirplaneOn;
 
   /// No description provided for @dashboardMoveUp.
   ///

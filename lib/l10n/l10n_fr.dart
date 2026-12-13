@@ -7482,6 +7482,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Appuyer pour autoriser l\'accès aux données d\'utilisation (via ADB ou Paramètres)';
 
   @override
+  String get bankPrivacyGuardUsageNeedGuard =>
+      'Accès aux données accordé — appuyez pour activer la garde continue';
+
+  @override
   String get bankPrivacyGuardNotifPermTitle =>
       'Autorisation de notification requise';
 
@@ -7514,7 +7518,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get resetCellularIpDesc =>
-      'Coupe/réactive les données mobiles ~2s via Shizuku / Root pour obtenir une nouvelle IP';
+      'Bascule le mode Avion (~3s) via Shizuku / ADB / Root pour renouveler l’IP 4G/5G (utilise les données mobiles si le hotspot est actif)';
 
   @override
   String get resetCellularIpRunning => 'Réinitialisation IP 4G/5G...';
@@ -7533,7 +7537,46 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get resetCellularIpConfirmDesc =>
-      'Coupe temporairement les données mobiles pendant ~2 s afin d\'obtenir une nouvelle adresse IP opérateur et d\'actualiser les connexions.';
+      'Bascule brièvement le mode Avion (~3 s) pour obtenir une nouvelle IP 4G/5G opérateur et actualiser les connexions. Passe automatiquement aux données mobiles si le point d’accès ou l’ADB sans fil sur Wi-Fi est actif. Note : avec le VPN activé, l’IP VPN ne change qu’en changeant de nœud proxy.';
+
+  @override
+  String get resetCellularIpModeAirplane => 'Mode Avion';
+
+  @override
+  String get resetCellularIpModeData => 'Données mobiles';
+
+  @override
+  String resetCellularIpChanged(String mode, String before, String after) {
+    return 'IP 4G/5G changée ($mode) : $before -> $after';
+  }
+
+  @override
+  String resetCellularIpUnchanged(String mode, String ip) {
+    return '$mode relancé, mais l’opérateur a réattribué la même IP ($ip). Réessayez dans quelques secondes.';
+  }
+
+  @override
+  String resetCellularIpReconnected(String mode, String ip) {
+    return '4G/5G reconnecté ($mode) : $ip';
+  }
+
+  @override
+  String resetCellularIpReconnecting(String mode) {
+    return '$mode basculé, reconnexion 4G/5G en cours. Vérifiez le signal avant de réessayer.';
+  }
+
+  @override
+  String resetCellularIpWifiActive(String mode) {
+    return '$mode basculé alors que le Wi-Fi est actif ; coupez le Wi-Fi d’abord pour voir et renouveler l’IP 4G/5G.';
+  }
+
+  @override
+  String get resetCellularIpDataOff =>
+      'Les données mobiles sont désactivées. Activez la 4G/5G d’abord.';
+
+  @override
+  String get resetCellularIpAirplaneOn =>
+      'Le mode Avion est activé. Désactivez-le avant de renouveler l’IP 4G/5G.';
 
   @override
   String get dashboardMoveUp => 'Monter';

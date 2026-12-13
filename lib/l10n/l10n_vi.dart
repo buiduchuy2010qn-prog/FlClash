@@ -7431,6 +7431,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chạm để cấp quyền Truy cập dữ liệu sử dụng (tự cấp qua ADB hoặc mở Cài đặt)';
 
   @override
+  String get bankPrivacyGuardUsageNeedGuard =>
+      'Đã có quyền đọc app — chạm để bật Theo dõi liên tục trên thanh thông báo';
+
+  @override
   String get bankPrivacyGuardNotifPermTitle => 'Cần cấp quyền Thông báo';
 
   @override
@@ -7462,7 +7466,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get resetCellularIpDesc =>
-      'Tắt/bật lại dữ liệu di động ~2 giây qua Shizuku / Root để xin IP mới và làm mới kết nối';
+      'Bật/tắt Chế độ Máy bay ~3 giây qua Shizuku / ADB / Root để đổi IP sóng 4G/5G (tự chuyển sang tắt/bật 4G nếu đang phát Wi-Fi)';
 
   @override
   String get resetCellularIpRunning => 'Đang đổi IP 4G/5G...';
@@ -7481,7 +7485,46 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get resetCellularIpConfirmDesc =>
-      'Tạm ngắt dữ liệu di động trong khoảng 2 giây để nhận IP nhà mạng mới và làm mới các kết nối đang mở.';
+      'Tạm bật/tắt Chế độ Máy bay (~3 giây) để ép nhà mạng cấp IP 4G/5G mới và làm mới kết nối. Tự chuyển sang tắt/bật Dữ liệu di động nếu đang phát Wi-Fi hoặc dùng ADB không dây qua Wi-Fi. Lưu ý: nếu đang bật VPN, IP máy chủ VPN chỉ đổi khi bạn đổi node proxy.';
+
+  @override
+  String get resetCellularIpModeAirplane => 'Chế độ Máy bay';
+
+  @override
+  String get resetCellularIpModeData => 'Dữ liệu di động';
+
+  @override
+  String resetCellularIpChanged(String mode, String before, String after) {
+    return 'Đã đổi IP 4G/5G ($mode): $before → $after';
+  }
+
+  @override
+  String resetCellularIpUnchanged(String mode, String ip) {
+    return 'Đã tắt/bật lại $mode, nhưng nhà mạng vẫn cấp lại IP cũ ($ip). Hãy thử lại sau vài giây.';
+  }
+
+  @override
+  String resetCellularIpReconnected(String mode, String ip) {
+    return 'Đã kết nối lại 4G/5G ($mode): $ip';
+  }
+
+  @override
+  String resetCellularIpReconnecting(String mode) {
+    return 'Đã bật/tắt $mode, sóng 4G/5G vẫn đang nối lại (chưa nhận IP mới). Hãy kiểm tra lại cột sóng.';
+  }
+
+  @override
+  String resetCellularIpWifiActive(String mode) {
+    return 'Đã bật/tắt $mode khi Wi-Fi đang bật; hãy tắt Wi-Fi nếu muốn dùng và đổi IP 4G/5G.';
+  }
+
+  @override
+  String get resetCellularIpDataOff =>
+      'Dữ liệu di động đang tắt. Hãy bật 4G/5G trước khi đổi IP.';
+
+  @override
+  String get resetCellularIpAirplaneOn =>
+      'Chế độ Máy bay đang bật. Hãy tắt trước khi đổi IP 4G/5G.';
 
   @override
   String get dashboardMoveUp => 'Chuyển lên';

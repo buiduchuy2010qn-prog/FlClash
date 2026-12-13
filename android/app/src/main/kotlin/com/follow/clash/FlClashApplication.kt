@@ -23,6 +23,7 @@ class FlClashApplication : Application() {
         ServiceRuntimeHooks.tetherListener = object : TetherLifecycleListener {
             override fun onVpnStarted(context: Context) {
                 val appCtx = context.applicationContext
+                BankGuardService.sync(appCtx)
                 GlobalState.launch(Dispatchers.IO) {
                     if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
                         ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
@@ -68,11 +69,7 @@ class FlClashApplication : Application() {
         UsageCollector.launch()
         VpnWidgetController.launch()
         AutoVpnController.launch()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            OemCompatHelper.isBatteryUnrestricted(this)
-        ) {
-            BankGuardService.sync(this)
-        }
+        BankGuardService.sync(this)
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&

@@ -252,9 +252,27 @@ class TetherUserService() : ITetherService.Stub() {
         return TetherShellContext.applyDeveloperSettings(ctx, devEnabled, adbEnabled, adbWifiEnabled)
     }
 
+    private fun isAnyUsbTetherInterfaceUp(): Boolean = runCatching {
+        val ifaces = NetworkInterface.getNetworkInterfaces() ?: return false
+        while (ifaces.hasMoreElements()) {
+            val ni = ifaces.nextElement()
+            val up = runCatching { ni.isUp && !ni.isLoopback }.getOrDefault(false)
+            if (up && TetherClientDiscovery.isUsbOrEthInterfaceName(ni.name.orEmpty())) {
+                return true
+            }
+        }
+        false
+    }.getOrDefault(false)
+
     override fun resetCellularNetwork(airplaneMode: Boolean, holdMs: Int): String {
         val ctx = runCatching { resolveShellContext() }.getOrNull()
-        return TetherShellContext.resetCellularNetwork(ctx, airplaneMode, holdMs)
+        val hotspotActive = runCatching {
+            isWifiHotspotActive() ||
+                isTetheringActive() ||
+                liveTetheredIfaces.get().isNotEmpty() ||
+                isAnyUsbTetherInterfaceUp()
+        }.getOrDefault(false)
+        return TetherCellularReset.resetCellularNetwork(ctx, airplaneMode, holdMs, hotspotActive)
     }
 
     override fun getLastError(): String = synchronized(lock) { lastErrorMessage }
@@ -633,7 +651,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 14
+        const val CONTRACT_VERSION = 15
         const val SHELL_PACKAGE = TetherShellContext.SHELL_PACKAGE
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
@@ -659,8 +677,15 @@ class TetherUserService() : ITetherService.Stub() {
             uid: Int,
             adbEnabled: Int,
             wifiConnected: Boolean,
+            hotspotActive: Boolean = false,
+            adbWifiEnabled: Int = 0,
         ): Pair<String, Boolean> = TetherClientDiscovery.resolveCellularResetStrategy(
-            requestedAirplane, uid, adbEnabled, wifiConnected,
+            requestedAirplane,
+            uid,
+            adbEnabled,
+            wifiConnected,
+            hotspotActive,
+            adbWifiEnabled,
         )
 
         fun isDownstreamHotspotInterfaceName(name: String): Boolean =

@@ -7073,6 +7073,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bankPrivacyGuardUsageNeed => 'タップで使用状況へのアクセスを許可（ADBで自動付与または設定を開く）';
 
   @override
+  String get bankPrivacyGuardUsageNeedGuard => '使用状況アクセス許可済み — タップして常時監視を有効化';
+
+  @override
   String get bankPrivacyGuardNotifPermTitle => '通知権限が必要です';
 
   @override
@@ -7103,7 +7106,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get resetCellularIpDesc =>
-      'Shizuku / Root 経由でモバイルデータを約2秒再接続し、新しい IP を取得します';
+      'Shizuku / ADB / Root 経由で機内モードを約3秒切り替え、4G/5G IPを更新します（テザリング中はモバイルデータ切替）';
 
   @override
   String get resetCellularIpRunning => '4G/5G IP をリセット中...';
@@ -7120,7 +7123,45 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get resetCellularIpConfirmDesc =>
-      'モバイルデータを約2秒間一時切断し、新しいキャリアIPの取得と接続のリフレッシュを行います。';
+      '機内モードを約3秒間オン/オフして新しい 4G/5G キャリア IP を取得し、接続を更新します。テザリング中や Wi-Fi 経由のワイヤレス ADB 使用時は自動でモバイルデータ切替に切り替わります。※VPN接続中の場合、VPNサーバーIPはプロキシノードを変更したときのみ変わります。';
+
+  @override
+  String get resetCellularIpModeAirplane => '機内モード';
+
+  @override
+  String get resetCellularIpModeData => 'モバイルデータ';
+
+  @override
+  String resetCellularIpChanged(String mode, String before, String after) {
+    return '4G/5G IP を変更しました ($mode): $before -> $after';
+  }
+
+  @override
+  String resetCellularIpUnchanged(String mode, String ip) {
+    return '$mode を切り替えましたが、同じ IP ($ip) が再割り当てされました。数秒後に再試行してください。';
+  }
+
+  @override
+  String resetCellularIpReconnected(String mode, String ip) {
+    return '4G/5G 再接続完了 ($mode): $ip';
+  }
+
+  @override
+  String resetCellularIpReconnecting(String mode) {
+    return '$mode を切り替えました。4G/5G の再接続を待機しています。電波状況を確認してください。';
+  }
+
+  @override
+  String resetCellularIpWifiActive(String mode) {
+    return 'Wi-Fi 接続中に $mode を切り替えました。4G/5G IP を確認・更新するには Wi-Fi をオフにしてください。';
+  }
+
+  @override
+  String get resetCellularIpDataOff => 'モバイルデータがオフです。先に 4G/5G を有効にしてください。';
+
+  @override
+  String get resetCellularIpAirplaneOn =>
+      '機内モードがオンです。4G/5G IP を更新する前にオフにしてください。';
 
   @override
   String get dashboardMoveUp => '上へ移動';

@@ -53,9 +53,11 @@ internal val BUILTIN_BANK_PACKAGES = setOf(
     "com.vnpay.vpbankonline",
     "com.tpb.mb.gprsandroid",
     "com.sacombank.ewallet",
+    "com.sacombank.mbanking",
     "vn.shb.mbanking",
     "com.vnpay.hdbank",
     "com.ocb.omniextra",
+    "com.ocb.omni",
     "com.vnpay.Agribank3g",
     "vn.cake.bank",
     "xyz.be.cake",
@@ -64,6 +66,7 @@ internal val BUILTIN_BANK_PACKAGES = setOf(
     "vn.zalopay.app",
     "vn.com.vng.zalopay",
     "vn.vnpay.wallet",
+    "com.vnptit.vnptpay",
     "com.bplus.vtpay",
     "com.MSB.mbank",
     "com.msb.digibank.retail",
@@ -72,6 +75,7 @@ internal val BUILTIN_BANK_PACKAGES = setOf(
     "com.lpbank.lv24h",
     "vn.com.lpbank.digibank",
     "com.vib.myvib2",
+    "com.vib.myvib",
     "com.shopee.sz",
     "com.beeasy.toppay",
     "com.shinhan.global.vn.bank",
@@ -105,6 +109,24 @@ internal fun isWatchedBankPackage(
     if (clean.isEmpty()) return false
     if (clean in BUILTIN_BANK_PACKAGES || clean in customSafeApps) return true
     return BUILTIN_BANK_PREFIXES.any { clean.startsWith(it) }
+}
+
+internal val TRANSIENT_SYSTEM_OVERLAY_PACKAGES = setOf(
+    "com.android.systemui",
+    "com.google.android.permissioncontroller",
+    "com.android.permissioncontroller",
+    "com.samsung.android.biometrics.app.setting",
+    "com.android.packageinstaller",
+    "android",
+)
+
+internal fun resolveForegroundResumedPackage(resumedPackages: List<String>): String? {
+    for (i in resumedPackages.indices.reversed()) {
+        val pkg = resumedPackages[i].trim()
+        if (pkg.isEmpty() || pkg in TRANSIENT_SYSTEM_OVERLAY_PACKAGES) continue
+        return pkg
+    }
+    return null
 }
 
 internal fun shouldTriggerBankAlert(

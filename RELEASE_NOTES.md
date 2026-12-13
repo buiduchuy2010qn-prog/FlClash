@@ -1,3 +1,3 @@
-- Hỗ trợ nhập trực tiếp cổng và mã ghép nối ADB không dây ngay trên thanh thông báo (vd: 34547 684442) để vượt lỗi chặn quét cổng mDNS trên Android 15 đến 17, đồng thời sửa lỗi bỏ qua cổng khi nhập thủ công không điền địa chỉ IP
-- Nâng cấp Tự động bật VPN theo mạng (AutoVpn): nhận diện sẵn trạng thái 4G và Wi-Fi ngay lúc khởi động và gửi thông báo chạm để mở nhanh nếu Android 14+ chặn tự bật VPN chạy nền
-- Tự khôi phục Gỡ lỗi không dây khi bật phát Wi-Fi VPN trên mạng Wi-Fi (chỉ thực hiện khi có quyền, đang bật Wi-Fi và tắt Bảo vệ Ngân hàng, tuyệt đối không tự bật Gỡ lỗi USB) cùng khởi tạo sớm tiến trình phát mạng khi mở ứng dụng
+- Khôi phục cảnh báo khi mở ứng dụng ngân hàng lúc đang bật Gỡ lỗi USB/Không dây: tự bật canh gác ngay khi cấp quyền Truy cập sử dụng, đồng bộ lại dịch vụ khi mở app hoặc bật VPN và lọc lớp phủ hệ thống để không bỏ sót app ngân hàng
+- Sửa toàn diện Đổi IP 4G/5G: lọc đúng giao diện mạng di động (tránh nhầm VoLTE/IMS và giữ tương thích SIM 0đ), kiểm tra trước trạng thái tắt 4G hoặc bật chế độ máy bay, khôi phục an toàn không lệch trạng thái radio và hỗ trợ fallback Root đầy đủ
+- Tránh treo dò cổng mDNS khi chưa cấp quyền đặc quyền, tự làm mới kết nối Core sau khi đổi IP 4G và tôn trọng chế độ ẩn IP trên thông báo kết quả

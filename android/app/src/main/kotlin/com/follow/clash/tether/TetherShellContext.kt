@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -238,7 +236,7 @@ internal object TetherShellContext {
         val pkg = packageName?.trim().orEmpty()
         if (pkg.isEmpty() || !SAFE_PACKAGE_REGEX.matches(pkg)) return false
         return TetherClientDiscovery.runShellExit(
-            "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1 && (appops set $pkg GET_USAGE_STATS allow 2>/dev/null || true)",
+            "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS 2>&1 && (cmd appops set $pkg GET_USAGE_STATS allow 2>/dev/null || appops set $pkg GET_USAGE_STATS allow 2>/dev/null || true)",
             timeoutMs = 4000L,
         ) == 0
     }
@@ -288,73 +286,5 @@ internal object TetherShellContext {
             }
         }
         return anyWritten
-    }
-
-    fun resetCellularNetwork(shellContext: Context?, airplaneMode: Boolean, holdMs: Int): String {
-        val uid = Process.myUid()
-        if (uid != 2000 && uid != 0) {
-            return "{\"ok\":false,\"mode\":\"none\",\"downgraded\":false,\"error\":\"privileged_uid_required\"}"
-        }
-        val delayMs = holdMs.coerceIn(1000, 4000).toLong()
-        val adbEnabled = runCatching {
-            val cr = shellContext?.contentResolver ?: return@runCatching 0
-            Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0)
-        }.getOrDefault(0)
-        val wifiConnected = runCatching {
-            val cm = shellContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return@runCatching adbEnabled == 0
-            @Suppress("DEPRECATION")
-            cm.allNetworks.any { network ->
-                val caps = cm.getNetworkCapabilities(network) ?: return@any false
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-            }
-        }.getOrDefault(adbEnabled == 0)
-
-        val (strategy, downgraded) = TetherClientDiscovery.resolveCellularResetStrategy(
-            requestedAirplane = airplaneMode,
-            uid = uid,
-            adbEnabled = adbEnabled,
-            wifiConnected = wifiConnected,
-        )
-
-        var lastCmdError = ""
-        val ok = if (strategy == "airplane") {
-            val enabledOk = TetherClientDiscovery.runShellExit("cmd connectivity airplane-mode enable >/dev/null 2>&1") == 0
-            var restoredOk = false
-            if (enabledOk) {
-                try {
-                    Thread.sleep(delayMs)
-                } finally {
-                    val offExit = TetherClientDiscovery.runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1")
-                    restoredOk = if (offExit == 0) {
-                        true
-                    } else {
-                        runCatching { Thread.sleep(300L) }
-                        TetherClientDiscovery.runShellExit("cmd connectivity airplane-mode disable >/dev/null 2>&1") == 0
-                    }
-                }
-            }
-            if (!enabledOk || !restoredOk) lastCmdError = "airplane_toggle_failed"
-            enabledOk && restoredOk
-        } else {
-            val offExit = TetherClientDiscovery.runShellExit("svc data disable >/dev/null 2>&1")
-            var restoredOk = false
-            try {
-                Thread.sleep(delayMs)
-            } finally {
-                val onExit = TetherClientDiscovery.runShellExit("svc data enable >/dev/null 2>&1")
-                restoredOk = if (onExit == 0) {
-                    true
-                } else {
-                    runCatching { Thread.sleep(300L) }
-                    TetherClientDiscovery.runShellExit("svc data enable >/dev/null 2>&1") == 0
-                }
-            }
-            if (offExit != 0 || !restoredOk) lastCmdError = "svc_data_toggle_failed"
-            offExit == 0 && restoredOk
-        }
-
-        return "{\"ok\":$ok,\"mode\":\"${TetherClientDiscovery.escapeJson(strategy)}\"," +
-            "\"downgraded\":$downgraded,\"error\":\"${TetherClientDiscovery.escapeJson(lastCmdError)}\"}"
     }
 }

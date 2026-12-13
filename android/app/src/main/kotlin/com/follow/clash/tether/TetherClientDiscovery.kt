@@ -8,7 +8,33 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 internal object TetherClientDiscovery {
+    internal data class ShellCommandResult(
+        val exitCode: Int,
+        val output: String,
+    )
+
     private const val MAX_COMMAND_OUTPUT_BYTES = 512 * 1024
+    private val SHELL_TOGGLE_FAILURE_TOKENS = listOf(
+        "exception",
+        "permission denial",
+        "permission denied",
+        "failed",
+        "error:",
+        "error ",
+        "inaccessible",
+        "not found",
+        "not allowed",
+        "neither user",
+        "unknown command",
+        "usage:",
+        "killed",
+        "can't find service",
+        "no shell command",
+        "invalid",
+        "unsupported",
+        "aborted",
+        "connectivity service commands:",
+    )
     private val VALID_NEIGH_STATES = setOf("REACHABLE", "STALE", "DELAY", "PROBE", "PERMANENT")
     private val ACTIVE_NEIGH_STATES = setOf("REACHABLE", "DELAY", "PROBE", "PERMANENT")
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -32,16 +58,75 @@ internal object TetherClientDiscovery {
         uid: Int,
         adbEnabled: Int,
         wifiConnected: Boolean,
+        hotspotActive: Boolean = false,
+        adbWifiEnabled: Int = 0,
     ): Pair<String, Boolean> {
         if (!requestedAirplane) {
             return "cellular_data" to false
         }
-        if (uid == 0 || adbEnabled == 1 || !wifiConnected) {
+        if (hotspotActive) {
+            return "cellular_data" to true
+        }
+        if (uid == 0 || adbEnabled == 1 || (!wifiConnected && adbWifiEnabled == 0)) {
             return "airplane" to false
         }
-        // Under Wireless ADB only (adb_enabled == 0 while Wi-Fi is up), turning Airplane Mode on
-        // drops Wi-Fi, stops adbd, and kills this helper's cgroup before restoring connectivity.
+        // Under Wireless ADB over Wi-Fi (adb_enabled == 0 while Wi-Fi/adb_wifi_enabled is up),
+        // turning Airplane Mode on drops Wi-Fi, stops adbd, and kills this helper's cgroup.
         return "cellular_data" to true
+    }
+
+    fun isShellToggleOutputSuccessful(exitCode: Int, output: String): Boolean {
+        if (exitCode != 0) return false
+        val lower = output.trim().lowercase(Locale.ROOT)
+        if (lower.isEmpty()) return true
+        return SHELL_TOGGLE_FAILURE_TOKENS.none { lower.contains(it) }
+    }
+
+    private fun isClatIpv4(addr: String): Boolean {
+        if (!addr.startsWith("192.0.0.")) return false
+        val lastOctet = addr.removePrefix("192.0.0.").toIntOrNull() ?: return false
+        return lastOctet in 0..7
+    }
+
+    fun selectPrimaryCellularIp(
+        addresses: List<String>,
+        preferIpv6: Boolean? = null,
+    ): String {
+        var firstV4: String? = null
+        var firstGlobalV6: String? = null
+        var firstClatV4: String? = null
+        for (raw in addresses) {
+            val cleaned = raw.trim().substringBefore('/').substringBefore('%').trim()
+            if (cleaned.isEmpty()) continue
+            val lower = cleaned.lowercase(Locale.ROOT)
+            if (lower == "0.0.0.0" ||
+                lower == "::" ||
+                lower == "::1" ||
+                lower == "0:0:0:0:0:0:0:1" ||
+                lower.startsWith("127.") ||
+                lower.startsWith("169.254.") ||
+                lower.startsWith("fe80:") ||
+                lower.startsWith("ff")
+            ) {
+                continue
+            }
+            if (cleaned.contains('.') && !cleaned.contains(':')) {
+                if (!isClatIpv4(cleaned)) {
+                    if (firstV4 == null) firstV4 = cleaned
+                    if (preferIpv6 != true) return cleaned
+                } else if (firstClatV4 == null) {
+                    firstClatV4 = cleaned
+                }
+            } else if (cleaned.contains(':')) {
+                if (firstGlobalV6 == null) firstGlobalV6 = cleaned
+                if (preferIpv6 == true) return cleaned
+            }
+        }
+        return if (preferIpv6 == true) {
+            firstGlobalV6 ?: firstV4 ?: firstClatV4 ?: ""
+        } else {
+            firstV4 ?: firstGlobalV6 ?: firstClatV4 ?: ""
+        }
     }
 
     fun unwrapThrowableMessage(error: Throwable): String {
@@ -606,10 +691,10 @@ internal object TetherClientDiscovery {
         return sb.toString()
     }
 
-    fun readCommandOutput(
+    internal fun executeCommand(
         command: List<String>,
-        timeoutMs: Long = 1500L,
-    ): String = runCatching {
+        timeoutMs: Long,
+    ): ShellCommandResult = runCatching {
         val proc = ProcessBuilder(command).redirectErrorStream(true).start()
         val buffer = ByteArrayOutputStream()
         val reader = thread(name = "flclash-cmd-reader", isDaemon = true) {
@@ -637,23 +722,28 @@ internal object TetherClientDiscovery {
             runCatching { proc.inputStream.close() }
         }
         runCatching { reader.join(200L) }
-        synchronized(buffer) {
+        val output = synchronized(buffer) {
             buffer.toString(Charsets.UTF_8.name())
         }
-    }.getOrDefault("")
+        ShellCommandResult(
+            exitCode = if (finished) proc.exitValue() else -1,
+            output = output,
+        )
+    }.getOrDefault(ShellCommandResult(-1, ""))
+
+    fun readCommandOutput(
+        command: List<String>,
+        timeoutMs: Long = 1500L,
+    ): String = executeCommand(command, timeoutMs).output
+
+    fun runShellCapture(cmd: String, timeoutMs: Long = 3500L): ShellCommandResult =
+        executeCommand(listOf("sh", "-c", cmd), timeoutMs)
 
     fun readTextFileSafe(path: String): String = runCatching {
         val file = File(path)
         if (file.exists() && file.canRead()) file.readText() else ""
     }.getOrDefault("")
 
-    fun runShellExit(cmd: String, timeoutMs: Long = 3500L): Int = runCatching {
-        val proc = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start()
-        if (!proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-            proc.destroyForcibly()
-            -1
-        } else {
-            proc.exitValue()
-        }
-    }.getOrDefault(-1)
+    fun runShellExit(cmd: String, timeoutMs: Long = 3500L): Int =
+        runShellCapture(cmd, timeoutMs).exitCode
 }

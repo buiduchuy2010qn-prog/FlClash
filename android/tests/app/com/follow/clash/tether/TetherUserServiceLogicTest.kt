@@ -60,13 +60,13 @@ class TetherUserServiceLogicTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(14, TetherUserService.CONTRACT_VERSION)
+        assertEquals(15, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }
 
     @Test
-    fun cellularResetStrategyDowngradesAirplaneWhenWirelessAdbOnly() {
+    fun cellularResetStrategyDowngradesAirplaneWhenWirelessAdbOrHotspotActive() {
         assertEquals(
             "cellular_data" to true,
             TetherUserService.resolveCellularResetStrategy(
@@ -74,6 +74,19 @@ class TetherUserServiceLogicTest {
                 uid = 2000,
                 adbEnabled = 0,
                 wifiConnected = true,
+                hotspotActive = false,
+                adbWifiEnabled = 1,
+            ),
+        )
+        assertEquals(
+            "cellular_data" to true,
+            TetherUserService.resolveCellularResetStrategy(
+                requestedAirplane = true,
+                uid = 0,
+                adbEnabled = 1,
+                wifiConnected = false,
+                hotspotActive = true,
+                adbWifiEnabled = 0,
             ),
         )
         assertEquals(
@@ -83,6 +96,17 @@ class TetherUserServiceLogicTest {
                 uid = 2000,
                 adbEnabled = 1,
                 wifiConnected = true,
+            ),
+        )
+        assertEquals(
+            "airplane" to false,
+            TetherUserService.resolveCellularResetStrategy(
+                requestedAirplane = true,
+                uid = 2000,
+                adbEnabled = 0,
+                wifiConnected = false,
+                hotspotActive = false,
+                adbWifiEnabled = 0,
             ),
         )
         assertEquals(
@@ -101,6 +125,62 @@ class TetherUserServiceLogicTest {
                 uid = 2000,
                 adbEnabled = 1,
                 wifiConnected = true,
+            ),
+        )
+    }
+
+    @Test
+    fun shellToggleOutputValidatorRejectsSilentExitZeroFailures() {
+        assertTrue(TetherClientDiscovery.isShellToggleOutputSuccessful(0, ""))
+        assertTrue(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Broadcasting: Intent { act=android.intent.action.AIRPLANE_MODE }\nBroadcast completed: result=0"))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(1, ""))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "java.lang.SecurityException: Neither user 2000 nor current process has android.permission.MODIFY_PHONE_STATE."))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Mobile data operation failed"))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Permission Denial: not allowed to send broadcast"))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Error type 2: failed"))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Can't find service: connectivity"))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Connectivity service commands:"))
+        assertFalse(TetherClientDiscovery.isShellToggleOutputSuccessful(0, "Unsupported operation"))
+    }
+
+    @Test
+    fun selectPrimaryCellularIpSkipsClatAndLinkLocalAndPrefersGlobal() {
+        assertEquals(
+            "10.120.4.8",
+            TetherClientDiscovery.selectPrimaryCellularIp(
+                listOf("127.0.0.1", "fe80::1%rmnet0", "192.0.0.4/32", "10.120.4.8/24", "2402:800:1234::1"),
+            ),
+        )
+        assertEquals(
+            "2402:800:1234::1",
+            TetherClientDiscovery.selectPrimaryCellularIp(
+                listOf("127.0.0.1", "fe80::1%rmnet0", "192.0.0.4/32", "10.120.4.8/24", "2402:800:1234::1"),
+                preferIpv6 = true,
+            ),
+        )
+        assertEquals(
+            "10.120.4.8",
+            TetherClientDiscovery.selectPrimaryCellularIp(
+                listOf("2402:800:1234::1", "10.120.4.8"),
+                preferIpv6 = false,
+            ),
+        )
+        assertEquals(
+            "2402:800:6100:abc::2",
+            TetherClientDiscovery.selectPrimaryCellularIp(
+                listOf("fe80::2%v4-rmnet_data0", "192.0.0.4", "2402:800:6100:abc::2/64"),
+            ),
+        )
+        assertEquals(
+            "192.0.0.4",
+            TetherClientDiscovery.selectPrimaryCellularIp(
+                listOf("fe80::1%rmnet0", "169.254.1.2", "192.0.0.4"),
+            ),
+        )
+        assertEquals(
+            "",
+            TetherClientDiscovery.selectPrimaryCellularIp(
+                listOf("127.0.0.1", "::1", "fe80::abcd%rmnet0", "169.254.10.1"),
             ),
         )
     }

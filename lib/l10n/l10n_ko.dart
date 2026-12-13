@@ -7158,6 +7158,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '탭하여 사용 정보 접근 권한 허용 (ADB 자동 부여 또는 설정 열기)';
 
   @override
+  String get bankPrivacyGuardUsageNeedGuard =>
+      '사용 정보 권한 허용됨 — 탭하여 상시 감시를 활성화하세요';
+
+  @override
   String get bankPrivacyGuardNotifPermTitle => '알림 권한 필요';
 
   @override
@@ -7187,7 +7191,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get resetCellularIpDesc =>
-      'Shizuku / Root로 모바일 데이터를 약 2초간 껐다 켜서 새 IP를 받습니다';
+      'Shizuku / ADB / Root로 비행기 모드를 약 3초간 전환해 4G/5G IP를 변경합니다 (핫스팟 사용 시 모바일 데이터 전환)';
 
   @override
   String get resetCellularIpRunning => '4G/5G IP 재설정 중...';
@@ -7204,7 +7208,45 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get resetCellularIpConfirmDesc =>
-      '모바일 데이터를 약 2초간 일시 해제하여 새 통신사 IP를 받고 활성 연결을 새로고침합니다.';
+      '비행기 모드를 약 3초간 껐다 켜서 새 4G/5G 통신사 IP를 받고 연결을 새로고침합니다. 핫스팟이나 Wi-Fi 무선 ADB가 활성화된 경우 자동으로 모바일 데이터 전환을 사용합니다. 참고: VPN이 켜져 있으면 VPN 서버 IP는 프록시 노드를 변경할 때만 바뀝니다.';
+
+  @override
+  String get resetCellularIpModeAirplane => '비행기 모드';
+
+  @override
+  String get resetCellularIpModeData => '모바일 데이터';
+
+  @override
+  String resetCellularIpChanged(String mode, String before, String after) {
+    return '4G/5G IP 변경됨 ($mode): $before -> $after';
+  }
+
+  @override
+  String resetCellularIpUnchanged(String mode, String ip) {
+    return '$mode을(를) 재연결했지만 통신사가 같은 IP($ip)를 할당했습니다. 잠시 후 다시 시도하세요.';
+  }
+
+  @override
+  String resetCellularIpReconnected(String mode, String ip) {
+    return '4G/5G 재연결됨 ($mode): $ip';
+  }
+
+  @override
+  String resetCellularIpReconnecting(String mode) {
+    return '$mode 전환 후 4G/5G 재연결 대기 중입니다. 신호를 확인한 뒤 다시 시도하세요.';
+  }
+
+  @override
+  String resetCellularIpWifiActive(String mode) {
+    return 'Wi-Fi가 켜진 상태에서 $mode을(를) 전환했습니다. 4G/5G IP를 확인 및 변경하려면 먼저 Wi-Fi를 끄세요.';
+  }
+
+  @override
+  String get resetCellularIpDataOff => '모바일 데이터가 꺼져 있습니다. 먼저 4G/5G를 켜세요.';
+
+  @override
+  String get resetCellularIpAirplaneOn =>
+      '비행기 모드가 켜져 있습니다. 4G/5G IP를 변경하기 전에 먼저 끄세요.';
 
   @override
   String get dashboardMoveUp => '위로 이동';

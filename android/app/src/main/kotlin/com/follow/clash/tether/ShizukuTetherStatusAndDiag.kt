@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.RemoteException
 import androidx.core.content.ContextCompat
 import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
@@ -151,6 +152,36 @@ internal object ShizukuTetherStatusAndDiag {
                 context.localizedString(
                     CommonR.string.tether_err_start_failed,
                     "Failed to start VPN hotspot tunnel.",
+                )
+            }
+            lower == "mobile_data_disabled" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_mobile_data_disabled,
+                    "Mobile data is turned off. Enable 4G/5G first.",
+                )
+            }
+            lower == "airplane_mode_active" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_airplane_active,
+                    "Airplane Mode is enabled. Turn it off before rotating 4G/5G IP.",
+                )
+            }
+            lower == "svc_data_restore_failed" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_mobile_data_restore_failed,
+                    "Mobile data turned off and could not be restored automatically. Turn 4G/5G back on manually.",
+                )
+            }
+            lower == "svc_data_toggle_failed" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_mobile_data_toggle_failed,
+                    "Unable to cycle mobile data automatically on this device. Ensure Shizuku or USB Debugging is enabled.",
+                )
+            }
+            lower == "airplane_restore_failed" || lower == "airplane_toggle_failed" -> {
+                context.localizedString(
+                    CommonR.string.tether_err_airplane_restore_failed,
+                    "Could not confirm Airplane Mode turned off cleanly; check network status.",
                 )
             }
             else -> trimmed
@@ -371,93 +402,205 @@ internal object ShizukuTetherStatusAndDiag {
             PackageManager.PERMISSION_GRANTED
     }
 
+    private fun scheduleCoreNetworkReset(scope: CoroutineScope, timedOut: Boolean) {
+        if (timedOut) {
+            scope.launch {
+                delay(3000L)
+                runCatching { Core.resetNetwork() }
+            }
+            return
+        }
+        runCatching { Core.resetNetwork() }
+        scope.launch {
+            delay(1500L)
+            runCatching { Core.resetNetwork() }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isWifiConnected(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return runCatching {
+            cm.allNetworks.any { network ->
+                cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun formatResetError(context: Context, errRaw: String): String =
+        when (errRaw) {
+            "mobile_data_disabled", "airplane_mode_active" -> errRaw
+            else -> sanitizeErrorMessage(context, errRaw)
+        }
+
     fun resetCellularIp(
         context: Context,
         scope: CoroutineScope,
-        resolveHelper: () -> ITetherService?,
-        lastErrorProvider: () -> String,
-        airplaneMode: Boolean = false,
-        holdMs: Int = 1800,
+        resolveHelper: ((String) -> Unit) -> ITetherService?,
+        canBindHelperProvider: () -> Boolean,
+        hotspotActiveProvider: () -> Boolean = { false },
+        airplaneMode: Boolean = true,
+        holdMs: Int = 3200,
     ): Map<String, Any?> {
         if (!cellularResetInFlight.compareAndSet(false, true)) {
             return mapOf(
                 "ok" to false,
                 "mode" to "busy",
                 "downgraded" to false,
+                "beforeIp" to "",
+                "afterIp" to "",
+                "ipChanged" to false,
+                "onWifi" to false,
                 "needPrivilege" to false,
-                "error" to "Reset already in progress",
+                "error" to "",
             )
         }
         try {
-            val helper = resolveHelper()
+            val wifiConnected = isWifiConnected(context)
+            val canRoot = RootTetherLauncher.canUseRoot()
+            val canBind = runCatching { canBindHelperProvider() }.getOrDefault(false)
+            if (!canRoot && !canBind) {
+                return mapOf(
+                    "ok" to false,
+                    "mode" to "none",
+                    "downgraded" to false,
+                    "beforeIp" to "",
+                    "afterIp" to "",
+                    "ipChanged" to false,
+                    "onWifi" to wifiConnected,
+                    "needPrivilege" to true,
+                    "error" to "",
+                )
+            }
+
+            val hotspotActive = runCatching { hotspotActiveProvider() }.getOrDefault(false)
+            val skipDowngradedHelper = canRoot &&
+                RootTetherLauncher.isRootConfirmed &&
+                airplaneMode &&
+                !hotspotActive &&
+                wifiConnected
+            var bindErr = ""
+            val helper = if (!skipDowngradedHelper && canBind) {
+                resolveHelper { err -> bindErr = err }
+            } else {
+                null
+            }
+
+            var helperNeedsRootFallback = false
             if (helper != null) {
-                val raw = runCatching { helper.resetCellularNetwork(airplaneMode, holdMs) }.getOrNull().orEmpty()
+                val raw = try {
+                    helper.resetCellularNetwork(airplaneMode, holdMs)
+                } catch (_: RemoteException) {
+                    if (canRoot) {
+                        TetherCellularReset.emergencyRestoreViaSu()
+                    }
+                    return mapOf(
+                        "ok" to false,
+                        "mode" to "airplane",
+                        "downgraded" to false,
+                        "beforeIp" to "",
+                        "afterIp" to "",
+                        "ipChanged" to false,
+                        "onWifi" to wifiConnected,
+                        "needPrivilege" to false,
+                        "error" to sanitizeErrorMessage(context, "airplane_restore_failed"),
+                    )
+                }
                 val parsed = runCatching {
-                    val elem = JsonParser.parseString(raw)
+                    val elem = JsonParser.parseString(raw.orEmpty())
                     if (elem.isJsonObject) elem.asJsonObject else null
                 }.getOrNull()
-                if (parsed != null) {
+                if (parsed == null) {
+                    helperNeedsRootFallback = true
+                } else {
                     val ok = parsed.bool("ok", false)
                     val mode = parsed.str("mode").ifEmpty { "cellular_data" }
                     val downgraded = parsed.bool("downgraded", false)
-                    val err = sanitizeErrorMessage(context, parsed.str("error"))
-                    if (ok) {
-                        scope.launch {
-                            delay(1500L)
-                            runCatching { Core.resetNetwork() }
+                    val beforeIp = parsed.str("beforeIp")
+                    val afterIp = parsed.str("afterIp")
+                    val ipChanged = parsed.bool("ipChanged", false)
+                    val onWifi = parsed.bool("onWifi", wifiConnected)
+                    val errRaw = parsed.str("error")
+                    if (!ok &&
+                        canRoot &&
+                        errRaw != "mobile_data_disabled" &&
+                        errRaw != "airplane_mode_active" &&
+                        errRaw != "airplane_restore_failed" &&
+                        errRaw != "svc_data_restore_failed"
+                    ) {
+                        helperNeedsRootFallback = true
+                    } else {
+                        if (ok) {
+                            scheduleCoreNetworkReset(
+                                scope = scope,
+                                timedOut = beforeIp.isNotEmpty() && afterIp.isEmpty(),
+                            )
                         }
+                        if (errRaw == "privileged_uid_required") {
+                            return mapOf(
+                                "ok" to false,
+                                "mode" to "none",
+                                "downgraded" to false,
+                                "beforeIp" to "",
+                                "afterIp" to "",
+                                "ipChanged" to false,
+                                "onWifi" to onWifi,
+                                "needPrivilege" to true,
+                                "error" to "",
+                            )
+                        }
+                        return mapOf(
+                            "ok" to ok,
+                            "mode" to mode,
+                            "downgraded" to downgraded,
+                            "beforeIp" to beforeIp,
+                            "afterIp" to afterIp,
+                            "ipChanged" to ipChanged,
+                            "onWifi" to onWifi,
+                            "needPrivilege" to false,
+                            "error" to formatResetError(context, errRaw),
+                        )
                     }
-                    return mapOf(
-                        "ok" to ok,
-                        "mode" to mode,
-                        "downgraded" to downgraded,
-                        "needPrivilege" to false,
-                        "error" to err,
-                    )
                 }
             }
 
-            if (RootTetherLauncher.canUseRoot()) {
-                val sleepSec = (holdMs.coerceIn(1000, 4000) / 1000.0)
-                val ok = runCatching {
-                    val script = "svc data disable >/dev/null 2>&1; RC_OFF=\$?; sleep $sleepSec; svc data enable >/dev/null 2>&1 || svc data enable >/dev/null 2>&1; RC_ON=\$?; [ \"\$RC_OFF\" -eq 0 ] && [ \"\$RC_ON\" -eq 0 ]"
-                    val proc = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
-                    if (!proc.waitFor(7000L, TimeUnit.MILLISECONDS)) {
-                        proc.destroyForcibly()
-                        runCatching {
-                            ProcessBuilder("su", "-c", "svc data enable >/dev/null 2>&1").start().waitFor(2000L, TimeUnit.MILLISECONDS)
-                        }
-                        false
-                    } else {
-                        proc.exitValue() == 0
-                    }
-                }.getOrDefault(false)
-                if (ok) {
-                    scope.launch {
-                        delay(1500L)
-                        runCatching { Core.resetNetwork() }
-                    }
-                    return mapOf(
-                        "ok" to true,
-                        "mode" to "cellular_data",
-                        "downgraded" to airplaneMode,
-                        "needPrivilege" to false,
-                        "error" to "",
+            if (canRoot && (helper == null || helperNeedsRootFallback)) {
+                val outcome = TetherCellularReset.runRootCellularReset(
+                    context = context,
+                    airplaneMode = airplaneMode,
+                    holdMs = holdMs,
+                    hotspotActive = hotspotActive,
+                    wifiConnected = wifiConnected,
+                )
+                if (outcome.ok) {
+                    scheduleCoreNetworkReset(
+                        scope = scope,
+                        timedOut = outcome.beforeIp.isNotEmpty() && outcome.afterIp.isEmpty(),
                     )
                 }
+                return mapOf(
+                    "ok" to outcome.ok,
+                    "mode" to outcome.mode,
+                    "downgraded" to outcome.downgraded,
+                    "beforeIp" to outcome.beforeIp,
+                    "afterIp" to outcome.afterIp,
+                    "ipChanged" to outcome.ipChanged,
+                    "onWifi" to outcome.onWifi,
+                    "needPrivilege" to false,
+                    "error" to formatResetError(context, outcome.error),
+                )
             }
 
             return mapOf(
                 "ok" to false,
                 "mode" to "none",
                 "downgraded" to false,
+                "beforeIp" to "",
+                "afterIp" to "",
+                "ipChanged" to false,
+                "onWifi" to wifiConnected,
                 "needPrivilege" to true,
-                "error" to lastErrorProvider().ifEmpty {
-                    context.localizedString(
-                        CommonR.string.tether_err_need_privilege,
-                        "Start Shizuku or pair Wireless Debugging to reset cellular IP.",
-                    )
-                },
+                "error" to sanitizeErrorMessage(context, bindErr),
             )
         } finally {
             cellularResetInFlight.set(false)

@@ -401,10 +401,38 @@ class DeveloperPrivacyPolicyTest {
     fun isWatchedBankPackageDetectsBuiltinPrefixAndCustomAppsOnly() {
         assertTrue(isWatchedBankPackage("com.VCB"))
         assertTrue(isWatchedBankPackage("com.mbmobile"))
+        assertTrue(isWatchedBankPackage("com.sacombank.mbanking"))
+        assertTrue(isWatchedBankPackage("com.vnptit.vnptpay"))
+        assertTrue(isWatchedBankPackage("com.ocb.omni"))
+        assertTrue(isWatchedBankPackage("com.vib.myvib"))
         assertTrue(isWatchedBankPackage("vn.gov.tax.app"))
         assertTrue(isWatchedBankPackage("com.custom.neobank", listOf("com.custom.neobank")))
         assertFalse(isWatchedBankPackage("com.android.chrome", listOf("com.custom.neobank")))
         assertFalse(isWatchedBankPackage(""))
+    }
+
+    @Test
+    fun resolveForegroundResumedPackageIgnoresTransientOverlaysAndTracksLastRealApp() {
+        assertEquals(
+            "com.VCB",
+            resolveForegroundResumedPackage(
+                listOf("com.VCB", "com.samsung.android.biometrics.app.setting", "com.android.systemui"),
+            ),
+        )
+        assertEquals(
+            "com.VCB",
+            resolveForegroundResumedPackage(
+                listOf("com.VCB", "com.google.android.permissioncontroller"),
+            ),
+        )
+        assertEquals(
+            "com.android.chrome",
+            resolveForegroundResumedPackage(listOf("com.VCB", "com.android.chrome")),
+        )
+        assertEquals(
+            null,
+            resolveForegroundResumedPackage(listOf("com.android.systemui")),
+        )
     }
 
     @Test

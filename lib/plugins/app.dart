@@ -736,8 +736,8 @@ class App extends AppIconSource {
   }
 
   Future<CellularIpResetResult> resetCellularIp({
-    bool airplaneMode = false,
-    int holdMs = 1800,
+    bool airplaneMode = true,
+    int holdMs = 3200,
   }) async {
     final raw = await _invokeMapSafe('resetCellularIp', {
       'airplaneMode': airplaneMode,

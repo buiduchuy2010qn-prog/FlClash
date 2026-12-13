@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         AppPackageInstaller.notifyActivityResumed()
+        BankGuardService.sync(applicationContext)
     }
 
     override fun onStop() {

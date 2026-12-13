@@ -150,8 +150,8 @@ internal class AppTetherChannel(
             "resetCellularIp" -> reply(result) {
                 ShizukuTetherManager.resetCellularIp(
                     context = application,
-                    airplaneMode = call.argument<Boolean>("airplaneMode") ?: false,
-                    holdMs = call.argument<Number>("holdMs")?.toInt() ?: 1800,
+                    airplaneMode = call.argument<Boolean>("airplaneMode") ?: true,
+                    holdMs = call.argument<Number>("holdMs")?.toInt() ?: 3200,
                 )
             }
 

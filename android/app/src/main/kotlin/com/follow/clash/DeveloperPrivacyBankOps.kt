@@ -139,10 +139,21 @@ internal object DeveloperPrivacyBankOps {
         )
     }
 
+    private fun syncGuardOnUsageGranted(app: Context) {
+        if (!DeveloperPrivacyManager.isPersistentGuardEnabled(app) &&
+            BankGuardService.hasNotificationPermission(app)
+        ) {
+            DeveloperPrivacyManager.prefs(app).edit()
+                .putBoolean(DeveloperPrivacyManager.KEY_PERSISTENT_GUARD_ENABLED, true)
+                .apply()
+        }
+        BankGuardService.sync(app)
+    }
+
     fun grantUsageStatsPermission(context: Context): Map<String, Any?> {
         val app = context.applicationContext
         if (DeveloperPrivacyManager.hasUsageStatsPermission(app)) {
-            BankGuardService.sync(app)
+            syncGuardOnUsageGranted(app)
             return mapOf(
                 "ok" to true,
                 "message" to app.localizedString(
@@ -157,7 +168,7 @@ internal object DeveloperPrivacyBankOps {
             runCatching { AdbShellGrant.grantUsageStatsViaAdb(app) }
         }
         if (DeveloperPrivacyManager.hasUsageStatsPermission(app)) {
-            BankGuardService.sync(app)
+            syncGuardOnUsageGranted(app)
             return mapOf(
                 "ok" to true,
                 "message" to app.localizedString(

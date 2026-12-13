@@ -7417,6 +7417,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Нажмите, чтобы выдать доступ к статистике использования (ADB или Настройки)';
 
   @override
+  String get bankPrivacyGuardUsageNeedGuard =>
+      'Доступ к статистике выдан — нажмите, чтобы включить постоянный мониторинг';
+
+  @override
   String get bankPrivacyGuardNotifPermTitle =>
       'Нужно разрешение на уведомления';
 
@@ -7449,7 +7453,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get resetCellularIpDesc =>
-      'Перезапуск мобильных данных на ~2с через Shizuku / Root для смены IP';
+      'Переключение авиарежима на ~3с через Shizuku / ADB / Root для смены IP 4G/5G (или мобильных данных при раздаче)';
 
   @override
   String get resetCellularIpRunning => 'Сброс 4G/5G IP...';
@@ -7468,7 +7472,46 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get resetCellularIpConfirmDesc =>
-      'Мобильные данные будут временно отключены примерно на 2 секунды для получения нового IP оператора и обновления соединений.';
+      'Кратковременно включает и выключает авиарежим (~3 с) для получения нового IP 4G/5G и обновления соединений. При активной точке доступа или отладке по Wi-Fi переключаются только мобильные данные. Примечание: при включённом VPN его выходной IP меняется только при смене прокси-узла.';
+
+  @override
+  String get resetCellularIpModeAirplane => 'Авиарежим';
+
+  @override
+  String get resetCellularIpModeData => 'Мобильные данные';
+
+  @override
+  String resetCellularIpChanged(String mode, String before, String after) {
+    return 'IP 4G/5G изменён ($mode): $before -> $after';
+  }
+
+  @override
+  String resetCellularIpUnchanged(String mode, String ip) {
+    return 'Выполнен сброс ($mode), но оператор выдал прежний IP ($ip). Повторите через пару секунд.';
+  }
+
+  @override
+  String resetCellularIpReconnected(String mode, String ip) {
+    return '4G/5G переподключён ($mode): $ip';
+  }
+
+  @override
+  String resetCellularIpReconnecting(String mode) {
+    return 'Сброс ($mode) выполнен, ожидание переподключения 4G/5G. Проверьте сигнал.';
+  }
+
+  @override
+  String resetCellularIpWifiActive(String mode) {
+    return 'Выполнен сброс ($mode) при включённом Wi-Fi; отключите Wi-Fi для проверки и смены 4G/5G IP.';
+  }
+
+  @override
+  String get resetCellularIpDataOff =>
+      'Мобильные данные отключены. Сначала включите 4G/5G.';
+
+  @override
+  String get resetCellularIpAirplaneOn =>
+      'Включён авиарежим. Отключите его перед сменой IP 4G/5G.';
 
   @override
   String get dashboardMoveUp => 'Переместить вверх';

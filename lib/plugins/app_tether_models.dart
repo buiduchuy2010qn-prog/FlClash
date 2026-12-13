@@ -504,6 +504,10 @@ class CellularIpResetResult {
     required this.ok,
     this.mode = 'none',
     this.downgraded = false,
+    this.beforeIp = '',
+    this.afterIp = '',
+    this.ipChanged = false,
+    this.onWifi = false,
     this.needPrivilege = false,
     this.error = '',
   });
@@ -516,6 +520,10 @@ class CellularIpResetResult {
       ok: raw['ok'] == true,
       mode: raw['mode']?.toString().trim() ?? 'none',
       downgraded: raw['downgraded'] == true,
+      beforeIp: raw['beforeIp']?.toString().trim() ?? '',
+      afterIp: raw['afterIp']?.toString().trim() ?? '',
+      ipChanged: raw['ipChanged'] == true,
+      onWifi: raw['onWifi'] == true,
       needPrivilege: raw['needPrivilege'] == true,
       error: raw['error']?.toString().trim() ?? '',
     );
@@ -524,6 +532,10 @@ class CellularIpResetResult {
   final bool ok;
   final String mode;
   final bool downgraded;
+  final String beforeIp;
+  final String afterIp;
+  final bool ipChanged;
+  final bool onWifi;
   final bool needPrivilege;
   final String error;
 }

@@ -28,6 +28,12 @@ class BankPrivacyGuardSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final autoAlertActive =
+        status.hasUsageStatsPermission &&
+        status.persistentGuardEnabled &&
+        status.hasNotificationPermission;
+    final needGuardToggle =
+        status.hasUsageStatsPermission && !status.persistentGuardEnabled;
     return generateSection(
       title: l.bankPrivacyGuardSection,
       items: [
@@ -53,25 +59,27 @@ class BankPrivacyGuardSection extends StatelessWidget {
           ),
         ListItem(
           leading: GlyphIcon(
-            status.hasUsageStatsPermission
+            autoAlertActive
                 ? AppGlyphs.checkCircle
-                : AppGlyphs.key,
-            color: status.hasUsageStatsPermission
-                ? colors.success
-                : colors.primary,
+                : (needGuardToggle ? AppGlyphs.info : AppGlyphs.key),
+            color: autoAlertActive ? colors.success : colors.primary,
           ),
           title: Text(l.bankPrivacyGuardUsageTitle),
           subtitle: Text(
-            status.hasUsageStatsPermission
+            autoAlertActive
                 ? l.bankPrivacyGuardUsageReady
-                : l.bankPrivacyGuardUsageNeed,
+                : (needGuardToggle
+                      ? l.bankPrivacyGuardUsageNeedGuard
+                      : l.bankPrivacyGuardUsageNeed),
           ),
-          trailing: status.hasUsageStatsPermission
+          trailing: autoAlertActive
               ? null
               : const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: (status.hasUsageStatsPermission || busy || loading)
+          onTap: (autoAlertActive || busy || loading)
               ? null
-              : onGrantUsageAccess,
+              : (needGuardToggle
+                    ? () => onToggleGuard(true)
+                    : onGrantUsageAccess),
         ),
       ],
     );

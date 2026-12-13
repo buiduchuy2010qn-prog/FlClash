@@ -2,6 +2,7 @@ package com.follow.clash
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -69,6 +70,12 @@ class BankGuardService : Service() {
         }
     }
 
+    private var usageOpsManager: AppOpsManager? = null
+
+    private val usageOpListener = AppOpsManager.OnOpChangedListener { _, _ ->
+        scheduleRefreshState(delayMs = 0L)
+    }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -122,6 +129,7 @@ class BankGuardService : Service() {
             stopAndCleanup()
             return START_NOT_STICKY
         }
+        isServiceRunning = true
         NotificationManagerCompat.from(applicationContext).cancel(
             DeveloperPrivacyManager.NOTIF_ID_BANK_STEALTH,
         )
@@ -130,6 +138,7 @@ class BankGuardService : Service() {
     }
 
     override fun onDestroy() {
+        isServiceRunning = false
         mainHandler.removeCallbacks(debouncedRefreshTask)
         stopWatcherLoop()
         unregisterWatchers()
@@ -166,6 +175,11 @@ class BankGuardService : Service() {
                 ContextCompat.RECEIVER_EXPORTED,
             )
         }
+        runCatching {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return@runCatching
+            appOps.startWatchingMode(AppOpsManager.OPSTR_GET_USAGE_STATS, packageName, usageOpListener)
+            usageOpsManager = appOps
+        }
     }
 
     private fun unregisterWatchers() {
@@ -173,6 +187,8 @@ class BankGuardService : Service() {
         registeredObservers = false
         runCatching { contentResolver.unregisterContentObserver(settingsObserver) }
         runCatching { unregisterReceiver(screenReceiver) }
+        runCatching { usageOpsManager?.stopWatchingMode(usageOpListener) }
+        usageOpsManager = null
     }
 
     @SuppressLint("MissingPermission")
@@ -224,9 +240,16 @@ class BankGuardService : Service() {
     private fun pollForegroundBankApp() {
         val appCtx = applicationContext
         if (!screenInteractive ||
-            !cachedDebuggingExposed ||
             !DeveloperPrivacyManager.hasUsageStatsPermission(appCtx)
         ) {
+            return
+        }
+        val exposed = isDebuggingExposedNow(appCtx)
+        cachedDebuggingExposed = exposed
+        if (!exposed) {
+            lastAlertPkg = null
+            cancelBankAlert(appCtx)
+            stopWatcherLoop()
             return
         }
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
@@ -243,15 +266,15 @@ class BankGuardService : Service() {
         }
 
         val event = UsageEvents.Event()
-        var latestPkg: String? = null
+        val resumedPackages = mutableListOf<String>()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.eventType == resumeEventType) {
                 val pkg = event.packageName?.trim().orEmpty()
-                if (pkg.isNotEmpty()) latestPkg = pkg
+                if (pkg.isNotEmpty()) resumedPackages.add(pkg)
             }
         }
-        val resumedPkg = latestPkg ?: return
+        val resumedPkg = resolveForegroundResumedPackage(resumedPackages) ?: return
         val customSafeApps = DeveloperPrivacyManager.getCustomSafeApps(appCtx)
         val watched = isWatchedBankPackage(resumedPkg, customSafeApps)
         if (!watched) {
@@ -367,6 +390,7 @@ class BankGuardService : Service() {
     }
 
     private fun stopAndCleanup() {
+        isServiceRunning = false
         stopWatcherLoop()
         unregisterWatchers()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -382,6 +406,8 @@ class BankGuardService : Service() {
 
     companion object {
         internal const val NOTIFICATION_ID = 9341
+        @Volatile
+        internal var isServiceRunning: Boolean = false
         private const val CHANNEL_ID_STATUS = "flclash_bank_guard_status"
         private const val CHANNEL_ID_ALERT = "flclash_bank_guard_alert"
         private const val NOTIF_ID_ALERT = 9345

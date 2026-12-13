@@ -121,6 +121,11 @@
     <string name="tether_err_xiaomi_security">Máy Xiaomi/HyperOS cần bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" trong Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="tether_err_oppo_vivo_perm">Máy OPPO/Realme/Vivo cần bật "Tắt giám sát quyền" ở cuối Tùy chọn nhà phát triển rồi thử lại.</string>
     <string name="tether_err_huawei_adb">Máy Huawei/Honor cần bật "Cho phép gỡ lỗi ADB ở chế độ chỉ sạc" trong Tùy chọn nhà phát triển rồi thử lại.</string>
+    <string name="tether_err_mobile_data_disabled">Dữ liệu di động đang tắt. Hãy bật 4G/5G trước.</string>
+    <string name="tether_err_mobile_data_toggle_failed">Không thể tự tắt/bật dữ liệu di động trên thiết bị này. Hãy bật Shizuku hoặc Gỡ lỗi USB.</string>
+    <string name="tether_err_mobile_data_restore_failed">Đã tắt dữ liệu di động nhưng chưa thể tự bật lại. Hãy bật lại 4G/5G thủ công.</string>
+    <string name="tether_err_airplane_restore_failed">Chưa xác nhận tắt hoàn toàn Chế độ Máy bay, vui lòng kiểm tra lại sóng.</string>
+    <string name="tether_err_airplane_active">Đang bật Chế độ Máy bay. Hãy tắt trước khi đổi IP 4G/5G.</string>
     <string name="hotspot_action_start">Phát Wi-Fi</string>
     <string name="hotspot_action_stop">Tắt phát</string>
     <string name="hotspot_status_prefix">Phát: %1$d máy</string>

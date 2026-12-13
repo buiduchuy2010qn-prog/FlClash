@@ -122,6 +122,11 @@
     <string name="tether_err_xiaomi_security">On Xiaomi/HyperOS, enable "USB debugging (Security settings)" in Developer Options and try again.</string>
     <string name="tether_err_oppo_vivo_perm">On OPPO/Realme/Vivo, enable "Disable permission monitoring" at the bottom of Developer Options and try again.</string>
     <string name="tether_err_huawei_adb">On Huawei/Honor, enable "Allow ADB debugging in charge-only mode" in Developer Options and try again.</string>
+    <string name="tether_err_mobile_data_disabled">Mobile data is turned off. Enable 4G/5G first.</string>
+    <string name="tether_err_mobile_data_toggle_failed">Unable to cycle mobile data automatically on this device. Ensure Shizuku or USB Debugging is enabled.</string>
+    <string name="tether_err_mobile_data_restore_failed">Mobile data turned off and could not be restored automatically. Turn 4G/5G back on manually.</string>
+    <string name="tether_err_airplane_restore_failed">Could not confirm Airplane Mode turned off cleanly; check network status.</string>
+    <string name="tether_err_airplane_active">Airplane Mode is enabled. Turn it off before rotating 4G/5G IP.</string>
     <string name="hotspot_action_start">Hotspot</string>
     <string name="hotspot_action_stop">Stop Hotspot</string>
     <string name="hotspot_status_prefix">Hotspot: %1$d</string>

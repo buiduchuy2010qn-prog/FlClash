@@ -363,7 +363,10 @@ object DeveloperPrivacyManager {
                 appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, app.packageName)
             }
         }.getOrDefault(AppOpsManager.MODE_DEFAULT)
-        return mode == AppOpsManager.MODE_ALLOWED
+        if (mode == AppOpsManager.MODE_ALLOWED) return true
+        return mode == AppOpsManager.MODE_DEFAULT &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.PACKAGE_USAGE_STATS) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     fun getStatusMap(context: Context): Map<String, Any?> =

@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/smart_hub/bank_privacy_sections.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -326,4 +327,72 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'BankPrivacyGuardSection prompts to turn on guard when Usage Access granted without Persistent Guard',
+    (tester) async {
+      final toggled = <bool>[];
+      var guardEnabled = false;
+
+      Widget buildHarness() => Scaffold(
+        title: 'Guard Test',
+        body: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  final status = BankPrivacyStatus(
+                    supported: true,
+                    sdkInt: 34,
+                    hasWriteSecureSettings: true,
+                    developerOptionsEnabled: true,
+                    usbDebuggingEnabled: true,
+                    wirelessDebuggingEnabled: false,
+                    exposedCount: 2,
+                    isBankSafe: false,
+                    debugOnlyHidden: false,
+                    stealthMode: 'debug_only',
+                    stealthActive: false,
+                    grantCommand: _grantCmd,
+                    adbGrantCommand: _adbGrantCmd,
+                    hasUsageStatsPermission: true,
+                    persistentGuardEnabled: guardEnabled,
+                    hasNotificationPermission: true,
+                  );
+                  return BankPrivacyGuardSection(
+                    status: status,
+                    loading: false,
+                    busy: false,
+                    onToggleGuard: (value) {
+                      toggled.add(value);
+                      setState(() => guardEnabled = value);
+                    },
+                    onOpenAppSettings: () {},
+                    onGrantUsageAccess: () {},
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+
+      await _pumpBankSheet(tester, child: buildHarness());
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(BankPrivacyGuardSection)),
+      );
+
+      expect(find.text(l10n.bankPrivacyGuardUsageNeedGuard), findsOneWidget);
+      expect(find.text(l10n.bankPrivacyGuardUsageReady), findsNothing);
+
+      await tester.tap(find.text(l10n.bankPrivacyGuardUsageTitle));
+      await tester.pumpAndSettle();
+
+      expect(toggled, [true]);
+      expect(find.text(l10n.bankPrivacyGuardUsageReady), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

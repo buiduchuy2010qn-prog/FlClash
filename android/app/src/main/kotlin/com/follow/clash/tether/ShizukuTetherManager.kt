@@ -587,12 +587,26 @@ object ShizukuTetherManager {
     fun grantSecureSettingsViaPrivilegedBackend(context: Context): Boolean =
         ShizukuTetherStatusAndDiag.grantSecureSettingsViaPrivilegedBackend(context, binder) { err -> lastError = err }
 
-    fun resetCellularIp(context: Context, airplaneMode: Boolean = false, holdMs: Int = 1800): Map<String, Any?> =
+    fun resetCellularIp(
+        context: Context,
+        airplaneMode: Boolean = true,
+        holdMs: Int = 3200,
+    ): Map<String, Any?> =
         ShizukuTetherStatusAndDiag.resetCellularIp(
             context = context,
             scope = scope,
-            resolveHelper = { resolveHelperForControl(context) },
-            lastErrorProvider = { getLastError(context) },
+            resolveHelper = { onError ->
+                binder.currentLiveHelper() ?: binder.bindHelperService(context, onError)
+            },
+            canBindHelperProvider = {
+                ShizukuTetherStatusAndDiag.isShizukuUsable() ||
+                    ShizukuTetherStatusAndDiag.isAdbReady(context) ||
+                    RootTetherLauncher.canUseRoot() ||
+                    binder.currentLiveHelper() != null
+            },
+            hotspotActiveProvider = {
+                isActive() || com.follow.clash.RootHotspotManager.isActive
+            },
             airplaneMode = airplaneMode,
             holdMs = holdMs,
         )

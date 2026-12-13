@@ -6961,6 +6961,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bankPrivacyGuardUsageNeed => '点击授予使用情况访问权限（支持 ADB 自动授权或打开设置）';
 
   @override
+  String get bankPrivacyGuardUsageNeedGuard => '已授予应用使用访问权限 — 点击开启状态栏持续守护提醒';
+
+  @override
   String get bankPrivacyGuardNotifPermTitle => '需要通知权限';
 
   @override
@@ -6989,7 +6992,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get resetCellularIpDesc =>
-      '通过 Shizuku / Root 重启移动数据约 2 秒以刷新运营商 IP 和连接';
+      '通过 Shizuku / ADB / Root 开关飞行模式约 3 秒刷新 4G/5G 运营商 IP（开热点时改为切换移动数据）';
 
   @override
   String get resetCellularIpRunning => '正在重置 4G/5G IP...';
@@ -7005,7 +7008,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get resetCellularIpConfirmDesc =>
-      '将暂时断开移动数据约 2 秒，以获取新的运营商 IP 并刷新当前连接。';
+      '将短暂开关飞行模式约 3 秒以获取新的 4G/5G 运营商 IP 并刷新活动连接；开启热点或通过 Wi-Fi 使用无线调试时将自动改为切换移动数据。注意：开启 VPN 时，VPN 出口 IP 仅在切换代理节点时变化。';
+
+  @override
+  String get resetCellularIpModeAirplane => '飞行模式';
+
+  @override
+  String get resetCellularIpModeData => '移动数据';
+
+  @override
+  String resetCellularIpChanged(String mode, String before, String after) {
+    return '4G/5G IP 已更换 ($mode): $before -> $after';
+  }
+
+  @override
+  String resetCellularIpUnchanged(String mode, String ip) {
+    return '已切换 $mode，但运营商仍分配原 IP ($ip)，请几秒后重试。';
+  }
+
+  @override
+  String resetCellularIpReconnected(String mode, String ip) {
+    return '4G/5G 已重连 ($mode): $ip';
+  }
+
+  @override
+  String resetCellularIpReconnecting(String mode) {
+    return '已切换 $mode，正在等待 4G/5G 重新接入，请检查信号后再试。';
+  }
+
+  @override
+  String resetCellularIpWifiActive(String mode) {
+    return '当前正在使用 Wi-Fi，已切换 $mode；请先关闭 Wi-Fi 以查看并刷新 4G/5G IP。';
+  }
+
+  @override
+  String get resetCellularIpDataOff => '移动数据已关闭，请先开启 4G/5G 再重置 IP。';
+
+  @override
+  String get resetCellularIpAirplaneOn => '当前处于飞行模式，请先关闭后再重置 4G/5G IP。';
 
   @override
   String get dashboardMoveUp => '上移';

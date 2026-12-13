@@ -138,7 +138,11 @@ void main() {
               },
               'resetCellularIp' => <String, Object?>{
                 'ok': true,
-                'mode': 'shizuku',
+                'mode': 'airplane',
+                'beforeIp': '10.1.2.3',
+                'afterIp': '10.4.5.6',
+                'ipChanged': true,
+                'onWifi': false,
               },
               'exportHotspotState' => '{"v":1}',
               'importHotspotState' => <String, Object?>{
@@ -191,7 +195,14 @@ void main() {
       expect((await plugin.runAdbDiagnostic()).adbPaired, isTrue);
       expect(await plugin.exportHotspotState(), '{"v":1}');
       expect((await plugin.importHotspotState('{"v":1}')).ok, isTrue);
-      expect((await plugin.resetCellularIp()).mode, 'shizuku');
+      final cellularReset = await plugin.resetCellularIp();
+      expect(cellularReset.mode, 'airplane');
+      expect(cellularReset.beforeIp, '10.1.2.3');
+      expect(cellularReset.afterIp, '10.4.5.6');
+      expect(cellularReset.ipChanged, isTrue);
+      expect(cellularReset.onWifi, isFalse);
+      final resetCall = calls.lastWhere((c) => c.method == 'resetCellularIp');
+      expect(resetCall.arguments, {'airplaneMode': true, 'holdMs': 3200});
       expect(await plugin.getHotspotLanGatewayIp(), '192.168.43.1');
       expect(
         (await plugin.launchBankAppWithStealth(packageName: 'com.VCB')).ok,

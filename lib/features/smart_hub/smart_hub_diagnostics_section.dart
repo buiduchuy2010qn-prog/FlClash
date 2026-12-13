@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/profile_raw_dns.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -240,6 +241,66 @@ class _SmartHubDiagnosticsSectionState
     }
   }
 
+  (String, BannerLevel) _resolveCellularResetBanner(
+    AppLocalizations l,
+    CellularIpResetResult? res, {
+    required bool hideIp,
+  }) {
+    if (res?.ok == true) {
+      final modeLabel = res!.mode == 'airplane'
+          ? l.resetCellularIpModeAirplane
+          : l.resetCellularIpModeData;
+      final shownBefore = maskIfHidden(res.beforeIp, hideIp: hideIp);
+      final shownAfter = maskIfHidden(res.afterIp, hideIp: hideIp);
+      if (res.ipChanged && res.beforeIp.isNotEmpty && res.afterIp.isNotEmpty) {
+        return (
+          l.resetCellularIpChanged(modeLabel, shownBefore, shownAfter),
+          BannerLevel.success,
+        );
+      }
+      if (res.beforeIp.isNotEmpty &&
+          res.afterIp.isNotEmpty &&
+          res.beforeIp == res.afterIp) {
+        return (
+          l.resetCellularIpUnchanged(modeLabel, shownAfter),
+          BannerLevel.warning,
+        );
+      }
+      if (res.beforeIp.isNotEmpty && res.afterIp.isEmpty) {
+        return (l.resetCellularIpReconnecting(modeLabel), BannerLevel.warning);
+      }
+      if (res.afterIp.isNotEmpty) {
+        return (
+          l.resetCellularIpReconnected(modeLabel, shownAfter),
+          BannerLevel.success,
+        );
+      }
+      if (res.onWifi) {
+        return (l.resetCellularIpWifiActive(modeLabel), BannerLevel.info);
+      }
+      return (l.resetCellularIpDone, BannerLevel.success);
+    }
+    if (res?.mode == 'busy') {
+      return (l.resetCellularIpRunning, BannerLevel.warning);
+    }
+    if (res?.error == 'mobile_data_disabled') {
+      return (l.resetCellularIpDataOff, BannerLevel.warning);
+    }
+    if (res?.error == 'airplane_mode_active') {
+      return (l.resetCellularIpAirplaneOn, BannerLevel.warning);
+    }
+    if (res?.needPrivilege == true) {
+      return (
+        res!.error.isNotEmpty ? res.error : l.resetCellularIpNeedPrivilege,
+        BannerLevel.warning,
+      );
+    }
+    return (
+      res?.error.isNotEmpty == true ? res!.error : l.resetCellularIpFailed,
+      BannerLevel.warning,
+    );
+  }
+
   Future<void> _runResetCellularIp() async {
     if (_resettingCellularIp) return;
     final l = context.appLocalizations;
@@ -251,22 +312,16 @@ class _SmartHubDiagnosticsSectionState
     if (confirmed != true || !mounted) return;
     setState(() => _resettingCellularIp = true);
     try {
-      final res = await ref.read(mobileAppPluginProvider)?.resetCellularIp();
+      final res = await ref
+          .read(mobileAppPluginProvider)
+          ?.resetCellularIp(airplaneMode: true, holdMs: 3200);
       if (!mounted) return;
       if (res?.ok == true) {
         unawaited(widget.onRefreshFootprint());
-        dialogs.showBanner(l.resetCellularIpDone, level: BannerLevel.success);
-      } else if (res?.needPrivilege == true) {
-        dialogs.showBanner(
-          l.resetCellularIpNeedPrivilege,
-          level: BannerLevel.warning,
-        );
-      } else {
-        dialogs.showBanner(
-          res?.error.isNotEmpty == true ? res!.error : l.resetCellularIpFailed,
-          level: BannerLevel.warning,
-        );
       }
+      final hideIp = ref.read(appSettingProvider.select((s) => s.hideIp));
+      final (msg, level) = _resolveCellularResetBanner(l, res, hideIp: hideIp);
+      dialogs.showBanner(msg, level: level);
     } finally {
       if (mounted) setState(() => _resettingCellularIp = false);
     }

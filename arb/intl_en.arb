@@ -2962,6 +2962,7 @@
   "bankPrivacyGuardUsageTitle": "Detect Banking App Launch",
   "bankPrivacyGuardUsageReady": "Active · Pops a 1-tap alert whenever you open a banking/wallet app with Debugging ON",
   "bankPrivacyGuardUsageNeed": "Tap to allow Usage Access (auto-grants via ADB/Shizuku or opens Settings)",
+  "bankPrivacyGuardUsageNeedGuard": "Usage Access granted — tap here to enable Persistent Guard monitoring",
   "bankPrivacyGuardNotifPermTitle": "Notification Permission Required",
   "bankPrivacyGuardNotifPermDesc": "Tap to open App Info and allow notifications for FlClash",
   "bankPrivacyGuardNeedSecureDesc": "Also grant 1-time Secure Settings permission so tapping the alert can toggle Debugging immediately",
@@ -2971,12 +2972,68 @@
   "coreMemoryModeBalanced": "Balanced (160 MB)",
   "coreMemoryModeMaximum": "Maximum (Unlimited)",
   "resetCellularIpTitle": "Reset 4G/5G cellular IP",
-  "resetCellularIpDesc": "Cycles mobile data for ~2s via Shizuku / Root to obtain a fresh carrier IP and reset sockets",
+  "resetCellularIpDesc": "Cycles Airplane Mode (~3s) via Shizuku / ADB / Root to obtain a fresh 4G/5G carrier IP (uses Mobile Data toggle if Hotspot is active)",
   "resetCellularIpRunning": "Resetting 4G/5G IP...",
   "resetCellularIpDone": "Cellular data cycled — sockets refreshed for your new IP.",
   "resetCellularIpNeedPrivilege": "Start Shizuku or pair Wireless Debugging in Hotspot Hub first to cycle mobile data.",
   "resetCellularIpFailed": "Unable to toggle mobile data automatically on this device.",
-  "resetCellularIpConfirmDesc": "Temporarily disconnects mobile data for ~2 seconds to obtain a fresh carrier IP and refresh active sockets.",
+  "resetCellularIpConfirmDesc": "Briefly cycles Airplane Mode (~3s) to force a new 4G/5G carrier IP and refresh active sockets. Automatically switches to Mobile Data toggle when Hotspot or Wireless ADB over Wi-Fi is active. Note: when VPN is on, your VPN server IP only changes when switching proxy nodes.",
+  "resetCellularIpModeAirplane": "Airplane Mode",
+  "resetCellularIpModeData": "Mobile Data",
+  "resetCellularIpChanged": "4G/5G IP changed ({mode}): {before} -> {after}",
+  "@resetCellularIpChanged": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "resetCellularIpUnchanged": "Cycled {mode}, but the carrier assigned the same IP ({ip}). Try again in a few seconds.",
+  "@resetCellularIpUnchanged": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "ip": {
+        "type": "String"
+      }
+    }
+  },
+  "resetCellularIpReconnected": "4G/5G reconnected ({mode}): {ip}",
+  "@resetCellularIpReconnected": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "ip": {
+        "type": "String"
+      }
+    }
+  },
+  "resetCellularIpReconnecting": "Cycled {mode}, waiting for 4G/5G to reconnect. Check signal before trying again.",
+  "@resetCellularIpReconnecting": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "resetCellularIpWifiActive": "Cycled {mode} while Wi-Fi is active; turn off Wi-Fi first to see and rotate your 4G/5G IP.",
+  "@resetCellularIpWifiActive": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "resetCellularIpDataOff": "Mobile data is turned off. Enable 4G/5G first to rotate your cellular IP.",
+  "resetCellularIpAirplaneOn": "Airplane Mode is active. Turn it off before rotating 4G/5G IP.",
   "dashboardMoveUp": "Move up",
   "dashboardMoveDown": "Move down"
 }
