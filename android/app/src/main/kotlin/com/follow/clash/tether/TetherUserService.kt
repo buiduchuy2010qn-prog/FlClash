@@ -10,13 +10,14 @@ import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.SystemClock
 import androidx.annotation.Keep
 import java.lang.reflect.Proxy
 import java.net.InetAddress
-import java.net.NetworkInterface
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
@@ -62,8 +63,8 @@ class TetherUserService() : ITetherService.Stub() {
     private var testNetwork: Network? = null
     @Volatile
     private var testNetworkLost = false
-    @Volatile
-    private var tetherReadyAtMs: Long = 0L
+    private val upstreamLeakTracker = UpstreamLeakTracker()
+    private val lastUpstreamDumpElapsedMs = AtomicLong(0L)
     private var tunPfd: ParcelFileDescriptor? = null
     private var testInterfaceName: String? = null
     private var activeTetheringTypes: MutableSet<Int> = mutableSetOf()
@@ -115,25 +116,32 @@ class TetherUserService() : ITetherService.Stub() {
 
                 val existingPfd = tunPfd
                 val existingIface = testInterfaceName
+                val effectiveMtu = mtu.coerceIn(1280, 1500)
                 if (existingPfd != null &&
                     testNetworkBinder != null &&
                     testNetwork != null &&
                     !testNetworkLost &&
-                    isTunInterfaceUp(existingIface) &&
-                    !isUpstreamLeaked(existingIface, liveUpstreamIface.get())
+                    existingIface != null &&
+                    isTunInterfaceUp(existingIface)
                 ) {
-                    registerTetheringEventCallback(tm, cm)
-                    registerSoftApCallback(context)
-                    TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
-                    keepAwake.acquireLocks(context)
-                    keepAwake.disableIdleTimeout(context)
-                    if (!isWifiHotspotActiveInternal(context, tm)) {
-                        startTetheringTypes(context, tm, includeUsb)
-                    } else {
-                        activeTetheringTypes.add(TETHERING_WIFI)
-                        if (includeUsb) startExtraTetheringTypes(tm)
+                    if (isUpstreamLeaked(existingIface, liveUpstreamIface.get())) {
+                        runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
+                        awaitUpstreamInterface(cm, existingIface, timeoutMs = 2500L)
                     }
-                    return ParcelFileDescriptor.dup(existingPfd.fileDescriptor)
+                    if (!isUpstreamLeaked(existingIface, refreshObservedUpstream(cm, existingIface))) {
+                        registerTetheringEventCallback(tm, cm)
+                        registerSoftApCallback(context)
+                        TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
+                        val apActive = isWifiHotspotActiveInternal(context, tm)
+                        keepAwake.acquireLocks(context)
+                        keepAwake.disableIdleTimeout(context, allowSoftApConfigWrite = !apActive)
+                        if (!apActive) startTetheringTypes(context, tm, includeUsb) else {
+                            activeTetheringTypes.add(TETHERING_WIFI)
+                            if (includeUsb) startExtraTetheringTypes(tm)
+                        }
+                        upstreamLeakTracker.markReady(SystemClock.elapsedRealtime())
+                        return ParcelFileDescriptor.dup(existingPfd.fileDescriptor)
+                    }
                 }
 
                 val reuseHotspot = isWifiHotspotActiveInternal(context, tm)
@@ -156,7 +164,7 @@ class TetherUserService() : ITetherService.Stub() {
                 tunPfd = pfd
                 testInterfaceName = ifaceName
 
-                TetherNetworkBridge.applyInterfaceMtu(ifaceName, mtu.coerceIn(1280, 1500))
+                TetherNetworkBridge.applyInterfaceMtu(ifaceName, effectiveMtu)
                 val networkSlot = AtomicReference<Network?>(null)
                 val keepalive = TetherNetworkBridge.registerTestNetworkRequest(cm, networkSlot) { net ->
                     if (net == testNetwork) testNetworkLost = true
@@ -166,23 +174,33 @@ class TetherUserService() : ITetherService.Stub() {
                 val binder = Binder()
                 testNetworkBinder = binder
                 testNetworkLost = false
-                TetherNetworkBridge.setupTestNetwork(tnm, ifaceName, linkAddr, binder)
+                TetherNetworkBridge.setupTestNetwork(tnm, ifaceName, linkAddr, binder, effectiveMtu)
                 val resolvedTestNet = TetherNetworkBridge.awaitTestNetwork(cm, ifaceName, networkSlot, 6000L)
                     ?: throw IllegalStateException("Test network ($ifaceName) did not become ready")
                 testNetwork = resolvedTestNet
 
                 TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
+                val apAlreadyActive = reuseHotspot && isWifiHotspotActiveInternal(context, tm)
                 keepAwake.acquireLocks(context)
-                keepAwake.disableIdleTimeout(context)
-                if (!reuseHotspot || !isWifiHotspotActiveInternal(context, tm)) {
-                    startTetheringTypes(context, tm, includeUsb)
-                } else if (!awaitUpstreamInterface(cm, ifaceName, timeoutMs = 2200L)) {
+                keepAwake.disableIdleTimeout(context, allowSoftApConfigWrite = !apAlreadyActive)
+                if (!apAlreadyActive) {
                     startTetheringTypes(context, tm, includeUsb)
                 } else {
-                    activeTetheringTypes.add(TETHERING_WIFI)
-                    if (includeUsb) startExtraTetheringTypes(tm)
+                    val locked = awaitUpstreamInterface(cm, ifaceName, 4500L) {
+                        runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
+                    }
+                    if (!locked && TetherNetworkBridge.shouldBounceSoftApAfterUpstreamWait(
+                            ifaceName,
+                            refreshObservedUpstream(cm, ifaceName, forceDump = true),
+                        )
+                    ) {
+                        startTetheringTypes(context, tm, includeUsb)
+                    } else {
+                        activeTetheringTypes.add(TETHERING_WIFI)
+                        if (includeUsb) startExtraTetheringTypes(tm)
+                    }
                 }
-                tetherReadyAtMs = System.currentTimeMillis()
+                upstreamLeakTracker.markReady(SystemClock.elapsedRealtime())
                 ParcelFileDescriptor.dup(pfd.fileDescriptor)
             } catch (error: Throwable) {
                 lastErrorMessage = unwrapThrowableMessage(error)
@@ -196,19 +214,50 @@ class TetherUserService() : ITetherService.Stub() {
         synchronized(lock) { stopTetherLocked() }
     }
 
+    private fun refreshObservedUpstream(
+        cm: ConnectivityManager?,
+        expectedIface: String?,
+        forceDump: Boolean = false,
+    ): String? = TetherNetworkBridge.refreshObservedUpstream(
+        cm,
+        expectedIface,
+        liveUpstreamNetwork,
+        liveUpstreamIface,
+        lastUpstreamDumpElapsedMs,
+        forceDump,
+    )
+
     override fun isTetheringActive(): Boolean {
-        synchronized(lock) {
+        val iface = synchronized(lock) {
             if (testNetworkBinder == null || tunPfd == null || testNetworkLost) return false
-            val iface = testInterfaceName
-            if (!iface.isNullOrBlank() && !isTunInterfaceUp(iface)) return false
-            if (!iface.isNullOrBlank() &&
-                tetherReadyAtMs > 0L &&
-                System.currentTimeMillis() - tetherReadyAtMs >= 3000L &&
-                isUpstreamLeaked(iface, liveUpstreamIface.get())
-            ) {
-                return false
-            }
+            testInterfaceName
+        }
+        if (iface.isNullOrBlank()) return true
+        if (!isTunInterfaceUp(iface)) return false
+        val initialObserved = liveUpstreamIface.get()
+        if (!isUpstreamLeaked(iface, initialObserved)) {
+            synchronized(lock) { upstreamLeakTracker.evaluate(iface, initialObserved, SystemClock.elapsedRealtime()) }
             return true
+        }
+        val ctx = runCatching { resolveShellContext() }.getOrNull()
+        val cm = ctx?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val tm = ctx?.getSystemService("tethering")
+        val observed = refreshObservedUpstream(cm, iface, forceDump = false)
+        val decision = synchronized(lock) { upstreamLeakTracker.evaluate(iface, observed, SystemClock.elapsedRealtime()) }
+        return when (decision) {
+            UpstreamHealthDecision.HEALTHY -> true
+            UpstreamHealthDecision.RELOCK_PREFER_TEST -> {
+                val stillSame = synchronized(lock) { testNetworkBinder != null && !testNetworkLost && testInterfaceName == iface }
+                if (stillSame && tm != null && cm != null) runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
+                true
+            }
+            UpstreamHealthDecision.HEAL_REQUIRED -> {
+                val confirmed = refreshObservedUpstream(cm, iface, forceDump = true)
+                if (!isUpstreamLeaked(iface, confirmed)) {
+                    synchronized(lock) { upstreamLeakTracker.evaluate(iface, confirmed, SystemClock.elapsedRealtime()) }
+                    true
+                } else false
+            }
         }
     }
 
@@ -223,25 +272,17 @@ class TetherUserService() : ITetherService.Stub() {
     }.getOrDefault(false)
 
     override fun getUpstreamStatusJson(): String {
-        synchronized(lock) {
-            val expected = testInterfaceName?.trim().orEmpty()
-            val lost = testNetworkLost
-            var observed = liveUpstreamIface.get()?.trim().orEmpty()
-            if (expected.isNotEmpty() && observed.isEmpty()) {
-                val dump = TetherClientDiscovery.readCommandOutput(
-                    listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
-                )
-                val upstreams = parseDumpsysCurrentUpstreams(dump)
-                if (upstreams.isNotEmpty()) {
-                    observed = upstreams.first()
-                    liveUpstreamIface.set(observed)
-                }
-            }
-            val state = classifyUpstreamState(expected, observed, lost)
-            return "{\"expected\":\"${TetherClientDiscovery.escapeJson(expected)}\"," +
-                "\"observed\":\"${TetherClientDiscovery.escapeJson(observed)}\"," +
-                "\"state\":\"${TetherClientDiscovery.escapeJson(state)}\"}"
+        val (expected, lost) = synchronized(lock) {
+            testInterfaceName?.trim().orEmpty() to testNetworkLost
         }
+        val cm = runCatching {
+            resolveShellContext().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        }.getOrNull()
+        val observed = if (expected.isNotEmpty()) refreshObservedUpstream(cm, expected, forceDump = false).orEmpty() else ""
+        val state = classifyUpstreamState(expected, observed, lost)
+        return "{\"expected\":\"${TetherClientDiscovery.escapeJson(expected)}\"," +
+            "\"observed\":\"${TetherClientDiscovery.escapeJson(observed)}\"," +
+            "\"state\":\"${TetherClientDiscovery.escapeJson(state)}\"}"
     }
 
     override fun grantWriteSecureSettings(packageName: String?): Boolean =
@@ -252,17 +293,7 @@ class TetherUserService() : ITetherService.Stub() {
         return TetherShellContext.applyDeveloperSettings(ctx, devEnabled, adbEnabled, adbWifiEnabled)
     }
 
-    private fun isAnyUsbTetherInterfaceUp(): Boolean = runCatching {
-        val ifaces = NetworkInterface.getNetworkInterfaces() ?: return false
-        while (ifaces.hasMoreElements()) {
-            val ni = ifaces.nextElement()
-            val up = runCatching { ni.isUp && !ni.isLoopback }.getOrDefault(false)
-            if (up && TetherClientDiscovery.isUsbOrEthInterfaceName(ni.name.orEmpty())) {
-                return true
-            }
-        }
-        false
-    }.getOrDefault(false)
+    private fun isAnyUsbTetherInterfaceUp(): Boolean = TetherNetworkBridge.isAnyUsbTetherInterfaceUp()
 
     override fun resetCellularNetwork(airplaneMode: Boolean, holdMs: Int): String {
         val ctx = runCatching { resolveShellContext() }.getOrNull()
@@ -379,17 +410,7 @@ class TetherUserService() : ITetherService.Stub() {
         return TetherShellContext.buildShellContext(base).also { cachedShellContext = it }
     }
 
-    private fun isTunInterfaceUp(ifaceName: String?): Boolean {
-        val name = ifaceName?.trim().orEmpty()
-        if (name.isEmpty()) return false
-        val sysUp = runCatching {
-            val ni = NetworkInterface.getByName(name)
-            ni != null && ni.isUp
-        }.getOrDefault(false)
-        if (sysUp) return true
-        val linkOut = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -o link show dev '$name' up 2>/dev/null"))
-        return linkOut.contains("$name:", ignoreCase = false)
-    }
+    private fun isTunInterfaceUp(ifaceName: String?): Boolean = TetherNetworkBridge.isTunInterfaceUp(ifaceName)
 
     private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean {
         val apState = TetherSoftApHelper.readWifiManagerApState(context, liveWifiApState.get())
@@ -506,7 +527,7 @@ class TetherUserService() : ITetherService.Stub() {
                 it.name == "registerTetheringEventCallback" && it.parameterTypes.size == 2
             } ?: return
             reg.isAccessible = true
-            reg.invoke(tm, Executor { it.run() }, proxy)
+            reg.invoke(tm, TetherNetworkBridge.tetheringCallbackExecutor, proxy)
             tetheringEventCallback = proxy
         }
     }
@@ -528,28 +549,19 @@ class TetherUserService() : ITetherService.Stub() {
         }
     }
 
-    private fun awaitUpstreamInterface(cm: ConnectivityManager, expectedIface: String, timeoutMs: Long): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            val liveIface = liveUpstreamIface.get()
-                ?: liveUpstreamNetwork.get()?.let { net ->
-                    runCatching { cm.getLinkProperties(net)?.interfaceName }.getOrNull()
-                }
-            if (liveIface.equals(expectedIface, ignoreCase = true)) {
-                liveUpstreamIface.set(expectedIface)
-                return true
-            }
-            val dump = TetherClientDiscovery.readCommandOutput(
-                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
-            )
-            if (parseDumpsysCurrentUpstreams(dump).any { it.equals(expectedIface, ignoreCase = true) }) {
-                liveUpstreamIface.set(expectedIface)
-                return true
-            }
-            runCatching { Thread.sleep(200) }
-        }
-        return false
-    }
+    private fun awaitUpstreamInterface(
+        cm: ConnectivityManager,
+        expectedIface: String,
+        timeoutMs: Long,
+        onMidWaitNudge: (() -> Unit)? = null,
+    ): Boolean = TetherNetworkBridge.awaitUpstreamInterface(
+        cm,
+        expectedIface,
+        timeoutMs,
+        liveUpstreamIface,
+        liveUpstreamNetwork,
+        onMidWaitNudge,
+    )
 
     private fun startTetheringTypes(context: Context, tm: Any, includeUsb: Boolean) {
         if (isWifiHotspotActiveInternal(context, tm)) {
@@ -610,7 +622,7 @@ class TetherUserService() : ITetherService.Stub() {
         TetherNetworkBridge.teardownTestNetwork(testNetworkManager, testNetwork, testNetworkBinder)
         testNetwork = null
         testNetworkLost = false
-        tetherReadyAtMs = 0L
+        upstreamLeakTracker.reset()
         liveUpstreamNetwork.set(null)
         liveUpstreamIface.set(null)
         testNetworkBinder = null
@@ -651,7 +663,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 15
+        const val CONTRACT_VERSION = 16
         const val SHELL_PACKAGE = TetherShellContext.SHELL_PACKAGE
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"

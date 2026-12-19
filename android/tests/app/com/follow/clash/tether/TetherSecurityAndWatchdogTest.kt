@@ -461,4 +461,68 @@ class TetherSecurityAndWatchdogTest {
             ),
         )
     }
+
+    @Test
+    fun upstreamLeakTrackerDebouncesTransientLeaksWithSoftRelockBeforeRequiringHeal() {
+        val tracker = UpstreamLeakTracker(startupGraceMs = 6_000L, leakStrikeLimit = 3)
+        tracker.markReady(10_000L)
+
+        assertEquals(
+            UpstreamHealthDecision.HEALTHY,
+            tracker.evaluate("testtun0", "rmnet_data0", 15_999L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.RELOCK_PREFER_TEST,
+            tracker.evaluate("testtun0", "rmnet_data0", 16_000L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.RELOCK_PREFER_TEST,
+            tracker.evaluate("testtun0", "rmnet_data0", 18_500L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.HEAL_REQUIRED,
+            tracker.evaluate("testtun0", "rmnet_data0", 21_000L),
+        )
+
+        assertEquals(
+            UpstreamHealthDecision.HEALTHY,
+            tracker.evaluate("testtun0", "testtun0", 22_000L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.RELOCK_PREFER_TEST,
+            tracker.evaluate("testtun0", "rmnet_data0", 24_000L),
+        )
+
+        assertEquals(
+            UpstreamHealthDecision.HEALTHY,
+            tracker.evaluate("testtun0", "", 25_000L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.RELOCK_PREFER_TEST,
+            tracker.evaluate("testtun0", "rmnet_data0", 27_000L),
+        )
+    }
+
+    @Test
+    fun softApBounceGuardAndBlocklistDiffPreventUnnecessaryApDisruptions() {
+        assertFalse(TetherNetworkBridge.shouldBounceSoftApAfterUpstreamWait("testtun0", null))
+        assertFalse(TetherNetworkBridge.shouldBounceSoftApAfterUpstreamWait("testtun0", ""))
+        assertFalse(TetherNetworkBridge.shouldBounceSoftApAfterUpstreamWait("testtun0", "testtun0"))
+        assertTrue(TetherNetworkBridge.shouldBounceSoftApAfterUpstreamWait("testtun0", "rmnet_data0"))
+
+        assertFalse(TetherSoftApHelper.shouldApplySoftApBlockedMacs(emptySet(), emptySet()))
+        assertFalse(
+            TetherSoftApHelper.shouldApplySoftApBlockedMacs(
+                setOf("aa:bb:cc:dd:ee:01"),
+                setOf("aa:bb:cc:dd:ee:01"),
+            ),
+        )
+        assertTrue(
+            TetherSoftApHelper.shouldApplySoftApBlockedMacs(
+                emptySet(),
+                setOf("aa:bb:cc:dd:ee:01"),
+            ),
+        )
+        assertTrue(TetherSoftApHelper.shouldApplySoftApBlockedMacs(null, emptySet()))
+    }
 }

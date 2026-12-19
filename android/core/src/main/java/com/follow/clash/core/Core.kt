@@ -61,6 +61,8 @@ object Core {
 
     fun resetNetwork() = client.send("network.update", mapOf("interfaceChanged" to true))
 
+    fun refreshNetwork() = client.send("network.update", mapOf("interfaceChanged" to false))
+
     fun wakeFromSleep() = resetNetwork()
 
     // The descriptor is the Core's from the adoption on, whatever the start does.

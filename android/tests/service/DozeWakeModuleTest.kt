@@ -3,6 +3,8 @@ package com.follow.clash.service
 import com.follow.clash.service.modules.DozeWakeTracker
 import com.follow.clash.service.modules.LONG_SCREEN_OFF_MS
 import com.follow.clash.service.modules.WAKE_COOLDOWN_MS
+import com.follow.clash.service.modules.dispatchDozeWake
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,5 +45,32 @@ class DozeWakeModuleTest {
 
         assertTrue(tracker.onDeviceIdleChanged(isDeviceIdle = false, nowMs = 200_000L))
         assertFalse(tracker.onScreenWake(nowMs = 205_000L))
+    }
+
+    @Test
+    fun `dispatchDozeWake uses soft refresh without closing connections while hotspot is active`() {
+        var softCount = 0
+        var fullCount = 0
+        var failoverCount = 0
+
+        dispatchDozeWake(
+            hotspotActive = true,
+            softRefresh = { softCount++ },
+            fullWakeReset = { fullCount++ },
+            scheduleFailoverCheck = { failoverCount++ },
+        )
+        assertEquals(1, softCount)
+        assertEquals(0, fullCount)
+        assertEquals(0, failoverCount)
+
+        dispatchDozeWake(
+            hotspotActive = false,
+            softRefresh = { softCount++ },
+            fullWakeReset = { fullCount++ },
+            scheduleFailoverCheck = { failoverCount++ },
+        )
+        assertEquals(1, softCount)
+        assertEquals(1, fullCount)
+        assertEquals(1, failoverCount)
     }
 }

@@ -16,16 +16,73 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import java.lang.reflect.Proxy
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+
+internal enum class UpstreamHealthDecision {
+    HEALTHY,
+    RELOCK_PREFER_TEST,
+    HEAL_REQUIRED,
+}
+
+internal class UpstreamLeakTracker(
+    private val startupGraceMs: Long = DEFAULT_STARTUP_GRACE_MS,
+    private val leakStrikeLimit: Int = DEFAULT_LEAK_STRIKE_LIMIT,
+) {
+    private var readyAtElapsedMs: Long = 0L
+    private var consecutiveLeakStrikes: Int = 0
+
+    fun markReady(elapsedMs: Long) {
+        readyAtElapsedMs = elapsedMs
+        consecutiveLeakStrikes = 0
+    }
+
+    fun reset() {
+        readyAtElapsedMs = 0L
+        consecutiveLeakStrikes = 0
+    }
+
+    fun evaluate(
+        expectedIface: String?,
+        observedIface: String?,
+        nowElapsedMs: Long,
+    ): UpstreamHealthDecision {
+        if (expectedIface.isNullOrBlank() || readyAtElapsedMs <= 0L) {
+            consecutiveLeakStrikes = 0
+            return UpstreamHealthDecision.HEALTHY
+        }
+        if (nowElapsedMs - readyAtElapsedMs < startupGraceMs) {
+            consecutiveLeakStrikes = 0
+            return UpstreamHealthDecision.HEALTHY
+        }
+        if (!TetherClientDiscovery.isUpstreamLeaked(expectedIface, observedIface)) {
+            consecutiveLeakStrikes = 0
+            return UpstreamHealthDecision.HEALTHY
+        }
+        consecutiveLeakStrikes++
+        return if (consecutiveLeakStrikes >= leakStrikeLimit) {
+            UpstreamHealthDecision.HEAL_REQUIRED
+        } else {
+            UpstreamHealthDecision.RELOCK_PREFER_TEST
+        }
+    }
+
+    companion object {
+        const val DEFAULT_STARTUP_GRACE_MS = 6_000L
+        const val DEFAULT_LEAK_STRIKE_LIMIT = 3
+    }
+}
 
 internal object TetherNetworkBridge {
     private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
@@ -186,14 +243,142 @@ internal object TetherNetworkBridge {
         return net
     }
 
+    fun isTunInterfaceUp(ifaceName: String?): Boolean {
+        val name = ifaceName?.trim().orEmpty()
+        if (name.isEmpty()) return false
+        val sysUp = runCatching {
+            val ni = NetworkInterface.getByName(name)
+            ni != null && ni.isUp
+        }.getOrDefault(false)
+        if (sysUp) return true
+        val linkOut = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -o link show dev '$name' up 2>/dev/null"))
+        return linkOut.contains("$name:", ignoreCase = false)
+    }
+
+    fun isAnyUsbTetherInterfaceUp(): Boolean = runCatching {
+        val ifaces = NetworkInterface.getNetworkInterfaces() ?: return false
+        while (ifaces.hasMoreElements()) {
+            val ni = ifaces.nextElement()
+            val up = runCatching { ni.isUp && !ni.isLoopback }.getOrDefault(false)
+            if (up && TetherClientDiscovery.isUsbOrEthInterfaceName(ni.name.orEmpty())) {
+                return true
+            }
+        }
+        false
+    }.getOrDefault(false)
+
+    private fun clearStaleUpstreamNetwork(
+        cm: ConnectivityManager?,
+        liveUpstreamNetwork: AtomicReference<Network?>,
+        dumped: String?,
+    ) {
+        val net = liveUpstreamNetwork.get() ?: return
+        val netIface = runCatching { cm?.getLinkProperties(net)?.interfaceName }.getOrNull()
+        if (dumped == null || !dumped.equals(netIface, ignoreCase = true)) {
+            liveUpstreamNetwork.compareAndSet(net, null)
+        }
+    }
+
+    fun refreshObservedUpstream(
+        cm: ConnectivityManager?,
+        expectedIface: String?,
+        liveUpstreamNetwork: AtomicReference<Network?>,
+        liveUpstreamIface: AtomicReference<String?>,
+        lastDumpElapsedMs: AtomicLong,
+        forceDump: Boolean = false,
+    ): String? {
+        if (forceDump) {
+            val dump = TetherClientDiscovery.readCommandOutput(
+                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
+            )
+            val dumped = TetherClientDiscovery.parseDumpsysCurrentUpstreams(dump).firstOrNull()
+            lastDumpElapsedMs.set(SystemClock.elapsedRealtime())
+            liveUpstreamIface.set(dumped)
+            if (dumped == null || dumped.equals(expectedIface, ignoreCase = true)) {
+                clearStaleUpstreamNetwork(cm, liveUpstreamNetwork, dumped)
+            }
+            return dumped
+        }
+        val cached = liveUpstreamIface.get()?.trim().orEmpty()
+        if (cached.isNotEmpty() && !TetherClientDiscovery.isUpstreamLeaked(expectedIface, cached)) {
+            return cached
+        }
+        if (cached.isEmpty()) {
+            val fromNet = liveUpstreamNetwork.get()?.let { net ->
+                runCatching { cm?.getLinkProperties(net)?.interfaceName }.getOrNull()
+            }?.takeIf { it.isNotBlank() }
+            if (fromNet != null && !TetherClientDiscovery.isUpstreamLeaked(expectedIface, fromNet)) {
+                liveUpstreamIface.set(fromNet)
+                return fromNet
+            }
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDumpElapsedMs.get() >= 1500L) {
+            lastDumpElapsedMs.set(now)
+            val dump = TetherClientDiscovery.readCommandOutput(
+                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
+            )
+            val dumped = TetherClientDiscovery.parseDumpsysCurrentUpstreams(dump).firstOrNull()
+            liveUpstreamIface.set(dumped)
+            clearStaleUpstreamNetwork(cm, liveUpstreamNetwork, dumped)
+            return dumped
+        }
+        return cached.ifEmpty { null }
+    }
+
+    fun awaitUpstreamInterface(
+        cm: ConnectivityManager,
+        expectedIface: String,
+        timeoutMs: Long,
+        liveUpstreamIface: AtomicReference<String?>,
+        liveUpstreamNetwork: AtomicReference<Network?>,
+        onMidWaitNudge: (() -> Unit)? = null,
+    ): Boolean {
+        val start = SystemClock.elapsedRealtime()
+        val deadline = start + timeoutMs
+        var nudged = false
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!nudged && onMidWaitNudge != null && SystemClock.elapsedRealtime() - start >= timeoutMs / 2) {
+                nudged = true
+                onMidWaitNudge()
+            }
+            val liveIface = liveUpstreamIface.get()
+                ?: liveUpstreamNetwork.get()?.let { net ->
+                    runCatching { cm.getLinkProperties(net)?.interfaceName }.getOrNull()
+                }
+            if (liveIface.equals(expectedIface, ignoreCase = true)) {
+                liveUpstreamIface.set(expectedIface)
+                return true
+            }
+            val dump = TetherClientDiscovery.readCommandOutput(
+                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
+            )
+            if (TetherClientDiscovery.parseDumpsysCurrentUpstreams(dump).any { it.equals(expectedIface, ignoreCase = true) }) {
+                liveUpstreamIface.set(expectedIface)
+                return true
+            }
+            runCatching { Thread.sleep(200) }
+        }
+        return false
+    }
+
+    fun shouldBounceSoftApAfterUpstreamWait(
+        expectedIface: String,
+        observedUpstreamIface: String?,
+    ): Boolean = TetherClientDiscovery.isUpstreamLeaked(expectedIface, observedUpstreamIface)
+
     fun setupTestNetwork(
         tnm: Any,
         ifaceName: String,
         linkAddr: LinkAddress,
         binder: Binder,
+        mtu: Int = 1400,
     ) {
         val lp = LinkProperties().apply {
             interfaceName = ifaceName
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching { this.mtu = mtu.coerceIn(1280, 1500) }
+            }
             runCatching { setLinkAddresses(listOf(linkAddr)) }
             runCatching {
                 val anyV4 = Inet4Address.getByAddress(byteArrayOf(0, 0, 0, 0))

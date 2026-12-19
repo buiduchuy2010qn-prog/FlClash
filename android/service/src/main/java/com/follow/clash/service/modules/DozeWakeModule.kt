@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.getSystemService
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.receiveBroadcastFlow
 import com.follow.clash.core.Core
 import kotlinx.coroutines.CoroutineScope
@@ -58,12 +59,32 @@ internal class DozeWakeTracker(
     }
 }
 
+internal fun dispatchDozeWake(
+    hotspotActive: Boolean,
+    softRefresh: () -> Unit,
+    fullWakeReset: () -> Unit,
+    scheduleFailoverCheck: () -> Unit,
+) {
+    if (hotspotActive) {
+        softRefresh()
+        return
+    }
+    fullWakeReset()
+    scheduleFailoverCheck()
+}
+
 internal class DozeWakeModule(
     private val service: Service,
     private val scope: CoroutineScope,
     private val onWake: () -> Unit = {
-        runCatching { Core.wakeFromSleep() }
-        BackgroundSmartFailoverModule.scheduleWakeCheck(WAKE_CHECK_DELAY_MS)
+        dispatchDozeWake(
+            hotspotActive = runCatching {
+                ServiceRuntimeHooks.tetherListener?.isHotspotActive() == true
+            }.getOrDefault(false),
+            softRefresh = { runCatching { Core.refreshNetwork() } },
+            fullWakeReset = { runCatching { Core.wakeFromSleep() } },
+            scheduleFailoverCheck = { BackgroundSmartFailoverModule.scheduleWakeCheck(WAKE_CHECK_DELAY_MS) },
+        )
     },
 ) : ServiceModule {
     private val powerManager by lazy {

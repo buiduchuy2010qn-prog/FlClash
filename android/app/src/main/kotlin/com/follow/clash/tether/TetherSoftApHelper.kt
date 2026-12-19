@@ -271,6 +271,11 @@ internal object TetherSoftApHelper {
         }
     }
 
+    internal fun shouldApplySoftApBlockedMacs(
+        currentBlockedMacs: Set<String>?,
+        desiredBlockedMacs: Set<String>,
+    ): Boolean = currentBlockedMacs == null || currentBlockedMacs != desiredBlockedMacs
+
     /**
      * Updates SoftAP MAC blocklist WITHOUT ever calling setClientControlByUserEnabled(true),
      * which on Android 11+ AOSP enables whitelist-only mode and disconnects all clients.
@@ -278,9 +283,10 @@ internal object TetherSoftApHelper {
     @SuppressLint("PrivateApi")
     fun applySoftApBlockedClients(context: Context, macs: Set<String>): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val desiredMacs = macs.mapNotNull(TetherClientDiscovery::normalizeMac).toSet()
         val macClass = Class.forName("android.net.MacAddress")
         val fromString = macClass.getMethod("fromString", String::class.java)
-        val macObjects = macs.mapNotNull { mac ->
+        val macObjects = desiredMacs.mapNotNull { mac ->
             runCatching { fromString.invoke(null, mac) }.getOrNull()
         }
         val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
@@ -294,6 +300,16 @@ internal object TetherSoftApHelper {
                     it.parameterTypes.size == 1
             } ?: continue
             val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+            val currentBlocked: Set<String>? = runCatching {
+                val rawList = current.javaClass.getMethod("getBlockedClientList").invoke(current) as? Iterable<*>
+                    ?: return@runCatching null
+                rawList.mapNotNull { entry ->
+                    entry?.toString()?.let(TetherClientDiscovery::normalizeMac)
+                }.toSet()
+            }.getOrNull()
+            if (!shouldApplySoftApBlockedMacs(currentBlocked, desiredMacs)) {
+                return true
+            }
             val applied = runCatching {
                 val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
                 builderClass.getMethod("setBlockedClientList", List::class.java)
@@ -480,30 +496,35 @@ internal object TetherSoftApHelper {
             shellWifiLock = null
         }
 
-        fun disableIdleTimeout(context: Context) {
+        fun disableIdleTimeout(context: Context, allowSoftApConfigWrite: Boolean = true) {
             disableIdleTimeoutWithStorage(androidTimeoutStorage(context))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (allowSoftApConfigWrite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching {
-                    val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
-                    val getCfg = wm.javaClass.methods.firstOrNull {
-                        it.name == "getSoftApConfiguration" && it.parameterTypes.isEmpty()
-                    } ?: return@runCatching
-                    val setCfg = wm.javaClass.methods.firstOrNull {
-                        it.name == "setSoftApConfiguration" && it.parameterTypes.size == 1
-                    } ?: return@runCatching
-                    val current = getCfg.invoke(wm) ?: return@runCatching
-                    val isAutoMethod = current.javaClass.methods.firstOrNull {
-                        it.name == "isAutoShutdownEnabled" && it.parameterTypes.isEmpty()
-                    } ?: return@runCatching
-                    val currentAuto = isAutoMethod.invoke(current) as? Boolean ?: return@runCatching
-                    if (currentAuto) {
+                    val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+                    for (mgr in resolveSoftApManagers(context)) {
+                        val getCfg = mgr.javaClass.methods.firstOrNull {
+                            (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                                it.parameterTypes.isEmpty()
+                        } ?: continue
+                        val setCfg = mgr.javaClass.methods.firstOrNull {
+                            (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
+                                it.parameterTypes.size == 1
+                        } ?: continue
+                        val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+                        val isAutoMethod = current.javaClass.methods.firstOrNull {
+                            it.name == "isAutoShutdownEnabled" && it.parameterTypes.isEmpty()
+                        } ?: continue
+                        val currentAuto = runCatching { isAutoMethod.invoke(current) as? Boolean }.getOrNull() ?: continue
+                        if (!currentAuto) continue
                         if (savedSoftApAutoShutdown == null) savedSoftApAutoShutdown = true
-                        val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-                        val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
-                        builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
-                            .invoke(builder, false)
-                        val updated = builderClass.getMethod("build").invoke(builder)
-                        setCfg.invoke(wm, updated)
+                        val wrote = runCatching {
+                            val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                            builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
+                                .invoke(builder, false)
+                            val updated = builderClass.getMethod("build").invoke(builder)
+                            setCfg.invoke(mgr, updated) as? Boolean ?: true
+                        }.getOrDefault(false)
+                        if (wrote) return@runCatching
                     }
                 }
             }
@@ -537,20 +558,26 @@ internal object TetherSoftApHelper {
             savedSoftApAutoShutdown = null
             if (prevAutoShutdown == true && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching {
-                    val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching
-                    val getCfg = wm.javaClass.methods.firstOrNull {
-                        it.name == "getSoftApConfiguration" && it.parameterTypes.isEmpty()
-                    } ?: return@runCatching
-                    val setCfg = wm.javaClass.methods.firstOrNull {
-                        it.name == "setSoftApConfiguration" && it.parameterTypes.size == 1
-                    } ?: return@runCatching
-                    val current = getCfg.invoke(wm) ?: return@runCatching
                     val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-                    val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
-                    builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
-                        .invoke(builder, true)
-                    val updated = builderClass.getMethod("build").invoke(builder)
-                    setCfg.invoke(wm, updated)
+                    for (mgr in resolveSoftApManagers(context)) {
+                        val getCfg = mgr.javaClass.methods.firstOrNull {
+                            (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
+                                it.parameterTypes.isEmpty()
+                        } ?: continue
+                        val setCfg = mgr.javaClass.methods.firstOrNull {
+                            (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
+                                it.parameterTypes.size == 1
+                        } ?: continue
+                        val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+                        val wrote = runCatching {
+                            val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
+                            builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
+                                .invoke(builder, true)
+                            val updated = builderClass.getMethod("build").invoke(builder)
+                            setCfg.invoke(mgr, updated) as? Boolean ?: true
+                        }.getOrDefault(false)
+                        if (wrote) return@runCatching
+                    }
                 }
             }
         }

@@ -12,9 +12,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
+import android.os.SystemClock
 import android.system.OsConstants
 import androidx.core.content.getSystemService
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.core.Core
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -93,6 +95,72 @@ fun dialableAddresses(addresses: List<AssignedAddress>): Set<String> = addresses
         "${InetAddress.getByAddress(bytes).hostAddress}/$prefix"
     }
 
+internal fun buildStableLinkSignature(
+    interfaceName: String?,
+    dialable: Set<String>,
+): String {
+    val iface = interfaceName.orEmpty().trim()
+    val stableAddrs = dialable.sorted().joinToString(",")
+    if (iface.isEmpty() && stableAddrs.isEmpty()) return ""
+    return "$iface#$stableAddrs"
+}
+
+internal fun buildStableLinkSignature(
+    interfaceName: String?,
+    addresses: List<AssignedAddress>,
+): String = buildStableLinkSignature(interfaceName, dialableAddresses(addresses))
+
+internal fun isIgnoredTestTransport(hasTestTransport: Boolean): Boolean = hasTestTransport
+
+internal fun isNetworkHealthyForHotspotHold(
+    isCellular: Boolean,
+    validated: Boolean,
+    captivePortal: Boolean,
+    notSuspended: Boolean,
+    blocked: Boolean,
+    losing: Boolean,
+): Boolean {
+    if (blocked || !notSuspended || losing) return false
+    if (!isCellular && (!validated || captivePortal)) return false
+    return true
+}
+
+internal class HotspotSwitchHysteresis<T>(
+    private val settleWindowMs: Long = HOTSPOT_SWITCH_HYSTERESIS_MS,
+) {
+    private var pendingCandidate: T? = null
+    private var pendingSinceElapsedMs: Long = 0L
+
+    fun reset() {
+        pendingCandidate = null
+        pendingSinceElapsedMs = 0L
+    }
+
+    fun evaluateDelayMs(
+        hotspotActive: Boolean,
+        current: T?,
+        currentHealthy: Boolean,
+        candidate: T?,
+        nowElapsedMs: Long,
+    ): Long {
+        if (!hotspotActive || current == null || !currentHealthy || candidate == null || candidate == current) {
+            reset()
+            return 0L
+        }
+        if (pendingCandidate != candidate) {
+            pendingCandidate = candidate
+            pendingSinceElapsedMs = nowElapsedMs
+            return settleWindowMs
+        }
+        val elapsed = (nowElapsedMs - pendingSinceElapsedMs).coerceAtLeast(0L)
+        if (elapsed >= settleWindowMs) {
+            reset()
+            return 0L
+        }
+        return settleWindowMs - elapsed
+    }
+}
+
 // Outlives every service run: the Core also tests delays and updates providers
 // while stopped, and a `system` nameserver has no upstream until DNS arrives here.
 object NetworkObserver {
@@ -114,6 +182,7 @@ object NetworkObserver {
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val wakeLockMonitor = Any()
     private var handoffWakeLock: PowerManager.WakeLock? = null
+    private val hotspotSwitchHysteresis = HotspotSwitchHysteresis<Network>()
 
     @Volatile
     private var underlyingListener: ((Network?) -> Unit)? = null
@@ -138,6 +207,10 @@ object NetworkObserver {
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             val capabilities = connectivity?.getNetworkCapabilities(network)
+            if (isTestNetwork(capabilities)) {
+                networkInfos.remove(network)
+                return
+            }
             networkInfos[network] = NetworkInfo(
                 validated = capabilities?.hasCapability(
                     NetworkCapabilities.NET_CAPABILITY_VALIDATED,
@@ -157,6 +230,10 @@ object NetworkObserver {
             network: Network,
             networkCapabilities: NetworkCapabilities,
         ) {
+            if (isTestNetwork(networkCapabilities)) {
+                networkInfos.remove(network)
+                return
+            }
             val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
             val wasValidated = info.validated
             val nowValidated = networkCapabilities.hasCapability(
@@ -201,11 +278,16 @@ object NetworkObserver {
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            if (isTestNetwork(connectivity?.getNetworkCapabilities(network))) {
+                networkInfos.remove(network)
+                return
+            }
             val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
             val prevSig = info.linkSignature
-            val nextSig = buildLinkSignature(linkProperties)
+            val stableAddresses = dialableAddresses(linkProperties)
+            val nextSig = buildStableLinkSignature(linkProperties.interfaceName, stableAddresses)
             info.dnsList = linkProperties.dnsServers
-            info.addresses = dialableAddresses(linkProperties)
+            info.addresses = stableAddresses
             info.linkSignature = nextSig
             scheduleUpdateDns(
                 urgent = network == currentNetwork &&
@@ -247,6 +329,7 @@ object NetworkObserver {
 
     private fun networkPriority(entry: Map.Entry<Network, NetworkInfo>): Int {
         val capabilities = connectivity?.getNetworkCapabilities(entry.key)
+        if (isTestNetwork(capabilities)) return 100
         val isCellular = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
         val base = when {
             capabilities == null -> 100
@@ -268,7 +351,29 @@ object NetworkObserver {
 
     @Synchronized
     private fun updateDns() {
-        val preferred = networkInfos.entries.minByOrNull(::networkPriority)
+        val rawPreferred = networkInfos.entries.minByOrNull(::networkPriority)
+        val existingCurrent = currentNetwork
+        val existingEntry = existingCurrent?.let { net ->
+            networkInfos[net]?.let { info -> java.util.AbstractMap.SimpleEntry(net, info) }
+        }
+        val hotspotActive = runCatching {
+            ServiceRuntimeHooks.tetherListener?.isHotspotActive() == true
+        }.getOrDefault(false)
+        val currentHealthy = existingEntry != null && isCurrentEntryHealthy(existingEntry)
+        val deferMs = hotspotSwitchHysteresis.evaluateDelayMs(
+            hotspotActive = hotspotActive,
+            current = existingCurrent,
+            currentHealthy = currentHealthy,
+            candidate = rawPreferred?.key,
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+        )
+        val preferred = if (deferMs > 0L && existingEntry != null) {
+            handler.removeCallbacks(updateDnsTask)
+            handler.postDelayed(updateDnsTask, deferMs)
+            existingEntry
+        } else {
+            rawPreferred
+        }
         val dnsList = sortDnsAddressesIpv4First(preferred?.value?.dnsList.orEmpty())
             .map { address -> address.asSocketAddressText(DNS_PORT) }
             .distinct()
@@ -319,18 +424,24 @@ object NetworkObserver {
         }
     }
 
-    private fun buildLinkSignature(linkProperties: LinkProperties): String {
-        val addrs = linkProperties.linkAddresses
-            .mapNotNull { la ->
-                val host = la.address?.hostAddress?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                "$host/${la.prefixLength}"
-            }
-            .sorted()
-            .joinToString(",")
-        val iface = linkProperties.interfaceName.orEmpty()
-        val mtu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) linkProperties.mtu else 0
-        return "$iface#$mtu#$addrs"
+    private fun isCurrentEntryHealthy(entry: Map.Entry<Network, NetworkInfo>): Boolean {
+        val capabilities = connectivity?.getNetworkCapabilities(entry.key) ?: return false
+        if (isTestNetwork(capabilities)) return false
+        val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+        val info = entry.value
+        return isNetworkHealthyForHotspotHold(
+            isCellular = isCellular,
+            validated = info.validated,
+            captivePortal = info.captivePortal,
+            notSuspended = info.notSuspended,
+            blocked = info.blocked,
+            losing = info.losingUntilMillis > System.currentTimeMillis(),
+        )
     }
+
+    @android.annotation.SuppressLint("WrongConstant")
+    private fun isTestNetwork(capabilities: NetworkCapabilities?): Boolean =
+        isIgnoredTestTransport(capabilities?.hasTransport(TRANSPORT_TEST_VALUE) == true)
 
     private fun acquireHandoffWakeLock(
         context: Context,
@@ -349,8 +460,10 @@ object NetworkObserver {
 }
 
 private const val DNS_PORT = 53
+private const val TRANSPORT_TEST_VALUE = 7
 private const val FAST_SWITCH_DELAY_MILLIS = 25L
 private const val DNS_UPDATE_DELAY_MILLIS = 120L
+private const val HOTSPOT_SWITCH_HYSTERESIS_MS = 1_500L
 private const val HANDOFF_WAKELOCK_MS = 5_000L
 private const val HANDOFF_WAKELOCK_TAG = "FlClash:NetworkHandoff"
 

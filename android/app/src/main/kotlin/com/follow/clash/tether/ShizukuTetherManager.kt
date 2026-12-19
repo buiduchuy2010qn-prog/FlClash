@@ -644,10 +644,11 @@ object ShizukuTetherManager {
             )
             if (coreErr.isNotEmpty()) return false
             val savedBlocked = HotspotClientStore.effectiveBlockedMacs(appContext)
-            if (savedBlocked.isNotEmpty()) {
+            if (savedBlocked != lastPushedBlockedMacs) {
                 runCatching {
                     svc.setBlockedClientMacs(savedBlocked.toTypedArray())
                     lastPushedBlockedMacs = savedBlocked
+                    ShizukuTetherPrefs.setManagedSoftApBlocks(appContext, savedBlocked.isNotEmpty())
                 }
             }
             val refreshedClients = ShizukuTetherStatusAndDiag.parseConnectedClientsJson(
@@ -660,14 +661,22 @@ object ShizukuTetherManager {
     }
 
     private fun tryReattachHelperOnly(appContext: Context): Boolean {
-        val recovered = AdbHelperRegistry.live()?.takeIf(binder::isServiceHealthy)
-            ?: AdbHelperRegistry.wakeExistingDaemon(appContext, 1500L)?.takeIf(binder::isServiceHealthy)
-            ?: return false
+        val existing = binder.currentLiveHelper()
+        val fromAdbRegistry: Boolean
+        val recovered = if (existing != null) {
+            fromAdbRegistry = binder.isAdbBound || existing === AdbHelperRegistry.live()
+            existing
+        } else {
+            fromAdbRegistry = true
+            AdbHelperRegistry.live()?.takeIf(binder::isServiceHealthy)
+                ?: AdbHelperRegistry.wakeExistingDaemon(appContext, 1500L)?.takeIf(binder::isServiceHealthy)
+                ?: return false
+        }
         if (!runCatching { recovered.isTetheringActive }.getOrDefault(false)) return false
         synchronized(lock) {
             if (!active) return false
             binder.service = recovered
-            binder.isAdbBound = true
+            binder.isAdbBound = fromAdbRegistry
             runCatching { recovered.bindParentDeath(deathToken) }
         }
         return true

@@ -157,4 +157,178 @@ class VpnServiceLifecycleTest {
             sortDnsAddressesIpv4First(listOf(v6a, v4a, v6b, v4b)),
         )
     }
+
+    @Test
+    fun `stable link signature ignores IPv6 temporary privacy rotation and link-local changes while detecting real IP changes`() {
+        val ipv4 = AssignedAddress(InetAddress.getByName("10.120.4.8"), 24, temporary = false)
+        val ipv4Changed = AssignedAddress(InetAddress.getByName("10.120.4.9"), 24, temporary = false)
+        val tempV6A = AssignedAddress(InetAddress.getByName("2001:db8:1::aaaa"), 64, temporary = true)
+        val tempV6B = AssignedAddress(InetAddress.getByName("2001:db8:1::bbbb"), 64, temporary = true)
+        val tempV6PrefixMoved = AssignedAddress(InetAddress.getByName("2001:db8:2::aaaa"), 64, temporary = true)
+        val stableV6A = AssignedAddress(InetAddress.getByName("2001:db8:1::10"), 64, temporary = false)
+        val stableV6B = AssignedAddress(InetAddress.getByName("2001:db8:1::20"), 64, temporary = false)
+        val linkLocal = AssignedAddress(InetAddress.getByName("fe80::1"), 64, temporary = false)
+        val loopback = AssignedAddress(InetAddress.getByName("127.0.0.1"), 8, temporary = false)
+
+        val base = buildStableLinkSignature("rmnet_data0", listOf(ipv4, tempV6A, linkLocal))
+        val rotatedTemp = buildStableLinkSignature("rmnet_data0", listOf(ipv4, tempV6B, loopback))
+        assertEquals(base, rotatedTemp)
+
+        assertTrue(base != buildStableLinkSignature("rmnet_data0", listOf(ipv4Changed, tempV6A)))
+        assertTrue(base != buildStableLinkSignature("rmnet_data0", listOf(ipv4, tempV6PrefixMoved)))
+        assertTrue(base != buildStableLinkSignature("rmnet_data1", listOf(ipv4, tempV6A)))
+        assertTrue(
+            buildStableLinkSignature("rmnet_data0", listOf(ipv4, stableV6A)) !=
+                buildStableLinkSignature("rmnet_data0", listOf(ipv4, stableV6B)),
+        )
+    }
+
+    @Test
+    fun `ignored test transport rejects TRANSPORT_TEST networks`() {
+        assertTrue(isIgnoredTestTransport(hasTestTransport = true))
+        assertFalse(isIgnoredTestTransport(hasTestTransport = false))
+    }
+
+    @Test
+    fun `hotspot hold health allows unvalidated cellular but rejects unvalidated or losing wifi`() {
+        assertTrue(
+            isNetworkHealthyForHotspotHold(
+                isCellular = true,
+                validated = false,
+                captivePortal = false,
+                notSuspended = true,
+                blocked = false,
+                losing = false,
+            ),
+        )
+        assertFalse(
+            isNetworkHealthyForHotspotHold(
+                isCellular = true,
+                validated = true,
+                captivePortal = false,
+                notSuspended = false,
+                blocked = false,
+                losing = false,
+            ),
+        )
+        assertFalse(
+            isNetworkHealthyForHotspotHold(
+                isCellular = false,
+                validated = false,
+                captivePortal = false,
+                notSuspended = true,
+                blocked = false,
+                losing = false,
+            ),
+        )
+        assertFalse(
+            isNetworkHealthyForHotspotHold(
+                isCellular = false,
+                validated = true,
+                captivePortal = true,
+                notSuspended = true,
+                blocked = false,
+                losing = false,
+            ),
+        )
+        assertTrue(
+            isNetworkHealthyForHotspotHold(
+                isCellular = false,
+                validated = true,
+                captivePortal = false,
+                notSuspended = true,
+                blocked = false,
+                losing = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `hotspot switch hysteresis absorbs brief flaps while switching immediately on outage or sustained change`() {
+        val hysteresis = HotspotSwitchHysteresis<String>(settleWindowMs = 1_500L)
+
+        assertEquals(
+            0L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = false,
+                current = "4g",
+                currentHealthy = true,
+                candidate = "wifi",
+                nowElapsedMs = 1_000L,
+            ),
+        )
+
+        assertEquals(
+            1_500L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "4g",
+                currentHealthy = true,
+                candidate = "wifi",
+                nowElapsedMs = 2_000L,
+            ),
+        )
+        assertEquals(
+            900L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "4g",
+                currentHealthy = true,
+                candidate = "wifi",
+                nowElapsedMs = 2_600L,
+            ),
+        )
+        assertEquals(
+            0L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "4g",
+                currentHealthy = true,
+                candidate = "4g",
+                nowElapsedMs = 2_800L,
+            ),
+        )
+
+        assertEquals(
+            1_500L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "4g",
+                currentHealthy = true,
+                candidate = "wifi",
+                nowElapsedMs = 3_000L,
+            ),
+        )
+        assertEquals(
+            0L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "4g",
+                currentHealthy = true,
+                candidate = "wifi",
+                nowElapsedMs = 4_500L,
+            ),
+        )
+
+        assertEquals(
+            1_500L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "wifi",
+                currentHealthy = true,
+                candidate = "4g",
+                nowElapsedMs = 5_000L,
+            ),
+        )
+        assertEquals(
+            0L,
+            hysteresis.evaluateDelayMs(
+                hotspotActive = true,
+                current = "wifi",
+                currentHealthy = false,
+                candidate = "4g",
+                nowElapsedMs = 5_100L,
+            ),
+        )
+    }
 }

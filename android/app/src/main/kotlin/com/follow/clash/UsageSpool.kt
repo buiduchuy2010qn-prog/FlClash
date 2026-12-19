@@ -135,7 +135,11 @@ internal class UsageSpool(private val dir: File, private val source: UsageSource
         check(dir.isDirectory || dir.mkdirs()) { "Unable to create $dir" }
         val temporary = File(dir, TEMPORARY)
         temporary.writeText(batch)
-        check(temporary.renameTo(file)) { "Unable to keep ${file.name}" }
+        if (!temporary.renameTo(file)) {
+            check(file.isFile && file.delete() && temporary.renameTo(file)) {
+                "Unable to keep ${file.name}"
+            }
+        }
     }
 
     private fun files(): List<File> {
