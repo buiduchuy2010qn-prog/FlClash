@@ -464,7 +464,11 @@ class TetherSecurityAndWatchdogTest {
 
     @Test
     fun upstreamLeakTrackerDebouncesTransientLeaksWithSoftRelockBeforeRequiringHeal() {
-        val tracker = UpstreamLeakTracker(startupGraceMs = 6_000L, leakStrikeLimit = 3)
+        val tracker = UpstreamLeakTracker(
+            startupGraceMs = 6_000L,
+            leakStrikeLimit = 3,
+            minStrikeIntervalMs = 1_500L,
+        )
         tracker.markReady(10_000L)
 
         assertEquals(
@@ -476,12 +480,28 @@ class TetherSecurityAndWatchdogTest {
             tracker.evaluate("testtun0", "rmnet_data0", 16_000L),
         )
         assertEquals(
+            UpstreamHealthDecision.HOLD_COOLDOWN,
+            tracker.evaluate("testtun0", "rmnet_data0", 16_150L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.HOLD_COOLDOWN,
+            tracker.evaluate("testtun0", "rmnet_data0", 17_499L),
+        )
+        assertEquals(
             UpstreamHealthDecision.RELOCK_PREFER_TEST,
-            tracker.evaluate("testtun0", "rmnet_data0", 18_500L),
+            tracker.evaluate("testtun0", "rmnet_data0", 17_500L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.HOLD_COOLDOWN,
+            tracker.evaluate("testtun0", "rmnet_data0", 18_000L),
         )
         assertEquals(
             UpstreamHealthDecision.HEAL_REQUIRED,
-            tracker.evaluate("testtun0", "rmnet_data0", 21_000L),
+            tracker.evaluate("testtun0", "rmnet_data0", 19_000L),
+        )
+        assertEquals(
+            UpstreamHealthDecision.HEAL_REQUIRED,
+            tracker.evaluate("testtun0", "rmnet_data0", 19_005L),
         )
 
         assertEquals(
@@ -501,6 +521,11 @@ class TetherSecurityAndWatchdogTest {
             UpstreamHealthDecision.RELOCK_PREFER_TEST,
             tracker.evaluate("testtun0", "rmnet_data0", 27_000L),
         )
+    }
+
+    @Test
+    fun watchdogHelperBinderLivenessChecksNullSafely() {
+        assertFalse(ShizukuTetherWatchdog.isHelperBinderAlive(null))
     }
 
     @Test

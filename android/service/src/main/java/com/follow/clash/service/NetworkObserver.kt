@@ -56,6 +56,7 @@ private data class NetworkInfo(
     @Volatile var notSuspended: Boolean = true,
     @Volatile var blocked: Boolean = false,
     @Volatile var dnsList: List<InetAddress> = emptyList(),
+    @Volatile var interfaceName: String = "",
     @Volatile var addresses: Set<String> = emptySet(),
     @Volatile var linkSignature: String = "",
 ) {
@@ -109,6 +110,34 @@ internal fun buildStableLinkSignature(
     interfaceName: String?,
     addresses: List<AssignedAddress>,
 ): String = buildStableLinkSignature(interfaceName, dialableAddresses(addresses))
+
+internal enum class SameNetworkLinkChange {
+    NONE,
+    SOFT_REFRESH,
+    HARD_RESET,
+}
+
+internal fun classifySameNetworkLinkChange(
+    previousInterface: String,
+    previousAddresses: Set<String>,
+    nextInterface: String,
+    nextAddresses: Set<String>,
+): SameNetworkLinkChange {
+    val prevIface = previousInterface.trim()
+    val nextIface = nextInterface.trim()
+    if (prevIface.isEmpty() && previousAddresses.isEmpty()) return SameNetworkLinkChange.NONE
+    if (nextIface.isEmpty() && nextAddresses.isEmpty()) return SameNetworkLinkChange.NONE
+    if (prevIface.isNotEmpty() && nextIface.isNotEmpty() && prevIface != nextIface) {
+        return SameNetworkLinkChange.HARD_RESET
+    }
+    if (previousAddresses == nextAddresses) {
+        return SameNetworkLinkChange.NONE
+    }
+    if (previousAddresses.isEmpty() || nextAddresses.containsAll(previousAddresses)) {
+        return SameNetworkLinkChange.SOFT_REFRESH
+    }
+    return SameNetworkLinkChange.HARD_RESET
+}
 
 internal fun isIgnoredTestTransport(hasTestTransport: Boolean): Boolean = hasTestTransport
 
@@ -177,6 +206,8 @@ object NetworkObserver {
     @Volatile
     private var currentNetwork: Network? = null
     private var hasEverHadNetwork = false
+    private var currentInterfaceName = ""
+    private var currentStableAddresses = emptySet<String>()
     private var currentLinkSignature = ""
     private var started = false
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -208,7 +239,7 @@ object NetworkObserver {
         override fun onAvailable(network: Network) {
             val capabilities = connectivity?.getNetworkCapabilities(network)
             if (isTestNetwork(capabilities)) {
-                networkInfos.remove(network)
+                dropIgnoredTestNetwork(network)
                 return
             }
             networkInfos[network] = NetworkInfo(
@@ -231,7 +262,7 @@ object NetworkObserver {
             networkCapabilities: NetworkCapabilities,
         ) {
             if (isTestNetwork(networkCapabilities)) {
-                networkInfos.remove(network)
+                dropIgnoredTestNetwork(network)
                 return
             }
             val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
@@ -279,20 +310,24 @@ object NetworkObserver {
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
             if (isTestNetwork(connectivity?.getNetworkCapabilities(network))) {
-                networkInfos.remove(network)
+                dropIgnoredTestNetwork(network)
                 return
             }
             val info = networkInfos.computeIfAbsent(network) { NetworkInfo() }
-            val prevSig = info.linkSignature
+            val nextIface = linkProperties.interfaceName.orEmpty().trim()
             val stableAddresses = dialableAddresses(linkProperties)
-            val nextSig = buildStableLinkSignature(linkProperties.interfaceName, stableAddresses)
+            val linkChange = classifySameNetworkLinkChange(
+                previousInterface = info.interfaceName,
+                previousAddresses = info.addresses,
+                nextInterface = nextIface,
+                nextAddresses = stableAddresses,
+            )
             info.dnsList = linkProperties.dnsServers
+            info.interfaceName = nextIface
             info.addresses = stableAddresses
-            info.linkSignature = nextSig
+            info.linkSignature = buildStableLinkSignature(nextIface, stableAddresses)
             scheduleUpdateDns(
-                urgent = network == currentNetwork &&
-                    prevSig.isNotEmpty() &&
-                    nextSig != prevSig,
+                urgent = network == currentNetwork && linkChange == SameNetworkLinkChange.HARD_RESET,
             )
         }
     }
@@ -390,24 +425,40 @@ object NetworkObserver {
         if (network == null) {
             if (currentNetwork != null) {
                 currentNetwork = null
+                currentInterfaceName = ""
+                currentStableAddresses = emptySet()
                 currentLinkSignature = ""
                 underlyingListener?.invoke(null)
             }
             return
         }
         val previous = currentNetwork
+        val nextIface = preferred.value.interfaceName
+        val nextAddresses = preferred.value.addresses
         val nextSig = preferred.value.linkSignature
         val networkChanged = previous != network
-        val linkChanged = !networkChanged &&
-            nextSig.isNotEmpty() &&
-            currentLinkSignature.isNotEmpty() &&
-            nextSig != currentLinkSignature
-        val needsReset = (hasEverHadNetwork && networkChanged) || linkChanged
+        val sameLinkChange = if (networkChanged) {
+            SameNetworkLinkChange.NONE
+        } else {
+            classifySameNetworkLinkChange(
+                previousInterface = currentInterfaceName,
+                previousAddresses = currentStableAddresses,
+                nextInterface = nextIface,
+                nextAddresses = nextAddresses,
+            )
+        }
+        val needsReset = (hasEverHadNetwork && networkChanged) ||
+            sameLinkChange == SameNetworkLinkChange.HARD_RESET
+        val needsSoftRefresh = !needsReset && sameLinkChange == SameNetworkLinkChange.SOFT_REFRESH
         currentNetwork = network
-        if (nextSig.isNotEmpty()) {
+        if (networkChanged) {
+            currentInterfaceName = nextIface
+            currentStableAddresses = nextAddresses
             currentLinkSignature = nextSig
-        } else if (networkChanged) {
-            currentLinkSignature = ""
+        } else if (nextSig.isNotEmpty()) {
+            currentInterfaceName = nextIface
+            currentStableAddresses = nextAddresses
+            currentLinkSignature = nextSig
         }
         hasEverHadNetwork = true
         if (networkChanged) {
@@ -421,6 +472,15 @@ object NetworkObserver {
                 timeoutMs = HANDOFF_WAKELOCK_MS,
             )
             Core.resetNetwork()
+        } else if (needsSoftRefresh) {
+            Core.refreshNetwork()
+        }
+    }
+
+    private fun dropIgnoredTestNetwork(network: Network) {
+        val removed = networkInfos.remove(network) != null
+        if (removed || network == currentNetwork) {
+            scheduleUpdateDns(urgent = network == currentNetwork)
         }
     }
 

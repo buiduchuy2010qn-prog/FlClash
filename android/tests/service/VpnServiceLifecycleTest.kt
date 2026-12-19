@@ -184,6 +184,39 @@ class VpnServiceLifecycleTest {
     }
 
     @Test
+    fun `same network link change soft refreshes purely additive addresses and hard resets address loss or interface swap`() {
+        val v4 = setOf("10.120.4.8/32")
+        val v4AndV6 = setOf("10.120.4.8/32", "2402:800:1234::/64")
+        val v4Changed = setOf("10.120.9.15/32")
+        val v4AndMovedV6 = setOf("10.120.4.8/32", "2402:800:5678::/64")
+
+        assertEquals(
+            SameNetworkLinkChange.NONE,
+            classifySameNetworkLinkChange("", emptySet(), "rmnet_data0", v4),
+        )
+        assertEquals(
+            SameNetworkLinkChange.NONE,
+            classifySameNetworkLinkChange("rmnet_data0", v4, "rmnet_data0", v4),
+        )
+        assertEquals(
+            SameNetworkLinkChange.SOFT_REFRESH,
+            classifySameNetworkLinkChange("rmnet_data0", v4, "rmnet_data0", v4AndV6),
+        )
+        assertEquals(
+            SameNetworkLinkChange.HARD_RESET,
+            classifySameNetworkLinkChange("rmnet_data0", v4, "rmnet_data0", v4Changed),
+        )
+        assertEquals(
+            SameNetworkLinkChange.HARD_RESET,
+            classifySameNetworkLinkChange("rmnet_data0", v4AndV6, "rmnet_data0", v4AndMovedV6),
+        )
+        assertEquals(
+            SameNetworkLinkChange.HARD_RESET,
+            classifySameNetworkLinkChange("rmnet_data0", v4, "rmnet_data1", v4),
+        )
+    }
+
+    @Test
     fun `ignored test transport rejects TRANSPORT_TEST networks`() {
         assertTrue(isIgnoredTestTransport(hasTestTransport = true))
         assertFalse(isIgnoredTestTransport(hasTestTransport = false))

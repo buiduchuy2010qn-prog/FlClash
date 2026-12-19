@@ -60,6 +60,7 @@ class TetherUserService() : ITetherService.Stub() {
     private var testNetworkBinder: Binder? = null
     private var testNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var testTunInterface: Any? = null
+    @Volatile
     private var testNetwork: Network? = null
     @Volatile
     private var testNetworkLost = false
@@ -124,11 +125,18 @@ class TetherUserService() : ITetherService.Stub() {
                     existingIface != null &&
                     isTunInterfaceUp(existingIface)
                 ) {
-                    if (isUpstreamLeaked(existingIface, liveUpstreamIface.get())) {
-                        runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
-                        awaitUpstreamInterface(cm, existingIface, timeoutMs = 2500L)
+                    if (!liveUpstreamIface.get().equals(existingIface, ignoreCase = true)) {
+                        if (isUpstreamLeaked(existingIface, liveUpstreamIface.get())) {
+                            runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
+                            awaitUpstreamInterface(cm, existingIface, timeoutMs = 2500L)
+                        }
                     }
-                    if (!isUpstreamLeaked(existingIface, refreshObservedUpstream(cm, existingIface))) {
+                    val verifiedUpstream = if (liveUpstreamIface.get().equals(existingIface, ignoreCase = true)) {
+                        existingIface
+                    } else {
+                        refreshObservedUpstream(cm, existingIface, forceDump = true)
+                    }
+                    if (!isUpstreamLeaked(existingIface, verifiedUpstream)) {
                         registerTetheringEventCallback(tm, cm)
                         registerSoftApCallback(context)
                         TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
@@ -234,8 +242,8 @@ class TetherUserService() : ITetherService.Stub() {
         }
         if (iface.isNullOrBlank()) return true
         if (!isTunInterfaceUp(iface)) return false
-        val initialObserved = liveUpstreamIface.get()
-        if (!isUpstreamLeaked(iface, initialObserved)) {
+        val initialObserved = liveUpstreamIface.get()?.trim().orEmpty()
+        if (initialObserved.equals(iface, ignoreCase = true)) {
             synchronized(lock) { upstreamLeakTracker.evaluate(iface, initialObserved, SystemClock.elapsedRealtime()) }
             return true
         }
@@ -245,7 +253,9 @@ class TetherUserService() : ITetherService.Stub() {
         val observed = refreshObservedUpstream(cm, iface, forceDump = false)
         val decision = synchronized(lock) { upstreamLeakTracker.evaluate(iface, observed, SystemClock.elapsedRealtime()) }
         return when (decision) {
-            UpstreamHealthDecision.HEALTHY -> true
+            UpstreamHealthDecision.HEALTHY,
+            UpstreamHealthDecision.HOLD_COOLDOWN,
+            -> true
             UpstreamHealthDecision.RELOCK_PREFER_TEST -> {
                 val stillSame = synchronized(lock) { testNetworkBinder != null && !testNetworkLost && testInterfaceName == iface }
                 if (stillSame && tm != null && cm != null) runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
@@ -663,7 +673,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 16
+        const val CONTRACT_VERSION = 17
         const val SHELL_PACKAGE = TetherShellContext.SHELL_PACKAGE
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"

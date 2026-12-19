@@ -21,7 +21,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import rikka.shizuku.Shizuku
 
 internal object ShizukuTetherWatchdog {
     const val WATCHDOG_INTERVAL_MS = 2500L
@@ -277,6 +276,9 @@ internal object ShizukuTetherWatchdog {
         fun stopForVpnLost(appContext: Context, vpnRunning: Boolean, svcUp: Boolean)
     }
 
+    internal fun isHelperBinderAlive(service: ITetherService?): Boolean =
+        runCatching { service?.asBinder()?.pingBinder() == true }.getOrDefault(false)
+
     fun launchLoop(
         scope: CoroutineScope,
         appContext: Context,
@@ -296,11 +298,7 @@ internal object ShizukuTetherWatchdog {
                 host.binder.service = it
                 host.binder.isAdbBound = true
             }
-            val binderUp = if (host.binder.isAdbBound) {
-                runCatching { svc?.asBinder()?.pingBinder() == true }.getOrDefault(false)
-            } else {
-                runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-            }
+            val binderUp = isHelperBinderAlive(svc)
             val svcUp = binderUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
             val hotspotUp = svcUp && runCatching { svc.isWifiHotspotActive }.getOrDefault(false)
             val vpnRunning = ServiceState.isVpnRunning

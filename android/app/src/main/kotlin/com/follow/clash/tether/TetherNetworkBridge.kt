@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal enum class UpstreamHealthDecision {
     HEALTHY,
+    HOLD_COOLDOWN,
     RELOCK_PREFER_TEST,
     HEAL_REQUIRED,
 }
@@ -39,18 +40,22 @@ internal enum class UpstreamHealthDecision {
 internal class UpstreamLeakTracker(
     private val startupGraceMs: Long = DEFAULT_STARTUP_GRACE_MS,
     private val leakStrikeLimit: Int = DEFAULT_LEAK_STRIKE_LIMIT,
+    private val minStrikeIntervalMs: Long = DEFAULT_MIN_STRIKE_INTERVAL_MS,
 ) {
     private var readyAtElapsedMs: Long = 0L
     private var consecutiveLeakStrikes: Int = 0
+    private var lastStrikeElapsedMs: Long = Long.MIN_VALUE
 
     fun markReady(elapsedMs: Long) {
         readyAtElapsedMs = elapsedMs
         consecutiveLeakStrikes = 0
+        lastStrikeElapsedMs = Long.MIN_VALUE
     }
 
     fun reset() {
         readyAtElapsedMs = 0L
         consecutiveLeakStrikes = 0
+        lastStrikeElapsedMs = Long.MIN_VALUE
     }
 
     fun evaluate(
@@ -60,17 +65,29 @@ internal class UpstreamLeakTracker(
     ): UpstreamHealthDecision {
         if (expectedIface.isNullOrBlank() || readyAtElapsedMs <= 0L) {
             consecutiveLeakStrikes = 0
+            lastStrikeElapsedMs = Long.MIN_VALUE
             return UpstreamHealthDecision.HEALTHY
         }
         if (nowElapsedMs - readyAtElapsedMs < startupGraceMs) {
             consecutiveLeakStrikes = 0
+            lastStrikeElapsedMs = Long.MIN_VALUE
             return UpstreamHealthDecision.HEALTHY
         }
         if (!TetherClientDiscovery.isUpstreamLeaked(expectedIface, observedIface)) {
             consecutiveLeakStrikes = 0
+            lastStrikeElapsedMs = Long.MIN_VALUE
             return UpstreamHealthDecision.HEALTHY
         }
+        if (consecutiveLeakStrikes >= leakStrikeLimit) {
+            return UpstreamHealthDecision.HEAL_REQUIRED
+        }
+        if (lastStrikeElapsedMs != Long.MIN_VALUE &&
+            (nowElapsedMs - lastStrikeElapsedMs) in 0L until minStrikeIntervalMs
+        ) {
+            return UpstreamHealthDecision.HOLD_COOLDOWN
+        }
         consecutiveLeakStrikes++
+        lastStrikeElapsedMs = nowElapsedMs
         return if (consecutiveLeakStrikes >= leakStrikeLimit) {
             UpstreamHealthDecision.HEAL_REQUIRED
         } else {
@@ -81,6 +98,7 @@ internal class UpstreamLeakTracker(
     companion object {
         const val DEFAULT_STARTUP_GRACE_MS = 6_000L
         const val DEFAULT_LEAK_STRIKE_LIMIT = 3
+        const val DEFAULT_MIN_STRIKE_INTERVAL_MS = 1_500L
     }
 }
 
