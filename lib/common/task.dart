@@ -411,7 +411,7 @@ void _applyDnsAndNtp(
   required bool isAndroid,
 }) {
   final overrides = data.overrides;
-  final replacesNameservers = overrides.dnsOverrideKeys.contains(
+  final replacesNs = overrides.dnsOverrideKeys.contains(
     DnsOverrideKey.nameserver,
   );
   var rawDns = rawConfig['dns'] is Map
@@ -428,33 +428,29 @@ void _applyDnsAndNtp(
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
   if (data.appendSystemDns && rawDns['enable'] == true) {
-    final current = rawDns['nameserver'];
-    final list = current is List
-        ? [for (final item in current) item]
-        : !rawDns.containsKey('nameserver')
-        ? [...baselineDns.nameserver]
-        : current == null
-        ? <Object?>[]
-        : null;
-    if (list != null) {
-      final skipEmptyOverride = replacesNameservers && list.isEmpty;
-      final hasSystem = list.any((item) {
-        final text = item?.toString().trim();
-        return text == 'system' || text == 'system://';
-      });
-      if (!skipEmptyOverride && !hasSystem) {
-        rawDns['nameserver'] = [...list, 'system://'];
-      }
+    final cur = rawDns['nameserver'];
+    final list = cur is List
+        ? [...cur]
+        : (!rawDns.containsKey('nameserver')
+              ? [...baselineDns.nameserver]
+              : (cur == null ? <Object?>[] : null));
+    if (list != null &&
+        !(replacesNs && list.isEmpty) &&
+        !list.any(
+          (e) => const {'system', 'system://'}.contains(e?.toString().trim()),
+        )) {
+      rawDns['nameserver'] = [...list, 'system://'];
     }
   }
   if (isAndroid) ensureAndroidFakeIpBypass(rawDns);
   rawConfig['dns'] = rawDns;
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
   if (ntpOverride.isNotEmpty) {
-    final rawNtp = rawConfig['ntp'] is Map
-        ? Map<String, dynamic>.from(rawConfig['ntp'] as Map)
-        : <String, dynamic>{};
-    rawConfig['ntp'] = {...rawNtp, ...ntpOverride};
+    rawConfig['ntp'] = {
+      if (rawConfig['ntp'] is Map)
+        ...Map<String, dynamic>.from(rawConfig['ntp'] as Map),
+      ...ntpOverride,
+    };
   }
 }
 
