@@ -2140,5 +2140,13 @@
   "resetCellularIpDataOff": "モバイルデータがオフです。先に 4G/5G を有効にしてください。",
   "resetCellularIpAirplaneOn": "機内モードがオンです。4G/5G IP を更新する前にオフにしてください。",
   "dashboardMoveUp": "上へ移動",
-  "dashboardMoveDown": "下へ移動"
+  "dashboardMoveDown": "下へ移動",
+  "vpnAddress": "{family} アドレス（CIDR）",
+  "invalidVpnAddress": "有効な {family} アドレスとプレフィックスを入力してください。",
+  "vpnAddressHint": "カスタムアドレスは fake-ip の範囲外にしてください。",
+  "vpnAddressSpace4": "IP と DNS（+1）に使えるホストが必要です",
+  "vpnAddressSpace6": "DNS（+1）がサブネット範囲外です",
+  "updateInstallPermissionRequired": "権限が必要です",
+  "updateInstallPermissionDesc": "FlClash にはまだアプリをインストールする権限がないため、Android はこのアップデートをブロックします。システム設定で FlClash の「不明なアプリのインストール」をオンにしてから、戻ってアップデートをインストールしてください。",
+  "systemProxyFailed": "システムプロキシの設定に失敗しました：{reason}"
 }

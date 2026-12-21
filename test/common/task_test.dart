@@ -141,8 +141,8 @@ void main() {
       expect(config['global-ua'], 'FlClash-Test');
       expect(config['profile']['store-selected'], false);
       expect(config['dns']['nameserver'], contains('1.1.1.1'));
-      expect(config['dns']['nameserver'], isNot(contains('system://')));
-      expect(config['dns']['append-system'], true);
+      expect(config['dns']['nameserver'], contains('system://'));
+      expect(config['dns']['append-system'], isNull);
       expect(config['hosts']['router.local'], ['192.168.1.1', '192.168.1.2']);
       expect(config['sniffer']['sniff']['HTTP']['ports'], ['80', '443']);
       expect(
@@ -532,6 +532,74 @@ void main() {
       isNot(config['proxy-providers']['second']['path']),
     );
   });
+
+  test(
+    'makeRealProfileTask appends system:// only when requested and handles overrides cleanly',
+    () async {
+      Future<YamlMap> build({
+        required Map<String, Object?> dns,
+        ProfileOverrides overrides = const ProfileOverrides(),
+        required bool appendSystemDns,
+      }) async {
+        final result = await makeRealProfileTask(
+          MakeRealProfileState(
+            profileId: 1,
+            profilesPath: '/profiles',
+            rawConfig: {'dns': dns},
+            realPatchConfig: const PatchClashConfig(),
+            overrides: overrides,
+            proxyGroups: const [],
+            rules: const [],
+            addedRules: const [],
+            defaultUA: 'Test-UA',
+            appendSystemDns: appendSystemDns,
+          ),
+        );
+        return loadYaml(result.yaml) as YamlMap;
+      }
+
+      final omitted = await build(dns: {'enable': true}, appendSystemDns: true);
+      expect(omitted['dns']['nameserver'], [
+        ...baselineDns.nameserver,
+        'system://',
+      ]);
+      expect(omitted['dns']['append-system'], isNull);
+
+      for (final cleared in [null, <String>[]]) {
+        final empty = await build(
+          dns: {'enable': true, 'nameserver': cleared},
+          appendSystemDns: true,
+        );
+        expect(empty['dns']['nameserver'], ['system://']);
+      }
+
+      final replaced = await build(
+        dns: {
+          'enable': true,
+          'nameserver': ['1.1.1.1'],
+        },
+        overrides: const ProfileOverrides(
+          dns: Dns(nameserver: ['8.8.8.8']),
+          dnsOverrideKeys: {DnsOverrideKey.nameserver},
+        ),
+        appendSystemDns: true,
+      );
+      expect(replaced['dns']['nameserver'], ['8.8.8.8', 'system://']);
+
+      final clearedOverride = await build(
+        dns: {
+          'enable': true,
+          'nameserver': ['1.1.1.1'],
+        },
+        overrides: const ProfileOverrides(
+          dns: Dns(nameserver: []),
+          dnsOverrideKeys: {DnsOverrideKey.nameserver},
+        ),
+        appendSystemDns: true,
+      );
+      expect(clearedOverride['dns']['nameserver'], isEmpty);
+    },
+  );
 
   test(
     'makeRealProfileTask hands back the built config only on request',

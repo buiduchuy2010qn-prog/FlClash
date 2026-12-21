@@ -474,4 +474,45 @@ void main() {
       expect(await MacOS().writeDnsServers('Wi-Fi', ['1.1.1.1']), isFalse);
     });
   });
+
+  group('windowsHelperRegistered', () {
+    const helperCopy =
+        r'C:\Program Files\FlClashHelperService\FlClashHelperService.exe';
+
+    test(
+      'accepts current helper command and ignores stale or malformed ones',
+      () {
+        expect(
+          System.isCurrentHelperCommand(
+            '"$helperCopy" --owner-sid S-1-5-21-1',
+            helperCopy,
+          ),
+          isTrue,
+        );
+        expect(
+          System.isCurrentHelperCommand(
+            r'"C:\Old\FlClashHelperService.exe" --owner-sid S-1-5-21-1',
+            helperCopy,
+          ),
+          isFalse,
+        );
+        expect(
+          System.windowsHelperRegistered(
+            dword: (v) => v == 'Start' ? 2 : 0,
+            string: (_) => null,
+            helperCopy: helperCopy,
+          ),
+          isTrue,
+        );
+        expect(
+          System.windowsHelperRegistered(
+            dword: (v) => v == 'Start' ? 2 : 0,
+            string: (_) => r'"C:\Old\FlClashHelperService.exe" --owner-sid S-1',
+            helperCopy: helperCopy,
+          ),
+          isFalse,
+        );
+      },
+    );
+  });
 }

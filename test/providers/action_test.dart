@@ -310,8 +310,11 @@ void main() {
   });
 
   group('CoreAction', () {
-    test('reports a network change to the Core only while connected', () async {
+    test('reports a new default uplink only while connected', () async {
       final mocks = coreMocks();
+      when(
+        () => mocks.api.updateNetwork(interfaceChanged: false),
+      ).thenAnswer((_) async {});
       when(
         () => mocks.api.updateNetwork(interfaceChanged: true),
       ).thenAnswer((_) async {});
@@ -321,17 +324,24 @@ void main() {
       addTearDown(container.dispose);
       final action = container.read(coreActionProvider.notifier);
 
-      await action.reportNetworkChange();
-      verifyNever(() => mocks.api.updateNetwork(interfaceChanged: true));
+      await action.reportNetworkChange('wifi-1');
+      verifyNever(
+        () => mocks.api.updateNetwork(
+          interfaceChanged: any(named: 'interfaceChanged'),
+        ),
+      );
 
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
-      await action.reportNetworkChange();
+      await action.reportNetworkChange('wifi-1');
+      verify(() => mocks.api.updateNetwork(interfaceChanged: false)).called(1);
+
+      await action.reportNetworkChange('eth-2');
       verify(() => mocks.api.updateNetwork(interfaceChanged: true)).called(1);
 
       when(
         () => mocks.api.updateNetwork(interfaceChanged: true),
       ).thenThrow(StateError('disconnected'));
-      await expectLater(action.reportNetworkChange(), completes);
+      await expectLater(action.reportNetworkChange('wifi-3'), completes);
     });
 
     test('a core that fails to start keeps why for the stopped card', () async {

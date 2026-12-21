@@ -97,7 +97,8 @@ class UpdateInstallerAndCleanerTest {
         assertEquals(1008, AppPackageInstaller.INSTALL_APK_REQUEST_CODE)
         assertNotEquals(batteryPluginRequestCode, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
         assertNotEquals(batteryPluginRequestCode, AppPackageInstaller.INSTALL_APK_REQUEST_CODE)
-        assertNotEquals(AppPermissionBridge.VPN_PERMISSION_REQUEST_CODE, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
+        assertFalse(AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE in com.follow.clash.plugins.VpnConsent.REQUEST_CODES)
+        assertFalse(AppPackageInstaller.INSTALL_APK_REQUEST_CODE in com.follow.clash.plugins.VpnConsent.REQUEST_CODES)
         assertNotEquals(AppPermissionBridge.LOCAL_NETWORK_PERMISSION_REQUEST_CODE, AppPackageInstaller.INSTALL_PACKAGES_PERMISSION_REQUEST_CODE)
 
         val flags = AppPackageInstaller.INSTALLER_LAUNCH_FLAGS

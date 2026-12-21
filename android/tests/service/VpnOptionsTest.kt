@@ -160,4 +160,37 @@ class TunOptionsTest {
         assertFalse(shouldAllowMainTunQuic(optimize4gPreset = true, speedBoostPreset = true))
         assertTrue(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = true))
     }
+
+    @Test
+    fun `configureTun honors custom addresses and preserves unvalidated cellular dns`() {
+        val addresses = mutableListOf<Pair<String, Int>>()
+        val routes = mutableListOf<Pair<String, Int>>()
+        val dnsServers = mutableListOf<String>()
+        val options = optionsWithRoutes(listOf("10.0.0.0/8")).copy(
+            inet4Address = "172.19.0.1/30",
+            inet6Address = "fdfe:1234::1/126",
+        )
+        val tun = options.configureTun(
+            addAddress = { ip, prefix -> addresses += ip.hostAddress!! to prefix },
+            addRoute = { ip, prefix -> routes += ip.hostAddress!! to prefix },
+            addDns = { dnsServers += it },
+            onIpv6Failure = { throw AssertionError("unexpected IPv6 failure", it) },
+            unvalidatedCellular = false,
+        )
+        val expectedV6Dns = java.net.InetAddress.getByName("fdfe:1234::2").hostAddress!!
+        assertEquals(listOf("172.19.0.1/30", "fdfe:1234::1/126"), tun.address)
+        assertEquals(listOf("172.19.0.2", expectedV6Dns), tun.dns)
+        assertTrue(routes.contains("172.19.0.2" to 32))
+        assertTrue(routes.contains(expectedV6Dns to 128))
+        assertEquals(listOf("172.19.0.2", expectedV6Dns), dnsServers)
+
+        val cellular = options.configureTun(
+            addAddress = { _, _ -> },
+            addRoute = { _, _ -> },
+            addDns = {},
+            onIpv6Failure = {},
+            unvalidatedCellular = true,
+        )
+        assertEquals(listOf("0.0.0.0", "::"), cellular.dns)
+    }
 }

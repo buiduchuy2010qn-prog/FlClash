@@ -354,6 +354,11 @@ object NetworkObserver {
         handler.postDelayed(updateDnsTask, delay)
     }
 
+    private fun scheduleRetry() {
+        handler.removeCallbacks(updateDnsTask)
+        handler.postDelayed(updateDnsTask, REOPEN_DELAY_MILLIS)
+    }
+
     @Synchronized
     fun start() {
         if (started) return
@@ -412,10 +417,6 @@ object NetworkObserver {
         val dnsList = sortDnsAddressesIpv4First(preferred?.value?.dnsList.orEmpty())
             .map { address -> address.asSocketAddressText(DNS_PORT) }
             .distinct()
-        if (dnsList != currentDnsList) {
-            currentDnsList = dnsList
-            Core.updateDns(dnsList)
-        }
         val next = preferred?.let { PhysicalNetwork(it.key, it.value.addresses) }
         if (next != physical) {
             physical = next
@@ -423,6 +424,13 @@ object NetworkObserver {
         }
         val network = preferred?.key
         if (network == null) {
+            if (dnsList != currentDnsList) {
+                if (!Core.updateNetwork(dnsList, interfaceChanged = false)) {
+                    scheduleRetry()
+                    return
+                }
+                currentDnsList = dnsList
+            }
             if (currentNetwork != null) {
                 currentNetwork = null
                 currentInterfaceName = ""
@@ -447,9 +455,30 @@ object NetworkObserver {
                 nextAddresses = nextAddresses,
             )
         }
+        val dnsChanged = dnsList != currentDnsList
         val needsReset = (hasEverHadNetwork && networkChanged) ||
             sameLinkChange == SameNetworkLinkChange.HARD_RESET
         val needsSoftRefresh = !needsReset && sameLinkChange == SameNetworkLinkChange.SOFT_REFRESH
+        // Sockets protected onto the network we left stay bound to it; closing
+        // them makes apps reconnect now instead of after a TCP timeout.
+        if (dnsChanged || needsReset) {
+            if (needsReset) {
+                acquireHandoffWakeLock(
+                    context = GlobalState.application,
+                    timeoutMs = HANDOFF_WAKELOCK_MS,
+                )
+            }
+            if (!Core.updateNetwork(dnsList.takeIf { dnsChanged }, interfaceChanged = needsReset)) {
+                scheduleRetry()
+                return
+            }
+            currentDnsList = dnsList
+        } else if (needsSoftRefresh) {
+            if (!Core.refreshNetwork()) {
+                scheduleRetry()
+                return
+            }
+        }
         currentNetwork = network
         if (networkChanged) {
             currentInterfaceName = nextIface
@@ -463,17 +492,6 @@ object NetworkObserver {
         hasEverHadNetwork = true
         if (networkChanged) {
             underlyingListener?.invoke(network)
-        }
-        // Sockets protected onto the network we left stay bound to it; closing
-        // them makes apps reconnect now instead of after a TCP timeout.
-        if (needsReset) {
-            acquireHandoffWakeLock(
-                context = GlobalState.application,
-                timeoutMs = HANDOFF_WAKELOCK_MS,
-            )
-            Core.resetNetwork()
-        } else if (needsSoftRefresh) {
-            Core.refreshNetwork()
         }
     }
 
@@ -522,6 +540,7 @@ object NetworkObserver {
 private const val DNS_PORT = 53
 private const val TRANSPORT_TEST_VALUE = 7
 private const val FAST_SWITCH_DELAY_MILLIS = 25L
+private const val REOPEN_DELAY_MILLIS = 1_000L
 private const val DNS_UPDATE_DELAY_MILLIS = 120L
 private const val HOTSPOT_SWITCH_HYSTERESIS_MS = 1_500L
 private const val HANDOFF_WAKELOCK_MS = 5_000L

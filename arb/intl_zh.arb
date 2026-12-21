@@ -2140,5 +2140,13 @@
   "resetCellularIpDataOff": "移动数据已关闭，请先开启 4G/5G 再重置 IP。",
   "resetCellularIpAirplaneOn": "当前处于飞行模式，请先关闭后再重置 4G/5G IP。",
   "dashboardMoveUp": "上移",
-  "dashboardMoveDown": "下移"
+  "dashboardMoveDown": "下移",
+  "vpnAddress": "{family} 地址（CIDR）",
+  "invalidVpnAddress": "请输入有效的 {family} 地址和前缀。",
+  "vpnAddressHint": "自定义地址需避开 fake-ip 范围。",
+  "vpnAddressSpace4": "地址和 DNS（+1）须为可用主机地址",
+  "vpnAddressSpace6": "DNS（+1）超出网段",
+  "updateInstallPermissionRequired": "需要授权",
+  "updateInstallPermissionDesc": "FlClash 还没有安装应用的权限，系统会拦下这次更新。请在系统设置中为 FlClash 打开“安装未知应用”，然后回来安装更新。",
+  "systemProxyFailed": "系统代理设置失败：{reason}"
 }

@@ -14,6 +14,8 @@ mixin _SetupTunAuthorization on _$SetupAction {
   TunGrant? _tunGrant;
   static final _unauthorizedHelper = Object();
 
+  var _authorizing = false;
+
   /// Claims a grant as it is published: by [restart], or by a fresh restart.
   Future<_Admission> _admit(CoreRestart? restart) async {
     Future<bool>? restarted;
@@ -95,6 +97,22 @@ mixin _SetupTunAuthorization on _$SetupAction {
     _failTunAuthorization(currentAppLocalizations.tunAuthorizationFailed);
   }
 
+  /// Every TUN switch writes here. Turning one on that this run disabled asks
+  /// again, so each attempt that fails says so.
+  void setTun(bool enable) {
+    if (enable && ref.read(tunDisabledThisRunProvider)) {
+      ref.read(tunDisabledThisRunProvider.notifier).value = false;
+      if (!_authorizing) {
+        ref.read(authorizedTunEnableProvider.notifier).value =
+            TunAuthorizationState.none;
+      }
+    }
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith.tun(enable: enable));
+  }
+
+  /// Failure affects only this run and leaves the saved option and switch unchanged.
   void _failTunAuthorization(String message) {
     _tunGrant = null;
     ref.read(authorizedTunEnableProvider.notifier).value =
@@ -134,11 +152,14 @@ mixin _SetupTunAuthorization on _$SetupAction {
     authorizationNotifier.value = TunAuthorizationState.unauthorized;
 
     final AuthorizeCode code;
+    _authorizing = true;
     try {
       code = await authorizeCore();
     } catch (_) {
       authorizationNotifier.value = TunAuthorizationState.none;
       rethrow;
+    } finally {
+      _authorizing = false;
     }
 
     switch (code) {

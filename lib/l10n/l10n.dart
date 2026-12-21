@@ -12958,6 +12958,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move down'**
   String get dashboardMoveDown;
+
+  /// No description provided for @vpnAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'{family} CIDR'**
+  String vpnAddress(Object family);
+
+  /// No description provided for @invalidVpnAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid {family} address and prefix.'**
+  String invalidVpnAddress(Object family);
+
+  /// No description provided for @vpnAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep custom addresses outside the fake-ip range.'**
+  String get vpnAddressHint;
+
+  /// No description provided for @vpnAddressSpace4.
+  ///
+  /// In en, this message translates to:
+  /// **'IP and DNS (+1) need two usable hosts.'**
+  String get vpnAddressSpace4;
+
+  /// No description provided for @vpnAddressSpace6.
+  ///
+  /// In en, this message translates to:
+  /// **'DNS (+1) falls outside this subnet.'**
+  String get vpnAddressSpace6;
+
+  /// No description provided for @updateInstallPermissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission needed'**
+  String get updateInstallPermissionRequired;
+
+  /// No description provided for @updateInstallPermissionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'FlClash is not allowed to install apps yet, so Android would block this update. Turn on \"Install unknown apps\" for FlClash in system settings, then come back and install the update.'**
+  String get updateInstallPermissionDesc;
+
+  /// No description provided for @systemProxyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to set the system proxy: {reason}'**
+  String systemProxyFailed(Object reason);
 }
 
 class _AppLocalizationsDelegate

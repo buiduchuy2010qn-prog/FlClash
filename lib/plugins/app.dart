@@ -267,6 +267,14 @@ class App extends AppIconSource {
     await methodChannel.invokeMethod<bool>('removeDownload', {'id': id});
   }
 
+  Future<bool> canRequestPackageInstalls() async =>
+      await methodChannel.invokeMethod<bool>('canRequestPackageInstalls') ??
+      true;
+
+  Future<bool> openInstallPermissionSettings() async =>
+      await methodChannel.invokeMethod<bool>('openInstallPermissionSettings') ??
+      false;
+
   /// An accepted update ends this process before its status can arrive.
   Future<int?> installPackage(String path) {
     return methodChannel.invokeMethod<int>('installPackage', {'path': path});

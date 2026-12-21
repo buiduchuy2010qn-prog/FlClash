@@ -7052,4 +7052,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dashboardMoveDown => '下移';
+
+  @override
+  String vpnAddress(Object family) {
+    return '$family 地址（CIDR）';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return '请输入有效的 $family 地址和前缀。';
+  }
+
+  @override
+  String get vpnAddressHint => '自定义地址需避开 fake-ip 范围。';
+
+  @override
+  String get vpnAddressSpace4 => '地址和 DNS（+1）须为可用主机地址';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS（+1）超出网段';
+
+  @override
+  String get updateInstallPermissionRequired => '需要授权';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash 还没有安装应用的权限，系统会拦下这次更新。请在系统设置中为 FlClash 打开“安装未知应用”，然后回来安装更新。';
+
+  @override
+  String systemProxyFailed(Object reason) {
+    return '系统代理设置失败：$reason';
+  }
 }

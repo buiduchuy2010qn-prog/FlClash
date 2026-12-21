@@ -32,6 +32,7 @@ abstract class TrayState with _$TrayState {
     required bool autoLaunch,
     required bool systemProxy,
     required bool tunEnable,
+    @Default(false) bool tunActive,
     required bool isStart,
     @Default(false) bool suspended,
     required List<Group> groups,

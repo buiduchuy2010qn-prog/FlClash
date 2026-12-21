@@ -81,9 +81,7 @@ class _TakeoverRow extends ConsumerWidget {
         ? ref
               .read(networkSettingProvider.notifier)
               .update((state) => state.copyWith(systemProxy: value))
-        : ref
-              .read(patchClashConfigProvider.notifier)
-              .update((state) => state.copyWith.tun(enable: value));
+        : ref.read(setupActionProvider.notifier).setTun(value);
     return DashboardSwitchRow(
       glyph: systemProxy ? AppGlyphs.shuffle : AppGlyphs.vpn,
       title: title,

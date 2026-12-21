@@ -303,6 +303,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 downloads.remove(requireNotNull(call.argument<Number>("id")).toLong())
                 true
             }
+            "canRequestPackageInstalls" -> result.success(systemActions.canRequestPackageInstalls())
+            "openInstallPermissionSettings" -> result.success(systemActions.openInstallPermissionSettings())
             "installPackage" -> {
                 val path = call.argument<String>("path")
                 if (path == null) {
@@ -535,8 +537,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onDetachedFromActivity() {
         channel.invokeMethod("exit", null)
-        detachFromActivity()
         permissions.cancelAll()
+        detachFromActivity()
     }
 
     companion object {

@@ -512,12 +512,12 @@ typedef MitmNetworkChangeState = ({
 });
 
 /// A list goes over the user's only when it replaces it whole, a per-domain
-/// entry only where the user wrote that domain. Android's VPN reads its own
-/// route rows, never the TUN overrides, and only adds a module's routes.
+/// entry only where the user wrote that domain.
 bool mitmChangeOverridesUser(
   MitmNetworkChange change, {
   required ProfileOverrides overrides,
   required Map<String, String> hosts,
+  required List<String>? androidExclusions,
 }) {
   bool dnsKey(DnsOverrideKey key) => overrides.dnsOverrideKeys.contains(key);
   return switch (change.key) {
@@ -533,10 +533,10 @@ bool mitmChangeOverridesUser(
     MitmNetworkKey.hosts => hosts.containsKey(change.entry),
     MitmNetworkKey.routeExcludeAddress =>
       change.replaces &&
-          !system.isAndroid &&
-          overrides.tunOverrideKeys.contains(
-            TunOverrideKey.routeExcludeAddress,
-          ),
+          (androidExclusions?.isNotEmpty ??
+              overrides.tunOverrideKeys.contains(
+                TunOverrideKey.routeExcludeAddress,
+              )),
     MitmNetworkKey.bypassDomain => change.replaces,
     MitmNetworkKey.routeAddress => false,
   };
@@ -553,6 +553,13 @@ Future<List<MitmNetworkChangeState>> mitmModuleNetworkChanges(
   final hosts = ref.watch(
     patchClashConfigProvider.select((state) => state.hosts),
   );
+  final androidExclusions = system.isAndroid
+      ? ref.watch(
+          patchClashConfigProvider.select(
+            (state) => state.tun.routeExcludeAddress,
+          ),
+        )
+      : null;
   final changes =
       (await ref.watch(
         mitmModuleContentProvider(id).future,
@@ -585,6 +592,7 @@ Future<List<MitmNetworkChangeState>> mitmModuleNetworkChanges(
           change,
           overrides: overrides,
           hosts: hosts,
+          androidExclusions: androidExclusions,
         ),
         replacedBy: later
             .lastWhereOrNull((module) => change.replacedBy(module.$2))
@@ -614,8 +622,6 @@ Future<MitmTakeover> mitmTakeover(Ref ref) async {
           hosts[change.entry!] = name;
         case MitmNetworkKey.nameserverPolicy:
           nameserverPolicy[change.entry!] = name;
-        case MitmNetworkKey.routeExcludeAddress when system.isAndroid:
-          break;
         case final key when change.replaces:
           keys[key] = name;
         default:

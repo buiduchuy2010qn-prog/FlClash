@@ -411,6 +411,9 @@ void _applyDnsAndNtp(
   required bool isAndroid,
 }) {
   final overrides = data.overrides;
+  final replacesNameservers = overrides.dnsOverrideKeys.contains(
+    DnsOverrideKey.nameserver,
+  );
   var rawDns = rawConfig['dns'] is Map
       ? Map<String, dynamic>.from(rawConfig['dns'] as Map)
       : <String, dynamic>{};
@@ -424,6 +427,26 @@ void _applyDnsAndNtp(
     rawDns,
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
+  if (data.appendSystemDns && rawDns['enable'] == true) {
+    final current = rawDns['nameserver'];
+    final list = current is List
+        ? [for (final item in current) item]
+        : !rawDns.containsKey('nameserver')
+        ? [...baselineDns.nameserver]
+        : current == null
+        ? <Object?>[]
+        : null;
+    if (list != null) {
+      final skipEmptyOverride = replacesNameservers && list.isEmpty;
+      final hasSystem = list.any((item) {
+        final text = item?.toString().trim();
+        return text == 'system' || text == 'system://';
+      });
+      if (!skipEmptyOverride && !hasSystem) {
+        rawDns['nameserver'] = [...list, 'system://'];
+      }
+    }
+  }
   if (isAndroid) ensureAndroidFakeIpBypass(rawDns);
   rawConfig['dns'] = rawDns;
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
@@ -432,9 +455,6 @@ void _applyDnsAndNtp(
         ? Map<String, dynamic>.from(rawConfig['ntp'] as Map)
         : <String, dynamic>{};
     rawConfig['ntp'] = {...rawNtp, ...ntpOverride};
-  }
-  if (data.appendSystemDns) {
-    rawConfig['dns']['append-system'] = true;
   }
 }
 

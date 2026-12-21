@@ -17,11 +17,8 @@ import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.core.Core
 import com.follow.clash.core.TunOptions
-import com.follow.clash.service.models.CIDR
 import com.follow.clash.service.models.VpnOptions
-import com.follow.clash.service.models.getIpv4RouteAddress
-import com.follow.clash.service.models.getIpv6RouteAddress
-import com.follow.clash.service.models.toCIDR
+import com.follow.clash.service.models.configureTun
 import com.follow.clash.service.models.tunMtu
 import com.follow.clash.service.modules.ServiceModules
 import java.net.InetSocketAddress
@@ -132,19 +129,6 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         return uidPackageNameMap.putIfAbsent(uid, packageName) ?: packageName
     }
 
-    private val VpnOptions.tunAddress
-        get(): List<String> = buildList {
-            add(IPV4_ADDRESS)
-            if (ipv6) add(IPV6_ADDRESS)
-        }
-
-    private val VpnOptions.tunDns
-        get(): List<String> = resolveTunDns(
-            dnsHijacking = dnsHijacking,
-            ipv6 = ipv6,
-            unvalidatedCellular = NetworkObserver.isActiveNetworkUnvalidatedCellular(),
-        )
-
     override fun onLowMemory() {
         lowCoreMemory()
         super.onLowMemory()
@@ -203,9 +187,15 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     override fun openTunnel(options: VpnOptions): Tunnel {
         val unvalidatedCellular = NetworkObserver.isActiveNetworkUnvalidatedCellular()
-        val fd = with(Builder()) {
-            addAddressAndRoutes(options)
-            addDnsServers(options)
+        val builder = Builder()
+        val tun = options.configureTun(
+            addAddress = { ip, prefix -> builder.addAddress(ip, prefix) },
+            addRoute = { ip, prefix -> builder.addRoute(ip, prefix) },
+            addDns = { builder.addDnsServer(it) },
+            onIpv6Failure = { GlobalState.log("IPv6 VPN address rejected, disabling IPv6: $it") },
+            unvalidatedCellular = unvalidatedCellular,
+        )
+        val fd = with(builder) {
             setMtu(options.tunMtu)
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
@@ -244,8 +234,8 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                     resolvePackage = this@VpnService::resolvePackage,
                     options = TunOptions(
                         mtu = options.tunMtu,
-                        address = options.tunAddress,
-                        dns = options.tunDns,
+                        address = tun.address,
+                        dns = tun.dns,
                         congestionController = options.congestionController,
                         allowQuic = readAllowMainTunQuic(this@VpnService),
                     ),
@@ -279,58 +269,6 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                     }
                 }
             }
-        }
-    }
-
-    private fun Builder.addAddressAndRoutes(options: VpnOptions) {
-        val ipv4Address = IPV4_ADDRESS.toCIDR()
-        addAddress(ipv4Address.address, ipv4Address.prefixLength)
-        addRoutes(
-            routes = options::getIpv4RouteAddress,
-            fallbackAddress = VPN_NET_ANY,
-            routeAll = options.routeAddress.isEmpty(),
-        )
-
-        if (options.ipv6) {
-            try {
-                val ipv6Address = IPV6_ADDRESS.toCIDR()
-                addAddress(ipv6Address.address, ipv6Address.prefixLength)
-            } catch (_: Exception) {
-                GlobalState.log("IPv6 VPN address is not supported")
-            }
-            addRoutes(
-                routes = options::getIpv6RouteAddress,
-                fallbackAddress = VPN_NET_ANY6,
-                routeAll = options.routeAddress.isEmpty(),
-            )
-        }
-    }
-
-    // Flutter lists every family it routes, so a family missing from a
-    // non-empty list is one whose routes were all excluded.
-    private fun Builder.addRoutes(
-        routes: () -> List<CIDR>,
-        fallbackAddress: String,
-        routeAll: Boolean,
-    ) {
-        val routeList = runCatching(routes).getOrNull()
-        if (routeAll || routeList == null) {
-            addRoute(fallbackAddress, 0)
-            return
-        }
-        try {
-            routeList.forEach { route ->
-                addRoute(route.address, route.prefixLength)
-            }
-        } catch (_: Exception) {
-            addRoute(fallbackAddress, 0)
-        }
-    }
-
-    private fun Builder.addDnsServers(options: VpnOptions) {
-        addDnsServer(VPN_DNS)
-        if (options.ipv6) {
-            addDnsServer(VPN_DNS6)
         }
     }
 
@@ -410,10 +348,6 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             return runCatching { svc.protect(socket) }.getOrDefault(false)
         }
 
-        // mihomo's own TUN default: 198.18.0.0/15 is benchmarking space no LAN
-        // uses, and its fake-ip pool starts at .4, past this /30.
-        private const val IPV4_ADDRESS = "198.18.0.1/30"
-        private const val IPV6_ADDRESS = "fdfe:dcba:9876::1/126"
         private const val LOCAL_HOST = "127.0.0.1"
     }
 }

@@ -109,6 +109,9 @@ TrayState trayState(Ref ref) {
     autoLaunch: appSetting.autoLaunch,
     systemProxy: systemProxy,
     tunEnable: clashConfig.tunEnable,
+    tunActive: ref.watch(
+      updateParamsProvider.select((patch) => patch.tun?.enable ?? false),
+    ),
     isStart: isStart,
     suspended: isStart && suspended,
     groups: groups,
@@ -304,17 +307,20 @@ Future<List<String>> vpnRouteAddress(Ref ref) async {
     networkSettingProvider.select((state) => state.bypassPrivateRoute),
   );
   final network = await modules;
+  final edit = network.routeExcludeAddress;
+  final replacement = edit?.replacement;
   return routes
       .copyWith(
         routeAddress: routes.routeAddress.isEmpty
             ? const []
             : {...routes.routeAddress, ...network.routeAddress}.toList(),
-        routeExcludeAddress: {
-          ...routes.routeExcludeAddress,
-          ...?network.routeExcludeAddress?.values,
-        }.toList(),
+        routeExcludeAddress:
+            replacement ??
+            {...routes.routeExcludeAddress, ...?edit?.values}.toList(),
       )
-      .vpnRouteAddress(bypassPrivateRoute: bypassPrivateRoute);
+      .vpnRouteAddress(
+        bypassPrivateRoute: replacement == null && bypassPrivateRoute,
+      );
 }
 
 @Riverpod(keepAlive: true)
@@ -346,6 +352,8 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     port: clashConfig.mixedPort,
     ipv6: vpnSetting.ipv6,
     dnsHijacking: vpnSetting.dnsHijacking,
+    inet4Address: vpnSetting.inet4Address,
+    inet6Address: vpnSetting.inet6Address,
     accessControlProps: vpnSetting.accessControlProps,
     allowBypass: vpnSetting.allowBypass,
     bypassDomain:

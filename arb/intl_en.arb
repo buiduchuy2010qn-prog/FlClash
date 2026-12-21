@@ -3035,5 +3035,13 @@
   "resetCellularIpDataOff": "Mobile data is turned off. Enable 4G/5G first to rotate your cellular IP.",
   "resetCellularIpAirplaneOn": "Airplane Mode is active. Turn it off before rotating 4G/5G IP.",
   "dashboardMoveUp": "Move up",
-  "dashboardMoveDown": "Move down"
+  "dashboardMoveDown": "Move down",
+  "vpnAddress": "{family} CIDR",
+  "invalidVpnAddress": "Enter a valid {family} address and prefix.",
+  "vpnAddressHint": "Keep custom addresses outside the fake-ip range.",
+  "vpnAddressSpace4": "IP and DNS (+1) need two usable hosts.",
+  "vpnAddressSpace6": "DNS (+1) falls outside this subnet.",
+  "updateInstallPermissionRequired": "Permission needed",
+  "updateInstallPermissionDesc": "FlClash is not allowed to install apps yet, so Android would block this update. Turn on \"Install unknown apps\" for FlClash in system settings, then come back and install the update.",
+  "systemProxyFailed": "Failed to set the system proxy: {reason}"
 }

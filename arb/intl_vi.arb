@@ -2213,5 +2213,13 @@
   "resetCellularIpDataOff": "Dữ liệu di động đang tắt. Hãy bật 4G/5G trước khi đổi IP.",
   "resetCellularIpAirplaneOn": "Chế độ Máy bay đang bật. Hãy tắt trước khi đổi IP 4G/5G.",
   "dashboardMoveUp": "Chuyển lên",
-  "dashboardMoveDown": "Chuyển xuống"
+  "dashboardMoveDown": "Chuyển xuống",
+  "systemProxyFailed": "Không thể đặt proxy hệ thống: {reason}",
+  "vpnAddress": "CIDR {family}",
+  "invalidVpnAddress": "Nhập địa chỉ và tiền tố {family} hợp lệ.",
+  "vpnAddressHint": "Giữ địa chỉ tùy chỉnh nằm ngoài dải fake-ip.",
+  "vpnAddressSpace4": "IP và DNS (+1) cần hai máy chủ khả dụng.",
+  "vpnAddressSpace6": "DNS (+1) nằm ngoài mạng con này.",
+  "updateInstallPermissionRequired": "Cần cấp quyền",
+  "updateInstallPermissionDesc": "FlClash chưa được phép cài đặt ứng dụng nên Android sẽ chặn bản cập nhật này. Hãy bật \"Cài đặt ứng dụng không xác định\" cho FlClash trong cài đặt hệ thống, rồi quay lại để cài đặt."
 }

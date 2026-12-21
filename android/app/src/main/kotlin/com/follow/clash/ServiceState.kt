@@ -7,6 +7,7 @@ object ServiceState {
     internal val machine = ServiceStateMachine(AndroidServiceStateHost)
 
     val runState = machine.runState
+    val tileState = machine.tileState
 
     val isRunRequested: Boolean
         get() = machine.isRunRequested

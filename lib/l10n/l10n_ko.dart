@@ -7253,4 +7253,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dashboardMoveDown => '아래로 이동';
+
+  @override
+  String vpnAddress(Object family) {
+    return '$family 주소(CIDR)';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return '유효한 $family 주소와 접두사를 입력하세요.';
+  }
+
+  @override
+  String get vpnAddressHint => '사용자 지정 주소는 fake-ip 범위를 피하세요.';
+
+  @override
+  String get vpnAddressSpace4 => 'IP와 DNS(+1)에 호스트 두 개가 필요합니다.';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS(+1)가 서브넷 범위를 벗어납니다.';
+
+  @override
+  String get updateInstallPermissionRequired => '권한이 필요합니다';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash에 아직 앱 설치 권한이 없어 Android가 이 업데이트를 차단합니다. 시스템 설정에서 FlClash의 “출처를 알 수 없는 앱 설치”를 켠 다음 돌아와서 업데이트를 설치하세요.';
+
+  @override
+  String systemProxyFailed(Object reason) {
+    return '시스템 프록시 설정 실패: $reason';
+  }
 }

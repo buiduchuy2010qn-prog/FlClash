@@ -7520,4 +7520,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashboardMoveDown => 'Move down';
+
+  @override
+  String vpnAddress(Object family) {
+    return '$family CIDR';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return 'Enter a valid $family address and prefix.';
+  }
+
+  @override
+  String get vpnAddressHint =>
+      'Keep custom addresses outside the fake-ip range.';
+
+  @override
+  String get vpnAddressSpace4 => 'IP and DNS (+1) need two usable hosts.';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS (+1) falls outside this subnet.';
+
+  @override
+  String get updateInstallPermissionRequired => 'Permission needed';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash is not allowed to install apps yet, so Android would block this update. Turn on \"Install unknown apps\" for FlClash in system settings, then come back and install the update.';
+
+  @override
+  String systemProxyFailed(Object reason) {
+    return 'Failed to set the system proxy: $reason';
+  }
 }

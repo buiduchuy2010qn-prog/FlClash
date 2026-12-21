@@ -70,6 +70,7 @@ internal enum class StartFailure(val code: String) {
 internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private val arbiter = RunIntentArbiter()
     private val mutableRunState = MutableStateFlow(RunState.STOPPED)
+    private val mutableTileState = MutableStateFlow(RunState.STOPPED)
     private val transitionLock = Mutex()
     private val startPreparationLock = Mutex()
     private val sharedStateLock = Any()
@@ -93,6 +94,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private var transition: RunState? = null
 
     val runState = mutableRunState.asStateFlow()
+
+    /** An unavailable tile takes no taps, so a start stays tappable while it waits on a permission dialog. */
+    val tileState = mutableTileState.asStateFlow()
 
     val isRunRequested: Boolean
         get() = arbiter.isRunningRequested
@@ -443,6 +447,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             liveRuntime()?.satisfiedBy === current -> RunState.STARTED
             current.running -> RunState.STARTING
             runtime == null -> RunState.STOPPED
+            else -> RunState.STOPPING
+        }
+        mutableTileState.value = transition ?: when {
+            runtime == null -> RunState.STOPPED
+            current.running -> RunState.STARTED
             else -> RunState.STOPPING
         }
     }

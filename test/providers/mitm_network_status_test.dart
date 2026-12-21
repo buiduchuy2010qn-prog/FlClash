@@ -13,10 +13,14 @@ void main() {
     },
   );
 
-  bool overridesUser(MitmNetworkChange change) => mitmChangeOverridesUser(
+  bool overridesUser(
+    MitmNetworkChange change, {
+    List<String>? androidExclusions,
+  }) => mitmChangeOverridesUser(
     change,
     overrides: overrides,
     hosts: const {'own.test': '127.0.0.1'},
+    androidExclusions: androidExclusions,
   );
 
   test('a module goes over a setting the user made only in full', () {
@@ -58,6 +62,26 @@ void main() {
           MitmNetworkKey.nameserver,
           edit: MitmListEdit(after: ['9.9.9.9']),
         ),
+      ),
+      isFalse,
+    );
+    expect(
+      overridesUser(
+        const MitmNetworkChange(
+          MitmNetworkKey.routeExcludeAddress,
+          edit: MitmListEdit(replace: true, before: ['10.0.0.0/8']),
+        ),
+        androidExclusions: const ['192.168.0.0/16'],
+      ),
+      isTrue,
+    );
+    expect(
+      overridesUser(
+        const MitmNetworkChange(
+          MitmNetworkKey.routeExcludeAddress,
+          edit: MitmListEdit(replace: true, before: ['10.0.0.0/8']),
+        ),
+        androidExclusions: const [],
       ),
       isFalse,
     );

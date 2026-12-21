@@ -7531,4 +7531,35 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dashboardMoveDown => 'Chuyển xuống';
+
+  @override
+  String vpnAddress(Object family) {
+    return 'CIDR $family';
+  }
+
+  @override
+  String invalidVpnAddress(Object family) {
+    return 'Nhập địa chỉ và tiền tố $family hợp lệ.';
+  }
+
+  @override
+  String get vpnAddressHint => 'Giữ địa chỉ tùy chỉnh nằm ngoài dải fake-ip.';
+
+  @override
+  String get vpnAddressSpace4 => 'IP và DNS (+1) cần hai máy chủ khả dụng.';
+
+  @override
+  String get vpnAddressSpace6 => 'DNS (+1) nằm ngoài mạng con này.';
+
+  @override
+  String get updateInstallPermissionRequired => 'Cần cấp quyền';
+
+  @override
+  String get updateInstallPermissionDesc =>
+      'FlClash chưa được phép cài đặt ứng dụng nên Android sẽ chặn bản cập nhật này. Hãy bật \"Cài đặt ứng dụng không xác định\" cho FlClash trong cài đặt hệ thống, rồi quay lại để cài đặt.';
+
+  @override
+  String systemProxyFailed(Object reason) {
+    return 'Không thể đặt proxy hệ thống: $reason';
+  }
 }

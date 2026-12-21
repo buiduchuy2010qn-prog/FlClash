@@ -404,7 +404,16 @@ class CommonAction extends _$CommonAction {
       download.path,
     );
     if (system.isAndroid) {
-      final status = await app?.installPackage(download.path);
+      final android = app;
+      if (android != null && !await _mayInstallApk(android, download.tag)) {
+        ref
+            .read(updateDownloadStateProvider.notifier)
+            .value = File(download.path).existsSync()
+            ? UpdateReady(download.tag, download.path)
+            : null;
+        return;
+      }
+      final status = await android?.installPackage(download.path);
       if (status == null ||
           packageInstallAborted(status) ||
           packageInstallHandedOff(status)) {
@@ -451,6 +460,31 @@ class CommonAction extends _$CommonAction {
       ref.read(updateDownloadStateProvider.notifier).value =
           File(download.path).existsSync() ? download : null;
     }
+  }
+
+  Future<bool> _mayInstallApk(App android, String tag) async {
+    try {
+      if (await android.canRequestPackageInstalls()) return true;
+      final open = await dialogs.showMessage(
+        title: currentAppLocalizations.updateInstallPermissionRequired,
+        message: TextSpan(
+          text: currentAppLocalizations.updateInstallPermissionDesc,
+        ),
+        confirmText: currentAppLocalizations.openSettings,
+      );
+      if (open != true || await android.openInstallPermissionSettings()) {
+        return false;
+      }
+    } catch (error) {
+      commonPrint.log(
+        'Update install failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
+    unawaited(
+      _showUpdateFailure(tag, currentAppLocalizations.updateInstallFailed),
+    );
+    return false;
   }
 
   Future<void> _installMacosUpdate(
