@@ -196,11 +196,11 @@ abstract class CargoBuild : DefaultTask() {
                 environment("CXX_$underscored", clangxx)
                 environment("AR_$underscored", ar)
                 environment("CARGO_TARGET_${underscored.uppercase()}_LINKER", clang)
-                environment("CMAKE_TOOLCHAIN_FILE_$underscored", toolchain.path)
+                environment("CMAKE_TOOLCHAIN_FILE_$underscored", toolchain.path.replace('\\', '/'))
                 // bindgen runs the host's libclang, which does not know the NDK sysroot.
                 environment(
                     "BINDGEN_EXTRA_CLANG_ARGS_$underscored",
-                    "--sysroot=${host.resolve("sysroot").path} --target=$clangPrefix$api",
+                    "--sysroot=${host.resolve("sysroot").path.replace('\\', '/')} --target=$clangPrefix$api",
                 )
                 // The APK ships no libc++_shared.so for boring-sys to load.
                 environment("BORING_BSSL_RUST_CPPLIB", "c++_static")
