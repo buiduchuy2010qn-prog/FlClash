@@ -4963,7 +4963,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get optimize4gPresetDesc =>
-      'Ajuste le TUN MTU 1400, le routage DNS et la stabilité IPv4';
+      'Bloque QUIC UDP 443/853 vers TCP, mode Global, MTU 1400, sans IPv6/H3 · Redémarre VPN';
 
   @override
   String get optimize4gAppliedTip => 'Optimisation mobile 4G/5G appliquée';
@@ -7693,4 +7693,314 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get decoyMethodPost => 'HTTP POST';
+
+  @override
+  String get allowBypassDesc =>
+      'Autorise les apps système à utiliser le réseau direct (VoWiFi, portail) avec IPv6 — hors banques · Redémarre VPN';
+
+  @override
+  String get subAutoLaunch => 'Lance l\'app à la connexion · Instantané';
+
+  @override
+  String get subSilentLaunch => 'Démarre réduit dans la barre · Instantané';
+
+  @override
+  String get subAutoRun => 'Connecte le VPN à l\'ouverture · Instantané';
+
+  @override
+  String get subMinimizeOnExit =>
+      'Garde le VPN actif à la fermeture · Instantané';
+
+  @override
+  String get subExcludeRecents => 'Masque l\'app des récents · Instantané';
+
+  @override
+  String get subNotificationStop =>
+      'Ajoute Arrêter dans la notification · Instantané';
+
+  @override
+  String get subAllowLan =>
+      'Partage le proxy HTTP/SOCKS5 sur le LAN · Instantané';
+
+  @override
+  String get subExternalController =>
+      'Active l\'API locale pour scripts · Instantané';
+
+  @override
+  String get subExternalControllerCors =>
+      'Autorise CORS pour panneaux web · Instantané';
+
+  @override
+  String get subAuthentication =>
+      'Exige un compte sur le port proxy · Instantané';
+
+  @override
+  String get subTrafficUsage => 'Enregistre l\'usage dans SQLite · Instantané';
+
+  @override
+  String get subFindProcess =>
+      'Identifie les apps pour les règles · Instantané';
+
+  @override
+  String get subAutoCloseConnections =>
+      'Ferme les anciennes connexions au changement · Instantané';
+
+  @override
+  String get subOnlyStatisticsProxy =>
+      'Compte uniquement le trafic VPN quotidien · Instantané';
+
+  @override
+  String get subCheckCertificate =>
+      'Vérifie strictement les certificats TLS · Instantané';
+
+  @override
+  String get subAppendSystemDns =>
+      'Ajoute le DNS système (risque de fuite) · ~2s';
+
+  @override
+  String get subOpenLogs => 'Capture les journaux de diagnostic · Instantané';
+
+  @override
+  String get subUnifiedDelay => 'Mesure le RTT réel sans pic TLS · Instantané';
+
+  @override
+  String get subTcpConcurrent =>
+      'Teste toutes les IP en parallèle · Instantané';
+
+  @override
+  String get subVpnEnable =>
+      'Achemine le trafic via le tunnel VPN · Redémarre VPN';
+
+  @override
+  String get subTunEnable =>
+      'Crée une carte virtuelle pour tout capter · Instantané';
+
+  @override
+  String get subVpnSystemProxy =>
+      'Déclare un proxy HTTP avec le VPN · Redémarre VPN';
+
+  @override
+  String get subDesktopSystemProxy =>
+      'Configure le proxy du système · Instantané';
+
+  @override
+  String get subVpnIpv6 => 'Active IPv6 dans le VPN · Redémarre VPN';
+
+  @override
+  String get subDnsHijacking =>
+      'Redirige le DNS port 53 anti-fuite · Redémarre VPN';
+
+  @override
+  String get subBypassPrivateRoute =>
+      'Garde l\'accès direct au réseau local · ~2s';
+
+  @override
+  String get subPacMode => 'Utilise un fichier PAC pour le proxy · Instantané';
+
+  @override
+  String get subDisableKeepAlive => 'Désactive le TCP keep-alive · Instantané';
+
+  @override
+  String get hubTitle => 'Centre';
+
+  @override
+  String get hubUtilitiesSection => 'Outils du quotidien';
+
+  @override
+  String get hubEssentialsSection => 'Essentiels';
+
+  @override
+  String get hubAdvancedSection => 'Noyau et avancé';
+
+  @override
+  String get expertModeTitle => 'Mode expert';
+
+  @override
+  String get expertModeDesc => 'Affiche TUN, DNS, MITM, Règles et Journaux';
+
+  @override
+  String get expertBadgeLabel => 'Expert';
+
+  @override
+  String get networkOptimizeTitle => 'Réseau et Anti-DPI';
+
+  @override
+  String get networkOptimizeSubtitle =>
+      'Modes réseau, Decoy SNI et bloqueur de pubs';
+
+  @override
+  String get networkModeSection => 'Mode réseau (1 choix)';
+
+  @override
+  String get networkModeStandardTitle => 'Standard';
+
+  @override
+  String get networkModeStandardDesc => 'Conserve les réglages du profil · ~2s';
+
+  @override
+  String get networkModeStandardTip => 'Passé en mode Standard';
+
+  @override
+  String get networkMode4gTitle => '4G et SIM dédiée';
+
+  @override
+  String get networkModeSpeedTitle => 'Boost Wi-Fi et PC';
+
+  @override
+  String dpiStrategyReadout(int decoy, int fragment, int plain) {
+    return '$decoy decoy · $fragment frag. · $plain HTTP/direct';
+  }
+
+  @override
+  String get dpiAdvancedSection => 'Options DPI avancées';
+
+  @override
+  String get dpiDecoySniHint =>
+      'SNI leurre pour FAI (distinct du SNI réel serveur)';
+
+  @override
+  String get realSniOverrideHint => 'SNI réel envoyé au serveur VPN';
+
+  @override
+  String get carrierAssistantTitle => 'Assistant SIM 4G';
+
+  @override
+  String get carrierAssistantDesc =>
+      'Diagnostic SIM, test d\'hôtes et SNI réel';
+
+  @override
+  String get adbSetupTitle => 'ADB sans fil et Shizuku';
+
+  @override
+  String get adbSetupDesc =>
+      'Associez une fois pour le partage VPN et le mode banque sans Root';
+
+  @override
+  String get tetherLanAndPermissions => 'Proxy LAN et permissions';
+
+  @override
+  String get bankAdvancedFlagsSection => 'Niveau et drapeaux système';
+
+  @override
+  String get bankQuickTileHint =>
+      'Astuce : ajoutez la tuile banque dans les réglages rapides.';
+
+  @override
+  String get networkDoctorTitle => 'Médecin réseau';
+
+  @override
+  String get networkDoctorDesc => 'Santé, réparation, débit et fuites DNS/IP';
+
+  @override
+  String get serviceUnlockCheckTitle => 'Vérifier le déblocage des services';
+
+  @override
+  String get serviceUnlockCheckDesc => 'Teste Google, YouTube, ChatGPT, etc.';
+
+  @override
+  String get privacySafetyTitle => 'Confidentialité et sécurité';
+
+  @override
+  String get privacySafetyDesc =>
+      'Masquer IP, capture et protection 1 appareil';
+
+  @override
+  String get singleDeviceGuardLockedTip =>
+      'Verrouillé tant que la protection 1 appareil est active.';
+
+  @override
+  String get singleDeviceGuardDisabledTip =>
+      'Protection 1 appareil désactivée et réglages restaurés.';
+
+  @override
+  String get trafficLiveTab => 'En direct';
+
+  @override
+  String get trafficHistoryTab => 'Historique';
+
+  @override
+  String get trafficRecordingTitle => 'Niveaux d\'enregistrement';
+
+  @override
+  String get trafficTierLightTitle => 'Niveau 1 · Total quotidien léger';
+
+  @override
+  String get trafficTierLightDesc =>
+      'Faible impact batterie ; prévision 30 jours';
+
+  @override
+  String get trafficTierDeepTitle => 'Niveau 2 · Analyse SQLite complète';
+
+  @override
+  String get trafficTierDeepDesc =>
+      'Enregistre proxy + direct par app/domaine/nœud';
+
+  @override
+  String get trafficSourceLiveHint => 'Données de la session en cours';
+
+  @override
+  String get trafficSourceHistoryHint => 'Source : SQLite (proxy + direct)';
+
+  @override
+  String get proxySettingsTitle => 'Réglages du proxy';
+
+  @override
+  String get autoFailoverLockedLabel => 'Bascule verrouillée';
+
+  @override
+  String get autoFailoverOnLabel => 'Bascule active';
+
+  @override
+  String get accessQuickExcludeBanks => 'Exclure banques VN';
+
+  @override
+  String get quickControlTitle => 'Contrôles rapides';
+
+  @override
+  String get quickControlDpiTitle => 'Réseau & DPI';
+
+  @override
+  String get quickControlHotspotTitle => 'Partage VPN';
+
+  @override
+  String get quickControlHotspotLanTitle => 'Hotspot & LAN';
+
+  @override
+  String get quickControlBankTitle => 'Banques';
+
+  @override
+  String get quickControlDoctorTitle => 'Diagnostic';
+
+  @override
+  String get modeExplainRule =>
+      'Routage intelligent : local direct, reste via VPN';
+
+  @override
+  String get modeExplainGlobal =>
+      'Tout le trafic passe par le nœud sélectionné';
+
+  @override
+  String get modeExplainDirect => 'Tout passe directement sans VPN';
+
+  @override
+  String get onboardingTitle => 'Démarrez en 3 étapes';
+
+  @override
+  String get onboardingStep1Title =>
+      '1. Ajoutez un profil, Portal ou WARP Free';
+
+  @override
+  String get onboardingStep2Title => '2. Choisissez mode 4G ou Standard';
+
+  @override
+  String get onboardingStep3Title => '3. Appuyez sur Connecter ci-dessus';
+
+  @override
+  String get trayAutoDecoySni => 'Auto Decoy SNI';
+
+  @override
+  String get trayAllowLan => 'Proxy LAN';
+
+  @override
+  String get profileSubDetails => 'Forfait, compte à rebours et budget';
 }

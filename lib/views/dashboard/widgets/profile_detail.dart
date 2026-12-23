@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/smart_hub/portal_connect_sheet.dart';
+import 'package:fl_clash/features/smart_hub/carrier_plan_helpers.dart';
+import 'package:fl_clash/features/smart_hub/portal_account_sheet.dart';
 import 'package:fl_clash/features/smart_hub/profile_security_sheet.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -203,6 +204,8 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
       portalAccountsProvider.select((s) => s[profile.id]),
     );
     final forecast = ref.watch(currentQuotaForecastProvider);
+    final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
+    final planSummary = summarizeDataPlan(sub);
     final securityReport = ref.watch(
       profileSecurityProvider.select((s) => s[profile.id]),
     );
@@ -234,6 +237,13 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
       items: [
         if (sub != null && sub.total > 0)
           ListItem(title: SubscriptionInfoView(subscriptionInfo: sub)),
+        if (planSummary?.expireDate case final expireDate?)
+          _InfoRow(label: l.expireTime, value: Text(expireDate.show)),
+        if (planSummary?.dailyBudgetBytes case final budget?)
+          _InfoRow(
+            label: l.dataPlanDailyBudgetLabel,
+            value: Text(l.dataPlanDailyBudgetValue(budget.traffic.show)),
+          ),
         if (deviceMeta?.planName case final planName?)
           _InfoRow(
             label: l.planName,
@@ -258,6 +268,15 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
             label: l.quotaForecast,
             value: Text(_formatForecast(context, forecast)),
           ),
+        ListItem.toggle(
+          leading: const GlyphIcon(AppGlyphs.info),
+          title: Text(l.expiryAlertsToggle),
+          subtitle: Text(l.expiryAlertsToggleDesc),
+          value: expiryAlertsEnabled,
+          onChanged: (value) {
+            ref.read(expiryAlertsEnabledProvider.notifier).value = value;
+          },
+        ),
         ListItem(
           leading: const GlyphIcon(AppGlyphs.account),
           title: Text(l.portalAccountSync),
@@ -267,7 +286,8 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(showPortalConnectSheet(context, profile)),
+          onTap: () =>
+              unawaited(showPortalAccountSheet(context, profile: profile)),
         ),
         buildProfileSecurityAuditItem(
           context: context,

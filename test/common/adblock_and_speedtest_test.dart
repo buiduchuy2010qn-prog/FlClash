@@ -24,6 +24,18 @@ void main() {
     }
   });
 
+  test('buildQuicBlockRules blocks UDP 443 and 853 with stable IDs', () {
+    final rules = buildQuicBlockRules();
+
+    expect(rules, hasLength(2));
+    expect(rules[0].id, -200001);
+    expect(rules[0].ruleAction, RuleAction.AND);
+    expect(rules[0].rawValue, 'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT');
+    expect(rules[1].id, -200002);
+    expect(rules[1].ruleAction, RuleAction.AND);
+    expect(rules[1].rawValue, 'AND,((NETWORK,UDP),(DST-PORT,853)),REJECT');
+  });
+
   test('isBlockedByAdBlock blocks ad hosts and keeps core apps safe', () {
     expect(isBlockedByAdBlock('doubleclick.net'), isTrue);
     expect(isBlockedByAdBlock('ad.doubleclick.net'), isTrue);

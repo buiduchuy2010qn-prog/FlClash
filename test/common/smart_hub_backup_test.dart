@@ -106,6 +106,14 @@ void main() {
       await preferences.setTetherIncludeUsb(true);
       await preferences.setAutoSwitchNodeByNetwork(true);
       await preferences.setRootHotspotShare(true);
+      await preferences.setExpertMode(true);
+      await preferences.setSingleDeviceGuard(true);
+      final guardSnap = json.encode({
+        'autoFailover': true,
+        'closeConnections': false,
+        'ipv6': true,
+      });
+      await preferences.setSingleDeviceGuardSnapshot(guardSnap);
       await preferences.setWallpaperQuality('ultra8k');
       await preferences.setWallpaperScrimOpacity(0.55);
       await preferences.setTrustedSecurityProfiles(trustedPayload);
@@ -158,6 +166,9 @@ void main() {
       expect(exported['decoyTtl'], 7);
       expect(exported['tlsFragment'], isTrue);
       expect(exported['tetherIncludeUsb'], isTrue);
+      expect(exported['expertMode'], isTrue);
+      expect(exported['singleDeviceGuard'], isTrue);
+      expect(exported['singleDeviceGuardSnapshot'], guardSnap);
       expect(exported['hotspotStateJson'], hotspotJson);
       expect(exported['bankPrivacyStateJson'], bankJson);
       expect(exported['hideTimeoutProxies'], isTrue);
@@ -215,6 +226,9 @@ void main() {
       expect(await preferences.getBetltone0dSyncV0936(), isTrue);
       expect(await preferences.getAutoSwitchNodeByNetwork(), isTrue);
       expect(await preferences.getRootHotspotShare(), isTrue);
+      expect(await preferences.getExpertMode(), isTrue);
+      expect(await preferences.getSingleDeviceGuard(), isTrue);
+      expect(await preferences.getSingleDeviceGuardSnapshot(), guardSnap);
       expect(await preferences.getWallpaperQuality(), 'ultra8k');
       expect(await preferences.getWallpaperScrimOpacity(), 0.55);
       expect(importedHideTimeout, isTrue);
@@ -454,6 +468,8 @@ void main() {
           'autoShareOnVpn': true,
           'autoSwitchNodeByNetwork': true,
           'rootHotspotShare': true,
+          'expertMode': true,
+          'singleDeviceGuard': true,
           'wallpaperQuality': 'standard',
           'wallpaperScrimOpacity': 0.6,
           'trustedSecurityProfiles': trustedJson,
@@ -502,6 +518,8 @@ void main() {
         expect(target.read(autoShareOnVpnProvider), isTrue);
         expect(target.read(autoSwitchNodeByNetworkProvider), isTrue);
         expect(target.read(rootHotspotShareProvider), isTrue);
+        expect(target.read(expertModeProvider), isTrue);
+        expect(target.read(singleDeviceGuardProvider), isTrue);
         expect(
           target.read(wallpaperProvider).quality,
           WallpaperQuality.standard,

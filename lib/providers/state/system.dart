@@ -84,6 +84,7 @@ TrayState trayState(Ref ref) {
         mode: state.mode,
         mixedPort: state.mixedPort,
         tunEnable: state.tun.enable,
+        allowLan: state.allowLan,
       ),
     ),
   );
@@ -101,6 +102,7 @@ TrayState trayState(Ref ref) {
       : const <Group>[];
   final safeMode = ref.watch(safeModeProvider);
   final suspended = ref.watch(suspendProvider);
+  final autoDecoySni = ref.watch(autoDecoySniProvider);
   final hotKeys = _trayHotKeys(ref);
 
   return TrayState(
@@ -123,6 +125,8 @@ TrayState trayState(Ref ref) {
     monochromeTrayIcon: appSetting.monochromeTrayIcon,
     safeMode: safeMode,
     hotKeys: hotKeys,
+    autoDecoySni: autoDecoySni,
+    allowLan: clashConfig.allowLan,
   );
 }
 
@@ -342,6 +346,8 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   final safeMode = ref.watch(safeModeProvider);
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final modules = ref.watch(mitmModuleNetworkProvider.future);
+  final optimize4g = ref.watch(optimize4gPresetProvider);
+  final speedBoost = ref.watch(speedBoostPresetProvider);
   final tun = clashConfig.tun;
   return VpnOptions(
     enable: vpnSetting.enable && !safeMode,
@@ -362,6 +368,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     routeAddress: await routeAddress,
     mtu: tun.mtu,
     congestionController: tun.congestionController,
+    allowQuic: speedBoost && !optimize4g,
   );
 }
 

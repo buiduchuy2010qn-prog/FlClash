@@ -99,6 +99,10 @@ class Preferences {
       'auto_switch_node_by_network';
   static const _rootHotspotShareKey = 'root_hotspot_share_v1';
   static const _legacyRootHotspotShareKey = 'root_hotspot_share';
+  static const _expertModeKey = 'expert_mode_v1';
+  static const _singleDeviceGuardKey = 'single_device_guard_v1';
+  static const _singleDeviceGuardSnapshotKey =
+      'single_device_guard_snapshot_v1';
   static final _hwidPattern = RegExp(r'^[0-9a-f]{32}$');
 
   static Preferences? _instance;
@@ -598,6 +602,21 @@ class Preferences {
 
   Future<void> setRootHotspotShare(bool value) =>
       _setBool(_rootHotspotShareKey, value);
+
+  Future<bool> getExpertMode() => _getBool(_expertModeKey, false);
+
+  Future<void> setExpertMode(bool value) => _setBool(_expertModeKey, value);
+
+  Future<bool> getSingleDeviceGuard() => _getBool(_singleDeviceGuardKey, false);
+
+  Future<void> setSingleDeviceGuard(bool value) =>
+      _setBool(_singleDeviceGuardKey, value);
+
+  Future<String?> getSingleDeviceGuardSnapshot() =>
+      _getString(_singleDeviceGuardSnapshotKey);
+
+  Future<void> setSingleDeviceGuardSnapshot(String? value) =>
+      _setString(_singleDeviceGuardSnapshotKey, value);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

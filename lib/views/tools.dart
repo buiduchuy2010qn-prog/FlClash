@@ -1,15 +1,22 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/smart_hub/smart_hub.dart';
+import 'package:fl_clash/features/smart_hub/adb_setup_sheet.dart';
+import 'package:fl_clash/features/smart_hub/bank_privacy_sheet.dart';
+import 'package:fl_clash/features/smart_hub/network_doctor_sheet.dart';
+import 'package:fl_clash/features/smart_hub/network_optimize_sheet.dart';
+import 'package:fl_clash/features/smart_hub/privacy_safety_sheet.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/config/general.dart';
+import 'package:fl_clash/views/config/network.dart';
+import 'package:fl_clash/views/config/on_demand.dart';
 import 'package:fl_clash/views/hotkey.dart';
+import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +25,14 @@ import 'config/advanced.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
+
+typedef _HubEntry = ({
+  String title,
+  String subtitle,
+  String keywords,
+  bool expert,
+  Widget item,
+});
 
 class ToolsView extends ConsumerStatefulWidget {
   const ToolsView({super.key});
@@ -28,6 +43,7 @@ class ToolsView extends ConsumerStatefulWidget {
 
 class _ToolViewState extends ConsumerState<ToolsView> {
   late final ScrollController _controller;
+  String _query = '';
 
   @override
   void initState() {
@@ -41,122 +57,400 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     super.dispose();
   }
 
-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
-    return ListItem.open(
-      leading: GlyphIcon(navigationItem.glyph),
-      title: Text(navigationItem.label.label),
-      builder: navigationItem.builder,
-      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
-    );
+  String _networkOptimizeSubtitle(AppLocalizations l) {
+    final mode = ref.watch(currentNetworkModeProvider);
+    final autoDecoy = ref.watch(autoDecoySniProvider);
+    final modeText = switch (mode) {
+      NetworkModeChoice.optimize4g => l.networkMode4gTitle,
+      NetworkModeChoice.speedBoost => l.networkModeSpeedTitle,
+      NetworkModeChoice.standard => l.networkModeStandardTitle,
+    };
+    return autoDecoy ? '$modeText · Decoy ON' : modeText;
   }
 
-  Widget _getOtherList(bool enableDeveloperMode) {
-    return generateSection(
-      title: context.appLocalizations.other,
-      items: [
-        const _DisclaimerItem(),
-        if (enableDeveloperMode) const _DeveloperItem(),
-        const _InfoItem(),
-      ],
-    );
-  }
-
-  Widget _getQuickControlCenterList(BuildContext context) {
-    final l = context.appLocalizations;
-    return generateSection(
-      title: l.quickControlCenter,
-      items: [
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.sparkle),
-          title: Text(l.smartHubTitle),
-          subtitle: Text(l.smartHubSubtitle),
-          widget: const SmartHubSheet(),
+  List<_HubEntry> _buildUtilityEntries(AppLocalizations l) {
+    return [
+      (
+        title: l.networkOptimizeTitle,
+        subtitle: _networkOptimizeSubtitle(l),
+        keywords:
+            '4g 0d viettel vina speed boost dpi decoy sni fragment adblock',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.bolt),
+          title: Text(l.networkOptimizeTitle),
+          subtitle: Text(_networkOptimizeSubtitle(l)),
+          widget: const NetworkOptimizeSheet(),
         ),
-        ListItem.open(
+      ),
+      (
+        title: l.tetherHubTitle,
+        subtitle: l.tetherHubSubtitle,
+        keywords: 'wifi hotspot tether lan proxy qr usb adb shizuku',
+        expert: false,
+        item: ListItem.open(
           leading: const GlyphIcon(AppGlyphs.wifi),
           title: Text(l.tetherHubTitle),
           subtitle: Text(l.tetherHubSubtitle),
           widget: const TetherHubSheet(),
         ),
-        if (system.isAndroid)
-          ListItem.open(
+      ),
+      if (system.isAndroid)
+        (
+          title: l.bankPrivacyTitle,
+          subtitle: l.bankPrivacySubtitle,
+          keywords: 'bank debug adb hide developer banking stealth',
+          expert: false,
+          item: ListItem.open(
             leading: const GlyphIcon(AppGlyphs.lock),
             title: Text(l.bankPrivacyTitle),
             subtitle: Text(l.bankPrivacySubtitle),
             widget: const BankPrivacySheet(),
           ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.appsList),
-          title: Text(l.appTrafficTitle),
-          subtitle: Text(l.appTrafficSubtitle),
-          widget: const AppTrafficSheet(),
         ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.dataUsage),
-          title: Text(l.dailyTraffic),
-          subtitle: Text(l.dailyTrafficDesc),
-          widget: const DailyTrafficSheet(),
-        ),
-        ListItem.open(
+      (
+        title: l.networkDoctorTitle,
+        subtitle: l.networkDoctorDesc,
+        keywords: 'doctor heal speedtest leak dns ip security sim 4g',
+        expert: false,
+        item: ListItem.open(
           leading: const GlyphIcon(AppGlyphs.radar),
-          title: Text(l.leakCheckTitle),
-          subtitle: Text(l.leakCheckDesc),
-          widget: const LeakCheckSheet(),
+          title: Text(l.networkDoctorTitle),
+          subtitle: Text(l.networkDoctorDesc),
+          widget: const NetworkDoctorSheet(),
         ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.account),
-          title: Text(l.portalAccountTitle),
-          subtitle: Text(l.portalAccountSubtitle),
-          widget: const PortalAccountSheet(),
+      ),
+      (
+        title: l.trafficUsage,
+        subtitle: l.trafficSourceHistoryHint,
+        keywords: 'traffic data usage daily live app sqlite quota',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.dataUsage),
+          title: Text(l.trafficUsage),
+          subtitle: Text(l.trafficSourceHistoryHint),
+          widget: const UsageView(),
         ),
-      ],
-    );
+      ),
+    ];
   }
 
-  Widget _getSettingList() {
-    return generateSection(
-      title: context.appLocalizations.settings,
-      items: [
-        const _LocaleItem(),
-        const _ThemeItem(),
-        if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid) const _AccessItem(),
-        const _BackupItem(),
-        const _AdvancedConfigItem(),
-        const _GeneralItem(),
-      ],
-    );
+  List<_HubEntry> _buildEssentialEntries(AppLocalizations l, bool expertMode) {
+    return [
+      if (system.isAndroid)
+        (
+          title: l.accessControl,
+          subtitle: l.accessQuickExcludeBanks,
+          keywords: 'access apps split tunnel bank exclude whitelist blacklist',
+          expert: false,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.appsList),
+            title: Text(l.accessControl),
+            subtitle: Text(l.accessQuickExcludeBanks),
+            widget: const AccessView(),
+          ),
+        ),
+      (
+        title: l.onDemand,
+        subtitle: l.automationSectionTitle,
+        keywords: 'auto vpn wifi ssid boot battery background widget',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.refresh),
+          title: Text(l.onDemand),
+          subtitle: Text(l.automationSectionTitle),
+          widget: const OnDemandView(),
+        ),
+      ),
+      (
+        title: l.privacySafetyTitle,
+        subtitle: l.privacySafetyDesc,
+        keywords: 'privacy hide ip screenshot single device kill switch',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.verified),
+          title: Text(l.privacySafetyTitle),
+          subtitle: Text(l.privacySafetyDesc),
+          widget: const PrivacySafetySheet(),
+        ),
+      ),
+      if (system.isAndroid)
+        (
+          title: l.adbSetupTitle,
+          subtitle: l.adbSetupDesc,
+          keywords: 'adb shizuku wireless debug pairing tcp 5555',
+          expert: false,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.key),
+            title: Text(l.adbSetupTitle),
+            subtitle: Text(l.adbSetupDesc),
+            widget: const AdbSetupSheet(),
+          ),
+        ),
+      (
+        title: l.language,
+        subtitle: '',
+        keywords: 'language locale vietnamese english',
+        expert: false,
+        item: const _LocaleItem(),
+      ),
+      (
+        title: l.theme,
+        subtitle: '',
+        keywords: 'theme wallpaper color font dark light',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.paintbrush),
+          title: Text(l.theme),
+          widget: const ThemeView(),
+        ),
+      ),
+      if (system.isDesktop)
+        (
+          title: l.hotkeyManagement,
+          subtitle: '',
+          keywords: 'hotkey shortcut keyboard',
+          expert: false,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.keyboard),
+            title: Text(l.hotkeyManagement),
+            widget: const HotKeyView(),
+          ),
+        ),
+      ..._buildSecondaryEssentialEntries(l, expertMode),
+    ];
+  }
+
+  List<_HubEntry> _buildSecondaryEssentialEntries(
+    AppLocalizations l,
+    bool expertMode,
+  ) {
+    return [
+      (
+        title: l.backupAndRestore,
+        subtitle: '',
+        keywords: 'backup restore export import',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.cloudSync),
+          title: Text(l.backupAndRestore),
+          widget: const BackupAndRestore(),
+        ),
+      ),
+      (
+        title: l.disclaimer,
+        subtitle: '',
+        keywords: 'disclaimer terms license',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.gavel),
+          title: Text(l.disclaimer),
+          widget: const DisclaimerView(),
+        ),
+      ),
+      (
+        title: l.about,
+        subtitle: '',
+        keywords: 'about version update ota',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.info),
+          title: Text(l.about),
+          widget: const AboutView(),
+        ),
+      ),
+      (
+        title: l.expertModeTitle,
+        subtitle: l.expertModeDesc,
+        keywords: 'expert advanced tun dns mitm rules scripts logs',
+        expert: false,
+        item: ListItem.toggle(
+          leading: const GlyphIcon(AppGlyphs.sliders),
+          title: Text(l.expertModeTitle),
+          subtitle: Text(l.expertModeDesc),
+          value: expertMode,
+          onChanged: (value) =>
+              ref.read(expertModeProvider.notifier).value = value,
+        ),
+      ),
+    ];
+  }
+
+  List<_HubEntry> _buildAdvancedEntries(
+    AppLocalizations l,
+    bool developerMode,
+  ) {
+    final moreState = ref.watch(moreToolsSelectorStateProvider);
+    final navItems = moreState.navigationItems
+        .where((item) => item.label != PageLabel.usage)
+        .toList();
+    return [
+      (
+        title: l.network,
+        subtitle: 'VPN · TUN · IPv6 · DNS',
+        keywords: 'network vpn tun mtu ipv6 bypass pac',
+        expert: true,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.proxies),
+          title: Text(l.network),
+          subtitle: const Text('VPN · TUN · IPv6 · DNS'),
+          widget: BaseScaffold(title: l.network, body: const NetworkListView()),
+        ),
+      ),
+      (
+        title: l.general,
+        subtitle: l.inbound,
+        keywords: 'general port controller hosts auth logcat ua',
+        expert: true,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.settings),
+          title: Text(l.general),
+          subtitle: Text(l.inbound),
+          widget: const GeneralView(),
+        ),
+      ),
+      (
+        title: l.advancedConfig,
+        subtitle: 'DNS · MITM · Tailscale · Rules · Scripts',
+        keywords: 'advanced dns mitm tailscale rules scripts sniffer ntp',
+        expert: true,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.wrench),
+          title: Text(l.advancedConfig),
+          subtitle: const Text('DNS · MITM · Tailscale · Rules · Scripts'),
+          widget: const AdvancedConfigView(),
+        ),
+      ),
+      for (final nav in navItems)
+        (
+          title: nav.label.label,
+          subtitle: '',
+          keywords: nav.label.name,
+          expert: true,
+          item: ListItem.open(
+            leading: GlyphIcon(nav.glyph),
+            title: Text(nav.label.label),
+            builder: nav.builder,
+            forceFull: nav.modes.contains(NavigationItemMode.moreFull),
+          ),
+        ),
+      if (developerMode)
+        (
+          title: l.developerMode,
+          subtitle: '',
+          keywords: 'developer debug',
+          expert: true,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.code),
+            title: Text(l.developerMode),
+            widget: const DeveloperView(),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _buildSearchSections(
+    AppLocalizations l,
+    String q,
+    List<_HubEntry> all,
+  ) {
+    final hits = all.where((entry) {
+      final hay = '${entry.title} ${entry.subtitle} ${entry.keywords}'
+          .toLowerCase();
+      return hay.contains(q);
+    }).toList();
+    if (hits.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.only(top: 32),
+          child: Center(
+            child: Text(
+              l.nullTip(l.hubTitle),
+              style: AppTextStyle.body
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          ),
+        ),
+      ];
+    }
+    return [
+      generateSection(
+        title: l.hubTitle,
+        last: true,
+        items: [
+          for (final hit in hits)
+            hit.expert
+                ? Stack(
+                    children: [
+                      hit.item,
+                      Positioned(
+                        top: 6,
+                        right: 40,
+                        child: IgnorePointer(
+                          child: Text(
+                            l.expertBadgeLabel,
+                            style: AppTextStyle.caption2
+                                .of(context, emphasized: true)
+                                .copyWith(color: context.colorScheme.primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : hit.item,
+        ],
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
-    final items = [
-      _getQuickControlCenterList(context),
-      Consumer(
-        builder: (_, ref, _) {
-          final state = ref.watch(moreToolsSelectorStateProvider);
-          if (state.navigationItems.isEmpty) {
-            return Container();
-          }
-          return generateSection(
-            items: state.navigationItems.map(_buildNavigationMenuItem),
-          );
-        },
-      ),
-      _getSettingList(),
-      _getOtherList(developerMode),
-    ];
+    final expertMode = ref.watch(expertModeProvider);
+    final utilities = _buildUtilityEntries(l);
+    final essentials = _buildEssentialEntries(l, expertMode);
+    final advanced = _buildAdvancedEntries(l, developerMode);
+    final normalized = _query.trim().toLowerCase();
+    final sections = normalized.isNotEmpty
+        ? _buildSearchSections(l, normalized, [
+            ...utilities,
+            ...essentials,
+            ...advanced,
+          ])
+        : [
+            generateSection(
+              title: l.hubUtilitiesSection,
+              items: [for (final e in utilities) e.item],
+            ),
+            generateSection(
+              title: l.hubEssentialsSection,
+              last: !expertMode,
+              items: [for (final e in essentials) e.item],
+            ),
+            if (expertMode)
+              generateSection(
+                title: l.hubAdvancedSection,
+                last: true,
+                items: [for (final e in advanced) e.item],
+              ),
+          ];
+
     return Scaffold(
-      title: context.appLocalizations.tools,
+      title: l.hubTitle,
+      searchState: AppBarSearchState(
+        query: _query,
+        onSearch: (query) => setState(() => _query = query),
+      ),
       body: Builder(
         builder: (context) => PrismListView(
           key: toolsStoreKey,
           controller: _controller,
-          itemCount: items.length,
-          itemBuilder: (_, index) => items[index],
+          itemCount: sections.length,
+          itemBuilder: (_, index) => sections[index],
           padding: context.listInsets.page(
             top: context.sectionsTopPadding,
             bottom: 20 + context.bottomInset,
@@ -196,123 +490,6 @@ class _LocaleItem extends ConsumerWidget {
           : basicLocaleListResolution([
               currentLocale,
             ], AppLocalizations.supportedLocales),
-    );
-  }
-}
-
-class _ThemeItem extends StatelessWidget {
-  const _ThemeItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.paintbrush),
-      title: Text(context.appLocalizations.theme),
-      widget: const ThemeView(),
-    );
-  }
-}
-
-class _BackupItem extends StatelessWidget {
-  const _BackupItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.cloudSync),
-      title: Text(context.appLocalizations.backupAndRestore),
-      widget: const BackupAndRestore(),
-    );
-  }
-}
-
-class _HotkeyItem extends StatelessWidget {
-  const _HotkeyItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.keyboard),
-      title: Text(context.appLocalizations.hotkeyManagement),
-      widget: const HotKeyView(),
-    );
-  }
-}
-
-class _AccessItem extends StatelessWidget {
-  const _AccessItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.appsList),
-      title: Text(context.appLocalizations.accessControl),
-      widget: const AccessView(),
-    );
-  }
-}
-
-class _GeneralItem extends StatelessWidget {
-  const _GeneralItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.settings),
-      title: Text(context.appLocalizations.general),
-      widget: const GeneralView(),
-    );
-  }
-}
-
-class _AdvancedConfigItem extends StatelessWidget {
-  const _AdvancedConfigItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.wrench),
-      title: Text(context.appLocalizations.advancedConfig),
-      widget: const AdvancedConfigView(),
-    );
-  }
-}
-
-class _DisclaimerItem extends StatelessWidget {
-  const _DisclaimerItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.gavel),
-      title: Text(context.appLocalizations.disclaimer),
-      widget: const DisclaimerView(),
-    );
-  }
-}
-
-class _InfoItem extends StatelessWidget {
-  const _InfoItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.info),
-      title: Text(context.appLocalizations.about),
-      widget: const AboutView(),
-    );
-  }
-}
-
-class _DeveloperItem extends StatelessWidget {
-  const _DeveloperItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.cpu),
-      title: Text(context.appLocalizations.developerMode),
-      widget: const DeveloperView(),
     );
   }
 }

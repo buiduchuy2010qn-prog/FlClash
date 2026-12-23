@@ -4750,7 +4750,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get optimize4gPreset => '4G/5G 모바일 최적화';
 
   @override
-  String get optimize4gPresetDesc => '모바일 TUN MTU 1400, DNS 라우팅 및 IPv4 안정성 최적화';
+  String get optimize4gPresetDesc =>
+      'QUIC UDP 443/853 차단 후 TCP 전환, 글로벌 모드, MTU 1400, IPv6/H3 끔 · VPN 재시작';
 
   @override
   String get optimize4gAppliedTip => '4G/5G 모바일 최적화가 적용되었습니다';
@@ -7360,4 +7361,283 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get decoyMethodPost => 'HTTP POST';
+
+  @override
+  String get allowBypassDesc =>
+      'IPv6 활성 시 시스템 앱의 직접 연결(VoWiFi 등) 허용 — 은행 앱 우회 기능 아님 · VPN 재시작';
+
+  @override
+  String get subAutoLaunch => '로그인 후 자동 실행하여 바로 보호 · 즉시';
+
+  @override
+  String get subSilentLaunch => '창을 띄우지 않고 트레이로 조용히 시작 · 즉시';
+
+  @override
+  String get subAutoRun => '앱 실행 시 VPN 자동 연결 · 즉시';
+
+  @override
+  String get subMinimizeOnExit => '창을 닫아도 백그라운드에서 VPN 유지 · 즉시';
+
+  @override
+  String get subExcludeRecents => '최근 앱 목록에서 숨겨 개인정보 보호 · 즉시';
+
+  @override
+  String get subNotificationStop => '알림에서 바로 VPN 중지 버튼 표시 · 즉시';
+
+  @override
+  String get subAllowLan => 'LAN 기기에 HTTP/SOCKS5 프록시 공유 · 즉시';
+
+  @override
+  String get subExternalController => '외부 대시보드/스크립트용 로컬 API 공개 · 즉시';
+
+  @override
+  String get subExternalControllerCors => '웹 대시보드에서 로컬 API 호출 허용 · 즉시';
+
+  @override
+  String get subAuthentication => '프록시 포트에 계정 인증 요구 · 즉시';
+
+  @override
+  String get subTrafficUsage => 'SQLite에 앱/도메인/노드 상세 기록 · 즉시';
+
+  @override
+  String get subFindProcess => '앱별 규칙 및 통계를 위해 프로세스 식별 · 즉시';
+
+  @override
+  String get subAutoCloseConnections => '노드 전환 시 기존 연결 즉시 종료 · 즉시';
+
+  @override
+  String get subOnlyStatisticsProxy => '가벼운 일일 합계에 VPN 경유만 집계 · 즉시';
+
+  @override
+  String get subCheckCertificate => 'TLS 인증서를 엄격히 검증 · 즉시';
+
+  @override
+  String get subAppendSystemDns => '사내망 등에서 시스템 DNS 추가(누출 주의) · 약 2초';
+
+  @override
+  String get subOpenLogs => '문제 해결용 코어 로그 기록 · 즉시';
+
+  @override
+  String get subUnifiedDelay => 'TLS 핸드셰이크를 제외한 실제 지연 측정 · 즉시';
+
+  @override
+  String get subTcpConcurrent => '모든 IP에 병렬 연결해 빠른 경로 선택 · 즉시';
+
+  @override
+  String get subVpnEnable => 'Android VPN 터널로 트래픽 전달 · VPN 재시작';
+
+  @override
+  String get subTunEnable => '가상 어댑터로 모든 앱/게임 트래픽 캡처 · 즉시';
+
+  @override
+  String get subVpnSystemProxy => 'VPN과 함께 HTTP 프록시 선언 · VPN 재시작';
+
+  @override
+  String get subDesktopSystemProxy => '브라우저 및 앱용 시스템 프록시 설정 · 즉시';
+
+  @override
+  String get subVpnIpv6 => 'VPN 내 IPv6 사용(4G에서는 끄기 권장) · VPN 재시작';
+
+  @override
+  String get subDnsHijacking => '포트 53 DNS를 가로채 누출 방지 · VPN 재시작';
+
+  @override
+  String get subBypassPrivateRoute => '공유기/프린터 등 LAN 기기 직접 연결 · 약 2초';
+
+  @override
+  String get subPacMode => 'PAC 스크립트로 브라우저 프록시 분기 · 즉시';
+
+  @override
+  String get subDisableKeepAlive => 'TCP keep-alive 끄기(유휴 연결 끊김 주의) · 즉시';
+
+  @override
+  String get hubTitle => '허브';
+
+  @override
+  String get hubUtilitiesSection => '상황별 도구';
+
+  @override
+  String get hubEssentialsSection => '필수 설정';
+
+  @override
+  String get hubAdvancedSection => '코어 및 고급 설정';
+
+  @override
+  String get expertModeTitle => '전문가 모드';
+
+  @override
+  String get expertModeDesc => 'TUN, DNS, MITM, 규칙, 로그 표시';
+
+  @override
+  String get expertBadgeLabel => '전문가';
+
+  @override
+  String get networkOptimizeTitle => '네트워크 및 DPI 우회';
+
+  @override
+  String get networkOptimizeSubtitle => '네트워크 모드, Decoy SNI, 광고 차단';
+
+  @override
+  String get networkModeSection => '네트워크 모드 (1개 선택)';
+
+  @override
+  String get networkModeStandardTitle => '표준';
+
+  @override
+  String get networkModeStandardDesc => '프로필 기본 라우팅/MTU/DNS 유지 · 약 2초';
+
+  @override
+  String get networkModeStandardTip => '표준 모드로 전환했습니다';
+
+  @override
+  String get networkMode4gTitle => '4G 및 무제한/제로레이트 SIM';
+
+  @override
+  String get networkModeSpeedTitle => 'Wi-Fi 및 PC 가속';
+
+  @override
+  String dpiStrategyReadout(int decoy, int fragment, int plain) {
+    return 'Decoy $decoy · 분할 $fragment · 일반 $plain';
+  }
+
+  @override
+  String get dpiAdvancedSection => '고급 DPI 옵션';
+
+  @override
+  String get dpiDecoySniHint => 'ISP용 미끼 SNI (실제 서버 SNI와 다름)';
+
+  @override
+  String get realSniOverrideHint => 'VPN 서버로 전송되는 실제 SNI';
+
+  @override
+  String get carrierAssistantTitle => '4G SIM 도우미';
+
+  @override
+  String get carrierAssistantDesc => 'SIM 진단, 호스트 테스트 및 실제 SNI 설정';
+
+  @override
+  String get adbSetupTitle => '무선 ADB 및 Shizuku 설정';
+
+  @override
+  String get adbSetupDesc => '루팅 없이 핫스팟 공유 및 은행 보호 활성화';
+
+  @override
+  String get tetherLanAndPermissions => 'LAN 프록시 및 권한';
+
+  @override
+  String get bankAdvancedFlagsSection => '숨김 수준 및 시스템 플래그';
+
+  @override
+  String get bankQuickTileHint => '팁: 빠른 설정에 은행 보호 타일을 추가해 한 번에 전환하세요.';
+
+  @override
+  String get networkDoctorTitle => '네트워크 진단';
+
+  @override
+  String get networkDoctorDesc => '점수, 자동 복구, 속도 측정, 유출 점검';
+
+  @override
+  String get serviceUnlockCheckTitle => '웹/서비스 차단 해제 확인';
+
+  @override
+  String get serviceUnlockCheckDesc => 'Google, YouTube, ChatGPT 등 접속 확인';
+
+  @override
+  String get privacySafetyTitle => '개인정보 및 안전';
+
+  @override
+  String get privacySafetyDesc => 'IP 숨김, 캡처 방지, 1기기 보호, 킬 스위치';
+
+  @override
+  String get singleDeviceGuardLockedTip => '단일 기기 보호 활성 중에는 IP 고정을 위해 잠깁니다.';
+
+  @override
+  String get singleDeviceGuardDisabledTip => '단일 기기 보호가 해제되고 이전 설정이 복원되었습니다.';
+
+  @override
+  String get trafficLiveTab => '실시간';
+
+  @override
+  String get trafficHistoryTab => '기록';
+
+  @override
+  String get trafficRecordingTitle => '트래픽 기록 수준';
+
+  @override
+  String get trafficTierLightTitle => '1단계 · 가벼운 일일 합계';
+
+  @override
+  String get trafficTierLightDesc => '배터리 부담 최소; 30일 예측에 사용';
+
+  @override
+  String get trafficTierDeepTitle => '2단계 · SQLite 상세 분석';
+
+  @override
+  String get trafficTierDeepDesc => '앱/도메인/노드별 proxy+direct 모두 기록';
+
+  @override
+  String get trafficSourceLiveHint => '현재 앱 실행 세션 기준';
+
+  @override
+  String get trafficSourceHistoryHint => '출처: SQLite (proxy + direct)';
+
+  @override
+  String get proxySettingsTitle => '프록시 설정';
+
+  @override
+  String get autoFailoverLockedLabel => '자동 전환 잠김';
+
+  @override
+  String get autoFailoverOnLabel => '자동 전환 켜짐';
+
+  @override
+  String get accessQuickExcludeBanks => '베트남 은행 앱 빠른 제외';
+
+  @override
+  String get quickControlTitle => '빠른 제어';
+
+  @override
+  String get quickControlDpiTitle => '네트워크·DPI';
+
+  @override
+  String get quickControlHotspotTitle => '핫스팟 VPN';
+
+  @override
+  String get quickControlHotspotLanTitle => '핫스팟·LAN';
+
+  @override
+  String get quickControlBankTitle => '은행 보호';
+
+  @override
+  String get quickControlDoctorTitle => '진단';
+
+  @override
+  String get modeExplainRule => '스마트 분기: 로컬 직접, 나머지 VPN';
+
+  @override
+  String get modeExplainGlobal => '모든 트래픽을 선택 노드로 전달';
+
+  @override
+  String get modeExplainDirect => 'VPN 없이 기본 회선으로 직접 연결';
+
+  @override
+  String get onboardingTitle => '3단계로 빠르게 시작';
+
+  @override
+  String get onboardingStep1Title => '1. 프로필 / 포털 / WARP 추가';
+
+  @override
+  String get onboardingStep2Title => '2. 4G 또는 표준 모드 선택';
+
+  @override
+  String get onboardingStep3Title => '3. 위의 연결 버튼을 탭하세요';
+
+  @override
+  String get trayAutoDecoySni => '자동 Decoy SNI';
+
+  @override
+  String get trayAllowLan => 'LAN 프록시';
+
+  @override
+  String get profileSubDetails => '요금제, 남은 기간 및 일일 한도';
 }

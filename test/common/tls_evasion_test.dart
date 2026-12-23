@@ -225,4 +225,54 @@ void main() {
       expect(dl.containsKey('tfo'), isFalse);
     });
   });
+
+  group('countTlsEvasionStrategies', () {
+    test('tallies decoy, fragment, and plain proxies accurately', () {
+      final raw = {
+        'proxies': [
+          {
+            'name': 'pre-decoy',
+            'type': 'vless',
+            'server': 'free.example.com',
+            'port': 443,
+            'tls': true,
+            'decoy-opts': {'sni': 'link.example.com'},
+          },
+          {
+            'name': 'auto-decoy',
+            'type': 'vless',
+            'server': 'free.example.com',
+            'port': 443,
+            'tls': true,
+            'servername': 'node.secret.net',
+          },
+          {
+            'name': 'frag-node',
+            'type': 'trojan',
+            'server': 'node.example.com',
+            'port': 443,
+            'sni': 'node.example.com',
+          },
+          {
+            'name': 'plain-hy2',
+            'type': 'hysteria2',
+            'server': 'free.example.com',
+            'port': 443,
+            'sni': 'node.secret.net',
+          },
+        ],
+      };
+
+      final counts = countTlsEvasionStrategies(
+        raw,
+        const TlsEvasionSettings(autoDecoySni: true, tlsFragment: true),
+      );
+      expect(counts, (decoy: 2, fragment: 1, plain: 1));
+      expect(countTlsEvasionStrategies(const {}, const TlsEvasionSettings()), (
+        decoy: 0,
+        fragment: 0,
+        plain: 0,
+      ));
+    });
+  });
 }

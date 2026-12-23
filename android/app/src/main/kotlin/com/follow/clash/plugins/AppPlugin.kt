@@ -369,6 +369,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                         securityScore = call.argument<Number>("securityScore")?.toInt() ?: 100,
                         speedBoost = call.argument<Boolean>("speedBoost") == true,
                         expiryAlertsEnabled = call.argument<Boolean>("expiryAlertsEnabled") != false,
+                        optimize4gPreset = call.argument<Boolean>("optimize4gPreset") == true,
+                        autoDecoySni = call.argument<Boolean>("autoDecoySni") == true,
                     ),
                 )
                 true

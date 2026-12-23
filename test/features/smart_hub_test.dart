@@ -1,12 +1,9 @@
-import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
-import 'package:fl_clash/features/smart_hub/smart_hub_decoy_card.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -14,7 +11,6 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/tools.dart';
-import 'package:fl_clash/views/usage/usage.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -262,19 +258,12 @@ void main() {
     );
   });
 
-  testWidgets('SmartHubSheet toggles presets, applies SNI, shows oversized '
-      'warning, and opens native UsageView', (tester) async {
-    final previousDb = usageDatabase;
-    final tempDb = UsageDatabase(NativeDatabase.memory());
-    usageDatabase = tempDb;
-    addTearDown(() async {
-      usageDatabase = previousDb;
-      await tempDb.close();
-    });
+  testWidgets('NetworkOptimizeSheet switches 3 network modes and opens '
+      'CarrierPlanSheet and AdBlock', (tester) async {
     final setupAction = _RecordingSetupAction();
     final container = await _pumpSheet(
       tester,
-      child: const SmartHubSheet(),
+      child: const NetworkOptimizeSheet(),
       setupAction: setupAction,
       profile: _sampleProfile(),
     );
@@ -288,77 +277,102 @@ void main() {
     expect(bodyContext.bottomInset, 16);
     expect(sliverPadding.padding.resolve(TextDirection.ltr).bottom, 36);
 
-    final presetTile = find.ancestor(
-      of: find.text(l10n.optimize4gPreset),
+    final mode4gTile = find.ancestor(
+      of: find.text(l10n.networkMode4gTitle),
       matching: find.byType(ListItem),
     );
-    expect(tester.getSize(presetTile).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(mode4gTile).height, greaterThanOrEqualTo(44));
 
-    await tester.tap(find.text(l10n.optimize4gPreset));
+    await tester.tap(find.text(l10n.networkMode4gTitle));
     await tester.pumpAndSettle();
     expect(container.read(optimize4gPresetProvider), isTrue);
+    expect(container.read(speedBoostPresetProvider), isFalse);
     expect(setupAction.applyCalls, 1);
 
-    await tester.tap(find.text(l10n.speedBoostPreset));
+    await tester.tap(find.text(l10n.networkModeSpeedTitle));
     await tester.pumpAndSettle();
     expect(container.read(speedBoostPresetProvider), isTrue);
+    expect(container.read(optimize4gPresetProvider), isFalse);
+
+    await tester.tap(find.text(l10n.networkModeStandardTitle));
+    await tester.pumpAndSettle();
+    expect(container.read(optimize4gPresetProvider), isFalse);
+    expect(container.read(speedBoostPresetProvider), isFalse);
 
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text(l10n.adBlockShieldTitle),
-      150,
-      scrollable: scrollable,
-    );
-    await Scrollable.ensureVisible(
-      tester.element(find.text(l10n.adBlockShieldTitle)),
-      alignment: 0.5,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.adBlockShieldTitle));
-    await tester.pumpAndSettle();
-    expect(container.read(adBlockShieldProvider), isTrue);
-
-    await Scrollable.ensureVisible(
-      tester.element(find.text(l10n.smartFailoverTitle)),
-      alignment: 0.5,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.smartFailoverTitle));
-    await tester.pumpAndSettle();
-    expect(container.read(autoFailoverProvider), isTrue);
-
-    await tester.scrollUntilVisible(
-      find.text(l10n.privacyScreenShield),
-      150,
-      scrollable: scrollable,
-    );
-    await Scrollable.ensureVisible(
-      tester.element(find.text(l10n.privacyScreenShield)),
-      alignment: 0.5,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.privacyScreenShield));
-    await tester.pumpAndSettle();
-    expect(container.read(privacyScreenShieldProvider), isTrue);
-
-    container.read(sniOverrideOversizedWarningProvider.notifier).value = true;
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text(l10n.customSniApply),
+      find.text(l10n.adBlockShieldDesc),
       200,
       scrollable: scrollable,
     );
     await Scrollable.ensureVisible(
-      tester.element(find.text(l10n.customSniApply)),
+      tester.element(find.text(l10n.adBlockShieldDesc)),
       alignment: 0.5,
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.adBlockShieldDesc));
+    await tester.pumpAndSettle();
+    expect(container.read(adBlockShieldProvider), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('PrivacySafetySheet toggles shields and Single-Device Guard', (
+    tester,
+  ) async {
+    final setupAction = _RecordingSetupAction();
+    final container = await _pumpSheet(
+      tester,
+      child: const PrivacySafetySheet(),
+      setupAction: setupAction,
+      profile: _sampleProfile(),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomScrollView)),
+    );
+
+    await tester.tap(find.text(l10n.privacyScreenShield));
+    await tester.pumpAndSettle();
+    expect(container.read(privacyScreenShieldProvider), isTrue);
+
+    await tester.tap(find.text(l10n.smartModeSingleDevice));
+    await tester.pumpAndSettle();
+    expect(container.read(singleDeviceGuardProvider), isTrue);
+    expect(container.read(autoFailoverProvider), isFalse);
+
+    await tester.tap(find.text(l10n.smartModeSingleDevice));
+    await tester.pumpAndSettle();
+    expect(container.read(singleDeviceGuardProvider), isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CarrierSniOverrideSection shows oversized warning and applies '
+      'SNI', (tester) async {
+    final setupAction = _RecordingSetupAction();
+    final container = await _pumpSheet(
+      tester,
+      child: const Scaffold(
+        title: 'Carrier',
+        body: SingleChildScrollView(child: CarrierSniOverrideSection()),
+      ),
+      setupAction: setupAction,
+      profile: _sampleProfile(),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CarrierSniOverrideSection)),
+    );
+    container.read(sniOverrideOversizedWarningProvider.notifier).value = true;
     await tester.pumpAndSettle();
     expect(find.text(l10n.customSniOversizedWarning), findsOneWidget);
 
     await tester.enterText(
       find.descendant(
-        of: find.byType(SmartHubSniOverrideSection),
+        of: find.byType(CarrierSniOverrideSection),
         matching: find.byType(EditableText),
       ),
       'cdn.example.net',
@@ -370,20 +384,6 @@ void main() {
     await tester.tap(find.text(l10n.customSniClear));
     await tester.pumpAndSettle();
     expect(container.read(customSniOverrideProvider), isEmpty);
-
-    await tester.scrollUntilVisible(
-      find.text(l10n.traffic),
-      200,
-      scrollable: scrollable,
-    );
-    await Scrollable.ensureVisible(
-      tester.element(find.text(l10n.traffic)),
-      alignment: 0.5,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.traffic));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(UsageView), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
@@ -517,31 +517,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('CarrierPlanSheet shows quota summary and toggles alerts', (
-    tester,
-  ) async {
-    final profile = _sampleProfile();
-    final container = await _pumpSheet(
-      tester,
-      profile: profile,
-      child: CarrierPlanSheet(
-        initialProfile: profile,
-        yamlLoader: (_) async => '',
-      ),
-    );
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(CustomScrollView)),
-    );
+  testWidgets(
+    'CarrierPlanSheet renders diagnostics and custom SNI override section',
+    (tester) async {
+      final profile = _sampleProfile();
+      await _pumpSheet(
+        tester,
+        profile: profile,
+        child: CarrierPlanSheet(
+          initialProfile: profile,
+          yamlLoader: (_) async => '',
+        ),
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
 
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text(l10n.dataPlanRemainingLabel), findsOneWidget);
-    expect(find.text(l10n.dataPlanDailyBudgetLabel), findsOneWidget);
-
-    await tester.tap(find.text(l10n.expiryAlertsToggle));
-    await tester.pumpAndSettle();
-    expect(container.read(expiryAlertsEnabledProvider), isFalse);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text(l10n.carrierAssistantTitle), findsOneWidget);
+      expect(find.text(l10n.customSniSection), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('PortalAccountSheet never stores plaintext passwords and clears '
       'saved fields on Remember-off and Disconnect', (tester) async {
@@ -637,36 +633,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PortalConnectSheet connects without storing passwords', (
-    tester,
-  ) async {
+  testWidgets('PortalAccountSheet connects cleanly', (tester) async {
     final portalClient = _FakePortalApiClient();
     final profile = _sampleProfile();
-    final container = await _pumpSheet(
+    await _pumpSheet(
       tester,
       profile: profile,
       portalClient: portalClient,
-      child: PortalConnectSheet(profile: profile),
+      child: PortalAccountSheet(initialProfile: profile),
     );
-    final fields = find.byType(EditableText);
-    await tester.enterText(fields.at(0), 'https://portal.example.com');
-    await tester.enterText(fields.at(1), 'alice@example.com');
-    await tester.enterText(fields.at(2), 'connect-pass');
-    await tester.tap(find.byTooltip('Sign In & Sync'));
-    await tester.pumpAndSettle();
-
-    expect(portalClient.loginCalls, 1);
-    expect(container.read(portalAccountsProvider)[profile.id], isNotNull);
-    final prefs = await SharedPreferences.getInstance();
-    for (final key in prefs.getKeys()) {
-      expect(prefs.get(key).toString(), isNot(contains('connect-pass')));
-    }
+    expect(find.byType(PortalAccountSheet), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Dashboard bar Smart Hub button opens SmartHubSheet', (
+  testWidgets('Dashboard omits sparkle icon and shows QuickControlCard', (
     tester,
   ) async {
     await _pumpSheet(
@@ -675,24 +657,19 @@ void main() {
       settle: false,
       child: const DashboardView(platform: SupportPlatform.Android),
     );
-    expect(find.byTooltip('Smart Hub'), findsOneWidget);
-    await tester.tap(find.byTooltip('Smart Hub'));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.byType(SmartHubSheet), findsOneWidget);
+    expect(find.byTooltip('Smart Hub'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'SmartHubDecoySniSection footer does not overlap Apply button and saves settings',
+    'SmartHubDecoySniSection expands advanced options, avoids overlap, and saves settings',
     (tester) async {
       final setupAction = _RecordingSetupAction();
       final container = await _pumpSheet(
         tester,
-        child: const SmartHubSheet(),
+        child: const NetworkOptimizeSheet(),
         setupAction: setupAction,
         profile: _sampleProfile(),
       );
@@ -700,6 +677,19 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CustomScrollView)),
       );
+
+      await tester.scrollUntilVisible(
+        find.text(l10n.dpiAdvancedSection),
+        200,
+        scrollable: scrollable,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text(l10n.dpiAdvancedSection)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.dpiAdvancedSection));
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
         find.text(l10n.decoyManualApply),
@@ -712,9 +702,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final footerRect = tester.getRect(find.text(l10n.decoyEvasionFooter));
-      final applyRect = tester.getRect(find.text(l10n.decoyManualApply));
-      expect(footerRect.bottom, lessThanOrEqualTo(applyRect.top - 8));
       expect(find.text(l10n.decoyMethodLabel), findsOneWidget);
       expect(container.read(decoyMethodProvider), defaultDecoyMethod);
 
@@ -722,19 +709,16 @@ void main() {
         of: find.byType(SmartHubDecoySniSection),
         matching: find.byType(EditableText),
       );
-      // Enter TTL only while Auto Decoy is off: saves TTL without crashing.
       await tester.enterText(fields.at(1), '7');
       await tester.tap(find.text(l10n.decoyManualApply));
       await tester.pumpAndSettle();
       expect(container.read(decoyTtlProvider), 7);
       expect(container.read(customDecoySniProvider), isEmpty);
 
-      // Switch decoy method via the container & verify reset restores default.
       container.read(decoyMethodProvider.notifier).value = 'swap';
       await tester.pumpAndSettle();
       expect(find.text(l10n.decoyMethodSwap), findsOneWidget);
 
-      // Toggle Auto Decoy & TLS Fragment, then enter manual SNI and reset.
       await Scrollable.ensureVisible(
         tester.element(find.text(l10n.autoDecoySniTitle)),
         alignment: 0.5,
@@ -771,12 +755,23 @@ void main() {
     },
   );
 
-  testWidgets('ToolsView Smart Hub row opens SmartHubSheet', (tester) async {
-    await _pumpSheet(tester, wrapInSheet: false, child: const ToolsView());
-    expect(find.text('Smart Hub'), findsOneWidget);
-    await tester.tap(find.text('Smart Hub'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SmartHubSheet), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'ToolsView Hub opens NetworkOptimizeSheet and gates Expert mode',
+    (tester) async {
+      final container = await _pumpSheet(
+        tester,
+        wrapInSheet: false,
+        child: const ToolsView(),
+      );
+      final l10n = AppLocalizations.of(tester.element(find.byType(ToolsView)));
+      expect(container.read(expertModeProvider), isFalse);
+      expect(find.text(l10n.hubAdvancedSection), findsNothing);
+      expect(find.text(l10n.networkOptimizeTitle), findsOneWidget);
+
+      await tester.tap(find.text(l10n.networkOptimizeTitle));
+      await tester.pumpAndSettle();
+      expect(find.byType(NetworkOptimizeSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -4671,7 +4671,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get optimize4gPresetDesc =>
-      'モバイル TUN MTU 1400、DNS ルーティング、IPv4 安定性を最適化';
+      'QUIC UDP 443/853を遮断してTCPへ移行、グローバルモード、MTU 1400、IPv6/H3無効 · VPN再起動';
 
   @override
   String get optimize4gAppliedTip => '4G/5G モバイル最適化を適用しました';
@@ -7275,4 +7275,283 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get decoyMethodPost => 'HTTP POST';
+
+  @override
+  String get allowBypassDesc =>
+      'IPv6有効時にシステムアプリが通常回線へ直接接続（VoWiFi等）。銀行除外ではありません · VPN再起動';
+
+  @override
+  String get subAutoLaunch => 'サインイン後に自動起動してすぐ保護 · 即時';
+
+  @override
+  String get subSilentLaunch => 'ウィンドウを出さずにトレイへ最小化起動 · 即時';
+
+  @override
+  String get subAutoRun => 'アプリ起動時に自動でVPN接続 · 即時';
+
+  @override
+  String get subMinimizeOnExit => 'ウィンドウを閉じてもVPNを裏で維持 · 即時';
+
+  @override
+  String get subExcludeRecents => '最近のアプリ一覧から隠してプライバシー保護 · 即時';
+
+  @override
+  String get subNotificationStop => '通知バーからワンタップでVPN停止 · 即時';
+
+  @override
+  String get subAllowLan => 'LAN内端末へHTTP/SOCKS5プロキシを共有 · 即時';
+
+  @override
+  String get subExternalController => '外部ダッシュボードやスクリプト用APIを公開 · 即時';
+
+  @override
+  String get subExternalControllerCors => 'ブラウザからローカルAPIを呼べるようCORS許可 · 即時';
+
+  @override
+  String get subAuthentication => 'プロキシポートに認証を要求して無断利用防止 · 即時';
+
+  @override
+  String get subTrafficUsage => 'アプリ/ドメイン別にSQLite詳細記録 · 即時';
+
+  @override
+  String get subFindProcess => 'アプリ別ルールや統計のためにプロセスを特定 · 即時';
+
+  @override
+  String get subAutoCloseConnections => 'ノード切替時に旧接続を即切断して固まり防止 · 即時';
+
+  @override
+  String get subOnlyStatisticsProxy => '軽量日次合計でVPN経由のみを計測 · 即時';
+
+  @override
+  String get subCheckCertificate => 'TLS証明書を厳密検証してなりすまし防止 · 即時';
+
+  @override
+  String get subAppendSystemDns => '社内網等でシステムDNSを追加（漏洩注意） · 適用約2秒';
+
+  @override
+  String get subOpenLogs => 'トラブル解析用の詳細ログを記録 · 即時';
+
+  @override
+  String get subUnifiedDelay => 'TLSハンドシェイクを除いた実遅延を測定 · 即時';
+
+  @override
+  String get subTcpConcurrent => '解決した全IPへ同時接続し最速を採用 · 即時';
+
+  @override
+  String get subVpnEnable => 'Android VPNトンネル経由で通信 · VPN再起動';
+
+  @override
+  String get subTunEnable => '仮想アダプタで全アプリ/ゲームを捕捉 · 即時';
+
+  @override
+  String get subVpnSystemProxy => 'VPNと併用してHTTPプロキシ情報を通知 · VPN再起動';
+
+  @override
+  String get subDesktopSystemProxy => 'ブラウザ等のOSプロキシ設定を自動切替 · 即時';
+
+  @override
+  String get subVpnIpv6 => 'VPN内でIPv6を有効化（0円SIMではオフ推奨） · VPN再起動';
+
+  @override
+  String get subDnsHijacking => 'ポート53のDNSを捕捉し漏洩を防止 · VPN再起動';
+
+  @override
+  String get subBypassPrivateRoute => 'ルーターやプリンタ等のLAN機器へ直接接続 · 適用約2秒';
+
+  @override
+  String get subPacMode => 'PACスクリプトでブラウザ通信を振り分け · 即時';
+
+  @override
+  String get subDisableKeepAlive => 'TCPキープアライブを無効化（切断に注意） · 即時';
+
+  @override
+  String get hubTitle => 'ハブ';
+
+  @override
+  String get hubUtilitiesSection => 'よく使う機能';
+
+  @override
+  String get hubEssentialsSection => '基本設定';
+
+  @override
+  String get hubAdvancedSection => 'コアと高度設定';
+
+  @override
+  String get expertModeTitle => 'エキスパートモード';
+
+  @override
+  String get expertModeDesc => 'TUN/DNS/MITM/ルール/ログを表示';
+
+  @override
+  String get expertBadgeLabel => '高度';
+
+  @override
+  String get networkOptimizeTitle => '回線最適化・DPI回避';
+
+  @override
+  String get networkOptimizeSubtitle => '回線モード・Decoy SNI・広告ブロック';
+
+  @override
+  String get networkModeSection => 'ネットワークモード（1つ選択）';
+
+  @override
+  String get networkModeStandardTitle => '標準';
+
+  @override
+  String get networkModeStandardDesc => 'プロファイルの既定ルーティングとDNSを維持 · 適用約2秒';
+
+  @override
+  String get networkModeStandardTip => '標準モードに切り替えました';
+
+  @override
+  String get networkMode4gTitle => '4G・特定SIM最適化';
+
+  @override
+  String get networkModeSpeedTitle => 'Wi-Fi・PC高速化';
+
+  @override
+  String dpiStrategyReadout(int decoy, int fragment, int plain) {
+    return 'Decoy $decoy · 分割 $fragment · 通常 $plain';
+  }
+
+  @override
+  String get dpiAdvancedSection => '詳細DPI設定';
+
+  @override
+  String get dpiDecoySniHint => 'ISP向けの偽装SNI（実サーバーSNIとは別）';
+
+  @override
+  String get realSniOverrideHint => 'VPNサーバーへ送る実SNI（0円プラン向け）';
+
+  @override
+  String get carrierAssistantTitle => '4G SIMアシスタント';
+
+  @override
+  String get carrierAssistantDesc => 'SIM診断・ホスト検証・実SNI変更';
+
+  @override
+  String get adbSetupTitle => 'ワイヤレスADB・Shizuku設定';
+
+  @override
+  String get adbSetupDesc => 'Root不要でVPNテザリングと銀行保護を有効化';
+
+  @override
+  String get tetherLanAndPermissions => 'LANプロキシと権限';
+
+  @override
+  String get bankAdvancedFlagsSection => '隠蔽レベル・システムフラグ';
+
+  @override
+  String get bankQuickTileHint => 'ヒント: クイック設定に銀行保護タイルを追加すると1タップで切替できます。';
+
+  @override
+  String get networkDoctorTitle => 'ネットワーク診断';
+
+  @override
+  String get networkDoctorDesc => 'スコア・自動修復・速度測定・漏洩チェック';
+
+  @override
+  String get serviceUnlockCheckTitle => 'サービス接続確認';
+
+  @override
+  String get serviceUnlockCheckDesc => 'Google/YouTube/ChatGPT等の接続を検証';
+
+  @override
+  String get privacySafetyTitle => 'プライバシーと安全';
+
+  @override
+  String get privacySafetyDesc => 'IP非表示・スクショ防止・1端末保護・キルスイッチ';
+
+  @override
+  String get singleDeviceGuardLockedTip => '1端末保護中はIP固定のため自動切替をロックしています。';
+
+  @override
+  String get singleDeviceGuardDisabledTip => '1端末保護を解除し、以前の設定を復元しました。';
+
+  @override
+  String get trafficLiveTab => 'ライブ';
+
+  @override
+  String get trafficHistoryTab => '履歴';
+
+  @override
+  String get trafficRecordingTitle => 'トラフィック記録レベル';
+
+  @override
+  String get trafficTierLightTitle => 'レベル1 · 軽量な日次合計';
+
+  @override
+  String get trafficTierLightDesc => '低負荷。30日予測と日次バッジに使用';
+
+  @override
+  String get trafficTierDeepTitle => 'レベル2 · SQLite詳細分析';
+
+  @override
+  String get trafficTierDeepDesc => 'アプリ/ドメイン/ノード別にproxy+direct記録';
+
+  @override
+  String get trafficSourceLiveHint => '現在のセッションのみ集計';
+
+  @override
+  String get trafficSourceHistoryHint => '集計元: SQLite (proxy + direct)';
+
+  @override
+  String get proxySettingsTitle => 'プロキシ設定';
+
+  @override
+  String get autoFailoverLockedLabel => '自動切替ロック中';
+
+  @override
+  String get autoFailoverOnLabel => '自動切替オン';
+
+  @override
+  String get accessQuickExcludeBanks => '銀行アプリを一括除外';
+
+  @override
+  String get quickControlTitle => 'クイック操作';
+
+  @override
+  String get quickControlDpiTitle => '回線・DPI';
+
+  @override
+  String get quickControlHotspotTitle => 'テザリングVPN';
+
+  @override
+  String get quickControlHotspotLanTitle => 'テザリング・LAN';
+
+  @override
+  String get quickControlBankTitle => '銀行保護';
+
+  @override
+  String get quickControlDoctorTitle => '回線診断';
+
+  @override
+  String get modeExplainRule => 'スマート分岐: 国内/LANは直通、他はVPN';
+
+  @override
+  String get modeExplainGlobal => '全通信を選択中のノード経由で送信';
+
+  @override
+  String get modeExplainDirect => 'VPNを使わず通常回線で直接通信';
+
+  @override
+  String get onboardingTitle => '3ステップですぐ開始';
+
+  @override
+  String get onboardingStep1Title => '1. プロファイル / Portal / WARPを追加';
+
+  @override
+  String get onboardingStep2Title => '2. 4Gまたは標準モードを選択';
+
+  @override
+  String get onboardingStep3Title => '3. 上の接続ボタンをタップ';
+
+  @override
+  String get trayAutoDecoySni => '自動 Decoy SNI';
+
+  @override
+  String get trayAllowLan => 'LANプロキシ';
+
+  @override
+  String get profileSubDetails => 'プラン・残日数・日次目安';
 }

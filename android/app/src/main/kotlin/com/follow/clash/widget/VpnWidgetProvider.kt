@@ -322,10 +322,22 @@ class VpnWidgetProvider : AppWidgetProvider() {
                 }
             }
 
-            views.setViewVisibility(
-                R.id.widget_speed_badge,
-                if (snapshot.speedBoost) View.VISIBLE else View.GONE,
-            )
+            val modeTags = buildList {
+                if (snapshot.optimize4gPreset) {
+                    add("4G 0đ")
+                } else if (snapshot.speedBoost) {
+                    add("Speed")
+                }
+                if (snapshot.autoDecoySni) {
+                    add("Decoy")
+                }
+            }
+            if (modeTags.isNotEmpty()) {
+                views.setTextViewText(R.id.widget_speed_badge, modeTags.joinToString(" · "))
+                views.setViewVisibility(R.id.widget_speed_badge, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_speed_badge, View.GONE)
+            }
 
             val profileLabel = snapshot.profileName.ifBlank {
                 context.localizedString(CommonR.string.widget_no_profile, "No profile")

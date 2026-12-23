@@ -358,6 +358,13 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
           onChanged: (v) =>
               ref.read(autoStartOnBootProvider.notifier).value = v,
         ),
+        ListItem.toggle(
+          title: Text(l.networkAutoSwitchTitle),
+          subtitle: Text(l.networkAutoSwitchDesc),
+          value: ref.watch(autoSwitchNodeByNetworkProvider),
+          onChanged: (v) =>
+              ref.read(autoSwitchNodeByNetworkProvider.notifier).value = v,
+        ),
       ],
     );
   }

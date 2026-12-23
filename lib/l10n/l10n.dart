@@ -8552,7 +8552,7 @@ abstract class AppLocalizations {
   /// No description provided for @optimize4gPresetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Route all traffic over VPN with pure TUN (MTU 1400), proxy DNS, and QUIC/DoT fallback'**
+  /// **'Blocks QUIC UDP 443/853 for smooth TCP fallback, sets Global mode, MTU 1400, disables IPv6 & H3 · Restart VPN'**
   String get optimize4gPresetDesc;
 
   /// No description provided for @optimize4gAppliedTip.
@@ -13150,6 +13150,558 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'HTTP POST'**
   String get decoyMethodPost;
+
+  /// No description provided for @allowBypassDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets system apps bind directly to a normal network (VoWiFi, captive portal) when IPv6 is active — not bank split-tunnel · Restart VPN'**
+  String get allowBypassDesc;
+
+  /// No description provided for @subAutoLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts the app after sign-in so protection is ready automatically · Instant'**
+  String get subAutoLaunch;
+
+  /// No description provided for @subSilentLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts minimized in the tray without popping up a window · Instant'**
+  String get subSilentLaunch;
+
+  /// No description provided for @subAutoRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects VPN automatically when the app opens · Instant'**
+  String get subAutoRun;
+
+  /// No description provided for @subMinimizeOnExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps VPN running in background when closing the window · Instant'**
+  String get subMinimizeOnExit;
+
+  /// No description provided for @subExcludeRecents.
+  ///
+  /// In en, this message translates to:
+  /// **'Hides the app card from Recent Apps for cleaner privacy · Instant'**
+  String get subExcludeRecents;
+
+  /// No description provided for @subNotificationStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds a Stop button right inside the VPN notification · Instant'**
+  String get subNotificationStop;
+
+  /// No description provided for @subAllowLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens HTTP/SOCKS5 proxy to nearby Wi-Fi/LAN devices · Instant'**
+  String get subAllowLan;
+
+  /// No description provided for @subExternalController.
+  ///
+  /// In en, this message translates to:
+  /// **'Exposes local REST API for dashboards or scripts · Instant'**
+  String get subExternalController;
+
+  /// No description provided for @subExternalControllerCors.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows web dashboards to call the local controller API · Instant'**
+  String get subExternalControllerCors;
+
+  /// No description provided for @subAuthentication.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires username/password on the local proxy port · Instant'**
+  String get subAuthentication;
+
+  /// No description provided for @subTrafficUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Records app/domain/node usage in SQLite (forces find-process) · Instant'**
+  String get subTrafficUsage;
+
+  /// No description provided for @subFindProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches traffic to app names (needed for per-app rules) · Instant'**
+  String get subFindProcess;
+
+  /// No description provided for @subAutoCloseConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Drops old sockets when switching nodes to avoid stale sessions · Instant'**
+  String get subAutoCloseConnections;
+
+  /// No description provided for @subOnlyStatisticsProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts only tunneled traffic (excludes Direct) in lightweight daily totals · Instant'**
+  String get subOnlyStatisticsProxy;
+
+  /// No description provided for @subCheckCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifies TLS certificates strictly when fetching links/nodes · Instant'**
+  String get subCheckCertificate;
+
+  /// No description provided for @subAppendSystemDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds system Wi-Fi/ISP DNS as fallback (can leak queries) · Apply ~2s'**
+  String get subAppendSystemDns;
+
+  /// No description provided for @subOpenLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Captures core diagnostic logs for troubleshooting · Instant'**
+  String get subOpenLogs;
+
+  /// No description provided for @subUnifiedDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Measures warm HTTP RTT without TLS handshake spike · Instant'**
+  String get subUnifiedDelay;
+
+  /// No description provided for @subTcpConcurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Races all resolved IPs in parallel for faster connect · Instant'**
+  String get subTcpConcurrent;
+
+  /// No description provided for @subVpnEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Routes device traffic through Android VPN tunnel · Restart VPN'**
+  String get subVpnEnable;
+
+  /// No description provided for @subTunEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Creates a virtual network adapter to capture all apps · Instant'**
+  String get subTunEnable;
+
+  /// No description provided for @subVpnSystemProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Declares local HTTP proxy alongside VPN for proxy-aware apps · Restart VPN'**
+  String get subVpnSystemProxy;
+
+  /// No description provided for @subDesktopSystemProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets OS proxy for browsers and HTTP apps · Instant'**
+  String get subDesktopSystemProxy;
+
+  /// No description provided for @subVpnIpv6.
+  ///
+  /// In en, this message translates to:
+  /// **'Enables IPv6 inside VPN (keep off on 4G zero-rated SIMs) · Restart VPN'**
+  String get subVpnIpv6;
+
+  /// No description provided for @subDnsHijacking.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirects raw port-53 DNS into the core to stop DNS leaks · Restart VPN'**
+  String get subDnsHijacking;
+
+  /// No description provided for @subBypassPrivateRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps LAN devices (printers, routers) reachable directly · Apply ~2s'**
+  String get subBypassPrivateRoute;
+
+  /// No description provided for @subPacMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses a PAC JavaScript file for selective browser proxying · Instant'**
+  String get subPacMode;
+
+  /// No description provided for @subDisableKeepAlive.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns off TCP keep-alive pings (saves battery, may drop idle sockets) · Instant'**
+  String get subDisableKeepAlive;
+
+  /// No description provided for @hubTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub'**
+  String get hubTitle;
+
+  /// No description provided for @hubUtilitiesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday tools'**
+  String get hubUtilitiesSection;
+
+  /// No description provided for @hubEssentialsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Essentials'**
+  String get hubEssentialsSection;
+
+  /// No description provided for @hubAdvancedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Core & Advanced'**
+  String get hubAdvancedSection;
+
+  /// No description provided for @expertModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expert mode'**
+  String get expertModeTitle;
+
+  /// No description provided for @expertModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows TUN, DNS, Hosts, MITM, Rules, Requests, Resources and Logs'**
+  String get expertModeDesc;
+
+  /// No description provided for @expertBadgeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expert'**
+  String get expertBadgeLabel;
+
+  /// No description provided for @networkOptimizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network & Anti-DPI'**
+  String get networkOptimizeTitle;
+
+  /// No description provided for @networkOptimizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network modes, Decoy SNI, 4G SIM assistant & AdBlock'**
+  String get networkOptimizeSubtitle;
+
+  /// No description provided for @networkModeSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Network mode (pick 1)'**
+  String get networkModeSection;
+
+  /// No description provided for @networkModeStandardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get networkModeStandardTitle;
+
+  /// No description provided for @networkModeStandardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps your profile\'s default routing, MTU, IPv6 & DNS · Apply ~2s'**
+  String get networkModeStandardDesc;
+
+  /// No description provided for @networkModeStandardTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to Standard mode'**
+  String get networkModeStandardTip;
+
+  /// No description provided for @networkMode4gTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4G & Zero-rated SIM'**
+  String get networkMode4gTitle;
+
+  /// No description provided for @networkModeSpeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi & PC Speed Boost'**
+  String get networkModeSpeedTitle;
+
+  /// No description provided for @dpiStrategyReadout.
+  ///
+  /// In en, this message translates to:
+  /// **'{decoy} decoy · {fragment} fragment · {plain} direct/HTTP'**
+  String dpiStrategyReadout(int decoy, int fragment, int plain);
+
+  /// No description provided for @dpiAdvancedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced DPI options'**
+  String get dpiAdvancedSection;
+
+  /// No description provided for @dpiDecoySniHint.
+  ///
+  /// In en, this message translates to:
+  /// **'ISP-facing decoy SNI (fake domain sent with short TTL)'**
+  String get dpiDecoySniHint;
+
+  /// No description provided for @realSniOverrideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Real server SNI sent to VPN host (for carrier zero-rated plans)'**
+  String get realSniOverrideHint;
+
+  /// No description provided for @carrierAssistantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4G 0đ SIM Assistant'**
+  String get carrierAssistantTitle;
+
+  /// No description provided for @carrierAssistantDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'7-point SIM check, zero-rated host tester & real server SNI'**
+  String get carrierAssistantDesc;
+
+  /// No description provided for @adbSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless ADB & Shizuku'**
+  String get adbSetupTitle;
+
+  /// No description provided for @adbSetupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair once to enable Hotspot VPN share & Bank stealth without Root'**
+  String get adbSetupDesc;
+
+  /// No description provided for @tetherLanAndPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy LAN & Permissions'**
+  String get tetherLanAndPermissions;
+
+  /// No description provided for @bankAdvancedFlagsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Stealth level & system flags'**
+  String get bankAdvancedFlagsSection;
+
+  /// No description provided for @bankQuickTileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: add the Bank Privacy tile to Quick Settings for 1-tap toggle before transferring.'**
+  String get bankQuickTileHint;
+
+  /// No description provided for @networkDoctorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Doctor'**
+  String get networkDoctorTitle;
+
+  /// No description provided for @networkDoctorDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Health score, 1-tap self-heal, speedtest, leak check & security audit'**
+  String get networkDoctorDesc;
+
+  /// No description provided for @serviceUnlockCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check web & service unlock'**
+  String get serviceUnlockCheckTitle;
+
+  /// No description provided for @serviceUnlockCheckDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests Google, YouTube, TikTok, ChatGPT, GitHub & streaming targets'**
+  String get serviceUnlockCheckDesc;
+
+  /// No description provided for @privacySafetyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & Safety'**
+  String get privacySafetyTitle;
+
+  /// No description provided for @privacySafetyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide IP, screenshot shield, 1-device guard & kill switch'**
+  String get privacySafetyDesc;
+
+  /// No description provided for @singleDeviceGuardLockedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled while Single-Device Guard is active to keep your IP fixed.'**
+  String get singleDeviceGuardLockedTip;
+
+  /// No description provided for @singleDeviceGuardDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Single-Device Guard disabled and previous settings restored.'**
+  String get singleDeviceGuardDisabledTip;
+
+  /// No description provided for @trafficLiveTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get trafficLiveTab;
+
+  /// No description provided for @trafficHistoryTab.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get trafficHistoryTab;
+
+  /// No description provided for @trafficRecordingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic recording tiers'**
+  String get trafficRecordingTitle;
+
+  /// No description provided for @trafficTierLightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier 1 · Lightweight daily totals'**
+  String get trafficTierLightTitle;
+
+  /// No description provided for @trafficTierLightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal battery impact; powers 30-day history & quota forecast'**
+  String get trafficTierLightDesc;
+
+  /// No description provided for @trafficTierDeepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier 2 · Deep SQLite analytics'**
+  String get trafficTierDeepTitle;
+
+  /// No description provided for @trafficTierDeepDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Records both proxy + direct by app/domain/node (forces find-process)'**
+  String get trafficTierDeepDesc;
+
+  /// No description provided for @trafficSourceLiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Session snapshot since app start · clears on exit'**
+  String get trafficSourceLiveHint;
+
+  /// No description provided for @trafficSourceHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: SQLite (proxy + direct) & daily forecast'**
+  String get trafficSourceHistoryHint;
+
+  /// No description provided for @proxySettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy settings'**
+  String get proxySettingsTitle;
+
+  /// No description provided for @autoFailoverLockedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-failover locked'**
+  String get autoFailoverLockedLabel;
+
+  /// No description provided for @autoFailoverOnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-failover ON'**
+  String get autoFailoverOnLabel;
+
+  /// No description provided for @accessQuickExcludeBanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick-exclude VN banks'**
+  String get accessQuickExcludeBanks;
+
+  /// No description provided for @quickControlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick controls'**
+  String get quickControlTitle;
+
+  /// No description provided for @quickControlDpiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network & DPI'**
+  String get quickControlDpiTitle;
+
+  /// No description provided for @quickControlHotspotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot VPN'**
+  String get quickControlHotspotTitle;
+
+  /// No description provided for @quickControlHotspotLanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot & LAN'**
+  String get quickControlHotspotLanTitle;
+
+  /// No description provided for @quickControlBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank guard'**
+  String get quickControlBankTitle;
+
+  /// No description provided for @quickControlDoctorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Doctor'**
+  String get quickControlDoctorTitle;
+
+  /// No description provided for @modeExplainRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart split: domestic & LAN direct, blocked sites via VPN'**
+  String get modeExplainRule;
+
+  /// No description provided for @modeExplainGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'All traffic goes through the selected node (best for 0đ SIM)'**
+  String get modeExplainGlobal;
+
+  /// No description provided for @modeExplainDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'All traffic bypasses VPN and uses your raw ISP connection'**
+  String get modeExplainDirect;
+
+  /// No description provided for @onboardingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started in 3 steps'**
+  String get onboardingTitle;
+
+  /// No description provided for @onboardingStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Add a profile, Portal or WARP Free'**
+  String get onboardingStep1Title;
+
+  /// No description provided for @onboardingStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Pick 4G 0đ or Standard mode'**
+  String get onboardingStep2Title;
+
+  /// No description provided for @onboardingStep3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Tap Connect above'**
+  String get onboardingStep3Title;
+
+  /// No description provided for @trayAutoDecoySni.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Decoy SNI'**
+  String get trayAutoDecoySni;
+
+  /// No description provided for @trayAllowLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy LAN'**
+  String get trayAllowLan;
+
+  /// No description provided for @profileSubDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan, countdown & daily budget'**
+  String get profileSubDetails;
 }
 
 class _AppLocalizationsDelegate

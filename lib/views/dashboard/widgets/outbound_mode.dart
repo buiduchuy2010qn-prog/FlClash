@@ -75,7 +75,7 @@ class OutboundModeCard extends ConsumerWidget {
                 maxLines: 2,
               ),
             )
-          else
+          else ...[
             ConnectedButtonGroup(
               children: [
                 for (final (index, item) in Mode.values.indexed)
@@ -113,6 +113,23 @@ class OutboundModeCard extends ConsumerWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                switch (mode) {
+                  Mode.rule => context.appLocalizations.modeExplainRule,
+                  Mode.global => context.appLocalizations.modeExplainGlobal,
+                  Mode.direct => context.appLocalizations.modeExplainDirect,
+                },
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption1
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -6,14 +6,12 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'carrier_diagnostics_section.dart';
-import 'carrier_plan_helpers.dart';
-import 'portal_account_sheet.dart';
+import 'carrier_sni_override_section.dart';
 
 Widget _doctorRow({
   required Glyph glyph,
@@ -228,163 +226,15 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
     }
   }
 
-  Color _levelColor(BuildContext context, DataPlanAlertLevel level) {
-    final colors = context.colorScheme;
-    return switch (level) {
-      DataPlanAlertLevel.healthy => colors.success,
-      DataPlanAlertLevel.caution => colors.warning,
-      DataPlanAlertLevel.critical || DataPlanAlertLevel.expired => colors.error,
-    };
-  }
-
-  Widget _buildQuotaSection(
-    BuildContext context, {
-    required Profile? target,
-    required DataPlanSummary? summary,
-    required SubscriptionDeviceMeta? meta,
-  }) {
-    final l = context.appLocalizations;
-    final colors = context.colorScheme;
-    if (target == null || summary == null) {
-      return generateSection(
-        title: target?.realLabel ?? l.dataPlanTitle,
-        items: [
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.info),
-            title: Text(l.dataPlanNoSubscription),
-          ),
-        ],
-      );
-    }
-    final statusColor = _levelColor(context, summary.alertLevel);
-    final countdown = formatDataPlanCountdown(l, summary);
-    final percent = (summary.usageRatio * 100).round();
-    return generateSection(
-      title: meta?.planName ?? target.realLabel,
-      items: [
-        if (summary.hasQuota)
-          DecorationListItem(
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              spacing: 8,
-              children: [
-                Flexible(
-                  child: Text(
-                    '${summary.usedBytes.traffic.show} / '
-                    '${summary.totalBytes.traffic.show}',
-                    style: AppTextStyle.subheadline
-                        .of(context, emphasized: true)
-                        .toTabular,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  '$percent%',
-                  style: AppTextStyle.footnote
-                      .of(context, emphasized: true)
-                      .copyWith(color: statusColor)
-                      .toTabular,
-                ),
-              ],
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: LinearProgressIndicator(
-                minHeight: 6,
-                value: summary.usageRatio,
-                backgroundColor: colors.primary.opacity15,
-              ),
-            ),
-          ),
-        if (summary.hasQuota)
-          DetailRow(
-            title: l.dataPlanRemainingLabel,
-            value: Text(
-              summary.remainingBytes.traffic.show,
-              style: AppTextStyle.subheadline
-                  .of(context, emphasized: true)
-                  .copyWith(color: statusColor)
-                  .toTabular,
-            ),
-          ),
-        DetailRow(
-          title: l.dataPlanCountdownLabel,
-          value: Text(
-            countdown,
-            style: AppTextStyle.subheadline
-                .of(context, emphasized: true)
-                .copyWith(color: statusColor),
-          ),
-        ),
-        if (summary.expireDate case final expireDate?)
-          DetailRow(title: l.expireTime, value: Text(expireDate.show)),
-        if (summary.dailyBudgetBytes case final budget?)
-          DetailRow(
-            title: l.dataPlanDailyBudgetLabel,
-            value: Text(l.dataPlanDailyBudgetValue(budget.traffic.show)),
-          ),
-        if (meta != null && meta.hasCounts)
-          DetailRow(
-            title: l.portalDevicesLabel,
-            value: Text(meta.badgeLabel ?? '-'),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildActionsSection(
-    BuildContext context, {
-    required Profile? target,
-    required bool expiryAlertsEnabled,
-  }) {
-    final l = context.appLocalizations;
-    return generateSection(
-      title: l.smartAccountSection,
-      items: [
-        ListItem.toggle(
-          leading: const GlyphIcon(AppGlyphs.info),
-          title: Text(l.expiryAlertsToggle),
-          subtitle: Text(l.expiryAlertsToggleDesc),
-          value: expiryAlertsEnabled,
-          onChanged: (value) {
-            ref.read(expiryAlertsEnabledProvider.notifier).value = value;
-          },
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.dataUsage),
-          title: Text(l.dataPlanOpenUsage),
-          subtitle: Text(l.dataPlanOpenUsageDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => showUsageSheet(context),
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.account),
-          title: Text(l.portalAccountTitle),
-          subtitle: Text(l.portalAccountSubtitle),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () {
-            unawaited(showPortalAccountSheet(context, profile: target));
-          },
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final profiles = ref.watch(profilesProvider);
     final currentId = ref.watch(currentProfileIdProvider);
     final target = _resolveTargetProfile(profiles, currentId);
-    final meta = target == null
-        ? null
-        : ref.watch(effectiveProfileDeviceMetaProvider(target.id));
-    final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
-    final summary = summarizeDataPlan(target?.subscriptionInfo);
 
     return Scaffold(
-      title: l.dataPlanTitle,
+      title: l.carrierAssistantTitle,
       iconActions: [
         if (target != null)
           IconButtonData(
@@ -406,17 +256,6 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
               ),
               sliver: SliverList.list(
                 children: [
-                  _buildQuotaSection(
-                    context,
-                    target: target,
-                    summary: summary,
-                    meta: meta,
-                  ),
-                  _buildActionsSection(
-                    context,
-                    target: target,
-                    expiryAlertsEnabled: expiryAlertsEnabled,
-                  ),
                   CarrierDiagnosticsSection(
                     profile: target,
                     showDiagnostics: widget.showCarrierDiagnostics,
@@ -430,6 +269,8 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                           onEnableSmooth: onEnable,
                         ),
                   ),
+                  const SizedBox(height: infoSectionSpacing),
+                  const CarrierSniOverrideSection(),
                 ],
               ),
             ),

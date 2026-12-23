@@ -667,6 +667,20 @@ class SystemAction extends _$SystemAction {
         .update((state) => state.copyWith(autoLaunch: !state.autoLaunch));
   }
 
+  void toggleAutoDecoySni() {
+    final notifier = ref.read(autoDecoySniProvider.notifier);
+    notifier.value = !ref.read(autoDecoySniProvider);
+    unawaited(
+      ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel(),
+    );
+  }
+
+  void toggleAllowLan() {
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(allowLan: !state.allowLan));
+  }
+
   /// Logs a tray the platform refuses rather than throwing, as the first
   /// show at startup has no caller to report to.
   Future<void> updateTray() async {

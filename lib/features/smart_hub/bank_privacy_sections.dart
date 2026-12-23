@@ -221,9 +221,6 @@ class BankPrivacyAuditSection extends StatelessWidget {
     final colors = context.colorScheme;
     final a11yServices = status.enabledAccessibilityServices;
     final debugAuditOk = status.debugExposedCount == 0;
-    final bypassAuditOk =
-        installedKnownBankCount == 0 ||
-        bypassedCount >= installedKnownBankCount;
     final a11yAuditOk = a11yServices.isEmpty;
 
     return generateSection(
@@ -244,33 +241,6 @@ class BankPrivacyAuditSection extends StatelessWidget {
               ? null
               : const GlyphIcon(AppGlyphs.chevronForward),
           onTap: (debugAuditOk || busy) ? null : onHideDebug,
-        ),
-        ListItem(
-          leading: GlyphIcon(
-            bypassAuditOk ? AppGlyphs.checkCircle : AppGlyphs.appsList,
-            color: !hasPackages
-                ? colors.onSurfaceVariant
-                : (bypassAuditOk ? colors.success : colors.primary),
-          ),
-          title: Text(l.bankPrivacyAuditBypassTitle),
-          subtitle: Text(
-            !hasPackages
-                ? l.bankPrivacyBypassBankDesc
-                : (installedKnownBankCount == 0
-                      ? l.bankPrivacyAuditBypassNone
-                      : (bypassAuditOk
-                            ? l.bankPrivacyAuditBypassOk(bypassedCount)
-                            : l.bankPrivacyAuditBypassWarn(
-                                bypassedCount,
-                                installedKnownBankCount,
-                              ))),
-          ),
-          trailing: (!hasPackages || bypassAuditOk || bypassingBanks)
-              ? null
-              : const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: (!hasPackages || bypassAuditOk || bypassingBanks)
-              ? null
-              : onBypassBanks,
         ),
         ListItem(
           leading: GlyphIcon(

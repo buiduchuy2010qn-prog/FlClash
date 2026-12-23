@@ -445,6 +445,14 @@ class _AccessViewState extends ConsumerState<AccessView>
         searchActions: [?selectAllAction],
         searchInBar: true,
         title: context.appLocalizations.appAccessControl,
+        header: needsInstalledAppsPermission
+            ? null
+            : _AccessQuickHeader(
+                accessControl: accessControl,
+                onModeChanged: (mode) =>
+                    _update((state) => state.copyWith(mode: mode)),
+                onQuickExcludeBanks: _bypassEssentialApps,
+              ),
         confirmationAction: hasChanges
             ? IconButtonData(
                 glyph: AppGlyphs.check,
@@ -483,6 +491,46 @@ class _AccessViewState extends ConsumerState<AccessView>
 
 AccessControlProps _withoutLists(AccessControlProps state) =>
     state.copyWith(acceptList: const [], rejectList: const []);
+
+class _AccessQuickHeader extends StatelessWidget {
+  const _AccessQuickHeader({
+    required this.accessControl,
+    required this.onModeChanged,
+    required this.onQuickExcludeBanks,
+  });
+
+  final AccessControlProps accessControl;
+  final ValueChanged<AccessControlMode> onModeChanged;
+  final VoidCallback onQuickExcludeBanks;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return Padding(
+      padding: context.listInsets.page(top: 4, bottom: 8),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: ConnectedButtonBar<AccessControlMode>(
+              segments: [
+                (AccessControlMode.rejectSelected, l.blacklistMode),
+                (AccessControlMode.acceptSelected, l.whitelistMode),
+              ],
+              value: accessControl.mode,
+              onChanged: onModeChanged,
+            ),
+          ),
+          TonalButton(
+            glyph: AppGlyphs.verified,
+            label: l.accessQuickExcludeBanks,
+            onPressed: onQuickExcludeBanks,
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 final _packageNamePattern = RegExp(r'^[a-zA-Z]\w*(\.[a-zA-Z]\w*)+$');
 

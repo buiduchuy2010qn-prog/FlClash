@@ -228,7 +228,7 @@ final class TrayStateProvider
   }
 }
 
-String _$trayStateHash() => r'12d78e1d62dfca24fee56abea7dc6e14677b2e1e';
+String _$trayStateHash() => r'85ba962114f2968124b0bb70021a78da9716db30';
 
 @ProviderFor(trayDelays)
 final trayDelaysProvider = TrayDelaysProvider._();
@@ -505,7 +505,7 @@ final class VpnOptionsProvider
   }
 }
 
-String _$vpnOptionsHash() => r'db842009980d08957676cd0c0a9dbd37f249df69';
+String _$vpnOptionsHash() => r'76170ec5224373498a9a3cc7be71d71ef42ff162';
 
 @ProviderFor(AccessControlState)
 final accessControlStateProvider = AccessControlStateProvider._();

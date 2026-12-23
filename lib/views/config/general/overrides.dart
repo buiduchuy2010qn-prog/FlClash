@@ -56,6 +56,8 @@ class _GeneralOverrideSpec
   @override
   ConfigLabel? description(GeneralOverrideKey key) => switch (key) {
     GeneralOverrideKey.ipv6 => (l) => l.ipv6Desc,
+    GeneralOverrideKey.unifiedDelay => (l) => l.subUnifiedDelay,
+    GeneralOverrideKey.tcpConcurrent => (l) => l.subTcpConcurrent,
     _ => null,
   };
 

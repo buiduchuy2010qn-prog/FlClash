@@ -19,7 +19,7 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.memoryInfo => const MemoryInfo(),
     DashboardWidget.usageToday => const UsageTodayCard(),
     DashboardWidget.dailyTraffic => const DailyTrafficCard(),
-    DashboardWidget.carrierBank => const CarrierBankCard(),
+    DashboardWidget.quickControl => const QuickControlCard(),
   };
 
   Glyph get glyph => switch (this) {
@@ -36,7 +36,7 @@ extension DashboardWidgetView on DashboardWidget {
     DashboardWidget.memoryInfo => AppGlyphs.memory,
     DashboardWidget.usageToday => AppGlyphs.dataUsage,
     DashboardWidget.dailyTraffic => AppGlyphs.dataUsage,
-    DashboardWidget.carrierBank => AppGlyphs.verified,
+    DashboardWidget.quickControl => AppGlyphs.sliders,
   };
 
   String label(BuildContext context) {
@@ -55,7 +55,7 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.memoryInfo => appLocalizations.memoryInfo,
       DashboardWidget.usageToday => appLocalizations.trafficUsage,
       DashboardWidget.dailyTraffic => appLocalizations.dailyTraffic,
-      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankTitle,
+      DashboardWidget.quickControl => appLocalizations.quickControlTitle,
     };
   }
 
@@ -66,7 +66,7 @@ extension DashboardWidgetView on DashboardWidget {
       DashboardWidget.connectionStats => appLocalizations.connectionStatsDesc,
       DashboardWidget.memoryInfo => appLocalizations.memoryInfoDesc,
       DashboardWidget.dailyTraffic => appLocalizations.dailyTrafficDesc,
-      DashboardWidget.carrierBank => appLocalizations.dashboardCarrierBankDesc,
+      DashboardWidget.quickControl => appLocalizations.networkOptimizeSubtitle,
       _ => null,
     };
   }

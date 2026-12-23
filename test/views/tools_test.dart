@@ -48,6 +48,21 @@ void main() {
       await tester.pump();
 
       expect(builds, 0);
+      expect(find.text('Logs'), findsNothing);
+
+      final expertToggle = find.text('Expert mode');
+      await tester.scrollUntilVisible(
+        expertToggle,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(expertToggle),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(expertToggle);
+      await tester.pumpAndSettle();
 
       final logs = find.text('Logs');
       await tester.scrollUntilVisible(
@@ -65,36 +80,42 @@ void main() {
     },
   );
 
-  testWidgets('ToolsView shows Quick Control Center shortcuts', (tester) async {
-    final container = ProviderContainer(
-      overrides: [
-        moreToolsSelectorStateProvider.overrideWithValue(
-          const MoreToolsSelectorState(navigationItems: []),
+  testWidgets(
+    'ToolsView shows Hub sections and hides Expert entries by default',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          moreToolsSelectorStateProvider.overrideWithValue(
+            const MoreToolsSelectorState(navigationItems: []),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      tester.view.physicalSize = const Size(420, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      container.read(viewSizeProvider.notifier).value = const Size(420, 1400);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: ToolsView()),
         ),
-      ],
-    );
-    addTearDown(container.dispose);
-    globalState.container = container;
-    tester.view.physicalSize = const Size(420, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    container.read(viewSizeProvider.notifier).value = const Size(420, 1200);
+      );
+      await tester.pump();
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const TestApp(child: ToolsView()),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.text('Control Center'), findsOneWidget);
-    expect(find.text('Smart Hub'), findsOneWidget);
-    expect(find.text('VPN Hotspot (ADB / Shizuku)'), findsOneWidget);
-    expect(find.text('App Network Usage'), findsOneWidget);
-    expect(find.text('Daily traffic'), findsOneWidget);
-    expect(find.text('DNS & IP Leak Check'), findsOneWidget);
-    expect(find.text('Portal Account Sync'), findsOneWidget);
-  });
+      expect(find.text('Hub'), findsOneWidget);
+      expect(find.text('Everyday tools'), findsOneWidget);
+      expect(find.text('Network & Anti-DPI'), findsOneWidget);
+      expect(find.text('VPN Hotspot (ADB / Shizuku)'), findsOneWidget);
+      expect(find.text('Network Doctor'), findsOneWidget);
+      expect(find.text('Traffic usage'), findsOneWidget);
+      expect(find.text('Essentials'), findsOneWidget);
+      expect(find.text('Privacy & Safety'), findsOneWidget);
+      expect(find.text('Expert mode'), findsOneWidget);
+      expect(find.text('Core & Advanced'), findsNothing);
+    },
+  );
 }

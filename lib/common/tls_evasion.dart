@@ -316,3 +316,30 @@ TlsEvasionResult applyTlsEvasionToRawConfig(
     applied: true,
   );
 }
+
+({int decoy, int fragment, int plain}) countTlsEvasionStrategies(
+  Map<String, dynamic> rawConfig,
+  TlsEvasionSettings settings,
+) {
+  final rawProxies = rawConfig['proxies'];
+  if (rawProxies is! List) return (decoy: 0, fragment: 0, plain: 0);
+  var decoy = 0;
+  var fragment = 0;
+  var plain = 0;
+  for (final item in rawProxies) {
+    if (item is! Map) continue;
+    if (_hasNonEmptyDecoyOpts(item)) {
+      decoy++;
+      continue;
+    }
+    final res = _rewriteProxyForEvasion(item, settings);
+    if (res.decoyDelta > 0) {
+      decoy++;
+    } else if (res.fragmentDelta > 0 || item['tls-fragment'] is Map) {
+      fragment++;
+    } else {
+      plain++;
+    }
+  }
+  return (decoy: decoy, fragment: fragment, plain: plain);
+}

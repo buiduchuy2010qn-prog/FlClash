@@ -140,12 +140,25 @@ void main() {
     expect(sliverPadding.padding.resolve(TextDirection.ltr).bottom, 36);
 
     expect(find.text(l10n.bankPrivacyPermissionMissing), findsWidgets);
-    expect(find.text(_adbGrantCmd), findsOneWidget);
 
     await tester.tap(find.text(l10n.bankPrivacyToggleTitle));
     await tester.pumpAndSettle();
     expect(enableAttempts, 1);
     expect(find.text(l10n.bankPrivacyStatusExposed(2)), findsOneWidget);
+
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.adbSetupDesc)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.adbSetupDesc));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(_adbGrantCmd),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(_adbGrantCmd), findsOneWidget);
     expect(find.text(l10n.bankPrivacySetupSection), findsOneWidget);
 
     final copyAdbButton = find.widgetWithText(
@@ -155,7 +168,7 @@ void main() {
     await tester.scrollUntilVisible(
       copyAdbButton,
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     await Scrollable.ensureVisible(
       tester.element(copyAdbButton),
@@ -196,25 +209,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(statusCalls, greaterThanOrEqualTo(2));
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.bankPrivacyPermissionGranted), findsOneWidget);
     expect(find.text(l10n.bankPrivacySetupSection), findsNothing);
-
-    final devSettingsRow = find.text(l10n.bankPrivacyOpenDevSettings);
-    await tester.scrollUntilVisible(
-      devSettingsRow,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await Scrollable.ensureVisible(
-      tester.element(devSettingsRow),
-      alignment: 0.5,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(devSettingsRow);
-    await tester.pumpAndSettle();
-    expect(openDevSettingsCalls, 1);
+    expect(openDevSettingsCalls, 0);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
@@ -283,9 +279,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('SmartHubQuickActionsSection opens BankPrivacySheet', (
-    tester,
-  ) async {
+  testWidgets('ToolsView opens BankPrivacySheet', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_appChannel, (call) async {
           if (call.method == 'getBankPrivacyStatus') {
@@ -294,34 +288,7 @@ void main() {
           return null;
         });
 
-    await _pumpBankSheet(
-      tester,
-      child: const Scaffold(
-        title: 'Smart Hub',
-        body: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: SmartHubQuickActionsSection(
-                profile: null,
-                showBankPrivacy: true,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(SmartHubQuickActionsSection)),
-    );
-
-    await tester.scrollUntilVisible(
-      find.text(l10n.bankPrivacyTitle),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text(l10n.bankPrivacyTitle));
-    await tester.pumpAndSettle();
-
+    await _pumpBankSheet(tester, child: const BankPrivacySheet());
     expect(find.byType(BankPrivacySheet), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));

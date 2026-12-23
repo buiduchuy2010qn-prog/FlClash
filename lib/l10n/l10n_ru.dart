@@ -4909,7 +4909,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get optimize4gPresetDesc =>
-      'Настраивает TUN MTU 1400, маршрутизацию DNS и стабильность IPv4';
+      'Блокирует QUIC UDP 443/853 с переходом на TCP, режим Global, MTU 1400, без IPv6/H3 · Перезапуск VPN';
 
   @override
   String get optimize4gAppliedTip => 'Оптимизация 4G/5G применена';
@@ -7626,4 +7626,316 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get decoyMethodPost => 'HTTP POST';
+
+  @override
+  String get allowBypassDesc =>
+      'Разрешает системным приложениям прямой выход (VoWiFi, портал) при IPv6 — не обход банков · Перезапуск VPN';
+
+  @override
+  String get subAutoLaunch => 'Запуск после входа в систему · Мгновенно';
+
+  @override
+  String get subSilentLaunch => 'Запуск свёрнутым в трей без окна · Мгновенно';
+
+  @override
+  String get subAutoRun => 'Автоподключение VPN при открытии · Мгновенно';
+
+  @override
+  String get subMinimizeOnExit =>
+      'Оставляет VPN работать при закрытии окна · Мгновенно';
+
+  @override
+  String get subExcludeRecents =>
+      'Скрывает приложение из списка недавних · Мгновенно';
+
+  @override
+  String get subNotificationStop =>
+      'Кнопка остановки прямо в уведомлении VPN · Мгновенно';
+
+  @override
+  String get subAllowLan =>
+      'Доступ к HTTP/SOCKS5 прокси в локальной сети · Мгновенно';
+
+  @override
+  String get subExternalController =>
+      'Локальный REST API для панелей и скриптов · Мгновенно';
+
+  @override
+  String get subExternalControllerCors =>
+      'Разрешает CORS для веб-панелей · Мгновенно';
+
+  @override
+  String get subAuthentication =>
+      'Запрашивает логин/пароль для прокси-порта · Мгновенно';
+
+  @override
+  String get subTrafficUsage => 'Детальный учёт трафика в SQLite · Мгновенно';
+
+  @override
+  String get subFindProcess =>
+      'Определяет приложение для правил и статистики · Мгновенно';
+
+  @override
+  String get subAutoCloseConnections =>
+      'Сбрасывает старые соединения при смене узла · Мгновенно';
+
+  @override
+  String get subOnlyStatisticsProxy =>
+      'Считает только VPN-трафик в дневном итоге · Мгновенно';
+
+  @override
+  String get subCheckCertificate =>
+      'Строгая проверка TLS-сертификатов · Мгновенно';
+
+  @override
+  String get subAppendSystemDns =>
+      'Добавляет системный DNS (возможна утечка) · ~2с';
+
+  @override
+  String get subOpenLogs => 'Запись логов для диагностики · Мгновенно';
+
+  @override
+  String get subUnifiedDelay =>
+      'Измеряет реальный RTT без всплеска TLS · Мгновенно';
+
+  @override
+  String get subTcpConcurrent =>
+      'Параллельное подключение ко всем IP · Мгновенно';
+
+  @override
+  String get subVpnEnable =>
+      'Направляет трафик через VPN-туннель · Перезапуск VPN';
+
+  @override
+  String get subTunEnable =>
+      'Виртуальный адаптер для всех приложений · Мгновенно';
+
+  @override
+  String get subVpnSystemProxy =>
+      'Объявляет HTTP-прокси вместе с VPN · Перезапуск VPN';
+
+  @override
+  String get subDesktopSystemProxy =>
+      'Системный прокси для браузеров и приложений · Мгновенно';
+
+  @override
+  String get subVpnIpv6 =>
+      'IPv6 внутри VPN (отключить для 4G) · Перезапуск VPN';
+
+  @override
+  String get subDnsHijacking =>
+      'Перехватывает DNS порта 53 от утечек · Перезапуск VPN';
+
+  @override
+  String get subBypassPrivateRoute =>
+      'Прямой доступ к роутерам и принтерам в LAN · ~2с';
+
+  @override
+  String get subPacMode => 'Использует PAC-скрипт для браузера · Мгновенно';
+
+  @override
+  String get subDisableKeepAlive => 'Отключает TCP keep-alive · Мгновенно';
+
+  @override
+  String get hubTitle => 'Центр';
+
+  @override
+  String get hubUtilitiesSection => 'Инструменты';
+
+  @override
+  String get hubEssentialsSection => 'Основное';
+
+  @override
+  String get hubAdvancedSection => 'Ядро и расширенные';
+
+  @override
+  String get expertModeTitle => 'Режим эксперта';
+
+  @override
+  String get expertModeDesc => 'Показывает TUN, DNS, MITM, правила и логи';
+
+  @override
+  String get expertBadgeLabel => 'Эксперт';
+
+  @override
+  String get networkOptimizeTitle => 'Сеть и Anti-DPI';
+
+  @override
+  String get networkOptimizeSubtitle =>
+      'Режимы сети, Decoy SNI и блокировка рекламы';
+
+  @override
+  String get networkModeSection => 'Режим сети (выберите 1)';
+
+  @override
+  String get networkModeStandardTitle => 'Стандартный';
+
+  @override
+  String get networkModeStandardDesc =>
+      'Сохраняет настройки профиля по умолчанию · ~2с';
+
+  @override
+  String get networkModeStandardTip => 'Переключено на Стандартный режим';
+
+  @override
+  String get networkMode4gTitle => '4G и SIM 0đ';
+
+  @override
+  String get networkModeSpeedTitle => 'Ускорение Wi-Fi и ПК';
+
+  @override
+  String dpiStrategyReadout(int decoy, int fragment, int plain) {
+    return 'Decoy $decoy · фрагм. $fragment · обычный $plain';
+  }
+
+  @override
+  String get dpiAdvancedSection => 'Расширенные настройки DPI';
+
+  @override
+  String get dpiDecoySniHint =>
+      'SNI-приманка для провайдера (отличается от реального)';
+
+  @override
+  String get realSniOverrideHint => 'Реальный SNI для VPN-сервера';
+
+  @override
+  String get carrierAssistantTitle => 'Помощник SIM 4G';
+
+  @override
+  String get carrierAssistantDesc =>
+      'Диагностика SIM, тест хостов и реальный SNI';
+
+  @override
+  String get adbSetupTitle => 'Беспроводной ADB и Shizuku';
+
+  @override
+  String get adbSetupDesc =>
+      'Настройте один раз для раздачи VPN и защиты банков без Root';
+
+  @override
+  String get tetherLanAndPermissions => 'Прокси LAN и права';
+
+  @override
+  String get bankAdvancedFlagsSection => 'Уровень скрытия и флаги системы';
+
+  @override
+  String get bankQuickTileHint =>
+      'Совет: добавьте плитку защиты банков в быстрые настройки.';
+
+  @override
+  String get networkDoctorTitle => 'Диагностика сети';
+
+  @override
+  String get networkDoctorDesc => 'Оценка, автопочинка, скорость и утечки';
+
+  @override
+  String get serviceUnlockCheckTitle => 'Проверка доступности сервисов';
+
+  @override
+  String get serviceUnlockCheckDesc =>
+      'Проверяет Google, YouTube, ChatGPT и др.';
+
+  @override
+  String get privacySafetyTitle => 'Приватность и безопасность';
+
+  @override
+  String get privacySafetyDesc => 'Скрытие IP, защита экрана и 1 устройства';
+
+  @override
+  String get singleDeviceGuardLockedTip =>
+      'Заблокировано при активной защите 1 устройства.';
+
+  @override
+  String get singleDeviceGuardDisabledTip =>
+      'Защита 1 устройства отключена, настройки восстановлены.';
+
+  @override
+  String get trafficLiveTab => 'Онлайн';
+
+  @override
+  String get trafficHistoryTab => 'История';
+
+  @override
+  String get trafficRecordingTitle => 'Уровни учёта трафика';
+
+  @override
+  String get trafficTierLightTitle => 'Уровень 1 · Лёгкий дневной итог';
+
+  @override
+  String get trafficTierLightDesc => 'Минимальная нагрузка; прогноз на 30 дней';
+
+  @override
+  String get trafficTierDeepTitle => 'Уровень 2 · Глубокая аналитика SQLite';
+
+  @override
+  String get trafficTierDeepDesc =>
+      'Записывает proxy + direct по приложениям и доменам';
+
+  @override
+  String get trafficSourceLiveHint => 'Данные текущей сессии';
+
+  @override
+  String get trafficSourceHistoryHint => 'Источник: SQLite (proxy + direct)';
+
+  @override
+  String get proxySettingsTitle => 'Настройки прокси';
+
+  @override
+  String get autoFailoverLockedLabel => 'Автосмена заблокирована';
+
+  @override
+  String get autoFailoverOnLabel => 'Автосмена включена';
+
+  @override
+  String get accessQuickExcludeBanks => 'Исключить банки Вьетнама';
+
+  @override
+  String get quickControlTitle => 'Быстрое управление';
+
+  @override
+  String get quickControlDpiTitle => 'Сеть и DPI';
+
+  @override
+  String get quickControlHotspotTitle => 'Раздача VPN';
+
+  @override
+  String get quickControlHotspotLanTitle => 'Точка и LAN';
+
+  @override
+  String get quickControlBankTitle => 'Банки';
+
+  @override
+  String get quickControlDoctorTitle => 'Диагностика';
+
+  @override
+  String get modeExplainRule =>
+      'Умный режим: локальное напрямую, остальное через VPN';
+
+  @override
+  String get modeExplainGlobal => 'Весь трафик идёт через выбранный узел';
+
+  @override
+  String get modeExplainDirect => 'Весь трафик напрямую без VPN';
+
+  @override
+  String get onboardingTitle => 'Быстрый старт за 3 шага';
+
+  @override
+  String get onboardingStep1Title =>
+      '1. Добавьте профиль, Portal или WARP Free';
+
+  @override
+  String get onboardingStep2Title => '2. Выберите режим 4G или Стандартный';
+
+  @override
+  String get onboardingStep3Title => '3. Нажмите «Подключить» выше';
+
+  @override
+  String get trayAutoDecoySni => 'Авто Decoy SNI';
+
+  @override
+  String get trayAllowLan => 'Прокси LAN';
+
+  @override
+  String get profileSubDetails => 'Тариф, остаток и дневной лимит';
 }

@@ -25,6 +25,7 @@ export 'package:fl_clash/plugins/app.dart'
         TetherConnectedClient,
         TetherDailyHistoryDay;
 
+export 'guard_and_mode.dart';
 export 'network_presets.dart';
 export 'subscription_insights.dart';
 export 'tls_evasion.dart';

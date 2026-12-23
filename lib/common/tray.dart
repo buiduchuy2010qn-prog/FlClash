@@ -215,6 +215,17 @@ class AppTray implements TrayPort {
         const TrayMenuSeparator(),
       ],
       TrayMenuCheckbox(
+        label: appLocalizations.trayAutoDecoySni,
+        checked: trayState.autoDecoySni,
+        onSelected: systemAction.toggleAutoDecoySni,
+      ),
+      TrayMenuCheckbox(
+        label: appLocalizations.trayAllowLan,
+        checked: trayState.allowLan,
+        onSelected: systemAction.toggleAllowLan,
+      ),
+      const TrayMenuSeparator(),
+      TrayMenuCheckbox(
         label: appLocalizations.autoLaunch,
         checked: trayState.autoLaunch,
         onSelected: systemAction.updateAutoLaunch,

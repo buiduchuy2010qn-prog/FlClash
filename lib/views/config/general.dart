@@ -1,10 +1,12 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/on_demand.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/user_agents.dart';
@@ -13,7 +15,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-part 'general/automation.dart';
 part 'general/overrides.dart';
 part 'general/port_form.dart';
 
@@ -61,6 +62,7 @@ class FindProcessItem extends ConsumerWidget {
     );
     return ConfigToggleItem(
       title: (l) => l.alwaysFindProcess,
+      subtitle: (l) => l.subFindProcess,
       enabled: !forced,
       selector: patchClashConfigProvider.select(
         (state) => forced || state.findProcessMode == FindProcessMode.always,
@@ -156,6 +158,7 @@ class AuthenticationItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return ConfigToggleItem(
       title: (l) => l.authentication,
+      subtitle: (l) => l.subAuthentication,
       selector: networkSettingProvider.select(
         (state) => state.authentication.enable,
       ),
@@ -233,11 +236,13 @@ class ExternalControllerSecretItem extends ConsumerWidget {
 
 ConfigToggleItem _clashToggle({
   required ConfigLabel title,
+  ConfigLabel? subtitle,
   required bool Function(PatchClashConfig state) select,
   required PatchClashConfig Function(PatchClashConfig state, bool value) update,
 }) {
   return ConfigToggleItem(
     title: title,
+    subtitle: subtitle,
     selector: patchClashConfigProvider.select(select),
     onChanged: (ref, value) => ref
         .read(patchClashConfigProvider.notifier)
@@ -247,11 +252,13 @@ ConfigToggleItem _clashToggle({
 
 ConfigToggleItem _appSettingToggle({
   required ConfigLabel title,
+  ConfigLabel? subtitle,
   required bool Function(AppSettingProps state) select,
   required AppSettingProps Function(AppSettingProps state, bool value) update,
 }) {
   return ConfigToggleItem(
     title: title,
+    subtitle: subtitle,
     selector: appSettingProvider.select(select),
     onChanged: (ref, value) => ref
         .read(appSettingProvider.notifier)
@@ -267,17 +274,20 @@ class GeneralView extends ConsumerWidget {
       if (system.isDesktop) ...[
         _appSettingToggle(
           title: (l) => l.autoLaunch,
+          subtitle: (l) => l.subAutoLaunch,
           select: (state) => state.autoLaunch,
           update: (state, value) => state.copyWith(autoLaunch: value),
         ),
         _appSettingToggle(
           title: (l) => l.silentLaunch,
+          subtitle: (l) => l.subSilentLaunch,
           select: (state) => state.silentLaunch,
           update: (state, value) => state.copyWith(silentLaunch: value),
         ),
       ],
       _appSettingToggle(
         title: (l) => l.autoRun,
+        subtitle: (l) => l.subAutoRun,
         select: (state) => state.autoRun,
         update: (state, value) => state.copyWith(autoRun: value),
       ),
@@ -287,17 +297,20 @@ class GeneralView extends ConsumerWidget {
       ),
       _appSettingToggle(
         title: (l) => l.minimizeOnExit,
+        subtitle: (l) => l.subMinimizeOnExit,
         select: (state) => state.minimizeOnExit,
         update: (state, value) => state.copyWith(minimizeOnExit: value),
       ),
       if (system.isAndroid) ...[
         _appSettingToggle(
           title: (l) => l.exclude,
+          subtitle: (l) => l.subExcludeRecents,
           select: (state) => state.hidden,
           update: (state, value) => state.copyWith(hidden: value),
         ),
         _appSettingToggle(
           title: (l) => l.showNotificationStopAction,
+          subtitle: (l) => l.subNotificationStop,
           select: (state) => state.showNotificationStopAction,
           update: (state, value) =>
               state.copyWith(showNotificationStopAction: value),
@@ -306,19 +319,23 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _inboundItems({
+  List<Widget> _inboundItems(
+    BuildContext context, {
     required bool authentication,
     required bool externalController,
   }) {
+    final l = context.appLocalizations;
     return [
       const PortItem(),
-      _clashToggle(
-        title: (l) => l.allowLan,
-        select: (state) => state.allowLan,
-        update: (state, value) => state.copyWith(allowLan: value),
+      ListItem(
+        title: Text(l.allowLan),
+        subtitle: Text(l.subAllowLan),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: () => showTetherHubSheet(context),
       ),
       _clashToggle(
         title: (l) => l.externalController,
+        subtitle: (l) => l.subExternalController,
         select: (state) =>
             state.externalController == ExternalControllerStatus.open,
         update: (state, value) => state
@@ -333,6 +350,7 @@ class GeneralView extends ConsumerWidget {
         const ExternalControllerSecretItem(),
         _clashToggle(
           title: (l) => l.externalControllerCors,
+          subtitle: (l) => l.subExternalControllerCors,
           select: (state) => state.externalControllerCors,
           update: (state, value) =>
               state.copyWith(externalControllerCors: value),
@@ -348,25 +366,25 @@ class GeneralView extends ConsumerWidget {
 
   List<Widget> _connectionItems() {
     return [
-      const DelayTestTimeoutItem(),
-      if (system.isAndroid) const DelayTestConcurrencyItem(),
       _appSettingToggle(
         title: (l) => l.trafficUsage,
+        subtitle: (l) => l.subTrafficUsage,
         select: (state) => state.trafficStatistics,
         update: (state, value) => state.copyWith(trafficStatistics: value),
       ),
       const FindProcessItem(),
       _appSettingToggle(
         title: (l) => l.autoCloseConnections,
+        subtitle: (l) => l.subAutoCloseConnections,
         select: (state) => state.closeConnections,
         update: (state, value) => state.copyWith(closeConnections: value),
       ),
       _appSettingToggle(
         title: (l) => l.onlyStatisticsProxy,
+        subtitle: (l) => l.subOnlyStatisticsProxy,
         select: (state) => state.onlyStatisticsProxy,
         update: (state, value) => state.copyWith(onlyStatisticsProxy: value),
       ),
-      const _DailyTrafficEnabledItem(),
     ];
   }
 
@@ -375,6 +393,7 @@ class GeneralView extends ConsumerWidget {
       const UaItem(),
       _appSettingToggle(
         title: (l) => l.checkCertificate,
+        subtitle: (l) => l.subCheckCertificate,
         select: (state) => state.checkCertificate,
         update: (state, value) => state.copyWith(checkCertificate: value),
       ),
@@ -387,6 +406,7 @@ class GeneralView extends ConsumerWidget {
       ConfigToggleItem(
         key: const ValueKey(#appendSystemDns),
         title: (l) => l.appendSystemDns,
+        subtitle: (l) => l.subAppendSystemDns,
         selector: networkSettingProvider.select(
           (state) => state.appendSystemDns,
         ),
@@ -401,6 +421,7 @@ class GeneralView extends ConsumerWidget {
     return [
       _appSettingToggle(
         title: (l) => l.logcat,
+        subtitle: (l) => l.subOpenLogs,
         select: (state) => state.openLogs,
         update: (state, value) => state.copyWith(openLogs: value),
       ),
@@ -432,10 +453,6 @@ class GeneralView extends ConsumerWidget {
             footer: appLocalizations.autoRunDesc,
           ),
           generateSection(
-            title: appLocalizations.automationSectionTitle,
-            items: _automationItems(),
-          ),
-          generateSection(
             title: appLocalizations.requests,
             items: _requestItems(),
             footer: appLocalizations.checkCertificateDesc,
@@ -443,6 +460,7 @@ class GeneralView extends ConsumerWidget {
           generateSection(
             title: appLocalizations.inbound,
             items: _inboundItems(
+              context,
               authentication: authentication,
               externalController: externalController,
             ),

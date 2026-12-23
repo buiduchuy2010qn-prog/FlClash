@@ -63,6 +63,7 @@ void main() {
         options.copyWith(bypassDomain: const ['example.com']),
         options.copyWith(routeAddress: const ['10.0.0.0/8']),
         options.copyWith(mtu: 1500),
+        options.copyWith(allowQuic: true),
         options.copyWith(congestionController: 'bbr'),
         options.copyWith(
           accessControlProps: options.accessControlProps.copyWith(

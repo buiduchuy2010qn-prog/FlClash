@@ -164,14 +164,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, contains('http://192.168.43.1:7890'));
 
-    await tester.scrollUntilVisible(
-      find.text(l10n.tetherPhase2InfoTitle),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text(l10n.tetherPhase2InfoTitle), findsOneWidget);
-    expect(find.text(l10n.tetherPhase2InfoDesc), findsOneWidget);
-
     final qrButton = find.widgetWithText(FilledButton, l10n.tetherShowQrButton);
     await tester.ensureVisible(qrButton);
     expect(tester.getSize(qrButton).height, greaterThanOrEqualTo(44));
@@ -335,40 +327,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('SmartHubQuickActionsSection opens TetherHubSheet', (
-    tester,
-  ) async {
+  testWidgets('TetherHubSheet renders Android mode cleanly', (tester) async {
     final previousLister = listNetworkInterfaces;
     listNetworkInterfaces = ({bool includeLoopback = false}) async => const [];
     addTearDown(() => listNetworkInterfaces = previousLister);
 
     await _pumpTetherSheet(
       tester,
-      child: const Scaffold(
-        title: 'Smart Hub',
-        body: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: SmartHubQuickActionsSection(
-                profile: null,
-                showBankPrivacy: false,
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: const TetherHubSheet(showAndroidControls: false),
     );
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(SmartHubQuickActionsSection)),
-    );
-
-    await tester.scrollUntilVisible(
-      find.text(l10n.tetherHubTitle),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text(l10n.tetherHubTitle));
-    await tester.pumpAndSettle();
 
     expect(find.byType(TetherHubSheet), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

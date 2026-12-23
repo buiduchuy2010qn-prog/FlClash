@@ -88,6 +88,21 @@ List<Rule> buildAdBlockRules() {
   ];
 }
 
+List<Rule> buildQuicBlockRules() => const [
+  Rule(
+    id: -200001,
+    ruleAction: RuleAction.AND,
+    content: '((NETWORK,UDP),(DST-PORT,443))',
+    ruleTarget: 'REJECT',
+  ),
+  Rule(
+    id: -200002,
+    ruleAction: RuleAction.AND,
+    content: '((NETWORK,UDP),(DST-PORT,853))',
+    ruleTarget: 'REJECT',
+  ),
+];
+
 bool isBlockedByAdBlock(String host) {
   final clean = host.trim().toLowerCase();
   if (clean.isEmpty) {

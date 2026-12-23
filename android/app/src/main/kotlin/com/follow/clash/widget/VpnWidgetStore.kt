@@ -16,6 +16,8 @@ data class VpnWidgetSnapshot(
     val securityScore: Int = 100,
     val speedBoost: Boolean = false,
     val expiryAlertsEnabled: Boolean = true,
+    val optimize4gPreset: Boolean = false,
+    val autoDecoySni: Boolean = false,
 )
 
 enum class ExpiryUrgency {
@@ -110,6 +112,8 @@ object VpnWidgetStore {
     private const val KEY_SECURITY_SCORE = "security_score"
     private const val KEY_SPEED_BOOST = "speed_boost"
     private const val KEY_EXPIRY_ALERTS = "expiry_alerts"
+    private const val KEY_OPTIMIZE_4G = "optimize_4g_preset"
+    private const val KEY_AUTO_DECOY_SNI = "auto_decoy_sni"
     private const val KEY_LAST_ALERT_BUCKET = "last_alert_bucket"
     private const val KEY_LAST_ALERT_MS = "last_alert_ms"
 
@@ -129,6 +133,8 @@ object VpnWidgetStore {
             securityScore = storage.getInt(KEY_SECURITY_SCORE, 100),
             speedBoost = storage.getBoolean(KEY_SPEED_BOOST, false),
             expiryAlertsEnabled = storage.getBoolean(KEY_EXPIRY_ALERTS, true),
+            optimize4gPreset = storage.getBoolean(KEY_OPTIMIZE_4G, false),
+            autoDecoySni = storage.getBoolean(KEY_AUTO_DECOY_SNI, false),
         )
     }
 
@@ -143,6 +149,8 @@ object VpnWidgetStore {
         storage.putInt(KEY_SECURITY_SCORE, snapshot.securityScore)
         storage.putBoolean(KEY_SPEED_BOOST, snapshot.speedBoost)
         storage.putBoolean(KEY_EXPIRY_ALERTS, snapshot.expiryAlertsEnabled)
+        storage.putBoolean(KEY_OPTIMIZE_4G, snapshot.optimize4gPreset)
+        storage.putBoolean(KEY_AUTO_DECOY_SNI, snapshot.autoDecoySni)
     }
 
     internal fun pendingExpiryAlertFrom(
@@ -183,6 +191,8 @@ object VpnWidgetStore {
             putInt(KEY_SECURITY_SCORE, snapshot.securityScore)
             putBoolean(KEY_SPEED_BOOST, snapshot.speedBoost)
             putBoolean(KEY_EXPIRY_ALERTS, snapshot.expiryAlertsEnabled)
+            putBoolean(KEY_OPTIMIZE_4G, snapshot.optimize4gPreset)
+            putBoolean(KEY_AUTO_DECOY_SNI, snapshot.autoDecoySni)
         }
     }
 

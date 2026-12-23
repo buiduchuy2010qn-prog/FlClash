@@ -1,5 +1,6 @@
-- Sửa lỗi chữ ghi chú chồng lên nút Áp dụng chống DPI trong Trung tâm thông minh và chuẩn hóa khoảng cách cuối mục ở bảng Tài khoản cổng dịch vụ và Khách kết nối Wi-Fi
-- Giữ ổn định thông báo đẩy Zalo, Messenger và FCM khi màn hình tắt lâu bằng cơ chế làm mới mạng mềm không cắt kết nối nền đang sống
-- Tối ưu phát Wi-Fi VPN ổn định hơn với điều khiển tắc nghẽn BBR trên luồng Tether TUN và tự dọn trạng thái mạng thử nghiệm cũ trước khi bật
-- Bổ sung chọn đầy đủ 4 kiểu gói mồi Chống DPI (hello, swap, get, post), hỗ trợ sao lưu đồng bộ và sửa bộ đọc ServerHello giúp tự phục hồi TTL chính xác trên Viettel 0đ
-- Cải thiện tối ưu 4G với Keep-Alive 15 giây, bổ sung User-Agent di động cho node Vina 0đ HTTP cổng 80, nhận diện gói nền chính xác hơn và chuẩn hóa nhập/xuất tham số spoof
+- Thiết kế lại cấu trúc 13 màn hình và chuyển tab Công cụ sang Trung tâm có tìm kiếm nhanh, phân nhóm Tiện ích hằng ngày, Cơ bản và Lõi nâng cao
+- Thêm công tắc Chế độ Chuyên gia (tắt mặc định) giúp ẩn các mục cấu hình kỹ thuật sâu như Mạng, Chung, Nâng cao, DNS, MITM, Tailscale và Quy tắc khỏi giao diện phổ thông
+- Chặn thực sự lưu lượng QUIC UDP cổng 443 và 853 khi bật chế độ Tối ưu 4G và SIM 0đ trên cả chế độ Quy tắc lẫn Toàn cục trong nhân Concord
+- Hợp nhất các bảng Tối ưu mạng và Chống DPI, Chẩn đoán mạng, Thiết lập ADB/Shizuku không dây, Quyền riêng tư và An toàn cùng Cài đặt Proxy; chuyển Bảo vệ 1 thiết bị sang chụp và khôi phục cấu hình đối xứng
+- Đồng bộ trạng thái Tối ưu 4G và Auto Decoy SNI lên Widget màn hình chính Android, bổ sung công tắc nhanh trên khay hệ thống desktop và mở rộng sao lưu đồng bộ Chế độ Chuyên gia cùng Bảo vệ 1 thiết bị
+- Sửa lỗi thẻ hướng dẫn người mới trên Tổng quan không dừng hiệu ứng khi cuộn khuất màn hình và vẫn hiển thị lúc chỉnh sửa bố cục

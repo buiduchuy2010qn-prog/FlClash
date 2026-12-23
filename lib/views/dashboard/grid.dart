@@ -27,7 +27,7 @@ extension DashboardWidgetGrid on DashboardWidget {
     DashboardWidget.memoryInfo ||
     DashboardWidget.usageToday ||
     DashboardWidget.dailyTraffic ||
-    DashboardWidget.carrierBank => false,
+    DashboardWidget.quickControl => false,
   };
 
   double gridRowHeight(DashboardRowHeights heights) => switch (this) {
@@ -42,7 +42,7 @@ extension DashboardWidgetGrid on DashboardWidget {
     DashboardWidget.memoryInfo ||
     DashboardWidget.usageToday ||
     DashboardWidget.dailyTraffic ||
-    DashboardWidget.carrierBank => heights.middle,
+    DashboardWidget.quickControl => heights.middle,
     DashboardWidget.proxyGroups ||
     DashboardWidget.connectionStats => heights.summary,
   };
@@ -61,7 +61,7 @@ extension DashboardWidgetGrid on DashboardWidget {
     DashboardWidget.memoryInfo ||
     DashboardWidget.usageToday ||
     DashboardWidget.dailyTraffic ||
-    DashboardWidget.carrierBank => true,
+    DashboardWidget.quickControl => true,
   };
 
   /// The outline of what [gridCard] draws, or null where that is no one card.
@@ -104,7 +104,7 @@ extension DashboardWidgetGrid on DashboardWidget {
       DashboardWidget.memoryInfo => const MemoryInfo(),
       DashboardWidget.usageToday => const UsageTodayCard(),
       DashboardWidget.dailyTraffic => const DailyTrafficCard(),
-      DashboardWidget.carrierBank => const CarrierBankCard(),
+      DashboardWidget.quickControl => const QuickControlCard(),
     };
   }
 }

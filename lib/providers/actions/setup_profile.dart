@@ -53,12 +53,18 @@ class _SetupProfileBuilder {
       forceSnifferEnable: flags.forceSnifferEnable,
     );
     final adBlockRules = flags.adBlock ? buildAdBlockRules() : const <Rule>[];
+    final quicBlockRules = flags.optimize4g
+        ? buildQuicBlockRules()
+        : const <Rule>[];
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
     final rules = isCustom
-        ? _injectAdBlockRules(setupState.rules, adBlockRules)
+        ? [
+            ...quicBlockRules,
+            ..._injectAdBlockRules(setupState.rules, adBlockRules),
+          ]
         : <Rule>[];
-    final addedRules = !isCustom && flags.adBlock
-        ? [...setupState.addedRules, ...adBlockRules]
+    final addedRules = !isCustom
+        ? [...quicBlockRules, ...setupState.addedRules, ...adBlockRules]
         : setupState.addedRules;
     final effectiveOverrides = _effectiveOverrides(
       setupState.overrides,

@@ -289,6 +289,8 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(tetherIncludeUsbProvider);
     ref.invalidate(autoSwitchNodeByNetworkProvider);
     ref.invalidate(rootHotspotShareProvider);
+    ref.invalidate(expertModeProvider);
+    ref.invalidate(singleDeviceGuardProvider);
     ref.invalidate(subscriptionInsightsProvider);
     ref.invalidate(portalAccountsProvider);
     ref.invalidate(wallpaperProvider);
@@ -325,6 +327,8 @@ class BackupAction extends _$BackupAction {
       ref.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
       ref.read(autoSwitchNodeByNetworkProvider.notifier).ensureHydrated(),
       ref.read(rootHotspotShareProvider.notifier).ensureHydrated(),
+      ref.read(expertModeProvider.notifier).ensureHydrated(),
+      ref.read(singleDeviceGuardProvider.notifier).ensureHydrated(),
       ref.read(wallpaperProvider.notifier).ensureHydrated(),
     ]);
     if (!ref.mounted) {

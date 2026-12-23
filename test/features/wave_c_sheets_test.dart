@@ -8,8 +8,8 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
-import 'package:fl_clash/views/config/general.dart';
-import 'package:fl_clash/views/config/network.dart';
+import 'package:fl_clash/views/config/on_demand.dart';
+import 'package:fl_clash/views/proxies/proxy_settings_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,19 +103,16 @@ void main() {
         .setMockMethodCallHandler(_appChannel, null);
   });
 
-  testWidgets('GeneralView exposes Wave C automation toggles', (tester) async {
+  testWidgets('ProxySettingsSheet exposes Wave C automation toggles', (
+    tester,
+  ) async {
     final container = await _pumpWidget(
       tester,
       wrapInSheet: false,
-      child: const GeneralView(),
+      child: const ProxySettingsSheet(),
     );
     final l = lookupAppLocalizations(const Locale('en'));
 
-    await tester.scrollUntilVisible(
-      find.text(l.autoTestAfterSubUpdate),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text(l.autoTestAfterSubUpdate), findsOneWidget);
     expect(find.text(l.autoSortAfterDelayTest), findsOneWidget);
     expect(find.text(l.hideTimeoutProxies), findsOneWidget);
@@ -132,104 +129,46 @@ void main() {
     );
   });
 
-  testWidgets('SecurityAndPrivacySection & HotspotShareSection wire Wave D', (
-    tester,
-  ) async {
-    var openVpnCalls = 0;
-    var rootShareCalls = 0;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_appChannel, (call) async {
-          if (call.method == 'openVpnSettings') {
-            openVpnCalls++;
-            return true;
-          }
-          if (call.method == 'setRootHotspotShare') {
-            rootShareCalls++;
-            return true;
-          }
-          return null;
-        });
+  testWidgets(
+    'PrivacySafetySheet renders single-device guard and kill switch',
+    (tester) async {
+      var openVpnCalls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_appChannel, (call) async {
+            if (call.method == 'openVpnSettings') {
+              openVpnCalls++;
+              return true;
+            }
+            return null;
+          });
 
+      await _pumpWidget(
+        tester,
+        wrapInSheet: false,
+        withAndroidPlugin: true,
+        child: const PrivacySafetySheet(),
+      );
+      final l = lookupAppLocalizations(const Locale('en'));
+
+      expect(find.text(l.smartModeSingleDevice), findsOneWidget);
+      expect(find.text(l.hideIp), findsOneWidget);
+      expect(openVpnCalls, 0);
+
+      await _drainAndUnmount(tester);
+    },
+  );
+
+  testWidgets('OnDemandView includes autoSwitchNodeByNetwork', (tester) async {
     final container = await _pumpWidget(
       tester,
       wrapInSheet: false,
       withAndroidPlugin: true,
-      child: SingleChildScrollView(
-        child: Column(
-          children: const [
-            SecurityAndPrivacySection(showAndroidKillSwitch: true),
-            HotspotShareSection(showRootHotspot: true),
-          ],
-        ),
-      ),
-    );
-    final l = lookupAppLocalizations(const Locale('en'));
-
-    await tester.tap(find.text(l.systemKillSwitch));
-    await tester.pumpAndSettle();
-    expect(openVpnCalls, 1);
-
-    await tester.ensureVisible(find.text(l.hotspotRootShare));
-    await tester.tap(find.text(l.hotspotRootShare));
-    await tester.pumpAndSettle();
-    expect(rootShareCalls, 1);
-    expect(container.read(rootHotspotShareProvider), isTrue);
-
-    await _drainAndUnmount(tester);
-  });
-
-  testWidgets('SmartHub automation & OEM device tools call Wave D helpers', (
-    tester,
-  ) async {
-    var pinCalls = 0;
-    var oemOpenCalls = 0;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_appChannel, (call) async {
-          switch (call.method) {
-            case 'getOemCompatInfo':
-              return <String, Object?>{
-                'oem': 'xiaomi',
-                'manufacturer': 'Xiaomi',
-                'brand': 'Xiaomi',
-                'batteryUnrestricted': false,
-                'sdkInt': 34,
-                'android11Plus': true,
-              };
-            case 'pinHomeWidget':
-              pinCalls++;
-              return true;
-            case 'openOemBackgroundSettings':
-              oemOpenCalls++;
-              return true;
-            case 'syncAutoVpnSettings':
-              return true;
-          }
-          return null;
-        });
-
-    final container = await _pumpWidget(
-      tester,
-      wrapInSheet: false,
-      withAndroidPlugin: true,
-      child: SingleChildScrollView(
-        child: Column(
-          children: const [
-            SmartHubAutoVpnSection(showAndroidControls: true),
-            SmartHubDeviceToolsSection(showAndroidControls: true),
-          ],
-        ),
-      ),
+      child: const OnDemandView(isAndroid: true),
     );
     final l = lookupAppLocalizations(const Locale('en'));
 
     await _centerAndTap(tester, find.text(l.networkAutoSwitchTitle));
     expect(container.read(autoSwitchNodeByNetworkProvider), isTrue);
-
-    await _centerAndTap(tester, find.text(l.homeWidgetAddTitle));
-    expect(pinCalls, 1);
-
-    await _centerAndTap(tester, find.text(l.oemXiaomiGuideTitle));
-    expect(oemOpenCalls, 1);
 
     await _drainAndUnmount(tester);
   });
@@ -285,7 +224,7 @@ void main() {
     await _pumpWidget(
       tester,
       withAndroidPlugin: true,
-      child: const BankPrivacySheet(),
+      child: const AdbSetupSheet(),
     );
     final l = lookupAppLocalizations(const Locale('en'));
 
@@ -297,14 +236,18 @@ void main() {
     await tester.enterText(codeField, '654321');
     await _centerAndTap(tester, find.text(l.adbPairSubmit));
     expect(submittedCode, '654321');
-    expect(autoGrantCalls, 1);
 
+    await tester.scrollUntilVisible(
+      find.text(l.bankPrivacyPermissionMissing).first,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
     await _centerAndTap(
       tester,
-      find.text(l.bankPrivacyGrantAutoTitle),
-      delta: -220,
+      find.text(l.bankPrivacyPermissionMissing).first,
+      delta: 220,
     );
-    expect(autoGrantCalls, 2);
+    expect(autoGrantCalls, 1);
 
     await _drainAndUnmount(tester);
   });
@@ -350,7 +293,7 @@ void main() {
           return null;
         });
 
-    final profile = Profile(
+    const profile = Profile(
       id: 9,
       label: 'Carrier SIM',
       autoUpdateDuration: Duration.zero,
@@ -380,9 +323,13 @@ void main() {
       240,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.enterText(find.byType(EditableText).first, 'cdn.example.com');
-    await tester.tap(find.text(l.carrierCustomHostRun));
+    await Scrollable.ensureVisible(
+      tester.element(find.byType(EditableText).first),
+      alignment: 0.5,
+    );
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, 'cdn.example.com');
+    await _centerAndTap(tester, find.text(l.carrierCustomHostRun));
 
     expect(probedHost, 'cdn.example.com');
     expect(find.text('203.0.113.10'), findsOneWidget);

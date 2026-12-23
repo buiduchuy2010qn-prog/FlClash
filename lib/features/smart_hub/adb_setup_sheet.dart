@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'bank_privacy_adb_section.dart';
+import 'tether_hub_sections.dart';
+
+Future<void> showAdbSetupSheet(BuildContext context) {
+  return showNestedSheet<void>(context, builder: (_) => const AdbSetupSheet());
+}
+
+class AdbSetupSheet extends ConsumerStatefulWidget {
+  const AdbSetupSheet({super.key});
+
+  @override
+  ConsumerState<AdbSetupSheet> createState() => _AdbSetupSheetState();
+}
+
+class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
+  late final ScrollController _controller;
+  late final TextEditingController _codeController;
+  late final TextEditingController _hostController;
+  late final TextEditingController _portController;
+  ShizukuTetherStatus _tetherStatus = const ShizukuTetherStatus.unsupported();
+  AdbPairingStatus _pairingStatus = const AdbPairingStatus.unsupported();
+  BankPrivacyStatus _bankStatus = const BankPrivacyStatus.unsupported();
+  var _loading = true;
+  var _busy = false;
+  var _pairing = false;
+  var _showManualPair = false;
+  String? _pairFeedback;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = sheetScrollController(context);
+    _codeController = TextEditingController();
+    _hostController = TextEditingController(text: '127.0.0.1');
+    _portController = TextEditingController();
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _codeController.dispose();
+    _hostController.dispose();
+    _portController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    final actions = ref.read(systemActionProvider.notifier);
+    if (plugin == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final results = await Future.wait<Object>([
+        plugin.getShizukuTetherStatus(),
+        actions.getAdbPairingStatus(),
+        plugin.getBankPrivacyStatus(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _tetherStatus = results[0] as ShizukuTetherStatus;
+        _pairingStatus = results[1] as AdbPairingStatus;
+        _bankStatus = results[2] as BankPrivacyStatus;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _togglePairingNotification() async {
+    final l = context.appLocalizations;
+    final actions = ref.read(systemActionProvider.notifier);
+    if (_pairingStatus.pairingServiceRunning) {
+      await actions.cancelAdbPairing();
+      if (mounted) await _refresh();
+      return;
+    }
+    final res = await actions.startAdbPairing();
+    if (!mounted) return;
+    setState(() => _pairingStatus = res);
+    if (res.hasDiscoveredPort) {
+      final host = res.discoveredHost.isNotEmpty
+          ? res.discoveredHost
+          : '127.0.0.1';
+      _hostController.text = host;
+      _portController.text = '${res.discoveredPort}';
+      dialogs.showBanner(
+        l.adbPairNotificationDetected(host, res.discoveredPort),
+        level: BannerLevel.success,
+      );
+    } else if (res.shown) {
+      dialogs.showBanner(l.adbPairNotificationShown);
+    }
+  }
+
+  Future<void> _setAdbTcpMode(bool enable) async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null) return;
+    setState(() => _busy = true);
+    try {
+      final next = await plugin.setAdbTcpMode(enabled: enable);
+      if (mounted) setState(() => _tetherStatus = next);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _submitCode({
+    required String code,
+    String? host,
+    int? port,
+  }) async {
+    final l = context.appLocalizations;
+    if (code.length != 6 || int.tryParse(code) == null) {
+      setState(() => _pairFeedback = l.adbPairInvalidCode);
+      return false;
+    }
+    final actions = ref.read(systemActionProvider.notifier);
+    setState(() {
+      _pairing = true;
+      _pairFeedback = null;
+    });
+    try {
+      final res = await actions.submitAdbPairingCode(
+        code: code,
+        host: host,
+        port: port,
+      );
+      if (!mounted) return false;
+      setState(() {
+        _pairFeedback = res.message.isNotEmpty ? res.message : null;
+        if (res.status case final updated?) {
+          _pairingStatus = updated;
+        }
+      });
+      if (res.message.isNotEmpty) {
+        dialogs.showBanner(
+          res.message,
+          level: res.ok ? BannerLevel.success : BannerLevel.error,
+        );
+      }
+      if (res.ok) {
+        _codeController.clear();
+        await _refresh();
+      }
+      return res.ok;
+    } finally {
+      if (mounted) setState(() => _pairing = false);
+    }
+  }
+
+  Future<void> _autoGrantBankPermission() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final res = await plugin.autoGrantBankPermissionViaAdb();
+      if (!mounted) return;
+      final msg = res.ok ? res.message : res.error;
+      if (msg.isNotEmpty) {
+        dialogs.showBanner(
+          msg,
+          level: res.ok ? BannerLevel.success : BannerLevel.warning,
+        );
+      }
+      await _refresh();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final actions = ref.read(systemActionProvider.notifier);
+    final plugin = ref.read(mobileAppPluginProvider);
+    return Scaffold(
+      title: l.adbSetupTitle,
+      iconActions: [
+        IconButtonData(
+          glyph: AppGlyphs.refresh,
+          tooltip: l.update,
+          isLoading: _loading,
+          onPressed: _loading ? null : () => unawaited(_refresh()),
+        ),
+      ],
+      body: Builder(
+        builder: (context) => CustomScrollView(
+          controller: _controller,
+          slivers: [
+            SliverPadding(
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 20 + context.bottomInset,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  TetherAdbPairingSection(
+                    status: _tetherStatus,
+                    pairingStatus: _pairingStatus,
+                    pairing: _pairing,
+                    showManualPair: _showManualPair,
+                    pairFeedback: _pairFeedback,
+                    codeController: _codeController,
+                    hostController: _hostController,
+                    portController: _portController,
+                    onTogglePairingNotification: () =>
+                        unawaited(_togglePairingNotification()),
+                    onOpenWirelessDebugging: () =>
+                        unawaited(actions.openWirelessDebuggingSettings()),
+                    onToggleTcpMode: (v) => unawaited(_setAdbTcpMode(v)),
+                    onOpenDeveloperOptions: () =>
+                        unawaited(actions.openDeveloperOptions()),
+                    onToggleManualPair: (v) =>
+                        setState(() => _showManualPair = v),
+                    onSubmitManualPair: () => unawaited(
+                      _submitCode(
+                        code: _codeController.text.trim(),
+                        host: _hostController.text.trim(),
+                        port: int.tryParse(_portController.text.trim()),
+                      ),
+                    ),
+                  ),
+                  if (!_bankStatus.hasWriteSecureSettings) ...[
+                    const SizedBox(height: infoSectionSpacing),
+                    generateSection(
+                      title: l.bankPrivacyTitle,
+                      items: [
+                        ListItem(
+                          leading: GlyphIcon(
+                            AppGlyphs.key,
+                            color: colors.warning,
+                          ),
+                          title: Text(l.bankPrivacyPermissionMissing),
+                          subtitle: Text(l.adbSetupDesc),
+                          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                          onTap: _busy
+                              ? null
+                              : () => unawaited(_autoGrantBankPermission()),
+                        ),
+                      ],
+                    ),
+                    BankPrivacySetupSection(
+                      status: _bankStatus,
+                      disabled: _busy || _loading,
+                      onRecheck: () => unawaited(_refresh()),
+                    ),
+                  ],
+                  if (plugin != null) ...[
+                    const SizedBox(height: infoSectionSpacing),
+                    generateSection(
+                      title: 'Shizuku',
+                      last: true,
+                      items: [
+                        DetailRow(
+                          title: l.status,
+                          value: Text(
+                            _tetherStatus.state.name,
+                            style: AppTextStyle.subheadline.of(
+                              context,
+                              emphasized: true,
+                            ),
+                          ),
+                        ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.openExternal),
+                          title: Text(l.shizukuOpenApp),
+                          onTap: () => unawaited(plugin.openShizukuApp()),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

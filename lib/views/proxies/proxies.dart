@@ -4,6 +4,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/proxies/list.dart';
+import 'package:fl_clash/views/proxies/proxy_settings_sheet.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +40,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     BuildContext context,
     ProxiesStyleProps style,
     bool autoFailover,
+    bool singleDevice,
   ) {
     final appLocalizations = context.appLocalizations;
     return [
@@ -102,20 +104,10 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
               _updateStyle((state) => state.copyWith(iconStyle: iconStyle)),
         ),
       PopupMenuItem(
-        glyph: AppGlyphs.eyeOff,
-        label: appLocalizations.hideTimeoutProxies,
-        checked: style.hideTimeoutProxies,
+        glyph: AppGlyphs.sliders,
+        label: appLocalizations.proxySettingsTitle,
         section: const PopupMenuSection(),
-        onPressed: () => _updateStyle(
-          (state) =>
-              state.copyWith(hideTimeoutProxies: !state.hideTimeoutProxies),
-        ),
-      ),
-      PopupMenuItem(
-        glyph: AppGlyphs.swap,
-        label: appLocalizations.autoFailover,
-        checked: autoFailover,
-        onPressed: () => ref.read(autoFailoverProvider.notifier).toggle(),
+        onPressed: () => showProxySettingsSheet(context),
       ),
     ];
   }
@@ -161,6 +153,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   Widget build(BuildContext context) {
     final style = ref.watch(proxiesStyleSettingProvider);
     final autoFailover = ref.watch(autoFailoverProvider);
+    final singleDevice = ref.watch(singleDeviceGuardProvider);
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
     final picker = widget.picker;
     final primaryAction = _buildPrimaryAction();
@@ -186,10 +179,20 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             },
             tooltip: context.appLocalizations.scrollToSelected,
           ),
+        if (!picker)
+          IconButtonData(
+            glyph: AppGlyphs.sliders,
+            tooltip: singleDevice
+                ? context.appLocalizations.autoFailoverLockedLabel
+                : (autoFailover
+                      ? context.appLocalizations.autoFailoverOnLabel
+                      : context.appLocalizations.proxySettingsTitle),
+            onPressed: () => showProxySettingsSheet(context),
+          ),
       ],
       menuItems: picker
           ? const []
-          : _buildMenuItems(context, style, autoFailover),
+          : _buildMenuItems(context, style, autoFailover, singleDevice),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
       body: switch (style.type) {

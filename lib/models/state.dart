@@ -41,6 +41,8 @@ abstract class TrayState with _$TrayState {
     @Default(true) bool monochromeTrayIcon,
     required bool safeMode,
     @Default({}) Map<HotAction, HotKeyAction> hotKeys,
+    @Default(false) bool autoDecoySni,
+    @Default(false) bool allowLan,
   }) = _TrayState;
 }
 

@@ -193,7 +193,7 @@ const _$DashboardWidgetEnumMap = {
   DashboardWidget.memoryInfo: 'memoryInfo',
   DashboardWidget.usageToday: 'usageToday',
   DashboardWidget.dailyTraffic: 'dailyTraffic',
-  DashboardWidget.carrierBank: 'carrierBank',
+  DashboardWidget.quickControl: 'quickControl',
 };
 
 _AccessControlProps _$AccessControlPropsFromJson(Map<String, dynamic> json) =>

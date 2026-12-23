@@ -553,6 +553,8 @@ class App extends AppIconSource {
     int securityScore = 100,
     bool speedBoost = false,
     bool expiryAlertsEnabled = true,
+    bool optimize4gPreset = false,
+    bool autoDecoySni = false,
   }) => _invokeBoolSafe('updateWidgetState', {
     'profileName': profileName,
     'activeNode': activeNode,
@@ -564,6 +566,8 @@ class App extends AppIconSource {
     'securityScore': securityScore,
     'speedBoost': speedBoost,
     'expiryAlertsEnabled': expiryAlertsEnabled,
+    'optimize4gPreset': optimize4gPreset,
+    'autoDecoySni': autoDecoySni,
   });
 
   Future<bool> canPinHomeWidget() => _invokeBoolSafe('canPinHomeWidget');

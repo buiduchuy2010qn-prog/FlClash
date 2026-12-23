@@ -16,6 +16,8 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'usage_all.dart';
 import 'usage_detail.dart';
+import 'usage_live.dart';
+import 'usage_recording_sheet.dart';
 import 'usage_summary.dart';
 
 const _dimensions = [
@@ -58,6 +60,7 @@ class _UsageViewState extends ConsumerState<UsageView>
   late final ScrollController _controller;
   late var _period = ref.read(appSettingProvider).usagePeriod;
   var _offset = 0;
+  var _liveMode = false;
   var _today = _currentDay();
   int? _selected;
   _Shown? _shown;
@@ -212,30 +215,62 @@ class _UsageViewState extends ConsumerState<UsageView>
     );
     final history = recording ? null : ref.watch(usageRecordedProvider);
     final recorded = history == null || history.hasError ? true : history.value;
-    final loading = recorded == null || (recorded && shown == null);
+    final loading =
+        !_liveMode && (recorded == null || (recorded && shown == null));
+    final modeSwitcher = ConnectedButtonBar<bool>(
+      segments: [(false, l.trafficHistoryTab), (true, l.trafficLiveTab)],
+      value: _liveMode,
+      onChanged: (value) => setState(() => _liveMode = value),
+    );
     return Scaffold(
       title: l.trafficUsage,
       isLoading: loading,
-      body: loading
+      iconActions: [
+        IconButtonData(
+          glyph: AppGlyphs.sliders,
+          tooltip: l.trafficRecordingTitle,
+          onPressed: () => showTrafficRecordingSheet(context),
+        ),
+      ],
+      body: _liveMode
+          ? UsageLivePanel(header: modeSwitcher)
+          : loading
           ? const SizedBox.expand()
-          : !recorded
-          ? NullStatus(
-              label: l.usageOff,
-              description: l.usageOffDesc,
-              illustration: NullStatusIllustration.usage,
-              action: TonalButton(
-                size: TonalButtonSize.bar,
-                label: l.turnOn,
-                onPressed: () => turnOnUsage(ref),
-              ),
+          : recorded != true
+          ? Column(
+              children: [
+                Padding(
+                  padding: context.listInsets.page(
+                    top: context.contentTopPadding,
+                    bottom: 8,
+                  ),
+                  child: modeSwitcher,
+                ),
+                Expanded(
+                  child: NullStatus(
+                    label: l.usageOff,
+                    description: l.usageOffDesc,
+                    illustration: NullStatusIllustration.usage,
+                    action: TonalButton(
+                      size: TonalButtonSize.bar,
+                      label: l.turnOn,
+                      onPressed: () => turnOnUsage(ref),
+                    ),
+                  ),
+                ),
+              ],
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                final items = _items(
-                  shown!,
-                  recording: recording,
-                  wide: constraints.maxWidth >= _columnsFrom,
-                );
+                final items = [
+                  modeSwitcher,
+                  const SizedBox(height: 12),
+                  ..._items(
+                    shown!,
+                    recording: recording,
+                    wide: constraints.maxWidth >= _columnsFrom,
+                  ),
+                ];
                 return PrismListView(
                   controller: _controller,
                   itemCount: items.length,

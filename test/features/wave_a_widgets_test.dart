@@ -1,11 +1,11 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+import 'package:fl_clash/views/usage/usage_live.dart';
+import 'package:fl_clash/views/usage/usage_recording_sheet.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -19,27 +19,6 @@ import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 const _appChannel = MethodChannel('$packageName/app');
-const _grantCmd =
-    'pm grant $packageName android.permission.WRITE_SECURE_SETTINGS';
-const _adbGrantCmd = 'adb shell $_grantCmd';
-
-Map<String, Object?> _bankStatusMap({required bool hidden}) {
-  return <String, Object?>{
-    'supported': true,
-    'sdkInt': 34,
-    'hasWriteSecureSettings': true,
-    'developerOptionsEnabled': true,
-    'usbDebuggingEnabled': !hidden,
-    'wirelessDebuggingEnabled': false,
-    'exposedCount': hidden ? 0 : 1,
-    'isBankSafe': hidden,
-    'debugOnlyHidden': hidden,
-    'stealthMode': 'debug_only',
-    'stealthActive': hidden,
-    'grantCommand': _grantCmd,
-    'adbGrantCommand': _adbGrantCmd,
-  };
-}
 
 Future<ProviderContainer> _pumpWidget(
   WidgetTester tester, {
@@ -92,39 +71,27 @@ void main() {
         .setMockMethodCallHandler(_appChannel, null);
   });
 
-  testWidgets('DailyTrafficSheet shows stats and range buttons', (
-    tester,
-  ) async {
-    final container = await _pumpWidget(
-      tester,
-      child: const DailyTrafficSheet(),
-    );
+  testWidgets('TrafficRecordingSheet shows both tiers', (tester) async {
+    await _pumpWidget(tester, child: const TrafficRecordingSheet());
     await tester.pump();
 
-    container.read(dailyTrafficProvider.notifier)
-      ..resetSessionBaseline()
-      ..recordTotalSample(up: 1024 * 1024, down: 3 * 1024 * 1024);
-    await tester.pump();
+    expect(find.text('Tier 1 · Lightweight daily totals'), findsNWidgets(2));
+    expect(find.text('Tier 2 · Deep SQLite analytics'), findsNWidgets(2));
 
-    expect(find.text('Daily traffic'), findsOneWidget);
-    expect(find.text('7D'), findsOneWidget);
-    expect(find.text('14D'), findsOneWidget);
-    expect(find.text('30D'), findsOneWidget);
-    expect(find.text('Period Total'), findsOneWidget);
-
-    await tester.tap(find.text('14D'));
-    await tester.pump();
-    expect(find.text('30-Day Forecast'), findsOneWidget);
-
-    container.read(dailyTrafficProvider.notifier).discardPendingSave();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('AppTrafficSheet lists tracked apps and sort modes', (
+  testWidgets('UsageLivePanel lists tracked apps and toggles sort', (
     tester,
   ) async {
-    final container = await _pumpWidget(tester, child: const AppTrafficSheet());
+    final container = await _pumpWidget(
+      tester,
+      child: const Scaffold(
+        title: 'Traffic',
+        body: UsageLivePanel(header: SizedBox.shrink()),
+      ),
+    );
     container.read(requestsProvider.notifier).addRequests([
       TrackerInfo(
         id: 7,
@@ -144,15 +111,8 @@ void main() {
         .ingestConnections(container.read(requestsProvider).list);
     await tester.pump();
 
-    expect(find.text('App Network Usage'), findsOneWidget);
     expect(find.text('Google Chrome'), findsOneWidget);
-    expect(find.byType(GroupedSectionItem), findsNWidgets(2));
-    expect(find.text('Live Speed'), findsOneWidget);
-    expect(find.text('Total Data'), findsOneWidget);
-
-    await tester.tap(find.text('Total Data'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Reset session usage'));
+    await tester.tap(find.text('Reset session usage'));
     await tester.pump();
     expect(tester.takeException(), isNull);
 
@@ -224,7 +184,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('CarrierBankCard fits desktop standard, compact, and 1.4x', (
+  testWidgets('QuickControlCard fits desktop standard, compact, and 1.4x', (
     tester,
   ) async {
     List<String> clipped() => [
@@ -255,7 +215,7 @@ void main() {
               child: SizedBox(
                 width: 280,
                 height: baseHeight * scale,
-                child: const CarrierBankCard(),
+                child: const QuickControlCard(),
               ),
             ),
           ),
@@ -268,73 +228,11 @@ void main() {
     }
   });
 
-  testWidgets('CarrierBankCard shows data plan and bank toggle', (
+  testWidgets('QuickControlCard shows quick tiles cleanly on mobile', (
     tester,
   ) async {
-    var hidden = false;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_appChannel, (call) async {
-          switch (call.method) {
-            case 'getBankPrivacyStatus':
-              return _bankStatusMap(hidden: hidden);
-            case 'enableBankPrivacy':
-              hidden = true;
-              return <String, Object?>{
-                'ok': true,
-                'permissionRequired': false,
-                'grantCommand': _grantCmd,
-                'adbGrantCommand': _adbGrantCmd,
-                'message': 'Debugging hidden',
-                'error': '',
-                'status': _bankStatusMap(hidden: true),
-              };
-            case 'disableBankPrivacy':
-              hidden = false;
-              return <String, Object?>{
-                'ok': true,
-                'permissionRequired': false,
-                'grantCommand': _grantCmd,
-                'adbGrantCommand': _adbGrantCmd,
-                'message': 'Debugging restored',
-                'error': '',
-                'status': _bankStatusMap(hidden: false),
-              };
-            case 'probeCarrierPlans':
-              return <String, Object?>{
-                'ok': true,
-                'carrier': 'VinaPhone',
-                'state': 'zero_rated_detected',
-                'hasGeneralData': false,
-                'dnsWorks': true,
-                'http80Open': true,
-                'reachablePlans': [
-                  {'id': 'tiktok', 'protocol': 'TLS 443', 'latencyMs': 42},
-                ],
-              };
-            default:
-              return null;
-          }
-        });
-
-    const gib = 1024 * 1024 * 1024;
-    final expire =
-        DateTime.now().add(const Duration(days: 15)).millisecondsSinceEpoch ~/
-        1000;
-    final profile = Profile.normal(label: 'Main Plan').copyWith(
-      subscriptionInfo: SubscriptionInfo(
-        total: 100 * gib,
-        download: 20 * gib,
-        expire: expire,
-      ),
-    );
-
     await _pumpWidget(
       tester,
-      profiles: [profile],
-      overrides: [
-        mobileAppPluginProvider.overrideWithValue(App()),
-        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-      ],
       child: const Scaffold(
         title: 'Dashboard',
         body: Padding(
@@ -342,22 +240,17 @@ void main() {
           child: DashboardDensityScope(
             density: DashboardDensity.mobile,
             scale: 1,
-            child: CarrierBankCard(),
+            child: QuickControlCard(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('4G Zero-Rated & Bank Shield'), findsOneWidget);
-    expect(find.text('VinaPhone'), findsOneWidget);
-    expect(find.text('Hide Debugging (Bank)'), findsOneWidget);
-
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-
-    expect(hidden, isTrue);
-    expect(find.text('Safe to Open Banking Apps'), findsOneWidget);
+    expect(find.text('Quick controls'), findsOneWidget);
+    expect(find.text('Network & DPI'), findsOneWidget);
+    expect(find.text('Hotspot & LAN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));

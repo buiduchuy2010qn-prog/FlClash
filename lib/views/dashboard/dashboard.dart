@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/features/smart_hub/smart_hub.dart';
+import 'package:fl_clash/features/smart_hub/network_optimize_sheet.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -20,6 +20,7 @@ import 'slot_sheet.dart';
 import 'status_settings.dart';
 import 'style.dart';
 import 'widget_registry.dart';
+import 'widgets/card.dart';
 import 'widgets/widgets.dart';
 
 const _maxColumnWidth = 440.0;
@@ -114,12 +115,6 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             )
           : null,
       iconActions: [
-        if (!editing)
-          IconButtonData(
-            glyph: AppGlyphs.sparkle,
-            tooltip: appLocalizations.smartHubTitle,
-            onPressed: () => unawaited(showSmartHubSheet(context)),
-          ),
         if (!editing)
           IconButtonData(
             glyph: AppGlyphs.edit,
@@ -483,30 +478,79 @@ class _MobileDashboard extends ConsumerWidget {
               // A lazy list estimates the cards it has not laid out from the
               // ones it has; cards this uneven move the scroll end as it goes.
               sliver: SliverToBoxAdapter(
-                child: DashboardFlow(
-                  platform: platform,
-                  widgets: [
-                    for (final widget in saved)
-                      if (widget.platforms.contains(platform)) widget,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: gap,
+                  children: [
+                    if (!editing &&
+                        ref.watch(profilesProvider.select((p) => p.isEmpty)))
+                      const _OnScreen(child: _OnboardingCard()),
+                    DashboardFlow(
+                      platform: platform,
+                      widgets: [
+                        for (final widget in saved)
+                          if (widget.platforms.contains(platform)) widget,
+                      ],
+                      twoColumns: false,
+                      gap: gap,
+                      editing: editing,
+                      revealPadding: EdgeInsets.only(top: top, bottom: bottom),
+                      cardBuilder: (widget, {required editing}) {
+                        final card = RepaintBoundary(
+                          key: cardKeyOf(widget),
+                          child: widget.card,
+                        );
+                        return editing ? card : _OnScreen(child: card);
+                      },
+                      onDone: onDone,
+                    ),
                   ],
-                  twoColumns: false,
-                  gap: gap,
-                  editing: editing,
-                  revealPadding: EdgeInsets.only(top: top, bottom: bottom),
-                  cardBuilder: (widget, {required editing}) {
-                    final card = RepaintBoundary(
-                      key: cardKeyOf(widget),
-                      child: widget.card,
-                    );
-                    return editing ? card : _OnScreen(child: card);
-                  },
-                  onDone: onDone,
                 ),
               ),
             );
           },
         ),
       ],
+    );
+  }
+}
+
+class _OnboardingCard extends ConsumerWidget {
+  const _OnboardingCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return DashboardCard(
+      semanticLabel: l.onboardingTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          DashboardCardHeader(
+            glyph: AppGlyphs.sparkle,
+            title: l.onboardingTitle,
+          ),
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.addCircle, color: colors.primary),
+            title: Text(l.onboardingStep1Title),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => ref.read(currentPageLabelProvider.notifier).value =
+                PageLabel.profiles,
+          ),
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.bolt, color: colors.primary),
+            title: Text(l.onboardingStep2Title),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => unawaited(showNetworkOptimizeSheet(context)),
+          ),
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.power, color: colors.success),
+            title: Text(l.onboardingStep3Title),
+          ),
+        ],
+      ),
     );
   }
 }

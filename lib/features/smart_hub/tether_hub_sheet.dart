@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'adb_setup_sheet.dart';
 import 'bank_privacy_sheet.dart';
 import 'hotspot_automation_sheet.dart';
 import 'hotspot_qr_sheet.dart';
@@ -56,16 +57,12 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   static ShizukuTetherStatus? _cachedAndroidStatus;
 
   late final ScrollController _controller;
-  final _adbHostController = TextEditingController();
-  final _adbPortController = TextEditingController();
-  final _adbCodeController = TextEditingController();
   final _liveExtraSecondsNotifier = ValueNotifier<int>(0);
   final Map<String, int> _liveClientFloorSec = {};
 
   late ShizukuTetherStatus _status =
       _cachedAndroidStatus ?? const ShizukuTetherStatus.unsupported();
   BankPrivacyStatus? _bankPrivacy;
-  AdbPairingStatus _adbPairingStatus = const AdbPairingStatus.unsupported();
   String _lanGatewayIp = '';
   List<String> _addresses = const [];
   String? _selectedAddress;
@@ -73,13 +70,11 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   late var _loadingAndroid = _cachedAndroidStatus == null;
   var _loadingAddresses = true;
   var _refreshingAndroid = false;
+  var _showLanAndPermissions = false;
   var _toggling = false;
   bool? _pendingActive;
   var _applyingLan = false;
   String? _applyError;
-  var _pairing = false;
-  var _showManualPair = false;
-  String? _pairFeedback;
   var _busyRoot = false;
   bool? _liveRootActive;
 
@@ -134,9 +129,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     _liveClockTimer?.cancel();
     _liveExtraSecondsNotifier.dispose();
     _controller.dispose();
-    _adbHostController.dispose();
-    _adbPortController.dispose();
-    _adbCodeController.dispose();
     super.dispose();
   }
 
@@ -196,11 +188,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     _refreshingAndroid = true;
     try {
       final actions = ref.read(systemActionProvider.notifier);
-      final (next, bank, gatewayIp, adbPair, rootActive) = await (
+      final (next, bank, gatewayIp, rootActive) = await (
         plugin.getShizukuTetherStatus(),
         actions.getBankPrivacyStatus(),
         plugin.getHotspotLanGatewayIp(),
-        actions.getAdbPairingStatus(),
         actions.isRootHotspotActive(),
       ).wait;
       if (!mounted) return;
@@ -208,14 +199,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         _applyAndroidStatus(next);
         _bankPrivacy = bank;
         _lanGatewayIp = gatewayIp;
-        _adbPairingStatus = adbPair;
         _liveRootActive = rootActive;
-        if (adbPair.hasDiscoveredPort && _adbPortController.text.isEmpty) {
-          if (adbPair.discoveredHost.isNotEmpty) {
-            _adbHostController.text = adbPair.discoveredHost;
-          }
-          _adbPortController.text = '${adbPair.discoveredPort}';
-        }
       });
     } finally {
       _refreshingAndroid = false;
@@ -362,76 +346,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     }
   }
 
-  Future<void> _togglePairingNotification() async {
-    final l = context.appLocalizations;
-    final actions = ref.read(systemActionProvider.notifier);
-    if (_adbPairingStatus.pairingServiceRunning) {
-      await actions.cancelAdbPairing();
-      if (mounted) await _refreshAndroidStatus();
-      return;
-    }
-    final res = await actions.startAdbPairing();
-    if (!mounted) return;
-    setState(() => _adbPairingStatus = res);
-    if (res.hasDiscoveredPort) {
-      final host = res.discoveredHost.isNotEmpty
-          ? res.discoveredHost
-          : '127.0.0.1';
-      _adbHostController.text = host;
-      _adbPortController.text = '${res.discoveredPort}';
-      dialogs.showBanner(
-        l.adbPairNotificationDetected(host, res.discoveredPort),
-        level: BannerLevel.success,
-      );
-    } else if (res.shown) {
-      dialogs.showBanner(l.adbPairNotificationShown);
-    }
-  }
-
-  Future<void> _submitManualPair() async {
-    if (_pairing) return;
-    final l = context.appLocalizations;
-    final code = _adbCodeController.text.trim();
-    if (code.length != 6 || int.tryParse(code) == null) {
-      setState(() => _pairFeedback = l.adbPairInvalidCode);
-      return;
-    }
-    setState(() {
-      _pairing = true;
-      _pairFeedback = null;
-    });
-    try {
-      final host = _adbHostController.text.trim();
-      final port = int.tryParse(_adbPortController.text.trim());
-      final res = await ref
-          .read(systemActionProvider.notifier)
-          .submitAdbPairingCode(
-            code: code,
-            host: host.isEmpty ? null : host,
-            port: port,
-          );
-      if (!mounted) return;
-      setState(() {
-        _pairFeedback = res.message.isNotEmpty ? res.message : null;
-        if (res.status case final updated?) {
-          _adbPairingStatus = updated;
-        }
-      });
-      if (res.message.isNotEmpty) {
-        dialogs.showBanner(
-          res.message,
-          level: res.ok ? BannerLevel.success : BannerLevel.error,
-        );
-      }
-      if (res.ok) {
-        _adbCodeController.clear();
-        await _refreshAndroidStatus();
-      }
-    } finally {
-      if (mounted) setState(() => _pairing = false);
-    }
-  }
-
   Future<void> _toggleRootHotspot(bool enable) async {
     if (_busyRoot) return;
     final l = context.appLocalizations;
@@ -494,13 +408,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     if (mounted && next != null) setState(() => _applyAndroidStatus(next));
   }
 
-  Future<void> _setAdbTcpMode(bool enabled) async {
-    final next = await ref
-        .read(mobileAppPluginProvider)
-        ?.setAdbTcpMode(enabled: enabled);
-    if (mounted && next != null) setState(() => _applyAndroidStatus(next));
-  }
-
   void _onStatusUpdated(ShizukuTetherStatus next) {
     if (mounted) setState(() => _applyAndroidStatus(next));
   }
@@ -508,7 +415,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   List<Widget> _buildAndroidPrimarySections(BuildContext context) {
     final autoShare = ref.watch(autoShareOnVpnProvider);
     final includeUsb = ref.watch(tetherIncludeUsbProvider);
-    final actions = ref.read(systemActionProvider.notifier);
     return [
       TetherHotspotHeroSection(
         status: _status,
@@ -546,25 +452,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         isClientOnlineNow: _isClientOnlineNow,
         onStatusUpdated: _onStatusUpdated,
       ),
-      const SizedBox(height: infoSectionSpacing),
-      TetherAdbPairingSection(
-        status: _status,
-        pairingStatus: _adbPairingStatus,
-        pairing: _pairing,
-        showManualPair: _showManualPair,
-        pairFeedback: _pairFeedback,
-        codeController: _adbCodeController,
-        hostController: _adbHostController,
-        portController: _adbPortController,
-        onTogglePairingNotification: () =>
-            unawaited(_togglePairingNotification()),
-        onOpenWirelessDebugging: () =>
-            unawaited(actions.openWirelessDebuggingSettings()),
-        onToggleTcpMode: (v) => unawaited(_setAdbTcpMode(v)),
-        onOpenDeveloperOptions: () => unawaited(actions.openDeveloperOptions()),
-        onToggleManualPair: (v) => setState(() => _showManualPair = v),
-        onSubmitManualPair: () => unawaited(_submitManualPair()),
-      ),
     ];
   }
 
@@ -574,6 +461,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     required int mixedPort,
     required bool hideIp,
   }) {
+    final l = context.appLocalizations;
     final savedRoot = ref.watch(rootHotspotShareProvider);
     final rootShare = _liveRootActive ?? savedRoot;
     final localIp = ref.watch(localIpProvider);
@@ -585,41 +473,77 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
 
     return [
       ..._buildAndroidPrimarySections(context),
-      TetherOemCompatSection(
-        status: _status,
-        onOpenDeveloperOptions: () => unawaited(actions.openDeveloperOptions()),
-        onRequestUnrestrictedBattery: () => unawaited(() async {
-          await batteryOptimization?.requestIgnore();
-          await _refreshAndroidStatus();
-        }()),
-        onOpenOemBackgroundSettings: () => unawaited(() async {
-          await actions.openOemBackgroundSettings();
-          await _refreshAndroidStatus();
-        }()),
-      ),
       const SizedBox(height: infoSectionSpacing),
-      TetherBankProxySection(
-        allowLan: allowLan,
-        applyingLan: _applyingLan,
-        applyError: _applyError,
-        host: host,
-        mixedPort: mixedPort,
-        hideIp: hideIp,
-        bankPrivacy: _bankPrivacy,
-        onToggleAllowLan: (v) => unawaited(_toggleAllowLan(v)),
-        onOpenSystemTethering: () => unawaited(plugin?.openTetheringSettings()),
-        onHideDebugNow: () => unawaited(_hideDebugNow()),
+      generateSection(
+        title: l.tetherLanAndPermissions,
+        last: !_showLanAndPermissions,
+        items: [
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.sliders),
+            title: Text(l.tetherLanAndPermissions),
+            subtitle: Text(l.adbSetupDesc),
+            trailing: GlyphIcon(
+              _showLanAndPermissions
+                  ? AppGlyphs.chevronUp
+                  : AppGlyphs.chevronDown,
+            ),
+            onTap: () => setState(
+              () => _showLanAndPermissions = !_showLanAndPermissions,
+            ),
+          ),
+          if (_showLanAndPermissions)
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.key),
+              title: Text(l.adbSetupTitle),
+              subtitle: Text(l.adbSetupDesc),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward),
+              onTap: () => unawaited(() async {
+                await showAdbSetupSheet(context);
+                if (mounted) unawaited(_refreshAndroidStatus());
+              }()),
+            ),
+        ],
       ),
-      const SizedBox(height: infoSectionSpacing),
-      TetherFallbackSection(
-        status: _status,
-        rootShare: rootShare,
-        busyRoot: _busyRoot,
-        onRequestShizukuPermission: () =>
-            unawaited(_requestShizukuPermission()),
-        onOpenShizukuApp: () => unawaited(plugin?.openShizukuApp()),
-        onToggleRootHotspot: (v) => unawaited(_toggleRootHotspot(v)),
-      ),
+      if (_showLanAndPermissions) ...[
+        const SizedBox(height: infoSectionSpacing),
+        TetherOemCompatSection(
+          status: _status,
+          onOpenDeveloperOptions: () =>
+              unawaited(actions.openDeveloperOptions()),
+          onRequestUnrestrictedBattery: () => unawaited(() async {
+            await batteryOptimization?.requestIgnore();
+            await _refreshAndroidStatus();
+          }()),
+          onOpenOemBackgroundSettings: () => unawaited(() async {
+            await actions.openOemBackgroundSettings();
+            await _refreshAndroidStatus();
+          }()),
+        ),
+        const SizedBox(height: infoSectionSpacing),
+        TetherBankProxySection(
+          allowLan: allowLan,
+          applyingLan: _applyingLan,
+          applyError: _applyError,
+          host: host,
+          mixedPort: mixedPort,
+          hideIp: hideIp,
+          bankPrivacy: _bankPrivacy,
+          onToggleAllowLan: (v) => unawaited(_toggleAllowLan(v)),
+          onOpenSystemTethering: () =>
+              unawaited(plugin?.openTetheringSettings()),
+          onHideDebugNow: () => unawaited(_hideDebugNow()),
+        ),
+        const SizedBox(height: infoSectionSpacing),
+        TetherFallbackSection(
+          status: _status,
+          rootShare: rootShare,
+          busyRoot: _busyRoot,
+          onRequestShizukuPermission: () =>
+              unawaited(_requestShizukuPermission()),
+          onOpenShizukuApp: () => unawaited(plugin?.openShizukuApp()),
+          onToggleRootHotspot: (v) => unawaited(_toggleRootHotspot(v)),
+        ),
+      ],
     ];
   }
 

@@ -4909,7 +4909,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get optimize4gPresetDesc =>
-      'Định tuyến toàn bộ qua VPN, DNS qua VPN, thuần TUN MTU 1400 và tự rơi QUIC về TCP mượt';
+      'Chặn QUIC UDP 443/853 rơi mượt về TCP, chế độ Toàn cục, MTU 1400, tắt IPv6 & H3 · Khởi động lại VPN';
 
   @override
   String get optimize4gAppliedTip => 'Đã bật chế độ 0đ / 4G Mượt';
@@ -7639,4 +7639,330 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get decoyMethodPost => 'HTTP POST';
+
+  @override
+  String get allowBypassDesc =>
+      'Cho phép app hệ thống tự gắn mạng gốc (VoWiFi, cổng đăng nhập Wi-Fi) khi có IPv6 — không phải tách App Ngân hàng · Khởi động lại VPN';
+
+  @override
+  String get subAutoLaunch =>
+      'Dùng khi muốn app tự mở sau khi đăng nhập máy · Tức thì';
+
+  @override
+  String get subSilentLaunch =>
+      'Dùng khi muốn mở ngầm ở khay hệ thống, không bật cửa sổ · Tức thì';
+
+  @override
+  String get subAutoRun =>
+      'Dùng khi muốn tự bật VPN ngay khi mở ứng dụng · Tức thì';
+
+  @override
+  String get subMinimizeOnExit =>
+      'Dùng khi muốn đóng cửa sổ nhưng vẫn giữ VPN chạy nền · Tức thì';
+
+  @override
+  String get subExcludeRecents =>
+      'Dùng khi muốn ẩn app khỏi màn hình Đa nhiệm · Tức thì';
+
+  @override
+  String get subNotificationStop =>
+      'Dùng khi muốn tắt VPN nhanh ngay trên thanh thông báo · Tức thì';
+
+  @override
+  String get subAllowLan =>
+      'Dùng khi muốn chia sẻ proxy HTTP/SOCKS5 qua Wi-Fi/LAN · Tức thì';
+
+  @override
+  String get subExternalController =>
+      'Dùng khi kết nối bảng điều khiển ngoài hoặc script · Tức thì';
+
+  @override
+  String get subExternalControllerCors =>
+      'Dùng khi mở web dashboard từ trình duyệt gọi API máy · Tức thì';
+
+  @override
+  String get subAuthentication =>
+      'Dùng khi muốn khóa cổng proxy bằng tài khoản/mật khẩu · Tức thì';
+
+  @override
+  String get subTrafficUsage =>
+      'Dùng khi muốn thống kê sâu theo app/miền/node (bật tìm tiến trình) · Tức thì';
+
+  @override
+  String get subFindProcess =>
+      'Dùng khi cần nhận diện tên ứng dụng cho luật & thống kê · Tức thì';
+
+  @override
+  String get subAutoCloseConnections =>
+      'Dùng khi đổi node muốn ngắt kết nối cũ ngay, tránh kẹt phiên · Tức thì';
+
+  @override
+  String get subOnlyStatisticsProxy =>
+      'Dùng khi chỉ muốn tính dung lượng đi qua VPN ở bộ đếm ngày nhẹ · Tức thì';
+
+  @override
+  String get subCheckCertificate =>
+      'Dùng khi muốn kiểm tra chặt chứng chỉ TLS chống giả mạo · Tức thì';
+
+  @override
+  String get subAppendSystemDns =>
+      'Dùng khi mạng nội bộ cần DNS gốc (có thể rò truy vấn DNS) · Áp dụng ~2s';
+
+  @override
+  String get subOpenLogs => 'Dùng khi cần xem nhật ký gỡ lỗi kết nối · Tức thì';
+
+  @override
+  String get subUnifiedDelay =>
+      'Dùng khi muốn đo ping sát tốc độ duyệt web thật hơn · Tức thì';
+
+  @override
+  String get subTcpConcurrent =>
+      'Dùng khi Wi-Fi/PC muốn đua IP song song để mở web nhanh hơn · Tức thì';
+
+  @override
+  String get subVpnEnable =>
+      'Dùng khi muốn chuyển lưu lượng máy qua đường hầm VPN · Khởi động lại VPN';
+
+  @override
+  String get subTunEnable =>
+      'Dùng khi muốn bắt toàn bộ app/game qua card mạng ảo TUN · Tức thì';
+
+  @override
+  String get subVpnSystemProxy =>
+      'Dùng khi cần khai báo HTTP proxy hệ thống song song VPN · Khởi động lại VPN';
+
+  @override
+  String get subDesktopSystemProxy =>
+      'Dùng khi muốn trình duyệt và app văn phòng tự đi qua VPN · Tức thì';
+
+  @override
+  String get subVpnIpv6 =>
+      'Dùng khi mạng hỗ trợ IPv6 đầy đủ (nên tắt trên SIM 4G 0đ) · Khởi động lại VPN';
+
+  @override
+  String get subDnsHijacking =>
+      'Dùng khi muốn chặn rò rỉ DNS bằng cách gom mọi truy vấn cổng 53 · Khởi động lại VPN';
+
+  @override
+  String get subBypassPrivateRoute =>
+      'Dùng khi cần truy cập máy in, router, mạng nội bộ trực tiếp · Áp dụng ~2s';
+
+  @override
+  String get subPacMode =>
+      'Dùng khi muốn chia luồng trình duyệt theo tệp script PAC · Tức thì';
+
+  @override
+  String get subDisableKeepAlive =>
+      'Dùng khi muốn tiết kiệm pin (nhưng kết nối rảnh dễ rớt hơn) · Tức thì';
+
+  @override
+  String get hubTitle => 'Trung tâm';
+
+  @override
+  String get hubUtilitiesSection => 'Tiện ích theo tình huống';
+
+  @override
+  String get hubEssentialsSection => 'Cài đặt thiết yếu';
+
+  @override
+  String get hubAdvancedSection => 'Cấu hình lõi nâng cao';
+
+  @override
+  String get expertModeTitle => 'Chế độ Chuyên gia';
+
+  @override
+  String get expertModeDesc =>
+      'Hiện thêm TUN, DNS, Hosts, MITM, Luật, Yêu cầu, Tài nguyên và Nhật ký';
+
+  @override
+  String get expertBadgeLabel => 'Chuyên gia';
+
+  @override
+  String get networkOptimizeTitle => 'Tối ưu mạng & Chống DPI';
+
+  @override
+  String get networkOptimizeSubtitle =>
+      'Chế độ mạng, Decoy SNI, trợ lý SIM 4G & chặn quảng cáo';
+
+  @override
+  String get networkModeSection => 'Chế độ mạng (chọn 1 trong 3)';
+
+  @override
+  String get networkModeStandardTitle => 'Tiêu chuẩn';
+
+  @override
+  String get networkModeStandardDesc =>
+      'Giữ nguyên định tuyến, MTU, IPv6 và DNS gốc của hồ sơ · Áp dụng ~2s';
+
+  @override
+  String get networkModeStandardTip => 'Đã chuyển về chế độ Tiêu chuẩn';
+
+  @override
+  String get networkMode4gTitle => '4G & SIM 0đ';
+
+  @override
+  String get networkModeSpeedTitle => 'Tăng tốc Wi-Fi & PC';
+
+  @override
+  String dpiStrategyReadout(int decoy, int fragment, int plain) {
+    return '$decoy node Decoy · $fragment phân mảnh · $plain IP trần/HTTP';
+  }
+
+  @override
+  String get dpiAdvancedSection => 'Tùy chỉnh DPI nâng cao';
+
+  @override
+  String get dpiDecoySniHint =>
+      'SNI mồi đánh lừa ISP (khác với SNI thật gửi tới server VPN)';
+
+  @override
+  String get realSniOverrideHint =>
+      'SNI thật gửi tới máy chủ VPN (dùng cho gói nền nhà mạng 0đ)';
+
+  @override
+  String get carrierAssistantTitle => 'Trợ lý SIM 4G 0đ';
+
+  @override
+  String get carrierAssistantDesc =>
+      'Khám SIM 7 mục, thử host nền 0đ & ghi đè SNI thật';
+
+  @override
+  String get adbSetupTitle => 'Thiết lập ADB không dây & Shizuku';
+
+  @override
+  String get adbSetupDesc =>
+      'Ghép 1 lần để dùng Phát Wi-Fi VPN và Bảo vệ Ngân hàng không cần Root';
+
+  @override
+  String get tetherLanAndPermissions => 'Proxy LAN & Quyền';
+
+  @override
+  String get bankAdvancedFlagsSection => 'Mức độ ẩn & Cờ hệ thống';
+
+  @override
+  String get bankQuickTileHint =>
+      'Mẹo: ghim ô Bảo vệ Ngân hàng lên thanh Cài đặt nhanh để ẩn/hiện 1 chạm trước khi chuyển khoản.';
+
+  @override
+  String get networkDoctorTitle => 'Bác sĩ mạng';
+
+  @override
+  String get networkDoctorDesc =>
+      'Điểm sức khỏe, tự sửa 1 chạm, đo tốc độ, kiểm tra rò rỉ & bảo mật';
+
+  @override
+  String get serviceUnlockCheckTitle => 'Kiểm tra mở khóa Web & dịch vụ';
+
+  @override
+  String get serviceUnlockCheckDesc =>
+      'Kiểm tra truy cập Google, YouTube, TikTok, ChatGPT, GitHub & dịch vụ';
+
+  @override
+  String get privacySafetyTitle => 'Quyền riêng tư & An toàn';
+
+  @override
+  String get privacySafetyDesc =>
+      'Ẩn IP, chống chụp màn hình, bảo vệ 1 thiết bị & Kill Switch';
+
+  @override
+  String get singleDeviceGuardLockedTip =>
+      'Đang khóa khi bật Bảo vệ tài khoản 1 thiết bị để tránh đổi IP ngoài ý muốn.';
+
+  @override
+  String get singleDeviceGuardDisabledTip =>
+      'Đã tắt Bảo vệ 1 thiết bị và khôi phục nguyên trạng cài đặt trước đó.';
+
+  @override
+  String get trafficLiveTab => 'Trực tiếp';
+
+  @override
+  String get trafficHistoryTab => 'Lịch sử';
+
+  @override
+  String get trafficRecordingTitle => 'Cài đặt ghi lưu lượng (2 mức)';
+
+  @override
+  String get trafficTierLightTitle => 'Mức 1 · Ghi tổng ngày nhẹ';
+
+  @override
+  String get trafficTierLightDesc =>
+      'Tốn rất ít pin; dùng cho biểu đồ tổng ngày và dự báo 30 ngày';
+
+  @override
+  String get trafficTierDeepTitle => 'Mức 2 · Phân tích sâu SQLite';
+
+  @override
+  String get trafficTierDeepDesc =>
+      'Ghi cả proxy + direct theo app/miền/node (tự bật tìm tiến trình)';
+
+  @override
+  String get trafficSourceLiveHint =>
+      'Số liệu phiên đang mở · đặt lại khi thoát app';
+
+  @override
+  String get trafficSourceHistoryHint =>
+      'Nguồn: SQLite (proxy + direct) kèm dự báo 30 ngày';
+
+  @override
+  String get proxySettingsTitle => 'Cài đặt Proxy';
+
+  @override
+  String get autoFailoverLockedLabel => 'Tự đổi node: Đang khóa (1 thiết bị)';
+
+  @override
+  String get autoFailoverOnLabel => 'Tự đổi node: Bật';
+
+  @override
+  String get accessQuickExcludeBanks => 'Loại trừ nhanh App Ngân hàng VN';
+
+  @override
+  String get quickControlTitle => 'Điều khiển nhanh';
+
+  @override
+  String get quickControlDpiTitle => 'Chế độ mạng & DPI';
+
+  @override
+  String get quickControlHotspotTitle => 'Phát Wi-Fi VPN';
+
+  @override
+  String get quickControlHotspotLanTitle => 'Wi-Fi & Proxy LAN';
+
+  @override
+  String get quickControlBankTitle => 'Bảo vệ Bank';
+
+  @override
+  String get quickControlDoctorTitle => 'Bác sĩ mạng';
+
+  @override
+  String get modeExplainRule =>
+      'Chia thông minh: trong nước & LAN đi thẳng, còn lại qua VPN';
+
+  @override
+  String get modeExplainGlobal =>
+      'Toàn bộ lưu lượng qua node đang chọn (tốt nhất cho SIM 0đ)';
+
+  @override
+  String get modeExplainDirect =>
+      'Mọi kết nối đi thẳng mạng gốc, tạm không qua node VPN';
+
+  @override
+  String get onboardingTitle => 'Bắt đầu nhanh trong 3 bước';
+
+  @override
+  String get onboardingStep1Title => '1. Thêm hồ sơ, Portal hoặc WARP Free';
+
+  @override
+  String get onboardingStep2Title => '2. Chọn chế độ 4G 0đ hoặc Tiêu chuẩn';
+
+  @override
+  String get onboardingStep3Title => '3. Chạm nút Kết nối ở trên';
+
+  @override
+  String get trayAutoDecoySni => 'Chống DPI (Decoy SNI)';
+
+  @override
+  String get trayAllowLan => 'Chia sẻ Proxy LAN';
+
+  @override
+  String get profileSubDetails => 'Gói cước, đếm ngược & định mức ngày';
 }

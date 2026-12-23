@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
+import 'package:fl_clash/views/usage/usage.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -164,7 +164,7 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
     final density = DashboardDensityScope.of(context);
     return DashboardCard(
       semanticLabel: l.dailyTraffic,
-      onTap: () => unawaited(showDailyTrafficSheet(context)),
+      onTap: () => showUsageSheet(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: density.isCompact ? 6 : 10,
@@ -229,7 +229,7 @@ class _DailyTrafficCardState extends ConsumerState<DailyTrafficCard> {
     final forecastWidget = _buildForecastText(context, forecast);
     return DashboardCard(
       semanticLabel: l.dailyTraffic,
-      onTap: () => unawaited(showDailyTrafficSheet(context)),
+      onTap: () => showUsageSheet(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

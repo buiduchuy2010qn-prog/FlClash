@@ -4619,7 +4619,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get optimize4gPreset => '4G/5G 移动网络优化';
 
   @override
-  String get optimize4gPresetDesc => '优化移动 TUN MTU 1400、DNS 路由与 IPv4 稳定性';
+  String get optimize4gPresetDesc =>
+      '阻断 QUIC UDP 443/853 平滑回落 TCP，全局模式，MTU 1400，关闭 IPv6/H3 · 重启 VPN';
 
   @override
   String get optimize4gAppliedTip => '已应用 4G/5G 移动网络优化';
@@ -7157,4 +7158,283 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get decoyMethodPost => 'HTTP POST';
+
+  @override
+  String get allowBypassDesc =>
+      '启用 IPv6 时允许系统应用直连原网络（VoWiFi、认证门户），并非银行应用分流 · 重启 VPN';
+
+  @override
+  String get subAutoLaunch => '登录后自动启动以立即就绪 · 即时';
+
+  @override
+  String get subSilentLaunch => '静默启动到系统托盘不弹窗口 · 即时';
+
+  @override
+  String get subAutoRun => '打开应用时自动连接 VPN · 即时';
+
+  @override
+  String get subMinimizeOnExit => '关闭窗口后继续后台保持 VPN · 即时';
+
+  @override
+  String get subExcludeRecents => '从最近任务列表隐藏应用保护隐私 · 即时';
+
+  @override
+  String get subNotificationStop => '在通知栏直接显示停止 VPN 按钮 · 即时';
+
+  @override
+  String get subAllowLan => '向局域网设备开放 HTTP/SOCKS5 代理 · 即时';
+
+  @override
+  String get subExternalController => '开放本地 REST API 供外部面板调用 · 即时';
+
+  @override
+  String get subExternalControllerCors => '允许网页仪表盘跨域调用本地 API · 即时';
+
+  @override
+  String get subAuthentication => '为本地代理端口启用账号密码验证 · 即时';
+
+  @override
+  String get subTrafficUsage => '在 SQLite 中深度记录应用/域名/节点流量 · 即时';
+
+  @override
+  String get subFindProcess => '识别流量所属应用用于分流与统计 · 即时';
+
+  @override
+  String get subAutoCloseConnections => '切换节点时立即断开旧连接避免卡顿 · 即时';
+
+  @override
+  String get subOnlyStatisticsProxy => '轻量每日统计仅计入代理流量 · 即时';
+
+  @override
+  String get subCheckCertificate => '严格校验 TLS 证书防止劫持 · 即时';
+
+  @override
+  String get subAppendSystemDns => '追加系统 DNS 作为备用（可能泄露查询） · 约 2 秒';
+
+  @override
+  String get subOpenLogs => '记录核心诊断日志便于排查问题 · 即时';
+
+  @override
+  String get subUnifiedDelay => '去除 TLS 握手耗时测量更真实的延迟 · 即时';
+
+  @override
+  String get subTcpConcurrent => '并发连接解析出的全部 IP 以提速 · 即时';
+
+  @override
+  String get subVpnEnable => '通过 Android VPN 隧道接管流量 · 重启 VPN';
+
+  @override
+  String get subTunEnable => '创建虚拟网卡接管全部应用和游戏 · 即时';
+
+  @override
+  String get subVpnSystemProxy => '在 VPN 中同时声明系统 HTTP 代理 · 重启 VPN';
+
+  @override
+  String get subDesktopSystemProxy => '为浏览器和常用软件设置系统代理 · 即时';
+
+  @override
+  String get subVpnIpv6 => '在 VPN 内开启 IPv6（免流 4G 建议关闭） · 重启 VPN';
+
+  @override
+  String get subDnsHijacking => '劫持 53 端口 DNS 防止泄露 · 重启 VPN';
+
+  @override
+  String get subBypassPrivateRoute => '保持局域网设备（路由器、打印机）直连 · 约 2 秒';
+
+  @override
+  String get subPacMode => '使用 PAC 脚本控制浏览器分流 · 即时';
+
+  @override
+  String get subDisableKeepAlive => '关闭 TCP 保活心跳（省电但可能更易断连） · 即时';
+
+  @override
+  String get hubTitle => '中心';
+
+  @override
+  String get hubUtilitiesSection => '常用场景工具';
+
+  @override
+  String get hubEssentialsSection => '常用设置';
+
+  @override
+  String get hubAdvancedSection => '核心与高级';
+
+  @override
+  String get expertModeTitle => '专家模式';
+
+  @override
+  String get expertModeDesc => '显示 TUN、DNS、Hosts、MITM、规则、请求与日志';
+
+  @override
+  String get expertBadgeLabel => '专家';
+
+  @override
+  String get networkOptimizeTitle => '网络优化与抗 DPI';
+
+  @override
+  String get networkOptimizeSubtitle => '网络模式、Decoy SNI、4G 助手与去广告';
+
+  @override
+  String get networkModeSection => '网络模式（三选一）';
+
+  @override
+  String get networkModeStandardTitle => '标准';
+
+  @override
+  String get networkModeStandardDesc => '保留配置文件默认路由、MTU、IPv6 与 DNS · 约 2 秒';
+
+  @override
+  String get networkModeStandardTip => '已切换为标准模式';
+
+  @override
+  String get networkMode4gTitle => '4G 与免流 SIM';
+
+  @override
+  String get networkModeSpeedTitle => 'Wi-Fi 与 PC 加速';
+
+  @override
+  String dpiStrategyReadout(int decoy, int fragment, int plain) {
+    return '$decoy 个伪装 · $fragment 个分片 · $plain 个直连/HTTP';
+  }
+
+  @override
+  String get dpiAdvancedSection => '高级 DPI 选项';
+
+  @override
+  String get dpiDecoySniHint => '面向运营商的伪装 SNI（不同于发往服务器的真实 SNI）';
+
+  @override
+  String get realSniOverrideHint => '发往 VPN 服务器的真实 SNI（用于免流套餐）';
+
+  @override
+  String get carrierAssistantTitle => '4G 免流助手';
+
+  @override
+  String get carrierAssistantDesc => '7 项 SIM 体检、免流 Host 测试与真实 SNI 覆盖';
+
+  @override
+  String get adbSetupTitle => '无线 ADB 与 Shizuku 设置';
+
+  @override
+  String get adbSetupDesc => '一次配对即可免 Root 使用 Wi-Fi 共享与银行保护';
+
+  @override
+  String get tetherLanAndPermissions => '局域网代理与权限';
+
+  @override
+  String get bankAdvancedFlagsSection => '隐藏级别与系统标志';
+
+  @override
+  String get bankQuickTileHint => '提示：将银行保护磁贴添加到快捷设置，转账前一键切换。';
+
+  @override
+  String get networkDoctorTitle => '网络医生';
+
+  @override
+  String get networkDoctorDesc => '健康分、一键修复、测速、泄漏与安全检测';
+
+  @override
+  String get serviceUnlockCheckTitle => '检测网页与流媒体解锁';
+
+  @override
+  String get serviceUnlockCheckDesc => '测试 Google、YouTube、ChatGPT 等连通性';
+
+  @override
+  String get privacySafetyTitle => '隐私与安全';
+
+  @override
+  String get privacySafetyDesc => '隐藏 IP、防截屏、单设备保护与防泄漏开关';
+
+  @override
+  String get singleDeviceGuardLockedTip => '单设备保护开启时已锁定，防止自动切换 IP。';
+
+  @override
+  String get singleDeviceGuardDisabledTip => '已关闭单设备保护并恢复先前设置。';
+
+  @override
+  String get trafficLiveTab => '实时';
+
+  @override
+  String get trafficHistoryTab => '历史';
+
+  @override
+  String get trafficRecordingTitle => '流量记录级别';
+
+  @override
+  String get trafficTierLightTitle => '级别 1 · 轻量每日汇总';
+
+  @override
+  String get trafficTierLightDesc => '极低功耗，用于每日徽标与 30 天用量预测';
+
+  @override
+  String get trafficTierDeepTitle => '级别 2 · SQLite 深度统计';
+
+  @override
+  String get trafficTierDeepDesc => '按应用/域名/节点记录代理与直连总流量';
+
+  @override
+  String get trafficSourceLiveHint => '当前会话实时统计，退出后清零';
+
+  @override
+  String get trafficSourceHistoryHint => '来源：SQLite（代理 + 直连）与 30 天预测';
+
+  @override
+  String get proxySettingsTitle => '代理设置';
+
+  @override
+  String get autoFailoverLockedLabel => '自动切换已锁定';
+
+  @override
+  String get autoFailoverOnLabel => '自动切换已开启';
+
+  @override
+  String get accessQuickExcludeBanks => '一键排除越南银行应用';
+
+  @override
+  String get quickControlTitle => '快捷控制';
+
+  @override
+  String get quickControlDpiTitle => '网络与 DPI';
+
+  @override
+  String get quickControlHotspotTitle => '热点共享';
+
+  @override
+  String get quickControlHotspotLanTitle => '热点与 LAN';
+
+  @override
+  String get quickControlBankTitle => '银行保护';
+
+  @override
+  String get quickControlDoctorTitle => '网络诊断';
+
+  @override
+  String get modeExplainRule => '智能分流：本地与局域网直连，其余走 VPN';
+
+  @override
+  String get modeExplainGlobal => '全部流量经由所选节点（适合免流 SIM）';
+
+  @override
+  String get modeExplainDirect => '所有连接直连原网络，不经过 VPN 节点';
+
+  @override
+  String get onboardingTitle => '3 步快速开始';
+
+  @override
+  String get onboardingStep1Title => '1. 添加配置、Portal 或 WARP Free';
+
+  @override
+  String get onboardingStep2Title => '2. 选择 4G 免流或标准模式';
+
+  @override
+  String get onboardingStep3Title => '3. 点击上方连接按钮';
+
+  @override
+  String get trayAutoDecoySni => '自动 Decoy SNI';
+
+  @override
+  String get trayAllowLan => '局域网代理';
+
+  @override
+  String get profileSubDetails => '套餐、倒计时与每日预算';
 }

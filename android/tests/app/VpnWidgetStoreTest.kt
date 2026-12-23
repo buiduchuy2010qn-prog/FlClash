@@ -134,6 +134,8 @@ class VpnWidgetStoreTest {
         assertEquals(100, defaults.securityScore)
         assertFalse(defaults.speedBoost)
         assertTrue(defaults.expiryAlertsEnabled)
+        assertFalse(defaults.optimize4gPreset)
+        assertFalse(defaults.autoDecoySni)
 
         val expireEpoch = (nowMs + 6L * 3_600_000L) / 1000L
         val saved = VpnWidgetSnapshot(
@@ -147,6 +149,8 @@ class VpnWidgetStoreTest {
             securityScore = 75,
             speedBoost = true,
             expiryAlertsEnabled = true,
+            optimize4gPreset = true,
+            autoDecoySni = true,
         )
         VpnWidgetStore.saveTo(storage, saved)
         assertEquals(saved, VpnWidgetStore.loadFrom(storage))

@@ -237,7 +237,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                         address = tun.address,
                         dns = tun.dns,
                         congestionController = options.congestionController,
-                        allowQuic = readAllowMainTunQuic(this@VpnService),
+                        allowQuic = options.allowQuic ?: readAllowMainTunQuic(this@VpnService),
                     ),
                 )
                 NetworkObserver.setUnderlyingNetworkListener { network ->

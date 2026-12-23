@@ -375,25 +375,12 @@ class TetherDesktopLanSections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final colors = context.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildOverview(context),
         if (applyError case final message?) _buildErrorBanner(context, message),
         _buildEndpoint(context),
-        generateSection(
-          title: l.tetherRoadmapSection,
-          last: true,
-          items: [
-            ListItem(
-              leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-              title: Text(l.tetherPhase2InfoTitle),
-              subtitle: Text(l.tetherPhase2InfoDesc),
-            ),
-          ],
-        ),
       ],
     );
   }

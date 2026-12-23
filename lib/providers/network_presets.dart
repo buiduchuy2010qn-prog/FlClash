@@ -602,3 +602,59 @@ final speedBoostPresetProvider =
     NotifierProvider<SpeedBoostPresetNotifier, bool>(
       SpeedBoostPresetNotifier.new,
     );
+
+enum NetworkModeChoice { standard, optimize4g, speedBoost }
+
+NetworkModeChoice resolveNetworkModeChoice({
+  required bool optimize4g,
+  required bool speedBoost,
+}) {
+  if (optimize4g) return NetworkModeChoice.optimize4g;
+  if (speedBoost) return NetworkModeChoice.speedBoost;
+  return NetworkModeChoice.standard;
+}
+
+final currentNetworkModeProvider = Provider<NetworkModeChoice>((ref) {
+  final optimize4g = ref.watch(optimize4gPresetProvider);
+  final speedBoost = ref.watch(speedBoostPresetProvider);
+  return resolveNetworkModeChoice(
+    optimize4g: optimize4g,
+    speedBoost: speedBoost,
+  );
+});
+
+Future<void> applyNetworkModeChoice(
+  WidgetRef ref,
+  NetworkModeChoice choice, {
+  required Future<void> Function() syncTunnel,
+  Future<void> Function()? ensureBatteryExemption,
+}) async {
+  final opt4g = ref.read(optimize4gPresetProvider.notifier);
+  final speed = ref.read(speedBoostPresetProvider.notifier);
+  switch (choice) {
+    case NetworkModeChoice.standard:
+      if (ref.read(optimize4gPresetProvider)) {
+        await opt4g.disablePresetAndRestore();
+      }
+      if (ref.read(speedBoostPresetProvider)) {
+        await speed.disablePresetAndRestore();
+      }
+    case NetworkModeChoice.optimize4g:
+      await opt4g.enablePreset();
+      if (ref.read(speedBoostPresetProvider)) {
+        await speed.disablePresetAndRestore();
+      }
+      if (ensureBatteryExemption != null) {
+        unawaited(ensureBatteryExemption());
+      }
+    case NetworkModeChoice.speedBoost:
+      await speed.enablePreset();
+      if (ref.read(optimize4gPresetProvider)) {
+        await opt4g.disablePresetAndRestore();
+      }
+      if (ensureBatteryExemption != null) {
+        unawaited(ensureBatteryExemption());
+      }
+  }
+  await syncTunnel();
+}

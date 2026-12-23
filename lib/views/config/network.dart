@@ -46,11 +46,13 @@ ConfigWriter<T> _tunWriter<T>(_TunUpdate<T> update) {
 
 ConfigToggleItem _vpnToggle({
   required ConfigLabel title,
+  ConfigLabel? subtitle,
   required bool Function(VpnProps state) select,
   required _VpnUpdate<bool> update,
 }) {
   return ConfigToggleItem(
     title: title,
+    subtitle: subtitle,
     selector: vpnSettingProvider.select(select),
     onChanged: _vpnWriter(update),
   );
@@ -58,11 +60,13 @@ ConfigToggleItem _vpnToggle({
 
 ConfigToggleItem _networkToggle({
   required ConfigLabel title,
+  ConfigLabel? subtitle,
   required bool Function(NetworkProps state) select,
   required _NetworkUpdate<bool> update,
 }) {
   return ConfigToggleItem(
     title: title,
+    subtitle: subtitle,
     selector: networkSettingProvider.select(select),
     onChanged: _networkWriter(update),
   );
@@ -75,6 +79,7 @@ class VPNItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _vpnToggle(
       title: (l) => 'VPN',
+      subtitle: (l) => l.subVpnEnable,
       select: (state) => state.enable,
       update: (state, value) => state.copyWith(enable: value),
     );
@@ -88,6 +93,7 @@ class TUNItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return ConfigToggleItem(
       title: (l) => l.tun,
+      subtitle: (l) => l.subTunEnable,
       selector: patchClashConfigProvider.select((state) => state.tun.enable),
       onChanged: (ref, value) =>
           ref.read(setupActionProvider.notifier).setTun(value),
@@ -102,6 +108,7 @@ class AllowBypassItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _vpnToggle(
       title: (l) => l.allowBypass,
+      subtitle: (l) => l.allowBypassDesc,
       select: (state) => state.allowBypass,
       update: (state, value) => state.copyWith(allowBypass: value),
     );
@@ -115,6 +122,7 @@ class VpnSystemProxyItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _vpnToggle(
       title: (l) => l.systemProxy,
+      subtitle: (l) => l.subVpnSystemProxy,
       select: (state) => state.systemProxy,
       update: (state, value) => state.copyWith(systemProxy: value),
     );
@@ -128,6 +136,7 @@ class SystemProxyItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _networkToggle(
       title: (l) => l.systemProxy,
+      subtitle: (l) => l.subDesktopSystemProxy,
       select: (state) => state.systemProxy,
       update: (state, value) => state.copyWith(systemProxy: value),
     );
@@ -141,6 +150,7 @@ class Ipv6Item extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _vpnToggle(
       title: (l) => 'IPv6',
+      subtitle: (l) => l.subVpnIpv6,
       select: (state) => state.ipv6,
       update: (state, value) => state.copyWith(ipv6: value),
     );
@@ -206,6 +216,7 @@ class DNSHijackingItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _vpnToggle(
       title: (l) => l.dnsHijacking,
+      subtitle: (l) => l.subDnsHijacking,
       select: (state) => state.dnsHijacking,
       update: (state, value) => state.copyWith(dnsHijacking: value),
     );
@@ -259,6 +270,7 @@ class BypassPrivateRouteItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _networkToggle(
       title: (l) => l.bypassPrivateRoute,
+      subtitle: (l) => l.subBypassPrivateRoute,
       select: (state) => state.bypassPrivateRoute,
       update: (state, value) => state.copyWith(bypassPrivateRoute: value),
     );
@@ -314,6 +326,7 @@ class PacModeItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return _networkToggle(
       title: (l) => l.pacMode,
+      subtitle: (l) => l.subPacMode,
       select: (state) => state.pacMode,
       update: (state, value) => state.copyWith(pacMode: value),
     );
@@ -494,6 +507,7 @@ List<Widget> outboundItems({required bool isDesktop, required bool isLinux}) {
     if (isDesktop) ...[
       ConfigToggleItem(
         title: (l) => l.disableKeepAlive,
+        subtitle: (l) => l.subDisableKeepAlive,
         selector: patchClashConfigProvider.select(
           (state) => state.disableKeepAlive,
         ),
@@ -629,9 +643,6 @@ class NetworkListView extends StatelessWidget {
       children: [
         if (system.isAndroid) const VpnSections(),
         if (system.isDesktop) const SystemProxySection(),
-        const NetworkPresetsSection(),
-        const SecurityAndPrivacySection(),
-        if (system.isAndroid || system.isDesktop) const HotspotShareSection(),
         const NetworkOptionsSection(),
         TunSection(
           isDesktop: system.isDesktop,

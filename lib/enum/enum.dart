@@ -470,7 +470,7 @@ enum DashboardWidget {
   memoryInfo,
   usageToday,
   dailyTraffic,
-  carrierBank(platforms: [SupportPlatform.Android]);
+  quickControl;
 
   final List<SupportPlatform> platforms;
 

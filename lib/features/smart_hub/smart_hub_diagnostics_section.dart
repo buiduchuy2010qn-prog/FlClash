@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/profile_raw_dns.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/widgets/service_status_sheet.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,14 +18,6 @@ import 'profile_security_sheet.dart';
 import 'speedtest_sheet.dart';
 
 const _selfHealSlowThresholdMs = 700;
-const _multiWebTargets = [
-  ServiceTarget.google,
-  ServiceTarget.youtube,
-  ServiceTarget.tiktok,
-  ServiceTarget.chatgpt,
-  ServiceTarget.github,
-  ServiceTarget.discord,
-];
 
 class SmartHubHealthValue extends ConsumerWidget {
   const SmartHubHealthValue({super.key, required this.footprint});
@@ -121,8 +113,6 @@ class _SmartHubDiagnosticsSectionState
   String? _healSummary;
   var _healSuccess = true;
   var _resettingCellularIp = false;
-  var _checkingWebs = false;
-  Map<ServiceTarget, ServiceCheck>? _webResults;
 
   Proxy? _resolveActiveLeafProxy() {
     final target = ref.read(activeProxyTargetProvider);
@@ -327,92 +317,6 @@ class _SmartHubDiagnosticsSectionState
     }
   }
 
-  Future<void> _runMultiWebCheck() async {
-    if (_checkingWebs) return;
-    final l = context.appLocalizations;
-    if (!ref.read(isStartProvider)) {
-      dialogs.showBanner(l.smartHealStartVpnFirst, level: BannerLevel.warning);
-      return;
-    }
-    setState(() => _checkingWebs = true);
-    try {
-      final results = await checkServices(
-        ref.read(coreHandlerProvider),
-        targets: _multiWebTargets,
-        timeout: const Duration(seconds: 5),
-      );
-      if (!mounted) return;
-      setState(() {
-        _webResults = results;
-        _checkingWebs = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _checkingWebs = false);
-      dialogs.showBanner(l.serviceFailed, level: BannerLevel.warning);
-    }
-  }
-
-  String _probeStatusLabel(BuildContext context, ServiceProbeStatus status) {
-    final l = context.appLocalizations;
-    return switch (status) {
-      ServiceProbeStatus.available => l.serviceAvailable,
-      ServiceProbeStatus.restricted => l.serviceRestricted,
-      ServiceProbeStatus.unavailable => l.serviceUnavailable,
-      ServiceProbeStatus.disallowedIsp => l.serviceDisallowedIsp,
-      ServiceProbeStatus.blocked => l.serviceBlocked,
-      ServiceProbeStatus.unsupportedRegion => l.serviceUnsupportedRegion,
-      ServiceProbeStatus.originalsOnly => l.serviceOriginalsOnly,
-      ServiceProbeStatus.comingSoon => l.serviceComingSoon,
-      ServiceProbeStatus.timeout => l.timeout,
-      ServiceProbeStatus.failed => l.serviceFailed,
-    };
-  }
-
-  String _multiWebSummaryText(BuildContext context) {
-    final l = context.appLocalizations;
-    final results = _webResults;
-    if (results == null || results.isEmpty) return l.smartMultiWebDesc;
-    var okCount = 0;
-    var delaySum = 0;
-    var delayCount = 0;
-    final perSite = <String>[];
-    for (final target in _multiWebTargets) {
-      final item = results[target];
-      if (item == null) continue;
-      final reachableYoutube =
-          target == ServiceTarget.youtube &&
-          item.status == ServiceProbeStatus.unsupportedRegion &&
-          (item.delay ?? 0) > 0;
-      if (item.status == ServiceProbeStatus.available || reachableYoutube) {
-        okCount++;
-        final regionTag = (item.region != null && item.region!.isNotEmpty)
-            ? ' (${item.region})'
-            : '';
-        if (item.delay != null && item.delay! > 0) {
-          delaySum += item.delay!;
-          delayCount++;
-          perSite.add('${target.label} ${item.delay}ms$regionTag');
-        } else {
-          perSite.add('${target.label} OK$regionTag');
-        }
-      } else {
-        final issue = _probeStatusLabel(context, item.status);
-        final delayPrefix = (item.delay != null && item.delay! > 0)
-            ? '${item.delay}ms · '
-            : '';
-        perSite.add('${target.label} ($delayPrefix$issue)');
-      }
-    }
-    final avgMs = delayCount > 0 ? (delaySum ~/ delayCount) : 0;
-    final headline = l.smartMultiWebSummary(
-      okCount,
-      _multiWebTargets.length,
-      avgMs,
-    );
-    return perSite.isEmpty ? headline : '$headline\n${perSite.join(' · ')}';
-  }
-
   String _healStepLabel(BuildContext context, int step) {
     final l = context.appLocalizations;
     return switch (step) {
@@ -521,34 +425,34 @@ class _SmartHubDiagnosticsSectionState
               ? null
               : () => unawaited(_runResetCellularIp()),
         ),
-      ListItem(
-        leading: GlyphIcon(
-          AppGlyphs.sparkle,
-          color: cachedProbe != null && cachedProbe.ok ? colors.primary : null,
+      if (showAndroid)
+        ListItem(
+          leading: GlyphIcon(
+            AppGlyphs.sparkle,
+            color: cachedProbe != null && cachedProbe.ok
+                ? colors.primary
+                : null,
+          ),
+          title: Text(l.carrierAssistantTitle),
+          subtitle: Text(
+            _carrierSubtitle(context, cachedProbe),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () =>
+              unawaited(showCarrierPlanSheet(context, profile: current)),
         ),
-        title: Text(l.carrierProbeTitle),
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.radar),
+        title: Text(l.serviceUnlockCheckTitle),
         subtitle: Text(
-          _carrierSubtitle(context, cachedProbe),
+          l.serviceUnlockCheckDesc,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         trailing: const GlyphIcon(AppGlyphs.chevronForward),
-        onTap: () => unawaited(showCarrierPlanSheet(context, profile: current)),
-      ),
-      ListItem(
-        leading: _checkingWebs
-            ? const ActivityIndicator(size: 18)
-            : const GlyphIcon(AppGlyphs.radar),
-        title: Text(
-          _checkingWebs ? l.smartMultiWebRunning : l.smartMultiWebTitle,
-        ),
-        subtitle: Text(
-          _multiWebSummaryText(context),
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: const GlyphIcon(AppGlyphs.chevronForward),
-        onTap: _checkingWebs ? null : () => unawaited(_runMultiWebCheck()),
+        onTap: () => unawaited(showServiceStatusSheet(context)),
       ),
       ListItem(
         leading: GlyphIcon(AppGlyphs.speed, color: colors.primary),

@@ -362,6 +362,7 @@ abstract class VpnOptions with _$VpnOptions {
     @Default([]) List<String> routeAddress,
     @Default(0) int mtu,
     @Default('') String congestionController,
+    @Default(false) bool allowQuic,
   }) = _VpnOptions;
 
   factory VpnOptions.fromJson(Map<String, Object?> json) =>
@@ -381,6 +382,7 @@ extension VpnOptionsExt on VpnOptions {
         allowBypass: false,
         systemProxy: false,
         bypassDomain: [],
+        allowQuic: false,
       );
     }
     final accessControl = accessControlProps;

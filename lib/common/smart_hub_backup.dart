@@ -37,6 +37,8 @@ abstract final class SmartHubBackupCodec {
         (await preferences.getOptimize4gSnapshot())?.trim() ?? '';
     final speedBoostSnapshot =
         (await preferences.getSpeedBoostSnapshot())?.trim() ?? '';
+    final singleDeviceGuardSnapshot =
+        (await preferences.getSingleDeviceGuardSnapshot())?.trim() ?? '';
     final trustedProfiles =
         (await preferences.getTrustedSecurityProfiles())?.trim() ?? '';
     final subscriptionInsights =
@@ -79,6 +81,8 @@ abstract final class SmartHubBackupCodec {
       'tetherIncludeUsb': await preferences.getTetherIncludeUsb(),
       'autoSwitchNodeByNetwork': await preferences.getAutoSwitchNodeByNetwork(),
       'rootHotspotShare': await preferences.getRootHotspotShare(),
+      'expertMode': await preferences.getExpertMode(),
+      'singleDeviceGuard': await preferences.getSingleDeviceGuard(),
       'portalRememberLogin': await preferences.getPortalRememberLogin(),
       'wallpaperScrimOpacity': await preferences.getWallpaperScrimOpacity(),
       'hideTimeoutProxies': ?hideTimeoutProxies,
@@ -97,6 +101,8 @@ abstract final class SmartHubBackupCodec {
         'optimize4gSnapshot': optimize4gSnapshot,
       if (speedBoostSnapshot.isNotEmpty)
         'speedBoostSnapshot': speedBoostSnapshot,
+      if (singleDeviceGuardSnapshot.isNotEmpty)
+        'singleDeviceGuardSnapshot': singleDeviceGuardSnapshot,
       if (customSni.isNotEmpty) 'customSniOverride': customSni,
       if (customDecoySni.isNotEmpty) 'customDecoySni': customDecoySni,
       if (hotspotJson != null && hotspotJson.isNotEmpty)
@@ -148,6 +154,8 @@ abstract final class SmartHubBackupCodec {
       'tetherIncludeUsb': preferences.setTetherIncludeUsb,
       'autoSwitchNodeByNetwork': preferences.setAutoSwitchNodeByNetwork,
       'rootHotspotShare': preferences.setRootHotspotShare,
+      'expertMode': preferences.setExpertMode,
+      'singleDeviceGuard': preferences.setSingleDeviceGuard,
       'portalRememberLogin': preferences.setPortalRememberLogin,
     };
     if (raw['optimize4gPreset'] is bool) {
@@ -207,6 +215,7 @@ abstract final class SmartHubBackupCodec {
       'subscriptionInsights': preferences.setSubscriptionInsights,
       'optimize4gSnapshot': preferences.setOptimize4gSnapshot,
       'speedBoostSnapshot': preferences.setSpeedBoostSnapshot,
+      'singleDeviceGuardSnapshot': preferences.setSingleDeviceGuardSnapshot,
     };
     for (final entry in jsonWriters.entries) {
       if (raw[entry.key] case final String value
