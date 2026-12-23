@@ -2239,5 +2239,11 @@
   "decoyManualApply": "Áp dụng chống DPI",
   "decoyManualReset": "Đặt lại",
   "decoyManualAppliedTip": "Đã áp dụng Decoy SNI và TTL thủ công",
-  "decoyManualClearedTip": "Đã xóa Decoy SNI và TTL thủ công"
+  "decoyManualClearedTip": "Đã xóa Decoy SNI và TTL thủ công",
+  "decoyTtlNeedsSniTip": "Đã lưu TTL gói mồi. Hãy bật Auto Decoy SNI hoặc nhập Decoy SNI thủ công để áp dụng.",
+  "decoyMethodLabel": "Kiểu gói mồi (Decoy)",
+  "decoyMethodHello": "decoy222 (ClientHello gọn)",
+  "decoyMethodSwap": "Swap (Đổi SNI toàn gói)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

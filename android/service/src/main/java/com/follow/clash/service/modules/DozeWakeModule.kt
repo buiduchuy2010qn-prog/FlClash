@@ -62,15 +62,12 @@ internal class DozeWakeTracker(
 internal fun dispatchDozeWake(
     hotspotActive: Boolean,
     softRefresh: () -> Unit,
-    fullWakeReset: () -> Unit,
     scheduleFailoverCheck: () -> Unit,
 ) {
-    if (hotspotActive) {
-        softRefresh()
-        return
+    softRefresh()
+    if (!hotspotActive) {
+        scheduleFailoverCheck()
     }
-    fullWakeReset()
-    scheduleFailoverCheck()
 }
 
 internal class DozeWakeModule(
@@ -82,7 +79,6 @@ internal class DozeWakeModule(
                 ServiceRuntimeHooks.tetherListener?.isHotspotActive() == true
             }.getOrDefault(false),
             softRefresh = { runCatching { Core.refreshNetwork() } },
-            fullWakeReset = { runCatching { Core.wakeFromSleep() } },
             scheduleFailoverCheck = { BackgroundSmartFailoverModule.scheduleWakeCheck(WAKE_CHECK_DELAY_MS) },
         )
     },

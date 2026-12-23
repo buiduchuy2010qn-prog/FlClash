@@ -7139,4 +7139,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => '已清除手动诱饵 SNI 与 TTL';
+
+  @override
+  String get decoyTtlNeedsSniTip => '已保存诱饵 TTL。请开启自动诱饵 SNI 或填写手动诱饵 SNI 以生效。';
+
+  @override
+  String get decoyMethodLabel => '诱饵方式 (Decoy)';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (精简 Hello)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (完整 ClientHello)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

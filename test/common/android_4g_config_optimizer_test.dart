@@ -141,5 +141,48 @@ void main() {
       expect(isDummyInfoProxyName('SG-TikTok-01'), isFalse);
       expect(isDummyInfoProxyName('VN-Vina-0d'), isFalse);
     });
+
+    test(
+      'sets client-fingerprint for implicit TLS trojan/REALITY and User-Agent for plain WS 80',
+      () {
+        final raw = <String, dynamic>{
+          'proxies': [
+            {
+              'name': 'Viettel-Trojan',
+              'type': 'trojan',
+              'server': 'free.example.com',
+              'port': 443,
+              'password': 'pw',
+            },
+            {
+              'name': 'Vina-WS-80',
+              'type': 'vmess',
+              'server': 'node.example.com',
+              'port': 80,
+              'tls': false,
+              'network': 'ws',
+              'ws-opts': {
+                'path': '/ws',
+                'headers': {'Host': 'zero.example.com'},
+              },
+            },
+          ],
+        };
+        final result = optimizeAndroid4gConfig(
+          raw,
+          isAndroid: true,
+          optimize4gActive: true,
+        );
+        final proxies = (result['proxies'] as List).cast<Map>();
+        final trojan = proxies.firstWhere((p) => p['name'] == 'Viettel-Trojan');
+        expect(trojan['client-fingerprint'], 'chrome120');
+
+        final vina = proxies.firstWhere((p) => p['name'] == 'Vina-WS-80');
+        final wsHeaders = ((vina['ws-opts'] as Map)['headers'] as Map);
+        expect(wsHeaders['Host'], 'zero.example.com');
+        expect(wsHeaders['User-Agent'], isA<String>());
+        expect((wsHeaders['User-Agent'] as String).isNotEmpty, isTrue);
+      },
+    );
   });
 }

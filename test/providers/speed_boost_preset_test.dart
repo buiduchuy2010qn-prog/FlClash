@@ -133,6 +133,9 @@ void main() {
     final speed = container.read(speedBoostPresetProvider.notifier);
 
     await opt4g.enablePreset();
+    expect(container.read(patchClashConfigProvider).disableKeepAlive, isFalse);
+    expect(container.read(patchClashConfigProvider).keepAliveInterval, 15);
+    expect(container.read(patchClashConfigProvider).keepAliveIdle, 15);
     await speed.enablePreset();
     expect(container.read(patchClashConfigProvider).ipv6, isFalse);
     expect(container.read(vpnSettingProvider).ipv6, isFalse);
@@ -172,6 +175,9 @@ void main() {
     final speed = container.read(speedBoostPresetProvider.notifier);
 
     await opt4g.enablePreset();
+    expect(container.read(patchClashConfigProvider).disableKeepAlive, isFalse);
+    expect(container.read(patchClashConfigProvider).keepAliveInterval, 15);
+    expect(container.read(patchClashConfigProvider).keepAliveIdle, 15);
     await speed.enablePreset();
 
     await speed.disablePresetAndRestore();

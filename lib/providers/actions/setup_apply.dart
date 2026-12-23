@@ -134,6 +134,9 @@ class _SetupConfigApplier {
     final customDecoySni = sanitizeSniOverrideHost(
       await _ref.read(customDecoySniProvider.notifier).ensureHydrated(),
     );
+    final decoyMethod = sanitizeDecoyMethod(
+      await _ref.read(decoyMethodProvider.notifier).ensureHydrated(),
+    );
     final decoyTtl = sanitizeDecoyTtl(
       await _ref.read(decoyTtlProvider.notifier).ensureHydrated(),
     );
@@ -143,6 +146,7 @@ class _SetupConfigApplier {
     final tlsEvasion = TlsEvasionSettings(
       autoDecoySni: autoDecoySni,
       customDecoySni: customDecoySni,
+      decoyMethod: decoyMethod,
       decoyTtl: decoyTtl,
       tlsFragment: tlsFragment,
     );

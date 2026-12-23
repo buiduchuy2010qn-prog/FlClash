@@ -3061,5 +3061,11 @@
   "decoyManualApply": "Apply Anti-DPI",
   "decoyManualReset": "Reset",
   "decoyManualAppliedTip": "Manual decoy SNI and TTL applied",
-  "decoyManualClearedTip": "Manual decoy SNI and TTL cleared"
+  "decoyManualClearedTip": "Manual decoy SNI and TTL cleared",
+  "decoyTtlNeedsSniTip": "Decoy TTL saved. Enable Auto Decoy SNI or enter a Manual Decoy SNI to activate it.",
+  "decoyMethodLabel": "Decoy method",
+  "decoyMethodHello": "decoy222 (Compact Hello)",
+  "decoyMethodSwap": "Swap (Full ClientHello)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

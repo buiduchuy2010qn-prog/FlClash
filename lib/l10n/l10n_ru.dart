@@ -7607,4 +7607,23 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => 'Ручной ложный SNI и TTL очищены';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      'TTL ложного пакета сохранён. Включите авто-SNI или укажите ручной ложный SNI для активации.';
+
+  @override
+  String get decoyMethodLabel => 'Метод ложного пакета';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (компактный Hello)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (полный ClientHello)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

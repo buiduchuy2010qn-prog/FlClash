@@ -48,29 +48,24 @@ class DozeWakeModuleTest {
     }
 
     @Test
-    fun `dispatchDozeWake uses soft refresh without closing connections while hotspot is active`() {
+    fun `dispatchDozeWake refreshes DNS gently without killing sockets on wake`() {
         var softCount = 0
-        var fullCount = 0
         var failoverCount = 0
 
         dispatchDozeWake(
             hotspotActive = true,
             softRefresh = { softCount++ },
-            fullWakeReset = { fullCount++ },
             scheduleFailoverCheck = { failoverCount++ },
         )
         assertEquals(1, softCount)
-        assertEquals(0, fullCount)
         assertEquals(0, failoverCount)
 
         dispatchDozeWake(
             hotspotActive = false,
             softRefresh = { softCount++ },
-            fullWakeReset = { fullCount++ },
             scheduleFailoverCheck = { failoverCount++ },
         )
-        assertEquals(1, softCount)
-        assertEquals(1, fullCount)
+        assertEquals(2, softCount)
         assertEquals(1, failoverCount)
     }
 }

@@ -31,6 +31,7 @@ abstract final class SmartHubBackupCodec {
     final customDecoySni = sanitizeSniOverrideHost(
       await preferences.getCustomDecoySni() ?? '',
     );
+    final decoyMethod = sanitizeDecoyMethod(await preferences.getDecoyMethod());
     final decoyTtl = sanitizeDecoyTtl(await preferences.getDecoyTtl());
     final optimize4gSnapshot =
         (await preferences.getOptimize4gSnapshot())?.trim() ?? '';
@@ -57,6 +58,7 @@ abstract final class SmartHubBackupCodec {
       'adBlockShield': await preferences.getAdBlockShield(),
       'autoDecoySni': await preferences.getAutoDecoySni(),
       'tlsFragment': await preferences.getTlsFragment(),
+      'decoyMethod': decoyMethod,
       'decoyTtl': decoyTtl,
       'optimize4gPreset': await preferences.getOptimize4gPreset(),
       'speedBoostPreset': await preferences.getSpeedBoostPreset(),
@@ -170,6 +172,11 @@ abstract final class SmartHubBackupCodec {
     if (raw['mobileDelayTestConcurrency'] case final num value
         when value.isFinite) {
       await preferences.setMobileDelayTestConcurrency(value.toInt());
+    }
+    if (raw['decoyMethod'] case final String value) {
+      await preferences.setDecoyMethod(value);
+    } else if (schemaV >= 2) {
+      await preferences.setDecoyMethod(defaultDecoyMethod);
     }
     if (raw['decoyTtl'] case final num value when value.isFinite) {
       await preferences.setDecoyTtl(value.toInt());

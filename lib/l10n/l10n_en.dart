@@ -7609,4 +7609,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => 'Manual decoy SNI and TTL cleared';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      'Decoy TTL saved. Enable Auto Decoy SNI or enter a Manual Decoy SNI to activate it.';
+
+  @override
+  String get decoyMethodLabel => 'Decoy method';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (Compact Hello)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (Full ClientHello)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

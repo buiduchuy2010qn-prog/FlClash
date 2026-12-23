@@ -440,7 +440,7 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
         generateSection(
           title: l.portalAccountSync,
           footer: l.portalSecurityFooter,
-          last: !hasBinding,
+          last: true,
           items: [
             FormRow(
               title: l.portalOriginLabel,
@@ -492,6 +492,7 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
         ),
         if (hasBinding && target != null)
           generateSection(
+            last: true,
             items: [
               ListItem(
                 leading: GlyphIcon(AppGlyphs.close, color: colors.error),

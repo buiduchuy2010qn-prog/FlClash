@@ -1,4 +1,5 @@
-- Nâng cấp nhân Rust Concord hỗ trợ kỹ thuật Decoy SNI (decoy222) không cần Root trên Android, tự động đo số hop TTL và tự phục hồi khi mạng thay đổi (tương thích tốt gói nền Viettel 0đ)
-- Bổ sung mục Chống chặn DPI (Decoy SNI & Phân mảnh TLS) ngay trong Trung tâm thông minh gồm Tự động Decoy SNI, Phân mảnh TLS ClientHello, Decoy SNI thủ công và tùy chỉnh TTL cố định
-- Hỗ trợ nhập/xuất tham số spoof, spoofMethod và spoofTTL từ liên kết chia sẻ VLESS, VMess và Trojan (tương thích liên kết Magic V2Ray)
-- Đồng bộ sao lưu và khôi phục các tùy chọn Decoy SNI và Phân mảnh TLS
+- Sửa lỗi chữ ghi chú chồng lên nút Áp dụng chống DPI trong Trung tâm thông minh và chuẩn hóa khoảng cách cuối mục ở bảng Tài khoản cổng dịch vụ và Khách kết nối Wi-Fi
+- Giữ ổn định thông báo đẩy Zalo, Messenger và FCM khi màn hình tắt lâu bằng cơ chế làm mới mạng mềm không cắt kết nối nền đang sống
+- Tối ưu phát Wi-Fi VPN ổn định hơn với điều khiển tắc nghẽn BBR trên luồng Tether TUN và tự dọn trạng thái mạng thử nghiệm cũ trước khi bật
+- Bổ sung chọn đầy đủ 4 kiểu gói mồi Chống DPI (hello, swap, get, post), hỗ trợ sao lưu đồng bộ và sửa bộ đọc ServerHello giúp tự phục hồi TTL chính xác trên Viettel 0đ
+- Cải thiện tối ưu 4G với Keep-Alive 15 giây, bổ sung User-Agent di động cho node Vina 0đ HTTP cổng 80, nhận diện gói nền chính xác hơn và chuẩn hóa nhập/xuất tham số spoof

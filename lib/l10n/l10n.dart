@@ -13114,6 +13114,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manual decoy SNI and TTL cleared'**
   String get decoyManualClearedTip;
+
+  /// No description provided for @decoyTtlNeedsSniTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoy TTL saved. Enable Auto Decoy SNI or enter a Manual Decoy SNI to activate it.'**
+  String get decoyTtlNeedsSniTip;
+
+  /// No description provided for @decoyMethodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoy method'**
+  String get decoyMethodLabel;
+
+  /// No description provided for @decoyMethodHello.
+  ///
+  /// In en, this message translates to:
+  /// **'decoy222 (Compact Hello)'**
+  String get decoyMethodHello;
+
+  /// No description provided for @decoyMethodSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap (Full ClientHello)'**
+  String get decoyMethodSwap;
+
+  /// No description provided for @decoyMethodGet.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP GET'**
+  String get decoyMethodGet;
+
+  /// No description provided for @decoyMethodPost.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP POST'**
+  String get decoyMethodPost;
 }
 
 class _AppLocalizationsDelegate

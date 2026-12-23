@@ -7256,4 +7256,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => '手動デコイ SNI と TTL をクリアしました';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      'デコイ TTL を保存しました。有効にするには自動デコイ SNI をオンにするか手動デコイ SNI を入力してください。';
+
+  @override
+  String get decoyMethodLabel => 'デコイ方式';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (軽量 Hello)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (完全 ClientHello)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

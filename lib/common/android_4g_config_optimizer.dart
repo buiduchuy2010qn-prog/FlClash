@@ -462,7 +462,7 @@ void _optimizeProxyNodes(Map<String, dynamic> config) {
     final item = Map<String, Object?>.from(entry);
     final type = (item['type']?.toString() ?? '').trim().toLowerCase();
     switch (type) {
-      case 'vless' || 'vmess' || 'trojan' || 'ss':
+      case 'vless' || 'vmess' || 'trojan' || 'anytls' || 'ss':
         _optimizeStreamProxy(item, type);
       case 'hysteria2':
         _optimizeHysteria2Proxy(item);
@@ -491,16 +491,39 @@ void _optimizeStreamProxy(Map<String, Object?> item, String type) {
       item['udp'] != false) {
     item['packet-encoding'] = 'xudp';
   }
-  if (type != 'ss' && item['tls'] == true) {
+  final hasReality = item['reality-opts'] != null;
+  final isTlsNode =
+      type != 'ss' &&
+      item['tls'] != false &&
+      (type == 'trojan' ||
+          type == 'anytls' ||
+          item['tls'] == true ||
+          hasReality);
+  if (isTlsNode) {
     final fp = item['client-fingerprint']?.toString().trim() ?? '';
     if (fp.isEmpty) {
-      item['client-fingerprint'] = item['reality-opts'] != null
-          ? 'chrome'
-          : 'chrome120';
+      item['client-fingerprint'] = hasReality ? 'chrome' : 'chrome120';
     }
   }
-  if (type != 'ss' &&
-      (item['network']?.toString().trim().toLowerCase() ?? '') == 'grpc') {
+  final network = item['network']?.toString().trim().toLowerCase() ?? '';
+  if (!isTlsNode && type != 'ss' && network == 'ws' && item['ws-opts'] is Map) {
+    final wsOpts = Map<String, Object?>.from(item['ws-opts'] as Map);
+    final rawHeaders = wsOpts['headers'];
+    final headers = rawHeaders is Map
+        ? Map<String, Object?>.from(rawHeaders)
+        : <String, Object?>{};
+    final hasUa = headers.keys.any(
+      (k) => k.trim().toLowerCase() == 'user-agent',
+    );
+    if (!hasUa) {
+      headers['User-Agent'] =
+          'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+      wsOpts['headers'] = headers;
+      item['ws-opts'] = wsOpts;
+    }
+  }
+  if (type != 'ss' && network == 'grpc') {
     final grpcOpts = item['grpc-opts'] is Map
         ? Map<String, Object?>.from(item['grpc-opts'] as Map)
         : <String, Object?>{};

@@ -2166,5 +2166,11 @@
   "decoyManualApply": "DPI回避を適用",
   "decoyManualReset": "リセット",
   "decoyManualAppliedTip": "手動デコイ SNI と TTL を適用しました",
-  "decoyManualClearedTip": "手動デコイ SNI と TTL をクリアしました"
+  "decoyManualClearedTip": "手動デコイ SNI と TTL をクリアしました",
+  "decoyTtlNeedsSniTip": "デコイ TTL を保存しました。有効にするには自動デコイ SNI をオンにするか手動デコイ SNI を入力してください。",
+  "decoyMethodLabel": "デコイ方式",
+  "decoyMethodHello": "decoy222 (軽量 Hello)",
+  "decoyMethodSwap": "Swap (完全 ClientHello)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

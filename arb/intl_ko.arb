@@ -2166,5 +2166,11 @@
   "decoyManualApply": "DPI 우회 적용",
   "decoyManualReset": "초기화",
   "decoyManualAppliedTip": "수동 디코이 SNI 및 TTL이 적용되었습니다",
-  "decoyManualClearedTip": "수동 디코이 SNI 및 TTL이 지워졌습니다"
+  "decoyManualClearedTip": "수동 디코이 SNI 및 TTL이 지워졌습니다",
+  "decoyTtlNeedsSniTip": "디코이 TTL이 저장되었습니다. 적용하려면 자동 디코이 SNI를 켜거나 수동 디코이 SNI를 입력하세요.",
+  "decoyMethodLabel": "디코이 방식",
+  "decoyMethodHello": "decoy222 (간략 Hello)",
+  "decoyMethodSwap": "Swap (전체 ClientHello)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

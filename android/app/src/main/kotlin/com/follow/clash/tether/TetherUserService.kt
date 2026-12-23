@@ -160,6 +160,9 @@ class TetherUserService() : ITetherService.Stub() {
                 }
                 registerTetheringEventCallback(tm, cm)
                 registerSoftApCallback(context)
+                if (!reuseHotspot) {
+                    runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, false) }
+                }
                 TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
                 val tnm = TetherNetworkBridge.resolveTestNetworkManager(context)
                 testNetworkManager = tnm

@@ -127,6 +127,54 @@ void main() {
       );
       expect(best?.proxyName, 'VN Viettel TikTok Fast');
     });
+
+    test(
+      'prioritizes decoy TLS when http80Open is false and plain WS when true',
+      () {
+        const mixedYaml = '''
+proxies:
+  - name: "VN Plain 80"
+    type: vless
+    server: node80.example.net
+    port: 80
+    tls: false
+    network: ws
+    ws-opts:
+      headers:
+        Host: zero.example.net
+  - name: "VN Decoy TLS"
+    type: vless
+    server: free.example.net
+    port: 443
+    tls: true
+    servername: node.example.net
+    decoy-opts:
+      sni: tv360.vn
+      method: hello
+''';
+        final summary = classifyProfileCarrierNodes(mixedYaml);
+        final available = summary.nodes.map((n) => n.proxyName).toSet();
+
+        final viettelMode = listCandidateCarrierNodes(
+          summary: summary,
+          activePlanIds: const [],
+          availableGroupProxyNames: available,
+          activeCarrier: 'Viettel',
+          http80Open: false,
+        );
+        expect(viettelMode.primary.first.proxyName, 'VN Decoy TLS');
+        expect(viettelMode.primary.first.hasDecoy, isTrue);
+
+        final vinaHttp80Mode = listCandidateCarrierNodes(
+          summary: summary,
+          activePlanIds: const [],
+          availableGroupProxyNames: available,
+          activeCarrier: 'VinaPhone',
+          http80Open: true,
+        );
+        expect(vinaHttp80Mode.primary.first.proxyName, 'VN Plain 80');
+      },
+    );
   });
 
   group('parseWindowsHotspotJson', () {

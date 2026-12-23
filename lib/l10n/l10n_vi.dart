@@ -7620,4 +7620,23 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => 'Đã xóa Decoy SNI và TTL thủ công';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      'Đã lưu TTL gói mồi. Hãy bật Auto Decoy SNI hoặc nhập Decoy SNI thủ công để áp dụng.';
+
+  @override
+  String get decoyMethodLabel => 'Kiểu gói mồi (Decoy)';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (ClientHello gọn)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (Đổi SNI toàn gói)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

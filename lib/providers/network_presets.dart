@@ -365,6 +365,9 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.rule,
+        disableKeepAlive: false,
+        keepAliveInterval: defaultKeepAliveInterval,
+        keepAliveIdle: defaultKeepAliveInterval,
         findProcessMode: defaultClashConfig.findProcessMode,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
@@ -411,6 +414,9 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
         mode: Mode.global,
         ipv6: false,
         tcpConcurrent: false,
+        disableKeepAlive: false,
+        keepAliveInterval: 15,
+        keepAliveIdle: 15,
         findProcessMode: FindProcessMode.strict,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,

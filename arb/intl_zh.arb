@@ -2166,5 +2166,11 @@
   "decoyManualApply": "应用抗 DPI",
   "decoyManualReset": "重置",
   "decoyManualAppliedTip": "已应用手动诱饵 SNI 与 TTL",
-  "decoyManualClearedTip": "已清除手动诱饵 SNI 与 TTL"
+  "decoyManualClearedTip": "已清除手动诱饵 SNI 与 TTL",
+  "decoyTtlNeedsSniTip": "已保存诱饵 TTL。请开启自动诱饵 SNI 或填写手动诱饵 SNI 以生效。",
+  "decoyMethodLabel": "诱饵方式 (Decoy)",
+  "decoyMethodHello": "decoy222 (精简 Hello)",
+  "decoyMethodSwap": "Swap (完整 ClientHello)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

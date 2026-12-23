@@ -2166,5 +2166,11 @@
   "decoyManualApply": "Aplicar Anti-DPI",
   "decoyManualReset": "Restablecer",
   "decoyManualAppliedTip": "SNI señuelo y TTL manuales aplicados",
-  "decoyManualClearedTip": "SNI señuelo y TTL manuales borrados"
+  "decoyManualClearedTip": "SNI señuelo y TTL manuales borrados",
+  "decoyTtlNeedsSniTip": "TTL señuelo guardado. Activa SNI señuelo automático o introduce un SNI señuelo manual para aplicarlo.",
+  "decoyMethodLabel": "Método señuelo",
+  "decoyMethodHello": "decoy222 (Hello compacto)",
+  "decoyMethodSwap": "Swap (ClientHello completo)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

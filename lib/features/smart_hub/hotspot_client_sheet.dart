@@ -459,6 +459,7 @@ class _HotspotClientLimitSheetState
         ),
       ],
       footer: l.tetherClientLimitNotice,
+      last: true,
     );
   }
 

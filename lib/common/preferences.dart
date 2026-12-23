@@ -68,6 +68,7 @@ class Preferences {
   static const _customSniOverrideKey = 'custom_sni_override_v1';
   static const _autoDecoySniKey = 'auto_decoy_sni_v1';
   static const _customDecoySniKey = 'custom_decoy_sni_v1';
+  static const _decoyMethodKey = 'decoy_method_v1';
   static const _decoyTtlKey = 'decoy_ttl_v1';
   static const _tlsFragmentKey = 'tls_fragment_v1';
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
@@ -427,6 +428,13 @@ class Preferences {
     final clean = sanitizeSniOverrideHost(value ?? '');
     return _setString(_customDecoySniKey, clean.isEmpty ? null : clean);
   }
+
+  Future<String> getDecoyMethod() async => sanitizeDecoyMethod(
+    await _getString(_decoyMethodKey) ?? defaultDecoyMethod,
+  );
+
+  Future<void> setDecoyMethod(String value) =>
+      _setString(_decoyMethodKey, sanitizeDecoyMethod(value));
 
   Future<int> getDecoyTtl() => _getInt(_decoyTtlKey, 0);
 

@@ -14,6 +14,19 @@ const _alwaysTlsTypes = <String>{'trojan', 'anytls'};
 
 const _nonTcpNetworks = <String>{'kcp', 'quic', 'hysteria', 'hysteria2'};
 
+const defaultDecoyMethod = 'hello';
+const supportedDecoyMethods = <String>['hello', 'swap', 'get', 'post'];
+
+String sanitizeDecoyMethod(String raw) {
+  return switch (raw.trim().toLowerCase()) {
+    'hello' || 'decoy222' || 'clienthello' => 'hello',
+    'swap' || 'fullhello' => 'swap',
+    'get' => 'get',
+    'post' => 'post',
+    _ => defaultDecoyMethod,
+  };
+}
+
 int sanitizeDecoyTtl(int raw) => raw < 0 ? 0 : (raw > 255 ? 255 : raw);
 
 @immutable
@@ -21,12 +34,14 @@ class TlsEvasionSettings {
   const TlsEvasionSettings({
     this.autoDecoySni = false,
     this.customDecoySni = '',
+    this.decoyMethod = defaultDecoyMethod,
     this.decoyTtl = 0,
     this.tlsFragment = false,
   });
 
   final bool autoDecoySni;
   final String customDecoySni;
+  final String decoyMethod;
   final int decoyTtl;
   final bool tlsFragment;
 
@@ -40,12 +55,18 @@ class TlsEvasionSettings {
       other is TlsEvasionSettings &&
       other.autoDecoySni == autoDecoySni &&
       other.customDecoySni == customDecoySni &&
+      other.decoyMethod == decoyMethod &&
       other.decoyTtl == decoyTtl &&
       other.tlsFragment == tlsFragment;
 
   @override
-  int get hashCode =>
-      Object.hash(autoDecoySni, customDecoySni, decoyTtl, tlsFragment);
+  int get hashCode => Object.hash(
+    autoDecoySni,
+    customDecoySni,
+    decoyMethod,
+    decoyTtl,
+    tlsFragment,
+  );
 }
 
 class TlsEvasionResult {
@@ -193,7 +214,7 @@ String _pickDecoySni(
     final ttl = sanitizeDecoyTtl(settings.decoyTtl);
     target['decoy-opts'] = <String, dynamic>{
       'sni': decoySni,
-      'method': 'hello',
+      'method': sanitizeDecoyMethod(settings.decoyMethod),
       if (ttl > 0) 'ttl': ttl,
     };
     target.remove('tfo');

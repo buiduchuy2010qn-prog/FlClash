@@ -6,6 +6,7 @@ import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
+import 'package:fl_clash/features/smart_hub/smart_hub_decoy_card.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -355,7 +356,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.customSniOversizedWarning), findsOneWidget);
 
-    await tester.enterText(find.byType(EditableText).first, 'cdn.example.net');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(SmartHubSniOverrideSection),
+        matching: find.byType(EditableText),
+      ),
+      'cdn.example.net',
+    );
     await tester.tap(find.text(l10n.customSniApply));
     await tester.pumpAndSettle();
     expect(container.read(customSniOverrideProvider), 'cdn.example.net');
@@ -580,8 +587,27 @@ void main() {
 
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text(l10n.portalRememberLogin),
+      find.text(l10n.portalSignInSync),
       200,
+      scrollable: scrollable,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.text(l10n.portalSignInSync)),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    final portalFooterRect = tester.getRect(
+      find.text(l10n.portalSecurityFooter),
+    );
+    final portalButtonRect = tester.getRect(find.text(l10n.portalSignInSync));
+    expect(
+      portalFooterRect.bottom,
+      lessThanOrEqualTo(portalButtonRect.top - 8),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text(l10n.portalRememberLogin),
+      -200,
       scrollable: scrollable,
     );
     await Scrollable.ensureVisible(
@@ -659,6 +685,91 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'SmartHubDecoySniSection footer does not overlap Apply button and saves settings',
+    (tester) async {
+      final setupAction = _RecordingSetupAction();
+      final container = await _pumpSheet(
+        tester,
+        child: const SmartHubSheet(),
+        setupAction: setupAction,
+        profile: _sampleProfile(),
+      );
+      final scrollable = find.byType(Scrollable).first;
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
+
+      await tester.scrollUntilVisible(
+        find.text(l10n.decoyManualApply),
+        200,
+        scrollable: scrollable,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text(l10n.decoyManualApply)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+
+      final footerRect = tester.getRect(find.text(l10n.decoyEvasionFooter));
+      final applyRect = tester.getRect(find.text(l10n.decoyManualApply));
+      expect(footerRect.bottom, lessThanOrEqualTo(applyRect.top - 8));
+      expect(find.text(l10n.decoyMethodLabel), findsOneWidget);
+      expect(container.read(decoyMethodProvider), defaultDecoyMethod);
+
+      final fields = find.descendant(
+        of: find.byType(SmartHubDecoySniSection),
+        matching: find.byType(EditableText),
+      );
+      // Enter TTL only while Auto Decoy is off: saves TTL without crashing.
+      await tester.enterText(fields.at(1), '7');
+      await tester.tap(find.text(l10n.decoyManualApply));
+      await tester.pumpAndSettle();
+      expect(container.read(decoyTtlProvider), 7);
+      expect(container.read(customDecoySniProvider), isEmpty);
+
+      // Switch decoy method via the container & verify reset restores default.
+      container.read(decoyMethodProvider.notifier).value = 'swap';
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.decoyMethodSwap), findsOneWidget);
+
+      // Toggle Auto Decoy & TLS Fragment, then enter manual SNI and reset.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(l10n.autoDecoySniTitle)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.autoDecoySniTitle));
+      await tester.pumpAndSettle();
+      expect(container.read(autoDecoySniProvider), isTrue);
+
+      await tester.tap(find.text(l10n.tlsFragmentTitle));
+      await tester.pumpAndSettle();
+      expect(container.read(tlsFragmentProvider), isTrue);
+
+      await Scrollable.ensureVisible(
+        tester.element(find.text(l10n.decoyManualApply)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(fields.at(0), 'free.example.com');
+      await tester.tap(find.text(l10n.decoyManualApply));
+      await tester.pumpAndSettle();
+      expect(container.read(customDecoySniProvider), 'free.example.com');
+
+      await tester.tap(find.text(l10n.decoyManualReset));
+      await tester.pumpAndSettle();
+      expect(container.read(customDecoySniProvider), isEmpty);
+      expect(container.read(decoyMethodProvider), defaultDecoyMethod);
+      expect(container.read(decoyTtlProvider), 0);
+      expect(setupAction.applyCalls, greaterThanOrEqualTo(5));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('ToolsView Smart Hub row opens SmartHubSheet', (tester) async {
     await _pumpSheet(tester, wrapInSheet: false, child: const ToolsView());

@@ -2166,5 +2166,11 @@
   "decoyManualApply": "Применить Анти-DPI",
   "decoyManualReset": "Сбросить",
   "decoyManualAppliedTip": "Ручной ложный SNI и TTL применены",
-  "decoyManualClearedTip": "Ручной ложный SNI и TTL очищены"
+  "decoyManualClearedTip": "Ручной ложный SNI и TTL очищены",
+  "decoyTtlNeedsSniTip": "TTL ложного пакета сохранён. Включите авто-SNI или укажите ручной ложный SNI для активации.",
+  "decoyMethodLabel": "Метод ложного пакета",
+  "decoyMethodHello": "decoy222 (компактный Hello)",
+  "decoyMethodSwap": "Swap (полный ClientHello)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

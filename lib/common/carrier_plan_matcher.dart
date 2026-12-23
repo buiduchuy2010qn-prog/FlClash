@@ -30,6 +30,7 @@ class ClassifiedCarrierNode {
     required this.serviceHost,
     this.carrierFamily = '',
     this.isPlainWsHttp = false,
+    this.hasDecoy = false,
   });
 
   final String proxyName;
@@ -38,6 +39,7 @@ class ClassifiedCarrierNode {
   final String serviceHost;
   final String carrierFamily;
   final bool isPlainWsHttp;
+  final bool hasDecoy;
 }
 
 class ProfileCarrierPlanSummary {
@@ -126,8 +128,13 @@ String normalizeCarrierFamily(String carrier) {
   return '';
 }
 
-String _detectNodeCarrierFamily(String name, String serviceHost) {
-  final combined = '$serviceHost $name'.toLowerCase();
+String _detectNodeCarrierFamily(
+  String name,
+  String serviceHost, {
+  String decoySni = '',
+  String server = '',
+}) {
+  final combined = '$serviceHost $decoySni $server $name'.toLowerCase();
   final matched = <String>{};
   if (combined.contains('viettel') ||
       combined.contains('tv360') ||
@@ -204,6 +211,9 @@ String _extractServiceHost(Map<String, Object?> proxy) {
   final httpOpts = _asLowerMap(proxy['http-opts']);
   final httpHeaders = _asLowerMap(httpOpts['headers']);
   final h2Opts = _asLowerMap(proxy['h2-opts']);
+  final xhttpOpts = _asLowerMap(proxy['xhttp-opts']);
+  final xhttpHeaders = _asLowerMap(xhttpOpts['headers']);
+  final decoyOpts = _asLowerMap(proxy['decoy-opts']);
 
   final rawHttpHost = httpHeaders['host'];
   final httpHost = rawHttpHost is List
@@ -217,9 +227,12 @@ String _extractServiceHost(Map<String, Object?> proxy) {
   final candidates = [
     _strVal(proxy['servername']),
     _strVal(proxy['sni']),
+    _strVal(decoyOpts['sni']),
     _strVal(wsHeaders['host']),
     httpHost,
     h2Host,
+    _strVal(xhttpOpts['host']),
+    _strVal(xhttpHeaders['host']),
   ];
   for (final candidate in candidates) {
     if (candidate.isNotEmpty) return _stripPort(candidate);
@@ -287,12 +300,21 @@ CarrierPlanCategory _matchDomainOrName(
   }
 
   final isWsTunnel = _isPlainWsHttp(proxy);
+  final hasDecoy = _hasDecoyOpts(proxy);
   final hasCustomSni =
       serviceHost.isNotEmpty && server.isNotEmpty && serviceHost != server;
-  if (isWsTunnel || hasCustomSni || _carrierHintRegex.hasMatch(name)) {
+  if (isWsTunnel ||
+      hasDecoy ||
+      hasCustomSni ||
+      _carrierHintRegex.hasMatch(name)) {
     return CarrierPlanCategory.genericCarrier;
   }
   return CarrierPlanCategory.standard;
+}
+
+bool _hasDecoyOpts(Map<String, Object?> proxy) {
+  final decoy = _asLowerMap(proxy['decoy-opts']);
+  return _strVal(decoy['sni']).isNotEmpty;
 }
 
 bool _isPlainWsHttp(Map<String, Object?> proxy) {
@@ -300,9 +322,15 @@ bool _isPlainWsHttp(Map<String, Object?> proxy) {
   final tls = _boolVal(proxy['tls']);
   final hasReality =
       proxy['reality-opts'] is Map && (proxy['reality-opts'] as Map).isNotEmpty;
-  return !tls &&
-      !hasReality &&
-      (network == 'ws' || network == 'httpupgrade' || network == 'http');
+  final rawPort = proxy['port'];
+  final port = rawPort is num
+      ? rawPort.toInt()
+      : int.tryParse(_strVal(rawPort));
+  if (tls || hasReality) return false;
+  return network == 'ws' ||
+      network == 'httpupgrade' ||
+      network == 'http' ||
+      (network == 'xhttp' && port == 80);
 }
 
 ProfileCarrierPlanSummary classifyProfileCarrierNodesTask(String rawYaml) {
@@ -343,8 +371,15 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
       continue;
     }
     final serviceHost = _extractServiceHost(proxy);
+    final decoySni = _strVal(_asLowerMap(proxy['decoy-opts'])['sni']);
+    final hasDecoy = decoySni.isNotEmpty;
     final category = _matchDomainOrName(serviceHost, name, server, proxy);
-    final carrierFamily = _detectNodeCarrierFamily(name, serviceHost);
+    final carrierFamily = _detectNodeCarrierFamily(
+      name,
+      serviceHost,
+      decoySni: decoySni,
+      server: server,
+    );
     final classified = ClassifiedCarrierNode(
       proxyName: name,
       proxyType: type,
@@ -352,6 +387,7 @@ ProfileCarrierPlanSummary classifyProfileCarrierNodes(String rawYaml) {
       serviceHost: serviceHost,
       carrierFamily: carrierFamily,
       isPlainWsHttp: _isPlainWsHttp(proxy),
+      hasDecoy: hasDecoy,
     );
     nodes.add(classified);
     grouped.putIfAbsent(category, () => []).add(classified);
@@ -381,10 +417,35 @@ List<ClassifiedCarrierNode> _mergeUniqueNodes(
   return merged;
 }
 
+List<ClassifiedCarrierNode> _orderByTransportMode(
+  List<ClassifiedCarrierNode> items, {
+  required bool http80Open,
+}) {
+  if (http80Open || items.length < 2) return items;
+  int rank(ClassifiedCarrierNode n) {
+    if (!n.isPlainWsHttp && n.hasDecoy) return 0;
+    if (!n.isPlainWsHttp) return 1;
+    return 2;
+  }
+
+  return [
+    ...items.where((n) => rank(n) == 0),
+    ...items.where((n) => rank(n) == 1),
+    ...items.where((n) => rank(n) == 2),
+  ];
+}
+
 ({List<ClassifiedCarrierNode> preferred, List<ClassifiedCarrierNode> cross})
-_partitionByCarrier(List<ClassifiedCarrierNode> items, String targetFamily) {
+_partitionByCarrier(
+  List<ClassifiedCarrierNode> items,
+  String targetFamily, {
+  required bool http80Open,
+}) {
   if (targetFamily.isEmpty) {
-    return (preferred: items, cross: const []);
+    return (
+      preferred: _orderByTransportMode(items, http80Open: http80Open),
+      cross: const [],
+    );
   }
   final exactMatch = <ClassifiedCarrierNode>[];
   final neutral = <ClassifiedCarrierNode>[];
@@ -398,7 +459,13 @@ _partitionByCarrier(List<ClassifiedCarrierNode> items, String targetFamily) {
       cross.add(node);
     }
   }
-  return (preferred: [...exactMatch, ...neutral], cross: cross);
+  return (
+    preferred: [
+      ..._orderByTransportMode(exactMatch, http80Open: http80Open),
+      ..._orderByTransportMode(neutral, http80Open: http80Open),
+    ],
+    cross: _orderByTransportMode(cross, http80Open: http80Open),
+  );
 }
 
 ({List<ClassifiedCarrierNode> primary, List<ClassifiedCarrierNode> fallback})
@@ -429,14 +496,22 @@ listCandidateCarrierNodes({
   final genericPool = http80Open
       ? _mergeUniqueNodes(plainWsHttp, generic)
       : generic;
-  final genericSplit = _partitionByCarrier(genericPool, targetFamily);
+  final genericSplit = _partitionByCarrier(
+    genericPool,
+    targetFamily,
+    http80Open: http80Open,
+  );
 
   if (activeIds.isNotEmpty) {
     final exactPlan = eligible
         .where((n) => activeIds.contains(n.category.id))
         .toList();
     if (exactPlan.isNotEmpty) {
-      final exactSplit = _partitionByCarrier(exactPlan, targetFamily);
+      final exactSplit = _partitionByCarrier(
+        exactPlan,
+        targetFamily,
+        http80Open: http80Open,
+      );
       if (exactSplit.preferred.isNotEmpty) {
         return (
           primary: exactSplit.preferred,

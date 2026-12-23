@@ -266,6 +266,7 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(adBlockShieldProvider);
     ref.invalidate(autoDecoySniProvider);
     ref.invalidate(customDecoySniProvider);
+    ref.invalidate(decoyMethodProvider);
     ref.invalidate(decoyTtlProvider);
     ref.invalidate(tlsFragmentProvider);
     ref.invalidate(optimize4gPresetProvider);
@@ -301,6 +302,7 @@ class BackupAction extends _$BackupAction {
       ref.read(adBlockShieldProvider.notifier).ensureHydrated(),
       ref.read(autoDecoySniProvider.notifier).ensureHydrated(),
       ref.read(customDecoySniProvider.notifier).ensureHydrated(),
+      ref.read(decoyMethodProvider.notifier).ensureHydrated(),
       ref.read(decoyTtlProvider.notifier).ensureHydrated(),
       ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
       ref.read(autoFailoverProvider.notifier).ensureHydrated(),

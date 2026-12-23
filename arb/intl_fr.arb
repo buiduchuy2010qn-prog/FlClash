@@ -2166,5 +2166,11 @@
   "decoyManualApply": "Appliquer Anti-DPI",
   "decoyManualReset": "Réinitialiser",
   "decoyManualAppliedTip": "SNI leurre et TTL manuels appliqués",
-  "decoyManualClearedTip": "SNI leurre et TTL manuels effacés"
+  "decoyManualClearedTip": "SNI leurre et TTL manuels effacés",
+  "decoyTtlNeedsSniTip": "TTL leurre enregistré. Activez le SNI leurre automatique ou saisissez un SNI leurre manuel pour l'appliquer.",
+  "decoyMethodLabel": "Méthode leurre",
+  "decoyMethodHello": "decoy222 (Hello compact)",
+  "decoyMethodSwap": "Swap (ClientHello complet)",
+  "decoyMethodGet": "HTTP GET",
+  "decoyMethodPost": "HTTP POST"
 }

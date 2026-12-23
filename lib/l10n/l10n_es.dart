@@ -7672,4 +7672,23 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => 'SNI señuelo y TTL manuales borrados';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      'TTL señuelo guardado. Activa SNI señuelo automático o introduce un SNI señuelo manual para aplicarlo.';
+
+  @override
+  String get decoyMethodLabel => 'Método señuelo';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (Hello compacto)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (ClientHello completo)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

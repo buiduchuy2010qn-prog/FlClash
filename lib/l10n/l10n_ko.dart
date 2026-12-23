@@ -7341,4 +7341,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => '수동 디코이 SNI 및 TTL이 지워졌습니다';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      '디코이 TTL이 저장되었습니다. 적용하려면 자동 디코이 SNI를 켜거나 수동 디코이 SNI를 입력하세요.';
+
+  @override
+  String get decoyMethodLabel => '디코이 방식';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (간략 Hello)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (전체 ClientHello)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }

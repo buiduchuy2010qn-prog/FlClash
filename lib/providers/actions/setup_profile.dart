@@ -162,6 +162,9 @@ class _SetupProfileBuilder {
           customDecoySni: sanitizeSniOverrideHost(
             await _ref.read(customDecoySniProvider.notifier).ensureHydrated(),
           ),
+          decoyMethod: sanitizeDecoyMethod(
+            await _ref.read(decoyMethodProvider.notifier).ensureHydrated(),
+          ),
           decoyTtl: sanitizeDecoyTtl(
             await _ref.read(decoyTtlProvider.notifier).ensureHydrated(),
           ),
@@ -218,7 +221,10 @@ class _SetupProfileBuilder {
     final wasOversized = _ref.read(sniOverrideOversizedWarningProvider);
     _ref.read(sniOverrideOversizedWarningProvider.notifier).value = oversized;
     if (oversized && !wasOversized) {
-      _announceOversizedSniSkip();
+      _announceOversizedSniSkip(
+        skippedSni: sniHost.isNotEmpty,
+        skippedEvasion: tlsEvasion.hasAny,
+      );
     }
     final applySni = sniHost.isNotEmpty && !fileOversized;
     final applyEvasion = tlsEvasion.hasAny && !fileOversized;
@@ -267,11 +273,22 @@ class _SetupProfileBuilder {
     return (rawConfig: rawConfig, profileBase: profileBase);
   }
 
-  void _announceOversizedSniSkip() {
+  void _announceOversizedSniSkip({
+    required bool skippedSni,
+    required bool skippedEvasion,
+  }) {
     final isVi = currentAppLocalizations.localeName.startsWith('vi');
+    final target = switch ((skippedSni, skippedEvasion)) {
+      (true, true) =>
+        isVi
+            ? 'ghi đè SNI và chống DPI (Decoy SNI)'
+            : 'SNI override and anti-DPI (Decoy SNI)',
+      (false, true) => isVi ? 'chống DPI (Decoy SNI)' : 'anti-DPI (Decoy SNI)',
+      _ => isVi ? 'ghi đè SNI' : 'SNI override',
+    };
     final message = isVi
-        ? 'Hồ sơ vượt quá 4 MB; bỏ qua ghi đè SNI để tránh tràn bộ nhớ.'
-        : 'Profile exceeds 4 MB; skipped SNI override to avoid OOM.';
+        ? 'Hồ sơ vượt quá 4 MB; bỏ qua $target để tránh tràn bộ nhớ.'
+        : 'Profile exceeds 4 MB; skipped $target to avoid OOM.';
     dialogs.showBanner(message, level: BannerLevel.warning);
   }
 

@@ -162,6 +162,78 @@ final decoyTtlProvider = NotifierProvider<DecoyTtlNotifier, int>(
   DecoyTtlNotifier.new,
 );
 
+class DecoyMethodNotifier extends Notifier<String> {
+  var _disposed = false;
+  var _overridden = false;
+  Completer<String>? _hydratedCompleter;
+
+  Future<String> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
+
+  @override
+  String build() {
+    _disposed = false;
+    _overridden = false;
+    final completer = Completer<String>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(defaultDecoyMethod);
+      }
+    });
+    unawaited(_hydrate(completer));
+    return defaultDecoyMethod;
+  }
+
+  Future<void> _hydrate(Completer<String> completer) async {
+    var result = defaultDecoyMethod;
+    try {
+      final saved = sanitizeDecoyMethod(await preferences.getDecoyMethod());
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
+      state = saved;
+      result = saved;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+  }
+
+  String get value => state;
+
+  set value(String next) {
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
+    _overridden = true;
+    final clean = sanitizeDecoyMethod(next);
+    final changed = state != clean;
+    if (changed) {
+      state = clean;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) {
+      return;
+    }
+    unawaited(preferences.setDecoyMethod(clean));
+  }
+}
+
+final decoyMethodProvider = NotifierProvider<DecoyMethodNotifier, String>(
+  DecoyMethodNotifier.new,
+);
+
 class TlsFragmentNotifier extends PersistedBoolNotifier {
   @override
   Future<bool> readValue() => preferences.getTlsFragment();

@@ -12,7 +12,46 @@ void main() {
     });
   });
 
+  group('sanitizeDecoyMethod', () {
+    test('normalizes aliases and falls back to hello', () {
+      expect(sanitizeDecoyMethod('hello'), 'hello');
+      expect(sanitizeDecoyMethod(' DECOY222 '), 'hello');
+      expect(sanitizeDecoyMethod('clienthello'), 'hello');
+      expect(sanitizeDecoyMethod('swap'), 'swap');
+      expect(sanitizeDecoyMethod('fullhello'), 'swap');
+      expect(sanitizeDecoyMethod('GET'), 'get');
+      expect(sanitizeDecoyMethod('Post'), 'post');
+      expect(sanitizeDecoyMethod('invalid'), defaultDecoyMethod);
+      expect(sanitizeDecoyMethod(''), defaultDecoyMethod);
+    });
+  });
+
   group('applyTlsEvasionToRawConfig', () {
+    test('emits configured decoyMethod (swap/get/post)', () {
+      final raw = {
+        'proxies': [
+          {
+            'name': 'vt',
+            'type': 'vless',
+            'server': 'free.example.com',
+            'port': 443,
+            'tls': true,
+            'servername': 'node.secret.net',
+          },
+        ],
+      };
+      for (final method in ['swap', 'get', 'post']) {
+        final res = applyTlsEvasionToRawConfig(
+          raw,
+          TlsEvasionSettings(autoDecoySni: true, decoyMethod: method),
+        );
+        final proxy = (res.config['proxies'] as List)[0] as Map;
+        expect(proxy['decoy-opts'], {
+          'sni': 'free.example.com',
+          'method': method,
+        });
+      }
+    });
     test('attaches decoy-opts automatically when server differs from SNI', () {
       final raw = {
         'proxies': [

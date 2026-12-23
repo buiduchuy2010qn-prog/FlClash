@@ -7674,4 +7674,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get decoyManualClearedTip => 'SNI leurre et TTL manuels effacés';
+
+  @override
+  String get decoyTtlNeedsSniTip =>
+      'TTL leurre enregistré. Activez le SNI leurre automatique ou saisissez un SNI leurre manuel pour l\'appliquer.';
+
+  @override
+  String get decoyMethodLabel => 'Méthode leurre';
+
+  @override
+  String get decoyMethodHello => 'decoy222 (Hello compact)';
+
+  @override
+  String get decoyMethodSwap => 'Swap (ClientHello complet)';
+
+  @override
+  String get decoyMethodGet => 'HTTP GET';
+
+  @override
+  String get decoyMethodPost => 'HTTP POST';
 }
