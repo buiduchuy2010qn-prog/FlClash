@@ -158,7 +158,25 @@ abstract class CargoBuild : DefaultTask() {
         abis.get().forEach { (triple, abi, clangPrefix) ->
             val underscored = triple.replace('-', '_')
             val dist = temporaryDir.resolve("dist/$abi")
-            val clang = bin.resolve("$clangPrefix$api-clang").path
+            val clangExt = if (isWindows) ".cmd" else ""
+            val exeExt = if (isWindows) ".exe" else ""
+            val defaultClang = bin.resolve("$clangPrefix$api-clang$clangExt").path
+            val clang =
+                if (isWindows) {
+                    System.getenv("CC_$underscored")?.takeIf { File(it).extension.equals("exe", ignoreCase = true) && File(it).isFile }
+                        ?: defaultClang
+                } else {
+                    defaultClang
+                }
+            val defaultClangxx = bin.resolve("$clangPrefix$api-clang++$clangExt").path
+            val clangxx =
+                if (isWindows) {
+                    System.getenv("CXX_$underscored")?.takeIf { File(it).extension.equals("exe", ignoreCase = true) && File(it).isFile }
+                        ?: defaultClangxx
+                } else {
+                    defaultClangxx
+                }
+            val ar = bin.resolve("llvm-ar$exeExt").path
             // boring-sys assembles its own Android CMake arguments, which recent CMake rejects at link time,
             // and it honours a toolchain file instead.
             val toolchain = temporaryDir.resolve("$abi.toolchain.cmake")
@@ -175,8 +193,8 @@ abstract class CargoBuild : DefaultTask() {
                 environment("ANDROID_NDK_HOME", ndk.path)
                 environment("ANDROID_NDK_ROOT", ndk.path)
                 environment("CC_$underscored", clang)
-                environment("CXX_$underscored", "$clang++")
-                environment("AR_$underscored", bin.resolve("llvm-ar").path)
+                environment("CXX_$underscored", clangxx)
+                environment("AR_$underscored", ar)
                 environment("CARGO_TARGET_${underscored.uppercase()}_LINKER", clang)
                 environment("CMAKE_TOOLCHAIN_FILE_$underscored", toolchain.path)
                 // bindgen runs the host's libclang, which does not know the NDK sysroot.
