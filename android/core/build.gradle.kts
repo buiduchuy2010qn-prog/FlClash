@@ -158,11 +158,12 @@ abstract class CargoBuild : DefaultTask() {
         abis.get().forEach { (triple, abi, clangPrefix) ->
             val underscored = triple.replace('-', '_')
             val dist = temporaryDir.resolve("dist/$abi")
-            val clangExt = if (isWindows) ".cmd" else ""
-            val exeExt = if (isWindows) ".exe" else ""
+            val windowsHost = System.getProperty("os.name").startsWith("Windows")
+            val clangExt = if (windowsHost) ".cmd" else ""
+            val exeExt = if (windowsHost) ".exe" else ""
             val defaultClang = bin.resolve("$clangPrefix$api-clang$clangExt").path
             val clang =
-                if (isWindows) {
+                if (windowsHost) {
                     System.getenv("CC_$underscored")?.takeIf { File(it).extension.equals("exe", ignoreCase = true) && File(it).isFile }
                         ?: defaultClang
                 } else {
@@ -170,7 +171,7 @@ abstract class CargoBuild : DefaultTask() {
                 }
             val defaultClangxx = bin.resolve("$clangPrefix$api-clang++$clangExt").path
             val clangxx =
-                if (isWindows) {
+                if (windowsHost) {
                     System.getenv("CXX_$underscored")?.takeIf { File(it).extension.equals("exe", ignoreCase = true) && File(it).isFile }
                         ?: defaultClangxx
                 } else {
