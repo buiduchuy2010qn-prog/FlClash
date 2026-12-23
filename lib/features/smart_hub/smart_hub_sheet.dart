@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'smart_hub_automation_cards.dart';
 import 'smart_hub_cards.dart';
+import 'smart_hub_decoy_card.dart';
 import 'smart_hub_diagnostics_section.dart';
 
 Future<void> showSmartHubSheet(BuildContext context) {
@@ -372,6 +373,7 @@ class _SmartHubSheetState extends ConsumerState<SmartHubSheet>
                     failover: failover,
                   ),
                   _buildPresetsSection(context),
+                  const SmartHubDecoySniSection(),
                   const SmartHubSniOverrideSection(),
                   SmartHubDiagnosticsSection(
                     profile: profile,

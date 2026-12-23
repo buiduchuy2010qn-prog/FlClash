@@ -264,6 +264,10 @@ class BackupAction extends _$BackupAction {
       return restoredHideTimeout;
     }
     ref.invalidate(adBlockShieldProvider);
+    ref.invalidate(autoDecoySniProvider);
+    ref.invalidate(customDecoySniProvider);
+    ref.invalidate(decoyTtlProvider);
+    ref.invalidate(tlsFragmentProvider);
     ref.invalidate(optimize4gPresetProvider);
     ref.invalidate(speedBoostPresetProvider);
     ref.invalidate(autoFailoverProvider);
@@ -295,6 +299,10 @@ class BackupAction extends _$BackupAction {
     await Future.wait<Object?>([
       ref.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
       ref.read(adBlockShieldProvider.notifier).ensureHydrated(),
+      ref.read(autoDecoySniProvider.notifier).ensureHydrated(),
+      ref.read(customDecoySniProvider.notifier).ensureHydrated(),
+      ref.read(decoyTtlProvider.notifier).ensureHydrated(),
+      ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
       ref.read(autoFailoverProvider.notifier).ensureHydrated(),
       ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
       ref.read(expiryAlertsEnabledProvider.notifier).ensureHydrated(),

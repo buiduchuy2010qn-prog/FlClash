@@ -27,6 +27,7 @@ export 'package:fl_clash/plugins/app.dart'
 
 export 'network_presets.dart';
 export 'subscription_insights.dart';
+export 'tls_evasion.dart';
 
 final mobileAppPluginProvider = Provider<App?>((_) => app);
 

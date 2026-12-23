@@ -13006,6 +13006,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to set the system proxy: {reason}'**
   String systemProxyFailed(Object reason);
+
+  /// No description provided for @decoyEvasionSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti-DPI (Decoy SNI & TLS Fragment)'**
+  String get decoyEvasionSection;
+
+  /// No description provided for @decoyEvasionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses non-root zero-copy decoy222 on Android and non-admin TransmitFile on Windows. Nodes imported with spoof parameters keep their own decoy settings.'**
+  String get decoyEvasionFooter;
+
+  /// No description provided for @autoDecoySniTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Decoy SNI (decoy222)'**
+  String get autoDecoySniTitle;
+
+  /// No description provided for @autoDecoySniDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically sends a short-lived decoy TLS ClientHello naming the node server domain when it differs from the TLS SNI'**
+  String get autoDecoySniDesc;
+
+  /// No description provided for @autoDecoySniEnabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Decoy SNI enabled'**
+  String get autoDecoySniEnabledTip;
+
+  /// No description provided for @autoDecoySniDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Decoy SNI disabled'**
+  String get autoDecoySniDisabledTip;
+
+  /// No description provided for @tlsFragmentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS ClientHello Fragmentation'**
+  String get tlsFragmentTitle;
+
+  /// No description provided for @tlsFragmentDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Splits TLS ClientHello across smaller records on non-decoy TCP TLS nodes'**
+  String get tlsFragmentDesc;
+
+  /// No description provided for @tlsFragmentEnabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS ClientHello fragmentation enabled'**
+  String get tlsFragmentEnabledTip;
+
+  /// No description provided for @tlsFragmentDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS ClientHello fragmentation disabled'**
+  String get tlsFragmentDisabledTip;
+
+  /// No description provided for @customDecoySniLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Decoy SNI'**
+  String get customDecoySniLabel;
+
+  /// No description provided for @decoyTtlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoy TTL'**
+  String get decoyTtlLabel;
+
+  /// No description provided for @decoyTtlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (0) or 1-255'**
+  String get decoyTtlHint;
+
+  /// No description provided for @decoyTtlInvalidTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a TTL between 0 (auto) and 255'**
+  String get decoyTtlInvalidTip;
+
+  /// No description provided for @decoyManualApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply Anti-DPI'**
+  String get decoyManualApply;
+
+  /// No description provided for @decoyManualReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get decoyManualReset;
+
+  /// No description provided for @decoyManualAppliedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual decoy SNI and TTL applied'**
+  String get decoyManualAppliedTip;
+
+  /// No description provided for @decoyManualClearedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual decoy SNI and TTL cleared'**
+  String get decoyManualClearedTip;
 }
 
 class _AppLocalizationsDelegate

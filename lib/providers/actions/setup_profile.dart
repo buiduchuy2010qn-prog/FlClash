@@ -23,6 +23,7 @@ class _SetupProfileBuilder {
     required PatchClashConfig patchConfig,
     bool? adBlockShield,
     String? sniOverride,
+    TlsEvasionSettings? tlsEvasion,
   }) async {
     final core = _core();
     final profileId = setupState.profileId;
@@ -39,6 +40,7 @@ class _SetupProfileBuilder {
     final flags = await _readProfileFlags(
       adBlockShield: adBlockShield,
       sniOverride: sniOverride,
+      tlsEvasion: tlsEvasion,
     );
     final isCustom = setupState.profileType == ProfileType.custom;
     final (:rawConfig, :profileBase) = await _prepareRawConfig(
@@ -46,6 +48,7 @@ class _SetupProfileBuilder {
       setupState: setupState,
       isCustom: isCustom,
       sniHost: flags.sniHost,
+      tlsEvasion: flags.tlsEvasion,
       optimize4g: flags.optimize4g,
       forceSnifferEnable: flags.forceSnifferEnable,
     );
@@ -125,9 +128,19 @@ class _SetupProfileBuilder {
   }
 
   Future<
-    ({bool adBlock, bool optimize4g, bool forceSnifferEnable, String sniHost})
+    ({
+      bool adBlock,
+      bool optimize4g,
+      bool forceSnifferEnable,
+      String sniHost,
+      TlsEvasionSettings tlsEvasion,
+    })
   >
-  _readProfileFlags({bool? adBlockShield, String? sniOverride}) async {
+  _readProfileFlags({
+    bool? adBlockShield,
+    String? sniOverride,
+    TlsEvasionSettings? tlsEvasion,
+  }) async {
     final adBlock =
         adBlockShield ??
         await _ref.read(adBlockShieldProvider.notifier).ensureHydrated();
@@ -140,11 +153,28 @@ class _SetupProfileBuilder {
     final rawSni =
         sniOverride ??
         await _ref.read(customSniOverrideProvider.notifier).ensureHydrated();
+    final effectiveEvasion =
+        tlsEvasion ??
+        TlsEvasionSettings(
+          autoDecoySni: await _ref
+              .read(autoDecoySniProvider.notifier)
+              .ensureHydrated(),
+          customDecoySni: sanitizeSniOverrideHost(
+            await _ref.read(customDecoySniProvider.notifier).ensureHydrated(),
+          ),
+          decoyTtl: sanitizeDecoyTtl(
+            await _ref.read(decoyTtlProvider.notifier).ensureHydrated(),
+          ),
+          tlsFragment: await _ref
+              .read(tlsFragmentProvider.notifier)
+              .ensureHydrated(),
+        );
     return (
       adBlock: adBlock,
       optimize4g: optimize4g,
       forceSnifferEnable: optimize4g || speedBoost || adBlock,
       sniHost: sanitizeSniOverrideHost(rawSni),
+      tlsEvasion: effectiveEvasion,
     );
   }
 
@@ -171,6 +201,7 @@ class _SetupProfileBuilder {
     required SetupState setupState,
     required bool isCustom,
     required String sniHost,
+    required TlsEvasionSettings tlsEvasion,
     required bool optimize4g,
     required bool forceSnifferEnable,
   }) async {
@@ -182,19 +213,22 @@ class _SetupProfileBuilder {
         : null;
     final fileOversized =
         profilePath != null && await exceedsDartSniOverrideLimit(profilePath);
-    final oversized = sniHost.isNotEmpty && fileOversized;
+    final oversized =
+        (sniHost.isNotEmpty || tlsEvasion.hasAny) && fileOversized;
     final wasOversized = _ref.read(sniOverrideOversizedWarningProvider);
     _ref.read(sniOverrideOversizedWarningProvider.notifier).value = oversized;
     if (oversized && !wasOversized) {
       _announceOversizedSniSkip();
     }
-    final applySni = sniHost.isNotEmpty && !oversized;
+    final applySni = sniHost.isNotEmpty && !fileOversized;
+    final applyEvasion = tlsEvasion.hasAny && !fileOversized;
     final needsFullAndroidHygiene = system.isAndroid && !fileOversized;
     final profileBase =
         profileId != null &&
             !isCustom &&
             !hasScript &&
             !applySni &&
+            !applyEvasion &&
             !needsFullAndroidHygiene
         ? await core.getProfileBase(profileId)
         : null;
@@ -227,6 +261,9 @@ class _SetupProfileBuilder {
       optimize4gActive: optimize4g,
       forceSnifferEnable: forceSnifferEnable,
     );
+    if (applyEvasion) {
+      rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;
+    }
     return (rawConfig: rawConfig, profileBase: profileBase);
   }
 

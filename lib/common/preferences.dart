@@ -66,6 +66,10 @@ class Preferences {
   static const _speedBoostPresetKey = 'speed_boost_preset_v1';
   static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
   static const _customSniOverrideKey = 'custom_sni_override_v1';
+  static const _autoDecoySniKey = 'auto_decoy_sni_v1';
+  static const _customDecoySniKey = 'custom_decoy_sni_v1';
+  static const _decoyTtlKey = 'decoy_ttl_v1';
+  static const _tlsFragmentKey = 'tls_fragment_v1';
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
   static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
   static const _lastSubAlertLedgerKey = 'last_sub_alert_ledger_v1';
@@ -412,6 +416,26 @@ class Preferences {
     final clean = sanitizeSniOverrideHost(value ?? '');
     return _setString(_customSniOverrideKey, clean.isEmpty ? null : clean);
   }
+
+  Future<bool> getAutoDecoySni() => _getBool(_autoDecoySniKey, false);
+
+  Future<void> setAutoDecoySni(bool value) => _setBool(_autoDecoySniKey, value);
+
+  Future<String?> getCustomDecoySni() => _getString(_customDecoySniKey);
+
+  Future<void> setCustomDecoySni(String? value) {
+    final clean = sanitizeSniOverrideHost(value ?? '');
+    return _setString(_customDecoySniKey, clean.isEmpty ? null : clean);
+  }
+
+  Future<int> getDecoyTtl() => _getInt(_decoyTtlKey, 0);
+
+  Future<void> setDecoyTtl(int value) =>
+      _setInt(_decoyTtlKey, sanitizeDecoyTtl(value));
+
+  Future<bool> getTlsFragment() => _getBool(_tlsFragmentKey, false);
+
+  Future<void> setTlsFragment(bool value) => _setBool(_tlsFragmentKey, value);
 
   Future<bool> getPrivacyScreenShield() =>
       _getBool(_privacyScreenShieldKey, false);

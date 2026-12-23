@@ -48,6 +48,7 @@ typedef _BuildProfileFn =
       required PatchClashConfig patchConfig,
       bool? adBlockShield,
       String? sniOverride,
+      TlsEvasionSettings? tlsEvasion,
     });
 
 class _SetupConfigApplier {
@@ -113,7 +114,8 @@ class _SetupConfigApplier {
     );
   }
 
-  Future<(bool, String, bool, bool)> _readFeatureInputs() async {
+  Future<(bool, String, bool, bool, TlsEvasionSettings)>
+  _readFeatureInputs() async {
     final optimize4gPreset = await _ref
         .read(optimize4gPresetProvider.notifier)
         .ensureHydrated();
@@ -126,7 +128,31 @@ class _SetupConfigApplier {
     final sniOverride = sanitizeSniOverrideHost(
       await _ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
     );
-    return (adBlockShield, sniOverride, optimize4gPreset, speedBoostPreset);
+    final autoDecoySni = await _ref
+        .read(autoDecoySniProvider.notifier)
+        .ensureHydrated();
+    final customDecoySni = sanitizeSniOverrideHost(
+      await _ref.read(customDecoySniProvider.notifier).ensureHydrated(),
+    );
+    final decoyTtl = sanitizeDecoyTtl(
+      await _ref.read(decoyTtlProvider.notifier).ensureHydrated(),
+    );
+    final tlsFragment = await _ref
+        .read(tlsFragmentProvider.notifier)
+        .ensureHydrated();
+    final tlsEvasion = TlsEvasionSettings(
+      autoDecoySni: autoDecoySni,
+      customDecoySni: customDecoySni,
+      decoyTtl: decoyTtl,
+      tlsFragment: tlsFragment,
+    );
+    return (
+      adBlockShield,
+      sniOverride,
+      optimize4gPreset,
+      speedBoostPreset,
+      tlsEvasion,
+    );
   }
 
   Future<bool> inputsApplied() async {
@@ -144,8 +170,13 @@ class _SetupConfigApplier {
     } catch (_) {
       return false;
     }
-    final (adBlockShield, sniOverride, optimize4gPreset, speedBoostPreset) =
-        await _readFeatureInputs();
+    final (
+      adBlockShield,
+      sniOverride,
+      optimize4gPreset,
+      speedBoostPreset,
+      tlsEvasion,
+    ) = await _readFeatureInputs();
     final AppliedInputs currentInputs = (
       setupState,
       effectivePatchConfig(
@@ -158,6 +189,7 @@ class _SetupConfigApplier {
       sniOverride,
       optimize4gPreset,
       speedBoostPreset,
+      tlsEvasion,
     );
     return applied == currentInputs;
   }
@@ -326,8 +358,13 @@ class _SetupConfigApplier {
         session = admitted;
     }
     final pushWatch = Stopwatch()..start();
-    final (adBlockShield, sniOverride, optimize4gPreset, speedBoostPreset) =
-        await _readFeatureInputs();
+    final (
+      adBlockShield,
+      sniOverride,
+      optimize4gPreset,
+      speedBoostPreset,
+      tlsEvasion,
+    ) = await _readFeatureInputs();
     final realPatchConfig = effectivePatchConfig(
       _ref.read(patchClashConfigProvider),
       session,
@@ -351,6 +388,7 @@ class _SetupConfigApplier {
             patchConfig: realPatchConfig,
             adBlockShield: adBlockShield,
             sniOverride: sniOverride,
+            tlsEvasion: tlsEvasion,
           );
         }, title: 'build profile');
         profileFailed = realProfile == null;
@@ -370,6 +408,7 @@ class _SetupConfigApplier {
                 sniOverride,
                 optimize4gPreset,
                 speedBoostPreset,
+                tlsEvasion,
               ),
             )),
             _ => const AppliedFallback(),

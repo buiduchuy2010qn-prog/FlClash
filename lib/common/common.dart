@@ -60,6 +60,7 @@ export 'system.dart';
 export 'system_fonts.dart';
 export 'task.dart';
 export 'task_pool.dart';
+export 'tls_evasion.dart';
 export 'webdav.dart';
 export 'windows_alerts.dart';
 export 'windows_hotspot_helper.dart';

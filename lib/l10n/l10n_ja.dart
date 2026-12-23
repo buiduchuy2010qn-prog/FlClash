@@ -7199,4 +7199,61 @@ class AppLocalizationsJa extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return 'システムプロキシの設定に失敗しました：$reason';
   }
+
+  @override
+  String get decoyEvasionSection => 'DPI回避（デコイ SNI・TLS フラグメント）';
+
+  @override
+  String get decoyEvasionFooter =>
+      'Android は非 root の decoy222、Windows は管理者不要の TransmitFile を使用します。spoof パラメータ付きノードは独自設定を保持します。';
+
+  @override
+  String get autoDecoySniTitle => '自動デコイ SNI (decoy222)';
+
+  @override
+  String get autoDecoySniDesc =>
+      'サーバーのドメインが TLS SNI と異なる場合に、短命のデコイ TLS ClientHello を自動送信します';
+
+  @override
+  String get autoDecoySniEnabledTip => '自動デコイ SNI を有効にしました';
+
+  @override
+  String get autoDecoySniDisabledTip => '自動デコイ SNI を無効にしました';
+
+  @override
+  String get tlsFragmentTitle => 'TLS ClientHello 分割';
+
+  @override
+  String get tlsFragmentDesc =>
+      'デコイ未使用の TCP TLS ノードで TLS ClientHello を小さなレコードに分割します';
+
+  @override
+  String get tlsFragmentEnabledTip => 'TLS ClientHello 分割を有効にしました';
+
+  @override
+  String get tlsFragmentDisabledTip => 'TLS ClientHello 分割を無効にしました';
+
+  @override
+  String get customDecoySniLabel => '手動デコイ SNI';
+
+  @override
+  String get decoyTtlLabel => 'デコイ TTL';
+
+  @override
+  String get decoyTtlHint => '自動 (0) または 1-255';
+
+  @override
+  String get decoyTtlInvalidTip => '0（自動）〜255 の TTL を入力してください';
+
+  @override
+  String get decoyManualApply => 'DPI回避を適用';
+
+  @override
+  String get decoyManualReset => 'リセット';
+
+  @override
+  String get decoyManualAppliedTip => '手動デコイ SNI と TTL を適用しました';
+
+  @override
+  String get decoyManualClearedTip => '手動デコイ SNI と TTL をクリアしました';
 }

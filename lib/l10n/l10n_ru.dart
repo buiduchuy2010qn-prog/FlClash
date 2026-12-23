@@ -7550,4 +7550,61 @@ class AppLocalizationsRu extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return 'Не удалось настроить системный прокси: $reason';
   }
+
+  @override
+  String get decoyEvasionSection => 'Анти-DPI (ложный SNI и фрагментация TLS)';
+
+  @override
+  String get decoyEvasionFooter =>
+      'Использует decoy222 без root на Android и TransmitFile без прав администратора на Windows. Узлы со spoof сохраняют свои настройки.';
+
+  @override
+  String get autoDecoySniTitle => 'Авто-ложный SNI (decoy222)';
+
+  @override
+  String get autoDecoySniDesc =>
+      'Автоматически отправляет ложный TLS ClientHello с доменом сервера, если он отличается от TLS SNI';
+
+  @override
+  String get autoDecoySniEnabledTip => 'Авто-ложный SNI включён';
+
+  @override
+  String get autoDecoySniDisabledTip => 'Авто-ложный SNI выключен';
+
+  @override
+  String get tlsFragmentTitle => 'Фрагментация TLS ClientHello';
+
+  @override
+  String get tlsFragmentDesc =>
+      'Разбивает TLS ClientHello на мелкие записи для TCP TLS-узлов без decoy';
+
+  @override
+  String get tlsFragmentEnabledTip => 'Фрагментация TLS ClientHello включена';
+
+  @override
+  String get tlsFragmentDisabledTip => 'Фрагментация TLS ClientHello выключена';
+
+  @override
+  String get customDecoySniLabel => 'Ручной ложный SNI';
+
+  @override
+  String get decoyTtlLabel => 'TTL ложного пакета';
+
+  @override
+  String get decoyTtlHint => 'Авто (0) или 1-255';
+
+  @override
+  String get decoyTtlInvalidTip => 'Введите TTL от 0 (авто) до 255';
+
+  @override
+  String get decoyManualApply => 'Применить Анти-DPI';
+
+  @override
+  String get decoyManualReset => 'Сбросить';
+
+  @override
+  String get decoyManualAppliedTip => 'Ручной ложный SNI и TTL применены';
+
+  @override
+  String get decoyManualClearedTip => 'Ручной ложный SNI и TTL очищены';
 }

@@ -7,6 +7,7 @@ import 'package:fl_clash/common/yaml_writer.dart';
 export 'package:fl_clash/common/android_4g_config_optimizer.dart';
 export 'package:fl_clash/common/security_utils.dart';
 export 'package:fl_clash/common/subscription_insights.dart';
+export 'package:fl_clash/common/tls_evasion.dart';
 
 abstract final class SmartHubBackupCodec {
   static const key = 'smartHubExtras';
@@ -27,6 +28,10 @@ abstract final class SmartHubBackupCodec {
     final customSni = sanitizeSniOverrideHost(
       await preferences.getCustomSniOverride() ?? '',
     );
+    final customDecoySni = sanitizeSniOverrideHost(
+      await preferences.getCustomDecoySni() ?? '',
+    );
+    final decoyTtl = sanitizeDecoyTtl(await preferences.getDecoyTtl());
     final optimize4gSnapshot =
         (await preferences.getOptimize4gSnapshot())?.trim() ?? '';
     final speedBoostSnapshot =
@@ -50,6 +55,9 @@ abstract final class SmartHubBackupCodec {
     return <String, dynamic>{
       'v': schemaVersion,
       'adBlockShield': await preferences.getAdBlockShield(),
+      'autoDecoySni': await preferences.getAutoDecoySni(),
+      'tlsFragment': await preferences.getTlsFragment(),
+      'decoyTtl': decoyTtl,
       'optimize4gPreset': await preferences.getOptimize4gPreset(),
       'speedBoostPreset': await preferences.getSpeedBoostPreset(),
       'autoFailover': await preferences.getAutoFailover(),
@@ -88,6 +96,7 @@ abstract final class SmartHubBackupCodec {
       if (speedBoostSnapshot.isNotEmpty)
         'speedBoostSnapshot': speedBoostSnapshot,
       if (customSni.isNotEmpty) 'customSniOverride': customSni,
+      if (customDecoySni.isNotEmpty) 'customDecoySni': customDecoySni,
       if (hotspotJson != null && hotspotJson.isNotEmpty)
         'hotspotStateJson': hotspotJson,
       if (bankPrivacyJson != null && bankPrivacyJson.isNotEmpty)
@@ -118,6 +127,8 @@ abstract final class SmartHubBackupCodec {
   }) async {
     final boolWriters = <String, Future<void> Function(bool)>{
       'adBlockShield': preferences.setAdBlockShield,
+      'autoDecoySni': preferences.setAutoDecoySni,
+      'tlsFragment': preferences.setTlsFragment,
       'optimize4gPreset': preferences.setOptimize4gPreset,
       'speedBoostPreset': preferences.setSpeedBoostPreset,
       'autoFailover': preferences.setAutoFailover,
@@ -160,6 +171,11 @@ abstract final class SmartHubBackupCodec {
         when value.isFinite) {
       await preferences.setMobileDelayTestConcurrency(value.toInt());
     }
+    if (raw['decoyTtl'] case final num value when value.isFinite) {
+      await preferences.setDecoyTtl(value.toInt());
+    } else if (schemaV >= 2) {
+      await preferences.setDecoyTtl(0);
+    }
     if (raw['wallpaperQuality'] case final String quality
         when _validWallpaperQualities.contains(quality.trim())) {
       await preferences.setWallpaperQuality(quality.trim());
@@ -199,6 +215,12 @@ abstract final class SmartHubBackupCodec {
       await preferences.setCustomSniOverride(clean.isEmpty ? null : clean);
     } else if (schemaV >= 2) {
       await preferences.setCustomSniOverride(null);
+    }
+    if (raw['customDecoySni'] case final String rawDecoySni) {
+      final clean = sanitizeSniOverrideHost(rawDecoySni);
+      await preferences.setCustomDecoySni(clean.isEmpty ? null : clean);
+    } else if (schemaV >= 2) {
+      await preferences.setCustomDecoySni(null);
     }
     if (importHotspotState != null) {
       if (raw['hotspotStateJson'] case final String hotspotJson

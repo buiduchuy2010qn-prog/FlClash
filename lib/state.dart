@@ -21,6 +21,7 @@ typedef AppliedInputs = (
   String,
   bool,
   bool,
+  TlsEvasionSettings,
 );
 
 sealed class AppliedConfig {

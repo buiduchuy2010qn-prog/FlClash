@@ -7613,4 +7613,63 @@ class AppLocalizationsEs extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return 'No se pudo configurar el proxy del sistema: $reason';
   }
+
+  @override
+  String get decoyEvasionSection =>
+      'Anti-DPI (SNI señuelo y fragmentación TLS)';
+
+  @override
+  String get decoyEvasionFooter =>
+      'Usa decoy222 sin root en Android y TransmitFile sin administrador en Windows. Los nodos con parámetros spoof conservan su propia configuración.';
+
+  @override
+  String get autoDecoySniTitle => 'SNI señuelo automático (decoy222)';
+
+  @override
+  String get autoDecoySniDesc =>
+      'Envía automáticamente un ClientHello TLS señuelo con el dominio del servidor cuando difiere del SNI TLS';
+
+  @override
+  String get autoDecoySniEnabledTip => 'SNI señuelo automático activado';
+
+  @override
+  String get autoDecoySniDisabledTip => 'SNI señuelo automático desactivado';
+
+  @override
+  String get tlsFragmentTitle => 'Fragmentación de TLS ClientHello';
+
+  @override
+  String get tlsFragmentDesc =>
+      'Divide TLS ClientHello en registros más pequeños en nodos TCP TLS sin señuelo';
+
+  @override
+  String get tlsFragmentEnabledTip => 'Fragmentación TLS ClientHello activada';
+
+  @override
+  String get tlsFragmentDisabledTip =>
+      'Fragmentación TLS ClientHello desactivada';
+
+  @override
+  String get customDecoySniLabel => 'SNI señuelo manual';
+
+  @override
+  String get decoyTtlLabel => 'TTL señuelo';
+
+  @override
+  String get decoyTtlHint => 'Auto (0) o 1-255';
+
+  @override
+  String get decoyTtlInvalidTip => 'Introduce un TTL entre 0 (auto) y 255';
+
+  @override
+  String get decoyManualApply => 'Aplicar Anti-DPI';
+
+  @override
+  String get decoyManualReset => 'Restablecer';
+
+  @override
+  String get decoyManualAppliedTip => 'SNI señuelo y TTL manuales aplicados';
+
+  @override
+  String get decoyManualClearedTip => 'SNI señuelo y TTL manuales borrados';
 }

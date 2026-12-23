@@ -7083,4 +7083,60 @@ class AppLocalizationsZh extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return '系统代理设置失败：$reason';
   }
+
+  @override
+  String get decoyEvasionSection => '抗 DPI（诱饵 SNI 与 TLS 分片）';
+
+  @override
+  String get decoyEvasionFooter =>
+      'Android 使用免 Root 的 decoy222，Windows 使用免管理员的 TransmitFile。自带 spoof 参数的节点会保留原有诱饵设置。';
+
+  @override
+  String get autoDecoySniTitle => '自动诱饵 SNI (decoy222)';
+
+  @override
+  String get autoDecoySniDesc =>
+      '当节点服务器域名与 TLS SNI 不同时，自动发送短 TTL 诱饵 TLS ClientHello';
+
+  @override
+  String get autoDecoySniEnabledTip => '已开启自动诱饵 SNI';
+
+  @override
+  String get autoDecoySniDisabledTip => '已关闭自动诱饵 SNI';
+
+  @override
+  String get tlsFragmentTitle => 'TLS ClientHello 分片';
+
+  @override
+  String get tlsFragmentDesc => '对未使用诱饵的 TCP TLS 节点拆分 TLS ClientHello 记录';
+
+  @override
+  String get tlsFragmentEnabledTip => '已开启 TLS ClientHello 分片';
+
+  @override
+  String get tlsFragmentDisabledTip => '已关闭 TLS ClientHello 分片';
+
+  @override
+  String get customDecoySniLabel => '手动诱饵 SNI';
+
+  @override
+  String get decoyTtlLabel => '诱饵 TTL';
+
+  @override
+  String get decoyTtlHint => '自动 (0) 或 1-255';
+
+  @override
+  String get decoyTtlInvalidTip => '请输入 0（自动）到 255 之间的 TTL';
+
+  @override
+  String get decoyManualApply => '应用抗 DPI';
+
+  @override
+  String get decoyManualReset => '重置';
+
+  @override
+  String get decoyManualAppliedTip => '已应用手动诱饵 SNI 与 TTL';
+
+  @override
+  String get decoyManualClearedTip => '已清除手动诱饵 SNI 与 TTL';
 }

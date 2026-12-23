@@ -723,11 +723,13 @@ class SetupAction extends _$SetupAction
     required PatchClashConfig patchConfig,
     bool? adBlockShield,
     String? sniOverride,
+    TlsEvasionSettings? tlsEvasion,
   }) => _profileBuilder.build(
     setupState: setupState,
     patchConfig: patchConfig,
     adBlockShield: adBlockShield,
     sniOverride: sniOverride,
+    tlsEvasion: tlsEvasion,
   );
 
   Future<String> getProfileWithId(int profileId) async {

@@ -78,6 +78,10 @@ void main() {
       });
 
       await preferences.setAdBlockShield(true);
+      await preferences.setAutoDecoySni(true);
+      await preferences.setCustomDecoySni('  Free.Viettel.VN. ');
+      await preferences.setDecoyTtl(7);
+      await preferences.setTlsFragment(true);
       await preferences.setOptimize4gPreset(true);
       await preferences.setSpeedBoostPreset(true);
       await preferences.setAutoFailover(true);
@@ -147,6 +151,10 @@ void main() {
       );
       expect(exported['v'], SmartHubBackupCodec.schemaVersion);
       expect(exported['customSniOverride'], 'cdn.example.com');
+      expect(exported['autoDecoySni'], isTrue);
+      expect(exported['customDecoySni'], 'free.viettel.vn');
+      expect(exported['decoyTtl'], 7);
+      expect(exported['tlsFragment'], isTrue);
       expect(exported['tetherIncludeUsb'], isTrue);
       expect(exported['hotspotStateJson'], hotspotJson);
       expect(exported['bankPrivacyStateJson'], bankJson);
@@ -174,6 +182,10 @@ void main() {
       );
 
       expect(await preferences.getAdBlockShield(), isTrue);
+      expect(await preferences.getAutoDecoySni(), isTrue);
+      expect(await preferences.getCustomDecoySni(), 'free.viettel.vn');
+      expect(await preferences.getDecoyTtl(), 7);
+      expect(await preferences.getTlsFragment(), isTrue);
       expect(await preferences.getOptimize4gPreset(), isTrue);
       expect(await preferences.getSpeedBoostPreset(), isTrue);
       expect(await preferences.getAutoFailover(), isTrue);

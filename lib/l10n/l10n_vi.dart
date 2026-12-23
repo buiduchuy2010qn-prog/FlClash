@@ -7562,4 +7562,62 @@ class AppLocalizationsVi extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return 'Không thể đặt proxy hệ thống: $reason';
   }
+
+  @override
+  String get decoyEvasionSection =>
+      'Chống chặn DPI (Decoy SNI & Phân mảnh TLS)';
+
+  @override
+  String get decoyEvasionFooter =>
+      'Dùng kỹ thuật decoy222 không cần Root trên Android và không cần Admin trên Windows. Node nhập từ liên kết có tham số spoof sẽ giữ nguyên cấu hình riêng.';
+
+  @override
+  String get autoDecoySniTitle => 'Tự động Decoy SNI (decoy222)';
+
+  @override
+  String get autoDecoySniDesc =>
+      'Tự gửi gói mồi TLS ClientHello mang tên miền máy chủ khi khác với SNI TLS (tương thích tốt gói nền Viettel 0đ)';
+
+  @override
+  String get autoDecoySniEnabledTip => 'Đã bật Tự động Decoy SNI';
+
+  @override
+  String get autoDecoySniDisabledTip => 'Đã tắt Tự động Decoy SNI';
+
+  @override
+  String get tlsFragmentTitle => 'Phân mảnh TLS ClientHello';
+
+  @override
+  String get tlsFragmentDesc =>
+      'Tách nhỏ bản ghi TLS ClientHello trên các node TCP TLS không dùng decoy';
+
+  @override
+  String get tlsFragmentEnabledTip => 'Đã bật Phân mảnh TLS ClientHello';
+
+  @override
+  String get tlsFragmentDisabledTip => 'Đã tắt Phân mảnh TLS ClientHello';
+
+  @override
+  String get customDecoySniLabel => 'Decoy SNI thủ công';
+
+  @override
+  String get decoyTtlLabel => 'TTL gói mồi';
+
+  @override
+  String get decoyTtlHint => 'Tự động (0) hoặc 1-255';
+
+  @override
+  String get decoyTtlInvalidTip => 'Nhập TTL từ 0 (tự động đo hop) đến 255';
+
+  @override
+  String get decoyManualApply => 'Áp dụng chống DPI';
+
+  @override
+  String get decoyManualReset => 'Đặt lại';
+
+  @override
+  String get decoyManualAppliedTip => 'Đã áp dụng Decoy SNI và TTL thủ công';
+
+  @override
+  String get decoyManualClearedTip => 'Đã xóa Decoy SNI và TTL thủ công';
 }

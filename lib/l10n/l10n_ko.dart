@@ -7284,4 +7284,61 @@ class AppLocalizationsKo extends AppLocalizations {
   String systemProxyFailed(Object reason) {
     return '시스템 프록시 설정 실패: $reason';
   }
+
+  @override
+  String get decoyEvasionSection => 'DPI 우회 (디코이 SNI 및 TLS 분할)';
+
+  @override
+  String get decoyEvasionFooter =>
+      'Android에서는 비루트 decoy222, Windows에서는 비관리자 TransmitFile을 사용합니다. spoof 매개변수가 있는 노드는 자체 설정을 유지합니다.';
+
+  @override
+  String get autoDecoySniTitle => '자동 디코이 SNI (decoy222)';
+
+  @override
+  String get autoDecoySniDesc =>
+      '서버 도메인이 TLS SNI와 다를 때 짧은 TTL의 디코이 TLS ClientHello를 자동으로 전송합니다';
+
+  @override
+  String get autoDecoySniEnabledTip => '자동 디코이 SNI 켜짐';
+
+  @override
+  String get autoDecoySniDisabledTip => '자동 디코이 SNI 꺼짐';
+
+  @override
+  String get tlsFragmentTitle => 'TLS ClientHello 분할';
+
+  @override
+  String get tlsFragmentDesc =>
+      '디코이를 사용하지 않는 TCP TLS 노드에서 TLS ClientHello를 작은 레코드로 나눕니다';
+
+  @override
+  String get tlsFragmentEnabledTip => 'TLS ClientHello 분할 켜짐';
+
+  @override
+  String get tlsFragmentDisabledTip => 'TLS ClientHello 분할 꺼짐';
+
+  @override
+  String get customDecoySniLabel => '수동 디코이 SNI';
+
+  @override
+  String get decoyTtlLabel => '디코이 TTL';
+
+  @override
+  String get decoyTtlHint => '자동 (0) 또는 1-255';
+
+  @override
+  String get decoyTtlInvalidTip => '0(자동)에서 255 사이의 TTL을 입력하세요';
+
+  @override
+  String get decoyManualApply => 'DPI 우회 적용';
+
+  @override
+  String get decoyManualReset => '초기화';
+
+  @override
+  String get decoyManualAppliedTip => '수동 디코이 SNI 및 TTL이 적용되었습니다';
+
+  @override
+  String get decoyManualClearedTip => '수동 디코이 SNI 및 TTL이 지워졌습니다';
 }
