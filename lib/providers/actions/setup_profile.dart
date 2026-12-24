@@ -297,11 +297,12 @@ class _SetupProfileBuilder {
       allowIpv6: allowIpv6,
     );
     if (applySmartUpgrade) {
-      rawConfig = upgradeProxyGroupsToSmart(
+      final SmartGroupUpgradeResult smartRes = upgradeProxyGroupsToSmart(
         rawConfig,
         enabled: smartGroupUpgrade,
         singleDeviceGuard: singleDeviceGuard,
-      ).config;
+      );
+      rawConfig = smartRes.config;
     }
     if (applyEvasion) {
       rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;

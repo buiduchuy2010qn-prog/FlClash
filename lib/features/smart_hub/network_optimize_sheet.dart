@@ -111,6 +111,62 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
     }
   }
 
+  Widget _buildModeSection(
+    BuildContext context, {
+    required NetworkModeChoice mode,
+    required bool smartUpgrade,
+    required bool singleDevice,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return generateSection(
+      title: l.networkModeSection,
+      atTop: true,
+      items: [
+        _modeRow(
+          context,
+          title: l.networkModeStandardTitle,
+          subtitle: l.networkModeStandardDesc,
+          glyph: AppGlyphs.proxies,
+          selected: mode == NetworkModeChoice.standard,
+          onTap: () => unawaited(_selectMode(NetworkModeChoice.standard)),
+        ),
+        _modeRow(
+          context,
+          title: l.networkMode4gTitle,
+          subtitle: l.optimize4gPresetDesc,
+          glyph: AppGlyphs.bolt,
+          selected: mode == NetworkModeChoice.optimize4g,
+          onTap: () => unawaited(_selectMode(NetworkModeChoice.optimize4g)),
+        ),
+        _modeRow(
+          context,
+          title: l.networkModeSpeedTitle,
+          subtitle: l.speedBoostPresetDesc,
+          glyph: AppGlyphs.speed,
+          selected: mode == NetworkModeChoice.speedBoost,
+          onTap: () => unawaited(_selectMode(NetworkModeChoice.speedBoost)),
+        ),
+        ListItem.toggle(
+          leading: GlyphIcon(
+            AppGlyphs.sparkle,
+            color: smartUpgrade && !singleDevice ? colors.primary : null,
+          ),
+          title: Text(l.smartGroupUpgradeTitle),
+          subtitle: Text(
+            singleDevice
+                ? l.smartGroupUpgradeLockedDesc
+                : l.smartGroupUpgradeDesc,
+          ),
+          value: smartUpgrade && !singleDevice,
+          onChanged: (_busy || singleDevice)
+              ? null
+              : (v) => unawaited(_toggleSmartGroupUpgrade(v)),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
@@ -136,58 +192,11 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
               ),
               sliver: SliverList.list(
                 children: [
-                  generateSection(
-                    title: l.networkModeSection,
-                    atTop: true,
-                    items: [
-                      _modeRow(
-                        context,
-                        title: l.networkModeStandardTitle,
-                        subtitle: l.networkModeStandardDesc,
-                        glyph: AppGlyphs.proxies,
-                        selected: mode == NetworkModeChoice.standard,
-                        onTap: () =>
-                            unawaited(_selectMode(NetworkModeChoice.standard)),
-                      ),
-                      _modeRow(
-                        context,
-                        title: l.networkMode4gTitle,
-                        subtitle: l.optimize4gPresetDesc,
-                        glyph: AppGlyphs.bolt,
-                        selected: mode == NetworkModeChoice.optimize4g,
-                        onTap: () => unawaited(
-                          _selectMode(NetworkModeChoice.optimize4g),
-                        ),
-                      ),
-                      _modeRow(
-                        context,
-                        title: l.networkModeSpeedTitle,
-                        subtitle: l.speedBoostPresetDesc,
-                        glyph: AppGlyphs.speed,
-                        selected: mode == NetworkModeChoice.speedBoost,
-                        onTap: () => unawaited(
-                          _selectMode(NetworkModeChoice.speedBoost),
-                        ),
-                      ),
-                      ListItem.toggle(
-                        leading: GlyphIcon(
-                          AppGlyphs.sparkle,
-                          color: smartUpgrade && !singleDevice
-                              ? colors.primary
-                              : null,
-                        ),
-                        title: Text(l.smartGroupUpgradeTitle),
-                        subtitle: Text(
-                          singleDevice
-                              ? l.smartGroupUpgradeLockedDesc
-                              : l.smartGroupUpgradeDesc,
-                        ),
-                        value: smartUpgrade && !singleDevice,
-                        onChanged: (_busy || singleDevice)
-                            ? null
-                            : (v) => unawaited(_toggleSmartGroupUpgrade(v)),
-                      ),
-                    ],
+                  _buildModeSection(
+                    context,
+                    mode: mode,
+                    smartUpgrade: smartUpgrade,
+                    singleDevice: singleDevice,
                   ),
                   const SmartHubDecoySniSection(),
                   if (showAndroid)
