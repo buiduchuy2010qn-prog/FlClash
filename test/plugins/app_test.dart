@@ -579,7 +579,7 @@ void main() {
           'openDeveloperOptions',
           'updateWidgetState',
         ]);
-        expect(calls[1].arguments, {'mode': 'full'});
+        expect(calls[1].arguments, {'mode': 'full', 'persistMode': true});
         expect(calls[4].arguments, {'rawJson': '{"v":1,"stealthMode":"full"}'});
         expect(calls[6].arguments, containsPair('profileName', 'Work'));
         expect(calls[6].arguments, containsPair('speedBoost', true));

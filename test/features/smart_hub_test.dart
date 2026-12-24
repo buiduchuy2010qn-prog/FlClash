@@ -333,9 +333,17 @@ void main() {
       tester.element(find.byType(CustomScrollView)),
     );
 
-    await tester.tap(find.text(l10n.privacyScreenShield));
+    await tester.tap(find.text(l10n.hideIp));
     await tester.pumpAndSettle();
-    expect(container.read(privacyScreenShieldProvider), isTrue);
+    expect(container.read(appSettingProvider).hideIp, isTrue);
+
+    if (system.isAndroid || system.isWindows) {
+      await tester.tap(find.text(l10n.privacyScreenShield));
+      await tester.pumpAndSettle();
+      expect(container.read(privacyScreenShieldProvider), isTrue);
+    } else {
+      expect(find.text(l10n.privacyScreenShield), findsNothing);
+    }
 
     await tester.tap(find.text(l10n.smartModeSingleDevice));
     await tester.pumpAndSettle();

@@ -19,6 +19,7 @@ import 'package:fl_clash/views/config/rules.dart';
 import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/profiles/extend/added_rules.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
+import 'package:fl_clash/views/proxies/proxy_settings_sheet.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -220,26 +221,23 @@ void main() {
     );
 
     await openProxiesMenu(tester);
+    await tester.tap(inMenu(find.text(l10n.proxySettingsTitle)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PopupMenu), findsNothing);
+    expect(find.byType(ProxySettingsSheet), findsOneWidget);
     expect(
-      inMenu(
-        find.descendant(
-          of: find.ancestor(
-            of: find.text(l10n.hideTimeoutProxies),
-            matching: find.byType(Row),
-          ),
-          matching: find.byGlyph(AppGlyphs.check),
-        ),
-      ),
-      findsNothing,
+      container.read(proxiesStyleSettingProvider).hideTimeoutProxies,
+      isFalse,
     );
-    await tester.tap(inMenu(find.text(l10n.hideTimeoutProxies)));
+
+    await tester.tap(find.text(l10n.hideTimeoutProxies));
     await tester.pumpAndSettle();
 
     expect(
       container.read(proxiesStyleSettingProvider).hideTimeoutProxies,
       isTrue,
     );
-    expect(find.byType(PopupMenu), findsNothing);
   });
 
   testWidgets('about view renders version and link sections', (tester) async {

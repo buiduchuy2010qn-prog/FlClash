@@ -51,6 +51,14 @@ typedef _BuildProfileFn =
       TlsEvasionSettings? tlsEvasion,
     });
 
+typedef _FeatureInputs = ({
+  bool adBlockShield,
+  String sniOverride,
+  bool optimize4gPreset,
+  bool speedBoostPreset,
+  TlsEvasionSettings tlsEvasion,
+});
+
 class _SetupConfigApplier {
   _SetupConfigApplier({
     required Ref Function() ref,
@@ -114,8 +122,7 @@ class _SetupConfigApplier {
     );
   }
 
-  Future<(bool, String, bool, bool, TlsEvasionSettings)>
-  _readFeatureInputs() async {
+  Future<_FeatureInputs> _readFeatureInputs() async {
     final optimize4gPreset = await _ref
         .read(optimize4gPresetProvider.notifier)
         .ensureHydrated();
@@ -151,13 +158,30 @@ class _SetupConfigApplier {
       tlsFragment: tlsFragment,
     );
     return (
-      adBlockShield,
-      sniOverride,
-      optimize4gPreset,
-      speedBoostPreset,
-      tlsEvasion,
+      adBlockShield: adBlockShield,
+      sniOverride: sniOverride,
+      optimize4gPreset: optimize4gPreset,
+      speedBoostPreset: speedBoostPreset,
+      tlsEvasion: tlsEvasion,
     );
   }
+
+  AppliedInputs _appliedInputsOf({
+    required SetupState setupState,
+    required PatchClashConfig patchConfig,
+    required NetworkProps networkSetting,
+    required _FeatureInputs features,
+  }) => (
+    setupState,
+    patchConfig,
+    networkSetting,
+    _appliedParams,
+    features.adBlockShield,
+    features.sniOverride,
+    features.optimize4gPreset,
+    features.speedBoostPreset,
+    features.tlsEvasion,
+  );
 
   Future<bool> inputsApplied() async {
     final applied = switch (globalState.appliedConfig) {
@@ -174,26 +198,15 @@ class _SetupConfigApplier {
     } catch (_) {
       return false;
     }
-    final (
-      adBlockShield,
-      sniOverride,
-      optimize4gPreset,
-      speedBoostPreset,
-      tlsEvasion,
-    ) = await _readFeatureInputs();
-    final AppliedInputs currentInputs = (
-      setupState,
-      effectivePatchConfig(
+    final features = await _readFeatureInputs();
+    final currentInputs = _appliedInputsOf(
+      setupState: setupState,
+      patchConfig: effectivePatchConfig(
         _ref.read(patchClashConfigProvider),
         _core().session,
       ),
-      _ref.read(networkSettingProvider),
-      _appliedParams,
-      adBlockShield,
-      sniOverride,
-      optimize4gPreset,
-      speedBoostPreset,
-      tlsEvasion,
+      networkSetting: _ref.read(networkSettingProvider),
+      features: features,
     );
     return applied == currentInputs;
   }
@@ -345,6 +358,25 @@ class _SetupConfigApplier {
     _consumePendingSubUpdateAutoTest(_ref);
   }
 
+  AppliedConfig _buildOnceApplied({
+    required SetupState? setupState,
+    required BuiltProfile? realProfile,
+    required PatchClashConfig realPatchConfig,
+    required NetworkProps networkSetting,
+    required _FeatureInputs features,
+  }) => switch ((setupState, realProfile)) {
+    (final state?, final built?) => AppliedRunning(built.md5, (
+      counts: built.counts,
+      inputs: _appliedInputsOf(
+        setupState: state,
+        patchConfig: realPatchConfig,
+        networkSetting: networkSetting,
+        features: features,
+      ),
+    )),
+    _ => const AppliedFallback(),
+  };
+
   Future<SetupResult> apply({
     bool force = false,
     bool silence = false,
@@ -362,13 +394,7 @@ class _SetupConfigApplier {
         session = admitted;
     }
     final pushWatch = Stopwatch()..start();
-    final (
-      adBlockShield,
-      sniOverride,
-      optimize4gPreset,
-      speedBoostPreset,
-      tlsEvasion,
-    ) = await _readFeatureInputs();
+    final features = await _readFeatureInputs();
     final realPatchConfig = effectivePatchConfig(
       _ref.read(patchClashConfigProvider),
       session,
@@ -390,9 +416,9 @@ class _SetupConfigApplier {
           return _buildProfile(
             setupState: state,
             patchConfig: realPatchConfig,
-            adBlockShield: adBlockShield,
-            sniOverride: sniOverride,
-            tlsEvasion: tlsEvasion,
+            adBlockShield: features.adBlockShield,
+            sniOverride: features.sniOverride,
+            tlsEvasion: features.tlsEvasion,
           );
         }, title: 'build profile');
         profileFailed = realProfile == null;
@@ -400,23 +426,13 @@ class _SetupConfigApplier {
         final AppliedConfig onceApplied;
         try {
           setupParams = _setupParams.copyWith(base: realProfile?.base);
-          onceApplied = switch ((setupState, realProfile)) {
-            (final state?, final built?) => AppliedRunning(built.md5, (
-              counts: built.counts,
-              inputs: (
-                state,
-                realPatchConfig,
-                networkSetting,
-                _appliedParams,
-                adBlockShield,
-                sniOverride,
-                optimize4gPreset,
-                speedBoostPreset,
-                tlsEvasion,
-              ),
-            )),
-            _ => const AppliedFallback(),
-          };
+          onceApplied = _buildOnceApplied(
+            setupState: setupState,
+            realProfile: realProfile,
+            realPatchConfig: realPatchConfig,
+            networkSetting: networkSetting,
+            features: features,
+          );
           if (onceApplied case AppliedRunning(
             :final md5,
           ) when md5 == globalState.lastConfigMd5 && !force) {
@@ -465,10 +481,9 @@ class _SetupConfigApplier {
     if (handoffFailure != null) {
       Error.throwWithStackTrace(handoffFailure!.$1, handoffFailure!.$2);
     }
-    if (setupFailed || profileFailed) {
-      return SetupResult.failed;
-    }
-    return SetupResult.applied;
+    return (setupFailed || profileFailed)
+        ? SetupResult.failed
+        : SetupResult.applied;
   }
 
   Future<SetupResult> _finishUnchanged(
