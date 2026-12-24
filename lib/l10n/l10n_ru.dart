@@ -7956,6 +7956,37 @@ class AppLocalizationsRu extends AppLocalizations {
       'No privilege needed — connect devices via HTTP/SOCKS5 proxy';
 
   @override
+  String get hotspotBandLabel => 'AP band';
+
+  @override
+  String get hotspotBand2Ghz => '2.4 GHz (Wide compatibility)';
+
+  @override
+  String get hotspotBand5Ghz => '5 GHz (High speed)';
+
+  @override
+  String get hotspotBandDual => '2.4 & 5 GHz (Dual-band)';
+
+  @override
+  String get hotspotSecurityLabel => 'Security';
+
+  @override
+  String get hotspotSecurityWpa2 => 'WPA2-Personal';
+
+  @override
+  String get hotspotSecurityWpa2Wpa3 => 'WPA2 / WPA3-Personal';
+
+  @override
+  String get hotspotSecurityWpa3 => 'WPA3-Personal';
+
+  @override
+  String get hotspotWifi6Title => 'Wi-Fi 6 (802.11ax)';
+
+  @override
+  String get hotspotWifi6Desc =>
+      'Faster throughput and lower latency for Wi-Fi 6 devices';
+
+  @override
   String get tetherLanAndPermissions => 'Прокси LAN и права';
 
   @override

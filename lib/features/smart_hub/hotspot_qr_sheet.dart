@@ -87,12 +87,24 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
   var _loading = false;
   var _saving = false;
   var _hidden = false;
+  var _band = 1;
+  var _securityType = 1;
+  var _wifi6Enabled = false;
+  var _hasPassphrase = false;
   String? _error;
+
+  void _onPassphraseChanged() {
+    final nextHas = _passphraseController.text.trim().isNotEmpty;
+    if (nextHas != _hasPassphrase && mounted) {
+      setState(() => _hasPassphrase = nextHas);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _controller = sheetScrollController(context);
+    _passphraseController.addListener(_onPassphraseChanged);
     _scheme = widget.initialScheme;
     if (!widget.isLanProxyMode && ref.read(mobileAppPluginProvider) != null) {
       _loading = true;
@@ -102,10 +114,23 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
 
   @override
   void dispose() {
+    _passphraseController.removeListener(_onPassphraseChanged);
     _controller.dispose();
     _ssidController.dispose();
     _passphraseController.dispose();
     super.dispose();
+  }
+
+  void _syncControlsFromInfo(SoftApConfigInfo info) {
+    if (info.ssid.isNotEmpty) _ssidController.text = info.ssid;
+    _passphraseController.text = info.passphrase;
+    _hasPassphrase = info.passphrase.trim().isNotEmpty;
+    _hidden = info.hidden;
+    _band = info.band >= 1 && info.band <= 3 ? info.band : 1;
+    _securityType = info.securityType >= 1 && info.securityType <= 3
+        ? info.securityType
+        : 1;
+    _wifi6Enabled = info.wifi6Enabled;
   }
 
   Future<void> _loadSoftAp() async {
@@ -121,9 +146,7 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
       _info = info;
       _loading = false;
       _error = info.error.isNotEmpty ? info.error : null;
-      if (info.ssid.isNotEmpty) _ssidController.text = info.ssid;
-      _passphraseController.text = info.passphrase;
-      _hidden = info.hidden;
+      _syncControlsFromInfo(info);
     });
   }
 
@@ -152,11 +175,19 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
       ssid: ssid,
       passphrase: pass,
       hidden: _hidden,
+      band: _info.supports5Ghz ? _band : null,
+      securityType: _info.supportsWpa3
+          ? (pass.trim().isEmpty ? 0 : _securityType)
+          : null,
+      wifi6Enabled: _info.supportsWifi6 ? _wifi6Enabled : null,
     );
     if (!mounted) return;
     setState(() {
       _saving = false;
-      if (next.supported) _info = next;
+      if (next.supported) {
+        _info = next;
+        _syncControlsFromInfo(next);
+      }
       _error = next.error.isNotEmpty ? next.error : null;
     });
     if (next.ok) {
@@ -177,9 +208,41 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
     );
   }
 
+  String _bandLabel(AppLocalizations l, int band) => switch (band) {
+    2 => l.hotspotBand5Ghz,
+    3 => l.hotspotBandDual,
+    _ => l.hotspotBand2Ghz,
+  };
+
+  String _securityLabel(AppLocalizations l, int sec) => switch (sec) {
+    2 => l.hotspotSecurityWpa2Wpa3,
+    3 => l.hotspotSecurityWpa3,
+    _ => l.hotspotSecurityWpa2,
+  };
+
+  String _capabilitySummaryLine() {
+    final tags = <String>[
+      if (_info.supports5Ghz)
+        switch (_info.band) {
+          2 => '5 GHz',
+          3 => '2.4 & 5 GHz',
+          _ => '2.4 GHz',
+        },
+      if (_info.supportsWifi6 && _info.wifi6Enabled) 'Wi-Fi 6',
+      if (_info.supportsWpa3 && _info.passphrase.isNotEmpty)
+        switch (_info.securityType) {
+          2 => 'WPA2/WPA3',
+          3 => 'WPA3',
+          _ => 'WPA2',
+        },
+    ];
+    return tags.join(' · ');
+  }
+
   Widget _buildSoftApQrCard(BuildContext context, String qrData) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final capLine = _capabilitySummaryLine();
     return generateSection(
       items: [
         GroupedSectionItem(
@@ -193,6 +256,16 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
                 textAlign: TextAlign.center,
                 style: AppTextStyle.title3.of(context),
               ),
+              if (capLine.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  capLine,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyle.caption1
+                      .of(context, emphasized: true)
+                      .copyWith(color: colors.primary),
+                ),
+              ],
               const SizedBox(height: 4),
               Text(
                 l.hotspotQrScanHint,
@@ -218,6 +291,11 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
   Widget _buildSoftApEditor(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final bandOptions = <int>[1, 2, if (_info.supportsDualBand) 3];
+    final currentBand = bandOptions.contains(_band) ? _band : bandOptions.first;
+    final currentSec = (_securityType >= 1 && _securityType <= 3)
+        ? _securityType
+        : 1;
     return generateSection(
       title: l.hotspotQrTitle,
       items: [
@@ -237,6 +315,32 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
             autocorrect: false,
           ),
         ),
+        if (_info.supports5Ghz)
+          ListItem<int>.options(
+            leading: const GlyphIcon(AppGlyphs.wifi),
+            title: Text(l.hotspotBandLabel),
+            options: bandOptions,
+            value: currentBand,
+            textBuilder: (b) => _bandLabel(l, b),
+            onChanged: (next) => setState(() => _band = next),
+          ),
+        if (_info.supportsWpa3 && _hasPassphrase)
+          ListItem<int>.options(
+            leading: const GlyphIcon(AppGlyphs.lock),
+            title: Text(l.hotspotSecurityLabel),
+            options: const [1, 2, 3],
+            value: currentSec,
+            textBuilder: (s) => _securityLabel(l, s),
+            onChanged: (next) => setState(() => _securityType = next),
+          ),
+        if (_info.supportsWifi6)
+          ListItem.toggle(
+            leading: const GlyphIcon(AppGlyphs.bolt),
+            title: Text(l.hotspotWifi6Title),
+            subtitle: Text(l.hotspotWifi6Desc),
+            value: _wifi6Enabled,
+            onChanged: (value) => setState(() => _wifi6Enabled = value),
+          ),
         ListItem.toggle(
           title: Text(l.hotspotHiddenSsidToggle),
           value: _hidden,

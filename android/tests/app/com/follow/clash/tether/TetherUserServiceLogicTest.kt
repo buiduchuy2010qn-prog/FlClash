@@ -60,9 +60,48 @@ class TetherUserServiceLogicTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(18, TetherUserService.CONTRACT_VERSION)
+        assertEquals(19, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
+    }
+
+    @Test
+    fun softApBandAndSecurityHelpersRespectHardwareCapabilities() {
+        assertEquals(TetherSoftApHelper.BAND_2GHZ, TetherSoftApHelper.normalizeSoftApBand(null, 1))
+        assertEquals(TetherSoftApHelper.BAND_5GHZ, TetherSoftApHelper.normalizeSoftApBand(null, 2))
+        assertEquals(TetherSoftApHelper.BAND_DUAL, TetherSoftApHelper.normalizeSoftApBand(null, 3))
+        assertEquals(TetherSoftApHelper.BAND_DUAL, TetherSoftApHelper.normalizeSoftApBand(intArrayOf(1, 2), 1))
+        assertEquals(TetherSoftApHelper.BAND_5GHZ, TetherSoftApHelper.normalizeSoftApBand(intArrayOf(2), 1))
+
+        assertEquals(
+            TetherSoftApHelper.BAND_2GHZ,
+            TetherSoftApHelper.resolveTargetBand(TetherSoftApHelper.BAND_5GHZ, supports5Ghz = false, supportsDualBand = false),
+        )
+        assertEquals(
+            TetherSoftApHelper.BAND_5GHZ,
+            TetherSoftApHelper.resolveTargetBand(TetherSoftApHelper.BAND_DUAL, supports5Ghz = true, supportsDualBand = false),
+        )
+        assertEquals(
+            TetherSoftApHelper.BAND_DUAL,
+            TetherSoftApHelper.resolveTargetBand(TetherSoftApHelper.BAND_DUAL, supports5Ghz = true, supportsDualBand = true),
+        )
+
+        assertEquals(
+            TetherSoftApHelper.SECURITY_OPEN,
+            TetherSoftApHelper.resolveTargetSecurityType("", TetherSoftApHelper.SECURITY_WPA3, supportsWpa3 = true),
+        )
+        assertEquals(
+            TetherSoftApHelper.SECURITY_WPA2,
+            TetherSoftApHelper.resolveTargetSecurityType("12345678", TetherSoftApHelper.SECURITY_WPA3, supportsWpa3 = false),
+        )
+        assertEquals(
+            TetherSoftApHelper.SECURITY_WPA2_WPA3,
+            TetherSoftApHelper.resolveTargetSecurityType("12345678", TetherSoftApHelper.SECURITY_WPA2_WPA3, supportsWpa3 = true),
+        )
+        assertEquals(
+            TetherSoftApHelper.SECURITY_WPA3,
+            TetherSoftApHelper.resolveTargetSecurityType("12345678", TetherSoftApHelper.SECURITY_WPA3, supportsWpa3 = true),
+        )
     }
 
     @Test

@@ -555,4 +555,123 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'HotspotQrSheet shows 5GHz/Dual-band, Wi-Fi 6 and WPA3 only when supported by hardware',
+    (tester) async {
+      final mockApp = _MockApp();
+      const fullCapCfg = SoftApConfigData(
+        supported: true,
+        ok: true,
+        ssid: 'FlClash-5G',
+        passphrase: 'password123',
+        band: 2,
+        securityType: 2,
+        wifi6Enabled: true,
+        supports5Ghz: true,
+        supportsDualBand: true,
+        supportsWifi6: true,
+        supportsWpa3: true,
+        qrPayload: 'WIFI:T:WPA;S:FlClash-5G;P:password123;;',
+      );
+      when(() => mockApp.getSoftApConfig()).thenAnswer((_) async => fullCapCfg);
+      when(
+        () => mockApp.updateSoftApConfig(
+          ssid: any(named: 'ssid'),
+          passphrase: any(named: 'passphrase'),
+          hidden: any(named: 'hidden'),
+          band: any(named: 'band'),
+          securityType: any(named: 'securityType'),
+          wifi6Enabled: any(named: 'wifi6Enabled'),
+        ),
+      ).thenAnswer((_) async => fullCapCfg);
+
+      tester.view
+        ..physicalSize = const Size(390, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer(
+        overrides: [mobileAppPluginProvider.overrideWithValue(mockApp)],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = const Size(390, 900);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: HotspotQrSheet(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text(l10n.hotspotSaveWifiConfig),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text(l10n.hotspotBandLabel), findsOneWidget);
+      expect(find.text(l10n.hotspotSecurityLabel), findsOneWidget);
+      expect(find.text(l10n.hotspotWifi6Title), findsOneWidget);
+
+      await tester.tap(find.text(l10n.hotspotSaveWifiConfig));
+      await tester.pumpAndSettle();
+      verify(
+        () => mockApp.updateSoftApConfig(
+          ssid: 'FlClash-5G',
+          passphrase: 'password123',
+          hidden: false,
+          band: 2,
+          securityType: 2,
+          wifi6Enabled: true,
+        ),
+      ).called(1);
+
+      // Now verify a 2.4GHz-only device hides all 3 unsupported controls cleanly.
+      const basicCfg = SoftApConfigData(
+        supported: true,
+        ssid: 'FlClash-24G',
+        passphrase: 'password123',
+        band: 1,
+        securityType: 1,
+        qrPayload: 'WIFI:T:WPA;S:FlClash-24G;P:password123;;',
+      );
+      when(() => mockApp.getSoftApConfig()).thenAnswer((_) async => basicCfg);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: HotspotQrSheet(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text(l10n.hotspotSaveWifiConfig),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(l10n.hotspotBandLabel), findsNothing);
+      expect(find.text(l10n.hotspotSecurityLabel), findsNothing);
+      expect(find.text(l10n.hotspotWifi6Title), findsNothing);
+    },
+  );
 }

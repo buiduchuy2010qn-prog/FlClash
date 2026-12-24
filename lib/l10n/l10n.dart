@@ -13709,6 +13709,66 @@ abstract class AppLocalizations {
   /// **'No privilege needed — connect devices via HTTP/SOCKS5 proxy'**
   String get tetherModeProxyLanDesc;
 
+  /// No description provided for @hotspotBandLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'AP band'**
+  String get hotspotBandLabel;
+
+  /// No description provided for @hotspotBand2Ghz.
+  ///
+  /// In en, this message translates to:
+  /// **'2.4 GHz (Wide compatibility)'**
+  String get hotspotBand2Ghz;
+
+  /// No description provided for @hotspotBand5Ghz.
+  ///
+  /// In en, this message translates to:
+  /// **'5 GHz (High speed)'**
+  String get hotspotBand5Ghz;
+
+  /// No description provided for @hotspotBandDual.
+  ///
+  /// In en, this message translates to:
+  /// **'2.4 & 5 GHz (Dual-band)'**
+  String get hotspotBandDual;
+
+  /// No description provided for @hotspotSecurityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get hotspotSecurityLabel;
+
+  /// No description provided for @hotspotSecurityWpa2.
+  ///
+  /// In en, this message translates to:
+  /// **'WPA2-Personal'**
+  String get hotspotSecurityWpa2;
+
+  /// No description provided for @hotspotSecurityWpa2Wpa3.
+  ///
+  /// In en, this message translates to:
+  /// **'WPA2 / WPA3-Personal'**
+  String get hotspotSecurityWpa2Wpa3;
+
+  /// No description provided for @hotspotSecurityWpa3.
+  ///
+  /// In en, this message translates to:
+  /// **'WPA3-Personal'**
+  String get hotspotSecurityWpa3;
+
+  /// No description provided for @hotspotWifi6Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi 6 (802.11ax)'**
+  String get hotspotWifi6Title;
+
+  /// No description provided for @hotspotWifi6Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Faster throughput and lower latency for Wi-Fi 6 devices'**
+  String get hotspotWifi6Desc;
+
   /// No description provided for @tetherLanAndPermissions.
   ///
   /// In en, this message translates to:

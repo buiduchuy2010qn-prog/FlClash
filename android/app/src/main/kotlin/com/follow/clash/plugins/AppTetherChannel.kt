@@ -129,6 +129,9 @@ internal class AppTetherChannel(
                     ssid = call.argument<String>("ssid").orEmpty(),
                     passphrase = call.argument<String>("passphrase").orEmpty(),
                     hidden = call.argument<Boolean>("hidden") ?: false,
+                    band = call.argument<Number>("band")?.toInt() ?: -1,
+                    securityType = call.argument<Number>("securityType")?.toInt() ?: -1,
+                    wifi6Mode = call.argument<Boolean>("wifi6Enabled")?.let { if (it) 1 else 0 } ?: -1,
                 )
             }
 

@@ -27,4 +27,5 @@ interface ITetherService {
     String resetCellularNetwork(boolean airplaneMode, int holdMs);
     ParcelFileDescriptor prepareTestTun(int mtu);
     boolean activateTetherHotspot(boolean includeUsb);
+    boolean updateSoftApConfigEx(String ssid, String passphrase, boolean hidden, int band, int securityType, int wifi6Mode);
 }

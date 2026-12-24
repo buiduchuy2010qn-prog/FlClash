@@ -7978,6 +7978,37 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không cần quyền hệ thống — thiết bị khác kết nối qua Proxy HTTP/SOCKS5';
 
   @override
+  String get hotspotBandLabel => 'Băng tần phát';
+
+  @override
+  String get hotspotBand2Ghz => '2.4 GHz (Tương thích rộng)';
+
+  @override
+  String get hotspotBand5Ghz => '5 GHz (Tốc độ cao)';
+
+  @override
+  String get hotspotBandDual => '2.4 & 5 GHz (Băng tần kép)';
+
+  @override
+  String get hotspotSecurityLabel => 'Bảo mật Wi-Fi';
+
+  @override
+  String get hotspotSecurityWpa2 => 'WPA2-Personal';
+
+  @override
+  String get hotspotSecurityWpa2Wpa3 => 'WPA2 / WPA3-Personal';
+
+  @override
+  String get hotspotSecurityWpa3 => 'WPA3-Personal';
+
+  @override
+  String get hotspotWifi6Title => 'Wi-Fi 6 (802.11ax)';
+
+  @override
+  String get hotspotWifi6Desc =>
+      'Tốc độ cao hơn và độ trễ thấp hơn cho thiết bị hỗ trợ Wi-Fi 6';
+
+  @override
   String get tetherLanAndPermissions => 'Proxy LAN & Quyền';
 
   @override

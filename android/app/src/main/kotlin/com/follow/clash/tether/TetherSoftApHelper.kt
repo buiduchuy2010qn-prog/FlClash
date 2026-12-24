@@ -17,6 +17,14 @@ internal object TetherSoftApHelper {
     internal const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
     private const val TIMEOUT_PREFS_NAME = "flclash_shizuku_tether"
     internal const val KEY_SAVED_SOFT_AP_TIMEOUT = "saved_soft_ap_timeout_enabled"
+    internal const val BAND_2GHZ = 1
+    internal const val BAND_5GHZ = 2
+    internal const val BAND_DUAL = 3
+    internal const val SECURITY_OPEN = 0
+    internal const val SECURITY_WPA2 = 1
+    internal const val SECURITY_WPA2_WPA3 = 2
+    internal const val SECURITY_WPA3 = 3
+    private const val WIFI_STANDARD_11AX = 6
 
     internal interface TimeoutStorage {
         fun readGlobalTimeout(): Int?
@@ -167,6 +175,80 @@ internal object TetherSoftApHelper {
         return null
     }
 
+    internal fun normalizeSoftApBand(bands: IntArray?, singleBand: Int): Int {
+        if (bands != null && bands.isNotEmpty()) {
+            val has2 = bands.any { (it and BAND_2GHZ) != 0 }
+            val has5 = bands.any { (it and BAND_5GHZ) != 0 }
+            if (bands.size >= 2 || (has2 && has5)) return BAND_DUAL
+            if (has5) return BAND_5GHZ
+            return BAND_2GHZ
+        }
+        val has2 = (singleBand and BAND_2GHZ) != 0
+        val has5 = (singleBand and BAND_5GHZ) != 0
+        return when {
+            has2 && has5 -> BAND_DUAL
+            has5 -> BAND_5GHZ
+            else -> BAND_2GHZ
+        }
+    }
+
+    internal fun resolveTargetBand(
+        requestedBand: Int,
+        supports5Ghz: Boolean,
+        supportsDualBand: Boolean,
+    ): Int {
+        if (requestedBand !in BAND_2GHZ..BAND_DUAL) return -1
+        if (!supports5Ghz) return BAND_2GHZ
+        if (requestedBand == BAND_DUAL && !supportsDualBand) return BAND_5GHZ
+        return requestedBand
+    }
+
+    internal fun resolveTargetSecurityType(
+        passphrase: String,
+        requestedSecurityType: Int,
+        supportsWpa3: Boolean,
+    ): Int {
+        if (passphrase.isEmpty()) return SECURITY_OPEN
+        if (!supportsWpa3) return SECURITY_WPA2
+        return when (requestedSecurityType) {
+            SECURITY_WPA2_WPA3 -> SECURITY_WPA2_WPA3
+            SECURITY_WPA3 -> SECURITY_WPA3
+            else -> SECURITY_WPA2
+        }
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun detectSoftApHardwareCaps(context: Context): Map<String, Boolean> {
+        val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val supports5Ghz = runCatching { wm?.is5GHzBandSupported == true }.getOrDefault(false)
+        val supportsDualBand = supports5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val supportsBridgedDualBand = supports5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
+            val m = wm?.javaClass?.methods?.firstOrNull {
+                it.name == "isBridgedApConcurrencySupported" && it.parameterTypes.isEmpty()
+            }
+            (m?.invoke(wm) as? Boolean) == true
+        }.getOrDefault(false)
+        val supportsWpa3 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            runCatching { wm?.isWpa3SaeSupported == true }.getOrDefault(false)
+        val supportsWifi6 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
+            val stdOk = wm?.isWifiStandardSupported(WIFI_STANDARD_11AX) == true
+            if (!stdOk) return@runCatching false
+            val builderCls = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
+            builderCls.methods.any {
+                it.name == "setIeee80211axEnabled" &&
+                    it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0] == Boolean::class.javaPrimitiveType
+            }
+        }.getOrDefault(false)
+        return mapOf(
+            "supports5Ghz" to supports5Ghz,
+            "supportsDualBand" to supportsDualBand,
+            "supportsBridgedDualBand" to supportsBridgedDualBand,
+            "supportsWpa3" to supportsWpa3,
+            "supportsWifi6" to supportsWifi6,
+        )
+    }
+
     @SuppressLint("PrivateApi")
     fun getSoftApConfigJson(context: Context): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -174,6 +256,7 @@ internal object TetherSoftApHelper {
         }
         return runCatching {
             val cfg = readSoftApConfiguration(context) ?: return@runCatching "{\"supported\":false}"
+            val caps = detectSoftApHardwareCaps(context)
             val wifiSsidStr = runCatching {
                 cfg.javaClass.getMethod("getWifiSsid").invoke(cfg)?.toString()
             }.getOrNull()
@@ -190,7 +273,18 @@ internal object TetherSoftApHelper {
             }.getOrNull() ?: false
             val securityType = runCatching {
                 cfg.javaClass.getMethod("getSecurityType").invoke(cfg) as? Int
-            }.getOrNull() ?: if (passphrase.isEmpty()) 0 else 1
+            }.getOrNull() ?: if (passphrase.isEmpty()) SECURITY_OPEN else SECURITY_WPA2
+            val rawBands = runCatching {
+                cfg.javaClass.getMethod("getBands").invoke(cfg) as? IntArray
+            }.getOrNull()
+            @Suppress("DEPRECATION")
+            val singleBand = runCatching {
+                cfg.javaClass.getMethod("getBand").invoke(cfg) as? Int
+            }.getOrNull() ?: BAND_2GHZ
+            val band = normalizeSoftApBand(rawBands, singleBand)
+            val wifi6Enabled = runCatching {
+                cfg.javaClass.getMethod("isIeee80211axEnabled").invoke(cfg) as? Boolean
+            }.getOrNull() ?: false
             val qrPayload = TetherClientDiscovery.formatWifiQrPayload(ssid, passphrase, hidden)
             val sb = StringBuilder()
             sb.append("{\"supported\":true")
@@ -198,6 +292,12 @@ internal object TetherSoftApHelper {
             sb.append(",\"passphrase\":\"").append(TetherClientDiscovery.escapeJson(passphrase)).append('"')
             sb.append(",\"hidden\":").append(hidden)
             sb.append(",\"securityType\":").append(securityType)
+            sb.append(",\"band\":").append(band)
+            sb.append(",\"wifi6Enabled\":").append(wifi6Enabled)
+            sb.append(",\"supports5Ghz\":").append(caps["supports5Ghz"] == true)
+            sb.append(",\"supportsDualBand\":").append(caps["supportsDualBand"] == true)
+            sb.append(",\"supportsWifi6\":").append(caps["supportsWifi6"] == true)
+            sb.append(",\"supportsWpa3\":").append(caps["supportsWpa3"] == true)
             sb.append(",\"qrPayload\":\"").append(TetherClientDiscovery.escapeJson(qrPayload)).append('"')
             sb.append('}')
             sb.toString()
@@ -210,6 +310,9 @@ internal object TetherSoftApHelper {
         ssid: String?,
         passphrase: String?,
         hidden: Boolean,
+        band: Int = -1,
+        securityType: Int = -1,
+        wifi6Mode: Int = -1,
     ): Pair<Boolean, String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return false to "Requires Android 11+"
@@ -223,6 +326,12 @@ internal object TetherSoftApHelper {
         if (cleanPass.isNotEmpty() && (cleanPass.length < 8 || cleanPass.length > 63)) {
             return false to "Wi-Fi password must be empty or 8 to 63 characters"
         }
+        val caps = detectSoftApHardwareCaps(context)
+        val targetBand = resolveTargetBand(
+            requestedBand = band,
+            supports5Ghz = caps["supports5Ghz"] == true,
+            supportsDualBand = caps["supportsDualBand"] == true,
+        )
         return runCatching {
             val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
             for (mgr in resolveSoftApManagers(context)) {
@@ -235,6 +344,15 @@ internal object TetherSoftApHelper {
                         it.parameterTypes.size == 1
                 } ?: continue
                 val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
+                val currentSec = runCatching {
+                    current.javaClass.getMethod("getSecurityType").invoke(current) as? Int
+                }.getOrNull() ?: SECURITY_WPA2
+                val effectiveRequestedSec = if (securityType >= 0) securityType else currentSec
+                val secType = resolveTargetSecurityType(
+                    passphrase = cleanPass,
+                    requestedSecurityType = effectiveRequestedSec,
+                    supportsWpa3 = caps["supportsWpa3"] == true,
+                )
                 val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
                 val setWifiSsidOk = runCatching {
                     val wifiSsidClass = Class.forName("android.net.wifi.WifiSsid")
@@ -248,7 +366,6 @@ internal object TetherSoftApHelper {
                         builderClass.getMethod("setSsid", String::class.java).invoke(builder, cleanSsid)
                     }
                 }
-                val secType = if (cleanPass.isEmpty()) 0 else 1
                 runCatching {
                     builderClass.getMethod(
                         "setPassphrase",
@@ -262,6 +379,22 @@ internal object TetherSoftApHelper {
                         Boolean::class.javaPrimitiveType,
                     ).invoke(builder, hidden)
                 }
+                if (targetBand in BAND_2GHZ..BAND_DUAL) {
+                    applyTargetBandToBuilder(
+                        builderClass = builderClass,
+                        builder = builder,
+                        targetBand = targetBand,
+                        supportsBridgedDualBand = caps["supportsBridgedDualBand"] == true,
+                    )
+                }
+                if (wifi6Mode in 0..1 && caps["supportsWifi6"] == true) {
+                    runCatching {
+                        builderClass.getMethod(
+                            "setIeee80211axEnabled",
+                            Boolean::class.javaPrimitiveType,
+                        ).invoke(builder, wifi6Mode == 1)
+                    }
+                }
                 val updated = builderClass.getMethod("build").invoke(builder)
                 val ok = setCfg.invoke(mgr, updated) as? Boolean ?: true
                 if (ok) return@runCatching true to ""
@@ -269,6 +402,33 @@ internal object TetherSoftApHelper {
             false to "Failed to update SoftAP configuration"
         }.getOrElse { err ->
             false to TetherClientDiscovery.unwrapThrowableMessage(err)
+        }
+    }
+
+    private fun applyTargetBandToBuilder(
+        builderClass: Class<*>,
+        builder: Any,
+        targetBand: Int,
+        supportsBridgedDualBand: Boolean,
+    ) {
+        if (targetBand == BAND_DUAL && supportsBridgedDualBand && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val bridgedOk = runCatching {
+                builderClass.getMethod("setBands", IntArray::class.java)
+                    .invoke(builder, intArrayOf(BAND_2GHZ, BAND_5GHZ))
+                true
+            }.getOrDefault(false)
+            if (bridgedOk) return
+        }
+        val setBandOk = runCatching {
+            builderClass.getMethod("setBand", Int::class.javaPrimitiveType)
+                .invoke(builder, targetBand)
+            true
+        }.getOrDefault(false)
+        if (!setBandOk && targetBand == BAND_5GHZ) {
+            runCatching {
+                builderClass.getMethod("setBand", Int::class.javaPrimitiveType)
+                    .invoke(builder, BAND_DUAL)
+            }
         }
     }
 

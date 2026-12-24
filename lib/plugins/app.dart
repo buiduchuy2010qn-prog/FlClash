@@ -720,11 +720,17 @@ class App extends AppIconSource {
     required String ssid,
     required String passphrase,
     bool hidden = false,
+    int? band,
+    int? securityType,
+    bool? wifi6Enabled,
   }) async {
     final raw = await _invokeMapSafe('updateSoftApConfig', {
       'ssid': ssid,
       'passphrase': passphrase,
       'hidden': hidden,
+      'band': ?band,
+      'securityType': ?securityType,
+      'wifi6Enabled': ?wifi6Enabled,
     });
     return SoftApConfigData.fromMap(raw);
   }

@@ -2378,5 +2378,15 @@
   "onboardingStep3Title": "3. Chạm nút Kết nối ở trên",
   "trayAutoDecoySni": "Chống DPI (Decoy SNI)",
   "trayAllowLan": "Chia sẻ Proxy LAN",
-  "profileSubDetails": "Gói cước, đếm ngược & định mức ngày"
+  "profileSubDetails": "Gói cước, đếm ngược & định mức ngày",
+  "hotspotBandLabel": "Băng tần phát",
+  "hotspotBand2Ghz": "2.4 GHz (Tương thích rộng)",
+  "hotspotBand5Ghz": "5 GHz (Tốc độ cao)",
+  "hotspotBandDual": "2.4 & 5 GHz (Băng tần kép)",
+  "hotspotSecurityLabel": "Bảo mật Wi-Fi",
+  "hotspotSecurityWpa2": "WPA2-Personal",
+  "hotspotSecurityWpa2Wpa3": "WPA2 / WPA3-Personal",
+  "hotspotSecurityWpa3": "WPA3-Personal",
+  "hotspotWifi6Title": "Wi-Fi 6 (802.11ax)",
+  "hotspotWifi6Desc": "Tốc độ cao hơn và độ trễ thấp hơn cho thiết bị hỗ trợ Wi-Fi 6"
 }

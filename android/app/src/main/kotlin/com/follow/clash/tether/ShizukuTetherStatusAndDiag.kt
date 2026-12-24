@@ -331,6 +331,12 @@ internal object ShizukuTetherStatusAndDiag {
                 "passphrase" to obj.str("passphrase"),
                 "hidden" to obj.bool("hidden", false),
                 "securityType" to obj.int("securityType", 1),
+                "band" to obj.int("band", TetherSoftApHelper.BAND_2GHZ),
+                "wifi6Enabled" to obj.bool("wifi6Enabled", false),
+                "supports5Ghz" to obj.bool("supports5Ghz", false),
+                "supportsDualBand" to obj.bool("supportsDualBand", false),
+                "supportsWifi6" to obj.bool("supportsWifi6", false),
+                "supportsWpa3" to obj.bool("supportsWpa3", false),
                 "qrPayload" to obj.str("qrPayload"),
                 "active" to isRunning,
             )

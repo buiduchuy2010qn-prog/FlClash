@@ -2305,5 +2305,15 @@
   "tetherModeAutoTesttunDesc": "Full transparent Hotspot via Root with client counter, MAC block & quotas",
   "tetherModeAdbShizukuDesc": "Transparent Hotspot without Root (Android 11+)",
   "tetherModeRootIptablesDesc": "Lightweight iptables NAT sharing — works on Android 10+ without USB Debugging",
-  "tetherModeProxyLanDesc": "No privilege needed — connect devices via HTTP/SOCKS5 proxy"
+  "tetherModeProxyLanDesc": "No privilege needed — connect devices via HTTP/SOCKS5 proxy",
+  "hotspotBandLabel": "AP band",
+  "hotspotBand2Ghz": "2.4 GHz (Wide compatibility)",
+  "hotspotBand5Ghz": "5 GHz (High speed)",
+  "hotspotBandDual": "2.4 & 5 GHz (Dual-band)",
+  "hotspotSecurityLabel": "Security",
+  "hotspotSecurityWpa2": "WPA2-Personal",
+  "hotspotSecurityWpa2Wpa3": "WPA2 / WPA3-Personal",
+  "hotspotSecurityWpa3": "WPA3-Personal",
+  "hotspotWifi6Title": "Wi-Fi 6 (802.11ax)",
+  "hotspotWifi6Desc": "Faster throughput and lower latency for Wi-Fi 6 devices"
 }

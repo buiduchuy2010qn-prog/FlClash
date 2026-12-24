@@ -180,6 +180,12 @@ class SoftApConfigData {
     this.passphrase = '',
     this.hidden = false,
     this.securityType = 1,
+    this.band = 1,
+    this.wifi6Enabled = false,
+    this.supports5Ghz = false,
+    this.supportsDualBand = false,
+    this.supportsWifi6 = false,
+    this.supportsWpa3 = false,
     this.qrPayload = '',
     this.active = false,
     this.error = '',
@@ -192,6 +198,12 @@ class SoftApConfigData {
       passphrase = '',
       hidden = false,
       securityType = 1,
+      band = 1,
+      wifi6Enabled = false,
+      supports5Ghz = false,
+      supportsDualBand = false,
+      supportsWifi6 = false,
+      supportsWpa3 = false,
       qrPayload = '',
       active = false;
 
@@ -204,6 +216,12 @@ class SoftApConfigData {
       passphrase: raw['passphrase']?.toString() ?? '',
       hidden: raw['hidden'] == true,
       securityType: (raw['securityType'] as num?)?.toInt() ?? 1,
+      band: (raw['band'] as num?)?.toInt() ?? 1,
+      wifi6Enabled: raw['wifi6Enabled'] == true,
+      supports5Ghz: raw['supports5Ghz'] == true,
+      supportsDualBand: raw['supportsDualBand'] == true,
+      supportsWifi6: raw['supportsWifi6'] == true,
+      supportsWpa3: raw['supportsWpa3'] == true,
       qrPayload: raw['qrPayload']?.toString() ?? '',
       active: raw['active'] == true,
       error: raw['error']?.toString() ?? '',
@@ -216,6 +234,12 @@ class SoftApConfigData {
   final String passphrase;
   final bool hidden;
   final int securityType;
+  final int band;
+  final bool wifi6Enabled;
+  final bool supports5Ghz;
+  final bool supportsDualBand;
+  final bool supportsWifi6;
+  final bool supportsWpa3;
   final String qrPayload;
   final bool active;
   final String error;

@@ -584,16 +584,13 @@ object ShizukuTetherManager {
             lastError = getLastError(context),
         )
 
-    fun updateSoftApConfig(context: Context, ssid: String, passphrase: String, hidden: Boolean): Map<String, Any?> =
-        statusAssembler.updateSoftApConfig(
-            context = context,
-            helper = resolveHelperForControl(context),
-            lastError = getLastError(context),
-            ssid = ssid,
-            passphrase = passphrase,
-            hidden = hidden,
-            readConfig = { getSoftApConfig(context) },
-        )
+    fun updateSoftApConfig(
+        context: Context, ssid: String, passphrase: String, hidden: Boolean,
+        band: Int = -1, securityType: Int = -1, wifi6Mode: Int = -1,
+    ): Map<String, Any?> = statusAssembler.updateSoftApConfig(
+        context, resolveHelperForControl(context), getLastError(context),
+        ssid, passphrase, hidden, band, securityType, wifi6Mode,
+    ) { getSoftApConfig(context) }
 
     fun runAdbDiagnostic(context: Context): Map<String, Any?> =
         ShizukuTetherStatusAndDiag.runAdbDiagnostic(context, binder)

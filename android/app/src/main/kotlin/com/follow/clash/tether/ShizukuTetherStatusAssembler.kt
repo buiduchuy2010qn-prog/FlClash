@@ -194,6 +194,9 @@ internal class ShizukuTetherStatusAssembler {
         ssid: String,
         passphrase: String,
         hidden: Boolean,
+        band: Int = -1,
+        securityType: Int = -1,
+        wifi6Mode: Int = -1,
         readConfig: () -> Map<String, Any?>,
     ): Map<String, Any?> {
         if (helper == null) {
@@ -208,7 +211,15 @@ internal class ShizukuTetherStatusAssembler {
                 },
             )
         }
-        val updated = runCatching { helper.updateSoftApConfig(ssid, passphrase, hidden) }.getOrDefault(false)
+        val updated = runCatching {
+            if (band >= 0 || securityType >= 0 || wifi6Mode >= 0) {
+                helper.updateSoftApConfigEx(ssid, passphrase, hidden, band, securityType, wifi6Mode)
+            } else {
+                helper.updateSoftApConfig(ssid, passphrase, hidden)
+            }
+        }.getOrElse {
+            runCatching { helper.updateSoftApConfig(ssid, passphrase, hidden) }.getOrDefault(false)
+        }
         val err = if (updated) "" else runCatching { helper.lastError }.getOrNull().orEmpty()
         val latest = readConfig().toMutableMap()
         latest["ok"] = updated

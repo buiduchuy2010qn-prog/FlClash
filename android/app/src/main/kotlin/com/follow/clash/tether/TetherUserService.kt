@@ -451,12 +451,30 @@ class TetherUserService() : ITetherService.Stub() {
         TetherSoftApHelper.getSoftApConfigJson(resolveShellContext())
     }.getOrDefault("{\"supported\":false}")
 
-    override fun updateSoftApConfig(ssid: String?, passphrase: String?, hidden: Boolean): Boolean {
+    override fun updateSoftApConfig(ssid: String?, passphrase: String?, hidden: Boolean): Boolean =
+        updateSoftApConfigEx(ssid, passphrase, hidden, -1, -1, -1)
+
+    override fun updateSoftApConfigEx(
+        ssid: String?,
+        passphrase: String?,
+        hidden: Boolean,
+        band: Int,
+        securityType: Int,
+        wifi6Mode: Int,
+    ): Boolean {
         val ctx = runCatching { resolveShellContext() }.getOrElse { err ->
             lastErrorMessage = unwrapThrowableMessage(err)
             return false
         }
-        val (ok, err) = TetherSoftApHelper.updateSoftApConfig(ctx, ssid, passphrase, hidden)
+        val (ok, err) = TetherSoftApHelper.updateSoftApConfig(
+            context = ctx,
+            ssid = ssid,
+            passphrase = passphrase,
+            hidden = hidden,
+            band = band,
+            securityType = securityType,
+            wifi6Mode = wifi6Mode,
+        )
         lastErrorMessage = err
         return ok
     }
@@ -656,7 +674,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 18
+        const val CONTRACT_VERSION = 19
         const val SHELL_PACKAGE = TetherShellContext.SHELL_PACKAGE
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"
