@@ -55,7 +55,7 @@ internal object TetherDownstreamController {
             found
         }.getOrNull()
         if (netIfacesUp != null) return netIfacesUp
-        val ipLinkUp = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -o link show up 2>/dev/null"))
+        val ipLinkUp = TetherClientDiscovery.readCommandOutput(listOf("ip", "-o", "link", "show", "up"))
         return TetherClientDiscovery.isHotspotActiveFromShellOutputs(ipLinkUp, "")
     }
 
@@ -215,16 +215,44 @@ internal object TetherDownstreamController {
         if (includeUsb) startExtraTetheringTypes(tm, activeTetheringTypes)
     }
 
+    internal fun startExtraTetheringType(
+        invokeStart: (exemptEntitlement: Boolean, timeoutMs: Long) -> String?,
+        timeoutMs: Long = TetherNetworkBridge.EXTRA_TETHERING_CALLBACK_TIMEOUT_MS,
+    ): Boolean {
+        val exemptErr = invokeStart(true, timeoutMs)
+        if (exemptErr == null) return true
+        if (exemptErr == "timed out") return false
+        return invokeStart(false, timeoutMs) == null
+    }
+
     fun startExtraTetheringTypes(tm: Any, activeTetheringTypes: MutableSet<Int>) {
         val executor = TetherNetworkBridge.tetheringCallbackExecutor
         if (TetherUserService.TETHERING_USB !in activeTetheringTypes) {
-            val usbOk = TetherNetworkBridge.invokeStartTethering(tm, TetherUserService.TETHERING_USB, executor, true) == null ||
-                TetherNetworkBridge.invokeStartTethering(tm, TetherUserService.TETHERING_USB, executor, false) == null
+            val usbOk = startExtraTetheringType(
+                invokeStart = { exempt, timeout ->
+                    TetherNetworkBridge.invokeStartTethering(
+                        tm,
+                        TetherUserService.TETHERING_USB,
+                        executor,
+                        exempt,
+                        timeoutMs = timeout,
+                    )
+                },
+            )
             if (usbOk) activeTetheringTypes.add(TetherUserService.TETHERING_USB)
         }
         if (TetherUserService.TETHERING_ETHERNET !in activeTetheringTypes) {
-            val ethOk = TetherNetworkBridge.invokeStartTethering(tm, TetherUserService.TETHERING_ETHERNET, executor, true) == null ||
-                TetherNetworkBridge.invokeStartTethering(tm, TetherUserService.TETHERING_ETHERNET, executor, false) == null
+            val ethOk = startExtraTetheringType(
+                invokeStart = { exempt, timeout ->
+                    TetherNetworkBridge.invokeStartTethering(
+                        tm,
+                        TetherUserService.TETHERING_ETHERNET,
+                        executor,
+                        exempt,
+                        timeoutMs = timeout,
+                    )
+                },
+            )
             if (ethOk) activeTetheringTypes.add(TetherUserService.TETHERING_ETHERNET)
         }
     }
@@ -309,7 +337,8 @@ internal object TetherDownstreamController {
         },
         isDownstreamActive = {
             isWifiApActive(context, tm) ||
-                (TetherUserService.TETHERING_USB in typesToStop && isAnyUsbUp())
+                ((TetherUserService.TETHERING_USB in typesToStop ||
+                    TetherUserService.TETHERING_ETHERNET in typesToStop) && isAnyUsbUp())
         },
         onDownstreamStopped = {
             if (tm != null && cm != null) {

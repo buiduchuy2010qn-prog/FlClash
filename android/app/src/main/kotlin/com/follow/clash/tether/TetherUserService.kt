@@ -13,6 +13,7 @@ import androidx.annotation.Keep
 import java.net.InetAddress
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -23,6 +24,7 @@ class TetherUserService() : ITetherService.Stub() {
     private var injectedContext: Context? = null
     private val lock = Any()
     private val keepAwake = TetherSoftApHelper.KeepAwakeAndTimeoutController()
+    private val exitCleanupDone = AtomicBoolean(false)
     private val shutdownHook = Thread { runCatching { cleanupForProcessExit() } }
 
     @Volatile
@@ -55,7 +57,11 @@ class TetherUserService() : ITetherService.Stub() {
                     ParentDeathAction.EXIT_ONLY -> { runCatching { releaseCallbacksAndLocksOnlyLocked() }; true }
                 }
             }
-            if (shouldExit) exitProcess(0)
+            if (shouldExit) {
+                exitCleanupDone.set(true)
+                runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
+                exitProcess(0)
+            }
         }.apply { isDaemon = true }.start()
     }
 
@@ -153,8 +159,10 @@ class TetherUserService() : ITetherService.Stub() {
                 val reuseHotspot = isWifiHotspotActiveInternal(context, tm)
                 if (reuseHotspot) {
                     stopTestNetworkOnlyLocked(keepPreferTest = true, context = context)
-                } else {
+                } else if (ownsTetherSession || activeTetheringTypes.isNotEmpty() || testInterfaceName != null) {
                     stopTetherLocked()
+                } else {
+                    stopTestNetworkOnlyLocked(keepPreferTest = false, context = context)
                 }
                 ownsTetherSession = true
                 registerTetheringEventCallback(tm, cm)
@@ -369,11 +377,13 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     override fun destroy() {
+        runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
         runCatching { cleanupForProcessExit() }
         exitProcess(0)
     }
 
     override fun destroyService() {
+        runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
         runCatching { cleanupForProcessExit() }
         exitProcess(0)
     }
@@ -628,6 +638,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     private fun hasSuccessorHelperActiveLocked(): Boolean {
+        if (TetherUpstreamInspector.hasLiveSiblingTestTunInterface(testInterfaceName)) return true
         val observed = runCatching { TetherUpstreamInspector.queryObservedUpstreams() }.getOrDefault(emptyList())
         return TetherUpstreamInspector.hasSuccessorTestTunUpstream(testInterfaceName, observed)
     }
@@ -653,6 +664,7 @@ class TetherUserService() : ITetherService.Stub() {
     }
 
     private fun cleanupForProcessExit() {
+        if (!exitCleanupDone.compareAndSet(false, true)) return
         synchronized(lock) {
             when {
                 !ownsTetherSession -> releaseCallbacksAndLocksOnlyLocked()

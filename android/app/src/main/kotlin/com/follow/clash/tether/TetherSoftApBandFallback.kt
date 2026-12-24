@@ -10,6 +10,25 @@ internal object TetherSoftApBandFallback {
             currentBand == TetherSoftApHelper.BAND_DUAL ||
             currentBand == TetherSoftApHelper.BAND_6GHZ
 
+    internal fun apply2GhzBandToBuilder(
+        builderClass: Class<*>,
+        builder: Any,
+        allowSetBands: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    ): Boolean {
+        val singleApplied = runCatching {
+            builderClass.getMethod("setBand", Int::class.javaPrimitiveType)
+                .invoke(builder, TetherSoftApHelper.BAND_2GHZ)
+            true
+        }.getOrDefault(false)
+        if (singleApplied) return true
+        if (!allowSetBands) return false
+        return runCatching {
+            builderClass.getMethod("setBands", IntArray::class.java)
+                .invoke(builder, intArrayOf(TetherSoftApHelper.BAND_2GHZ))
+            true
+        }.getOrDefault(false)
+    }
+
     @SuppressLint("PrivateApi")
     fun tryDowngradeSavedBandTo2Ghz(context: Context): Any? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
@@ -33,22 +52,16 @@ internal object TetherSoftApBandFallback {
                     current.javaClass.getMethod("getBand").invoke(current) as? Int
                 }.getOrNull() ?: TetherSoftApHelper.BAND_2GHZ
                 val normalized = TetherSoftApHelper.normalizeSoftApBand(rawBands, singleBand)
-                if (!shouldFallbackBandTo2Ghz(normalized)) return@runCatching null
+                if (!shouldFallbackBandTo2Ghz(normalized)) continue
 
-                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
-                val bandApplied = runCatching {
-                    builderClass.getMethod("setBand", Int::class.javaPrimitiveType)
-                        .invoke(builder, TetherSoftApHelper.BAND_2GHZ)
-                    true
-                }.getOrDefault(false)
-                if (!bandApplied && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    runCatching {
-                        builderClass.getMethod("setBands", IntArray::class.java)
-                            .invoke(builder, intArrayOf(TetherSoftApHelper.BAND_2GHZ))
-                    }
-                }
-                val downgraded = builderClass.getMethod("build").invoke(builder)
-                val ok = setCfg.invoke(mgr, downgraded) as? Boolean ?: true
+                val builder = runCatching {
+                    builderClass.getConstructor(current.javaClass).newInstance(current)
+                }.getOrNull() ?: continue
+                if (!apply2GhzBandToBuilder(builderClass, builder)) continue
+                val downgraded = runCatching {
+                    builderClass.getMethod("build").invoke(builder)
+                }.getOrNull() ?: continue
+                val ok = runCatching { setCfg.invoke(mgr, downgraded) as? Boolean ?: true }.getOrDefault(false)
                 if (ok) return@runCatching current
             }
             null

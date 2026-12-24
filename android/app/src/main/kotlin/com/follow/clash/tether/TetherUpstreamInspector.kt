@@ -19,9 +19,16 @@ internal data class DumpsysUpstreamProbe(
 
 internal object TetherUpstreamInspector {
     private val NETDEV_NAME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_.-]{1,31}$")
-    private val LOG_TIMESTAMP_LINE_REGEX = Regex("^(\\d{4}-\\d{2}-\\d{2}|\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}|Rec\\[\\d+\\]:)")
+    private val LOG_TIMESTAMP_LINE_REGEX = Regex(
+        "^(\\d{4}-\\d{2}-\\d{2}|\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}|\\d{2}:\\d{2}:\\d{2}|rec\\[\\d+\\]:)",
+        RegexOption.IGNORE_CASE,
+    )
+    private val SKIPPED_SECTION_HEADER_REGEX = Regex(
+        "^(?:Log|Logs|UpstreamNetworkMonitor|TetherStats|Stats|Tether\\s+stats|Forwarding\\s+stats|Upstream\\s+stats|Local\\s+prefixes)\\s*:\\s*$",
+        RegexOption.IGNORE_CASE,
+    )
     private val PATTERN_CURRENT_IFACES_BRACKET = Regex(
-        "Current\\s+upstream\\s+interface(?:\\(s\\))?\\s*[:=]\\s*\\[([^\\]]*)\\]",
+        "(?:Current\\s+)?upstream\\s+interface(?:\\(s\\))?\\s*[:=]\\s*(?:InterfaceSet)?\\s*\\[([^\\]]*)\\]",
         RegexOption.IGNORE_CASE,
     )
     private val PATTERN_CURRENT_IFACES_PLAIN = Regex(
@@ -29,7 +36,7 @@ internal object TetherUpstreamInspector {
         RegexOption.IGNORE_CASE,
     )
     private val PATTERN_IFACE_SET = Regex(
-        "(?:mCurrentUpstreamIfaceSet|currentUpstreamIface(?:s|Set)?|upstreamIfaces)\\s*[:=]\\s*(?:InterfaceSet)?\\[([^\\]]*)\\]",
+        "(?:mCurrentUpstreamIfaceSet|currentUpstreamIface(?:s|Set)?|upstreamIfaces)\\s*[:=]\\s*(?:InterfaceSet)?\\s*\\[([^\\]]*)\\]",
         RegexOption.IGNORE_CASE,
     )
     private val PATTERN_CURRENT_UPSTREAM_HEADER = Regex(
@@ -40,12 +47,23 @@ internal object TetherUpstreamInspector {
         "InterfaceName\\s*[:=]\\s*([a-zA-Z0-9_.-]+)",
         RegexOption.IGNORE_CASE,
     )
+    private val PATTERN_IFACE_PARAMS_NAME = Regex(
+        "InterfaceParams\\{[^}]*\\bname\\s*=\\s*([a-zA-Z0-9_.-]+)",
+        RegexOption.IGNORE_CASE,
+    )
+    private val PATTERN_INDEX_PAREN_IFACE = Regex(
+        "\\b\\d+\\s*\\(([a-zA-Z0-9_.-]+)\\)",
+    )
+    private val PATTERN_BRACKET_LIST = Regex(
+        "(?:InterfaceSet)?\\s*\\[([^\\]]*)\\]",
+        RegexOption.IGNORE_CASE,
+    )
     private val PATTERN_UPSTREAM_KV = Regex(
-        "(?:upstreamIface(?:Name)?|upstreamInterface|upstream_iface|\\bupstream)\\s*[:=]\\s*(?:InterfaceParams\\{[^}]*name=([a-zA-Z0-9_.-]+)|\\d+\\s*\\(([a-zA-Z0-9_.-]+)\\)|\\[([^\\]]*)\\]|([a-zA-Z0-9_.-]+))",
+        "(?:upstreamIface(?:Name)?|upstreamInterface|upstream_iface|\\bupstream)\\s*[:=]\\s*(?:InterfaceParams\\{[^}]*name=([a-zA-Z0-9_.-]+)|\\d+\\s*\\(([a-zA-Z0-9_.-]+)\\)|(?:InterfaceSet)?\\s*\\[([^\\]]*)\\]|([a-zA-Z0-9_.-]+(?:\\s*,\\s*[a-zA-Z0-9_.-]+)*))",
         RegexOption.IGNORE_CASE,
     )
     private val EXPLICIT_EMPTY_UPSTREAM_REGEX = Regex(
-        "Current\\s+upstream\\s+interface(?:\\(s\\))?\\s*[:=]\\s*(?:\\[\\s*(?:null|none)?\\s*\\]|(?:null|none)\\b)",
+        "(?:(?:Current\\s+upstream\\s+interface(?:\\(s\\))?|(?:mCurrentUpstreamIfaceSet|currentUpstreamIface(?:s|Set)?|upstreamIfaces)|(?:Current|Selected|Active)\\s+upstream)\\s*[:=]\\s*(?:(?:InterfaceSet)?\\s*\\[\\s*(?:null|none)?\\s*\\]|(?:null|none)\\b)|Upstream\\s+wanted\\s*[:=]\\s*false\\b)",
         RegexOption.IGNORE_CASE,
     )
     private val NON_INTERFACE_TOKENS = setOf(
@@ -83,6 +101,15 @@ internal object TetherUpstreamInspector {
         "down",
         "enabled",
         "disabled",
+        "active",
+        "selected",
+        "ready",
+        "connected",
+        "disconnected",
+        "idle",
+        "stopped",
+        "started",
+        "tethered",
         "test",
     )
 
@@ -116,9 +143,20 @@ internal object TetherUpstreamInspector {
         }
         val found = LinkedHashSet<String>()
         var explicitEmpty = false
+        var skipBelowIndent = -1
         for (rawLine in dumpsysOutput.lineSequence()) {
             val line = rawLine.trim()
-            if (line.isEmpty() || LOG_TIMESTAMP_LINE_REGEX.containsMatchIn(line)) continue
+            if (line.isEmpty()) continue
+            val indent = rawLine.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+            if (skipBelowIndent >= 0) {
+                if (indent > skipBelowIndent) continue
+                skipBelowIndent = -1
+            }
+            if (SKIPPED_SECTION_HEADER_REGEX.matches(line)) {
+                skipBelowIndent = indent
+                continue
+            }
+            if (LOG_TIMESTAMP_LINE_REGEX.containsMatchIn(line)) continue
             if (EXPLICIT_EMPTY_UPSTREAM_REGEX.containsMatchIn(line)) {
                 explicitEmpty = true
             }
@@ -139,18 +177,31 @@ internal object TetherUpstreamInspector {
             PATTERN_CURRENT_UPSTREAM_HEADER.find(line)?.let { headerMatch ->
                 matchedHeader = true
                 val tail = headerMatch.groupValues[1].trim()
-                val linkPropMatches = PATTERN_LINK_PROPS_IFACE.findAll(tail).toList()
-                if (linkPropMatches.isNotEmpty()) {
-                    for (lp in linkPropMatches) {
-                        val candidate = lp.groupValues[1].trim()
-                        if (isSafeNetdevName(candidate)) found.add(candidate)
+                var extractedStructured = false
+                for (lp in PATTERN_LINK_PROPS_IFACE.findAll(tail)) {
+                    extractedStructured = true
+                    val candidate = lp.groupValues[1].trim()
+                    if (isSafeNetdevName(candidate)) found.add(candidate)
+                }
+                for (ip in PATTERN_IFACE_PARAMS_NAME.findAll(tail)) {
+                    extractedStructured = true
+                    val candidate = ip.groupValues[1].trim()
+                    if (isSafeNetdevName(candidate)) found.add(candidate)
+                }
+                for (idxMatch in PATTERN_INDEX_PAREN_IFACE.findAll(tail)) {
+                    extractedStructured = true
+                    val candidate = idxMatch.groupValues[1].trim()
+                    if (isSafeNetdevName(candidate)) found.add(candidate)
+                }
+                if (!extractedStructured && !tail.contains('{')) {
+                    val bracketMatches = PATTERN_BRACKET_LIST.findAll(tail).toList()
+                    if (bracketMatches.isNotEmpty()) {
+                        for (bm in bracketMatches) {
+                            collectTokensFromList(bm.groupValues[1], found)
+                        }
+                    } else {
+                        collectTokensFromList(tail, found)
                     }
-                } else if (tail.startsWith("[")) {
-                    val inner = tail.substringAfter('[').substringBefore(']')
-                    collectTokensFromList(inner, found)
-                } else if (!tail.contains('{')) {
-                    val firstToken = tail.substringBefore(' ').substringBefore(',').trim('"', '\'', '{', '}')
-                    if (isSafeNetdevName(firstToken)) found.add(firstToken)
                 }
             }
             if (!matchedHeader) {
@@ -162,7 +213,7 @@ internal object TetherUpstreamInspector {
                     if (g1.isNotEmpty() && isSafeNetdevName(g1)) found.add(g1)
                     if (g2.isNotEmpty() && isSafeNetdevName(g2)) found.add(g2)
                     if (g3.isNotEmpty()) collectTokensFromList(g3, found)
-                    if (g4.isNotEmpty() && isSafeNetdevName(g4)) found.add(g4)
+                    if (g4.isNotEmpty()) collectTokensFromList(g4, found)
                 }
             }
         }
@@ -258,6 +309,20 @@ internal object TetherUpstreamInspector {
         }
     }
 
+    fun hasLiveSiblingTestTunInterface(
+        ownIfaceName: String?,
+        sysClassNetDir: File = File("/sys/class/net"),
+    ): Boolean {
+        val own = ownIfaceName?.trim().orEmpty()
+        val entries = runCatching { sysClassNetDir.list() }.getOrNull() ?: return false
+        return entries.any { entry ->
+            val trimmed = entry.trim()
+            trimmed.startsWith("testtun", ignoreCase = true) &&
+                (own.isEmpty() || !trimmed.equals(own, ignoreCase = true)) &&
+                isSysClassNetUp(trimmed, sysClassNetDir) != false
+        }
+    }
+
     fun resolveParentDeathAction(
         adbDaemonMode: Boolean,
         ownsSession: Boolean,
@@ -319,7 +384,9 @@ internal object TetherUpstreamInspector {
     ): Boolean {
         var clearedPreferTest = false
         for (attempt in 1..maxAttempts.coerceAtLeast(1)) {
-            issueStop(attempt)
+            if (attempt == 1 || isDownstreamActive()) {
+                issueStop(attempt)
+            }
             for (poll in 0 until pollsPerAttempt.coerceAtLeast(1)) {
                 val downstreamActive = isDownstreamActive()
                 if (!downstreamActive && !clearedPreferTest) {

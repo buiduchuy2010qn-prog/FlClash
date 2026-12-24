@@ -26,10 +26,10 @@ object ShizukuTetherManager {
     private const val WATCHDOG_ALERT_ID = 9321
 
     private val lock = Any()
-    private val binder = ShizukuTetherBinder()
+    private val deathToken = Binder()
+    private val binder = ShizukuTetherBinder(deathToken)
     private val statusAssembler = ShizukuTetherStatusAssembler()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val deathToken = Binder()
     private val mutableActiveFlow = MutableStateFlow(false)
 
     val activeStateFlow: StateFlow<Boolean> = mutableActiveFlow.asStateFlow()
@@ -44,6 +44,8 @@ object ShizukuTetherManager {
     private var sessionEpoch = 0L
     @Volatile
     private var lastError = ""
+    @Volatile
+    private var lastHealError = ""
     @Volatile
     private var vpnRestartGraceUntilMs = 0L
     @Volatile
@@ -169,12 +171,14 @@ object ShizukuTetherManager {
                     if (!active && sessionEpoch == startEpoch) binder.unbindShizukuIfBound()
                 }
             }
-        } else if (!helperTether && !helperAp) {
+        } else {
             if (shouldRestoreSession(appCtx)) {
                 sessionStartedAtMs = 0L
                 markSessionActive(appCtx, false)
             }
-            TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(appCtx)
+            if (!helperAp) {
+                TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(appCtx)
+            }
             if (reconciled.newlyBoundShizuku) {
                 synchronized(lock) {
                     if (!active && sessionEpoch == startEpoch) binder.unbindShizukuIfBound()
@@ -425,6 +429,7 @@ object ShizukuTetherManager {
             active = true
             sessionStartedAtMs = System.currentTimeMillis()
             lastError = ""
+            lastHealError = ""
             vpnRestartGraceUntilMs = 0L
             lastPushedBlockedMacs = emptySet()
             HotspotClientStore.resetLiveBaselines()
@@ -437,11 +442,7 @@ object ShizukuTetherManager {
             val hadManagedBlocks = ShizukuTetherPrefs.hasManagedSoftApBlocks(appCtx)
             val savedBlocked = HotspotClientStore.effectiveBlockedMacs(appCtx)
             if (savedBlocked.isNotEmpty() || hadManagedBlocks) {
-                runCatching {
-                    svc.setBlockedClientMacs(savedBlocked.toTypedArray())
-                    lastPushedBlockedMacs = savedBlocked
-                    ShizukuTetherPrefs.setManagedSoftApBlocks(appCtx, savedBlocked.isNotEmpty())
-                }
+                syncBlockedMacsToHelper(appCtx, svc, savedBlocked)
             }
             markSessionActive(appCtx, true, sessionStartedAtMs)
             binder.acquireAppKeepAwakeLocks(appCtx)
@@ -449,12 +450,6 @@ object ShizukuTetherManager {
             GlobalState.log("VPN tether hotspot started via $privilegeMode ($TETHER_SUBNET_CIDR)")
             return mapOf("ok" to true, "status" to getStatus(context))
         }
-    }
-
-    private fun wakeDetachedAdbHelperIfNeeded(appCtx: Context, wasSessionActive: Boolean) {
-        if (!wasSessionActive || binder.service != null || AdbHelperRegistry.live() != null) return
-        if (!AdbHelperRegistry.isDaemonWakePortAlive(appCtx)) return
-        runCatching { AdbHelperRegistry.wakeExistingDaemon(appCtx, 1200L) }
     }
 
     fun stop(context: Context = GlobalState.application): Map<String, Any?> {
@@ -484,7 +479,7 @@ object ShizukuTetherManager {
         val appCtx = context.applicationContext
         val wasFlagActive = active || shouldRestoreSession(appCtx)
         if (!force && !wasFlagActive && !hasAttemptedTetherThisProcess && !Core.isTetherTunRunning()) return
-        wakeDetachedAdbHelperIfNeeded(appCtx, wasFlagActive)
+        binder.reattachDetachedHelperForStop(appCtx, wasFlagActive)
         synchronized(lock) {
             sessionEpoch++
             vpnRestartGraceUntilMs = 0L
@@ -641,7 +636,13 @@ object ShizukuTetherManager {
             if (!ServiceState.isVpnRunning) return false
             binder.service = svc
             runCatching { svc.bindParentDeath(deathToken) }
-            val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull() ?: return false
+            val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull()
+            if (pfd == null) {
+                val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
+                if (rawErr.isNotBlank()) lastHealError = sanitizeErrorMessage(appContext, rawErr)
+                runCatching { Core.stopTetherTun() }
+                return false
+            }
             val rawFd = runCatching { pfd.detachFd() }.getOrElse {
                 runCatching { pfd.close() }
                 return false
@@ -657,16 +658,15 @@ object ShizukuTetherManager {
             if (coreErr.isNotEmpty()) return false
             val activated = runCatching { svc.activateTetherHotspot(isIncludeUsb(appContext)) }.getOrDefault(false)
             if (!activated) {
+                val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
+                if (rawErr.isNotBlank()) lastHealError = sanitizeErrorMessage(appContext, rawErr)
                 runCatching { Core.stopTetherTun() }
                 return false
             }
+            lastHealError = ""
             val savedBlocked = HotspotClientStore.effectiveBlockedMacs(appContext)
             if (savedBlocked != lastPushedBlockedMacs) {
-                runCatching {
-                    svc.setBlockedClientMacs(savedBlocked.toTypedArray())
-                    lastPushedBlockedMacs = savedBlocked
-                    ShizukuTetherPrefs.setManagedSoftApBlocks(appContext, savedBlocked.isNotEmpty())
-                }
+                syncBlockedMacsToHelper(appContext, svc, savedBlocked)
             }
             val refreshedClients = ShizukuTetherStatusAndDiag.parseConnectedClientsJson(
                 runCatching { svc.connectedClientsJson }.getOrNull(),
@@ -678,20 +678,7 @@ object ShizukuTetherManager {
     }
 
     private fun tryReattachHelperOnly(appContext: Context): Boolean {
-        val existing = binder.currentLiveHelper()
-        val fromAdbRegistry: Boolean
-        val recovered = if (existing != null) {
-            fromAdbRegistry = binder.isAdbBound || existing === AdbHelperRegistry.live()
-            existing
-        } else if (!binder.isAdbBound && isShizukuUsable()) {
-            fromAdbRegistry = false
-            binder.bindShizukuExistingIfUsable(appContext)?.takeIf(binder::isServiceHealthy) ?: return false
-        } else {
-            fromAdbRegistry = true
-            AdbHelperRegistry.live()?.takeIf(binder::isServiceHealthy)
-                ?: AdbHelperRegistry.wakeExistingDaemon(appContext, 1500L)?.takeIf(binder::isServiceHealthy)
-                ?: return false
-        }
+        val (recovered, fromAdbRegistry) = binder.findLiveHelperForReattach(appContext) ?: return false
         if (!runCatching { recovered.isTetheringActive }.getOrDefault(false)) return false
         synchronized(lock) {
             if (!active) return false
@@ -702,27 +689,25 @@ object ShizukuTetherManager {
         return true
     }
 
+    private fun syncBlockedMacsToHelper(context: Context, svc: ITetherService, blockedMacs: Set<String>) {
+        runCatching {
+            svc.setBlockedClientMacs(blockedMacs.toTypedArray())
+            lastPushedBlockedMacs = blockedMacs.toSet()
+            ShizukuTetherPrefs.setManagedSoftApBlocks(context, blockedMacs.isNotEmpty())
+        }
+    }
+
     private fun pushBlockedMacsIfRunning(context: Context, blockedMacs: Set<String>) {
         if (com.follow.clash.RootHotspotManager.isActive) {
             com.follow.clash.RootHotspotManager.syncBlockedMacs(context, blockedMacs)
         }
         val activeSvc = binder.currentLiveHelper()
-        if (active && activeSvc != null) {
-            runCatching {
-                activeSvc.setBlockedClientMacs(blockedMacs.toTypedArray())
-                lastPushedBlockedMacs = blockedMacs.toSet()
-                ShizukuTetherPrefs.setManagedSoftApBlocks(context, blockedMacs.isNotEmpty())
-            }
-        }
+        if (active && activeSvc != null) syncBlockedMacsToHelper(context, activeSvc, blockedMacs)
     }
 
     private fun applyEnforcementResult(context: Context, svc: ITetherService, result: PollEnforcementResult) {
         if (result.blockedMacs != lastPushedBlockedMacs || result.newlyBlocked.isNotEmpty()) {
-            runCatching {
-                svc.setBlockedClientMacs(result.blockedMacs.toTypedArray())
-                lastPushedBlockedMacs = result.blockedMacs.toSet()
-                ShizukuTetherPrefs.setManagedSoftApBlocks(context, result.blockedMacs.isNotEmpty())
-            }
+            syncBlockedMacsToHelper(context, svc, result.blockedMacs)
         }
         ShizukuTetherWatchdog.dispatchEnforcementAlerts(context, result)
     }
@@ -766,7 +751,7 @@ object ShizukuTetherManager {
         override fun stopForVpnLost(appContext: Context, vpnRunning: Boolean, svcUp: Boolean) =
             stopFromWatchdog(
                 appContext,
-                errorMsg = ShizukuTetherPrefs.resolveVpnLostErrorMessage(appContext, vpnRunning),
+                errorMsg = ShizukuTetherPrefs.resolveVpnLostErrorMessage(appContext, vpnRunning, lastHealError),
                 notifyLoss = !vpnRunning || !svcUp,
             )
     }
@@ -777,6 +762,7 @@ object ShizukuTetherManager {
         watchdogJob = null
         active = false
         sessionStartedAtMs = 0L
+        lastHealError = ""
         lastPushedBlockedMacs = emptySet()
         HotspotClientStore.flushAndResetLiveBaselines(context)
         mutableActiveFlow.value = false

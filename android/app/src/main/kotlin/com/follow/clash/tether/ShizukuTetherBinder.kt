@@ -16,7 +16,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
-internal class ShizukuTetherBinder {
+internal class ShizukuTetherBinder(
+    private val parentDeathToken: IBinder? = null,
+) {
     private val bindLock = Any()
 
     @Volatile
@@ -117,12 +119,48 @@ internal class ShizukuTetherBinder {
         bindShizukuUserService(context) {}
     }
 
-    fun retireUnhealthyService(candidate: ITetherService) = synchronized(bindLock) {
-        if (service === candidate) {
-            service = null
+    fun findLiveHelperForReattach(appCtx: Context): Pair<ITetherService, Boolean>? {
+        val existing = currentLiveHelper()
+        if (existing != null) {
+            return existing to (isAdbBound || existing === AdbHelperRegistry.live())
         }
-        if (!isAdbBound) {
-            unbindShizukuIfBoundLocked(remove = true)
+        if (!isAdbBound && ShizukuTetherStatusAndDiag.isShizukuUsable()) {
+            val svc = bindShizukuExistingIfUsable(appCtx)?.takeIf(::isServiceHealthy) ?: return null
+            return svc to false
+        }
+        val adb = AdbHelperRegistry.live()?.takeIf(::isServiceHealthy)
+            ?: AdbHelperRegistry.wakeExistingDaemon(appCtx, 1500L)?.takeIf(::isServiceHealthy)
+            ?: return null
+        return adb to true
+    }
+
+    fun reattachDetachedHelperForStop(appCtx: Context, wasSessionActive: Boolean) {
+        if (!wasSessionActive || service != null || AdbHelperRegistry.live() != null) return
+        if (AdbHelperRegistry.isDaemonWakePortAlive(appCtx)) {
+            runCatching { AdbHelperRegistry.wakeExistingDaemon(appCtx, 1200L) }
+            return
+        }
+        if (ShizukuTetherStatusAndDiag.isShizukuUsable()) {
+            runCatching { bindShizukuExistingIfUsable(appCtx) }
+        }
+    }
+
+    fun retireUnhealthyService(candidate: ITetherService) {
+        val retiredShizuku = synchronized(bindLock) {
+            val wasShizuku = !isAdbBound
+            if (wasShizuku) {
+                val hadConn = serviceConnection != null && boundArgs != null
+                unbindShizukuIfBoundLocked(remove = true)
+                if (!hadConn) {
+                    runCatching { candidate.destroy() }
+                }
+            } else if (service === candidate) {
+                service = null
+            }
+            wasShizuku
+        }
+        if (retiredShizuku) {
+            runCatching { Thread.sleep(150L) }
         }
     }
 
@@ -277,6 +315,7 @@ internal class ShizukuTetherBinder {
             runCatching { Shizuku.unbindUserService(args, conn, false) }
             return null
         }
+        parentDeathToken?.let { token -> runCatching { connected.bindParentDeath(token) } }
         return connected
     }
 

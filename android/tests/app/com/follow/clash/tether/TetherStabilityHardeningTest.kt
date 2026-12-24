@@ -470,4 +470,203 @@ class TetherStabilityHardeningTest {
         )
         assertTrue(apiErr.contains("Android 11"))
     }
+
+    @Test
+    fun dumpsysParserSkipsLowercaseRecTimeLogsAndHistoricalSectionsWithoutDroppingRealFormats() {
+        val realAospDump = """
+            Tethering:
+              Upstream wanted: true
+              Current upstream interface(s): InterfaceSet[testtun16]
+              UpstreamNetworkMonitor:
+                Upstream networks:
+                  100 -> NetworkStateSnapshot{linkProperties={InterfaceName: rmnet_data0}}
+                  101 -> NetworkStateSnapshot{linkProperties={InterfaceName: wlan0}}
+                  upstream=rmnet_data0
+              BpfCoordinator:
+                Stats:
+                  Upstream: 12 (rmnet_data0) rxBytes=999
+              OffloadController:
+                Current upstream: 105 (testtun16)
+              TetherMainSM:
+                rec[0]: time=12-24 14:05:00.000 upstream=rmnet_data0
+                14:05:32.123 - chooseUpstreamType: upstream=rmnet_data0
+              Log:
+                un-timestamped historical line upstream=rmnet_data0
+                14:05:33.000 - upstream=wlan0
+        """.trimIndent()
+        assertEquals(listOf("testtun16"), TetherUpstreamInspector.parseDumpsysCurrentUpstreams(realAospDump))
+
+        val structuredHeaders = """
+            Current upstream: InterfaceParams{name=testtun17, index=42}
+            Selected upstream: 108 (testtun18)
+            Current upstream: testtun16, rmnet_data0
+            Upstream: testtun19, rmnet_data1
+        """.trimIndent()
+        assertEquals(
+            listOf("testtun17", "testtun18", "testtun16", "rmnet_data0", "testtun19", "rmnet_data1"),
+            TetherUpstreamInspector.parseDumpsysCurrentUpstreams(structuredHeaders),
+        )
+
+        for (emptyDump in listOf(
+            "Upstream wanted: false\n",
+            "mCurrentUpstreamIfaceSet=InterfaceSet[]\n",
+            "mCurrentUpstreamIfaceSet: null\n",
+            "Current upstream: null\n",
+            "Current upstream: none\n",
+            "Current upstream interface(s): InterfaceSet[]\n",
+        )) {
+            val probe = TetherUpstreamInspector.probeDumpsysUpstreams(emptyDump)
+            assertTrue("Expected empty upstreams for $emptyDump", probe.upstreams.isEmpty())
+            assertTrue("Expected explicitEmptyReported for $emptyDump", probe.explicitEmptyReported)
+        }
+    }
+
+    @Test
+    fun forcedDumpPreservesValidCallbackOnSilentDumpsysAndClearsStaleNetworkOnLeak() {
+        val (kept, clearKept) = TetherNetworkBridge.resolveForcedDumpUpstream(
+            expectedIface = "testtun0",
+            probe = DumpsysUpstreamProbe(emptyList(), explicitEmptyReported = false),
+            callbackIface = "testtun0",
+            isCallbackIfaceLive = { it == "testtun0" },
+        )
+        assertEquals("testtun0", kept)
+        assertFalse(clearKept)
+
+        val (emptied, clearEmpty) = TetherNetworkBridge.resolveForcedDumpUpstream(
+            expectedIface = "testtun0",
+            probe = DumpsysUpstreamProbe(emptyList(), explicitEmptyReported = true),
+            callbackIface = "testtun0",
+            isCallbackIfaceLive = { true },
+        )
+        assertNull(emptied)
+        assertTrue(clearEmpty)
+
+        val (leaked, clearLeak) = TetherNetworkBridge.resolveForcedDumpUpstream(
+            expectedIface = "testtun0",
+            probe = DumpsysUpstreamProbe(listOf("testtun0", "rmnet_data0"), explicitEmptyReported = false),
+            callbackIface = "testtun0",
+            isCallbackIfaceLive = { true },
+        )
+        assertEquals("rmnet_data0", leaked)
+        assertTrue(clearLeak)
+    }
+
+    @Test
+    fun extraTetheringUsesShortTimeoutAndDoesNotDoubleHangAfterTimeout() {
+        assertEquals(3_000L, TetherNetworkBridge.EXTRA_TETHERING_CALLBACK_TIMEOUT_MS)
+        val calls = mutableListOf<Pair<Boolean, Long>>()
+        val timedOutResult = TetherDownstreamController.startExtraTetheringType(
+            invokeStart = { exempt, timeout ->
+                calls += exempt to timeout
+                "timed out"
+            },
+        )
+        assertFalse(timedOutResult)
+        assertEquals(listOf(true to 3_000L), calls)
+
+        calls.clear()
+        val retriedResult = TetherDownstreamController.startExtraTetheringType(
+            invokeStart = { exempt, timeout ->
+                calls += exempt to timeout
+                if (exempt) "onTetheringFailed(error=4)" else null
+            },
+        )
+        assertTrue(retriedResult)
+        assertEquals(listOf(true to 3_000L, false to 3_000L), calls)
+    }
+
+    @Test
+    fun stopWaitDoesNotReissueStopOnceDownstreamStoppedAndDetectsLiveSiblingTestTun() {
+        var stopCalls = 0
+        var upstreamPolls = 0
+        val released = TetherUpstreamInspector.stopDownstreamsAndWaitForRelease(
+            maxAttempts = 3,
+            pollsPerAttempt = 2,
+            pollIntervalMs = 1L,
+            issueStop = { stopCalls++ },
+            isDownstreamActive = { false },
+            onDownstreamStopped = {},
+            isUpstreamStillOnTestTun = { ++upstreamPolls < 4 },
+            sleepMs = {},
+        )
+        assertTrue(released)
+        assertEquals(1, stopCalls)
+
+        val sysDir = Files.createTempDirectory("flclash-sibling-tun").toFile()
+        try {
+            File(sysDir, "lo").mkdir()
+            File(sysDir, "testtun0").mkdir()
+            File(sysDir, "testtun0/flags").writeText("0x1091\n")
+            File(sysDir, "testtun2").mkdir()
+            File(sysDir, "testtun2/flags").writeText("0x1090\n")
+            assertFalse(TetherUpstreamInspector.hasLiveSiblingTestTunInterface("testtun0", sysDir))
+
+            File(sysDir, "testtun1").mkdir()
+            File(sysDir, "testtun1/flags").writeText("0x1091\n")
+            assertTrue(TetherUpstreamInspector.hasLiveSiblingTestTunInterface("testtun0", sysDir))
+            assertFalse(TetherUpstreamInspector.hasLiveSiblingTestTunInterface("testtun1", sysDir))
+        } finally {
+            sysDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun bandFallbackBuilderHandlesSetBandSetBandsFailureAndBinderRetireCallsDestroy() {
+        val setBandOnly = object {
+            var applied = -1
+            @Suppress("unused")
+            fun setBand(band: Int) {
+                applied = band
+            }
+        }
+        assertTrue(TetherSoftApBandFallback.apply2GhzBandToBuilder(setBandOnly.javaClass, setBandOnly, allowSetBands = true))
+        assertEquals(TetherSoftApHelper.BAND_2GHZ, setBandOnly.applied)
+
+        val setBandsOnly = object {
+            var applied: IntArray? = null
+            @Suppress("unused")
+            fun setBands(bands: IntArray) {
+                applied = bands
+            }
+        }
+        assertTrue(TetherSoftApBandFallback.apply2GhzBandToBuilder(setBandsOnly.javaClass, setBandsOnly, allowSetBands = true))
+        assertEquals(listOf(TetherSoftApHelper.BAND_2GHZ), setBandsOnly.applied?.toList())
+        assertFalse(TetherSoftApBandFallback.apply2GhzBandToBuilder(setBandsOnly.javaClass, setBandsOnly, allowSetBands = false))
+
+        val brokenBuilder = Any()
+        assertFalse(TetherSoftApBandFallback.apply2GhzBandToBuilder(brokenBuilder.javaClass, brokenBuilder, allowSetBands = true))
+
+        var destroyed = 0
+        val fakeShizuku = Proxy.newProxyInstance(
+            ITetherService::class.java.classLoader,
+            arrayOf(ITetherService::class.java),
+        ) { proxy, method, args ->
+            when (method.name) {
+                "destroy" -> {
+                    destroyed++
+                    null
+                }
+                "equals" -> proxy === args?.firstOrNull()
+                "hashCode" -> System.identityHashCode(proxy)
+                else -> null
+            }
+        } as ITetherService
+
+        val binder = ShizukuTetherBinder()
+        binder.isAdbBound = false
+        binder.service = fakeShizuku
+        binder.retireUnhealthyService(fakeShizuku)
+        assertNull(binder.service)
+        assertEquals(1, destroyed)
+
+        val ctx = ContextWrapper(null)
+        assertEquals(
+            "custom upstream lock error",
+            ShizukuTetherPrefs.resolveVpnLostErrorMessage(ctx, vpnRunning = true, lastHealError = "custom upstream lock error"),
+        )
+        assertTrue(
+            ShizukuTetherPrefs.resolveVpnLostErrorMessage(ctx, vpnRunning = false, lastHealError = "custom upstream lock error")
+                .contains("leak", ignoreCase = true),
+        )
+    }
 }

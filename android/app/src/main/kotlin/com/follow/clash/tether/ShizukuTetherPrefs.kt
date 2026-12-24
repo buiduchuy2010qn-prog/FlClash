@@ -111,16 +111,19 @@ internal object ShizukuTetherPrefs {
         )
     }
 
-    fun resolveVpnLostErrorMessage(context: Context, vpnRunning: Boolean): String =
-        if (vpnRunning) {
-            context.localizedString(
-                CommonR.string.tether_err_tunnel_lost,
-                "Hotspot tunnel lost connection to VPN core.",
-            )
-        } else {
-            context.localizedString(
-                CommonR.string.tether_err_watchdog_stopped,
-                "Hotspot was stopped automatically to prevent cellular IP leak.",
-            )
-        }
+    fun resolveVpnLostErrorMessage(
+        context: Context,
+        vpnRunning: Boolean,
+        lastHealError: String = "",
+    ): String = when {
+        vpnRunning && lastHealError.isNotBlank() -> lastHealError
+        vpnRunning -> context.localizedString(
+            CommonR.string.tether_err_tunnel_lost,
+            "Hotspot tunnel lost connection to VPN core.",
+        )
+        else -> context.localizedString(
+            CommonR.string.tether_err_watchdog_stopped,
+            "Hotspot was stopped automatically to prevent cellular IP leak.",
+        )
+    }
 }

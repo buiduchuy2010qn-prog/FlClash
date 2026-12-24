@@ -142,6 +142,7 @@ internal class UpstreamLeakTracker(
 
 internal object TetherNetworkBridge {
     internal const val START_TETHERING_CALLBACK_TIMEOUT_MS = 15_000L
+    internal const val EXTRA_TETHERING_CALLBACK_TIMEOUT_MS = 3_000L
 
     private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }
@@ -297,14 +298,16 @@ internal object TetherNetworkBridge {
 
     fun isTunInterfaceUp(ifaceName: String?): Boolean {
         val name = ifaceName?.trim().orEmpty()
-        if (name.isEmpty()) return false
+        if (!TetherUpstreamInspector.isSafeNetdevName(name)) return false
         val sysUp = runCatching {
             val ni = NetworkInterface.getByName(name)
             ni != null && ni.isUp
         }.getOrDefault(false)
         if (sysUp) return true
         TetherUpstreamInspector.isSysClassNetUp(name)?.let { return it }
-        val linkOut = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -o link show dev '$name' up 2>/dev/null"))
+        val linkOut = TetherClientDiscovery.readCommandOutput(
+            listOf("ip", "-o", "link", "show", "dev", name, "up"),
+        )
         return linkOut.contains("$name:", ignoreCase = false)
     }
 
@@ -332,6 +335,51 @@ internal object TetherNetworkBridge {
         }
     }
 
+    internal fun resolveForcedDumpUpstream(
+        expectedIface: String?,
+        probe: DumpsysUpstreamProbe,
+        callbackIface: String?,
+        isCallbackIfaceLive: (String) -> Boolean = TetherUpstreamInspector::isSysClassNetPresent,
+    ): Pair<String?, Boolean> {
+        if (probe.upstreams.isNotEmpty()) {
+            return TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, probe.upstreams) to true
+        }
+        if (probe.explicitEmptyReported) {
+            return null to true
+        }
+        val cb = callbackIface?.trim().orEmpty()
+        if (cb.isNotEmpty() &&
+            !expectedIface.isNullOrBlank() &&
+            cb.equals(expectedIface.trim(), ignoreCase = true) &&
+            isCallbackIfaceLive(cb)
+        ) {
+            return cb to false
+        }
+        return null to true
+    }
+
+    private fun applyDumpObservation(
+        cm: ConnectivityManager?,
+        expectedIface: String?,
+        liveUpstreamNetwork: AtomicReference<Network?>,
+        liveUpstreamIface: AtomicReference<String?>,
+    ): String? {
+        val probe = TetherUpstreamInspector.queryObservedUpstreamsProbe()
+        val cbIface = liveUpstreamNetwork.get()?.let { net ->
+            runCatching { cm?.getLinkProperties(net)?.interfaceName }.getOrNull()
+        }
+        val (resolved, shouldClearStaleNet) = resolveForcedDumpUpstream(
+            expectedIface = expectedIface,
+            probe = probe,
+            callbackIface = cbIface,
+        )
+        liveUpstreamIface.set(resolved)
+        if (shouldClearStaleNet) {
+            clearStaleUpstreamNetwork(cm, liveUpstreamNetwork, resolved)
+        }
+        return resolved
+    }
+
     fun refreshObservedUpstream(
         cm: ConnectivityManager?,
         expectedIface: String?,
@@ -341,14 +389,8 @@ internal object TetherNetworkBridge {
         forceDump: Boolean = false,
     ): String? {
         if (forceDump) {
-            val upstreams = TetherUpstreamInspector.queryObservedUpstreams()
-            val dumped = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, upstreams)
             lastDumpElapsedMs.set(SystemClock.elapsedRealtime())
-            liveUpstreamIface.set(dumped)
-            if (dumped == null || dumped.equals(expectedIface, ignoreCase = true)) {
-                clearStaleUpstreamNetwork(cm, liveUpstreamNetwork, dumped)
-            }
-            return dumped
+            return applyDumpObservation(cm, expectedIface, liveUpstreamNetwork, liveUpstreamIface)
         }
         val cached = liveUpstreamIface.get()?.trim().orEmpty()
         if (cached.isNotEmpty() && !TetherClientDiscovery.isUpstreamLeaked(expectedIface, cached)) {
@@ -366,11 +408,7 @@ internal object TetherNetworkBridge {
         val now = SystemClock.elapsedRealtime()
         if (now - lastDumpElapsedMs.get() >= 1500L) {
             lastDumpElapsedMs.set(now)
-            val upstreams = TetherUpstreamInspector.queryObservedUpstreams()
-            val dumped = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, upstreams)
-            liveUpstreamIface.set(dumped)
-            clearStaleUpstreamNetwork(cm, liveUpstreamNetwork, dumped)
-            return dumped
+            return applyDumpObservation(cm, expectedIface, liveUpstreamNetwork, liveUpstreamIface)
         }
         return cached.ifEmpty { null }
     }
@@ -399,7 +437,9 @@ internal object TetherNetworkBridge {
                 if (TetherUpstreamInspector.areAllUpstreamsLockedToExpected(expectedIface, probe.upstreams)) {
                     return true
                 }
-            } else if (!probe.explicitEmptyReported) {
+            } else if (probe.explicitEmptyReported) {
+                liveUpstreamIface.set(null)
+            } else {
                 val cbNet = liveUpstreamNetwork.get()
                 if (cbNet != null && (expectedNetwork == null || cbNet == expectedNetwork)) {
                     val cbIface = runCatching { cm.getLinkProperties(cbNet)?.interfaceName }.getOrNull()?.trim().orEmpty()
