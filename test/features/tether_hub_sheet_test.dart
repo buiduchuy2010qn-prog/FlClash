@@ -616,16 +616,21 @@ void main() {
         tester.element(find.byType(CustomScrollView)),
       );
       final scrollable = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(
-        find.text(l10n.hotspotSaveWifiConfig),
-        200,
-        scrollable: scrollable,
+      final saveButton = find.widgetWithText(
+        FilledButton,
+        l10n.hotspotSaveWifiConfig,
       );
+      await tester.scrollUntilVisible(saveButton, 200, scrollable: scrollable);
+      await Scrollable.ensureVisible(
+        tester.element(saveButton),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       expect(find.text(l10n.hotspotBandLabel), findsOneWidget);
       expect(find.text(l10n.hotspotSecurityLabel), findsOneWidget);
       expect(find.text(l10n.hotspotWifi6Title), findsOneWidget);
 
-      await tester.tap(find.text(l10n.hotspotSaveWifiConfig));
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
       verify(
         () => mockApp.updateSoftApConfig(
