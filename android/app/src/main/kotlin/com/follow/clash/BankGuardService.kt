@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -62,6 +63,9 @@ class BankGuardService : Service() {
 
     @Volatile
     private var cachedDebuggingExposed: Boolean = false
+
+    @Volatile
+    private var lastExposureSyncMonoMs: Long = 0L
 
     @Volatile
     private var registeredObservers: Boolean = false
@@ -214,6 +218,7 @@ class BankGuardService : Service() {
         }
         val exposed = isDebuggingExposedNow(appCtx)
         cachedDebuggingExposed = exposed
+        lastExposureSyncMonoMs = SystemClock.elapsedRealtime()
         if (!exposed) {
             lastAlertPkg = null
             cancelBankAlert(appCtx)
@@ -232,9 +237,21 @@ class BankGuardService : Service() {
             if (!screenInteractive || watcherJob?.isActive == true) return
             lastQueryMs = (System.currentTimeMillis() - 3_000L).coerceAtLeast(0L)
             watcherJob = serviceScope.launch {
+                var consecutiveIdlePolls = 0
                 while (isActive) {
-                    runCatching { pollForegroundBankApp() }
-                    delay(POLL_INTERVAL_MS)
+                    val transitioned = runCatching { pollForegroundBankApp() }.getOrDefault(false)
+                    consecutiveIdlePolls = if (transitioned) {
+                        0
+                    } else {
+                        (consecutiveIdlePolls + 1).coerceAtMost(BANK_POLL_STEADY_THRESHOLD)
+                    }
+                    delay(
+                        computeBankPollDelayMs(
+                            hadForegroundTransition = transitioned,
+                            consecutiveIdlePolls = consecutiveIdlePolls,
+                            bankAlertActive = lastAlertPkg != null,
+                        ),
+                    )
                 }
             }
         }
@@ -251,25 +268,32 @@ class BankGuardService : Service() {
         watcherJob = null
     }
 
-    private fun pollForegroundBankApp() {
+    private fun pollForegroundBankApp(): Boolean {
         val appCtx = applicationContext
         if (!screenInteractive ||
             !DeveloperPrivacyManager.hasUsageStatsPermission(appCtx)
         ) {
-            return
+            return false
         }
-        val exposed = isDebuggingExposedNow(appCtx)
-        cachedDebuggingExposed = exposed
+        val nowMonoMs = SystemClock.elapsedRealtime()
+        val exposed = if (shouldRecheckDebuggingExposure(lastExposureSyncMonoMs, nowMonoMs)) {
+            val fresh = isDebuggingExposedNow(appCtx)
+            cachedDebuggingExposed = fresh
+            lastExposureSyncMonoMs = nowMonoMs
+            fresh
+        } else {
+            cachedDebuggingExposed
+        }
         if (!exposed) {
             lastAlertPkg = null
             cancelBankAlert(appCtx)
             stopWatcherLoop()
-            return
+            return false
         }
-        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
+        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return false
         val nowMs = System.currentTimeMillis()
         val fromMs = (lastQueryMs - 500L).coerceAtLeast(0L)
-        val events = usm.queryEvents(fromMs, nowMs) ?: return
+        val events = usm.queryEvents(fromMs, nowMs) ?: return false
         lastQueryMs = nowMs
 
         val resumeEventType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -288,14 +312,23 @@ class BankGuardService : Service() {
                 if (pkg.isNotEmpty()) resumedPackages.add(pkg)
             }
         }
-        val resumedPkg = resolveForegroundResumedPackage(resumedPackages) ?: return
+        val resumedPkg = resolveForegroundResumedPackage(resumedPackages) ?: return false
         val customSafeApps = DeveloperPrivacyManager.getCustomSafeApps(appCtx)
         val watched = isWatchedBankPackage(resumedPkg, customSafeApps)
         if (!watched) {
-            if (resumedPkg != appCtx.packageName && resumedPkg != SYSTEM_UI_PACKAGE) {
+            if (shouldDismissBankAlertOnResume(
+                    resumedPkg = resumedPkg,
+                    selfPackageName = appCtx.packageName,
+                    watched = false,
+                    hasActiveAlert = lastAlertPkg != null,
+                )
+            ) {
+                lastAlertPkg = null
+                cancelBankAlert(appCtx)
+            } else if (resumedPkg != appCtx.packageName && resumedPkg != SYSTEM_UI_PACKAGE) {
                 lastAlertPkg = null
             }
-            return
+            return true
         }
         if (shouldTriggerBankAlert(
                 foregroundPkg = resumedPkg,
@@ -310,6 +343,7 @@ class BankGuardService : Service() {
             lastAlertAtMs = nowMs
             postBankOpenAlert(resumedPkg)
         }
+        return true
     }
 
     @SuppressLint("MissingPermission")
@@ -431,7 +465,6 @@ class BankGuardService : Service() {
         private const val REQ_RESTORE_ACTION = 9352
         private const val REQ_ALERT_HIDE = 9353
         private const val REQ_ALERT_REOPEN = 9354
-        private const val POLL_INTERVAL_MS = 1_800L
         private const val SETTINGS_DEBOUNCE_MS = 180L
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         private const val ACTION_STOP = "com.follow.clash.bankguard.STOP"

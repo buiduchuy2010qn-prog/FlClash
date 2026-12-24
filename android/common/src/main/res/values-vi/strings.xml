@@ -109,6 +109,8 @@
     <string name="tether_quota_blocked_data_body">%1$s đã dùng hết %2$d MB trong ngày và vừa bị chặn.</string>
     <string name="tether_new_client_title">Có thiết bị lạ vừa bắt Wi-Fi VPN</string>
     <string name="tether_new_client_body">%1$s (%2$s) vừa kết nối vào điểm phát Wi-Fi VPN của bạn.</string>
+    <string name="tether_new_client_group_title">Thiết bị mới bắt Wi-Fi VPN</string>
+    <string name="tether_new_client_group_body">Chạm để xem danh sách thiết bị đang kết nối vào điểm phát của bạn.</string>
     <string name="tether_action_block_now">Chặn ngay</string>
     <string name="tether_client_blocked_toast">Đã chặn %1$s khỏi điểm phát Wi-Fi</string>
     <string name="tether_quota_warn_title">Sắp chạm giới hạn phát Wi-Fi</string>

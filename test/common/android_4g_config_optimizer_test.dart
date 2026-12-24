@@ -109,6 +109,7 @@ void main() {
       final sniffer = result['sniffer'] as Map;
       expect(sniffer['enable'], isTrue);
       final sniff = sniffer['sniff'] as Map;
+      expect((sniff['HTTP'] as Map)['override-destination'], isFalse);
       expect((sniff['TLS'] as Map)['ports'], contains('5228'));
       expect((sniff['QUIC'] as Map)['ports'], contains('443'));
 
@@ -189,18 +190,20 @@ void main() {
       'optimize4gActive forces unified-delay true while inactive preserves false',
       () {
         final forced = optimizeAndroid4gConfig(
-          {'unified-delay': false},
+          {'unified-delay': false, 'tcp-concurrent': true},
           isAndroid: true,
           optimize4gActive: true,
         );
         expect(forced['unified-delay'], isTrue);
+        expect(forced['tcp-concurrent'], isFalse);
 
         final preserved = optimizeAndroid4gConfig(
-          {'unified-delay': false},
+          {'unified-delay': false, 'tcp-concurrent': true},
           isAndroid: true,
           optimize4gActive: false,
         );
         expect(preserved['unified-delay'], isFalse);
+        expect(preserved['tcp-concurrent'], isTrue);
       },
     );
   });

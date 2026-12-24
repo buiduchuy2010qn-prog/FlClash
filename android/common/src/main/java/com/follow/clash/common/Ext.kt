@@ -127,7 +127,8 @@ fun Context.postAlertNotification(
     id: Int,
     title: String,
     body: String,
-): Boolean = postAlertNotificationInternal(id, title, body, null, null)
+    groupKey: String? = null,
+): Boolean = postAlertNotificationInternal(id, title, body, null, null, groupKey)
 
 fun Context.postActionAlertNotification(
     id: Int,
@@ -135,7 +136,54 @@ fun Context.postActionAlertNotification(
     body: String,
     actionLabel: String,
     actionIntent: PendingIntent,
-): Boolean = postAlertNotificationInternal(id, title, body, actionLabel, actionIntent)
+    groupKey: String? = null,
+): Boolean = postAlertNotificationInternal(id, title, body, actionLabel, actionIntent, groupKey)
+
+@SuppressLint("MissingPermission")
+fun Context.postAlertGroupSummary(
+    id: Int,
+    groupKey: String,
+    title: String,
+    body: String,
+): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return false
+    }
+    ensureAlertNotificationChannel()
+    val manager = getSystemService(NotificationManager::class.java) ?: return false
+    val launchIntent = Components.mainActivity.intent.apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+    val contentIntent = PendingIntent.getActivity(
+        this,
+        id,
+        launchIntent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+    val summary = NotificationCompat.Builder(
+        this,
+        GlobalState.ALERT_NOTIFICATION_CHANNEL,
+    ).apply {
+        setSmallIcon(R.drawable.ic_alert_shield)
+        setContentTitle(title)
+        setContentText(body)
+        setPriority(NotificationCompat.PRIORITY_LOW)
+        setCategory(NotificationCompat.CATEGORY_STATUS)
+        setAutoCancel(true)
+        setOnlyAlertOnce(true)
+        setGroup(groupKey)
+        setGroupSummary(true)
+        setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+        setContentIntent(contentIntent)
+    }.build()
+    manager.notify(id, summary)
+    return true
+}
 
 @SuppressLint("MissingPermission")
 private fun Context.postAlertNotificationInternal(
@@ -144,6 +192,7 @@ private fun Context.postAlertNotificationInternal(
     body: String,
     actionLabel: String?,
     actionIntent: PendingIntent?,
+    groupKey: String?,
 ): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val granted = ContextCompat.checkSelfPermission(
@@ -175,6 +224,9 @@ private fun Context.postAlertNotificationInternal(
         setCategory(NotificationCompat.CATEGORY_STATUS)
         setAutoCancel(true)
         setContentIntent(contentIntent)
+        if (!groupKey.isNullOrBlank()) {
+            setGroup(groupKey)
+        }
         if (!actionLabel.isNullOrBlank() && actionIntent != null) {
             addAction(0, actionLabel, actionIntent)
         }

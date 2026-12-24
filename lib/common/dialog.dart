@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -8,8 +9,48 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// Suppresses rapid identical in-app banners (e.g. repeated retry/polling errors)
+/// within [cooldown], while always allowing interactive banners with [onTap]
+/// or distinct messages/severity levels through immediately.
+@visibleForTesting
+class BannerDeduplicator {
+  BannerDeduplicator({this.cooldown = const Duration(seconds: 3)});
+
+  final Duration cooldown;
+  final Map<(String, BannerLevel), DateTime> _recent = {};
+
+  bool shouldShow(
+    String text,
+    BannerLevel level, {
+    bool hasAction = false,
+    DateTime? now,
+  }) {
+    final current = now ?? clock.now();
+    _recent.removeWhere((_, seenAt) => current.difference(seenAt) >= cooldown);
+    final key = (text, level);
+    final previous = _recent[key];
+    if (!hasAction &&
+        previous != null &&
+        current.difference(previous) < cooldown) {
+      return false;
+    }
+    if (_recent.length >= 16 && !_recent.containsKey(key)) {
+      _recent.remove(_recent.keys.first);
+    }
+    _recent[key] = current;
+    return true;
+  }
+
+  void clear() => _recent.clear();
+}
+
 class Dialogs {
   Dialogs._();
+
+  final _bannerDeduplicator = BannerDeduplicator();
+
+  @visibleForTesting
+  void resetBannerDedupe() => _bannerDeduplicator.clear();
 
   // Focus sits in the route the user acts in, so an alert raised from a form
   // sheet, or a page pushed inside one, opens over it, beside the navigation
@@ -230,12 +271,21 @@ class Dialogs {
     if (text.isEmpty) {
       return;
     }
-    commonPrint.log('banner: $text');
     final context = rootNavigatorKey.currentContext;
-    if (context == null) {
+    final host = context == null ? null : BannerHost.maybeOf(context);
+    if (host == null) {
+      commonPrint.log('banner: $text');
       return;
     }
-    BannerHost.maybeOf(context)?.show(text, level: level, onTap: onTap);
+    if (!_bannerDeduplicator.shouldShow(
+      text,
+      level,
+      hasAction: onTap != null,
+    )) {
+      return;
+    }
+    commonPrint.log('banner: $text');
+    host.show(text, level: level, onTap: onTap);
   }
 
   Future<void> copy(String text) async {

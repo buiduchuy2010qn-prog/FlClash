@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
 import com.follow.clash.common.Components
@@ -48,6 +49,44 @@ private data class ExtendedNotificationParams(
     val hotspotClients: Int,
 )
 
+internal data class NotificationStructuralState(
+    val title: String,
+    val stopText: String,
+    val showStopAction: Boolean,
+    val hotspotActive: Boolean,
+    val hotspotClients: Int,
+    val hotspotNeedsActivity: Boolean,
+)
+
+internal data class NotificationActionSignature(
+    val fastestLabel: String,
+    val hotspotLabel: String,
+    val hotspotNeedsActivity: Boolean,
+    val showStopAction: Boolean,
+    val stopText: String,
+)
+
+internal object NotificationUpdatePolicy {
+    const val SPEED_UPDATE_MIN_INTERVAL_MS = 2_000L
+
+    fun shouldPost(
+        foregroundStarted: Boolean,
+        previousState: NotificationStructuralState?,
+        currentState: NotificationStructuralState,
+        lastNotifyElapsedMs: Long,
+        nowElapsedMs: Long,
+        minSpeedIntervalMs: Long = SPEED_UPDATE_MIN_INTERVAL_MS,
+    ): Boolean {
+        if (!foregroundStarted || previousState != currentState) {
+            return true
+        }
+        if (nowElapsedMs < lastNotifyElapsedMs) {
+            return true
+        }
+        return nowElapsedMs - lastNotifyElapsedMs >= minSpeedIntervalMs
+    }
+}
+
 private fun NotificationParams.extended(
     speedText: String,
     hotspotActive: Boolean,
@@ -73,6 +112,9 @@ internal class NotificationModule(
     private var stopped = false
 
     private val notificationLock = Any()
+    private var lastStructuralState: NotificationStructuralState? = null
+    private var lastActionSignature: NotificationActionSignature? = null
+    private var lastNotifyElapsedMs: Long = 0L
 
     private val notificationManager by lazy {
         service.getSystemService<NotificationManager>()
@@ -183,6 +225,26 @@ internal class NotificationModule(
         synchronized(notificationLock) {
             if (stopped) return
             LiveTelemetry.updateSpeedText(params.speedText)
+            val hotspotNeedsActivity = !params.hotspotActive && VpnService.prepare(service) != null
+            val structuralState = NotificationStructuralState(
+                title = params.title,
+                stopText = params.stopText,
+                showStopAction = params.showStopAction,
+                hotspotActive = params.hotspotActive,
+                hotspotClients = params.hotspotClients,
+                hotspotNeedsActivity = hotspotNeedsActivity,
+            )
+            val nowElapsedMs = SystemClock.elapsedRealtime()
+            if (!NotificationUpdatePolicy.shouldPost(
+                    foregroundStarted = foregroundStarted,
+                    previousState = lastStructuralState,
+                    currentState = structuralState,
+                    lastNotifyElapsedMs = lastNotifyElapsedMs,
+                    nowElapsedMs = nowElapsedMs,
+                )
+            ) {
+                return
+            }
             val displayText = if (params.hotspotActive) {
                 val prefix = service.localizedString(
                     CommonR.string.hotspot_status_prefix,
@@ -193,28 +255,38 @@ internal class NotificationModule(
             } else {
                 params.speedText
             }
+            val fastestLabel = service.localizedString(
+                CommonR.string.notification_switch_fastest,
+                "Fastest",
+            )
             val hotspotLabel = if (params.hotspotActive) {
                 service.localizedString(CommonR.string.hotspot_action_stop, "Stop Hotspot")
             } else {
                 service.localizedString(CommonR.string.hotspot_action_start, "Hotspot")
             }
-            val effectiveHotspotIntent = if (!params.hotspotActive && VpnService.prepare(service) != null) {
+            val effectiveHotspotIntent = if (hotspotNeedsActivity) {
                 hotspotActivityIntent
             } else {
                 hotspotIntent
             }
+            val actionSignature = NotificationActionSignature(
+                fastestLabel = fastestLabel,
+                hotspotLabel = hotspotLabel,
+                hotspotNeedsActivity = hotspotNeedsActivity,
+                showStopAction = params.showStopAction,
+                stopText = params.stopText,
+            )
             val notification = with(notificationBuilder) {
                 setContentTitle(params.title)
                 setContentText(displayText)
-                clearActions()
-                addAction(
-                    0,
-                    service.localizedString(CommonR.string.notification_switch_fastest, "Fastest"),
-                    switchFastestIntent,
-                )
-                addAction(0, hotspotLabel, effectiveHotspotIntent)
-                if (params.showStopAction) {
-                    addAction(0, params.stopText, stopIntent)
+                if (actionSignature != lastActionSignature) {
+                    clearActions()
+                    addAction(0, fastestLabel, switchFastestIntent)
+                    addAction(0, hotspotLabel, effectiveHotspotIntent)
+                    if (params.showStopAction) {
+                        addAction(0, params.stopText, stopIntent)
+                    }
+                    lastActionSignature = actionSignature
                 }
                 build()
             }
@@ -227,6 +299,8 @@ internal class NotificationModule(
                     notificationManager?.notify(GlobalState.NOTIFICATION_ID, notification)
                 }
             }
+            lastStructuralState = structuralState
+            lastNotifyElapsedMs = nowElapsedMs
         }
     }
 
@@ -234,6 +308,9 @@ internal class NotificationModule(
         synchronized(notificationLock) {
             stopped = true
             foregroundStarted = false
+            lastStructuralState = null
+            lastActionSignature = null
+            lastNotifyElapsedMs = 0L
             LiveTelemetry.resetSpeedText()
             service.stopForeground(STOP_FOREGROUND_REMOVE)
             runCatching {

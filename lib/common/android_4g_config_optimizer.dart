@@ -253,10 +253,10 @@ Map<String, dynamic> optimizeAndroid4gConfig(
   if (isAndroid) {
     if (optimize4gActive) {
       next['unified-delay'] = true;
+      next['tcp-concurrent'] = false;
     } else {
       next.putIfAbsent('unified-delay', () => true);
     }
-    next['tcp-concurrent'] = false;
     if (allowIpv6 == true) {
       next['ipv6'] = true;
     } else {
@@ -315,7 +315,7 @@ void _ensureAndroidSniffer(
     sniff,
     'HTTP',
     defaultPorts: const ['80', '8080-8880'],
-    overrideDestination: true,
+    overrideDestination: false,
   );
   _ensureSniffProtocol(
     sniff,

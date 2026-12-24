@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
@@ -14,6 +16,7 @@ import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.common.postActionAlertNotification
+import com.follow.clash.common.postAlertGroupSummary
 import com.follow.clash.common.postAlertNotification
 import com.follow.clash.core.Core
 import kotlinx.coroutines.CoroutineScope
@@ -21,9 +24,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 internal object ShizukuTetherWatchdog {
     const val WATCHDOG_INTERVAL_MS = 2500L
+    const val WATCHDOG_SCREEN_OFF_INTERVAL_MS = 5000L
+    const val WATCHDOG_HEALTHY_BACKOFF_TICKS = 3
+    const val BATTERY_CACHE_TTL_MS = 45_000L
+    const val NEW_CLIENT_ALERT_COOLDOWN_MS = 10 * 60_000L
     const val WATCHDOG_AP_DOWN_STRIKES = 3
     const val WATCHDOG_AP_STARTUP_POLLS = 10
     const val WATCHDOG_HEAL_MAX_ATTEMPTS = 6
@@ -32,7 +41,70 @@ internal object ShizukuTetherWatchdog {
     const val HOTSPOT_QUOTA_ALERT_ID = 9322
     const val HOTSPOT_QUOTA_WARN_ALERT_ID = 9323
     const val HOTSPOT_AUTO_STOP_ALERT_ID = 9324
+    const val HOTSPOT_NEW_CLIENT_SUMMARY_ID = 9399
     const val HOTSPOT_NEW_CLIENT_ALERT_BASE_ID = 9400
+    const val HOTSPOT_NEW_CLIENT_GROUP_KEY = "com.follow.clash.HOTSPOT_NEW_CLIENTS"
+
+    private val newClientAlertCooldownByMac = ConcurrentHashMap<String, Long>()
+
+    private class BatteryCache {
+        var percent: Int = -1
+        var charging: Boolean = false
+        var lastReadMonoMs: Long = 0L
+    }
+
+    internal fun computeWatchdogDelayMs(
+        screenInteractive: Boolean,
+        action: ShizukuTetherManager.WatchdogAction,
+        hotspotUp: Boolean,
+        consecutiveHealthyTicks: Int,
+    ): Long = if (
+        !screenInteractive &&
+        action == ShizukuTetherManager.WatchdogAction.HEALTHY &&
+        hotspotUp &&
+        consecutiveHealthyTicks >= WATCHDOG_HEALTHY_BACKOFF_TICKS
+    ) {
+        WATCHDOG_SCREEN_OFF_INTERVAL_MS
+    } else {
+        WATCHDOG_INTERVAL_MS
+    }
+
+    internal fun shouldRefreshBatteryCache(
+        lastReadMonoMs: Long,
+        nowMonoMs: Long,
+        cachedPercent: Int,
+        ttlMs: Long = BATTERY_CACHE_TTL_MS,
+    ): Boolean {
+        if (cachedPercent !in 0..100 || lastReadMonoMs <= 0L || nowMonoMs < lastReadMonoMs) {
+            return true
+        }
+        return nowMonoMs - lastReadMonoMs >= ttlMs
+    }
+
+    internal fun shouldEmitNewClientAlert(
+        mac: String,
+        nowMonoMs: Long,
+        lastAlertByMac: MutableMap<String, Long>,
+        cooldownMs: Long = NEW_CLIENT_ALERT_COOLDOWN_MS,
+    ): Boolean {
+        val key = mac.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return false
+        val previous = lastAlertByMac[key]
+        if (previous != null && nowMonoMs >= previous && nowMonoMs - previous < cooldownMs) {
+            return false
+        }
+        if (lastAlertByMac.size >= 64) {
+            lastAlertByMac.entries.removeIf { (_, ts) ->
+                nowMonoMs < ts || nowMonoMs - ts >= cooldownMs
+            }
+        }
+        lastAlertByMac[key] = nowMonoMs
+        return true
+    }
+
+    internal fun clearNewClientAlertCooldowns() {
+        newClientAlertCooldownByMac.clear()
+    }
 
     fun decideAutomationStopReason(
         nowMs: Long,
@@ -193,7 +265,12 @@ internal object ShizukuTetherWatchdog {
                 body = body,
             )
         }
+        var emittedNewClientAlerts = 0
+        val alertMonoNow = SystemClock.elapsedRealtime()
         for (client in result.newlyConnectedClients) {
+            if (!shouldEmitNewClientAlert(client.mac, alertMonoNow, newClientAlertCooldownByMac)) {
+                continue
+            }
             val notifId = HOTSPOT_NEW_CLIENT_ALERT_BASE_ID + (client.mac.hashCode() and 0x1F)
             val blockIntent = Intent(Components.ACTION_BLOCK_HOTSPOT_CLIENT).apply {
                 component = Components.hotspotActionReceiver
@@ -206,23 +283,41 @@ internal object ShizukuTetherWatchdog {
                 blockIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            context.postActionAlertNotification(
-                id = notifId,
+            if (context.postActionAlertNotification(
+                    id = notifId,
+                    title = context.localizedString(
+                        CommonR.string.tether_new_client_title,
+                        "New Hotspot Device Joined",
+                    ),
+                    body = context.localizedString(
+                        CommonR.string.tether_new_client_body,
+                        "%1\$s (%2\$s) just connected to your VPN Wi-Fi hotspot.",
+                        client.displayName,
+                        client.ip,
+                    ),
+                    actionLabel = context.localizedString(
+                        CommonR.string.tether_action_block_now,
+                        "Block Now",
+                    ),
+                    actionIntent = blockPi,
+                    groupKey = HOTSPOT_NEW_CLIENT_GROUP_KEY,
+                )
+            ) {
+                emittedNewClientAlerts++
+            }
+        }
+        if (emittedNewClientAlerts > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            context.postAlertGroupSummary(
+                id = HOTSPOT_NEW_CLIENT_SUMMARY_ID,
+                groupKey = HOTSPOT_NEW_CLIENT_GROUP_KEY,
                 title = context.localizedString(
-                    CommonR.string.tether_new_client_title,
-                    "New Hotspot Device Joined",
+                    CommonR.string.tether_new_client_group_title,
+                    "Hotspot Devices Connected",
                 ),
                 body = context.localizedString(
-                    CommonR.string.tether_new_client_body,
-                    "%1\$s (%2\$s) just connected to your VPN Wi-Fi hotspot.",
-                    client.displayName,
-                    client.ip,
+                    CommonR.string.tether_new_client_group_body,
+                    "Tap to review devices connected to your VPN Wi-Fi hotspot.",
                 ),
-                actionLabel = context.localizedString(
-                    CommonR.string.tether_action_block_now,
-                    "Block Now",
-                ),
-                actionIntent = blockPi,
             )
         }
     }
@@ -290,8 +385,11 @@ internal object ShizukuTetherWatchdog {
         var consecutiveHealFailures = 0
         var vpnGraceWaits = 0
         var zeroClientsSinceMs = 0L
+        var consecutiveHealthyTicks = 0
+        var nextDelayMs = WATCHDOG_INTERVAL_MS
+        val batteryCache = BatteryCache()
         while (isActive && host.isSessionActive()) {
-            delay(WATCHDOG_INTERVAL_MS)
+            delay(nextDelayMs)
             if (!host.isSessionActive()) break
             val coreUp = Core.isTetherTunRunning()
             val svc = host.binder.service ?: AdbHelperRegistry.live()?.also {
@@ -309,18 +407,22 @@ internal object ShizukuTetherWatchdog {
                 )
             val strictKillSwitch = host.isStrictKillSwitch(appContext) && !host.isInVpnRestartGrace()
 
-            when (
-                decideWatchdogAction(
-                    coreUp, svcUp, hotspotUp, hotspotSeenUp, consecutiveApDown, startupPolls,
-                    vpnRunning, vpnStartingOrRequested, consecutiveHealFailures, vpnGraceWaits, strictKillSwitch,
-                )
-            ) {
+            val action = decideWatchdogAction(
+                coreUp, svcUp, hotspotUp, hotspotSeenUp, consecutiveApDown, startupPolls,
+                vpnRunning, vpnStartingOrRequested, consecutiveHealFailures, vpnGraceWaits, strictKillSwitch,
+            )
+            when (action) {
                 ShizukuTetherManager.WatchdogAction.HEALTHY -> {
                     consecutiveHealFailures = 0
                     vpnGraceWaits = 0
                     if (hotspotUp) {
                         hotspotSeenUp = true
                         consecutiveApDown = 0
+                        consecutiveHealthyTicks =
+                            (consecutiveHealthyTicks + 1).coerceAtMost(WATCHDOG_HEALTHY_BACKOFF_TICKS)
+                        val nowWallMs = System.currentTimeMillis()
+                        val nowMonoMs = SystemClock.elapsedRealtime()
+                        host.binder.refreshAppWakeLockIfNeeded(nowMonoMs)
                         val clients = ShizukuTetherStatusAndDiag.parseConnectedClientsJson(
                             runCatching { svc.connectedClientsJson }.getOrNull(),
                         )
@@ -330,8 +432,6 @@ internal object ShizukuTetherWatchdog {
                         host.applyEnforcement(appContext, svc, enforcement)
                         LiveTelemetry.updateHotspot(true, clients.size)
 
-                        val nowWallMs = System.currentTimeMillis()
-                        val nowMonoMs = SystemClock.elapsedRealtime()
                         zeroClientsSinceMs = if (clients.isEmpty()) {
                             if (zeroClientsSinceMs == 0L) nowMonoMs else zeroClientsSinceMs
                         } else {
@@ -345,18 +445,22 @@ internal object ShizukuTetherWatchdog {
                                 evaluateIdleTimeout = true,
                                 clientCount = clients.size,
                                 zeroClientsSinceMs = zeroClientsSinceMs,
+                                batteryCache = batteryCache,
                             )
                         ) {
                             break
                         }
                     } else if (hotspotSeenUp) {
+                        consecutiveHealthyTicks = 0
                         consecutiveApDown++
                     } else {
+                        consecutiveHealthyTicks = 0
                         startupPolls++
                     }
                 }
 
                 ShizukuTetherManager.WatchdogAction.REATTACH_HELPER -> {
+                    consecutiveHealthyTicks = 0
                     if (host.tryReattachHelperOnly(appContext)) {
                         consecutiveHealFailures = 0
                         vpnGraceWaits = 0
@@ -371,6 +475,7 @@ internal object ShizukuTetherWatchdog {
                 }
 
                 ShizukuTetherManager.WatchdogAction.GRACE_WAIT -> {
+                    consecutiveHealthyTicks = 0
                     vpnGraceWaits++
                     if (svcUp && hotspotSeenUp) {
                         if (hotspotUp) consecutiveApDown = 0 else consecutiveApDown++
@@ -383,6 +488,7 @@ internal object ShizukuTetherWatchdog {
                             evaluateIdleTimeout = false,
                             clientCount = 0,
                             zeroClientsSinceMs = 0L,
+                            batteryCache = batteryCache,
                         )
                     ) {
                         break
@@ -397,6 +503,7 @@ internal object ShizukuTetherWatchdog {
                 }
 
                 ShizukuTetherManager.WatchdogAction.HEAL -> {
+                    consecutiveHealthyTicks = 0
                     consecutiveHealFailures++
                     vpnGraceWaits = 0
                     if (host.tryHealTether(appContext)) {
@@ -419,6 +526,15 @@ internal object ShizukuTetherWatchdog {
                     break
                 }
             }
+            val screenOn = runCatching {
+                (appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive
+            }.getOrNull() ?: true
+            nextDelayMs = computeWatchdogDelayMs(
+                screenInteractive = screenOn,
+                action = action,
+                hotspotUp = hotspotUp,
+                consecutiveHealthyTicks = consecutiveHealthyTicks,
+            )
         }
     }
 
@@ -430,10 +546,17 @@ internal object ShizukuTetherWatchdog {
         evaluateIdleTimeout: Boolean,
         clientCount: Int,
         zeroClientsSinceMs: Long,
+        batteryCache: BatteryCache,
     ): Boolean {
         val autoCfg = HotspotClientStore.getAutomationConfig(appContext)
         val (batPct, charging) = if (autoCfg.batteryGuardPercent > 0) {
-            readBatteryPercentAndCharging(appContext)
+            if (shouldRefreshBatteryCache(batteryCache.lastReadMonoMs, nowMonoMs, batteryCache.percent)) {
+                val (freshPct, freshCharging) = readBatteryPercentAndCharging(appContext)
+                batteryCache.percent = freshPct
+                batteryCache.charging = freshCharging
+                batteryCache.lastReadMonoMs = nowMonoMs
+            }
+            batteryCache.percent to batteryCache.charging
         } else {
             -1 to false
         }

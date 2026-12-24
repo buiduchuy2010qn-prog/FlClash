@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import java.lang.reflect.Proxy
 import java.util.concurrent.TimeUnit
@@ -453,6 +454,8 @@ internal object TetherSoftApHelper {
         private var shellWifiLock: WifiManager.WifiLock? = null
         private var savedSoftApTimeoutEnabled: Int? = null
         private var savedSoftApAutoShutdown: Boolean? = null
+        @Volatile
+        private var lastWakeLockAcquireMonoMs: Long = 0L
 
         @Suppress("DEPRECATION")
         fun acquireLocks(context: Context) {
@@ -463,9 +466,8 @@ internal object TetherSoftApHelper {
                         setReferenceCounted(false)
                     }
                 }
-                if (shellWakeLock?.isHeld == false) {
-                    shellWakeLock?.acquire()
-                }
+                shellWakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+                lastWakeLockAcquireMonoMs = SystemClock.elapsedRealtime()
             }
             runCatching {
                 val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -485,15 +487,34 @@ internal object TetherSoftApHelper {
             }
         }
 
+        fun refreshWakeLockIfNeeded(nowMonoMs: Long = SystemClock.elapsedRealtime()) {
+            val lock = shellWakeLock ?: return
+            if (!lock.isHeld ||
+                nowMonoMs < lastWakeLockAcquireMonoMs ||
+                nowMonoMs - lastWakeLockAcquireMonoMs >= WAKE_LOCK_REFRESH_INTERVAL_MS
+            ) {
+                runCatching {
+                    lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+                    lastWakeLockAcquireMonoMs = nowMonoMs
+                }
+            }
+        }
+
         fun releaseLocks() {
             runCatching {
                 if (shellWakeLock?.isHeld == true) shellWakeLock?.release()
             }
             shellWakeLock = null
+            lastWakeLockAcquireMonoMs = 0L
             runCatching {
                 if (shellWifiLock?.isHeld == true) shellWifiLock?.release()
             }
             shellWifiLock = null
+        }
+
+        companion object {
+            const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
+            const val WAKE_LOCK_REFRESH_INTERVAL_MS = 4 * 60_000L
         }
 
         fun disableIdleTimeout(context: Context, allowSoftApConfigWrite: Boolean = true) {

@@ -9,6 +9,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -32,6 +33,8 @@ internal class ShizukuTetherBinder {
 
     private var appWakeLock: PowerManager.WakeLock? = null
     private var appWifiLock: WifiManager.WifiLock? = null
+    @Volatile
+    private var lastWakeLockAcquireMonoMs: Long = 0L
 
     fun isServiceHealthy(candidate: ITetherService?): Boolean {
         if (candidate == null) return false
@@ -123,7 +126,8 @@ internal class ShizukuTetherBinder {
                     setReferenceCounted(false)
                 }
             }
-            if (appWakeLock?.isHeld == false) appWakeLock?.acquire()
+            appWakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+            lastWakeLockAcquireMonoMs = SystemClock.elapsedRealtime()
         }
         runCatching {
             val wm = appContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -141,11 +145,25 @@ internal class ShizukuTetherBinder {
         }
     }
 
+    fun refreshAppWakeLockIfNeeded(nowMonoMs: Long = SystemClock.elapsedRealtime()) {
+        val lock = appWakeLock ?: return
+        if (!lock.isHeld ||
+            nowMonoMs < lastWakeLockAcquireMonoMs ||
+            nowMonoMs - lastWakeLockAcquireMonoMs >= WAKE_LOCK_REFRESH_INTERVAL_MS
+        ) {
+            runCatching {
+                lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+                lastWakeLockAcquireMonoMs = nowMonoMs
+            }
+        }
+    }
+
     fun releaseAppKeepAwakeLocks() {
         runCatching {
             if (appWakeLock?.isHeld == true) appWakeLock?.release()
         }
         appWakeLock = null
+        lastWakeLockAcquireMonoMs = 0L
         runCatching {
             if (appWifiLock?.isHeld == true) appWifiLock?.release()
         }
@@ -247,4 +265,9 @@ internal class ShizukuTetherBinder {
             info.versionCode
         }
     }.getOrDefault(1)
+
+    companion object {
+        const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
+        const val WAKE_LOCK_REFRESH_INTERVAL_MS = 4 * 60_000L
+    }
 }

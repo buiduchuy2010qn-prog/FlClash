@@ -526,4 +526,92 @@ class DeveloperPrivacyPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun bankPollDelayAdaptsBetweenFastTransitionsAndSteadyIdle() {
+        assertEquals(
+            BANK_POLL_FAST_MS,
+            computeBankPollDelayMs(
+                hadForegroundTransition = true,
+                consecutiveIdlePolls = 10,
+                bankAlertActive = false,
+            ),
+        )
+        assertEquals(
+            BANK_POLL_FAST_MS,
+            computeBankPollDelayMs(
+                hadForegroundTransition = false,
+                consecutiveIdlePolls = BANK_POLL_STEADY_THRESHOLD - 1,
+                bankAlertActive = false,
+            ),
+        )
+        assertEquals(
+            BANK_POLL_STEADY_MS,
+            computeBankPollDelayMs(
+                hadForegroundTransition = false,
+                consecutiveIdlePolls = BANK_POLL_STEADY_THRESHOLD,
+                bankAlertActive = false,
+            ),
+        )
+        assertEquals(
+            BANK_POLL_FAST_MS,
+            computeBankPollDelayMs(
+                hadForegroundTransition = false,
+                consecutiveIdlePolls = BANK_POLL_STEADY_THRESHOLD,
+                bankAlertActive = true,
+            ),
+        )
+    }
+
+    @Test
+    fun bankAlertAutoDismissesWhenResumingNonBankAppOnly() {
+        assertTrue(
+            shouldDismissBankAlertOnResume(
+                resumedPkg = "com.android.chrome",
+                selfPackageName = "com.follow.clash",
+                watched = false,
+                hasActiveAlert = true,
+            ),
+        )
+        assertFalse(
+            shouldDismissBankAlertOnResume(
+                resumedPkg = "com.follow.clash",
+                selfPackageName = "com.follow.clash",
+                watched = false,
+                hasActiveAlert = true,
+            ),
+        )
+        assertFalse(
+            shouldDismissBankAlertOnResume(
+                resumedPkg = "com.android.systemui",
+                selfPackageName = "com.follow.clash",
+                watched = false,
+                hasActiveAlert = true,
+            ),
+        )
+        assertFalse(
+            shouldDismissBankAlertOnResume(
+                resumedPkg = "com.VCB",
+                selfPackageName = "com.follow.clash",
+                watched = true,
+                hasActiveAlert = true,
+            ),
+        )
+        assertFalse(
+            shouldDismissBankAlertOnResume(
+                resumedPkg = "com.android.chrome",
+                selfPackageName = "com.follow.clash",
+                watched = false,
+                hasActiveAlert = false,
+            ),
+        )
+    }
+
+    @Test
+    fun exposureSafetyRecheckRespectsThirtySecondInterval() {
+        assertTrue(shouldRecheckDebuggingExposure(lastSyncMonoMs = 0L, nowMonoMs = 1_000L))
+        assertFalse(shouldRecheckDebuggingExposure(lastSyncMonoMs = 10_000L, nowMonoMs = 39_999L))
+        assertTrue(shouldRecheckDebuggingExposure(lastSyncMonoMs = 10_000L, nowMonoMs = 40_000L))
+        assertTrue(shouldRecheckDebuggingExposure(lastSyncMonoMs = 50_000L, nowMonoMs = 10_000L))
+    }
 }

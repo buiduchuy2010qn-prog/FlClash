@@ -98,9 +98,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     });
     ref.listenManual(appVisibleProvider, (_, visible) {
       _setAway(!visible);
-      if (visible && _usageTimer != null) {
-        _collectUsage();
-      }
+      _syncUsage();
     }, fireImmediately: true);
     ref.listenManual(
       appSettingProvider.select((state) => state.trafficStatistics),
@@ -128,7 +126,8 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   }
 
   void _syncUsage() {
-    if (ref.read(coreStatusProvider) != CoreStatus.connected ||
+    if (_away ||
+        ref.read(coreStatusProvider) != CoreStatus.connected ||
         !ref.read(appSettingProvider).trafficStatistics) {
       _usageTimer?.cancel();
       _usageTimer = null;

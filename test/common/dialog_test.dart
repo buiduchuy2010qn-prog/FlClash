@@ -561,4 +561,50 @@ void main() {
     expect(find.text('no host listening'), findsNothing);
     expect(tester.takeException(), null);
   });
+
+  test('BannerDeduplicator suppresses rapid duplicates and keeps actions', () {
+    final dedupe = BannerDeduplicator(cooldown: const Duration(seconds: 3));
+    final t0 = DateTime(2026, 12, 24, 10, 0, 0);
+
+    expect(
+      dedupe.shouldShow('Network offline', BannerLevel.warning, now: t0),
+      isTrue,
+    );
+    expect(
+      dedupe.shouldShow(
+        'Network offline',
+        BannerLevel.warning,
+        now: t0.add(const Duration(seconds: 2)),
+      ),
+      isFalse,
+    );
+    // Escalating severity level passes immediately.
+    expect(
+      dedupe.shouldShow(
+        'Network offline',
+        BannerLevel.error,
+        now: t0.add(const Duration(seconds: 2)),
+      ),
+      isTrue,
+    );
+    // Interactive action banner passes immediately.
+    expect(
+      dedupe.shouldShow(
+        'Network offline',
+        BannerLevel.warning,
+        hasAction: true,
+        now: t0.add(const Duration(seconds: 2)),
+      ),
+      isTrue,
+    );
+    // After cooldown expires, identical banner is allowed again.
+    expect(
+      dedupe.shouldShow(
+        'Network offline',
+        BannerLevel.warning,
+        now: t0.add(const Duration(seconds: 5)),
+      ),
+      isTrue,
+    );
+  });
 }

@@ -110,6 +110,8 @@
     <string name="tether_quota_blocked_data_body">%1$s reached its %2$d MB daily limit and was blocked.</string>
     <string name="tether_new_client_title">New Hotspot Device Joined</string>
     <string name="tether_new_client_body">%1$s (%2$s) just connected to your VPN Wi-Fi hotspot.</string>
+    <string name="tether_new_client_group_title">Hotspot Devices Connected</string>
+    <string name="tether_new_client_group_body">Tap to review devices connected to your VPN Wi-Fi hotspot.</string>
     <string name="tether_action_block_now">Block Now</string>
     <string name="tether_client_blocked_toast">Blocked %1$s from hotspot</string>
     <string name="tether_quota_warn_title">Hotspot Limit Almost Reached</string>

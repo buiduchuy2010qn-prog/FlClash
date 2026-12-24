@@ -129,6 +129,45 @@ internal fun resolveForegroundResumedPackage(resumedPackages: List<String>): Str
     return null
 }
 
+internal const val BANK_POLL_FAST_MS = 1_800L
+internal const val BANK_POLL_STEADY_MS = 3_800L
+internal const val BANK_POLL_STEADY_THRESHOLD = 3
+internal const val BANK_EXPOSURE_SAFETY_RECHECK_MS = 30_000L
+
+internal fun computeBankPollDelayMs(
+    hadForegroundTransition: Boolean,
+    consecutiveIdlePolls: Int,
+    bankAlertActive: Boolean,
+): Long {
+    if (hadForegroundTransition || bankAlertActive || consecutiveIdlePolls < BANK_POLL_STEADY_THRESHOLD) {
+        return BANK_POLL_FAST_MS
+    }
+    return BANK_POLL_STEADY_MS
+}
+
+internal fun shouldDismissBankAlertOnResume(
+    resumedPkg: String?,
+    selfPackageName: String,
+    watched: Boolean,
+    hasActiveAlert: Boolean,
+): Boolean {
+    if (!hasActiveAlert || watched) return false
+    val pkg = resumedPkg?.trim().orEmpty()
+    if (pkg.isEmpty() || pkg == selfPackageName || pkg in TRANSIENT_SYSTEM_OVERLAY_PACKAGES) {
+        return false
+    }
+    return true
+}
+
+internal fun shouldRecheckDebuggingExposure(
+    lastSyncMonoMs: Long,
+    nowMonoMs: Long,
+    recheckIntervalMs: Long = BANK_EXPOSURE_SAFETY_RECHECK_MS,
+): Boolean {
+    if (lastSyncMonoMs <= 0L || nowMonoMs < lastSyncMonoMs) return true
+    return nowMonoMs - lastSyncMonoMs >= recheckIntervalMs
+}
+
 internal fun shouldTriggerBankAlert(
     foregroundPkg: String?,
     isWatched: Boolean,

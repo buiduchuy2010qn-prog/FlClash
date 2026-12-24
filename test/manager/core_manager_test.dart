@@ -330,6 +330,7 @@ void main() {
 
     container.read(appVisibleProvider.notifier).shown = false;
     await tester.pump();
+    await tester.pump(const Duration(minutes: 2));
     verifyNever(() => api.takeUsage());
     container.read(appVisibleProvider.notifier).shown = true;
     await tester.pump();

@@ -627,4 +627,102 @@ class TetherSecurityAndWatchdogTest {
         assertFalse(timedOut)
         assertEquals(5, timeoutPolls)
     }
+
+    @Test
+    fun watchdogDelayBacksOffOnlyWhenScreenOffAndSteadilyHealthy() {
+        assertEquals(
+            ShizukuTetherWatchdog.WATCHDOG_INTERVAL_MS,
+            ShizukuTetherWatchdog.computeWatchdogDelayMs(
+                screenInteractive = true,
+                action = ShizukuTetherManager.WatchdogAction.HEALTHY,
+                hotspotUp = true,
+                consecutiveHealthyTicks = 10,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherWatchdog.WATCHDOG_INTERVAL_MS,
+            ShizukuTetherWatchdog.computeWatchdogDelayMs(
+                screenInteractive = false,
+                action = ShizukuTetherManager.WatchdogAction.HEALTHY,
+                hotspotUp = true,
+                consecutiveHealthyTicks = ShizukuTetherWatchdog.WATCHDOG_HEALTHY_BACKOFF_TICKS - 1,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherWatchdog.WATCHDOG_SCREEN_OFF_INTERVAL_MS,
+            ShizukuTetherWatchdog.computeWatchdogDelayMs(
+                screenInteractive = false,
+                action = ShizukuTetherManager.WatchdogAction.HEALTHY,
+                hotspotUp = true,
+                consecutiveHealthyTicks = ShizukuTetherWatchdog.WATCHDOG_HEALTHY_BACKOFF_TICKS,
+            ),
+        )
+        assertEquals(
+            ShizukuTetherWatchdog.WATCHDOG_INTERVAL_MS,
+            ShizukuTetherWatchdog.computeWatchdogDelayMs(
+                screenInteractive = false,
+                action = ShizukuTetherManager.WatchdogAction.HEAL,
+                hotspotUp = true,
+                consecutiveHealthyTicks = 10,
+            ),
+        )
+    }
+
+    @Test
+    fun batteryCacheRefreshHonorsFortyFiveSecondTtl() {
+        assertTrue(
+            ShizukuTetherWatchdog.shouldRefreshBatteryCache(
+                lastReadMonoMs = 0L,
+                nowMonoMs = 5_000L,
+                cachedPercent = -1,
+            ),
+        )
+        assertFalse(
+            ShizukuTetherWatchdog.shouldRefreshBatteryCache(
+                lastReadMonoMs = 10_000L,
+                nowMonoMs = 54_999L,
+                cachedPercent = 65,
+            ),
+        )
+        assertTrue(
+            ShizukuTetherWatchdog.shouldRefreshBatteryCache(
+                lastReadMonoMs = 10_000L,
+                nowMonoMs = 55_000L,
+                cachedPercent = 65,
+            ),
+        )
+    }
+
+    @Test
+    fun newClientAlertCooldownSuppressesReconnectSpamPerMac() {
+        val cooldowns = mutableMapOf<String, Long>()
+        assertTrue(
+            ShizukuTetherWatchdog.shouldEmitNewClientAlert(
+                mac = "AA:BB:CC:DD:EE:FF",
+                nowMonoMs = 10_000L,
+                lastAlertByMac = cooldowns,
+            ),
+        )
+        assertFalse(
+            ShizukuTetherWatchdog.shouldEmitNewClientAlert(
+                mac = "aa:bb:cc:dd:ee:ff",
+                nowMonoMs = 10_000L + ShizukuTetherWatchdog.NEW_CLIENT_ALERT_COOLDOWN_MS - 1L,
+                lastAlertByMac = cooldowns,
+            ),
+        )
+        assertTrue(
+            ShizukuTetherWatchdog.shouldEmitNewClientAlert(
+                mac = "11:22:33:44:55:66",
+                nowMonoMs = 20_000L,
+                lastAlertByMac = cooldowns,
+            ),
+        )
+        assertTrue(
+            ShizukuTetherWatchdog.shouldEmitNewClientAlert(
+                mac = "aa:bb:cc:dd:ee:ff",
+                nowMonoMs = 10_000L + ShizukuTetherWatchdog.NEW_CLIENT_ALERT_COOLDOWN_MS,
+                lastAlertByMac = cooldowns,
+            ),
+        )
+    }
 }

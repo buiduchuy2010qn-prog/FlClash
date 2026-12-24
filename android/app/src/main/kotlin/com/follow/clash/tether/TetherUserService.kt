@@ -243,11 +243,15 @@ class TetherUserService() : ITetherService.Stub() {
             if (testNetworkBinder == null || tunPfd == null || testNetworkLost) return false
             testInterfaceName
         }
-        if (iface.isNullOrBlank()) return true
+        if (iface.isNullOrBlank()) {
+            keepAwake.refreshWakeLockIfNeeded()
+            return true
+        }
         if (!isTunInterfaceUp(iface)) return false
         val initialObserved = liveUpstreamIface.get()?.trim().orEmpty()
         if (initialObserved.equals(iface, ignoreCase = true)) {
             synchronized(lock) { upstreamLeakTracker.evaluate(iface, initialObserved, SystemClock.elapsedRealtime()) }
+            keepAwake.refreshWakeLockIfNeeded()
             return true
         }
         val ctx = runCatching { resolveShellContext() }.getOrNull()
@@ -258,16 +262,21 @@ class TetherUserService() : ITetherService.Stub() {
         return when (decision) {
             UpstreamHealthDecision.HEALTHY,
             UpstreamHealthDecision.HOLD_COOLDOWN,
-            -> true
+            -> {
+                keepAwake.refreshWakeLockIfNeeded()
+                true
+            }
             UpstreamHealthDecision.RELOCK_PREFER_TEST -> {
                 val stillSame = synchronized(lock) { testNetworkBinder != null && !testNetworkLost && testInterfaceName == iface }
                 if (stillSame && tm != null && cm != null) runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
+                keepAwake.refreshWakeLockIfNeeded()
                 true
             }
             UpstreamHealthDecision.HEAL_REQUIRED -> {
                 val confirmed = refreshObservedUpstream(cm, iface, forceDump = true)
                 if (!isUpstreamLeaked(iface, confirmed)) {
                     synchronized(lock) { upstreamLeakTracker.evaluate(iface, confirmed, SystemClock.elapsedRealtime()) }
+                    keepAwake.refreshWakeLockIfNeeded()
                     true
                 } else false
             }
