@@ -2460,5 +2460,13 @@
   "ipHunterEmptyPrefixesTip": "Nhập ít nhất một đầu IP mục tiêu (vd: 10.;100.64.;171.224.).",
   "ipHunterMatchedTip": "Đã săn trúng IP 4G {ip} (khớp đầu {prefix}).",
   "ipHunterNeedPrivilegeTip": "Cần bật Gỡ lỗi không dây ADB, Shizuku hoặc Root để tự đổi IP 4G.",
-  "ipHunterExhaustedTip": "Đã hết {maxRounds} vòng săn nhưng chưa trúng đầu IP mục tiêu."
+  "ipHunterExhaustedTip": "Đã hết {maxRounds} vòng săn nhưng chưa trúng đầu IP mục tiêu.",
+  "oomGuardRootTitle": "Chống LMK giết nền (Root)",
+  "oomGuardRootDesc": "Giữ oom_score_adj ở mức -1000 khi sáng màn hình để Android không giết lõi VPN (chỉ ghi khi bị trôi, không spam Magisk)",
+  "autoVpnStandbyOnWifi": "Chờ không định tuyến trên Wi-Fi (Always-On)",
+  "autoVpnStandbyOnWifiDesc": "Giữ phiên VPN ở trạng thái nghỉ không chiếm route mặc định khi về Wi-Fi tin cậy thay vì tắt hẳn dịch vụ VPN",
+  "proxyGroupHighTimeoutTip": "Nhóm có nhiều nút quá hạn — chạm để đo lại độ trễ",
+  "certPinSha256": "Ghim chứng chỉ TLS (SHA-256)",
+  "certPinInvalidDesc": "Nhập đúng mã vân tay SHA-256 gồm 64 ký tự hex (cho phép dấu hai chấm hoặc tiền tố sha256:).",
+  "vpnAddressOverlapsFakeIp": "Trùng dải địa chỉ Fake-IP ({pool})."
 }

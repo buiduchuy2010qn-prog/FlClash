@@ -338,6 +338,13 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
           onChanged: (v) => ref.read(autoVpnOffWifiProvider.notifier).value = v,
         ),
         ListItem.toggle(
+          title: Text(l.autoVpnStandbyOnWifi),
+          subtitle: Text(l.autoVpnStandbyOnWifiDesc),
+          value: ref.watch(autoVpnStandbyOnWifiProvider),
+          onChanged: (v) =>
+              ref.read(autoVpnStandbyOnWifiProvider.notifier).value = v,
+        ),
+        ListItem.toggle(
           title: Text(l.autoVpnTrustedWifiOnly),
           subtitle: Text(l.autoVpnTrustedWifiOnlyDesc),
           value: ref.watch(autoVpnTrustedWifiOnlyProvider),

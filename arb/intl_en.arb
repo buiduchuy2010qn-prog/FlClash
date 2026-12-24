@@ -3342,5 +3342,20 @@
         "type": "int"
       }
     }
+  },
+  "oomGuardRootTitle": "Root Anti-LMK Guard",
+  "oomGuardRootDesc": "Keep oom_score_adj at -1000 while screen is on so Android LMK won't kill the VPN core (only writes when needed, no Magisk spam)",
+  "autoVpnStandbyOnWifi": "Zero-route standby on Wi-Fi (Always-On)",
+  "autoVpnStandbyOnWifiDesc": "Keep the VPN session parked with no default routes on trusted Wi-Fi instead of tearing down VpnService, then resume instantly on cellular",
+  "proxyGroupHighTimeoutTip": "High timeout rate in this group — tap to re-test delay",
+  "certPinSha256": "TLS Certificate Pin (SHA-256)",
+  "certPinInvalidDesc": "Enter a valid 64-character SHA-256 hex fingerprint (colons and sha256: prefix allowed).",
+  "vpnAddressOverlapsFakeIp": "Overlaps the fake-IP pool ({pool}).",
+  "@vpnAddressOverlapsFakeIp": {
+    "placeholders": {
+      "pool": {
+        "type": "String"
+      }
+    }
   }
 }

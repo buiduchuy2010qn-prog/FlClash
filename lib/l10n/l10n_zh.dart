@@ -7853,4 +7853,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return '已尝试 $maxRounds 轮仍未命中目标前缀。';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Root 防 LMK 杀后台';
+
+  @override
+  String get oomGuardRootDesc =>
+      '亮屏时将 oom_score_adj 保持为 -1000 以防系统杀掉 VPN 核心（仅偏移时写入，不刷 Magisk 日志）';
+
+  @override
+  String get autoVpnStandbyOnWifi => 'Wi-Fi 下零路由待机 (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      '回到可信 Wi-Fi 时保持无默认路由的待机 VPN 会话而非彻底关闭服务，切回流量时即时恢复';
+
+  @override
+  String get proxyGroupHighTimeoutTip => '此分组超时节点较多 — 点击重新测速';
+
+  @override
+  String get certPinSha256 => 'TLS 证书固定 (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      '请输入有效的 64 位十六进制 SHA-256 指纹（支持冒号分隔或 sha256: 前缀）。';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return '与 Fake-IP 地址池 ($pool) 重叠。';
+  }
 }

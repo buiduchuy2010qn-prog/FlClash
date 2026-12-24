@@ -8394,4 +8394,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return 'Đã hết $maxRounds vòng săn nhưng chưa trúng đầu IP mục tiêu.';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Chống LMK giết nền (Root)';
+
+  @override
+  String get oomGuardRootDesc =>
+      'Giữ oom_score_adj ở mức -1000 khi sáng màn hình để Android không giết lõi VPN (chỉ ghi khi bị trôi, không spam Magisk)';
+
+  @override
+  String get autoVpnStandbyOnWifi =>
+      'Chờ không định tuyến trên Wi-Fi (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      'Giữ phiên VPN ở trạng thái nghỉ không chiếm route mặc định khi về Wi-Fi tin cậy thay vì tắt hẳn dịch vụ VPN';
+
+  @override
+  String get proxyGroupHighTimeoutTip =>
+      'Nhóm có nhiều nút quá hạn — chạm để đo lại độ trễ';
+
+  @override
+  String get certPinSha256 => 'Ghim chứng chỉ TLS (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      'Nhập đúng mã vân tay SHA-256 gồm 64 ký tự hex (cho phép dấu hai chấm hoặc tiền tố sha256:).';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return 'Trùng dải địa chỉ Fake-IP ($pool).';
+  }
 }

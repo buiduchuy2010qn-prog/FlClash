@@ -334,6 +334,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     trustedWifiOnly = call.argument<Boolean>("trustedWifiOnly"),
                     onUntrustedWifi = call.argument<Boolean>("onUntrustedWifi"),
                     trustedSsids = trustedList,
+                    standbyOnWifi = call.argument<Boolean>("standbyOnWifi"),
                 )
                 true
             }

@@ -142,11 +142,15 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
     final untrusted = this is AutoVpnOnUntrustedWifiNotifier
         ? this
         : ref.read(autoVpnOnUntrustedWifiProvider.notifier);
+    final standby = this is AutoVpnStandbyOnWifiNotifier
+        ? this
+        : ref.read(autoVpnStandbyOnWifiProvider.notifier);
     final onCellular = await cellular.ensureHydrated();
     final offWifiValue = await offWifi.ensureHydrated();
     final startOnBoot = await boot.ensureHydrated();
     final trustedWifiOnly = await trusted.ensureHydrated();
     final onUntrustedWifi = await untrusted.ensureHydrated();
+    final standbyOnWifi = await standby.ensureHydrated();
     if (isDisposed) return;
     final plugin = ref.read(mobileAppPluginProvider);
     await plugin?.syncAutoVpnSettings(
@@ -156,6 +160,7 @@ abstract class PersistedBoolNotifier extends Notifier<bool> {
       trustedWifiOnly: trustedWifiOnly,
       onUntrustedWifi: onUntrustedWifi,
       trustedSsids: ref.read(excludeSSIDsProvider),
+      standbyOnWifi: standbyOnWifi,
     );
   }
 }
@@ -239,6 +244,74 @@ class AutoVpnOnUntrustedWifiNotifier extends PersistedBoolNotifier {
 final autoVpnOnUntrustedWifiProvider =
     NotifierProvider<AutoVpnOnUntrustedWifiNotifier, bool>(
       AutoVpnOnUntrustedWifiNotifier.new,
+    );
+
+class AutoVpnStandbyOnWifiNotifier extends PersistedBoolNotifier {
+  @override
+  bool get syncAndroidAutoVpn => true;
+
+  @override
+  Future<bool> readValue() => preferences.getAutoVpnStandbyOnWifi();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setAutoVpnStandbyOnWifi(value);
+}
+
+final autoVpnStandbyOnWifiProvider =
+    NotifierProvider<AutoVpnStandbyOnWifiNotifier, bool>(
+      AutoVpnStandbyOnWifiNotifier.new,
+    );
+
+class OomGuardRootNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getOomGuardRoot();
+
+  @override
+  Future<void> writeValue(bool value) => preferences.setOomGuardRoot(value);
+}
+
+final oomGuardRootProvider = NotifierProvider<OomGuardRootNotifier, bool>(
+  OomGuardRootNotifier.new,
+);
+
+class CertPinsNotifier extends Notifier<Map<String, String>> {
+  var _disposed = false;
+
+  @override
+  Map<String, String> build() {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    unawaited(_hydrate());
+    return const <String, String>{};
+  }
+
+  Future<void> _hydrate() async {
+    try {
+      final saved = await preferences.getCertPins();
+      if (_disposed || saved.isEmpty) return;
+      state = Map<String, String>.unmodifiable({...saved, ...state});
+    } catch (_) {}
+  }
+
+  Future<void> setPinForHost(String host, String rawPin) async {
+    final normalizedHost = host.trim().toLowerCase();
+    if (normalizedHost.isEmpty) return;
+    final pin = CertPinning.normalizeSha256Pin(rawPin);
+    final next = Map<String, String>.from(state);
+    if (pin.isEmpty) {
+      next.remove(normalizedHost);
+    } else {
+      next[normalizedHost] = pin;
+    }
+    state = Map<String, String>.unmodifiable(next);
+    await preferences.setCertPins(next);
+  }
+}
+
+final certPinsProvider =
+    NotifierProvider<CertPinsNotifier, Map<String, String>>(
+      CertPinsNotifier.new,
     );
 
 class AdBlockShieldNotifier extends PersistedBoolNotifier {

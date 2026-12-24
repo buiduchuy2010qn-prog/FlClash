@@ -59,6 +59,9 @@ class Preferences {
   static const _autoStartOnBootKey = 'auto_start_on_boot';
   static const _autoVpnTrustedWifiOnlyKey = 'auto_vpn_trusted_wifi_only_v1';
   static const _autoVpnOnUntrustedWifiKey = 'auto_vpn_on_untrusted_wifi_v1';
+  static const _autoVpnStandbyOnWifiKey = 'auto_vpn_standby_on_wifi_v1';
+  static const _oomGuardRootKey = 'oom_guard_root_v1';
+  static const _certPinsKey = 'cert_pins_v1';
   static const _adBlockShieldKey = 'ad_block_shield_v1';
   static const _optimize4gPresetKey = 'optimize_4g_preset';
   static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
@@ -653,6 +656,35 @@ class Preferences {
 
   Future<void> setSingleDeviceGuardSnapshot(String? value) =>
       _setString(_singleDeviceGuardSnapshotKey, value);
+
+  Future<bool> getAutoVpnStandbyOnWifi() =>
+      _getBool(_autoVpnStandbyOnWifiKey, false);
+
+  Future<void> setAutoVpnStandbyOnWifi(bool value) =>
+      _setBool(_autoVpnStandbyOnWifiKey, value);
+
+  Future<bool> getOomGuardRoot() => _getBool(_oomGuardRootKey, false);
+
+  Future<void> setOomGuardRoot(bool value) => _setBool(_oomGuardRootKey, value);
+
+  Future<Map<String, String>> getCertPins() async {
+    final raw = await _getString(_certPinsKey);
+    if (raw == null || raw.isEmpty) return const <String, String>{};
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return const <String, String>{};
+      return {
+        for (final entry in decoded.entries)
+          if (entry.key is String && entry.value is String)
+            (entry.key as String).toLowerCase(): (entry.value as String),
+      };
+    } catch (_) {
+      return const <String, String>{};
+    }
+  }
+
+  Future<void> setCertPins(Map<String, String> pins) =>
+      _setString(_certPinsKey, pins.isEmpty ? null : json.encode(pins));
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

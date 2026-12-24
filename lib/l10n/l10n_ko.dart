@@ -8067,4 +8067,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return 'Reached $maxRounds rounds without matching target prefix.';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Root Anti-LMK 보호';
+
+  @override
+  String get oomGuardRootDesc =>
+      '화면이 켜진 동안 oom_score_adj를 -1000으로 유지해 VPN 코어 종료를 방지합니다 (변경 시에만 기록)';
+
+  @override
+  String get autoVpnStandbyOnWifi => 'Wi-Fi 무경로 대기 (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      '신뢰할 수 있는 Wi-Fi에서 VPN 서비스를 끄는 대신 기본 경로 없이 대기하고 셀룰러에서 즉시 복구합니다';
+
+  @override
+  String get proxyGroupHighTimeoutTip => '이 그룹의 시간 초과 비율이 높습니다 — 탭하여 다시 측정';
+
+  @override
+  String get certPinSha256 => 'TLS 인증서 고정 (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      '유효한 64자리 16진수 SHA-256 지문을 입력하세요 (콜론 및 sha256: 접두사 허용).';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return 'Fake-IP 대역 ($pool)과 겹칩니다.';
+  }
 }

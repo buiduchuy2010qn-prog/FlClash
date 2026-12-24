@@ -247,16 +247,10 @@ class _SetupProfileBuilder {
         : null;
     final fileOversized =
         profilePath != null && await exceedsDartSniOverrideLimit(profilePath);
-    final oversized =
-        (sniHost.isNotEmpty || tlsEvasion.hasAny) && fileOversized;
-    final wasOversized = _ref.read(sniOverrideOversizedWarningProvider);
-    _ref.read(sniOverrideOversizedWarningProvider.notifier).value = oversized;
-    if (oversized && !wasOversized) {
-      _announceOversizedSniSkip(
-        skippedSni: sniHost.isNotEmpty,
-        skippedEvasion: tlsEvasion.hasAny,
-      );
-    }
+    // Profiles > 4 MiB are transformed natively inside Concord Rust via
+    // `x-flclash-transform` so we never load the huge YAML into Dart memory
+    // and never have to skip SNI / Anti-DPI / Smart Group / Hygiene.
+    _ref.read(sniOverrideOversizedWarningProvider.notifier).value = false;
     final applySni = sniHost.isNotEmpty && !fileOversized;
     final applyEvasion = tlsEvasion.hasAny && !fileOversized;
     final applySmartUpgrade =
@@ -296,6 +290,24 @@ class _SetupProfileBuilder {
       forceSnifferEnable: forceSnifferEnable,
       allowIpv6: allowIpv6,
     );
+    if (profileBase != null && fileOversized) {
+      final CoreProfileTransform coreTransform = CoreProfileTransform(
+        androidHygiene: system.isAndroid,
+        smartGroupUpgrade: smartGroupUpgrade && !singleDeviceGuard,
+        tlsEvasion: tlsEvasion.hasAny ? tlsEvasion : null,
+        sniOverride: sniHost,
+      );
+      if (coreTransform.hasAny) {
+        rawConfig = Map<String, dynamic>.from(rawConfig)
+          ..[coreProfileTransformKey] = coreTransform.toCoreJson();
+      } else if (rawConfig.containsKey(coreProfileTransformKey)) {
+        rawConfig = Map<String, dynamic>.from(rawConfig)
+          ..remove(coreProfileTransformKey);
+      }
+    } else if (rawConfig.containsKey(coreProfileTransformKey)) {
+      rawConfig = Map<String, dynamic>.from(rawConfig)
+        ..remove(coreProfileTransformKey);
+    }
     if (applySmartUpgrade) {
       final SmartGroupUpgradeResult smartRes = upgradeProxyGroupsToSmart(
         rawConfig,
@@ -314,25 +326,6 @@ class _SetupProfileBuilder {
         ..remove('x-sni-override');
     }
     return (rawConfig: rawConfig, profileBase: profileBase);
-  }
-
-  void _announceOversizedSniSkip({
-    required bool skippedSni,
-    required bool skippedEvasion,
-  }) {
-    final isVi = currentAppLocalizations.localeName.startsWith('vi');
-    final target = switch ((skippedSni, skippedEvasion)) {
-      (true, true) =>
-        isVi
-            ? 'ghi đè SNI và chống DPI (Decoy SNI)'
-            : 'SNI override and anti-DPI (Decoy SNI)',
-      (false, true) => isVi ? 'chống DPI (Decoy SNI)' : 'anti-DPI (Decoy SNI)',
-      _ => isVi ? 'ghi đè SNI' : 'SNI override',
-    };
-    final message = isVi
-        ? 'Hồ sơ vượt quá 4 MB; bỏ qua $target để tránh tràn bộ nhớ.'
-        : 'Profile exceeds 4 MB; skipped $target to avoid OOM.';
-    dialogs.showBanner(message, level: BannerLevel.warning);
   }
 
   List<Rule> _injectAdBlockRules(List<Rule> rules, List<Rule> adBlockRules) {

@@ -8382,4 +8382,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return 'Reached $maxRounds rounds without matching target prefix.';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Root Anti-LMK Guard';
+
+  @override
+  String get oomGuardRootDesc =>
+      'Keep oom_score_adj at -1000 while screen is on so Android LMK won\'t kill the VPN core (only writes when needed, no Magisk spam)';
+
+  @override
+  String get autoVpnStandbyOnWifi => 'Zero-route standby on Wi-Fi (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      'Keep the VPN session parked with no default routes on trusted Wi-Fi instead of tearing down VpnService, then resume instantly on cellular';
+
+  @override
+  String get proxyGroupHighTimeoutTip =>
+      'High timeout rate in this group — tap to re-test delay';
+
+  @override
+  String get certPinSha256 => 'TLS Certificate Pin (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      'Enter a valid 64-character SHA-256 hex fingerprint (colons and sha256: prefix allowed).';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return 'Overlaps the fake-IP pool ($pool).';
+  }
 }

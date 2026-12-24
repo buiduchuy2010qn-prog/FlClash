@@ -2387,5 +2387,13 @@
   "ipHunterEmptyPrefixesTip": "Enter at least one IP prefix (e.g. 10.;100.64.;171.224.).",
   "ipHunterMatchedTip": "Found matching 4G IP {ip} (prefix {prefix}).",
   "ipHunterNeedPrivilegeTip": "Enable Wireless ADB, Shizuku, or Root to let IP Hunter rotate 4G IP.",
-  "ipHunterExhaustedTip": "Reached {maxRounds} rounds without matching target prefix."
+  "ipHunterExhaustedTip": "Reached {maxRounds} rounds without matching target prefix.",
+  "oomGuardRootTitle": "Защита от LMK (Root)",
+  "oomGuardRootDesc": "Удерживает oom_score_adj = -1000 при включённом экране, чтобы Android не завершал VPN (пишет только при изменении)",
+  "autoVpnStandbyOnWifi": "Режим ожидания без маршрутов по Wi-Fi (Always-On)",
+  "autoVpnStandbyOnWifiDesc": "Держит сессию VPN без маршрутов по умолчанию в доверенной Wi-Fi вместо полной остановки службы",
+  "proxyGroupHighTimeoutTip": "Высокая доля таймаутов в группе — нажмите для повторной проверки",
+  "certPinSha256": "Закрепление TLS-сертификата (SHA-256)",
+  "certPinInvalidDesc": "Введите корректный 64-символьный SHA-256 отпечаток в hex (допускаются двоеточия и sha256:).",
+  "vpnAddressOverlapsFakeIp": "Пересекается с диапазоном Fake-IP ({pool})."
 }

@@ -108,6 +108,32 @@ VpnAddressError? vpnAddressError(String value, {required bool ipv6}) {
   return null;
 }
 
+const defaultFakeIpRange4 = '198.18.0.1/16';
+const defaultFakeIpRange6 = 'fc00::/18';
+
+bool cidrsOverlap(String a, String b) {
+  final pa = _parse(a);
+  final pb = _parse(b);
+  if (pa == null || pb == null || pa.bits != pb.bits) {
+    return false;
+  }
+  return pa.range.start <= pb.range.end && pb.range.start <= pa.range.end;
+}
+
+bool vpnAddressOverlapsFakeIp(
+  String address, {
+  required bool ipv6,
+  String? fakeIpRange,
+}) {
+  final clean = address.trim();
+  if (clean.isEmpty) return false;
+  final pool = (fakeIpRange ?? '').trim();
+  final effectivePool = pool.isNotEmpty
+      ? pool
+      : (ipv6 ? defaultFakeIpRange6 : defaultFakeIpRange4);
+  return cidrsOverlap(clean, effectivePool);
+}
+
 Map<int, List<_Range>> _parseAll(Iterable<String> cidrs) {
   final ranges = <int, List<_Range>>{};
   for (final cidr in cidrs) {

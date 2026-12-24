@@ -103,6 +103,15 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     await ref
         .read(proxiesActionProvider.notifier)
         .delayTestPageGroup(group.name);
+    if (!mounted) {
+      return;
+    }
+    if (ref.read(autoSortAfterDelayTestProvider)) {
+      final controller = _scrollControllers[group.name];
+      if (controller != null && controller.hasClients) {
+        animateScrollTo(controller, 0);
+      }
+    }
   }
 
   Future<void> selectFastestCurrentGroup() async {

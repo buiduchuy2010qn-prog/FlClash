@@ -66,6 +66,8 @@ private const val VPN_DNS = "198.18.0.2"
 private const val VPN_DNS6 = "fdfe:dcba:9876::2"
 private const val VPN_NET_ANY = "0.0.0.0"
 private const val VPN_NET_ANY6 = "::"
+private const val STANDBY_ADDR = "198.18.0.1"
+private const val STANDBY_PREFIX = 30
 
 class VpnService : SystemVpnService(), ManagedService, RunResources {
     private val modules = ServiceModules(this)
@@ -78,6 +80,47 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     @Volatile
     private var restartingInPlace = false
 
+    @Volatile
+    private var standbyFd: ParcelFileDescriptor? = null
+
+    val isInStandby: Boolean
+        get() = standbyFd != null
+
+    private fun closeStandbyFd() {
+        val existing = standbyFd
+        standbyFd = null
+        runCatching { existing?.close() }
+    }
+
+    /**
+     * Enters Zero-Route Standby: atomically swaps the active TUN interface for a
+     * local-only interface with NO default routes and stops the Core TUN stack so
+     * trusted Wi-Fi flows natively without tearing down the VpnService session.
+     */
+    fun enterStandby(): Boolean {
+        if (!runs.isActive) return false
+        if (standbyFd != null) return true
+        val pfd = runCatching {
+            with(Builder()) {
+                addAddress(STANDBY_ADDR, STANDBY_PREFIX)
+                setMtu(1500)
+                setSession("${getString(CommonR.string.app_name)} (Standby)")
+                setBlocking(false)
+                allowBypass()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    setMetered(false)
+                }
+                establish()
+            }
+        }.getOrNull() ?: return false
+        standbyFd = pfd
+        NetworkObserver.setUnderlyingNetworkListener(null)
+        runCatching { setUnderlyingNetworks(null) }
+        runCatching { Core.stopTun() }
+        GlobalState.log("VpnService entered Zero-Route Standby")
+        return true
+    }
+
     override fun onCreate() {
         super.onCreate()
         currentInstance = this
@@ -85,6 +128,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     override fun onDestroy() {
         try {
+            closeStandbyFd()
             runs.end()
         } finally {
             clearForegroundPlaceholder()
@@ -173,6 +217,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     override fun onRevoke() {
         revoking = true
         val revoked = try {
+            closeStandbyFd()
             runs.end()
         } finally {
             clearForegroundPlaceholder()
@@ -216,6 +261,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             }
             activeInstance = this@VpnService
             establish()?.detachFd()
+                ?.also { closeStandbyFd() }
                 ?: run {
                     if (activeInstance === this@VpnService) {
                         activeInstance = null
@@ -313,6 +359,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     override fun stop() {
         try {
+            closeStandbyFd()
             runs.end()
         } finally {
             clearForegroundPlaceholder()
@@ -330,6 +377,26 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
         @Volatile
         private var activeInstance: VpnService? = null
+
+        val isStandbyActive: Boolean
+            get() = currentInstance?.isInStandby == true
+
+        fun enterActiveStandby(): Boolean = currentInstance?.enterStandby() == true
+
+        fun isAlwaysOnLockdown(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val activeLockdown = runCatching { currentInstance?.isLockdownEnabled == true }
+                    .getOrDefault(false)
+                if (activeLockdown) return true
+            }
+            return runCatching {
+                android.provider.Settings.Secure.getInt(
+                    context.contentResolver,
+                    "always_on_vpn_lockdown",
+                    0,
+                ) == 1
+            }.getOrDefault(false)
+        }
 
         internal fun stopIfIdle() {
             val current = currentInstance ?: return

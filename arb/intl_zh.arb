@@ -2387,5 +2387,13 @@
   "ipHunterEmptyPrefixesTip": "请至少输入一个目标 IP 前缀（如 10.;100.64.;171.224.）。",
   "ipHunterMatchedTip": "已获取目标 4G IP：{ip}（匹配前缀 {prefix}）。",
   "ipHunterNeedPrivilegeTip": "请启用无线 ADB、Shizuku 或 Root 权限以自动切换 4G IP。",
-  "ipHunterExhaustedTip": "已尝试 {maxRounds} 轮仍未命中目标前缀。"
+  "ipHunterExhaustedTip": "已尝试 {maxRounds} 轮仍未命中目标前缀。",
+  "oomGuardRootTitle": "Root 防 LMK 杀后台",
+  "oomGuardRootDesc": "亮屏时将 oom_score_adj 保持为 -1000 以防系统杀掉 VPN 核心（仅偏移时写入，不刷 Magisk 日志）",
+  "autoVpnStandbyOnWifi": "Wi-Fi 下零路由待机 (Always-On)",
+  "autoVpnStandbyOnWifiDesc": "回到可信 Wi-Fi 时保持无默认路由的待机 VPN 会话而非彻底关闭服务，切回流量时即时恢复",
+  "proxyGroupHighTimeoutTip": "此分组超时节点较多 — 点击重新测速",
+  "certPinSha256": "TLS 证书固定 (SHA-256)",
+  "certPinInvalidDesc": "请输入有效的 64 位十六进制 SHA-256 指纹（支持冒号分隔或 sha256: 前缀）。",
+  "vpnAddressOverlapsFakeIp": "与 Fake-IP 地址池 ({pool}) 重叠。"
 }

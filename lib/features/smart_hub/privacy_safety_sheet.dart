@@ -68,6 +68,36 @@ class _PrivacySafetySheetState extends ConsumerState<PrivacySafetySheet> {
     }
   }
 
+  Widget _buildAndroidSection(BuildContext context) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    return generateSection(
+      title: l.systemKillSwitch,
+      last: true,
+      items: [
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.verified),
+          title: Text(l.systemKillSwitch),
+          subtitle: Text(l.systemKillSwitchDesc),
+          trailing: const GlyphIcon(AppGlyphs.openExternal),
+          onTap: () => unawaited(
+            ref.read(systemActionProvider.notifier).openVpnSettings(),
+          ),
+        ),
+        ListItem.toggle(
+          leading: GlyphIcon(
+            AppGlyphs.bolt,
+            color: ref.watch(oomGuardRootProvider) ? colors.success : null,
+          ),
+          title: Text(l.oomGuardRootTitle),
+          subtitle: Text(l.oomGuardRootDesc),
+          value: ref.watch(oomGuardRootProvider),
+          onChanged: (v) => ref.read(oomGuardRootProvider.notifier).value = v,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
@@ -141,23 +171,7 @@ class _PrivacySafetySheetState extends ConsumerState<PrivacySafetySheet> {
                   ),
                   if (system.isAndroid) ...[
                     const SizedBox(height: infoSectionSpacing),
-                    generateSection(
-                      title: l.systemKillSwitch,
-                      last: true,
-                      items: [
-                        ListItem(
-                          leading: const GlyphIcon(AppGlyphs.verified),
-                          title: Text(l.systemKillSwitch),
-                          subtitle: Text(l.systemKillSwitchDesc),
-                          trailing: const GlyphIcon(AppGlyphs.openExternal),
-                          onTap: () => unawaited(
-                            ref
-                                .read(systemActionProvider.notifier)
-                                .openVpnSettings(),
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildAndroidSection(context),
                   ],
                 ],
               ),

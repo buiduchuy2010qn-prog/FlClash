@@ -172,7 +172,31 @@ class _VpnAddressItem extends ConsumerWidget {
     final address = ref.watch(
       vpnSettingProvider.select((s) => ipv6 ? s.inet6Address : s.inet4Address),
     );
-    final subtitle = Text(address.isEmpty ? l.defaultText : address);
+    final configuredPool = ref.watch(
+      patchClashConfigProvider.select(
+        (s) => ipv6 ? s.dns.fakeIpRange6 : s.dns.fakeIpRange,
+      ),
+    );
+    final effectivePool = configuredPool.trim().isNotEmpty
+        ? configuredPool.trim()
+        : (ipv6 ? defaultFakeIpRange6 : defaultFakeIpRange4);
+    final overlapsExisting =
+        address.isNotEmpty &&
+        vpnAddressOverlapsFakeIp(
+          address,
+          ipv6: ipv6,
+          fakeIpRange: effectivePool,
+        );
+    final subtitle = Text(
+      address.isEmpty
+          ? l.defaultText
+          : (overlapsExisting
+                ? '$address · ${l.vpnAddressOverlapsFakeIp(effectivePool)}'
+                : address),
+      style: overlapsExisting
+          ? TextStyle(color: context.colorScheme.warning)
+          : null,
+    );
     if (!enabled) {
       return Opacity(
         opacity: 0.38,
@@ -187,13 +211,25 @@ class _VpnAddressItem extends ConsumerWidget {
       resetValue: '',
       hintText: l.defaultText,
       keyboardType: TextInputType.url,
-      validator: (text) =>
-          switch (vpnAddressError(text?.trim() ?? '', ipv6: ipv6)) {
-            VpnAddressError.invalid => l.invalidVpnAddress(family),
-            VpnAddressError.noRoom =>
-              ipv6 ? l.vpnAddressSpace6 : l.vpnAddressSpace4,
-            null => null,
-          },
+      validator: (text) {
+        final trimmed = text?.trim() ?? '';
+        final err = switch (vpnAddressError(trimmed, ipv6: ipv6)) {
+          VpnAddressError.invalid => l.invalidVpnAddress(family),
+          VpnAddressError.noRoom =>
+            ipv6 ? l.vpnAddressSpace6 : l.vpnAddressSpace4,
+          null => null,
+        };
+        if (err != null) return err;
+        if (trimmed.isNotEmpty &&
+            vpnAddressOverlapsFakeIp(
+              trimmed,
+              ipv6: ipv6,
+              fakeIpRange: effectivePool,
+            )) {
+          return l.vpnAddressOverlapsFakeIp(effectivePool);
+        }
+        return null;
+      },
       onChanged: (text) {
         final value = text?.trim();
         if (!context.mounted || value == null || value == address) return;

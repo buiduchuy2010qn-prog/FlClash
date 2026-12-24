@@ -30,6 +30,7 @@ internal class ServiceModules(private val service: Service) {
             MemoryPressureModule(service, nextScope),
             DozeWakeModule(service, nextScope),
             BackgroundSmartFailoverModule(service, nextScope),
+            OomGuardModule(service, nextScope),
         )
         val startedModules = mutableListOf<ServiceModule>()
 

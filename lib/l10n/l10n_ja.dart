@@ -7981,4 +7981,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return 'Reached $maxRounds rounds without matching target prefix.';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Root Anti-LMK 保護';
+
+  @override
+  String get oomGuardRootDesc =>
+      '画面オン時に oom_score_adj を -1000 に保ち VPN コアの終了を防ぎます（変化時のみ書き込み）';
+
+  @override
+  String get autoVpnStandbyOnWifi => 'Wi-Fi ゼロルート待機 (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      '信頼済み Wi-Fi では VPN サービスを停止せずデフォルトルートなしで待機し、モバイル回線で即座に復帰します';
+
+  @override
+  String get proxyGroupHighTimeoutTip => 'このグループはタイムアウト率が高いです — タップして再計測';
+
+  @override
+  String get certPinSha256 => 'TLS 証明書ピン (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      '64文字の有効な SHA-256 16進数フィンガープリントを入力してください（コロンや sha256: 可）。';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return 'Fake-IP プール ($pool) と重複しています。';
+  }
 }

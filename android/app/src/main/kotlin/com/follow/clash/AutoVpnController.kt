@@ -29,6 +29,7 @@ internal enum class AutoVpnAction {
     NONE,
     START,
     STOP,
+    STANDBY,
 }
 
 private const val UNKNOWN_SSID_SENTINEL = "<unknown ssid>"
@@ -110,32 +111,42 @@ internal fun decideAutoVpnAction(
     trustedSsids: Set<String> = emptySet(),
     currentWifiSsid: String? = null,
     onUntrustedWifi: Boolean = false,
+    isStandbyActive: Boolean = false,
+    preferZeroRouteStandby: Boolean = false,
 ): AutoVpnAction {
+    fun pauseOrStopAction(): AutoVpnAction {
+        if (!isRunRequested || hotspotActive) return AutoVpnAction.NONE
+        if (preferZeroRouteStandby) {
+            return if (isStandbyActive) AutoVpnAction.NONE else AutoVpnAction.STANDBY
+        }
+        return AutoVpnAction.STOP
+    }
+
+    fun startOrResumeAction(): AutoVpnAction =
+        if (!isRunRequested || isStandbyActive) AutoVpnAction.START else AutoVpnAction.NONE
+
     if (hasValidatedWifi) {
         val knownSsid = normalizeSsidName(currentWifiSsid) != null
         val trusted = isSsidTrusted(currentWifiSsid, trustedSsids)
         if (trustedWifiOnly && trustedSsids.isNotEmpty()) {
             if (trusted) {
-                if (offWifi && isRunRequested && !hotspotActive) {
-                    return AutoVpnAction.STOP
-                }
-                return AutoVpnAction.NONE
+                return if (offWifi) pauseOrStopAction() else AutoVpnAction.NONE
             }
-            if (onUntrustedWifi && knownSsid && !isRunRequested) {
-                return AutoVpnAction.START
+            if (onUntrustedWifi && knownSsid) {
+                return startOrResumeAction()
             }
             return AutoVpnAction.NONE
         }
         if (offWifi) {
-            return if (isRunRequested && !hotspotActive) AutoVpnAction.STOP else AutoVpnAction.NONE
+            return pauseOrStopAction()
         }
-        if (onUntrustedWifi && knownSsid && !trusted && !isRunRequested) {
-            return AutoVpnAction.START
+        if (onUntrustedWifi && knownSsid && !trusted) {
+            return startOrResumeAction()
         }
         return AutoVpnAction.NONE
     }
     if (onCellular && hasCellular) {
-        return if (!isRunRequested) AutoVpnAction.START else AutoVpnAction.NONE
+        return startOrResumeAction()
     }
     return AutoVpnAction.NONE
 }
@@ -148,6 +159,7 @@ object AutoVpnController {
     internal const val KEY_START_ON_BOOT = "auto_start_on_boot"
     internal const val KEY_TRUSTED_WIFI_ONLY = "auto_vpn_trusted_wifi_only"
     internal const val KEY_ON_UNTRUSTED_WIFI = "auto_vpn_on_untrusted_wifi"
+    internal const val KEY_STANDBY_ON_WIFI = "auto_vpn_standby_on_wifi"
     private const val KEY_TRUSTED_SSIDS = "auto_vpn_trusted_ssids"
     private const val DEBOUNCE_MS = 1_000L
     private const val MANUAL_COOLDOWN_MS = 45_000L
@@ -274,6 +286,7 @@ object AutoVpnController {
         trustedWifiOnly: Boolean? = null,
         onUntrustedWifi: Boolean? = null,
         trustedSsids: List<String>? = null,
+        standbyOnWifi: Boolean? = null,
     ) {
         val ctx = context.applicationContext
         ctx.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE).edit {
@@ -288,6 +301,9 @@ object AutoVpnController {
             }
             if (trustedSsids != null) {
                 putString(KEY_TRUSTED_SSIDS, encodeTrustedSsids(trustedSsids))
+            }
+            if (standbyOnWifi != null) {
+                putBoolean(KEY_STANDBY_ON_WIFI, standbyOnWifi)
             }
         }
         if (started) {
@@ -454,6 +470,9 @@ object AutoVpnController {
         }
         val currentSsid = trackedSsid ?: if (hasValidatedWifi) resolveFallbackSsid(ctx) else null
         val trustedSsids = readTrustedSsids(ctx)
+        val standbyOnWifi = readBool(ctx, KEY_STANDBY_ON_WIFI)
+        val isLockdown = com.follow.clash.service.VpnService.isAlwaysOnLockdown(ctx)
+        val isStandbyActive = com.follow.clash.service.VpnService.isStandbyActive
 
         when (
             decideAutoVpnAction(
@@ -468,10 +487,23 @@ object AutoVpnController {
                 trustedSsids = trustedSsids,
                 currentWifiSsid = currentSsid,
                 onUntrustedWifi = onUntrustedWifi,
+                isStandbyActive = isStandbyActive,
+                preferZeroRouteStandby = isLockdown || standbyOnWifi,
             )
         ) {
             AutoVpnAction.START -> {
-                if (VpnService.prepare(ctx) == null) {
+                if (isStandbyActive) {
+                    GlobalState.launch {
+                        val resumed = runCatching { ServiceState.resumeFromStandby() }
+                            .onFailure { err ->
+                                GlobalState.log("AutoVpn standby resume failed: $err")
+                            }
+                            .getOrDefault(false)
+                        if (!resumed) {
+                            notifyBlockedBackgroundStart(ctx)
+                        }
+                    }
+                } else if (VpnService.prepare(ctx) == null) {
                     GlobalState.launch {
                         val started = runCatching { ServiceState.handleStartActionWithResult() }
                             .onFailure { err ->
@@ -484,6 +516,19 @@ object AutoVpnController {
                     }
                 } else {
                     notifyBlockedBackgroundStart(ctx)
+                }
+            }
+            AutoVpnAction.STANDBY -> {
+                GlobalState.launch(Dispatchers.IO) {
+                    val entered = runCatching {
+                        com.follow.clash.service.VpnService.enterActiveStandby()
+                    }.onFailure { err ->
+                        GlobalState.log("AutoVpn standby failed: $err")
+                    }.getOrDefault(false)
+                    if (!entered && !isLockdown) {
+                        runCatching { ServiceState.handleStopAction() }
+                            .onFailure { GlobalState.log("AutoVpn stop fallback failed: $it") }
+                    }
                 }
             }
             AutoVpnAction.STOP -> {

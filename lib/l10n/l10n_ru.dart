@@ -8365,4 +8365,35 @@ class AppLocalizationsRu extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return 'Reached $maxRounds rounds without matching target prefix.';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Защита от LMK (Root)';
+
+  @override
+  String get oomGuardRootDesc =>
+      'Удерживает oom_score_adj = -1000 при включённом экране, чтобы Android не завершал VPN (пишет только при изменении)';
+
+  @override
+  String get autoVpnStandbyOnWifi =>
+      'Режим ожидания без маршрутов по Wi-Fi (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      'Держит сессию VPN без маршрутов по умолчанию в доверенной Wi-Fi вместо полной остановки службы';
+
+  @override
+  String get proxyGroupHighTimeoutTip =>
+      'Высокая доля таймаутов в группе — нажмите для повторной проверки';
+
+  @override
+  String get certPinSha256 => 'Закрепление TLS-сертификата (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      'Введите корректный 64-символьный SHA-256 отпечаток в hex (допускаются двоеточия и sha256:).';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return 'Пересекается с диапазоном Fake-IP ($pool).';
+  }
 }

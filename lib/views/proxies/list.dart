@@ -4,13 +4,13 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
 import 'common.dart';
+import 'delay_health.dart';
 import 'unfold.dart';
 
 const _headerInset = 10.0;
@@ -107,6 +107,11 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     }
   }
 
+  void _scrollToGroupTop(String groupName) {
+    if (!_controller.hasClients) return;
+    animateScrollTo(_controller, _getGroupOffset(groupName));
+  }
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
@@ -163,6 +168,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                 gap: gap,
                 onChange: _handleChange,
                 onScrollToSelected: _scrollToGroupSelected,
+                onScrollToGroupTop: _scrollToGroupTop,
               );
               return Scrollbar(
                 controller: _controller,
@@ -242,6 +248,7 @@ class _GroupSliver extends ConsumerStatefulWidget {
     required this.gap,
     required this.onChange,
     required this.onScrollToSelected,
+    required this.onScrollToGroupTop,
   });
 
   final Group group;
@@ -250,6 +257,7 @@ class _GroupSliver extends ConsumerStatefulWidget {
   final double gap;
   final void Function(String groupName) onChange;
   final void Function(String groupName) onScrollToSelected;
+  final void Function(String groupName) onScrollToGroupTop;
 
   @override
   ConsumerState<_GroupSliver> createState() => _GroupSliverState();
@@ -409,6 +417,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
         floating: floating,
         lift: lift,
         onScrollToSelected: widget.onScrollToSelected,
+        onScrollToGroupTop: widget.onScrollToGroupTop,
         key: ValueKey(groupName),
         isExpand: isExpand,
         unfolded: unfolded,
@@ -502,6 +511,7 @@ class ListHeader extends ConsumerWidget {
 
   final Function(String groupName) onChange;
   final Function(String groupName) onScrollToSelected;
+  final Function(String groupName)? onScrollToGroupTop;
   final bool isExpand;
 
   /// Whether the rows have settled under the header, squaring its bottom.
@@ -526,6 +536,7 @@ class ListHeader extends ConsumerWidget {
     required this.group,
     required this.onChange,
     required this.onScrollToSelected,
+    this.onScrollToGroupTop,
     required this.isExpand,
     required this.unfolded,
     required this.unfold,
@@ -537,6 +548,7 @@ class ListHeader extends ConsumerWidget {
     final isDelayTesting = ref.watch(
       delayTestingGroupsProvider.select((state) => state.contains(groupName)),
     );
+    final highTimeoutRate = ProxyDelayHealth.watchHighTimeoutRate(ref, group);
     final colorScheme = context.colorScheme;
     final level = floating > 0
         ? SurfaceLevel.floatingOf(colorScheme)
@@ -561,10 +573,11 @@ class ListHeader extends ConsumerWidget {
                 ],
               ),
             ),
-            _GroupActions(
+            ProxyGroupActions(
               isExpand: isExpand,
               unfold: unfold,
               isDelayTesting: isDelayTesting,
+              highTimeoutRate: highTimeoutRate,
               groupType: group.type.name,
               onScrollToSelected: () => onScrollToSelected(groupName),
               onSelectFastest: group.type == GroupType.Selector
@@ -572,9 +585,15 @@ class ListHeader extends ConsumerWidget {
                         .read(proxiesActionProvider.notifier)
                         .selectFastestProxy(groupName)
                   : null,
-              onDelayTest: () => ref
-                  .read(proxiesActionProvider.notifier)
-                  .delayTestPageGroup(groupName),
+              onDelayTest: () async {
+                await ref
+                    .read(proxiesActionProvider.notifier)
+                    .delayTestPageGroup(groupName);
+                if (context.mounted &&
+                    ref.read(autoSortAfterDelayTestProvider)) {
+                  onScrollToGroupTop?.call(groupName);
+                }
+              },
               onToggle: () => onChange(groupName),
             ),
           ],
@@ -719,84 +738,6 @@ class _SelectedProxyName extends ConsumerWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppTextStyle.caption1.of(context, emphasized: true).toLight,
-    );
-  }
-}
-
-class _GroupActions extends StatelessWidget {
-  const _GroupActions({
-    required this.isExpand,
-    required this.unfold,
-    required this.isDelayTesting,
-    required this.groupType,
-    required this.onScrollToSelected,
-    required this.onSelectFastest,
-    required this.onDelayTest,
-    required this.onToggle,
-  });
-
-  final bool isExpand;
-  final Animation<double> unfold;
-  final bool isDelayTesting;
-  final String groupType;
-  final VoidCallback onScrollToSelected;
-  final VoidCallback? onSelectFastest;
-  final VoidCallback onDelayTest;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    return TonalButtonTheme(
-      size: TonalButtonSize.compact,
-      child: Row(
-        children: [
-          if (isExpand)
-            TonalButtonGroup(
-              size: TonalButtonSize.compact,
-              children: [
-                if (onSelectFastest != null)
-                  IconButton(
-                    tooltip: l.selectFastestProxy,
-                    onPressed: isDelayTesting ? null : onSelectFastest,
-                    iconSize: 19,
-                    icon: const GlyphIcon(AppGlyphs.sparkle),
-                  ),
-                IconButton(
-                  tooltip: l.scrollToSelected,
-                  onPressed: onScrollToSelected,
-                  iconSize: 19,
-                  icon: const GlyphIcon(AppGlyphs.locate),
-                ),
-                IconButton(
-                  tooltip: l.delayTest,
-                  onPressed: isDelayTesting ? null : onDelayTest,
-                  icon: isDelayTesting
-                      ? const ActivityIndicator(size: 24)
-                      : const GlyphIcon(AppGlyphs.bolt),
-                ),
-              ],
-            )
-          else
-            Text(
-              groupType,
-              style: AppTextStyle.caption1
-                  .of(context, emphasized: true)
-                  .toLight,
-            ),
-          const SizedBox(width: 6),
-          ElasticPress(
-            child: IconButton(
-              tooltip: isExpand ? l.showLess : l.showMore,
-              onPressed: onToggle,
-              icon: RotationTransition(
-                turns: unfold.drive(UnfoldMotion.chevronTurns),
-                child: const GlyphIcon(Glyphs.caretDown, fill: 1),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

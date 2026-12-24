@@ -97,4 +97,20 @@ void main() {
       subtractCidrs(include, exclude, wholeWhenEmpty: true),
     );
   });
+
+  test('vpnAddressOverlapsFakeIp detects IPv4 and IPv6 fake-ip overlaps', () {
+    expect(vpnAddressOverlapsFakeIp('198.18.1.1/24', ipv6: false), isTrue);
+    expect(vpnAddressOverlapsFakeIp('10.1.2.1/24', ipv6: false), isFalse);
+    expect(
+      vpnAddressOverlapsFakeIp(
+        '10.1.2.1/24',
+        ipv6: false,
+        fakeIpRange: '10.1.0.0/16',
+      ),
+      isTrue,
+    );
+    expect(vpnAddressOverlapsFakeIp('fc00::1/64', ipv6: true), isTrue);
+    expect(vpnAddressOverlapsFakeIp('fd12::1/64', ipv6: true), isFalse);
+    expect(cidrsOverlap('198.18.0.1/30', 'fc00::/18'), isFalse);
+  });
 }

@@ -2387,5 +2387,13 @@
   "ipHunterEmptyPrefixesTip": "Enter at least one IP prefix (e.g. 10.;100.64.;171.224.).",
   "ipHunterMatchedTip": "Found matching 4G IP {ip} (prefix {prefix}).",
   "ipHunterNeedPrivilegeTip": "Enable Wireless ADB, Shizuku, or Root to let IP Hunter rotate 4G IP.",
-  "ipHunterExhaustedTip": "Reached {maxRounds} rounds without matching target prefix."
+  "ipHunterExhaustedTip": "Reached {maxRounds} rounds without matching target prefix.",
+  "oomGuardRootTitle": "Garde Anti-LMK (Root)",
+  "oomGuardRootDesc": "Maintient oom_score_adj à -1000 écran allumé pour éviter l'arrêt du cœur VPN (écrit uniquement si nécessaire)",
+  "autoVpnStandbyOnWifi": "Veille sans route sur Wi-Fi (Always-On)",
+  "autoVpnStandbyOnWifiDesc": "Garde la session VPN en veille sans route par défaut sur un Wi-Fi de confiance au lieu d'arrêter le service",
+  "proxyGroupHighTimeoutTip": "Taux d'expiration élevé dans ce groupe — appuyez pour retester",
+  "certPinSha256": "Épinglage de certificat TLS (SHA-256)",
+  "certPinInvalidDesc": "Saisissez une empreinte SHA-256 hexadécimale valide de 64 caractères (deux-points ou sha256: acceptés).",
+  "vpnAddressOverlapsFakeIp": "Chevauche la plage Fake-IP ({pool})."
 }

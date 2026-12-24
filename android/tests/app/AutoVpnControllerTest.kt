@@ -175,4 +175,60 @@ class AutoVpnControllerTest {
         assertFalse(shouldPostAutoVpnBlockedAlert(lastAlertElapsedMs = 1_000L, nowElapsedMs = 60_999L))
         assertTrue(shouldPostAutoVpnBlockedAlert(lastAlertElapsedMs = 1_000L, nowElapsedMs = 61_000L))
     }
+
+    @Test
+    fun zeroRouteStandbyReplacesStopAndResumesOnCellularOrUntrustedWifi() {
+        assertEquals(
+            AutoVpnAction.STANDBY,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                isStandbyActive = false,
+                preferZeroRouteStandby = true,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = true,
+                isRunRequested = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = false,
+                hasCellular = true,
+                isRunRequested = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = false,
+                isRunRequested = true,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "Cafe_Public",
+                onUntrustedWifi = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
+    }
 }

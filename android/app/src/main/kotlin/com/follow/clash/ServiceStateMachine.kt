@@ -157,6 +157,12 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return startFromPreferences()
     }
 
+    suspend fun resumeFromStandby(): Boolean {
+        val options = synchronized(runLock) { runtime?.options }
+            ?: return handleStartActionWithResult()
+        return requestRestart(options).await() != null
+    }
+
     suspend fun handleStopAction() {
         if (!isRunRequested) {
             return

@@ -9,6 +9,7 @@ import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -16,7 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum _ProfileField { label, url, autoUpdateInterval }
+enum _ProfileField { label, url, certPin, autoUpdateInterval }
 
 class EditProfileView extends ConsumerStatefulWidget {
   final Profile profile;
@@ -37,6 +38,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   late final TextEditingController _labelController;
   late final TextEditingController _urlController;
   late final TextEditingController _ageSecretKeyController;
+  late final TextEditingController _certPinController;
   late final TextEditingController _autoUpdateDurationController;
   late bool _autoUpdate;
   Uint8List? _editedData;
@@ -53,6 +55,11 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     _ageSecretKeyController = TextEditingController(
       text: widget.profile.ageSecretKey,
     );
+    final initialHost = CertPinning.hostOfUrl(widget.profile.url);
+    final initialPin = initialHost == null
+        ? ''
+        : (ref.read(certPinsProvider)[initialHost] ?? '');
+    _certPinController = TextEditingController(text: initialPin);
     _autoUpdate = widget.profile.autoUpdate;
     _autoUpdateDurationController = TextEditingController(
       text: widget.profile.autoUpdateDuration.inMinutes.toString(),
@@ -96,6 +103,12 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       return (
         field: _ProfileField.url,
         message: appLocalizations.profileUrlInvalidValidationDesc,
+      );
+    }
+    if (!CertPinning.isValidSha256PinOrEmpty(_certPinController.text)) {
+      return (
+        field: _ProfileField.certPin,
+        message: appLocalizations.certPinInvalidDesc,
       );
     }
     if (!_autoUpdate) {
@@ -146,6 +159,14 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     );
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
+    if (profile.type == ProfileType.url) {
+      final host = CertPinning.hostOfUrl(profile.url);
+      if (host != null) {
+        await ref
+            .read(certPinsProvider.notifier)
+            .setPinForHost(host, _certPinController.text);
+      }
+    }
     final hasUpdate =
         current.url != profile.url ||
         current.ageSecretKey != profile.ageSecretKey;
@@ -298,6 +319,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     _labelController.dispose();
     _urlController.dispose();
     _ageSecretKeyController.dispose();
+    _certPinController.dispose();
     _fileInfoNotifier.dispose();
     _autoUpdateDurationController.dispose();
     super.dispose();
@@ -324,6 +346,12 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
               onChanged: _handleChanged,
             ),
           _AgeSecretKeyField(controller: _ageSecretKeyController),
+          if (isUrl)
+            _CertPinField(
+              controller: _certPinController,
+              invalid: issue?.field == _ProfileField.certPin,
+              onChanged: _handleChanged,
+            ),
         ],
       ),
       if (isUrl)
@@ -491,6 +519,34 @@ class _AgeSecretKeyField extends StatelessWidget {
         controller: controller,
         hintText: appLocalizations.optional,
         textInputAction: TextInputAction.next,
+      ),
+    );
+  }
+}
+
+class _CertPinField extends StatelessWidget {
+  const _CertPinField({
+    required this.controller,
+    required this.invalid,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final bool invalid;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return FormRow(
+      title: appLocalizations.certPinSha256,
+      invalid: invalid,
+      trailing: FormRowTextField(
+        controller: controller,
+        hintText: appLocalizations.optional,
+        autocorrect: false,
+        textInputAction: TextInputAction.next,
+        onChanged: onChanged,
       ),
     );
   }

@@ -9,6 +9,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'delay_health.dart';
 import 'tab.dart';
 
 class ProxiesView extends ConsumerStatefulWidget {
@@ -112,11 +113,24 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     ];
   }
 
-  IconButtonData? _buildPrimaryAction() {
+  bool _watchCurrentTabHighTimeout() {
+    if (!_isTab) return false;
+    final tabState = ref.watch(proxiesTabStateProvider);
+    final currentGroupName = tabState.currentGroupName;
+    if (currentGroupName == null) return false;
+    final group = tabState.groups.getGroup(currentGroupName);
+    if (group == null) return false;
+    return ProxyDelayHealth.watchHighTimeoutRate(ref, group);
+  }
+
+  IconButtonData? _buildPrimaryAction({required bool highTimeout}) {
     if (!_isTab) {
       return null;
     }
     final isDelayTesting = ref.watch(currentGroupDelayTestingProvider);
+    if (highTimeout && !isDelayTesting) {
+      return null;
+    }
     return IconButtonData(
       glyph: AppGlyphs.bolt,
       onPressed: () {
@@ -156,10 +170,24 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final singleDevice = ref.watch(singleDeviceGuardProvider);
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
     final picker = widget.picker;
-    final primaryAction = _buildPrimaryAction();
+    final tabHighTimeout = _watchCurrentTabHighTimeout();
+    final isTabDelayTesting = _isTab
+        ? ref.watch(currentGroupDelayTestingProvider)
+        : false;
+    final primaryAction = _buildPrimaryAction(highTimeout: tabHighTimeout);
     return Scaffold(
       isLoading: isLoading,
       resizeToAvoidBottomInset: false,
+      statusActions: [
+        if (_isTab && tabHighTimeout && !isTabDelayTesting)
+          IconButton(
+            tooltip: context.appLocalizations.proxyGroupHighTimeoutTip,
+            onPressed: () {
+              _proxiesTabKey.currentState?.delayTestCurrentGroup();
+            },
+            icon: GlyphIcon(AppGlyphs.bolt, color: context.colorScheme.warning),
+          ),
+      ],
       primaryAction: primaryAction,
       searchActions: [?primaryAction],
       iconActions: [

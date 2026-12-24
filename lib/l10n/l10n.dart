@@ -14440,6 +14440,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reached {maxRounds} rounds without matching target prefix.'**
   String ipHunterExhaustedTip(int maxRounds);
+
+  /// No description provided for @oomGuardRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root Anti-LMK Guard'**
+  String get oomGuardRootTitle;
+
+  /// No description provided for @oomGuardRootDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep oom_score_adj at -1000 while screen is on so Android LMK won\'t kill the VPN core (only writes when needed, no Magisk spam)'**
+  String get oomGuardRootDesc;
+
+  /// No description provided for @autoVpnStandbyOnWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero-route standby on Wi-Fi (Always-On)'**
+  String get autoVpnStandbyOnWifi;
+
+  /// No description provided for @autoVpnStandbyOnWifiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the VPN session parked with no default routes on trusted Wi-Fi instead of tearing down VpnService, then resume instantly on cellular'**
+  String get autoVpnStandbyOnWifiDesc;
+
+  /// No description provided for @proxyGroupHighTimeoutTip.
+  ///
+  /// In en, this message translates to:
+  /// **'High timeout rate in this group — tap to re-test delay'**
+  String get proxyGroupHighTimeoutTip;
+
+  /// No description provided for @certPinSha256.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS Certificate Pin (SHA-256)'**
+  String get certPinSha256;
+
+  /// No description provided for @certPinInvalidDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid 64-character SHA-256 hex fingerprint (colons and sha256: prefix allowed).'**
+  String get certPinInvalidDesc;
+
+  /// No description provided for @vpnAddressOverlapsFakeIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlaps the fake-IP pool ({pool}).'**
+  String vpnAddressOverlapsFakeIp(String pool);
 }
 
 class _AppLocalizationsDelegate

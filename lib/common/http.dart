@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,14 @@ class FlClashHttpOverrides extends HttpOverrides {
     String host,
     int port,
   ) {
+    final pinnedSha256 = read(certPinsProvider)[host.toLowerCase()];
+    if (pinnedSha256 != null &&
+        CertPinning.matchesPin(
+          derBytes: certificate.der,
+          expectedPin: pinnedSha256,
+        )) {
+      return true;
+    }
     final checkCertificate = read(
       appSettingProvider.select((state) => state.checkCertificate),
     );

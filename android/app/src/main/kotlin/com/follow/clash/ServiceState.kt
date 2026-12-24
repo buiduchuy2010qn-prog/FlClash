@@ -40,6 +40,8 @@ object ServiceState {
 
     suspend fun handleStartActionWithResult(): Boolean = machine.handleStartActionWithResult()
 
+    suspend fun resumeFromStandby(): Boolean = machine.resumeFromStandby()
+
     suspend fun handleStopAction() = machine.handleStopAction()
 
     suspend fun handleBroadcast(action: BroadcastAction, extra: (String) -> Long?) =

@@ -8430,4 +8430,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String ipHunterExhaustedTip(int maxRounds) {
     return 'Reached $maxRounds rounds without matching target prefix.';
   }
+
+  @override
+  String get oomGuardRootTitle => 'Garde Anti-LMK (Root)';
+
+  @override
+  String get oomGuardRootDesc =>
+      'Maintient oom_score_adj à -1000 écran allumé pour éviter l\'arrêt du cœur VPN (écrit uniquement si nécessaire)';
+
+  @override
+  String get autoVpnStandbyOnWifi => 'Veille sans route sur Wi-Fi (Always-On)';
+
+  @override
+  String get autoVpnStandbyOnWifiDesc =>
+      'Garde la session VPN en veille sans route par défaut sur un Wi-Fi de confiance au lieu d\'arrêter le service';
+
+  @override
+  String get proxyGroupHighTimeoutTip =>
+      'Taux d\'expiration élevé dans ce groupe — appuyez pour retester';
+
+  @override
+  String get certPinSha256 => 'Épinglage de certificat TLS (SHA-256)';
+
+  @override
+  String get certPinInvalidDesc =>
+      'Saisissez une empreinte SHA-256 hexadécimale valide de 64 caractères (deux-points ou sha256: acceptés).';
+
+  @override
+  String vpnAddressOverlapsFakeIp(String pool) {
+    return 'Chevauche la plage Fake-IP ($pool).';
+  }
 }

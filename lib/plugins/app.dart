@@ -432,6 +432,7 @@ class App extends AppIconSource {
     required bool trustedWifiOnly,
     required bool onUntrustedWifi,
     required List<String> trustedSsids,
+    bool standbyOnWifi = false,
   }) => _invokeBoolSafe('syncAutoVpnSettings', {
     'onCellular': onCellular,
     'offWifi': offWifi,
@@ -439,6 +440,7 @@ class App extends AppIconSource {
     'trustedWifiOnly': trustedWifiOnly,
     'onUntrustedWifi': onUntrustedWifi,
     'trustedSsids': trustedSsids,
+    'standbyOnWifi': standbyOnWifi,
   });
 
   Future<void> notifyManualVpnAction({bool started = true}) async {
