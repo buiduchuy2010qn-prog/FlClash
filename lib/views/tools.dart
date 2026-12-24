@@ -420,7 +420,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return Scaffold(
       title: l.hubTitle,
       searchState: AppBarSearchState(
-        query: _query,
         onSearch: (query) => setState(() => _query = query),
       ),
       body: Builder(

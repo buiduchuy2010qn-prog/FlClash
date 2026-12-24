@@ -31,6 +31,7 @@ internal object ShizukuTetherWatchdog {
     const val WATCHDOG_INTERVAL_MS = 2500L
     const val WATCHDOG_SCREEN_OFF_INTERVAL_MS = 5000L
     const val WATCHDOG_HEALTHY_BACKOFF_TICKS = 3
+    const val WATCHDOG_SVC_TRANSIENT_GRACE = 2
     const val BATTERY_CACHE_TTL_MS = 45_000L
     const val NEW_CLIENT_ALERT_COOLDOWN_MS = 10 * 60_000L
     const val WATCHDOG_AP_DOWN_STRIKES = 3
@@ -149,9 +150,14 @@ internal object ShizukuTetherWatchdog {
         healMaxAttempts: Int = WATCHDOG_HEAL_MAX_ATTEMPTS,
         vpnGraceLimit: Int = WATCHDOG_VPN_GRACE_POLLS,
         softVpnGraceLimit: Int = WATCHDOG_SOFT_VPN_GRACE_POLLS,
+        transientSvcMisses: Int = 0,
+        transientSvcGraceLimit: Int = 0,
     ): ShizukuTetherManager.WatchdogAction {
         if (vpnRunning && coreUp) {
             if (!svcUp) {
+                if (transientSvcGraceLimit > 0 && transientSvcMisses + 1 < transientSvcGraceLimit) {
+                    return ShizukuTetherManager.WatchdogAction.HEALTHY
+                }
                 return when {
                     consecutiveHealFailures == 0 -> ShizukuTetherManager.WatchdogAction.REATTACH_HELPER
                     consecutiveHealFailures < healMaxAttempts -> ShizukuTetherManager.WatchdogAction.HEAL
@@ -383,6 +389,7 @@ internal object ShizukuTetherWatchdog {
         var consecutiveApDown = 0
         var startupPolls = 0
         var consecutiveHealFailures = 0
+        var consecutiveSvcTransientMisses = 0
         var vpnGraceWaits = 0
         var zeroClientsSinceMs = 0L
         var consecutiveHealthyTicks = 0
@@ -408,14 +415,29 @@ internal object ShizukuTetherWatchdog {
             val strictKillSwitch = host.isStrictKillSwitch(appContext) && !host.isInVpnRestartGrace()
 
             val action = decideWatchdogAction(
-                coreUp, svcUp, hotspotUp, hotspotSeenUp, consecutiveApDown, startupPolls,
-                vpnRunning, vpnStartingOrRequested, consecutiveHealFailures, vpnGraceWaits, strictKillSwitch,
+                coreUp = coreUp,
+                svcUp = svcUp,
+                hotspotUp = hotspotUp,
+                hotspotSeenUp = hotspotSeenUp,
+                consecutiveApDown = consecutiveApDown,
+                startupPolls = startupPolls,
+                vpnRunning = vpnRunning,
+                vpnStartingOrRequested = vpnStartingOrRequested,
+                consecutiveHealFailures = consecutiveHealFailures,
+                vpnGraceWaits = vpnGraceWaits,
+                strictKillSwitch = strictKillSwitch,
+                transientSvcMisses = consecutiveSvcTransientMisses,
+                transientSvcGraceLimit = if (binderUp) WATCHDOG_SVC_TRANSIENT_GRACE else 0,
             )
             when (action) {
                 ShizukuTetherManager.WatchdogAction.HEALTHY -> {
                     consecutiveHealFailures = 0
                     vpnGraceWaits = 0
-                    if (hotspotUp) {
+                    if (!svcUp) {
+                        consecutiveHealthyTicks = 0
+                        consecutiveSvcTransientMisses++
+                    } else if (hotspotUp) {
+                        consecutiveSvcTransientMisses = 0
                         hotspotSeenUp = true
                         consecutiveApDown = 0
                         consecutiveHealthyTicks =
@@ -451,9 +473,11 @@ internal object ShizukuTetherWatchdog {
                             break
                         }
                     } else if (hotspotSeenUp) {
+                        consecutiveSvcTransientMisses = 0
                         consecutiveHealthyTicks = 0
                         consecutiveApDown++
                     } else {
+                        consecutiveSvcTransientMisses = 0
                         consecutiveHealthyTicks = 0
                         startupPolls++
                     }
@@ -461,13 +485,14 @@ internal object ShizukuTetherWatchdog {
 
                 ShizukuTetherManager.WatchdogAction.REATTACH_HELPER -> {
                     consecutiveHealthyTicks = 0
+                    consecutiveSvcTransientMisses = 0
                     if (host.tryReattachHelperOnly(appContext)) {
                         consecutiveHealFailures = 0
                         vpnGraceWaits = 0
                     } else {
                         consecutiveHealFailures++
                         vpnGraceWaits = 0
-                        if (host.tryHealTether(appContext)) {
+                        if (!binderUp && host.tryHealTether(appContext)) {
                             consecutiveHealFailures = 0
                             consecutiveApDown = 0
                         }

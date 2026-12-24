@@ -41,21 +41,28 @@ internal class UpstreamLeakTracker(
     private val startupGraceMs: Long = DEFAULT_STARTUP_GRACE_MS,
     private val leakStrikeLimit: Int = DEFAULT_LEAK_STRIKE_LIMIT,
     private val minStrikeIntervalMs: Long = DEFAULT_MIN_STRIKE_INTERVAL_MS,
+    private val missingStrikeLimit: Int = DEFAULT_MISSING_STRIKE_LIMIT,
 ) {
     private var readyAtElapsedMs: Long = 0L
     private var consecutiveLeakStrikes: Int = 0
     private var lastStrikeElapsedMs: Long = Long.MIN_VALUE
+    private var consecutiveMissingStrikes: Int = 0
+    private var lastMissingStrikeElapsedMs: Long = Long.MIN_VALUE
 
     fun markReady(elapsedMs: Long) {
         readyAtElapsedMs = elapsedMs
         consecutiveLeakStrikes = 0
         lastStrikeElapsedMs = Long.MIN_VALUE
+        consecutiveMissingStrikes = 0
+        lastMissingStrikeElapsedMs = Long.MIN_VALUE
     }
 
     fun reset() {
         readyAtElapsedMs = 0L
         consecutiveLeakStrikes = 0
         lastStrikeElapsedMs = Long.MIN_VALUE
+        consecutiveMissingStrikes = 0
+        lastMissingStrikeElapsedMs = Long.MIN_VALUE
     }
 
     fun evaluate(
@@ -63,21 +70,50 @@ internal class UpstreamLeakTracker(
         observedIface: String?,
         nowElapsedMs: Long,
     ): UpstreamHealthDecision {
-        if (expectedIface.isNullOrBlank() || readyAtElapsedMs <= 0L) {
+        val expected = expectedIface?.trim().orEmpty()
+        if (expected.isEmpty() || readyAtElapsedMs <= 0L) {
             consecutiveLeakStrikes = 0
             lastStrikeElapsedMs = Long.MIN_VALUE
+            consecutiveMissingStrikes = 0
+            lastMissingStrikeElapsedMs = Long.MIN_VALUE
             return UpstreamHealthDecision.HEALTHY
         }
         if (nowElapsedMs - readyAtElapsedMs < startupGraceMs) {
             consecutiveLeakStrikes = 0
             lastStrikeElapsedMs = Long.MIN_VALUE
+            consecutiveMissingStrikes = 0
+            lastMissingStrikeElapsedMs = Long.MIN_VALUE
             return UpstreamHealthDecision.HEALTHY
         }
-        if (!TetherClientDiscovery.isUpstreamLeaked(expectedIface, observedIface)) {
+        val observed = observedIface?.trim().orEmpty()
+        if (observed.equals(expected, ignoreCase = true)) {
             consecutiveLeakStrikes = 0
             lastStrikeElapsedMs = Long.MIN_VALUE
+            consecutiveMissingStrikes = 0
+            lastMissingStrikeElapsedMs = Long.MIN_VALUE
             return UpstreamHealthDecision.HEALTHY
         }
+        if (observed.isEmpty()) {
+            consecutiveLeakStrikes = 0
+            lastStrikeElapsedMs = Long.MIN_VALUE
+            if (consecutiveMissingStrikes >= missingStrikeLimit) {
+                return UpstreamHealthDecision.HEAL_REQUIRED
+            }
+            if (lastMissingStrikeElapsedMs != Long.MIN_VALUE &&
+                (nowElapsedMs - lastMissingStrikeElapsedMs) in 0L until minStrikeIntervalMs
+            ) {
+                return UpstreamHealthDecision.HOLD_COOLDOWN
+            }
+            consecutiveMissingStrikes++
+            lastMissingStrikeElapsedMs = nowElapsedMs
+            return when {
+                consecutiveMissingStrikes == 1 -> UpstreamHealthDecision.HEALTHY
+                consecutiveMissingStrikes >= missingStrikeLimit -> UpstreamHealthDecision.HEAL_REQUIRED
+                else -> UpstreamHealthDecision.RELOCK_PREFER_TEST
+            }
+        }
+        consecutiveMissingStrikes = 0
+        lastMissingStrikeElapsedMs = Long.MIN_VALUE
         if (consecutiveLeakStrikes >= leakStrikeLimit) {
             return UpstreamHealthDecision.HEAL_REQUIRED
         }
@@ -98,6 +134,7 @@ internal class UpstreamLeakTracker(
     companion object {
         const val DEFAULT_STARTUP_GRACE_MS = 6_000L
         const val DEFAULT_LEAK_STRIKE_LIMIT = 3
+        const val DEFAULT_MISSING_STRIKE_LIMIT = 4
         const val DEFAULT_MIN_STRIKE_INTERVAL_MS = 1_500L
     }
 }

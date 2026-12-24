@@ -245,11 +245,13 @@ object ShizukuTetherManager {
         healMaxAttempts: Int = ShizukuTetherWatchdog.WATCHDOG_HEAL_MAX_ATTEMPTS,
         vpnGraceLimit: Int = ShizukuTetherWatchdog.WATCHDOG_VPN_GRACE_POLLS,
         softVpnGraceLimit: Int = ShizukuTetherWatchdog.WATCHDOG_SOFT_VPN_GRACE_POLLS,
+        transientSvcMisses: Int = 0,
+        transientSvcGraceLimit: Int = 0,
     ): WatchdogAction = ShizukuTetherWatchdog.decideWatchdogAction(
         coreUp, svcUp, hotspotUp, hotspotSeenUp, consecutiveApDown, startupPolls,
         vpnRunning, vpnStartingOrRequested, consecutiveHealFailures, vpnGraceWaits,
         strictKillSwitch, apDownStrikeLimit, apStartupGraceLimit, healMaxAttempts,
-        vpnGraceLimit, softVpnGraceLimit,
+        vpnGraceLimit, softVpnGraceLimit, transientSvcMisses, transientSvcGraceLimit,
     )
 
     internal fun shouldUnbindAfterAsyncBind(
@@ -373,7 +375,7 @@ object ShizukuTetherManager {
             RootHotspotManager.disableIfActive(context)
             TetherSoftApHelper.recordAppSideTimeoutSnapshot(context)
             runCatching { svc.bindParentDeath(deathToken) }
-            val pfd = runCatching { svc.startTetherTun(includeUsb, 1400) }.getOrNull()
+            val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull()
             if (pfd == null) {
                 val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
                 lastError = sanitizeErrorMessage(context, rawErr).ifEmpty {
@@ -405,6 +407,15 @@ object ShizukuTetherManager {
                 )
                 stopLocked(notifyLoss = false, context = context)
                 return mapOf("ok" to false, "error" to "core_tether_failed", "message" to lastError)
+            }
+            val activated = runCatching { svc.activateTetherHotspot(includeUsb) }.getOrDefault(false)
+            if (!activated) {
+                val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
+                lastError = sanitizeErrorMessage(context, rawErr).ifEmpty {
+                    context.localizedString(CommonR.string.tether_err_start_failed, "Failed to start VPN hotspot tunnel.")
+                }
+                stopLocked(notifyLoss = false, context = context)
+                return mapOf("ok" to false, "error" to "tether_activate_failed", "message" to lastError)
             }
             active = true
             sessionStartedAtMs = System.currentTimeMillis()
@@ -634,7 +645,7 @@ object ShizukuTetherManager {
             if (!ServiceState.isVpnRunning) return false
             binder.service = svc
             runCatching { svc.bindParentDeath(deathToken) }
-            val pfd = runCatching { svc.startTetherTun(isIncludeUsb(appContext), 1400) }.getOrNull() ?: return false
+            val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull() ?: return false
             val rawFd = runCatching { pfd.detachFd() }.getOrElse {
                 runCatching { pfd.close() }
                 return false
@@ -648,6 +659,11 @@ object ShizukuTetherManager {
                 allowQuic = ShizukuTetherStatusAndDiag.shouldAllowTetherQuic(appContext),
             )
             if (coreErr.isNotEmpty()) return false
+            val activated = runCatching { svc.activateTetherHotspot(isIncludeUsb(appContext)) }.getOrDefault(false)
+            if (!activated) {
+                runCatching { Core.stopTetherTun() }
+                return false
+            }
             val savedBlocked = HotspotClientStore.effectiveBlockedMacs(appContext)
             if (savedBlocked != lastPushedBlockedMacs) {
                 runCatching {

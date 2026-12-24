@@ -1,5 +1,4 @@
-- Tối ưu cấu hình mạng Android: tắt ghi đè địa chỉ đích trên HTTP sniffer để tránh xung đột với tunnel 0đ/cổng đăng nhập, và chỉ tắt tcp-concurrent khi bật chế độ 4G & SIM 0đ để chế độ Tiêu chuẩn và Tăng tốc tận dụng kết nối đa IP mượt hơn.
-- Tiết kiệm pin và giảm đánh thức nền: tạm dừng bộ thu thống kê lưu lượng 1 phút khi thu nhỏ ứng dụng, giảm nhịp cập nhật tốc độ thông báo VPN xuống 2 giây (giữ phản hồi tức thì khi đổi trạng thái/Hotspot) và lưu đệm nút bấm thông báo không dựng lại mỗi giây.
-- Nâng cấp Bảo vệ Ngân hàng thông minh hơn: dùng bộ đệm trạng thái gỡ lỗi thay vì đọc cài đặt liên tục, giãn chu kỳ dò ứng dụng thích ứng 1.8 giây đến 3.8 giây khi ổn định và tự động ẩn cảnh báo cũ ngay khi rời ứng dụng ngân hàng.
-- Tối ưu Phát Wi-Fi VPN (Hotspot): giãn nhịp giám sát lên 5 giây khi tắt màn hình ổn định, lưu đệm kiểm tra pin 45 giây, giới hạn thời lượng WakeLock có gia hạn chống rò khóa nền, và gom nhóm thông báo thiết bị lạ kèm chống lặp 10 phút theo MAC.
-- Chống lặp thông báo nổi trong ứng dụng: tự động lọc các thông báo trùng lặp liên tiếp trong 3 giây trong khi vẫn giữ nguyên thông báo lỗi nghiêm trọng hoặc có thao tác bấm.
+- Sửa lỗi mở tab Trung tâm bị tự động bật thanh tìm kiếm và bung bàn phím trên điện thoại.
+- Vá triệt để lỗi Phát Wi-Fi VPN (Hotspot) bị kẹt "No internet, secured" trên máy tính khi Android đánh mất upstream: tự nhận diện upstream rỗng kéo dài để khóa lại ưu tiên đường hầm VPN và tự phục hồi cầu mạng.
+- Tách khởi động Phát Wi-Fi VPN thành 2 pha chuẩn (dựng testtun và bật lõi Rust đọc gói trước, rồi mới kích hoạt điểm phát & kiểm định upstream) giúp Samsung One UI không đá mất upstream sau vài chục giây.
+- Hạn chế đổi node nền cắt kết nối máy khách khi điện thoại tắt màn hình phát Wi-Fi (chỉ tự đổi khi node thực sự chết hẳn) và thêm đệm chịu lỗi cho Watchdog trước các nhịp nghẽn IPC tạm thời.

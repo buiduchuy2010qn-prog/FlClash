@@ -1,7 +1,9 @@
 package com.follow.clash.service
 
+import com.follow.clash.service.modules.BackgroundFailoverAction
 import com.follow.clash.service.modules.ConnectionRecord
 import com.follow.clash.service.modules.QuarantineTracker
+import com.follow.clash.service.modules.resolveBackgroundFailoverAction
 import com.follow.clash.service.modules.SMART_FAILOVER_FALLBACK_PROBE_URL
 import com.follow.clash.service.modules.SMART_FAILOVER_PRIMARY_PROBE_URL
 import com.follow.clash.service.modules.SMART_FAILOVER_QUARANTINE_PENALTY_MS
@@ -610,5 +612,41 @@ class BackgroundSmartFailoverLogicTest {
         override fun wallNowMs(): Long = wallNow
 
         override fun log(message: String) = Unit
+    }
+
+    @Test
+    fun `background smart failover downgrades to dead-only while hotspot is active`() {
+        assertEquals(
+            BackgroundFailoverAction.DEAD_ONLY,
+            resolveBackgroundFailoverAction(
+                autoFailoverEnabled = true,
+                flutterUiVisible = false,
+                hotspotActive = true,
+            ),
+        )
+        assertEquals(
+            BackgroundFailoverAction.FULL,
+            resolveBackgroundFailoverAction(
+                autoFailoverEnabled = true,
+                flutterUiVisible = false,
+                hotspotActive = false,
+            ),
+        )
+        assertEquals(
+            BackgroundFailoverAction.SKIP,
+            resolveBackgroundFailoverAction(
+                autoFailoverEnabled = true,
+                flutterUiVisible = true,
+                hotspotActive = true,
+            ),
+        )
+        assertEquals(
+            BackgroundFailoverAction.SKIP,
+            resolveBackgroundFailoverAction(
+                autoFailoverEnabled = false,
+                flutterUiVisible = false,
+                hotspotActive = true,
+            ),
+        )
     }
 }

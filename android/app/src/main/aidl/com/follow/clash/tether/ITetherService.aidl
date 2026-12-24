@@ -25,4 +25,6 @@ interface ITetherService {
     boolean grantWriteSecureSettings(String packageName);
     boolean applyDeveloperSettings(int devEnabled, int adbEnabled, int adbWifiEnabled);
     String resetCellularNetwork(boolean airplaneMode, int holdMs);
+    ParcelFileDescriptor prepareTestTun(int mtu);
+    boolean activateTetherHotspot(boolean includeUsb);
 }

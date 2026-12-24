@@ -725,4 +725,89 @@ class TetherSecurityAndWatchdogTest {
             ),
         )
     }
+
+    @Test
+    fun upstreamLeakTrackerRecoversFromSustainedDroppedEmptyUpstream() {
+        val tracker = UpstreamLeakTracker(
+            startupGraceMs = 6_000L,
+            leakStrikeLimit = 3,
+            minStrikeIntervalMs = 1_500L,
+            missingStrikeLimit = 4,
+        )
+        tracker.markReady(10_000L)
+
+        // Strike 1 absorbs a single transient empty blip
+        assertEquals(UpstreamHealthDecision.HEALTHY, tracker.evaluate("testtun0", "", 16_000L))
+        // Within cooldown -> HOLD_COOLDOWN
+        assertEquals(UpstreamHealthDecision.HOLD_COOLDOWN, tracker.evaluate("testtun0", "", 16_500L))
+        // Strike 2 & 3 softly relock setPreferTestNetworks without dropping Wi-Fi
+        assertEquals(UpstreamHealthDecision.RELOCK_PREFER_TEST, tracker.evaluate("testtun0", null, 17_500L))
+        assertEquals(UpstreamHealthDecision.RELOCK_PREFER_TEST, tracker.evaluate("testtun0", "", 19_000L))
+        // Strike 4 escalates to HEAL_REQUIRED so laptop escapes No-internet deadlock
+        assertEquals(UpstreamHealthDecision.HEAL_REQUIRED, tracker.evaluate("testtun0", "", 20_500L))
+        // Recovering back onto testtun0 clears missing strike history
+        assertEquals(UpstreamHealthDecision.HEALTHY, tracker.evaluate("testtun0", "testtun0", 22_000L))
+        assertEquals(UpstreamHealthDecision.HEALTHY, tracker.evaluate("testtun0", "", 24_000L))
+    }
+
+    @Test
+    fun watchdogToleratesSingleTransientSvcIpcHiccupWhenBinderAlive() {
+        // First transient miss with live binder stays HEALTHY instead of ripping down Core.stopTetherTun
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.HEALTHY,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+                strictKillSwitch = true,
+                transientSvcMisses = 0,
+                transientSvcGraceLimit = ShizukuTetherWatchdog.WATCHDOG_SVC_TRANSIENT_GRACE,
+            ),
+        )
+        // Second consecutive miss escalates to REATTACH_HELPER
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.REATTACH_HELPER,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+                strictKillSwitch = true,
+                transientSvcMisses = 1,
+                transientSvcGraceLimit = ShizukuTetherWatchdog.WATCHDOG_SVC_TRANSIENT_GRACE,
+            ),
+        )
+        // Dead binder (graceLimit = 0) escalates immediately
+        assertEquals(
+            ShizukuTetherManager.WatchdogAction.REATTACH_HELPER,
+            ShizukuTetherManager.decideWatchdogAction(
+                coreUp = true,
+                svcUp = false,
+                hotspotUp = false,
+                hotspotSeenUp = true,
+                consecutiveApDown = 0,
+                startupPolls = 0,
+                vpnRunning = true,
+                vpnStartingOrRequested = false,
+                consecutiveHealFailures = 0,
+                vpnGraceWaits = 0,
+                strictKillSwitch = true,
+                transientSvcMisses = 0,
+                transientSvcGraceLimit = 0,
+            ),
+        )
+    }
 }

@@ -596,6 +596,44 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'ToolsView opens without activating search mode or focusing an EditableText',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          scriptsProvider.overrideWith(TestScripts.new),
+          globalRulesProvider.overrideWith(TestGlobalRules.new),
+          iconSetsProvider.overrideWith(TestIconSets.new),
+          clashProvidersProvider.overrideWith(TestClashProviders.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: ToolsView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final primary = FocusManager.instance.primaryFocus;
+      final focusedWidget = primary?.context?.widget;
+      expect(focusedWidget, isNot(isA<EditableText>()));
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.takeException(), null);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
 
 class _IdleSetupAction extends SetupAction {

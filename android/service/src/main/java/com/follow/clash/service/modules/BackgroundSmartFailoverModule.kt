@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.SystemClock
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.core.Core
@@ -21,6 +22,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+
+internal enum class BackgroundFailoverAction {
+    SKIP,
+    DEAD_ONLY,
+    FULL,
+}
+
+internal fun resolveBackgroundFailoverAction(
+    autoFailoverEnabled: Boolean,
+    flutterUiVisible: Boolean,
+    hotspotActive: Boolean,
+): BackgroundFailoverAction {
+    if (flutterUiVisible || !autoFailoverEnabled) {
+        return BackgroundFailoverAction.SKIP
+    }
+    return if (hotspotActive) {
+        BackgroundFailoverAction.DEAD_ONLY
+    } else {
+        BackgroundFailoverAction.FULL
+    }
+}
 
 /**
  * Runs 24/7 Smart Failover inside the Android Foreground Service so dead/stalled/degraded
@@ -111,9 +133,19 @@ internal class BackgroundSmartFailoverModule(
         wakeScheduler = scheduler
 
         val listener: (Boolean) -> Unit = { enabled ->
-            if (enabled && running.get() && !ServiceRuntimeHooks.isFlutterUiVisible()) {
+            val action = resolveBackgroundFailoverAction(
+                autoFailoverEnabled = enabled,
+                flutterUiVisible = ServiceRuntimeHooks.isFlutterUiVisible(),
+                hotspotActive = isHotspotActive(),
+            )
+            if (running.get() && action != BackgroundFailoverAction.SKIP) {
                 scope.launch {
-                    runCatching { engine.runCheck(deadOnly = false, forceProbe = false) }
+                    runCatching {
+                        engine.runCheck(
+                            deadOnly = action == BackgroundFailoverAction.DEAD_ONLY,
+                            forceProbe = false,
+                        )
+                    }
                 }
             }
         }
@@ -133,13 +165,19 @@ internal class BackgroundSmartFailoverModule(
         tickJob = scope.launch {
             while (isActive && running.get()) {
                 delay(SMART_FAILOVER_TICK_INTERVAL_MS)
-                if (!running.get() ||
-                    !ServiceRuntimeHooks.isAutoFailoverEnabled() ||
-                    ServiceRuntimeHooks.isFlutterUiVisible()
-                ) {
-                    continue
+                if (!running.get()) continue
+                val action = resolveBackgroundFailoverAction(
+                    autoFailoverEnabled = ServiceRuntimeHooks.isAutoFailoverEnabled(),
+                    flutterUiVisible = ServiceRuntimeHooks.isFlutterUiVisible(),
+                    hotspotActive = isHotspotActive(),
+                )
+                if (action == BackgroundFailoverAction.SKIP) continue
+                runCatching {
+                    engine.runCheck(
+                        deadOnly = action == BackgroundFailoverAction.DEAD_ONLY,
+                        forceProbe = false,
+                    )
                 }
-                runCatching { engine.runCheck(deadOnly = false, forceProbe = false) }
             }
         }
     }
@@ -167,12 +205,16 @@ internal class BackgroundSmartFailoverModule(
         engine.reset()
     }
 
+    private fun isHotspotActive(): Boolean =
+        LiveTelemetry.hotspotActive.value ||
+            runCatching { ServiceRuntimeHooks.tetherListener?.isHotspotActive() == true }.getOrDefault(false)
+
     private fun scheduleStartupCheck(delayMs: Long) {
         startupJob?.cancel()
         startupJob = scope.launch {
             delay(delayMs.coerceAtLeast(0L))
             if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return@launch
-            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled()
+            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled() || isHotspotActive()
             runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
         }
     }
@@ -183,7 +225,7 @@ internal class BackgroundSmartFailoverModule(
         wakeJob = scope.launch {
             delay(delayMs.coerceAtLeast(0L))
             if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return@launch
-            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled()
+            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled() || isHotspotActive()
             runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
         }
     }
