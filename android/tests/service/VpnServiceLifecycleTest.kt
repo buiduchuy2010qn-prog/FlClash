@@ -60,6 +60,21 @@ class VpnServiceLifecycleTest {
     }
 
     @Test
+    fun `always on vpn intent stops cleanly without orphan placeholder while ProxyService is active`() {
+        val plan = resolveVpnStartCommand(
+            hasIntent = true,
+            action = android.net.VpnService.SERVICE_INTERFACE,
+            isActive = false,
+            proxyActive = true,
+        )
+
+        assertTrue(plan.promotePlaceholder)
+        assertFalse(plan.notifyStartRequested)
+        assertTrue(plan.stopSelf)
+        assertEquals(Service.START_NOT_STICKY, plan.startMode)
+    }
+
+    @Test
     fun `always on vpn intent requests start and stays non-sticky`() {
         val plan = resolveVpnStartCommand(
             hasIntent = true,

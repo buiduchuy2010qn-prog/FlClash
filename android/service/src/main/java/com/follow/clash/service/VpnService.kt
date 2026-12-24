@@ -61,10 +61,10 @@ private fun readAllowMainTunQuic(context: Context): Boolean =
             Context.MODE_PRIVATE,
         )
         shouldAllowMainTunQuic(
-            optimize4gPreset = prefs.getBoolean("flutter.optimize_4g_preset", false),
+            optimize4gPreset = prefs.getBoolean("flutter.optimize_4g_preset", true),
             speedBoostPreset = prefs.getBoolean("flutter.speed_boost_preset_v1", false),
         )
-    }.getOrDefault(true)
+    }.getOrDefault(false)
 
 private const val VPN_DNS = "198.18.0.2"
 private const val VPN_DNS6 = "fdfe:dcba:9876::2"
@@ -159,6 +159,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             hasIntent = intent != null,
             action = intent?.action,
             isActive = isActive,
+            proxyActive = ProxyService.isActive,
         )
         if (plan.promotePlaceholder) {
             ensureForegroundPlaceholder()
@@ -167,6 +168,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             notifyVpnStartRequested()
         }
         if (plan.stopSelf) {
+            clearForegroundPlaceholder()
             stopSelf(startId)
         }
         return plan.startMode
@@ -333,6 +335,13 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
         @Volatile
         private var activeInstance: VpnService? = null
+
+        internal fun stopIfIdle() {
+            val current = currentInstance ?: return
+            if (!current.modules.isStarted && !current.runs.isActive) {
+                current.stop()
+            }
+        }
 
         fun stopActive() {
             val current = currentInstance

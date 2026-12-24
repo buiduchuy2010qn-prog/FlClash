@@ -312,6 +312,9 @@ class CommonAction extends _$CommonAction {
         directory: directory,
         cancelToken: cancelToken,
         onReceiveProgress: (received, total) {
+          if (!identical(_updateCancelToken, cancelToken)) {
+            return;
+          }
           lastTotal = total;
           final now = DateTime.now();
           final elapsedMs = now.difference(lastSampleAt).inMilliseconds;
@@ -340,6 +343,9 @@ class CommonAction extends _$CommonAction {
           );
         },
         onVerifying: () {
+          if (!identical(_updateCancelToken, cancelToken)) {
+            return;
+          }
           download.value = UpdateVerifying(tag, total: lastTotal);
         },
       );
@@ -348,6 +354,9 @@ class CommonAction extends _$CommonAction {
         null => path,
       };
       if (cancelToken.cancelError case final cancelled?) throw cancelled;
+      if (!identical(_updateCancelToken, cancelToken)) {
+        return;
+      }
       download.value = UpdateReady(tag, ready);
       final isResumed =
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -361,6 +370,9 @@ class CommonAction extends _$CommonAction {
         );
       }
     } catch (error) {
+      if (!identical(_updateCancelToken, cancelToken)) {
+        return;
+      }
       download.value = null;
       await clearUpdateDownloads();
       if (error is DioException && CancelToken.isCancel(error)) {

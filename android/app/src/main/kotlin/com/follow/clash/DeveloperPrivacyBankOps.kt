@@ -241,9 +241,13 @@ internal object DeveloperPrivacyBankOps {
         )
     }
 
-    fun enableBankPrivacy(host: BankPrivacyHost, modeOverride: String? = null): Map<String, Any?> {
+    fun enableBankPrivacy(
+        host: BankPrivacyHost,
+        modeOverride: String? = null,
+        persistMode: Boolean = true,
+    ): Map<String, Any?> {
         val explicitMode = DeveloperPrivacyManager.normalizeStealthMode(modeOverride)
-        if (explicitMode != null) {
+        if (explicitMode != null && persistMode) {
             host.putStringPref(DeveloperPrivacyManager.KEY_STEALTH_MODE, explicitMode)
         }
         val effectiveMode = explicitMode ?: DeveloperPrivacyManager.resolveStealthMode(host)
@@ -266,7 +270,11 @@ internal object DeveloperPrivacyBankOps {
             hideDevOptions = hideDevOptions,
         )
 
-        val canWriteDirect = host.hasWriteSecureSettings()
+        var canWriteDirect = host.hasWriteSecureSettings()
+        if (!canWriteDirect && host.hasPrivilegedAutoGrantBackend()) {
+            host.tryGrantWriteSecureSettings()
+            canWriteDirect = host.hasWriteSecureSettings()
+        }
         if (!canWriteDirect && !host.hasPrivilegedAutoGrantBackend()) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
             host.onSyncGuard(false)
@@ -665,6 +673,16 @@ internal class AndroidBankPrivacyHost(
 
     override fun readEnabledAccessibilityServices(): List<Map<String, String>> =
         DeveloperPrivacyAutoRestore.readEnabledAccessibilityServices(app)
+
+    override fun tryGrantWriteSecureSettings(): Boolean {
+        val backendOk = runCatching {
+            ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app)
+        }.getOrDefault(false)
+        if (backendOk || hasWriteSecureSettings()) return true
+        return runCatching {
+            AdbShellGrant.grantWriteSecureSettingsViaAdb(app).granted
+        }.getOrDefault(false)
+    }
 
     override fun tryPrivilegedWrite(plan: List<Pair<String, Int>>): Boolean {
         val helper = ShizukuTetherManager.currentLiveHelper()

@@ -806,6 +806,20 @@ class ServiceStateMachineTest {
     }
 
     @Test
+    fun `handleStartActionWithResult returns false when stored configuration is missing or core fails`() = runTest {
+        val missingHost = FakeHost(backgroundScope)
+        missingHost.storedSharedState = SharedState()
+        assertFalse(missingHost.machine.handleStartActionWithResult())
+
+        val failingHost = FakeHost(backgroundScope)
+        failingHost.setupResult = Result.success("bad config")
+        assertFalse(failingHost.machine.handleStartActionWithResult())
+
+        val okHost = FakeHost(backgroundScope)
+        assertTrue(okHost.machine.handleStartActionWithResult())
+    }
+
+    @Test
     fun `handleStartAction reports a missing configuration`() = runTest {
         val host = FakeHost(backgroundScope)
         host.storedSharedState = SharedState()

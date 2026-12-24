@@ -2,11 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/action.dart';
-import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/database.dart';
-import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/advanced.dart';
 import 'package:fl_clash/views/config/dns.dart';
@@ -38,6 +34,11 @@ import '../helpers/test_database_providers.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/host_scaffold.dart';
 import 'package:prism_ui/prism_ui.dart';
+
+class _AlwaysExpertMode extends ExpertModeNotifier {
+  @override
+  bool build() => true;
+}
 
 Finder _portField(String label) => find.descendant(
   of: find.widgetWithText(FormRow, label),
@@ -131,7 +132,10 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final container = ProviderContainer(
-        overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          expertModeProvider.overrideWith(_AlwaysExpertMode.new),
+        ],
       );
       addTearDown(container.dispose);
       globalState.container = container;
@@ -151,8 +155,13 @@ void main() {
       await tester.scrollUntilVisible(
         target,
         500,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find.descendant(
+          of: find.byType(PrismListView),
+          matching: find.byType(Scrollable),
+        ),
       );
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(target);
       await tester.pumpAndSettle();
 
@@ -171,7 +180,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        expertModeProvider.overrideWith(_AlwaysExpertMode.new),
+      ],
     );
     addTearDown(container.dispose);
     globalState.container = container;
@@ -192,7 +204,7 @@ void main() {
         child: const TestApp(child: ToolsView()),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     var rebuilt = 0;
     debugOnRebuildDirtyWidget = (element, _) {
@@ -210,7 +222,10 @@ void main() {
     await tester.scrollUntilVisible(
       logsTarget,
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byType(PrismListView),
+        matching: find.byType(Scrollable),
+      ),
     );
     await Scrollable.ensureVisible(tester.element(logsTarget), alignment: 0.5);
     await tester.pumpAndSettle();
@@ -230,7 +245,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        expertModeProvider.overrideWith(_AlwaysExpertMode.new),
+      ],
     );
     addTearDown(container.dispose);
     globalState.container = container;
@@ -250,8 +268,13 @@ void main() {
     await tester.scrollUntilVisible(
       advanced,
       500,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byType(PrismListView),
+        matching: find.byType(Scrollable),
+      ),
     );
+    await Scrollable.ensureVisible(tester.element(advanced), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(advanced);
     await tester.pumpAndSettle();
 

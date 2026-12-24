@@ -1046,7 +1046,7 @@ void main() {
         });
 
         final release = await req.newestOfAllReleases(os: ReleaseOs.windows);
-        expect(release['tag_name'], 'v1.3.0-pre.2');
+        expect(release?['tag_name'], 'v1.3.0-pre.2');
       },
     );
 

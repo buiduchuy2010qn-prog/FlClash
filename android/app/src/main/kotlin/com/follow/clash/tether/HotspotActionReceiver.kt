@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.follow.clash.HotspotTileService
+import com.follow.clash.common.BroadcastLease
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.QuickActionAuth
@@ -39,7 +40,7 @@ class HotspotActionReceiver : BroadcastReceiver() {
                     }.getOrDefault(false)
                     VpnWidgetController.refreshNow(appCtx)
                     if (!started) {
-                        Handler(Looper.getMainLooper()).post {
+                        mainHandler.post {
                             Toast.makeText(
                                 appCtx,
                                 appCtx.localizedString(
@@ -53,20 +54,26 @@ class HotspotActionReceiver : BroadcastReceiver() {
                     return
                 }
                 val pendingResult = goAsync()
+                val lease = BroadcastLease { runCatching { pendingResult.finish() } }
+                val timeout = Runnable {
+                    lease.release { GlobalState.log("HotspotActionReceiver timed out: $action") }
+                }
+                mainHandler.postDelayed(timeout, BROADCAST_TIMEOUT_MILLIS)
                 GlobalState.launch {
                     try {
                         ShizukuTetherManager.toggleFromTile(appCtx)
                         if (!ShizukuTetherManager.isActive()) {
                             val err = ShizukuTetherManager.getLastError(appCtx)
                             if (err.isNotBlank()) {
-                                Handler(Looper.getMainLooper()).post {
+                                mainHandler.post {
                                     Toast.makeText(appCtx, err, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
                         VpnWidgetController.refreshNow(appCtx)
                     } finally {
-                        runCatching { pendingResult.finish() }
+                        mainHandler.removeCallbacks(timeout)
+                        lease.release()
                     }
                 }
             }
@@ -76,6 +83,11 @@ class HotspotActionReceiver : BroadcastReceiver() {
                 val notifId = intent.getIntExtra(Components.EXTRA_NOTIFICATION_ID, 0)
                 if (mac.isEmpty()) return
                 val pendingResult = goAsync()
+                val lease = BroadcastLease { runCatching { pendingResult.finish() } }
+                val timeout = Runnable {
+                    lease.release { GlobalState.log("HotspotActionReceiver timed out: $action") }
+                }
+                mainHandler.postDelayed(timeout, BROADCAST_TIMEOUT_MILLIS)
                 GlobalState.launch {
                     try {
                         ShizukuTetherManager.setClientBlocked(
@@ -94,15 +106,21 @@ class HotspotActionReceiver : BroadcastReceiver() {
                             "Blocked %1\$s from hotspot",
                             mac.uppercase(Locale.ROOT),
                         )
-                        Handler(Looper.getMainLooper()).post {
+                        mainHandler.post {
                             Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
                         }
                         VpnWidgetController.refreshNow(appCtx)
                     } finally {
-                        runCatching { pendingResult.finish() }
+                        mainHandler.removeCallbacks(timeout)
+                        lease.release()
                     }
                 }
             }
         }
+    }
+
+    private companion object {
+        const val BROADCAST_TIMEOUT_MILLIS = 8_500L
+        val mainHandler = Handler(Looper.getMainLooper())
     }
 }

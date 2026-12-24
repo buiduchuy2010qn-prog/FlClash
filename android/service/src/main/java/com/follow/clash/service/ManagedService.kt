@@ -74,6 +74,7 @@ internal fun resolveVpnStartCommand(
     hasIntent: Boolean,
     action: String?,
     isActive: Boolean,
+    proxyActive: Boolean = false,
 ): VpnStartCommandPlan {
     if (!hasIntent) {
         return VpnStartCommandPlan(
@@ -88,6 +89,14 @@ internal fun resolveVpnStartCommand(
             promotePlaceholder = !isActive,
             notifyStartRequested = false,
             stopSelf = false,
+            startMode = Service.START_NOT_STICKY,
+        )
+    }
+    if (proxyActive && !isActive) {
+        return VpnStartCommandPlan(
+            promotePlaceholder = true,
+            notifyStartRequested = false,
+            stopSelf = true,
             startMode = Service.START_NOT_STICKY,
         )
     }

@@ -82,12 +82,22 @@ ProfileOverrides profileOverrides(Ref ref, int? profileId) {
   final profile = ref.watch(profileProvider(profileId));
   return profile?.type == ProfileType.custom
       ? ref.watch(
-          patchClashConfigProvider.select(
-            (state) => profile!.overrides.overAppTun(
+          patchClashConfigProvider.select((state) {
+            final base = profile!.overrides.overAppTun(
               state.tunOverride,
               state.tunOverrideKeys,
-            ),
-          ),
+            );
+            if (base.dnsOverrideKeys.isEmpty &&
+                state.dnsOverrideKeys.isNotEmpty) {
+              return base.copyWith(
+                dns: state.dns,
+                dnsOverrideKeys: state.dnsOverrideKeys.intersection(
+                  DnsOverrideKey.normalProfileKeys,
+                ),
+              );
+            }
+            return base;
+          }),
         )
       : ref.watch(
           patchClashConfigProvider.select(

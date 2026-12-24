@@ -46,6 +46,11 @@ class SingleDeviceGuardNotifier extends PersistedBoolNotifier {
     }
     if (isDisposed) return;
     value = true;
+    reapplyLockdown();
+  }
+
+  void reapplyLockdown() {
+    if (isDisposed) return;
     ref.read(autoFailoverProvider.notifier).setEnabled(false);
     ref
         .read(appSettingProvider.notifier)
@@ -93,9 +98,14 @@ class SingleDeviceGuardNotifier extends PersistedBoolNotifier {
     final snap = _decodeSnapshot(raw);
     if (snap == null) {
       ref.read(autoFailoverProvider.notifier).setEnabled(true);
-      return;
+    } else {
+      _restoreSnapshot(snap);
     }
-    _restoreSnapshot(snap);
+    if (ref.read(optimize4gPresetProvider)) {
+      ref.read(optimize4gPresetProvider.notifier).applyMobilePreset();
+    } else if (ref.read(speedBoostPresetProvider)) {
+      ref.read(speedBoostPresetProvider.notifier).applySpeedPreset();
+    }
   }
 
   String _encodeSnapshot(bool autoFailover) {

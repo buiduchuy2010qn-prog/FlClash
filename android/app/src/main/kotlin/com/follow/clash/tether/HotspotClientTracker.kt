@@ -97,22 +97,29 @@ class HotspotClientTracker {
         val nextOnlineKeys = linkedSetOf<String>()
         val perMacDeltas = linkedMapOf<String, Pair<Long, Long>>()
 
+        val connectedMacs = normalizedClients.mapNotNull { it.mac.takeIf { mac -> mac.isNotEmpty() } }.toSet()
         if (traffic.perMac.isNotEmpty()) {
+            val observedMacs = linkedSetOf<String>()
             for ((rawMac, curr) in traffic.perMac) {
                 val mac = TetherUserService.normalizeMac(rawMac) ?: continue
+                observedMacs.add(mac)
                 val currUp = curr.first.coerceAtLeast(0L)
                 val currDown = curr.second.coerceAtLeast(0L)
-                if (lastPollMs >= 0L) {
-                    val prev = prevPerMac[mac]
-                    val upDelta = if (prev == null) currUp else if (currUp >= prev.first) currUp - prev.first else currUp
-                    val downDelta = if (prev == null) currDown else if (currDown >= prev.second) currDown - prev.second else currDown
+                val prev = prevPerMac[mac]
+                if (lastPollMs >= 0L && prev != null) {
+                    val upDelta = if (currUp >= prev.first) currUp - prev.first else currUp
+                    val downDelta = if (currDown >= prev.second) currDown - prev.second else currDown
                     perMacDeltas[mac] = upDelta to downDelta
+                } else if (lastPollMs >= 0L) {
+                    perMacDeltas[mac] = 0L to 0L
                 }
                 prevPerMac[mac] = currUp to currDown
             }
-            prevPerMac.keys.retainAll(traffic.perMac.keys.mapNotNull { TetherUserService.normalizeMac(it) }.toSet())
-        } else {
+            prevPerMac.keys.retainAll(observedMacs + connectedMacs)
+        } else if (connectedMacs.isEmpty()) {
             prevPerMac.clear()
+        } else {
+            prevPerMac.keys.retainAll(connectedMacs)
         }
 
         val newlyBlocked = mutableListOf<QuotaBlockEvent>()
@@ -161,7 +168,7 @@ class HotspotClientTracker {
                     hostname = client.hostname,
                     firstSeenMs = nowMs,
                     lastSeenMs = nowMs,
-                    onlineSeconds = dtSec,
+                    onlineSeconds = 0L,
                     rxBytes = addDown,
                     txBytes = addUp,
                     estimatedTraffic = estimated,

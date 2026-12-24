@@ -1,7 +1,6 @@
-- Sửa lỗi đo ping trong app cao hơn Speedtest (khắc phục lỗi đợi trạng thái HTTP/1.1 trên nhân Concord khi đo độ trễ thống nhất và bật sẵn đo độ trễ ấm ở chế độ Tối ưu 4G).
-- Khôi phục nút Tối ưu mạng một chạm ở góc trên Tổng quan và tự động hiển thị thẻ Điều khiển nhanh cho máy nâng cấp.
-- Đồng bộ tên tab thanh điều hướng thành Trung tâm cho khớp tiêu đề bên trong.
-- Cho phép lưu lượng QUIC ở chế độ Tiêu chuẩn (chỉ chặn QUIC khi bật Tối ưu 4G).
-- Cho phép xem chi tiết gói, thiết bị và kiểm tra bảo mật cho bất kỳ hồ sơ nào trong danh sách Hồ sơ.
-- Hiển thị trạng thái Phát Wi-Fi VPN và Ẩn gỡ lỗi Ngân hàng theo thời gian thực ngay trên thẻ Điều khiển nhanh.
-- Đưa mục ghép đôi ADB/Shizuku ra ngoài trong Phát Wi-Fi VPN khi chưa cấp quyền.
+- Sửa lỗi chồng chữ dưới thanh tiêu đề trên 5 bảng cài đặt (Tối ưu mạng, Chẩn đoán mạng, Riêng tư, Cài đặt Proxy, Ghi lưu lượng) và khắc phục tràn giao diện thẻ Điều khiển nhanh ở chế độ xoay ngang/màn hình rộng.
+- Khắc phục nhân Concord chống DPI decoy222: tách bộ đệm TTL riêng cho Wi-Fi và 4G, thoát kẹt khóa TTL 6 giờ, sửa dò hop trên Android/Linux, giải phóng socket thừa và xử lý an toàn khi hủy gói mồi.
+- Kích hoạt lại bộ phát hiện đứng lưu lượng 15 giây của Tự động đổi node, đồng bộ chặn QUIC mặc định trên cả TUN chính và TUN phát Wi-Fi khi bật Tối ưu 4G, và sửa chế độ Toàn cục chọn đúng node trong Speedtest và Chẩn đoán.
+- Nâng độ bền Phát Wi-Fi VPN và ADB không dây: tự nạp lại cổng TCP 5555 khi máy kết nối lại Wi-Fi, tăng thời gian chạy lệnh giữ nền chống hệ thống đóng tiến trình, sửa sai số đếm dữ liệu khách khi đọc thiếu một nhịp, và đổi ưu tiên định tuyến Root Hotspot tránh đụng luật mạng hệ thống.
+- Sửa Ẩn gỡ lỗi Ngân hàng tự cấp quyền trước khi tắt ADB, không ghi đè chế độ Giữ Hotspot khi ẩn nhanh từ thông báo, bảo toàn lịch tự khôi phục khi máy ngủ sâu, và giữ nguyên phiên cài đặt cập nhật OTA khi chuyển màn hình.
+- Sửa sao lưu/khôi phục chế độ Gộp không làm mất cài đặt Smart Hub hiện có, phối hợp đồng bộ giữa Bảo vệ 1 thiết bị và chế độ 4G/Tăng tốc, và hiển thị đầy đủ đơn vị tốc độ dùng gói cước hàng ngày.

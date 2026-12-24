@@ -85,7 +85,7 @@ class _PrivacySafetySheetState extends ConsumerState<PrivacySafetySheet> {
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
-                top: context.sectionsTopPadding,
+                top: context.contentTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
               sliver: SliverList.list(

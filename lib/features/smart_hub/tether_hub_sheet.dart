@@ -201,6 +201,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         _lanGatewayIp = gatewayIp;
         _liveRootActive = rootActive;
       });
+    } catch (_) {
+      if (mounted && _loadingAndroid) {
+        setState(() => _loadingAndroid = false);
+      }
     } finally {
       _refreshingAndroid = false;
     }

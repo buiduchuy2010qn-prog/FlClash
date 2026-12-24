@@ -173,7 +173,10 @@ class BackupAction extends _$BackupAction {
     };
     bool? restoredHideTimeout;
     if (rawExtras != null) {
-      restoredHideTimeout = await _restoreSmartHubExtras(rawExtras);
+      restoredHideTimeout = await _restoreSmartHubExtras(
+        rawExtras,
+        isOverride: isOverride,
+      );
     }
     if (!ref.mounted) {
       return;
@@ -238,13 +241,17 @@ class BackupAction extends _$BackupAction {
     }
   }
 
-  Future<bool?> _restoreSmartHubExtras(Map<String, dynamic> rawExtras) async {
+  Future<bool?> _restoreSmartHubExtras(
+    Map<String, dynamic> rawExtras, {
+    required bool isOverride,
+  }) async {
     final plugin = ref.read(mobileAppPluginProvider);
     ref.read(dailyTrafficProvider.notifier).discardPendingSave();
     bool? restoredHideTimeout;
     try {
       await SmartHubBackupCodec.restoreExtras(
         rawExtras,
+        isOverride: isOverride,
         importHotspotState: plugin == null
             ? null
             : (rawJson) async {
@@ -340,9 +347,11 @@ class BackupAction extends _$BackupAction {
     ref.read(portalAccountsProvider);
     if (ref.read(optimize4gPresetProvider)) {
       ref.read(optimize4gPresetProvider.notifier).applyOwnPreset();
-    }
-    if (ref.read(speedBoostPresetProvider)) {
+    } else if (ref.read(speedBoostPresetProvider)) {
       ref.read(speedBoostPresetProvider.notifier).applyOwnPreset();
+    }
+    if (ref.read(singleDeviceGuardProvider)) {
+      ref.read(singleDeviceGuardProvider.notifier).reapplyLockdown();
     }
     if (ref.read(mobileAppPluginProvider) != null) {
       await cellular.pushAutoVpnSettings();

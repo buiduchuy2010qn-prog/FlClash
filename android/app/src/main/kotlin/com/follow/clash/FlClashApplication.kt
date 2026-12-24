@@ -11,8 +11,12 @@ import com.follow.clash.tether.ShizukuTetherManager
 import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class FlClashApplication : Application() {
+    private val tetherLifecycleMutex = Mutex()
+
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
         GlobalState.init(this)
@@ -25,14 +29,18 @@ class FlClashApplication : Application() {
                 val appCtx = context.applicationContext
                 BankGuardService.sync(appCtx)
                 GlobalState.launch(Dispatchers.IO) {
-                    if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
-                        ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
-                    } else if (
-                        (ShizukuTetherManager.isAutoShareOnVpn(appCtx) ||
-                            ShizukuTetherManager.shouldRestoreSession(appCtx)) &&
-                        !ShizukuTetherManager.isActive()
-                    ) {
-                        ShizukuTetherManager.start(appCtx, vpnRunning = true)
+                    tetherLifecycleMutex.withLock {
+                        if (!ServiceState.isVpnRunning) return@withLock
+                        if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
+                            ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
+                        } else if (
+                            (ShizukuTetherManager.isAutoShareOnVpn(appCtx) ||
+                                ShizukuTetherManager.shouldRestoreSession(appCtx)) &&
+                            !ShizukuTetherManager.isActive()
+                        ) {
+                            ShizukuTetherManager.start(appCtx, vpnRunning = true)
+                        }
+                        RootHotspotManager.restoreAfterVpnRestartIfNeeded(appCtx)
                     }
                 }
             }
@@ -41,25 +49,32 @@ class FlClashApplication : Application() {
                 val appCtx = context.applicationContext
                 ShizukuTetherManager.prepareForVpnRestart()
                 ShizukuTetherManager.stopForVpnRestart(appCtx)
+                RootHotspotManager.prepareForVpnRestart(appCtx)
             }
 
             override fun onVpnStopped(context: Context) {
                 val appCtx = context.applicationContext
                 GlobalState.launch(Dispatchers.IO) {
-                    if (ShizukuTetherManager.isInVpnRestartGrace()) {
-                        ShizukuTetherManager.stopForVpnRestart(appCtx)
-                    } else {
-                        ShizukuTetherManager.stopIfActive(appCtx)
+                    tetherLifecycleMutex.withLock {
+                        if (ServiceState.isVpnRunning) return@withLock
+                        if (ShizukuTetherManager.isInVpnRestartGrace()) {
+                            ShizukuTetherManager.stopForVpnRestart(appCtx)
+                        } else {
+                            ShizukuTetherManager.stopIfActive(appCtx)
+                        }
+                        RootHotspotManager.disableIfActive(appCtx)
                     }
-                    RootHotspotManager.disableIfActive(appCtx)
                 }
             }
 
             override fun onVpnRevoked(context: Context) {
                 val appCtx = context.applicationContext
                 GlobalState.launch(Dispatchers.IO) {
-                    ShizukuTetherManager.stopForVpnLoss(appCtx)
-                    RootHotspotManager.disableIfActive(appCtx)
+                    tetherLifecycleMutex.withLock {
+                        ShizukuTetherManager.stopForVpnLoss(appCtx)
+                        RootHotspotManager.clearPendingRestartRestore()
+                        RootHotspotManager.disableIfActive(appCtx)
+                    }
                 }
             }
 
@@ -71,11 +86,13 @@ class FlClashApplication : Application() {
         AutoVpnController.launch()
         BankGuardService.sync(this)
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&
-            !DeveloperPrivacyManager.isBankPrivacyActive(this)
-        ) {
-            com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            com.follow.clash.tether.AdbTetherLauncher.registerWifiReconnectObserver(this)
+            if (com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&
+                !DeveloperPrivacyManager.isBankPrivacyActive(this)
+            ) {
+                com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(this)
+            }
         }
     }
 

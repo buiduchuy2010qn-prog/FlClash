@@ -550,4 +550,50 @@ class TetherSecurityAndWatchdogTest {
         )
         assertTrue(TetherSoftApHelper.shouldApplySoftApBlockedMacs(null, emptySet()))
     }
+
+    @Test
+    fun tetherQuicMatchesMainTunAndRootHotspotAvoidsNetdRule18000() {
+        assertFalse(ShizukuTetherStatusAndDiag.shouldAllowTetherQuic(optimize4gPreset = true))
+        assertTrue(ShizukuTetherStatusAndDiag.shouldAllowTetherQuic(optimize4gPreset = false))
+        assertEquals("17900", RootHotspotManager.RULE_PREF)
+        assertTrue(RootHotspotManager.buildEnableScript().contains("pref 17900"))
+        assertFalse(RootHotspotManager.buildEnableScript().contains("pref 18000"))
+
+        assertTrue(
+            AdbTetherLauncher.shouldAutoPromoteTcpOnWifi(
+                tcpModeEnabled = true,
+                hasWifi = true,
+                hotspotActive = false,
+                tcpPortListening = false,
+                bankPrivacyActive = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.shouldAutoPromoteTcpOnWifi(
+                tcpModeEnabled = true,
+                hasWifi = true,
+                hotspotActive = true,
+                tcpPortListening = false,
+                bankPrivacyActive = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.shouldAutoPromoteTcpOnWifi(
+                tcpModeEnabled = true,
+                hasWifi = true,
+                hotspotActive = false,
+                tcpPortListening = true,
+                bankPrivacyActive = false,
+            ),
+        )
+        assertFalse(
+            AdbTetherLauncher.shouldAutoPromoteTcpOnWifi(
+                tcpModeEnabled = true,
+                hasWifi = true,
+                hotspotActive = false,
+                tcpPortListening = false,
+                bankPrivacyActive = true,
+            ),
+        )
+    }
 }

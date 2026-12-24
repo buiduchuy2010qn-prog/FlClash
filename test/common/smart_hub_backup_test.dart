@@ -201,7 +201,9 @@ void main() {
       expect(await preferences.getDecoyTtl(), 7);
       expect(await preferences.getTlsFragment(), isTrue);
       expect(await preferences.getOptimize4gPreset(), isTrue);
-      expect(await preferences.getSpeedBoostPreset(), isTrue);
+      // Presets are mutually exclusive: 4G preset takes precedence when both
+      // flags were true in an older/corrupted backup.
+      expect(await preferences.getSpeedBoostPreset(), isFalse);
       expect(await preferences.getAutoFailover(), isTrue);
       expect(await preferences.getPrivacyScreenShield(), isTrue);
       expect(await preferences.getAutoVpnOnCellular(), isTrue);
@@ -494,7 +496,10 @@ void main() {
 
         expect(target.read(adBlockShieldProvider), isTrue);
         expect(target.read(optimize4gPresetProvider), isTrue);
-        expect(target.read(autoFailoverProvider), isTrue);
+        // Single-device guard lockdown disables autoFailover and closes
+        // connections on switch so restored devices don't trip session caps.
+        expect(target.read(autoFailoverProvider), isFalse);
+        expect(target.read(appSettingProvider).closeConnections, isTrue);
         expect(target.read(privacyScreenShieldProvider), isTrue);
         expect(target.read(customSniOverrideProvider), 'edge.example.org');
         expect(target.read(expiryAlertsEnabledProvider), isFalse);

@@ -48,6 +48,7 @@ Future<void> ensureQuickControlDashboardCard(
   container
       .read(appSettingProvider.notifier)
       .update((state) => state.copyWith(dashboardWidgets: next));
+  await preferences.saveConfig(container.read(configProvider));
 }
 
 class Bootstrap {

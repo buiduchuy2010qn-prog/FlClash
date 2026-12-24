@@ -137,15 +137,19 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     suspend fun handleStartAction() {
+        handleStartActionWithResult()
+    }
+
+    suspend fun handleStartActionWithResult(): Boolean {
         if (isRunRequested) {
-            return
+            return true
         }
         val tile = host.tile()
         if (tile != null) {
             tile.handleStart()
-            return
+            return true
         }
-        startFromPreferences()
+        return startFromPreferences()
     }
 
     suspend fun handleStopAction() {
@@ -252,20 +256,25 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     // The intent is claimed before the Core is set up, so a second action that lands meanwhile
     // toggles this start off instead of racing a second setup against it.
-    private suspend fun startFromPreferences() {
+    private suspend fun startFromPreferences(): Boolean {
         val request = createRequest(running = true)
         val state = restoreSharedState(host.loadSharedState())
         val options = state.vpnOptions
         if (state.setupParams == null || options == null) {
             host.showToast(MISSING_CONFIG_MESSAGE)
             abandon(request)
-            return
+            return false
         }
         if (!setupCore(state)) {
             abandon(request)
-        } else if (launchStart(request, options, StartKind.START).await() == StartOutcome.FAILED) {
-            host.showToast(START_FAILED_MESSAGE)
+            return false
         }
+        val outcome = launchStart(request, options, StartKind.START).await()
+        if (outcome == StartOutcome.FAILED) {
+            host.showToast(START_FAILED_MESSAGE)
+            return false
+        }
+        return true
     }
 
     private fun launchStart(

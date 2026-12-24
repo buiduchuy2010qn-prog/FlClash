@@ -610,15 +610,17 @@ internal object ShizukuTetherStatusAndDiag {
     fun buildTetherTunOptions(allowQuic: Boolean): String =
         """{"mtu":1400,"allow-quic":$allowQuic}"""
 
-    fun shouldAllowTetherQuic(context: Context): Boolean {
+    internal fun shouldAllowTetherQuic(optimize4gPreset: Boolean): Boolean = !optimize4gPreset
+
+    fun shouldAllowTetherQuic(context: Context): Boolean = runCatching {
         val flutterPrefs = context.applicationContext.getSharedPreferences(
             FLUTTER_PREFS,
             Context.MODE_PRIVATE,
         )
-        val optimize4g = flutterPrefs.getBoolean("flutter.optimize_4g_preset", false)
-        val speedBoost = flutterPrefs.getBoolean("flutter.speed_boost_preset_v1", false)
-        return speedBoost && !optimize4g
-    }
+        shouldAllowTetherQuic(
+            optimize4gPreset = flutterPrefs.getBoolean("flutter.optimize_4g_preset", true),
+        )
+    }.getOrDefault(false)
 
     private fun JsonObject.str(key: String): String {
         val el = get(key) ?: return ""

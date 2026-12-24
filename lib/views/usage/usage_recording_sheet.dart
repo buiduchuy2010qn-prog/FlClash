@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -33,7 +34,7 @@ class TrafficRecordingSheet extends ConsumerWidget {
       body: Builder(
         builder: (context) => ListView(
           padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
+            top: context.contentTopPadding,
             bottom: 20 + context.bottomInset,
           ),
           children: [
@@ -65,7 +66,7 @@ class TrafficRecordingSheet extends ConsumerWidget {
                   DetailRow(
                     title: l.quotaForecast,
                     value: Text(
-                      '${forecast.avgDailyBytes.traffic.value}/d',
+                      '${forecast.avgDailyBytes.traffic.show}/d',
                       style: AppTextStyle.subheadline
                           .of(context, emphasized: true)
                           .toTabular,
@@ -73,7 +74,6 @@ class TrafficRecordingSheet extends ConsumerWidget {
                   ),
               ],
             ),
-            const SizedBox(height: infoSectionSpacing),
             generateSection(
               title: l.trafficTierDeepTitle,
               last: true,

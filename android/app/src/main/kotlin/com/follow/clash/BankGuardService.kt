@@ -50,6 +50,7 @@ class BankGuardService : Service() {
         }
     }
 
+    private val watcherLock = Any()
     private var watcherJob: Job? = null
     private var lastQueryMs: Long = 0L
     private var lastAlertPkg: String? = null
@@ -80,11 +81,15 @@ class BankGuardService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    screenInteractive = false
-                    stopWatcherLoop()
+                    synchronized(watcherLock) {
+                        screenInteractive = false
+                        stopWatcherLoopLocked()
+                    }
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
-                    screenInteractive = true
+                    synchronized(watcherLock) {
+                        screenInteractive = true
+                    }
                     scheduleRefreshState(delayMs = 0L)
                 }
             }
@@ -222,17 +227,25 @@ class BankGuardService : Service() {
     }
 
     private fun startWatcherLoop() {
-        if (watcherJob?.isActive == true) return
-        lastQueryMs = (System.currentTimeMillis() - 3_000L).coerceAtLeast(0L)
-        watcherJob = serviceScope.launch {
-            while (isActive) {
-                runCatching { pollForegroundBankApp() }
-                delay(POLL_INTERVAL_MS)
+        synchronized(watcherLock) {
+            if (!screenInteractive || watcherJob?.isActive == true) return
+            lastQueryMs = (System.currentTimeMillis() - 3_000L).coerceAtLeast(0L)
+            watcherJob = serviceScope.launch {
+                while (isActive) {
+                    runCatching { pollForegroundBankApp() }
+                    delay(POLL_INTERVAL_MS)
+                }
             }
         }
     }
 
     private fun stopWatcherLoop() {
+        synchronized(watcherLock) {
+            stopWatcherLoopLocked()
+        }
+    }
+
+    private fun stopWatcherLoopLocked() {
         watcherJob?.cancel()
         watcherJob = null
     }

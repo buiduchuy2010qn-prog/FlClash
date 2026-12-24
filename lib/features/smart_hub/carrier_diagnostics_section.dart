@@ -247,9 +247,12 @@ class _CarrierDiagnosticsSectionState
   }
 
   Future<void> _enableSmoothZeroRated() async {
-    await ref.read(optimize4gPresetProvider.notifier).enablePreset();
-    if (!mounted) return;
-    await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    await applyNetworkModeChoice(
+      ref,
+      NetworkModeChoice.optimize4g,
+      syncTunnel: () =>
+          ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel(),
+    );
     if (!mounted) return;
     dialogs.showBanner(
       context.appLocalizations.optimize4gAppliedTip,
@@ -261,6 +264,7 @@ class _CarrierDiagnosticsSectionState
     visible: ref.read(visibleGroupsStateProvider).value,
     allGroups: ref.read(groupsProvider),
     selectedMap: ref.read(selectedMapProvider),
+    preferGlobal: ref.read(patchClashConfigProvider).mode == Mode.global,
   );
 
   Map<String, int?> _delaysForGroup(Group group) {

@@ -36,8 +36,13 @@ internal class AppPackageInstaller(
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val sessionLock = Any()
+
     @Volatile
     private var activeInstallSessionId: Int? = null
+
+    @Volatile
+    private var activeSessionCommitted = false
 
     @Volatile
     private var activeApk: File? = null
@@ -105,16 +110,32 @@ internal class AppPackageInstaller(
             application.packageManager.packageInstaller.unregisterSessionCallback(sessionCallback)
         }
         pendingInstallApk = null
-        val sid = activeInstallSessionId
-        clearActiveSessionState()
-        if (sid != null) {
+        val sid: Int?
+        val shouldAbandon: Boolean
+        synchronized(sessionLock) {
+            sid = activeInstallSessionId
+            shouldAbandon = shouldAbandonSessionOnUnregister(
+                sessionId = sid,
+                committed = activeSessionCommitted,
+                awaitingConfirmation = awaitingConfirmation,
+            )
+            clearActiveSessionStateLocked()
+        }
+        if (shouldAbandon && sid != null) {
             runCatching { application.packageManager.packageInstaller.abandonSession(sid) }
         }
         installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
     }
 
     private fun clearActiveSessionState() {
+        synchronized(sessionLock) {
+            clearActiveSessionStateLocked()
+        }
+    }
+
+    private fun clearActiveSessionStateLocked() {
         activeInstallSessionId = null
+        activeSessionCommitted = false
         activeApk = null
         awaitingConfirmation = false
         confirmationLaunchedAtMs = 0L
@@ -358,7 +379,10 @@ internal class AppPackageInstaller(
             }
         }
         val sessionId = installer.createSession(params)
-        activeInstallSessionId = sessionId
+        synchronized(sessionLock) {
+            activeInstallSessionId = sessionId
+            activeSessionCommitted = false
+        }
         try {
             installer.openSession(sessionId).use { session ->
                 apk.inputStream().use { input ->
@@ -368,10 +392,18 @@ internal class AppPackageInstaller(
                     }
                 }
                 session.commit(installStatusIntent(sessionId).intentSender)
+                synchronized(sessionLock) {
+                    if (activeInstallSessionId == sessionId) {
+                        activeSessionCommitted = true
+                    }
+                }
             }
         } catch (error: Exception) {
-            if (activeInstallSessionId == sessionId) {
-                activeInstallSessionId = null
+            synchronized(sessionLock) {
+                if (activeInstallSessionId == sessionId) {
+                    activeInstallSessionId = null
+                    activeSessionCommitted = false
+                }
             }
             runCatching { installer.abandonSession(sessionId) }
             throw error
@@ -475,6 +507,12 @@ internal class AppPackageInstaller(
             Intent(context, UpdateInstallStatusReceiver::class.java).apply {
                 action = INSTALL_STATUS_ACTION
             }
+
+        internal fun shouldAbandonSessionOnUnregister(
+            sessionId: Int?,
+            committed: Boolean,
+            awaitingConfirmation: Boolean,
+        ): Boolean = sessionId != null && !committed && !awaitingConfirmation
 
         internal fun shouldResolveAsAbandonedOnResume(sessionExists: Boolean): Boolean =
             !sessionExists

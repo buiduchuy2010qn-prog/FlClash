@@ -197,16 +197,15 @@ internal object TetherShellContext {
             commands.add("device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1")
             commands.add("device_config put activity_manager max_phantom_processes 2147483647 >/dev/null 2>&1")
         }
-        commands.add("cmd appops set com.android.shell WAKE_LOCK allow >/dev/null 2>&1")
         val pkg = appPackageName?.trim().orEmpty()
         if (pkg.isNotEmpty() && SAFE_PACKAGE_REGEX.matches(pkg)) {
             commands.add("dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1")
+            commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
+            commands.add("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1")
             commands.add("cmd appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1")
             commands.add("cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1")
             commands.add("cmd appops set $pkg START_FOREGROUND allow >/dev/null 2>&1")
             commands.add("cmd appops set $pkg WAKE_LOCK allow >/dev/null 2>&1")
-            commands.add("cmd activity set-standby-bucket $pkg active >/dev/null 2>&1")
-            commands.add("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1")
             commands.add("cmd appops set $pkg GET_USAGE_STATS allow >/dev/null 2>&1")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 commands.add("pm grant $pkg android.permission.POST_NOTIFICATIONS >/dev/null 2>&1")
@@ -214,6 +213,7 @@ internal object TetherShellContext {
             commands.add("pm grant $pkg android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1")
             commands.add("pm grant $pkg android.permission.ACCESS_COARSE_LOCATION >/dev/null 2>&1")
         }
+        commands.add("cmd appops set com.android.shell WAKE_LOCK allow >/dev/null 2>&1")
         if (commands.isEmpty()) return
         val script = commands.joinToString("; ")
         val worker = Thread {
@@ -221,7 +221,7 @@ internal object TetherShellContext {
                 val proc = ProcessBuilder("sh", "-c", script)
                     .redirectErrorStream(true)
                     .start()
-                if (!proc.waitFor(4000L, TimeUnit.MILLISECONDS)) {
+                if (!proc.waitFor(15_000L, TimeUnit.MILLISECONDS)) {
                     proc.destroyForcibly()
                 }
             }

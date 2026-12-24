@@ -57,31 +57,15 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     super.dispose();
   }
 
-  String _networkOptimizeSubtitle(AppLocalizations l) {
-    final mode = ref.watch(currentNetworkModeProvider);
-    final autoDecoy = ref.watch(autoDecoySniProvider);
-    final modeText = switch (mode) {
-      NetworkModeChoice.optimize4g => l.networkMode4gTitle,
-      NetworkModeChoice.speedBoost => l.networkModeSpeedTitle,
-      NetworkModeChoice.standard => l.networkModeStandardTitle,
-    };
-    return autoDecoy ? '$modeText · Decoy ON' : modeText;
-  }
-
   List<_HubEntry> _buildUtilityEntries(AppLocalizations l) {
     return [
       (
         title: l.networkOptimizeTitle,
-        subtitle: _networkOptimizeSubtitle(l),
+        subtitle: l.networkMode4gTitle,
         keywords:
             '4g 0d viettel vina speed boost dpi decoy sni fragment adblock',
         expert: false,
-        item: ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.bolt),
-          title: Text(l.networkOptimizeTitle),
-          subtitle: Text(_networkOptimizeSubtitle(l)),
-          widget: const NetworkOptimizeSheet(),
-        ),
+        item: const _NetworkOptimizeItem(),
       ),
       (
         title: l.tetherHubTitle,
@@ -374,33 +358,27 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         ),
       ];
     }
+    final standardHits = [
+      for (final hit in hits)
+        if (!hit.expert) hit.item,
+    ];
+    final expertHits = [
+      for (final hit in hits)
+        if (hit.expert) hit.item,
+    ];
     return [
-      generateSection(
-        title: l.hubTitle,
-        last: true,
-        items: [
-          for (final hit in hits)
-            hit.expert
-                ? Stack(
-                    children: [
-                      hit.item,
-                      Positioned(
-                        top: 6,
-                        right: 40,
-                        child: IgnorePointer(
-                          child: Text(
-                            l.expertBadgeLabel,
-                            style: AppTextStyle.caption2
-                                .of(context, emphasized: true)
-                                .copyWith(color: context.colorScheme.primary),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : hit.item,
-        ],
-      ),
+      if (standardHits.isNotEmpty)
+        generateSection(
+          title: l.hubTitle,
+          last: expertHits.isEmpty,
+          items: standardHits,
+        ),
+      if (expertHits.isNotEmpty)
+        generateSection(
+          title: l.hubAdvancedSection,
+          last: true,
+          items: expertHits,
+        ),
     ];
   }
 
@@ -457,6 +435,29 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NetworkOptimizeItem extends ConsumerWidget {
+  const _NetworkOptimizeItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final mode = ref.watch(currentNetworkModeProvider);
+    final autoDecoy = ref.watch(autoDecoySniProvider);
+    final modeText = switch (mode) {
+      NetworkModeChoice.optimize4g => l.networkMode4gTitle,
+      NetworkModeChoice.speedBoost => l.networkModeSpeedTitle,
+      NetworkModeChoice.standard => l.networkModeStandardTitle,
+    };
+    final subtitle = autoDecoy ? '$modeText · Decoy ON' : modeText;
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.bolt),
+      title: Text(l.networkOptimizeTitle),
+      subtitle: Text(subtitle),
+      widget: const NetworkOptimizeSheet(),
     );
   }
 }

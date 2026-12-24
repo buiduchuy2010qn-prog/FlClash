@@ -4,7 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
 import android.os.UserManager
+import com.follow.clash.common.BroadcastLease
 import com.follow.clash.common.GlobalState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -19,6 +22,11 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
         val pendingResult = goAsync()
+        val lease = BroadcastLease { runCatching { pendingResult.finish() } }
+        val timeout = Runnable {
+            lease.release { GlobalState.log("BootReceiver timed out: $action") }
+        }
+        mainHandler.postDelayed(timeout, BROADCAST_TIMEOUT_MILLIS)
         GlobalState.launch {
             try {
                 runCatching { DeveloperPrivacyManager.handleDeviceBoot(ctx) }
@@ -41,13 +49,16 @@ class BootReceiver : BroadcastReceiver() {
             } catch (error: Exception) {
                 GlobalState.log("BootReceiver failed: $error")
             } finally {
-                runCatching { pendingResult.finish() }
+                mainHandler.removeCallbacks(timeout)
+                lease.release()
             }
         }
     }
 
     private companion object {
         const val BOOT_START_DELAY_MS = 3_000L
+        const val BROADCAST_TIMEOUT_MILLIS = 8_500L
+        val mainHandler = Handler(Looper.getMainLooper())
         val SUPPORTED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,

@@ -451,8 +451,13 @@ object ShizukuTetherManager {
     }
 
     fun stopForVpnRestart(context: Context = GlobalState.application) {
-        runCatching { Core.stopTetherTun() }
-        GlobalState.log("Preserving hotspot SoftAP during intentional VPN restart")
+        synchronized(lock) {
+            if (!isInVpnRestartGrace() && ServiceState.isVpnRunning) {
+                return
+            }
+            runCatching { Core.stopTetherTun() }
+            GlobalState.log("Preserving hotspot SoftAP during intentional VPN restart")
+        }
     }
 
     fun onVpnDisconnected(context: Context = GlobalState.application) {

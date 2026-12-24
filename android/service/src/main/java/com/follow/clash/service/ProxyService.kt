@@ -58,8 +58,10 @@ class ProxyService : Service(), ManagedService, RunResources {
         return START_NOT_STICKY
     }
 
-    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) =
+    override fun start(run: RunId, options: VpnOptions, admitted: () -> Boolean) {
+        VpnService.stopIfIdle()
         runs.start(run, options, admitted)
+    }
 
     override fun holds(run: RunId): Boolean = runs.holds(run)
 
@@ -81,6 +83,9 @@ class ProxyService : Service(), ManagedService, RunResources {
     companion object {
         @Volatile
         private var currentInstance: ProxyService? = null
+
+        internal val isActive: Boolean
+            get() = currentInstance?.let { it.modules.isStarted || it.runs.isActive } == true
 
         fun stopActive() {
             currentInstance?.stop()

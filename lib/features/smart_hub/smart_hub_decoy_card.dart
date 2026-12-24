@@ -61,14 +61,27 @@ class _SmartHubDecoySniSectionState
         if (mounted) setState(() => _counts = null);
         return;
       }
+      final (
+        autoDecoy,
+        customDecoy,
+        decoyMethod,
+        decoyTtl,
+        tlsFragment,
+      ) = await (
+        ref.read(autoDecoySniProvider.notifier).ensureHydrated(),
+        ref.read(customDecoySniProvider.notifier).ensureHydrated(),
+        ref.read(decoyMethodProvider.notifier).ensureHydrated(),
+        ref.read(decoyTtlProvider.notifier).ensureHydrated(),
+        ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
+      ).wait;
       final raw = await ref.read(coreHandlerProvider).readConfig(profileId);
       if (!mounted) return;
       final settings = TlsEvasionSettings(
-        autoDecoySni: ref.read(autoDecoySniProvider),
-        customDecoySni: ref.read(customDecoySniProvider),
-        decoyMethod: ref.read(decoyMethodProvider),
-        decoyTtl: ref.read(decoyTtlProvider),
-        tlsFragment: ref.read(tlsFragmentProvider),
+        autoDecoySni: autoDecoy,
+        customDecoySni: customDecoy,
+        decoyMethod: decoyMethod,
+        decoyTtl: decoyTtl,
+        tlsFragment: tlsFragment,
       );
       setState(() {
         _loadedProfileId = profileId;

@@ -314,9 +314,7 @@ class App extends AppIconSource {
     };
   }
 
-  Future<bool> hasRootAccess() async {
-    return await methodChannel.invokeMethod<bool>('hasRootAccess') ?? false;
-  }
+  Future<bool> hasRootAccess() => _invokeBoolSafe('hasRootAccess');
 
   Future<bool> removeCaCertificateWithRoot(List<int> der) async {
     final removed = await methodChannel.invokeMethod<bool>(

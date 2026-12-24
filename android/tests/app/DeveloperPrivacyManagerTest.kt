@@ -396,4 +396,41 @@ class DeveloperPrivacyManagerTest {
         )
         assertEquals(0, host.globalSettings[DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER])
     }
+
+    @Test
+    fun persistModeFalsePreservesStoredModeAndExpiredDeadlineStaysPersistedWhileStealthActive() {
+        val host = FakeBankPrivacyHost(permissionGranted = true, sdkInt = 34, wifiConnected = true)
+        host.putStringPref(
+            DeveloperPrivacyManager.KEY_STEALTH_MODE,
+            DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
+        )
+
+        val res = DeveloperPrivacyManager.enableBankPrivacy(
+            host,
+            modeOverride = DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY,
+            persistMode = false,
+        )
+        assertEquals(true, res["ok"])
+        assertEquals(
+            "Temporary override must not clobber saved keep_hotspot mode",
+            DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
+            host.getStringPref(DeveloperPrivacyManager.KEY_STEALTH_MODE),
+        )
+
+        // Simulate Doze-delayed expired deadline while stealth is still active
+        val expiredDeadline = System.currentTimeMillis() - 60_000L
+        host.putStringPref(
+            DeveloperPrivacyManager.KEY_STEALTH_MODE,
+            DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY,
+        )
+        host.putLongPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS, expiredDeadline)
+        val status = DeveloperPrivacyManager.getStatusMap(host)
+        assertEquals(true, status["stealthActive"])
+        assertEquals(0L, status["autoRestoreDeadlineMs"])
+        assertEquals(
+            "Persisted expired deadline must survive status polling until restore executes",
+            expiredDeadline,
+            host.getLongPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS, 0L),
+        )
+    }
 }

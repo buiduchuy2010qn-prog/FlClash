@@ -31,6 +31,11 @@ import '../helpers/test_app.dart';
 import '../helpers/host_scaffold.dart';
 import '../helpers/test_profiles.dart';
 
+class _AlwaysExpertMode extends ExpertModeNotifier {
+  @override
+  bool build() => true;
+}
+
 Finder _glyph(Glyph glyph) => find.byGlyph(glyph);
 
 void main() {
@@ -489,7 +494,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [expertModeProvider.overrideWith(_AlwaysExpertMode.new)],
+      );
       addTearDown(container.dispose);
       globalState.container = container;
       container.read(viewSizeProvider.notifier).value = const Size(1400, 1000);
@@ -507,8 +514,16 @@ void main() {
       await tester.scrollUntilVisible(
         generalItem,
         500,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find.descendant(
+          of: find.byType(PrismListView),
+          matching: find.byType(Scrollable),
+        ),
       );
+      await Scrollable.ensureVisible(
+        tester.element(generalItem),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(generalItem);
       await tester.pumpAndSettle();
       expect(find.byType(GeneralView), findsOneWidget);
@@ -1415,7 +1430,7 @@ void main() {
       await tester.pump();
 
       final scrollable = find.descendant(
-        of: find.byType(ToolsView),
+        of: find.byType(PrismListView),
         matching: find.byType(Scrollable),
       );
       ScrollPosition position() =>

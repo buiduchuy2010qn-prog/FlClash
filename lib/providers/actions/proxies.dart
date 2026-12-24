@@ -158,6 +158,7 @@ class ProxiesAction extends _$ProxiesAction {
     selectedMap: ref.read(
       currentProfileProvider.select((state) => state?.selectedMap ?? {}),
     ),
+    preferGlobal: ref.read(patchClashConfigProvider).mode == Mode.global,
     allowNonSelectorFallback: true,
   );
 

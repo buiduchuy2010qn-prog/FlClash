@@ -77,51 +77,65 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     required String subtitle,
     required Color? accent,
     required VoidCallback onTap,
+    required bool dense,
   }) {
     final colors = context.colorScheme;
     final density = DashboardDensityScope.of(context);
+    final pad = dense
+        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+        : EdgeInsets.all(density.isCompact ? 8 : 10);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(density.isCompact ? 8 : 10),
-        decoration: ShapeDecoration(
-          color: DashboardColors.of(context).tone,
-          shape: AppShape.all(14),
-        ),
-        child: Row(
-          spacing: 8,
-          children: [
-            GlyphIcon(
-              glyph,
-              size: 18,
-              color: accent ?? colors.onSurfaceVariant,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showIcon =
+              !constraints.hasBoundedWidth || constraints.maxWidth >= 96;
+          return Container(
+            padding: pad,
+            decoration: ShapeDecoration(
+              color: DashboardColors.of(context).tone,
+              shape: AppShape.all(dense ? 12 : 14),
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.footnote.of(context, emphasized: true),
+            child: Row(
+              spacing: showIcon ? (dense ? 6 : 8) : 0,
+              children: [
+                if (showIcon)
+                  GlyphIcon(
+                    glyph,
+                    size: dense ? 16 : 18,
+                    color: accent ?? colors.onSurfaceVariant,
                   ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.caption2
-                        .of(context)
-                        .copyWith(color: accent ?? colors.onSurfaceVariant),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.footnote.of(
+                          context,
+                          emphasized: true,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyle.caption2
+                            .of(context)
+                            .copyWith(color: accent ?? colors.onSurfaceVariant),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -187,6 +201,8 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     );
     final isAndroid =
         system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
+    final density = DashboardDensityScope.of(context);
+    final dense = isAndroid && density.isDesktop;
     final dpiSub = autoDecoy
         ? '${_modeShort(context, mode)} · Decoy'
         : _modeShort(context, mode);
@@ -205,6 +221,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
       accent: mode != NetworkModeChoice.standard || autoDecoy
           ? colors.primary
           : null,
+      dense: dense,
       onTap: () => unawaited(showNetworkOptimizeSheet(context)),
     );
     final hotspotTile = _tile(
@@ -215,53 +232,61 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
           : l.quickControlHotspotLanTitle,
       subtitle: hotspotSub,
       accent: hotspotAccent,
+      dense: dense,
       onTap: () => _openAndRefresh(() => showTetherHubSheet(context)),
+    );
+    final topRow = Row(
+      spacing: dense ? 6 : 8,
+      children: [
+        Expanded(child: dpiTile),
+        Expanded(child: hotspotTile),
+      ],
+    );
+    final bottomRow = Row(
+      spacing: dense ? 6 : 8,
+      children: [
+        Expanded(
+          child: _tile(
+            context,
+            glyph: AppGlyphs.lock,
+            title: l.quickControlBankTitle,
+            subtitle: bankSub,
+            accent: bankAccent,
+            dense: dense,
+            onTap: () => _openAndRefresh(() => showBankPrivacySheet(context)),
+          ),
+        ),
+        Expanded(
+          child: _tile(
+            context,
+            glyph: AppGlyphs.radar,
+            title: l.quickControlDoctorTitle,
+            subtitle: l.smartSelfHealRun,
+            accent: null,
+            dense: dense,
+            onTap: () => unawaited(showNetworkDoctorSheet(context)),
+          ),
+        ),
+      ],
     );
 
     return DashboardCard(
       semanticLabel: l.quickControlTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+        spacing: dense ? 4 : 8,
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.sliders,
             title: l.quickControlTitle,
           ),
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(child: dpiTile),
-              Expanded(child: hotspotTile),
-            ],
-          ),
-          if (isAndroid)
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: _tile(
-                    context,
-                    glyph: AppGlyphs.lock,
-                    title: l.quickControlBankTitle,
-                    subtitle: bankSub,
-                    accent: bankAccent,
-                    onTap: () =>
-                        _openAndRefresh(() => showBankPrivacySheet(context)),
-                  ),
-                ),
-                Expanded(
-                  child: _tile(
-                    context,
-                    glyph: AppGlyphs.radar,
-                    title: l.quickControlDoctorTitle,
-                    subtitle: l.smartSelfHealRun,
-                    accent: null,
-                    onTap: () => unawaited(showNetworkDoctorSheet(context)),
-                  ),
-                ),
-              ],
-            ),
+          if (dense) ...[
+            Expanded(child: topRow),
+            Expanded(child: bottomRow),
+          ] else ...[
+            topRow,
+            if (isAndroid) bottomRow,
+          ],
         ],
       ),
     );

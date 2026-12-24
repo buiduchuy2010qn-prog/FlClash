@@ -243,6 +243,13 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
         _scheduleStartupCheck();
       }
     });
+    ref.listen(trafficsProvider, (_, next) {
+      if (!_shouldRunDartMonitor() || _probing || _inCooldown()) return;
+      final latest = next.list.lastOrNull;
+      if (latest != null) {
+        unawaited(recordTrafficTick(latest));
+      }
+    });
     ref.listen(profilesProvider, (prev, next) {
       if (_applyingFailoverSwitch) return;
       final id = ref.read(currentProfileIdProvider);

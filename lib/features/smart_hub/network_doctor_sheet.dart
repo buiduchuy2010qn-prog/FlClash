@@ -112,7 +112,7 @@ class _NetworkDoctorSheetState extends ConsumerState<NetworkDoctorSheet>
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
-                top: context.sectionsTopPadding,
+                top: context.contentTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
               sliver: SliverList.list(
@@ -146,17 +146,14 @@ class _NetworkDoctorSheetState extends ConsumerState<NetworkDoctorSheet>
                         ),
                     ],
                   ),
-                  const SizedBox(height: infoSectionSpacing),
                   SmartHubDiagnosticsSection(
                     profile: profile,
                     footprint: _footprint,
                     footprintLoading: _footprintLoading,
                     onRefreshFootprint: _refreshFootprint,
                   ),
-                  if (_footprint != null) ...[
-                    const SizedBox(height: infoSectionSpacing),
+                  if (_footprint != null)
                     SmartHubTopConsumersSection(footprint: _footprint),
-                  ],
                 ],
               ),
             ),

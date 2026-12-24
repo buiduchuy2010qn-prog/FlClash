@@ -131,9 +131,7 @@ class AdbPairingService : Service() {
 
     private fun promoteForegroundOrNotify(notification: Notification): Boolean {
         if (startForegroundCompat(notification)) return true
-        if (!hasNotificationPermission(this)) return false
-        notifyForeground(notification)
-        return true
+        return false
     }
 
     private fun startForegroundCompat(notification: Notification): Boolean = runCatching {
@@ -727,7 +725,9 @@ class AdbPairingService : Service() {
         }
 
         fun submitCode(context: Context, code: String, host: String?, port: Int) {
+            if (!hasNotificationPermission(context)) return
             val app = context.applicationContext
+            ensureChannel(app)
             val intent = Intent(app, AdbPairingService::class.java).apply {
                 action = ACTION_SUBMIT_CODE
                 putExtra(EXTRA_CODE, code)

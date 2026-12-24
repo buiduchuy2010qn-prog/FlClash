@@ -75,6 +75,8 @@ internal interface BankPrivacyHost {
 
     fun tryPrivilegedWrite(plan: List<Pair<String, Int>>): Boolean = false
 
+    fun tryGrantWriteSecureSettings(): Boolean = false
+
     fun onStopHotspotIfActive() = Unit
 
     fun onScheduleAutoRestore(minutes: Int): Long = 0L
@@ -398,10 +400,12 @@ object DeveloperPrivacyManager {
         val autoRestoreMinutes = normalizeAutoRestoreMinutes(host.getIntPref(KEY_AUTO_RESTORE_MINUTES, 0))
         var autoRestoreDeadlineMs = host.getLongPref(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
         val nowMs = System.currentTimeMillis()
-        if (autoRestoreDeadlineMs > 0L && (!stealthActive || autoRestoreDeadlineMs <= nowMs)) {
+        if (autoRestoreDeadlineMs > 0L && !stealthActive) {
             host.putLongPref(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
             autoRestoreDeadlineMs = 0L
         }
+        val displayedAutoRestoreDeadlineMs =
+            if (autoRestoreDeadlineMs > nowMs) autoRestoreDeadlineMs else 0L
         val adbPaired = host.isAdbPaired()
         val canAutoGrant = (host.sdkInt >= Build.VERSION_CODES.R && adbPaired) ||
             host.hasPrivilegedAutoGrantBackend()
@@ -428,7 +432,7 @@ object DeveloperPrivacyManager {
             "canAutoGrant" to canAutoGrant,
             "oem" to host.detectOem(),
             "autoRestoreMinutes" to autoRestoreMinutes,
-            "autoRestoreDeadlineMs" to autoRestoreDeadlineMs,
+            "autoRestoreDeadlineMs" to displayedAutoRestoreDeadlineMs,
             "enabledAccessibilityServices" to host.readEnabledAccessibilityServices(),
             "customSafeApps" to parseCustomSafeApps(host.getStringPref(KEY_CUSTOM_SAFE_APPS)),
             "canPinShortcuts" to host.canPinShortcuts(),
@@ -517,18 +521,39 @@ object DeveloperPrivacyManager {
     fun setPersistentGuardEnabled(context: Context, enabled: Boolean): Map<String, Any?> =
         DeveloperPrivacyBankOps.setPersistentGuardEnabled(context, enabled)
 
-    fun setBankStealthMode(context: Context, hide: Boolean, modeOverride: String? = null): Map<String, Any?> =
+    fun setBankStealthMode(
+        context: Context,
+        hide: Boolean,
+        modeOverride: String? = null,
+        persistMode: Boolean = true,
+    ): Map<String, Any?> =
         if (hide) {
-            DeveloperPrivacyBankOps.enableBankPrivacy(AndroidBankPrivacyHost(context.applicationContext), modeOverride)
+            DeveloperPrivacyBankOps.enableBankPrivacy(
+                AndroidBankPrivacyHost(context.applicationContext),
+                modeOverride,
+                persistMode = persistMode,
+            )
         } else {
             DeveloperPrivacyBankOps.disableBankPrivacy(AndroidBankPrivacyHost(context.applicationContext))
         }
 
-    fun enableBankPrivacy(context: Context, modeOverride: String? = null): Map<String, Any?> =
-        DeveloperPrivacyBankOps.enableBankPrivacy(AndroidBankPrivacyHost(context.applicationContext), modeOverride)
+    fun enableBankPrivacy(
+        context: Context,
+        modeOverride: String? = null,
+        persistMode: Boolean = true,
+    ): Map<String, Any?> =
+        DeveloperPrivacyBankOps.enableBankPrivacy(
+            AndroidBankPrivacyHost(context.applicationContext),
+            modeOverride,
+            persistMode = persistMode,
+        )
 
-    internal fun enableBankPrivacy(host: BankPrivacyHost, modeOverride: String? = null): Map<String, Any?> =
-        DeveloperPrivacyBankOps.enableBankPrivacy(host, modeOverride)
+    internal fun enableBankPrivacy(
+        host: BankPrivacyHost,
+        modeOverride: String? = null,
+        persistMode: Boolean = true,
+    ): Map<String, Any?> =
+        DeveloperPrivacyBankOps.enableBankPrivacy(host, modeOverride, persistMode = persistMode)
 
     fun disableBankPrivacy(context: Context): Map<String, Any?> =
         DeveloperPrivacyBankOps.disableBankPrivacy(AndroidBankPrivacyHost(context.applicationContext))

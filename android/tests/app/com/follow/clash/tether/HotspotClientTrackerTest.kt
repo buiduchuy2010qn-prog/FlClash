@@ -406,4 +406,74 @@ class HotspotClientTrackerTest {
         assertEquals(1, earlierEntry["deviceCount"])
         assertEquals(564_900L, earlierEntry["totalBytes"])
     }
+
+    @Test
+    fun transientEmptyPerMacPollPreservesBaselineAndSeedsNewClientAtZero() {
+        val tracker = HotspotClientTracker()
+        val macA = "aa:bb:cc:dd:ee:30"
+        val macB = "aa:bb:cc:dd:ee:31"
+        val day = "2026-12-24"
+
+        // Poll 1: seed macA
+        tracker.onPoll(
+            nowMs = 1_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA)),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 10_000L,
+                tunDownBytes = 20_000L,
+                perMac = mapOf(macA to (10_000L to 20_000L)),
+            ),
+        )
+        // Poll 2: macA sends +1000/+2000
+        tracker.onPoll(
+            nowMs = 6_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA)),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 11_000L,
+                tunDownBytes = 22_000L,
+                perMac = mapOf(macA to (11_000L to 22_000L)),
+            ),
+        )
+        // Poll 3: transient empty perMac poll must NOT wipe prevPerMac[macA]
+        tracker.onPoll(
+            nowMs = 11_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA)),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 11_000L,
+                tunDownBytes = 22_000L,
+                perMac = emptyMap(),
+            ),
+        )
+        // Poll 4: perMac recovers (+500/+700) and macB appears with pre-existing lifetime counters
+        tracker.onPoll(
+            nowMs = 16_000L,
+            dayKey = day,
+            connectedClients = listOf(client(macA), client(macB, "192.168.43.11", "NewPhone")),
+            traffic = ClientTrafficSnapshot(
+                tunUpBytes = 11_500L,
+                tunDownBytes = 22_700L,
+                perMac = mapOf(
+                    macA to (11_500L to 22_700L),
+                    macB to (999_000L to 888_000L),
+                ),
+            ),
+        )
+
+        val status = tracker.buildStatusPayload(
+            listOf(client(macA), client(macB, "192.168.43.11", "NewPhone")),
+            day,
+        )
+        @Suppress("UNCHECKED_CAST")
+        val connected = status["connectedClients"] as List<Map<String, Any?>>
+        val recA = connected.first { it["mac"] == macA }
+        val recB = connected.first { it["mac"] == macB }
+        assertEquals(1_500L, recA["txBytes"])
+        assertEquals(2_700L, recA["rxBytes"])
+        assertEquals(0L, recB["txBytes"])
+        assertEquals(0L, recB["rxBytes"])
+        assertEquals(0L, recB["onlineSeconds"])
+    }
 }

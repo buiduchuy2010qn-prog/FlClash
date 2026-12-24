@@ -3,6 +3,9 @@ package com.follow.clash
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import com.follow.clash.common.BroadcastLease
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
 import com.follow.clash.widget.VpnWidgetController
@@ -15,6 +18,11 @@ class BankPrivacyActionReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         if (action !in SUPPORTED_ACTIONS) return
         val pendingResult = goAsync()
+        val lease = BroadcastLease { runCatching { pendingResult.finish() } }
+        val timeout = Runnable {
+            lease.release { GlobalState.log("BankPrivacyActionReceiver timed out: $action") }
+        }
+        mainHandler.postDelayed(timeout, BROADCAST_TIMEOUT_MILLIS)
         GlobalState.launch(Dispatchers.IO) {
             try {
                 val result = when (action) {
@@ -34,6 +42,7 @@ class BankPrivacyActionReceiver : BroadcastReceiver() {
                             app,
                             hide = true,
                             modeOverride = targetMode,
+                            persistMode = false,
                         )
                         BankGuardService.cancelBankAlert(app)
                         BankGuardService.sync(app)
@@ -55,12 +64,15 @@ class BankPrivacyActionReceiver : BroadcastReceiver() {
             } catch (error: Exception) {
                 GlobalState.log("BankPrivacyActionReceiver failed: $error")
             } finally {
-                runCatching { pendingResult.finish() }
+                mainHandler.removeCallbacks(timeout)
+                lease.release()
             }
         }
     }
 
     private companion object {
+        const val BROADCAST_TIMEOUT_MILLIS = 8_500L
+        val mainHandler = Handler(Looper.getMainLooper())
         val SUPPORTED_ACTIONS = setOf(
             Components.ACTION_HIDE_BANK_PRIVACY,
             Components.ACTION_RESTORE_BANK_PRIVACY,

@@ -114,16 +114,22 @@ abstract final class SmartHubBackupCodec {
 
   static Future<void> restoreExtras(
     Map<String, dynamic> raw, {
+    bool isOverride = true,
     Future<void> Function(String rawJson)? importHotspotState,
     Future<void> Function(String rawJson)? importBankPrivacyState,
     void Function(bool value)? setHideTimeoutProxies,
   }) async {
     final schemaV = raw['v'] is num ? (raw['v'] as num).toInt() : 0;
     await _restoreBoolFlags(raw, setHideTimeoutProxies: setHideTimeoutProxies);
-    await _restoreNumericAndTheme(raw, schemaV: schemaV);
+    await _restoreNumericAndTheme(
+      raw,
+      schemaV: schemaV,
+      isOverride: isOverride,
+    );
     await _restoreStructuredFields(
       raw,
       schemaV: schemaV,
+      isOverride: isOverride,
       importHotspotState: importHotspotState,
       importBankPrivacyState: importBankPrivacyState,
     );
@@ -166,6 +172,9 @@ abstract final class SmartHubBackupCodec {
         await entry.value(value);
       }
     }
+    if (raw['optimize4gPreset'] == true && raw['speedBoostPreset'] == true) {
+      await preferences.setSpeedBoostPreset(false);
+    }
     if (setHideTimeoutProxies != null) {
       if (raw['hideTimeoutProxies'] case final bool value) {
         setHideTimeoutProxies(value);
@@ -176,6 +185,7 @@ abstract final class SmartHubBackupCodec {
   static Future<void> _restoreNumericAndTheme(
     Map<String, dynamic> raw, {
     required int schemaV,
+    required bool isOverride,
   }) async {
     if (raw['mobileDelayTestConcurrency'] case final num value
         when value.isFinite) {
@@ -183,18 +193,18 @@ abstract final class SmartHubBackupCodec {
     }
     if (raw['decoyMethod'] case final String value) {
       await preferences.setDecoyMethod(value);
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setDecoyMethod(defaultDecoyMethod);
     }
     if (raw['decoyTtl'] case final num value when value.isFinite) {
       await preferences.setDecoyTtl(value.toInt());
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setDecoyTtl(0);
     }
     if (raw['wallpaperQuality'] case final String quality
         when _validWallpaperQualities.contains(quality.trim())) {
       await preferences.setWallpaperQuality(quality.trim());
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setWallpaperQuality(null);
     }
     if (raw['wallpaperScrimOpacity'] case final num scrim when scrim.isFinite) {
@@ -206,6 +216,7 @@ abstract final class SmartHubBackupCodec {
   static Future<void> _restoreStructuredFields(
     Map<String, dynamic> raw, {
     required int schemaV,
+    required bool isOverride,
     Future<void> Function(String rawJson)? importHotspotState,
     Future<void> Function(String rawJson)? importBankPrivacyState,
   }) async {
@@ -221,21 +232,21 @@ abstract final class SmartHubBackupCodec {
       if (raw[entry.key] case final String value
           when _isValidJsonObject(value)) {
         await entry.value(value);
-      } else if (schemaV >= 2) {
+      } else if (isOverride && schemaV >= 2) {
         await entry.value(null);
       }
     }
-    await _restorePortalFields(raw, schemaV: schemaV);
+    await _restorePortalFields(raw, schemaV: schemaV, isOverride: isOverride);
     if (raw['customSniOverride'] case final String rawSni) {
       final clean = sanitizeSniOverrideHost(rawSni);
       await preferences.setCustomSniOverride(clean.isEmpty ? null : clean);
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setCustomSniOverride(null);
     }
     if (raw['customDecoySni'] case final String rawDecoySni) {
       final clean = sanitizeSniOverrideHost(rawDecoySni);
       await preferences.setCustomDecoySni(clean.isEmpty ? null : clean);
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setCustomDecoySni(null);
     }
     if (importHotspotState != null) {
@@ -255,6 +266,7 @@ abstract final class SmartHubBackupCodec {
   static Future<void> _restorePortalFields(
     Map<String, dynamic> raw, {
     required int schemaV,
+    required bool isOverride,
   }) async {
     await preferences.clearLegacyPortalSavedPassword();
     final restoredAccounts = switch (raw['portalAccounts']) {
@@ -263,7 +275,7 @@ abstract final class SmartHubBackupCodec {
     };
     if (restoredAccounts != null) {
       await preferences.setPortalAccounts(restoredAccounts);
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setPortalAccounts(null);
     }
     final savedOrigin = switch (raw['portalSavedOrigin']) {
@@ -272,7 +284,7 @@ abstract final class SmartHubBackupCodec {
     };
     if (savedOrigin != null) {
       await preferences.setPortalSavedOrigin(savedOrigin);
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setPortalSavedOrigin(null);
     }
     final savedEmail = switch (raw['portalSavedEmail']) {
@@ -281,7 +293,7 @@ abstract final class SmartHubBackupCodec {
     };
     if (savedEmail.isNotEmpty) {
       await preferences.setPortalSavedEmail(savedEmail);
-    } else if (schemaV >= 2) {
+    } else if (isOverride && schemaV >= 2) {
       await preferences.setPortalSavedEmail(null);
     }
   }

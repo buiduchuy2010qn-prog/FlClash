@@ -35,13 +35,20 @@ final activeProxyTargetProvider = Provider<ActiveProxyTarget?>((ref) {
   if (groups.isEmpty) return null;
   final allGroups = ref.watch(groupsProvider);
   final selectedMap = ref.watch(selectedMapProvider);
+  final mode = ref.watch(
+    patchClashConfigProvider.select((state) => state.mode),
+  );
   final defaultTestUrl = ref.watch(
     patchClashConfigProvider.select((state) => state.testUrl),
   );
-  final visiblePrimary =
-      groups.firstWhereOrNull((g) => g.type == GroupType.Selector) ??
+  final primary =
+      resolvePrimarySelectorGroup(
+        visible: groups,
+        allGroups: allGroups,
+        selectedMap: selectedMap,
+        preferGlobal: mode == Mode.global,
+      ) ??
       groups.first;
-  final primary = allGroups.getGroup(visiblePrimary.name) ?? visiblePrimary;
   final selected = primary.getCurrentSelectedName(
     selectedMap[primary.name] ?? '',
   );
@@ -405,28 +412,13 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     return group.getCurrentSelectedName(selectedMap[group.name] ?? '');
   }
 
-  Group? _resolvePrimarySelectorGroup() {
-    final visible = ref.read(visibleGroupsStateProvider).value;
-    final allGroups = ref.read(groupsProvider);
-    final seed =
-        visible.firstWhereOrNull((g) => g.type == GroupType.Selector) ??
-        allGroups.firstWhereOrNull((g) => g.type == GroupType.Selector);
-    if (seed == null) return null;
-    final selectedMap = ref.read(selectedMapProvider);
-    var current = allGroups.getGroup(seed.name) ?? seed;
-    final visited = <String>{current.name};
-    for (var i = 0; i < 8; i++) {
-      final pick = current.getCurrentSelectedName(
-        selectedMap[current.name] ?? '',
-      );
-      if (pick.isEmpty || visited.contains(pick)) break;
-      final next = allGroups.getGroup(pick);
-      if (next == null || next.type != GroupType.Selector) break;
-      visited.add(pick);
-      current = next;
-    }
-    return current.type == GroupType.Selector ? current : null;
-  }
+  Group? _resolvePrimarySelectorGroup() => resolvePrimarySelectorGroup(
+    visible: ref.read(visibleGroupsStateProvider).value,
+    allGroups: ref.read(groupsProvider),
+    selectedMap: ref.read(selectedMapProvider),
+    preferGlobal: ref.read(patchClashConfigProvider).mode == Mode.global,
+    allowNonSelectorFallback: false,
+  );
 
   Map<String, int?> _delaysForGroup(Group group) {
     final groups = ref.read(groupsProvider);

@@ -512,14 +512,16 @@ class Request {
     return release;
   }
 
-  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) {
+  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) async {
     return switch (channel) {
-      UpdateChannel.stable => latestRelease(),
-      UpdateChannel.pre => newestOfAllReleases(),
+      UpdateChannel.stable => await latestRelease(),
+      UpdateChannel.pre =>
+        await newestOfAllReleases() ??
+            (throw const FormatException('No release in the feed')),
     };
   }
 
-  Future<Map<String, dynamic>> newestOfAllReleases({
+  Future<Map<String, dynamic>?> newestOfAllReleases({
     SelfUpdateAsset? asset,
     ReleaseOs? os,
   }) => _releases.newestOfAllReleases(asset: asset, os: os);

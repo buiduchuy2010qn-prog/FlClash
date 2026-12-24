@@ -473,11 +473,14 @@ object AutoVpnController {
             AutoVpnAction.START -> {
                 if (VpnService.prepare(ctx) == null) {
                     GlobalState.launch {
-                        runCatching { ServiceState.handleStartAction() }
+                        val started = runCatching { ServiceState.handleStartActionWithResult() }
                             .onFailure { err ->
                                 GlobalState.log("AutoVpn start failed: $err")
-                                notifyBlockedBackgroundStart(ctx)
                             }
+                            .getOrDefault(false)
+                        if (!started) {
+                            notifyBlockedBackgroundStart(ctx)
+                        }
                     }
                 } else {
                     notifyBlockedBackgroundStart(ctx)

@@ -33,7 +33,7 @@ class ProxySettingsSheet extends ConsumerWidget {
       body: Builder(
         builder: (context) => ListView(
           padding: context.listInsets.page(
-            top: context.sectionsTopPadding,
+            top: context.contentTopPadding,
             bottom: 20 + context.bottomInset,
           ),
           children: [

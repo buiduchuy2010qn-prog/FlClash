@@ -272,6 +272,9 @@ abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
     if (isSiblingActive) {
       reapplySibling();
     }
+    if (ref.read(singleDeviceGuardProvider)) {
+      ref.read(singleDeviceGuardProvider.notifier).reapplyLockdown();
+    }
   });
 }
 
@@ -332,9 +335,24 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
 
   @override
   void onHydrated(bool saved) {
-    if (saved && _migratedOnRead) {
+    if (!saved) return;
+    if (_migratedOnRead) {
       _migratedOnRead = false;
       applyMobilePreset();
+      return;
+    }
+    final clash = ref.read(patchClashConfigProvider);
+    if (!clash.unifiedDelay ||
+        !clash.generalOverrideKeys.contains(GeneralOverrideKey.unifiedDelay)) {
+      ref.read(patchClashConfigProvider.notifier).update((state) {
+        return state.copyWith(
+          unifiedDelay: true,
+          generalOverrideKeys: {
+            ...state.generalOverrideKeys,
+            GeneralOverrideKey.unifiedDelay,
+          },
+        );
+      });
     }
   }
 

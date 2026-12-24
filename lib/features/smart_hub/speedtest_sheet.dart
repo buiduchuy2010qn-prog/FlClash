@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -171,6 +172,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
       visible: visible,
       allGroups: allGroups,
       selectedMap: selectedMap,
+      preferGlobal: ref.read(patchClashConfigProvider).mode == Mode.global,
       allowNonSelectorFallback: false,
     );
   }

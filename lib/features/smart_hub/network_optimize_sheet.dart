@@ -112,7 +112,7 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
-                top: context.sectionsTopPadding,
+                top: context.contentTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
               sliver: SliverList.list(
@@ -152,10 +152,8 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: infoSectionSpacing),
                   const SmartHubDecoySniSection(),
-                  if (showAndroid) ...[
-                    const SizedBox(height: infoSectionSpacing),
+                  if (showAndroid)
                     generateSection(
                       title: l.carrierAssistantTitle,
                       items: [
@@ -173,8 +171,6 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
                         ),
                       ],
                     ),
-                  ],
-                  const SizedBox(height: infoSectionSpacing),
                   generateSection(
                     title: l.adBlockShieldTitle,
                     last: true,

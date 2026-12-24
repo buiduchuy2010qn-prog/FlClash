@@ -2,7 +2,9 @@ package com.follow.clash.tether
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
@@ -27,8 +29,54 @@ object AdbTetherLauncher {
     private const val BINDER_TIMEOUT_SECONDS = 14L
     private const val WARM_FAILURE_COOLDOWN_MS = 25_000L
     private val warming = AtomicBoolean(false)
+    private val wifiObserverRegistered = AtomicBoolean(false)
     @Volatile
     private var lastWarmFailureAtMs: Long = 0L
+
+    internal fun shouldAutoPromoteTcpOnWifi(
+        tcpModeEnabled: Boolean,
+        hasWifi: Boolean,
+        hotspotActive: Boolean,
+        tcpPortListening: Boolean,
+        bankPrivacyActive: Boolean,
+    ): Boolean = tcpModeEnabled && hasWifi && !hotspotActive && !tcpPortListening && !bankPrivacyActive
+
+    fun registerWifiReconnectObserver(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (!wifiObserverRegistered.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: run {
+            wifiObserverRegistered.set(false)
+            return
+        }
+        val req = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .build()
+        runCatching {
+            cm.registerNetworkCallback(
+                req,
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        if (!AdbPairClient.isPaired(app) || DeveloperPrivacyManager.isBankPrivacyActive(app)) {
+                            return
+                        }
+                        if (ShizukuTetherManager.isActive()) return
+                        resetWarmCooldown()
+                        thread(name = "flclash-adb-wifi-rearm", isDaemon = true) {
+                            runCatching { Thread.sleep(1500L) }
+                            if (!ShizukuTetherManager.isActive() &&
+                                !DeveloperPrivacyManager.isBankPrivacyActive(app)
+                            ) {
+                                ensureDaemonWarmAsync(app)
+                            }
+                        }
+                    }
+                },
+            )
+        }.onFailure {
+            wifiObserverRegistered.set(false)
+        }
+    }
 
     fun resetWarmCooldown() {
         lastWarmFailureAtMs = 0L
@@ -42,17 +90,28 @@ object AdbTetherLauncher {
     fun ensureDaemonWarmAsync(context: Context) {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !AdbPairClient.isPaired(app)) return
-        if (AdbHelperRegistry.live() != null) return
+        if (DeveloperPrivacyManager.isBankPrivacyActive(app)) return
+        val configuredTcp = AdbPairClient.getTcpPort(app)
+        val hasWifi = hasWifiTransport(app)
+        val daemonAlreadyLive = AdbHelperRegistry.live() != null
+        val tcpListening = AdbPorts.isPortListening(configuredTcp, 150)
+        val needTcpPromote = shouldAutoPromoteTcpOnWifi(
+            tcpModeEnabled = AdbPairClient.isTcpMode(app),
+            hasWifi = hasWifi,
+            hotspotActive = ShizukuTetherManager.isActive(),
+            tcpPortListening = tcpListening,
+            bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+        )
+        if (daemonAlreadyLive && !needTcpPromote) return
         if (!warming.compareAndSet(false, true)) return
         thread(name = "flclash-adb-warm", isDaemon = true) {
             try {
-                if (AdbHelperRegistry.live() != null) return@thread
-                if (AdbHelperRegistry.isDaemonWakePortAlive(app)) {
+                if (AdbHelperRegistry.live() == null && AdbHelperRegistry.isDaemonWakePortAlive(app)) {
                     AdbHelperRegistry.wakeExistingDaemon(app, 3500L)
                     lastWarmFailureAtMs = 0L
-                    return@thread
+                    if (!needTcpPromote) return@thread
                 }
-                val hasTcpPort = AdbPorts.isPortListening(AdbPairClient.getTcpPort(app), 150) ||
+                val hasTcpPort = AdbPorts.isPortListening(configuredTcp, 150) ||
                     AdbPairClient.getActiveTcpPortThisBoot(app) > 0
                 if (!hasTcpPort) {
                     val lastFail = lastWarmFailureAtMs
@@ -60,7 +119,11 @@ object AdbTetherLauncher {
                         return@thread
                     }
                 }
-                if (hasWifiTransport(app) || hasTcpPort) {
+                if (needTcpPromote && AdbHelperRegistry.live() != null && !ShizukuTetherManager.isActive()) {
+                    promoteTcpModeIfTlsAvailable(app, configuredTcp)
+                    return@thread
+                }
+                if (hasWifi || hasTcpPort) {
                     runCatching { launchOrAttach(app, backgroundWarm = true) }
                         .onSuccess { lastWarmFailureAtMs = 0L }
                         .onFailure { err ->
@@ -70,6 +133,37 @@ object AdbTetherLauncher {
                 }
             } finally {
                 warming.set(false)
+            }
+        }
+    }
+
+    private fun promoteTcpModeIfTlsAvailable(app: Context, configuredTcp: Int) {
+        if (ShizukuTetherManager.isActive() || AdbPorts.isPortListening(configuredTcp, 150)) return
+        val identity = AdbPairClient.loadOrCreateIdentity(app) ?: return
+        val tlsEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = 1400L) ?: return
+        val opened = runCatching {
+            val wireless = connectEndpointWithLoopbackFallback(
+                host = tlsEndpoint.host,
+                port = tlsEndpoint.port,
+                privateKey = identity.first,
+                certificate = identity.second,
+                timeoutMs = 5000,
+            )
+            try {
+                wireless.enableTcpip(configuredTcp)
+            } finally {
+                runCatching { wireless.close() }
+            }
+        }.onFailure { err ->
+            handleAuthRejectedIfPresent(app, err)
+            lastWarmFailureAtMs = SystemClock.elapsedRealtime()
+        }.getOrDefault(false)
+        if (opened) {
+            AdbPairClient.setActiveTcpPortThisBoot(app, configuredTcp)
+            lastWarmFailureAtMs = 0L
+            // adbd restart may terminate helper in its cgroup; immediately re-warm via TCP 5555.
+            if (!isDaemonReachable(app)) {
+                runCatching { launchOrAttach(app, backgroundWarm = true) }
             }
         }
     }

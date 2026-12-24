@@ -17,12 +17,16 @@ import kotlin.concurrent.thread
  */
 object RootHotspotManager {
     private const val SENTINEL = "FLCLASH_ROOT_GRANTED"
-    private const val RULE_PREF = "18000"
+    internal const val RULE_PREF = "17900"
     private const val SU_TIMEOUT_SECONDS = 10L
     private const val PREFS_NAME = "flclash_shizuku_tether"
     internal const val KEY_ROOT_HOTSPOT_ACTIVE = "root_hotspot_active"
     private val CANDIDATE_IFACE_REGEX = Regex("^(ap|swlan|wlan|rndis|ncm|usb)[0-9]*$")
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private val scriptLock = Any()
+
+    @Volatile
+    private var restoreAfterVpnRestart = false
 
     private val mutableActiveState = MutableStateFlow(false)
 
@@ -114,7 +118,35 @@ object RootHotspotManager {
         echo FLCLASH_HOTSPOT_OK
     """.trimIndent()
 
-    fun enable(context: Context): Boolean {
+    fun prepareForVpnRestart(context: Context? = null) {
+        synchronized(scriptLock) {
+            val app = resolveContext(context)
+            if (shouldCleanupOnDisableIfActive(isActive, isPersistedActive(app))) {
+                restoreAfterVpnRestart = true
+            }
+        }
+    }
+
+    fun clearPendingRestartRestore() {
+        synchronized(scriptLock) {
+            restoreAfterVpnRestart = false
+        }
+    }
+
+    fun restoreAfterVpnRestartIfNeeded(context: Context) {
+        synchronized(scriptLock) {
+            if (!restoreAfterVpnRestart) return
+            restoreAfterVpnRestart = false
+            enableLocked(context)
+        }
+    }
+
+    fun enable(context: Context): Boolean = synchronized(scriptLock) {
+        restoreAfterVpnRestart = false
+        enableLocked(context)
+    }
+
+    private fun enableLocked(context: Context): Boolean {
         val app = context.applicationContext
         if (!hasSuBinary()) {
             mutableActiveState.value = false
@@ -129,7 +161,12 @@ object RootHotspotManager {
         return ok
     }
 
-    fun disable(context: Context? = null): Boolean {
+    fun disable(context: Context? = null): Boolean = synchronized(scriptLock) {
+        restoreAfterVpnRestart = false
+        disableLocked(context)
+    }
+
+    private fun disableLocked(context: Context?): Boolean {
         val app = resolveContext(context)
         if (!hasSuBinary()) {
             mutableActiveState.value = false
@@ -147,9 +184,11 @@ object RootHotspotManager {
     }
 
     fun disableIfActive(context: Context? = null) {
-        val app = resolveContext(context)
-        if (!shouldCleanupOnDisableIfActive(isActive, isPersistedActive(app))) return
-        disable(app)
+        synchronized(scriptLock) {
+            val app = resolveContext(context)
+            if (!shouldCleanupOnDisableIfActive(isActive, isPersistedActive(app))) return
+            disableLocked(app)
+        }
     }
 
     private fun resolveContext(context: Context?): Context? =

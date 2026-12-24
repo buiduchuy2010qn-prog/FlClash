@@ -160,5 +160,34 @@ class UpdateInstallerAndCleanerTest {
             "${Components.PACKAGE_NAME}.action.INSTALL_STATUS",
             AppPackageInstaller.INSTALL_STATUS_ACTION,
         )
+
+        assertTrue(
+            AppPackageInstaller.shouldAbandonSessionOnUnregister(
+                sessionId = 42,
+                committed = false,
+                awaitingConfirmation = false,
+            ),
+        )
+        assertFalse(
+            AppPackageInstaller.shouldAbandonSessionOnUnregister(
+                sessionId = 42,
+                committed = true,
+                awaitingConfirmation = false,
+            ),
+        )
+        assertFalse(
+            AppPackageInstaller.shouldAbandonSessionOnUnregister(
+                sessionId = 42,
+                committed = false,
+                awaitingConfirmation = true,
+            ),
+        )
+        assertFalse(
+            AppPackageInstaller.shouldAbandonSessionOnUnregister(
+                sessionId = null,
+                committed = false,
+                awaitingConfirmation = false,
+            ),
+        )
     }
 }

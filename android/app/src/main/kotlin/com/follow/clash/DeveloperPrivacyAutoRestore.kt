@@ -103,7 +103,12 @@ internal object DeveloperPrivacyAutoRestore {
             if (!DeveloperPrivacyManager.hasWriteSecureSettings(app)) {
                 runCatching { ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app) }
             }
-            val res = DeveloperPrivacyManager.setBankStealthMode(app, hide = true, modeOverride = targetMode)
+            val res = DeveloperPrivacyManager.setBankStealthMode(
+                app,
+                hide = true,
+                modeOverride = targetMode,
+                persistMode = false,
+            )
             if (res["ok"] != true) return res
         }
         BankGuardService.cancelBankAlert(app)

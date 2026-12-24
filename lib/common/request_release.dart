@@ -324,7 +324,7 @@ class ReleaseDiscovery {
     throw feed.error ?? fallback.error ?? apiError;
   }
 
-  Future<Map<String, dynamic>> newestOfAllReleases({
+  Future<Map<String, dynamic>?> newestOfAllReleases({
     SelfUpdateAsset? asset,
     ReleaseOs? os,
   }) async {
@@ -357,6 +357,9 @@ class ReleaseDiscovery {
           break;
         }
       }
+      if (filterPlatform) {
+        return null;
+      }
       throw const FormatException('No release in the list');
     } on DioException catch (error) {
       commonPrint.log(
@@ -385,6 +388,9 @@ class ReleaseDiscovery {
       } on DioException {
         continue;
       }
+    }
+    if (filterPlatform) {
+      return null;
     }
     throw const FormatException('No release in the feed');
   }
