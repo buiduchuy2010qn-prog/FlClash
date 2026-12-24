@@ -120,6 +120,19 @@ internal object ShizukuTetherStatusAndDiag {
                     "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
                 )
             }
+            lower.contains("requires android 11") -> {
+                context.localizedString(
+                    CommonR.string.tether_err_android11_required,
+                    "VPN hotspot (testtun) requires Android 11 or newer. Switch to Root (iptables) or LAN Proxy mode.",
+                )
+            }
+            (lower.contains("setprefertestnetworks") || lower.contains("prefer_test_networks")) &&
+                (lower.contains("unavailable") || lower.contains("unsupported") || lower.contains("nosuchmethod")) -> {
+                context.localizedString(
+                    CommonR.string.tether_err_prefer_test_unsupported,
+                    "This Android ROM does not support test-network VPN tethering (setPreferTestNetworks). Switch to Root (iptables) or LAN Proxy mode, or update Google Play system updates.",
+                )
+            }
             (lower.contains("securityexception") ||
                 lower.contains("permission denied") ||
                 lower.contains("neither user 2000")) && oem == "xiaomi" -> {
@@ -142,6 +155,18 @@ internal object ShizukuTetherStatusAndDiag {
                 context.localizedString(
                     CommonR.string.tether_err_huawei_adb,
                     "On Huawei/Honor, enable \"Allow ADB debugging in charge-only mode\" in Developer Options and try again.",
+                )
+            }
+            lower.contains("setprefertestnetworks") || lower.contains("prefer_test_networks") -> {
+                context.localizedString(
+                    CommonR.string.tether_err_prefer_test_unsupported,
+                    "This Android ROM does not support test-network VPN tethering (setPreferTestNetworks). Switch to Root (iptables) or LAN Proxy mode, or update Google Play system updates.",
+                )
+            }
+            lower.contains("upstream failed to lock") || lower.contains("upstream_lock_failed") -> {
+                context.localizedString(
+                    CommonR.string.tether_err_upstream_lock_failed,
+                    "Hotspot stopped to prevent direct 4G/Wi-Fi leak: Android did not route tethering through the VPN tunnel. Try again or switch to Root (iptables) mode.",
                 )
             }
             lower.contains("does not belong to 2000") ||

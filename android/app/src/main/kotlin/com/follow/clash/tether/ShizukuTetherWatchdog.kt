@@ -155,7 +155,10 @@ internal object ShizukuTetherWatchdog {
     ): ShizukuTetherManager.WatchdogAction {
         if (vpnRunning && coreUp) {
             if (!svcUp) {
-                if (transientSvcGraceLimit > 0 && transientSvcMisses + 1 < transientSvcGraceLimit) {
+                if (transientSvcGraceLimit > 0 &&
+                    consecutiveHealFailures == 0 &&
+                    transientSvcMisses + 1 < transientSvcGraceLimit
+                ) {
                     return ShizukuTetherManager.WatchdogAction.HEALTHY
                 }
                 return when {
@@ -431,12 +434,12 @@ internal object ShizukuTetherWatchdog {
             )
             when (action) {
                 ShizukuTetherManager.WatchdogAction.HEALTHY -> {
-                    consecutiveHealFailures = 0
                     vpnGraceWaits = 0
                     if (!svcUp) {
                         consecutiveHealthyTicks = 0
                         consecutiveSvcTransientMisses++
                     } else if (hotspotUp) {
+                        consecutiveHealFailures = 0
                         consecutiveSvcTransientMisses = 0
                         hotspotSeenUp = true
                         consecutiveApDown = 0
@@ -473,10 +476,12 @@ internal object ShizukuTetherWatchdog {
                             break
                         }
                     } else if (hotspotSeenUp) {
+                        consecutiveHealFailures = 0
                         consecutiveSvcTransientMisses = 0
                         consecutiveHealthyTicks = 0
                         consecutiveApDown++
                     } else {
+                        consecutiveHealFailures = 0
                         consecutiveSvcTransientMisses = 0
                         consecutiveHealthyTicks = 0
                         startupPolls++

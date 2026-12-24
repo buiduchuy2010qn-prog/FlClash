@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.SystemClock
 import java.lang.reflect.Proxy
 import java.net.Inet4Address
@@ -140,6 +141,8 @@ internal class UpstreamLeakTracker(
 }
 
 internal object TetherNetworkBridge {
+    internal const val START_TETHERING_CALLBACK_TIMEOUT_MS = 15_000L
+
     private val tetheringCallbackPool: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "flclash-tether-cb").apply { isDaemon = true }
     }
@@ -148,6 +151,8 @@ internal object TetherNetworkBridge {
     val tetheringCallbackExecutor: Executor = Executor { command ->
         runCatching { tetheringCallbackPool.execute(command) }
     }
+
+    fun canMutateNetlink(uid: Int = runCatching { Process.myUid() }.getOrDefault(-1)): Boolean = uid == 0
 
     @SuppressLint("WrongConstant", "PrivateApi")
     fun resolveTestNetworkManager(context: Context): Any {
@@ -210,6 +215,7 @@ internal object TetherNetworkBridge {
     }
 
     fun applyInterfaceMtu(ifaceName: String, mtu: Int) {
+        if (!canMutateNetlink()) return
         runCatching {
             val proc = ProcessBuilder("ip", "link", "set", "dev", ifaceName, "mtu", mtu.toString())
                 .redirectErrorStream(true)
@@ -286,16 +292,7 @@ internal object TetherNetworkBridge {
             }
             runCatching { Thread.sleep(80) }
         }
-        val net = found ?: networkSlot.get() ?: return null
-        val validatedDeadline = minOf(deadline, System.currentTimeMillis() + 1200L)
-        while (System.currentTimeMillis() < validatedDeadline) {
-            val validated = runCatching {
-                cm.getNetworkCapabilities(net)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-            }.getOrDefault(false)
-            if (validated) break
-            runCatching { Thread.sleep(80) }
-        }
-        return net
+        return found ?: networkSlot.get()
     }
 
     fun isTunInterfaceUp(ifaceName: String?): Boolean {
@@ -306,6 +303,7 @@ internal object TetherNetworkBridge {
             ni != null && ni.isUp
         }.getOrDefault(false)
         if (sysUp) return true
+        TetherUpstreamInspector.isSysClassNetUp(name)?.let { return it }
         val linkOut = TetherClientDiscovery.readCommandOutput(listOf("sh", "-c", "ip -o link show dev '$name' up 2>/dev/null"))
         return linkOut.contains("$name:", ignoreCase = false)
     }
@@ -343,10 +341,8 @@ internal object TetherNetworkBridge {
         forceDump: Boolean = false,
     ): String? {
         if (forceDump) {
-            val dump = TetherClientDiscovery.readCommandOutput(
-                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
-            )
-            val dumped = TetherClientDiscovery.parseDumpsysCurrentUpstreams(dump).firstOrNull()
+            val upstreams = TetherUpstreamInspector.queryObservedUpstreams()
+            val dumped = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, upstreams)
             lastDumpElapsedMs.set(SystemClock.elapsedRealtime())
             liveUpstreamIface.set(dumped)
             if (dumped == null || dumped.equals(expectedIface, ignoreCase = true)) {
@@ -370,10 +366,8 @@ internal object TetherNetworkBridge {
         val now = SystemClock.elapsedRealtime()
         if (now - lastDumpElapsedMs.get() >= 1500L) {
             lastDumpElapsedMs.set(now)
-            val dump = TetherClientDiscovery.readCommandOutput(
-                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
-            )
-            val dumped = TetherClientDiscovery.parseDumpsysCurrentUpstreams(dump).firstOrNull()
+            val upstreams = TetherUpstreamInspector.queryObservedUpstreams()
+            val dumped = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, upstreams)
             liveUpstreamIface.set(dumped)
             clearStaleUpstreamNetwork(cm, liveUpstreamNetwork, dumped)
             return dumped
@@ -388,6 +382,7 @@ internal object TetherNetworkBridge {
         liveUpstreamIface: AtomicReference<String?>,
         liveUpstreamNetwork: AtomicReference<Network?>,
         onMidWaitNudge: (() -> Unit)? = null,
+        expectedNetwork: Network? = null,
     ): Boolean {
         val start = SystemClock.elapsedRealtime()
         val deadline = start + timeoutMs
@@ -397,20 +392,24 @@ internal object TetherNetworkBridge {
                 nudged = true
                 onMidWaitNudge()
             }
-            val liveIface = liveUpstreamIface.get()
-                ?: liveUpstreamNetwork.get()?.let { net ->
-                    runCatching { cm.getLinkProperties(net)?.interfaceName }.getOrNull()
+            val probe = TetherUpstreamInspector.queryObservedUpstreamsProbe()
+            if (probe.upstreams.isNotEmpty()) {
+                val primary = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, probe.upstreams)
+                liveUpstreamIface.set(primary)
+                if (TetherUpstreamInspector.areAllUpstreamsLockedToExpected(expectedIface, probe.upstreams)) {
+                    return true
                 }
-            if (liveIface.equals(expectedIface, ignoreCase = true)) {
-                liveUpstreamIface.set(expectedIface)
-                return true
-            }
-            val dump = TetherClientDiscovery.readCommandOutput(
-                listOf("sh", "-c", "dumpsys tethering 2>/dev/null | grep 'Current upstream interface' | head -n 1"),
-            )
-            if (TetherClientDiscovery.parseDumpsysCurrentUpstreams(dump).any { it.equals(expectedIface, ignoreCase = true) }) {
-                liveUpstreamIface.set(expectedIface)
-                return true
+            } else if (!probe.explicitEmptyReported) {
+                val cbNet = liveUpstreamNetwork.get()
+                if (cbNet != null && (expectedNetwork == null || cbNet == expectedNetwork)) {
+                    val cbIface = runCatching { cm.getLinkProperties(cbNet)?.interfaceName }.getOrNull()?.trim().orEmpty()
+                    if (cbIface.equals(expectedIface, ignoreCase = true) &&
+                        TetherUpstreamInspector.isSysClassNetPresent(cbIface)
+                    ) {
+                        liveUpstreamIface.set(cbIface)
+                        return true
+                    }
+                }
             }
             runCatching { Thread.sleep(200) }
         }
@@ -535,6 +534,17 @@ internal object TetherNetworkBridge {
         return ctor.newInstance(address, prefixLen)
     }
 
+    fun isPreferTestNetworksAvailable(tm: Any?, cm: Any?): Boolean {
+        val hasMethod = { target: Any? ->
+            target?.javaClass?.methods?.any {
+                it.name == "setPreferTestNetworks" &&
+                    it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0] == Boolean::class.javaPrimitiveType
+            } == true
+        }
+        return hasMethod(tm) || hasMethod(cm)
+    }
+
     fun setPreferTestNetworks(
         tm: Any,
         cm: ConnectivityManager,
@@ -546,9 +556,18 @@ internal object TetherNetworkBridge {
                 it.parameterTypes[0] == Boolean::class.javaPrimitiveType
         }
         if (tmMethod != null) {
-            tmMethod.isAccessible = true
-            tmMethod.invoke(tm, prefer)
-            return
+            try {
+                tmMethod.isAccessible = true
+                tmMethod.invoke(tm, prefer)
+                return
+            } catch (err: Throwable) {
+                if (!prefer) return
+                throw IllegalStateException(
+                    "setPreferTestNetworks failed (Android ${Build.VERSION.SDK_INT}): " +
+                        TetherClientDiscovery.unwrapThrowableMessage(err),
+                    err,
+                )
+            }
         }
         val cmMethod = cm.javaClass.methods.firstOrNull {
             it.name == "setPreferTestNetworks" &&
@@ -556,12 +575,21 @@ internal object TetherNetworkBridge {
                 it.parameterTypes[0] == Boolean::class.javaPrimitiveType
         }
         if (cmMethod != null) {
-            cmMethod.isAccessible = true
-            cmMethod.invoke(cm, prefer)
-            return
+            try {
+                cmMethod.isAccessible = true
+                cmMethod.invoke(cm, prefer)
+                return
+            } catch (err: Throwable) {
+                if (!prefer) return
+                throw IllegalStateException(
+                    "setPreferTestNetworks failed (Android ${Build.VERSION.SDK_INT}): " +
+                        TetherClientDiscovery.unwrapThrowableMessage(err),
+                    err,
+                )
+            }
         }
         if (prefer) {
-            error("setPreferTestNetworks API unavailable on this ROM")
+            error("setPreferTestNetworks API unavailable on this ROM (Android ${Build.VERSION.SDK_INT})")
         }
     }
 
@@ -570,6 +598,7 @@ internal object TetherNetworkBridge {
         type: Int,
         executor: Executor,
         exemptEntitlement: Boolean,
+        timeoutMs: Long = START_TETHERING_CALLBACK_TIMEOUT_MS,
     ): String? {
         return try {
             val reqBuilderClass = Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
@@ -624,7 +653,7 @@ internal object TetherNetworkBridge {
             }
             startMethod.isAccessible = true
             startMethod.invoke(tm, request, executor, callback)
-            latch.await(5000, TimeUnit.MILLISECONDS)
+            latch.await(timeoutMs, TimeUnit.MILLISECONDS)
             failureReason
         } catch (error: Throwable) {
             TetherClientDiscovery.unwrapThrowableMessage(error)

@@ -101,6 +101,9 @@
     <string name="tether_err_core_rejected">VPN core could not attach hotspot tunnel.</string>
     <string name="tether_err_watchdog_stopped">Hotspot was stopped automatically to prevent cellular IP leak.</string>
     <string name="tether_err_tunnel_lost">Hotspot tunnel lost connection to VPN core.</string>
+    <string name="tether_err_android11_required">VPN hotspot (testtun) requires Android 11 or newer. Switch to Root (iptables) or LAN Proxy mode.</string>
+    <string name="tether_err_prefer_test_unsupported">This Android ROM does not support test-network VPN tethering (setPreferTestNetworks). Switch to Root (iptables) or LAN Proxy mode, or update Google Play system updates.</string>
+    <string name="tether_err_upstream_lock_failed">Hotspot stopped to prevent direct 4G/Wi-Fi leak: Android did not route tethering through the VPN tunnel. Try again or switch to Root (iptables) mode.</string>
     <string name="tether_notif_hotspot_title">FlClash VPN Hotspot</string>
     <string name="tether_notif_hotspot_failed">Could not start VPN hotspot.</string>
     <string name="tether_killswitch_title">Hotspot Stopped — IP Protected</string>

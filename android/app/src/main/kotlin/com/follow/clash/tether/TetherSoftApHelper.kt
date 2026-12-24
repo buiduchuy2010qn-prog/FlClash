@@ -590,9 +590,9 @@ internal object TetherSoftApHelper {
         }.getOrDefault(false)
         if (legacyCmOk) return null
 
-        val wifiErr = try {
+        return try {
             val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                ?: return startWifiHotspotViaCmd("wifi service unavailable")
+                ?: return "wifi service unavailable"
             val method = wifiManager.javaClass.methods.firstOrNull {
                 it.name == "startTetheredHotspot" && it.parameterTypes.size == 1
             }
@@ -606,23 +606,6 @@ internal object TetherSoftApHelper {
         } catch (error: Throwable) {
             TetherClientDiscovery.unwrapThrowableMessage(error)
         }
-        return startWifiHotspotViaCmd(wifiErr)
-    }
-
-    private fun startWifiHotspotViaCmd(priorError: String): String? {
-        val cmdOk = runCatching {
-            val proc = ProcessBuilder("cmd", "connectivity", "start-tethering", "wifi")
-                .redirectErrorStream(true)
-                .start()
-            val finished = proc.waitFor(4000L, TimeUnit.MILLISECONDS)
-            if (!finished) {
-                proc.destroyForcibly()
-                false
-            } else {
-                proc.exitValue() == 0
-            }
-        }.getOrDefault(false)
-        return if (cmdOk) null else priorError
     }
 
     internal class KeepAwakeAndTimeoutController {

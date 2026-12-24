@@ -66,16 +66,33 @@ internal object ShizukuTetherPrefs {
         prefs(context).edit().putBoolean(KEY_MANAGED_SOFTAP_BLOCKS, hasBlocks).apply()
     }
 
+    internal data class ReconciledHelper(
+        val service: ITetherService,
+        val isAdbBound: Boolean,
+        val newlyBoundShizuku: Boolean = false,
+    )
+
     fun resolveHealthyHelperForReconcile(
         appContext: Context,
         binder: ShizukuTetherBinder,
         candidateHelper: ITetherService?,
-    ): ITetherService? {
-        candidateHelper?.takeIf(binder::isServiceHealthy)?.let { return it }
+    ): ReconciledHelper? {
+        candidateHelper?.takeIf(binder::isServiceHealthy)?.let { healthy ->
+            val fromAdb = (healthy === AdbHelperRegistry.live()) ||
+                (binder.service === healthy && binder.isAdbBound)
+            return ReconciledHelper(healthy, isAdbBound = fromAdb)
+        }
         if ((shouldRestoreSession(appContext) || AdbPairClient.isPaired(appContext)) &&
             AdbHelperRegistry.isDaemonWakePortAlive(appContext)
         ) {
-            return AdbHelperRegistry.wakeExistingDaemon(appContext, 1200L)?.takeIf(binder::isServiceHealthy)
+            AdbHelperRegistry.wakeExistingDaemon(appContext, 1200L)
+                ?.takeIf(binder::isServiceHealthy)
+                ?.let { return ReconciledHelper(it, isAdbBound = true) }
+        }
+        if (shouldRestoreSession(appContext) && ShizukuTetherStatusAndDiag.isShizukuUsable()) {
+            binder.bindShizukuExistingIfUsable(appContext)
+                ?.takeIf(binder::isServiceHealthy)
+                ?.let { return ReconciledHelper(it, isAdbBound = false, newlyBoundShizuku = true) }
         }
         return null
     }

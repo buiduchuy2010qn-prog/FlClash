@@ -105,16 +105,44 @@ internal class ShizukuTetherBinder {
         }
     }
 
-    fun unbindShizukuIfBound() {
-        if (isAdbBound) return
+    fun bindShizukuExistingIfUsable(context: Context): ITetherService? = synchronized(bindLock) {
+        if (!isAdbBound) {
+            service?.let { existing ->
+                if (isServiceHealthy(existing)) return@synchronized existing
+                unbindShizukuIfBoundLocked(remove = true)
+            }
+        }
+        if (!ShizukuTetherStatusAndDiag.isShizukuUsable()) return@synchronized null
+        isAdbBound = false
+        bindShizukuUserService(context) {}
+    }
+
+    fun retireUnhealthyService(candidate: ITetherService) = synchronized(bindLock) {
+        if (service === candidate) {
+            service = null
+        }
+        if (!isAdbBound) {
+            unbindShizukuIfBoundLocked(remove = true)
+        }
+    }
+
+    fun unbindShizukuIfBound(remove: Boolean = true) = synchronized(bindLock) {
+        if (isAdbBound) return@synchronized
+        unbindShizukuIfBoundLocked(remove)
+    }
+
+    private fun unbindShizukuIfBoundLocked(remove: Boolean) {
+        val svc = service
         val conn = serviceConnection
         val args = boundArgs
-        if (conn != null && args != null) {
-            runCatching { Shizuku.unbindUserService(args, conn, true) }
-        }
         service = null
         serviceConnection = null
         boundArgs = null
+        if (conn != null && args != null) {
+            runCatching { Shizuku.unbindUserService(args, conn, remove) }
+        } else if (remove && svc != null) {
+            runCatching { svc.destroy() }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -179,17 +207,21 @@ internal class ShizukuTetherBinder {
         val args = Shizuku.UserServiceArgs(
             ComponentName(context.packageName, TetherUserService::class.java.name),
         )
+            .tag(SHIZUKU_USER_SERVICE_TAG)
             .daemon(true)
             .processNameSuffix("tether")
             .debuggable(debuggable)
-            .version(versionCode)
+            .version(computeShizukuServiceVersion(versionCode))
 
         val prevConn = serviceConnection
         val prevArgs = boundArgs
+        val prevSvc = service
         if (prevConn != null && prevArgs != null) {
-            runCatching { Shizuku.unbindUserService(prevArgs, prevConn, false) }
+            val removePrev = prevSvc != null && !isServiceHealthy(prevSvc)
+            runCatching { Shizuku.unbindUserService(prevArgs, prevConn, removePrev) }
             serviceConnection = null
             boundArgs = null
+            if (removePrev) service = null
         }
 
         val latch = CountDownLatch(1)
@@ -269,5 +301,28 @@ internal class ShizukuTetherBinder {
     companion object {
         const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
         const val WAKE_LOCK_REFRESH_INTERVAL_MS = 4 * 60_000L
+        const val SHIZUKU_USER_SERVICE_TAG = "flclash_tether"
+
+        internal fun computeShizukuServiceVersion(
+            appVersionCode: Int,
+            contractVersion: Int = TetherUserService.CONTRACT_VERSION,
+        ): Int = ((appVersionCode and 0x00FFFFFF) shl 7) or (contractVersion and 0x7F)
+
+        internal fun resolveHealthyBoundService(
+            bindOnce: () -> ITetherService?,
+            isHealthy: (ITetherService?) -> Boolean,
+            onUnhealthy: (ITetherService) -> Unit,
+        ): ITetherService? {
+            var bound = bindOnce()
+            if (bound == null || !isHealthy(bound)) {
+                if (bound != null) onUnhealthy(bound)
+                bound = bindOnce()
+            }
+            if (bound == null || !isHealthy(bound)) {
+                if (bound != null) onUnhealthy(bound)
+                return null
+            }
+            return bound
+        }
     }
 }

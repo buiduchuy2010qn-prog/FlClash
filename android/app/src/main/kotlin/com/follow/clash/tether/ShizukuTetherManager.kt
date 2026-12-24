@@ -122,9 +122,9 @@ object ShizukuTetherManager {
             return candidateHelper
         }
         val startEpoch = sessionEpoch
-        val fromAdbRegistry = (candidateHelper == null) || (candidateHelper === AdbHelperRegistry.live())
-        val helper = ShizukuTetherPrefs.resolveHealthyHelperForReconcile(appCtx, binder, candidateHelper)
+        val reconciled = ShizukuTetherPrefs.resolveHealthyHelperForReconcile(appCtx, binder, candidateHelper)
             ?: return null
+        val helper = reconciled.service
 
         val helperTether = runCatching { helper.isTetheringActive }.getOrDefault(false)
         val helperAp = runCatching { helper.isWifiHotspotActive }.getOrDefault(false)
@@ -135,7 +135,7 @@ object ShizukuTetherManager {
                     abortedDueToStop = true
                 } else if (!active) {
                     binder.service = helper
-                    binder.isAdbBound = fromAdbRegistry || !isShizukuUsable()
+                    binder.isAdbBound = reconciled.isAdbBound
                     hasAttemptedTetherThisProcess = true
                     active = true
                     val savedStart = ShizukuTetherPrefs.readSessionStartedAtMs(appCtx)
@@ -153,6 +153,7 @@ object ShizukuTetherManager {
             if (abortedDueToStop) {
                 runCatching { helper.stopTether() }
                 markSessionActive(appCtx, false)
+                if (!reconciled.isAdbBound) binder.unbindShizukuIfBound()
                 return helper
             }
             if (!Core.isTetherTunRunning() && ServiceState.isVpnRunning) {
@@ -163,12 +164,22 @@ object ShizukuTetherManager {
             sessionStartedAtMs = 0L
             markSessionActive(appCtx, false)
             TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(appCtx)
+            if (!reconciled.isAdbBound) {
+                synchronized(lock) {
+                    if (!active && sessionEpoch == startEpoch) binder.unbindShizukuIfBound()
+                }
+            }
         } else if (!helperTether && !helperAp) {
             if (shouldRestoreSession(appCtx)) {
                 sessionStartedAtMs = 0L
                 markSessionActive(appCtx, false)
             }
             TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(appCtx)
+            if (reconciled.newlyBoundShizuku) {
+                synchronized(lock) {
+                    if (!active && sessionEpoch == startEpoch) binder.unbindShizukuIfBound()
+                }
+            }
         }
         return helper
     }
@@ -330,10 +341,11 @@ object ShizukuTetherManager {
             entryEpoch = sessionEpoch
         }
 
-        var bound = binder.bindHelperService(context) { err -> lastError = err }
-        if (bound == null || !binder.isServiceHealthy(bound)) {
-            bound = binder.bindHelperService(context) { err -> lastError = err }
-        }
+        val bound = ShizukuTetherBinder.resolveHealthyBoundService(
+            bindOnce = { binder.bindHelperService(context) { err -> lastError = err } },
+            isHealthy = binder::isServiceHealthy,
+            onUnhealthy = binder::retireUnhealthyService,
+        )
         if (bound == null) {
             synchronized(lock) {
                 if (lastError.isEmpty()) {
@@ -355,15 +367,8 @@ object ShizukuTetherManager {
                 lastError = ""
                 return mapOf("ok" to true, "status" to getStatus(context))
             }
-            if (!active && !ServiceState.isVpnRunning) {
-                binder.unbindShizukuIfBound()
-                lastError = context.localizedString(
-                    CommonR.string.tether_err_vpn_not_running,
-                    "VPN must be connected before starting hotspot sharing.",
-                )
-                return mapOf("ok" to false, "error" to "vpn_not_running", "message" to lastError)
-            }
             if (!ServiceState.isVpnRunning) {
+                if (!active) binder.unbindShizukuIfBound()
                 lastError = context.localizedString(
                     CommonR.string.tether_err_vpn_not_running,
                     "VPN must be connected before starting hotspot sharing.",
@@ -468,16 +473,6 @@ object ShizukuTetherManager {
             }
             runCatching { Core.stopTetherTun() }
             GlobalState.log("Preserving hotspot SoftAP during intentional VPN restart")
-        }
-    }
-
-    fun onVpnDisconnected(context: Context = GlobalState.application) {
-        runCatching { Core.stopTetherTun() }
-        synchronized(lock) {
-            if (!active) return
-            if (isInVpnRestartGrace() || !isStrictKillSwitch(context)) {
-                GlobalState.log("VPN disconnected while hotspot soft killswitch active; blackholing testtun0 until VPN resumes")
-            }
         }
     }
 
@@ -630,7 +625,11 @@ object ShizukuTetherManager {
             sessionEpoch to binder.currentLiveHelper()
         }
         val savedError = lastError
-        val svc = currentSvc ?: binder.bindHelperService(appContext) { err -> lastError = err } ?: run {
+        val svc = currentSvc ?: ShizukuTetherBinder.resolveHealthyBoundService(
+            bindOnce = { binder.bindHelperService(appContext) { err -> lastError = err } },
+            isHealthy = binder::isServiceHealthy,
+            onUnhealthy = binder::retireUnhealthyService,
+        ) ?: run {
             lastError = savedError
             return false
         }
@@ -684,6 +683,9 @@ object ShizukuTetherManager {
         val recovered = if (existing != null) {
             fromAdbRegistry = binder.isAdbBound || existing === AdbHelperRegistry.live()
             existing
+        } else if (!binder.isAdbBound && isShizukuUsable()) {
+            fromAdbRegistry = false
+            binder.bindShizukuExistingIfUsable(appContext)?.takeIf(binder::isServiceHealthy) ?: return false
         } else {
             fromAdbRegistry = true
             AdbHelperRegistry.live()?.takeIf(binder::isServiceHealthy)

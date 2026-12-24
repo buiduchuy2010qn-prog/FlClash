@@ -45,10 +45,6 @@ internal object TetherClientDiscovery {
         "client:\\s*/((?:\\d{1,3}\\.){3}\\d{1,3})\\s*\\(([0-9a-fA-F:]{17})\\)",
         RegexOption.IGNORE_CASE,
     )
-    private val DUMPSYS_UPSTREAM_REGEX = Regex(
-        "Current upstream interface\\(s\\):\\s*\\[([^\\]]*)\\]",
-        RegexOption.IGNORE_CASE,
-    )
     private val STATION_HEADER_REGEX = Regex("Station\\s+([0-9a-fA-F:]{17})")
     private val STATION_RX_BYTES_REGEX = Regex("rx\\s+bytes:\\s*(\\d+)")
     private val STATION_TX_BYTES_REGEX = Regex("tx\\s+bytes:\\s*(\\d+)")
@@ -551,16 +547,20 @@ internal object TetherClientDiscovery {
         return byKey.values.toList()
     }
 
-    fun parseDumpsysCurrentUpstreams(dumpsysOutput: String): List<String> {
-        val match = DUMPSYS_UPSTREAM_REGEX.find(dumpsysOutput) ?: return emptyList()
-        val raw = match.groupValues.getOrNull(1)?.trim().orEmpty()
-        if (raw.isEmpty() || raw.equals("null", ignoreCase = true) || raw.equals("none", ignoreCase = true)) {
-            return emptyList()
-        }
-        return raw.split(',').mapNotNull { token ->
-            token.trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-        }
-    }
+    fun parseDumpsysCurrentUpstreams(
+        dumpsysOutput: String,
+        liveIfaceFilter: ((String) -> Boolean)? = null,
+    ): List<String> = TetherUpstreamInspector.parseDumpsysCurrentUpstreams(dumpsysOutput, liveIfaceFilter)
+
+    fun areAllUpstreamsLockedToExpected(
+        expectedIface: String?,
+        observedUpstreams: List<String>,
+    ): Boolean = TetherUpstreamInspector.areAllUpstreamsLockedToExpected(expectedIface, observedUpstreams)
+
+    fun selectPrimaryObservedUpstream(
+        expectedIface: String?,
+        observedUpstreams: List<String>,
+    ): String? = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, observedUpstreams)
 
     fun isUpstreamLeaked(expectedIface: String?, observedUpstreamIface: String?): Boolean {
         val expected = expectedIface?.trim().orEmpty()
