@@ -106,7 +106,11 @@ void main() {
       });
       expect(viettel.containsKey('tfo'), isFalse);
       expect(viettel.containsKey('mptcp'), isFalse);
-      expect(viettel.containsKey('tls-fragment'), isFalse);
+      expect(viettel['tls-fragment'], {
+        'enable': true,
+        'length': '50-100',
+        'interval': '10-20',
+      });
 
       final sameHost = proxies[1] as Map;
       expect(sameHost.containsKey('decoy-opts'), isFalse);
@@ -176,12 +180,20 @@ void main() {
         'ttl': 9,
       });
       expect(reality.containsKey('tfo'), isFalse);
-      expect(reality.containsKey('tls-fragment'), isFalse);
+      expect(reality['tls-fragment'], {
+        'enable': true,
+        'length': '50-100',
+        'interval': '10-20',
+      });
 
       final pre = proxies[1] as Map;
       expect(pre['decoy-opts'], {'sni': 'link.example.com', 'ttl': 5});
       expect(pre.containsKey('mptcp'), isFalse);
-      expect(pre.containsKey('tls-fragment'), isFalse);
+      expect(pre['tls-fragment'], {
+        'enable': true,
+        'length': '50-100',
+        'interval': '10-20',
+      });
 
       final kcp = proxies[2] as Map;
       expect(kcp.containsKey('decoy-opts'), isFalse);

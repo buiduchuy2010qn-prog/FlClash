@@ -52,6 +52,8 @@ class _SetupProfileBuilder {
       optimize4g: flags.optimize4g,
       forceSnifferEnable: flags.forceSnifferEnable,
       allowIpv6: patchConfig.ipv6,
+      smartGroupUpgrade: flags.smartGroupUpgrade,
+      singleDeviceGuard: flags.singleDeviceGuard,
     );
     final adBlockRules = flags.adBlock ? buildAdBlockRules() : const <Rule>[];
     final quicBlockRules = flags.optimize4g
@@ -141,6 +143,8 @@ class _SetupProfileBuilder {
       bool forceSnifferEnable,
       String sniHost,
       TlsEvasionSettings tlsEvasion,
+      bool smartGroupUpgrade,
+      bool singleDeviceGuard,
     })
   >
   _readProfileFlags({
@@ -157,9 +161,18 @@ class _SetupProfileBuilder {
     final speedBoost = await _ref
         .read(speedBoostPresetProvider.notifier)
         .ensureHydrated();
+    final smartGroupUpgrade = await _ref
+        .read(smartGroupUpgradeProvider.notifier)
+        .ensureHydrated();
+    final singleDeviceGuard = await _ref
+        .read(singleDeviceGuardProvider.notifier)
+        .ensureHydrated();
     final rawSni =
         sniOverride ??
         await _ref.read(customSniOverrideProvider.notifier).ensureHydrated();
+    final dpiAdv = await _ref
+        .read(dpiAdvancedConfigProvider.notifier)
+        .ensureHydrated();
     final effectiveEvasion =
         tlsEvasion ??
         TlsEvasionSettings(
@@ -178,6 +191,12 @@ class _SetupProfileBuilder {
           tlsFragment: await _ref
               .read(tlsFragmentProvider.notifier)
               .ensureHydrated(),
+          decoyDropMode: dpiAdv.decoyDropMode,
+          decoyHex: dpiAdv.decoyHex,
+          fragmentLength: dpiAdv.fragmentLength,
+          fragmentInterval: dpiAdv.fragmentInterval,
+          fragmentMaxSplit: dpiAdv.fragmentMaxSplit,
+          rawTcpSplit: dpiAdv.rawTcpSplit,
         );
     return (
       adBlock: adBlock,
@@ -185,6 +204,8 @@ class _SetupProfileBuilder {
       forceSnifferEnable: optimize4g || speedBoost || adBlock,
       sniHost: sanitizeSniOverrideHost(rawSni),
       tlsEvasion: effectiveEvasion,
+      smartGroupUpgrade: smartGroupUpgrade,
+      singleDeviceGuard: singleDeviceGuard,
     );
   }
 
@@ -215,6 +236,8 @@ class _SetupProfileBuilder {
     required bool optimize4g,
     required bool forceSnifferEnable,
     required bool allowIpv6,
+    required bool smartGroupUpgrade,
+    required bool singleDeviceGuard,
   }) async {
     final profileId = setupState.profileId;
     final scriptContent = isCustom ? null : await setupState.script?.content;
@@ -236,6 +259,8 @@ class _SetupProfileBuilder {
     }
     final applySni = sniHost.isNotEmpty && !fileOversized;
     final applyEvasion = tlsEvasion.hasAny && !fileOversized;
+    final applySmartUpgrade =
+        smartGroupUpgrade && !singleDeviceGuard && !fileOversized;
     final needsFullAndroidHygiene = system.isAndroid && !fileOversized;
     final profileBase =
         profileId != null &&
@@ -243,6 +268,7 @@ class _SetupProfileBuilder {
             !hasScript &&
             !applySni &&
             !applyEvasion &&
+            !applySmartUpgrade &&
             !needsFullAndroidHygiene
         ? await core.getProfileBase(profileId)
         : null;
@@ -270,6 +296,13 @@ class _SetupProfileBuilder {
       forceSnifferEnable: forceSnifferEnable,
       allowIpv6: allowIpv6,
     );
+    if (applySmartUpgrade) {
+      rawConfig = upgradeProxyGroupsToSmart(
+        rawConfig,
+        enabled: smartGroupUpgrade,
+        singleDeviceGuard: singleDeviceGuard,
+      ).config;
+    }
     if (applyEvasion) {
       rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;
     }

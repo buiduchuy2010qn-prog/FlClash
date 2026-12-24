@@ -7901,4 +7901,170 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileSubDetails => '요금제, 남은 기간 및 일일 한도';
+
+  @override
+  String get decoyMethodHex => 'hex (Custom raw hex payload)';
+
+  @override
+  String get dpiHexPayloadLabel => 'Hex decoy payload';
+
+  @override
+  String get dpiHexInvalidTip =>
+      'Hex payload must be valid even-length hex (> 5 bytes).';
+
+  @override
+  String get dpiDropModeLabel => 'Decoy drop mode';
+
+  @override
+  String get dpiDropModeAuto => 'Auto (hop TTL / fallback)';
+
+  @override
+  String get dpiDropModeIpOpt => 'IP Options (IPv4 header)';
+
+  @override
+  String get dpiDropModeMd5 => 'TCP MD5 signature';
+
+  @override
+  String get dpiPresetRowLabel => 'Quick DPI fragment presets';
+
+  @override
+  String get dpiPresetFastMerge => 'Fast 0ms (Merge)';
+
+  @override
+  String get dpiPresetBalanced => 'Balanced (50-100B)';
+
+  @override
+  String get dpiPresetAggressive => 'Strict (10-20B + Raw TCP)';
+
+  @override
+  String get dpiRawTcpSplitTitle => 'Raw TCP split (Non-TLS HTTP/WS)';
+
+  @override
+  String get dpiRawTcpSplitDesc =>
+      'Split first TCP write on plain port 80 HTTP/WS and Snell nodes';
+
+  @override
+  String get dpiFragmentLengthLabel => 'Fragment length (bytes)';
+
+  @override
+  String get dpiFragmentIntervalLabel => 'Fragment interval (ms)';
+
+  @override
+  String get smartGroupUpgradeTitle =>
+      'Smart group auto-upgrade (Parallel race)';
+
+  @override
+  String get smartGroupUpgradeDesc =>
+      'Upgrade url-test & fallback groups to Smart with diverse-IP staggered racing';
+
+  @override
+  String get smartGroupUpgradeLockedDesc =>
+      'Disabled while Single-Device Guard is active to keep strict 1-node isolation';
+
+  @override
+  String get smartGroupUpgradeEnabledTip =>
+      'Enabled Smart group upgrade with staggered parallel racing.';
+
+  @override
+  String get smartGroupUpgradeDisabledTip => 'Disabled Smart group upgrade.';
+
+  @override
+  String get warpModeSheetTitle => 'Choose Cloudflare WARP mode';
+
+  @override
+  String get warpModeSheetSubtitle => 'Protocol & anti-blocking mode';
+
+  @override
+  String get warpModeWireguardTitle => 'Standard WireGuard';
+
+  @override
+  String get warpModeWireguardDesc =>
+      'Fastest and widely compatible UDP tunnel';
+
+  @override
+  String get warpModeAmneziaTitle => 'AmneziaWG (Anti-UDP DPI)';
+
+  @override
+  String get warpModeAmneziaDesc =>
+      'Adds WireGuard handshake junk packets to bypass ISP UDP filtering';
+
+  @override
+  String get warpModeMasqueTitle => 'MASQUE (HTTP/3 + H2 443)';
+
+  @override
+  String get warpModeMasqueDesc =>
+      'Disguised as HTTPS 443 with HTTP/2 TCP fallback for strict firewalls';
+
+  @override
+  String get ipHunterSectionTitle => 'Auto 4G/0d IP Hunter';
+
+  @override
+  String get ipHunterSectionFooter =>
+      'Rotates cellular IP up to 10 rounds (3s-300s backoff) until it matches one of your target prefixes.';
+
+  @override
+  String get ipHunterCurrentIpLabel => 'Current 4G IP';
+
+  @override
+  String get ipHunterPrefixesLabel => 'Target IP prefixes';
+
+  @override
+  String get ipHunterRootRadioTitle =>
+      'Root radio restart (Keep Hotspot/Wi-Fi)';
+
+  @override
+  String get ipHunterRootRadioDesc =>
+      'Restarts com.android.phone (UID 1001) only without dropping Wi-Fi, Bluetooth, or Hotspot';
+
+  @override
+  String get ipHunterAirplaneModeTitle => 'Use Airplane Mode fallback';
+
+  @override
+  String get ipHunterAirplaneModeDesc =>
+      'Off uses mobile data toggle; on cycles Airplane Mode via ADB/Shizuku';
+
+  @override
+  String get ipHunterStartButton => 'Start IP Hunt';
+
+  @override
+  String get ipHunterStopButton => 'Stop immediately';
+
+  @override
+  String get ipHunterIdleStatus => 'Idle';
+
+  @override
+  String ipHunterRunningStatus(int round, int maxRounds) {
+    return 'Hunting round $round/$maxRounds...';
+  }
+
+  @override
+  String ipHunterWaitingStatus(int round, int maxRounds, int seconds) {
+    return 'Round $round/$maxRounds · next retry in ${seconds}s';
+  }
+
+  @override
+  String ipHunterMatchedStatus(String prefix) {
+    return 'Matched prefix $prefix';
+  }
+
+  @override
+  String get ipHunterNeedPrivilegeShort => 'ADB / Shizuku / Root required';
+
+  @override
+  String get ipHunterEmptyPrefixesTip =>
+      'Enter at least one IP prefix (e.g. 10.;100.64.;171.224.).';
+
+  @override
+  String ipHunterMatchedTip(String ip, String prefix) {
+    return 'Found matching 4G IP $ip (prefix $prefix).';
+  }
+
+  @override
+  String get ipHunterNeedPrivilegeTip =>
+      'Enable Wireless ADB, Shizuku, or Root to let IP Hunter rotate 4G IP.';
+
+  @override
+  String ipHunterExhaustedTip(int maxRounds) {
+    return 'Reached $maxRounds rounds without matching target prefix.';
+  }
 }

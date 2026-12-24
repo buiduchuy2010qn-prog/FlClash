@@ -1,0 +1,87 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('upgradeProxyGroupsToSmart', () {
+    Map<String, dynamic> sampleConfig() => {
+      'proxies': [
+        {
+          'name': 'Hạn sử dụng: 2027-01-01',
+          'type': 'vless',
+          'server': '1.2.3.4',
+        },
+        {'name': 'Node A', 'type': 'vless', 'server': '10.1.0.1'},
+        {'name': 'Node B', 'type': 'vless', 'server': '10.2.0.1'},
+        {'name': 'Dummy Local', 'type': 'vless', 'server': '127.0.0.1'},
+      ],
+      'proxy-groups': [
+        {
+          'name': 'Manual',
+          'type': 'select',
+          'proxies': ['Auto', 'Node A', 'Node B'],
+        },
+        {
+          'name': 'Auto',
+          'type': 'url-test',
+          'url': 'https://www.gstatic.com/generate_204',
+          'interval': 300,
+          'proxies': [
+            'Hạn sử dụng: 2027-01-01',
+            'Dummy Local',
+            'Node A',
+            'Node B',
+          ],
+        },
+        {
+          'name': 'Failover',
+          'type': 'fallback',
+          'proxies': ['Node A', 'Node B'],
+        },
+        {
+          'name': 'Single',
+          'type': 'url-test',
+          'proxies': ['Node A'],
+        },
+      ],
+    };
+
+    test('upgrades url-test and fallback to smart and strips dummy nodes', () {
+      final res = upgradeProxyGroupsToSmart(
+        sampleConfig(),
+        enabled: true,
+        singleDeviceGuard: false,
+      );
+      expect(res.changed, isTrue);
+      expect(res.upgradedCount, 2);
+      expect(res.strippedDummyCount, 2);
+
+      final groups = (res.config['proxy-groups'] as List).cast<Map>();
+      expect(groups[0]['type'], 'select');
+      expect(groups[1]['type'], 'smart');
+      expect(groups[1]['proxies'], ['Node A', 'Node B']);
+      expect(groups[2]['type'], 'smart');
+      expect(groups[3]['type'], 'url-test');
+    });
+
+    test('is strictly bypassed when singleDeviceGuard is true', () {
+      final cfg = sampleConfig();
+      final res = upgradeProxyGroupsToSmart(
+        cfg,
+        enabled: true,
+        singleDeviceGuard: true,
+      );
+      expect(res.changed, isFalse);
+      expect(identical(res.config, cfg), isTrue);
+    });
+
+    test('is bypassed when disabled', () {
+      final cfg = sampleConfig();
+      final res = upgradeProxyGroupsToSmart(
+        cfg,
+        enabled: false,
+        singleDeviceGuard: false,
+      );
+      expect(res.changed, isFalse);
+    });
+  });
+}

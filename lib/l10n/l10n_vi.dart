@@ -8229,4 +8229,169 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSubDetails => 'Gói cước, đếm ngược & định mức ngày';
+
+  @override
+  String get decoyMethodHex => 'hex (Gói mồi hex tùy chỉnh)';
+
+  @override
+  String get dpiHexPayloadLabel => 'Chuỗi hex gói mồi';
+
+  @override
+  String get dpiHexInvalidTip =>
+      'Chuỗi hex phải hợp lệ, độ dài chẵn và lớn hơn 5 byte.';
+
+  @override
+  String get dpiDropModeLabel => 'Chế độ rớt gói mồi';
+
+  @override
+  String get dpiDropModeAuto => 'Tự động (TTL theo hop / dự phòng)';
+
+  @override
+  String get dpiDropModeIpOpt => 'IP Options (Tiêu đề IPv4)';
+
+  @override
+  String get dpiDropModeMd5 => 'Chữ ký TCP MD5';
+
+  @override
+  String get dpiPresetRowLabel => 'Cấu hình nhanh phân mảnh DPI';
+
+  @override
+  String get dpiPresetFastMerge => 'Nhanh 0ms (Merge)';
+
+  @override
+  String get dpiPresetBalanced => 'Cân bằng (50-100B)';
+
+  @override
+  String get dpiPresetAggressive => 'Chặn gắt (10-20B + Raw TCP)';
+
+  @override
+  String get dpiRawTcpSplitTitle => 'Tách TCP thô (HTTP/WS không TLS)';
+
+  @override
+  String get dpiRawTcpSplitDesc =>
+      'Tách nhỏ gói TCP đầu tiên cho node HTTP/WS cổng 80 và Snell không TLS';
+
+  @override
+  String get dpiFragmentLengthLabel => 'Độ dài mảnh (byte)';
+
+  @override
+  String get dpiFragmentIntervalLabel => 'Khoảng nghỉ mảnh (ms)';
+
+  @override
+  String get smartGroupUpgradeTitle => 'Tự nâng cấp nhóm Smart (Đua song song)';
+
+  @override
+  String get smartGroupUpgradeDesc =>
+      'Chuyển nhóm url-test và fallback sang Smart kèm đua song song khác IP máy chủ';
+
+  @override
+  String get smartGroupUpgradeLockedDesc =>
+      'Tạm khóa khi Bảo vệ 1 thiết bị đang bật để tránh nhảy nhiều node đồng thời';
+
+  @override
+  String get smartGroupUpgradeEnabledTip =>
+      'Đã bật tự nâng cấp nhóm Smart và đua song song đa IP.';
+
+  @override
+  String get smartGroupUpgradeDisabledTip => 'Đã tắt tự nâng cấp nhóm Smart.';
+
+  @override
+  String get warpModeSheetTitle => 'Chọn chế độ Cloudflare WARP';
+
+  @override
+  String get warpModeSheetSubtitle => 'Giao thức & chống chặn nhà mạng';
+
+  @override
+  String get warpModeWireguardTitle => 'WireGuard chuẩn';
+
+  @override
+  String get warpModeWireguardDesc =>
+      'Nhanh, nhẹ và tương thích rộng nhất qua UDP';
+
+  @override
+  String get warpModeAmneziaTitle => 'AmneziaWG (Chống chặn UDP)';
+
+  @override
+  String get warpModeAmneziaDesc =>
+      'Chèn gói nhiễu trước bắt tay WireGuard để vượt lọc DPI UDP nhà mạng';
+
+  @override
+  String get warpModeMasqueTitle => 'MASQUE (HTTP/3 + H2 443)';
+
+  @override
+  String get warpModeMasqueDesc =>
+      'Giả dạng HTTPS 443 kèm dự phòng HTTP/2 TCP cho mạng chặn UDP gắt';
+
+  @override
+  String get ipHunterSectionTitle => 'Săn IP 4G/0đ tự động';
+
+  @override
+  String get ipHunterSectionFooter =>
+      'Tự động đổi IP 4G tối đa 10 vòng (lùi thời gian 3s–300s) tới khi trúng một đầu IP mục tiêu.';
+
+  @override
+  String get ipHunterCurrentIpLabel => 'IP 4G hiện tại';
+
+  @override
+  String get ipHunterPrefixesLabel => 'Đầu IP mục tiêu';
+
+  @override
+  String get ipHunterRootRadioTitle => 'Root khởi động lại radio (Giữ Hotspot)';
+
+  @override
+  String get ipHunterRootRadioDesc =>
+      'Chỉ khởi động lại com.android.phone (UID 1001), không làm rớt Wi-Fi, Bluetooth hay Hotspot';
+
+  @override
+  String get ipHunterAirplaneModeTitle =>
+      'Dùng chế độ Máy bay (khi không Root)';
+
+  @override
+  String get ipHunterAirplaneModeDesc =>
+      'Tắt để chỉ bật/tắt dữ liệu di động; bật để xoay chế độ Máy bay qua ADB/Shizuku';
+
+  @override
+  String get ipHunterStartButton => 'Bắt đầu săn IP';
+
+  @override
+  String get ipHunterStopButton => 'Dừng ngay';
+
+  @override
+  String get ipHunterIdleStatus => 'Chưa chạy';
+
+  @override
+  String ipHunterRunningStatus(int round, int maxRounds) {
+    return 'Đang săn vòng $round/$maxRounds...';
+  }
+
+  @override
+  String ipHunterWaitingStatus(int round, int maxRounds, int seconds) {
+    return 'Vòng $round/$maxRounds · thử lại sau ${seconds}s';
+  }
+
+  @override
+  String ipHunterMatchedStatus(String prefix) {
+    return 'Đã trúng đầu $prefix';
+  }
+
+  @override
+  String get ipHunterNeedPrivilegeShort => 'Cần ADB / Shizuku / Root';
+
+  @override
+  String get ipHunterEmptyPrefixesTip =>
+      'Nhập ít nhất một đầu IP mục tiêu (vd: 10.;100.64.;171.224.).';
+
+  @override
+  String ipHunterMatchedTip(String ip, String prefix) {
+    return 'Đã săn trúng IP 4G $ip (khớp đầu $prefix).';
+  }
+
+  @override
+  String get ipHunterNeedPrivilegeTip =>
+      'Cần bật Gỡ lỗi không dây ADB, Shizuku hoặc Root để tự đổi IP 4G.';
+
+  @override
+  String ipHunterExhaustedTip(int maxRounds) {
+    return 'Đã hết $maxRounds vòng săn nhưng chưa trúng đầu IP mục tiêu.';
+  }
 }

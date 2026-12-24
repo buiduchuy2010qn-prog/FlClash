@@ -38,12 +38,15 @@ final _samplePngBytes = Uint8List.fromList(const [
 
 class _RecordingWarpProfilesAction extends ProfilesAction {
   var warpCalls = 0;
+  WarpTransportMode? lastMode;
 
   @override
   Future<WarpGeneratedProfile?> addCloudflareWarpProfile({
+    WarpTransportMode mode = WarpTransportMode.wireguard,
     Future<WarpGeneratedProfile> Function()? register,
   }) async {
     warpCalls++;
+    lastMode = mode;
     return null;
   }
 }
@@ -284,7 +287,14 @@ void main() {
 
     await tester.tap(find.text('Create Cloudflare WARP Free Backup'));
     await tester.pumpAndSettle();
+    expect(find.text('Standard WireGuard'), findsOneWidget);
+    expect(find.text('AmneziaWG (Anti-UDP DPI)'), findsOneWidget);
+    expect(find.text('MASQUE (HTTP/3 + H2 443)'), findsOneWidget);
+
+    await tester.tap(find.text('AmneziaWG (Anti-UDP DPI)'));
+    await tester.pumpAndSettle();
     expect(action.warpCalls, 1);
+    expect(action.lastMode, WarpTransportMode.amneziaWg);
     expect(tester.takeException(), isNull);
   });
 

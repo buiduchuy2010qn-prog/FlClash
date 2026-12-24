@@ -276,6 +276,8 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(decoyMethodProvider);
     ref.invalidate(decoyTtlProvider);
     ref.invalidate(tlsFragmentProvider);
+    ref.invalidate(dpiAdvancedConfigProvider);
+    ref.invalidate(smartGroupUpgradeProvider);
     ref.invalidate(optimize4gPresetProvider);
     ref.invalidate(speedBoostPresetProvider);
     ref.invalidate(autoFailoverProvider);
@@ -314,6 +316,8 @@ class BackupAction extends _$BackupAction {
       ref.read(decoyMethodProvider.notifier).ensureHydrated(),
       ref.read(decoyTtlProvider.notifier).ensureHydrated(),
       ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
+      ref.read(dpiAdvancedConfigProvider.notifier).ensureHydrated(),
+      ref.read(smartGroupUpgradeProvider.notifier).ensureHydrated(),
       ref.read(autoFailoverProvider.notifier).ensureHydrated(),
       ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
       ref.read(expiryAlertsEnabledProvider.notifier).ensureHydrated(),

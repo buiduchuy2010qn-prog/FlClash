@@ -7698,4 +7698,159 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSubDetails => '套餐、倒计时与每日预算';
+
+  @override
+  String get decoyMethodHex => 'hex（自定义原始十六进制载荷）';
+
+  @override
+  String get dpiHexPayloadLabel => '十六进制诱饵载荷';
+
+  @override
+  String get dpiHexInvalidTip => '十六进制载荷必须为偶数长度且大于 5 字节。';
+
+  @override
+  String get dpiDropModeLabel => '诱饵丢包方式';
+
+  @override
+  String get dpiDropModeAuto => '自动（按跳数 TTL / 回退）';
+
+  @override
+  String get dpiDropModeIpOpt => 'IP 选项（IPv4 头部）';
+
+  @override
+  String get dpiDropModeMd5 => 'TCP MD5 签名';
+
+  @override
+  String get dpiPresetRowLabel => 'DPI 分片快捷预设';
+
+  @override
+  String get dpiPresetFastMerge => '极速 0ms（合并）';
+
+  @override
+  String get dpiPresetBalanced => '均衡（50-100B）';
+
+  @override
+  String get dpiPresetAggressive => '强力（10-20B + 原始 TCP）';
+
+  @override
+  String get dpiRawTcpSplitTitle => '原始 TCP 分片（非 TLS HTTP/WS）';
+
+  @override
+  String get dpiRawTcpSplitDesc => '对明文 80 端口 HTTP/WS 及 Snell 节点拆分首个 TCP 写入';
+
+  @override
+  String get dpiFragmentLengthLabel => '分片长度（字节）';
+
+  @override
+  String get dpiFragmentIntervalLabel => '分片间隔（毫秒）';
+
+  @override
+  String get smartGroupUpgradeTitle => '自动升级为 Smart 分组（并行竞速）';
+
+  @override
+  String get smartGroupUpgradeDesc =>
+      '将 url-test 与 fallback 升级为 Smart，支持跨 IP 错峰并行竞速';
+
+  @override
+  String get smartGroupUpgradeLockedDesc => '单设备保护开启时自动停用，以保持单节点会话隔离';
+
+  @override
+  String get smartGroupUpgradeEnabledTip => '已开启 Smart 分组自动升级与错峰并行竞速。';
+
+  @override
+  String get smartGroupUpgradeDisabledTip => '已关闭 Smart 分组自动升级。';
+
+  @override
+  String get warpModeSheetTitle => '选择 Cloudflare WARP 模式';
+
+  @override
+  String get warpModeSheetSubtitle => '传输协议与抗封锁模式';
+
+  @override
+  String get warpModeWireguardTitle => '标准 WireGuard';
+
+  @override
+  String get warpModeWireguardDesc => '速度最快、兼容性最佳的 UDP 隧道';
+
+  @override
+  String get warpModeAmneziaTitle => 'AmneziaWG（抗 UDP DPI）';
+
+  @override
+  String get warpModeAmneziaDesc => '握手前注入随机垃圾包，绕过运营商 UDP 特征封锁';
+
+  @override
+  String get warpModeMasqueTitle => 'MASQUE（HTTP/3 + H2 443）';
+
+  @override
+  String get warpModeMasqueDesc => '伪装为 HTTPS 443 并提供 HTTP/2 TCP 回退，适应严格防火墙';
+
+  @override
+  String get ipHunterSectionTitle => '4G/免流 IP 自动猎手';
+
+  @override
+  String get ipHunterSectionFooter => '最多自动轮换 10 轮蜂窝 IP（3s–300s 退避），直至命中目标前缀。';
+
+  @override
+  String get ipHunterCurrentIpLabel => '当前 4G IP';
+
+  @override
+  String get ipHunterPrefixesLabel => '目标 IP 前缀';
+
+  @override
+  String get ipHunterRootRadioTitle => 'Root 重启基带（不断热点/Wi-Fi）';
+
+  @override
+  String get ipHunterRootRadioDesc =>
+      '仅重启 com.android.phone（UID 1001），不中断 Wi-Fi、蓝牙或热点';
+
+  @override
+  String get ipHunterAirplaneModeTitle => '使用飞行模式回退';
+
+  @override
+  String get ipHunterAirplaneModeDesc => '关闭仅切换移动数据；开启则通过 ADB/Shizuku 开关飞行模式';
+
+  @override
+  String get ipHunterStartButton => '开始搜寻 IP';
+
+  @override
+  String get ipHunterStopButton => '立即停止';
+
+  @override
+  String get ipHunterIdleStatus => '空闲';
+
+  @override
+  String ipHunterRunningStatus(int round, int maxRounds) {
+    return '正在搜寻第 $round/$maxRounds 轮...';
+  }
+
+  @override
+  String ipHunterWaitingStatus(int round, int maxRounds, int seconds) {
+    return '第 $round/$maxRounds 轮 · $seconds 秒后重试';
+  }
+
+  @override
+  String ipHunterMatchedStatus(String prefix) {
+    return '已命中前缀 $prefix';
+  }
+
+  @override
+  String get ipHunterNeedPrivilegeShort => '需要 ADB / Shizuku / Root';
+
+  @override
+  String get ipHunterEmptyPrefixesTip =>
+      '请至少输入一个目标 IP 前缀（如 10.;100.64.;171.224.）。';
+
+  @override
+  String ipHunterMatchedTip(String ip, String prefix) {
+    return '已获取目标 4G IP：$ip（匹配前缀 $prefix）。';
+  }
+
+  @override
+  String get ipHunterNeedPrivilegeTip =>
+      '请启用无线 ADB、Shizuku 或 Root 权限以自动切换 4G IP。';
+
+  @override
+  String ipHunterExhaustedTip(int maxRounds) {
+    return '已尝试 $maxRounds 轮仍未命中目标前缀。';
+  }
 }

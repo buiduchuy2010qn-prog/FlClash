@@ -8,9 +8,12 @@ const _eligibleDecoyTypes = <String>{
   'anytls',
   'http',
   'socks5',
+  'ss',
+  'naive',
+  'snell',
 };
 
-const _alwaysTlsTypes = <String>{'trojan', 'anytls'};
+const _alwaysTlsTypes = <String>{'trojan', 'anytls', 'naive'};
 
 const _nonTcpNetworks = <String>{'kcp', 'quic', 'hysteria', 'hysteria2'};
 
@@ -55,7 +58,15 @@ bool _isCarrierZeroRatedHost(String host) {
 }
 
 const defaultDecoyMethod = 'hello';
-const supportedDecoyMethods = <String>['hello', 'swap', 'get', 'post'];
+const supportedDecoyMethods = <String>['hello', 'swap', 'get', 'post', 'hex'];
+
+const defaultDecoyDropMode = 'auto';
+const supportedDecoyDropModes = <String>['auto', 'ipopt', 'md5'];
+
+const defaultFragmentLength = '50-100';
+const defaultFragmentInterval = '10-20';
+
+enum DpiFragmentPreset { fastMerge, balanced, aggressive }
 
 String sanitizeDecoyMethod(String raw) {
   return switch (raw.trim().toLowerCase()) {
@@ -63,11 +74,212 @@ String sanitizeDecoyMethod(String raw) {
     'swap' || 'fullhello' => 'swap',
     'get' => 'get',
     'post' => 'post',
+    'hex' => 'hex',
     _ => defaultDecoyMethod,
   };
 }
 
+String sanitizeDecoyDropMode(String raw) {
+  return switch (raw.trim().toLowerCase()) {
+    'ipopt' => 'ipopt',
+    'md5' => 'md5',
+    _ => defaultDecoyDropMode,
+  };
+}
+
+String sanitizeDecoyHex(String raw) {
+  final compact = raw.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+  final stripped = compact.startsWith('0x') ? compact.substring(2) : compact;
+  if (stripped.length < 12 || stripped.length.isOdd) return '';
+  if (!RegExp(r'^[0-9a-f]+$').hasMatch(stripped)) return '';
+  return stripped;
+}
+
 int sanitizeDecoyTtl(int raw) => raw < 0 ? 0 : (raw > 255 ? 255 : raw);
+
+int sanitizeFragmentMaxSplit(int raw) =>
+    raw < 0 ? 0 : (raw > 65535 ? 65535 : raw);
+
+String sanitizeFragmentRange(String raw, String fallback) {
+  final parts = <String>[];
+  for (final item in raw.split(',')) {
+    final s = item.trim();
+    if (s.isEmpty) continue;
+    final dash = s.indexOf('-');
+    if (dash >= 0) {
+      final a = int.tryParse(s.substring(0, dash).trim());
+      final b = int.tryParse(s.substring(dash + 1).trim());
+      if (a == null || b == null || a < 0 || b < 0 || a > 65535 || b > 65535) {
+        continue;
+      }
+      final lo = a <= b ? a : b;
+      final hi = a <= b ? b : a;
+      parts.add(lo == hi ? '$lo' : '$lo-$hi');
+    } else {
+      final v = int.tryParse(s);
+      if (v == null || v < 0 || v > 65535) continue;
+      parts.add('$v');
+    }
+  }
+  return parts.isEmpty ? fallback : parts.join(',');
+}
+
+@immutable
+class DpiAdvancedConfig {
+  const DpiAdvancedConfig({
+    this.decoyDropMode = defaultDecoyDropMode,
+    this.decoyHex = '',
+    this.fragmentLength = defaultFragmentLength,
+    this.fragmentInterval = defaultFragmentInterval,
+    this.fragmentMaxSplit = 0,
+    this.rawTcpSplit = false,
+  });
+
+  factory DpiAdvancedConfig.fromPreset(
+    DpiFragmentPreset preset, {
+    DpiAdvancedConfig base = const DpiAdvancedConfig(),
+  }) {
+    return switch (preset) {
+      DpiFragmentPreset.fastMerge => base.copyWith(
+        fragmentLength: '30-60',
+        fragmentInterval: '0',
+        fragmentMaxSplit: 0,
+        rawTcpSplit: false,
+      ),
+      DpiFragmentPreset.balanced => base.copyWith(
+        fragmentLength: '50-100',
+        fragmentInterval: '10-20',
+        fragmentMaxSplit: 0,
+        rawTcpSplit: false,
+      ),
+      DpiFragmentPreset.aggressive => base.copyWith(
+        fragmentLength: '10-20',
+        fragmentInterval: '10-20',
+        fragmentMaxSplit: 0,
+        rawTcpSplit: true,
+      ),
+    };
+  }
+
+  factory DpiAdvancedConfig.fromJson(Map<String, dynamic> json) {
+    return DpiAdvancedConfig(
+      decoyDropMode: sanitizeDecoyDropMode(
+        json['decoyDropMode']?.toString() ?? defaultDecoyDropMode,
+      ),
+      decoyHex: sanitizeDecoyHex(json['decoyHex']?.toString() ?? ''),
+      fragmentLength: sanitizeFragmentRange(
+        json['fragmentLength']?.toString() ?? '',
+        defaultFragmentLength,
+      ),
+      fragmentInterval: sanitizeFragmentRange(
+        json['fragmentInterval']?.toString() ?? '',
+        defaultFragmentInterval,
+      ),
+      fragmentMaxSplit: sanitizeFragmentMaxSplit(
+        (json['fragmentMaxSplit'] as num?)?.toInt() ?? 0,
+      ),
+      rawTcpSplit: json['rawTcpSplit'] == true,
+    );
+  }
+
+  final String decoyDropMode;
+  final String decoyHex;
+  final String fragmentLength;
+  final String fragmentInterval;
+  final int fragmentMaxSplit;
+  final bool rawTcpSplit;
+
+  bool get isDefault =>
+      decoyDropMode == defaultDecoyDropMode &&
+      decoyHex.isEmpty &&
+      fragmentLength == defaultFragmentLength &&
+      fragmentInterval == defaultFragmentInterval &&
+      fragmentMaxSplit == 0 &&
+      !rawTcpSplit;
+
+  DpiFragmentPreset? get matchingPreset {
+    if (fragmentLength == '30-60' &&
+        fragmentInterval == '0' &&
+        fragmentMaxSplit == 0 &&
+        !rawTcpSplit) {
+      return DpiFragmentPreset.fastMerge;
+    }
+    if (fragmentLength == '50-100' &&
+        fragmentInterval == '10-20' &&
+        fragmentMaxSplit == 0 &&
+        !rawTcpSplit) {
+      return DpiFragmentPreset.balanced;
+    }
+    if (fragmentLength == '10-20' &&
+        fragmentInterval == '10-20' &&
+        fragmentMaxSplit == 0 &&
+        rawTcpSplit) {
+      return DpiFragmentPreset.aggressive;
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'decoyDropMode': sanitizeDecoyDropMode(decoyDropMode),
+    'decoyHex': sanitizeDecoyHex(decoyHex),
+    'fragmentLength': sanitizeFragmentRange(
+      fragmentLength,
+      defaultFragmentLength,
+    ),
+    'fragmentInterval': sanitizeFragmentRange(
+      fragmentInterval,
+      defaultFragmentInterval,
+    ),
+    'fragmentMaxSplit': sanitizeFragmentMaxSplit(fragmentMaxSplit),
+    'rawTcpSplit': rawTcpSplit,
+  };
+
+  DpiAdvancedConfig copyWith({
+    String? decoyDropMode,
+    String? decoyHex,
+    String? fragmentLength,
+    String? fragmentInterval,
+    int? fragmentMaxSplit,
+    bool? rawTcpSplit,
+  }) {
+    return DpiAdvancedConfig(
+      decoyDropMode: decoyDropMode == null
+          ? this.decoyDropMode
+          : sanitizeDecoyDropMode(decoyDropMode),
+      decoyHex: decoyHex == null ? this.decoyHex : sanitizeDecoyHex(decoyHex),
+      fragmentLength: fragmentLength == null
+          ? this.fragmentLength
+          : sanitizeFragmentRange(fragmentLength, defaultFragmentLength),
+      fragmentInterval: fragmentInterval == null
+          ? this.fragmentInterval
+          : sanitizeFragmentRange(fragmentInterval, defaultFragmentInterval),
+      fragmentMaxSplit: fragmentMaxSplit == null
+          ? this.fragmentMaxSplit
+          : sanitizeFragmentMaxSplit(fragmentMaxSplit),
+      rawTcpSplit: rawTcpSplit ?? this.rawTcpSplit,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DpiAdvancedConfig &&
+      other.decoyDropMode == decoyDropMode &&
+      other.decoyHex == decoyHex &&
+      other.fragmentLength == fragmentLength &&
+      other.fragmentInterval == fragmentInterval &&
+      other.fragmentMaxSplit == fragmentMaxSplit &&
+      other.rawTcpSplit == rawTcpSplit;
+
+  @override
+  int get hashCode => Object.hash(
+    decoyDropMode,
+    decoyHex,
+    fragmentLength,
+    fragmentInterval,
+    fragmentMaxSplit,
+    rawTcpSplit,
+  );
+}
 
 @immutable
 class TlsEvasionSettings {
@@ -77,6 +289,12 @@ class TlsEvasionSettings {
     this.decoyMethod = defaultDecoyMethod,
     this.decoyTtl = 0,
     this.tlsFragment = false,
+    this.decoyDropMode = defaultDecoyDropMode,
+    this.decoyHex = '',
+    this.fragmentLength = defaultFragmentLength,
+    this.fragmentInterval = defaultFragmentInterval,
+    this.fragmentMaxSplit = 0,
+    this.rawTcpSplit = false,
   });
 
   final bool autoDecoySni;
@@ -84,11 +302,20 @@ class TlsEvasionSettings {
   final String decoyMethod;
   final int decoyTtl;
   final bool tlsFragment;
+  final String decoyDropMode;
+  final String decoyHex;
+  final String fragmentLength;
+  final String fragmentInterval;
+  final int fragmentMaxSplit;
+  final bool rawTcpSplit;
 
   bool get hasAny =>
       autoDecoySni ||
       sanitizeSniOverrideHost(customDecoySni).isNotEmpty ||
-      tlsFragment;
+      (sanitizeDecoyMethod(decoyMethod) == 'hex' &&
+          sanitizeDecoyHex(decoyHex).isNotEmpty) ||
+      tlsFragment ||
+      rawTcpSplit;
 
   @override
   bool operator ==(Object other) =>
@@ -97,7 +324,13 @@ class TlsEvasionSettings {
       other.customDecoySni == customDecoySni &&
       other.decoyMethod == decoyMethod &&
       other.decoyTtl == decoyTtl &&
-      other.tlsFragment == tlsFragment;
+      other.tlsFragment == tlsFragment &&
+      other.decoyDropMode == decoyDropMode &&
+      other.decoyHex == decoyHex &&
+      other.fragmentLength == fragmentLength &&
+      other.fragmentInterval == fragmentInterval &&
+      other.fragmentMaxSplit == fragmentMaxSplit &&
+      other.rawTcpSplit == rawTcpSplit;
 
   @override
   int get hashCode => Object.hash(
@@ -106,6 +339,12 @@ class TlsEvasionSettings {
     decoyMethod,
     decoyTtl,
     tlsFragment,
+    decoyDropMode,
+    decoyHex,
+    fragmentLength,
+    fragmentInterval,
+    fragmentMaxSplit,
+    rawTcpSplit,
   );
 }
 
@@ -171,6 +410,9 @@ String _hostField(Object? value) {
 }
 
 String _effectiveSniOf(Map proxy, String fallbackServerDomain) {
+  final pluginOpts = proxy['plugin-opts'] is Map
+      ? proxy['plugin-opts'] as Map
+      : null;
   final candidates = <String>[
     _hostField(proxy['servername']),
     _hostField(proxy['sni']),
@@ -183,6 +425,8 @@ String _effectiveSniOf(Map proxy, String fallbackServerDomain) {
       proxy['xhttp-opts'] is Map ? (proxy['xhttp-opts'] as Map)['host'] : null,
     ),
     _headerHost(proxy['xhttp-opts'] is Map ? proxy['xhttp-opts'] as Map : null),
+    _headerHost(pluginOpts),
+    _hostField(pluginOpts?['host']),
   ];
   for (final candidate in candidates) {
     if (candidate.isNotEmpty) return candidate;
@@ -196,6 +440,17 @@ bool _hasNonEmptyDecoyOpts(Map map) {
 }
 
 bool _hasTls(Map proxy, String proxyType, {bool inheritTls = false}) {
+  if (proxyType == 'ss') {
+    final plugin = proxy['plugin']?.toString().trim().toLowerCase() ?? '';
+    final opts = proxy['plugin-opts'];
+    if ((plugin == 'v2ray-plugin' || plugin == 'gost-plugin') && opts is Map) {
+      return _isExplicitTrue(opts['tls']);
+    }
+    return false;
+  }
+  if (proxyType == 'snell') {
+    return false;
+  }
   if (proxy['reality-opts'] != null) return true;
   if (_isExplicitFalse(proxy['tls'])) return false;
   if (_alwaysTlsTypes.contains(proxyType)) return true;
@@ -232,6 +487,28 @@ String _pickDecoySni(
   return serverDomain;
 }
 
+Map<String, dynamic> _buildFragmentMap(
+  TlsEvasionSettings settings, {
+  required String mode,
+}) {
+  final length = sanitizeFragmentRange(
+    settings.fragmentLength,
+    defaultFragmentLength,
+  );
+  final interval = sanitizeFragmentRange(
+    settings.fragmentInterval,
+    defaultFragmentInterval,
+  );
+  final maxSplit = sanitizeFragmentMaxSplit(settings.fragmentMaxSplit);
+  return <String, dynamic>{
+    'enable': true,
+    'length': length,
+    'interval': interval,
+    if (mode != 'tls') 'mode': mode,
+    if (maxSplit > 0) 'max-split': maxSplit,
+  };
+}
+
 ({bool changed, int decoyDelta, int fragmentDelta}) _applyToTarget(
   Map<String, dynamic> target,
   TlsEvasionSettings settings, {
@@ -240,43 +517,66 @@ String _pickDecoySni(
   String? fallbackServername,
 }) {
   if (!hasTls) {
+    if (settings.rawTcpSplit && target['tls-fragment'] == null) {
+      target['tls-fragment'] = _buildFragmentMap(settings, mode: 'tcp');
+      return (changed: true, decoyDelta: 0, fragmentDelta: 1);
+    }
     return (changed: false, decoyDelta: 0, fragmentDelta: 0);
   }
+
+  var changed = false;
+  var decoyDelta = 0;
+  var fragmentDelta = 0;
+
   if (_hasNonEmptyDecoyOpts(target)) {
     final removedTfo = target.remove('tfo') != null;
     final removedMptcp = target.remove('mptcp') != null;
-    return (
-      changed: removedTfo || removedMptcp,
-      decoyDelta: 0,
-      fragmentDelta: 0,
-    );
+    changed = removedTfo || removedMptcp;
+  } else {
+    final method = sanitizeDecoyMethod(settings.decoyMethod);
+    final hex = method == 'hex' ? sanitizeDecoyHex(settings.decoyHex) : '';
+    final decoySni = hex.isNotEmpty
+        ? ''
+        : _pickDecoySni(
+            target,
+            settings,
+            fallbackServer: fallbackServer,
+            fallbackServername: fallbackServername,
+          );
+    if (hex.isNotEmpty || decoySni.isNotEmpty) {
+      final ttl = sanitizeDecoyTtl(settings.decoyTtl);
+      final drop = sanitizeDecoyDropMode(settings.decoyDropMode);
+      target['decoy-opts'] = <String, dynamic>{
+        if (decoySni.isNotEmpty) 'sni': decoySni,
+        'method': method,
+        if (hex.isNotEmpty) 'hex': hex,
+        if (ttl > 0)
+          'ttl': ttl
+        else if (drop != defaultDecoyDropMode)
+          'drop': drop,
+      };
+      target.remove('tfo');
+      target.remove('mptcp');
+      changed = true;
+      decoyDelta = 1;
+    }
   }
-  final decoySni = _pickDecoySni(
-    target,
-    settings,
-    fallbackServer: fallbackServer,
-    fallbackServername: fallbackServername,
-  );
-  if (decoySni.isNotEmpty) {
-    final ttl = sanitizeDecoyTtl(settings.decoyTtl);
-    target['decoy-opts'] = <String, dynamic>{
-      'sni': decoySni,
-      'method': sanitizeDecoyMethod(settings.decoyMethod),
-      if (ttl > 0) 'ttl': ttl,
-    };
-    target.remove('tfo');
-    target.remove('mptcp');
-    return (changed: true, decoyDelta: 1, fragmentDelta: 0);
-  }
+
+  // Non-mutually-exclusive: keep tls-fragment alongside decoy-opts so Concord
+  // seamlessly falls back to FragmentStream on chained/dialer-proxy streams.
   if (settings.tlsFragment && target['tls-fragment'] == null) {
-    target['tls-fragment'] = <String, dynamic>{
-      'enable': true,
-      'length': '50-100',
-      'interval': '10-20',
-    };
-    return (changed: true, decoyDelta: 0, fragmentDelta: 1);
+    target['tls-fragment'] = _buildFragmentMap(settings, mode: 'tls');
+    changed = true;
+    if (decoyDelta == 0 && !_hasNonEmptyDecoyOpts(target)) {
+      fragmentDelta = 1;
+    }
   }
-  return (changed: false, decoyDelta: 0, fragmentDelta: 0);
+
+  return (
+    changed: changed,
+    decoyDelta: decoyDelta,
+    fragmentDelta: fragmentDelta,
+  );
 }
 
 ({Object? value, bool changed, int decoyDelta, int fragmentDelta})

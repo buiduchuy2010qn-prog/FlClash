@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'carrier_diagnostics_section.dart';
+import 'carrier_ip_hunter_section.dart';
 import 'carrier_sni_override_section.dart';
 
 Widget _doctorRow({
@@ -269,6 +270,8 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
                           onEnableSmooth: onEnable,
                         ),
                   ),
+                  const SizedBox(height: infoSectionSpacing),
+                  const CarrierIpHunterSection(),
                   const SizedBox(height: infoSectionSpacing),
                   const CarrierSniOverrideSection(),
                 ],

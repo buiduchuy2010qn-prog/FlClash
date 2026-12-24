@@ -57,6 +57,7 @@ typedef _FeatureInputs = ({
   bool optimize4gPreset,
   bool speedBoostPreset,
   TlsEvasionSettings tlsEvasion,
+  bool smartGroupUpgrade,
 });
 
 class _SetupConfigApplier {
@@ -150,12 +151,27 @@ class _SetupConfigApplier {
     final tlsFragment = await _ref
         .read(tlsFragmentProvider.notifier)
         .ensureHydrated();
+    final dpiAdv = await _ref
+        .read(dpiAdvancedConfigProvider.notifier)
+        .ensureHydrated();
+    final smartUpgrade = await _ref
+        .read(smartGroupUpgradeProvider.notifier)
+        .ensureHydrated();
+    final singleDevice = await _ref
+        .read(singleDeviceGuardProvider.notifier)
+        .ensureHydrated();
     final tlsEvasion = TlsEvasionSettings(
       autoDecoySni: autoDecoySni,
       customDecoySni: customDecoySni,
       decoyMethod: decoyMethod,
       decoyTtl: decoyTtl,
       tlsFragment: tlsFragment,
+      decoyDropMode: dpiAdv.decoyDropMode,
+      decoyHex: dpiAdv.decoyHex,
+      fragmentLength: dpiAdv.fragmentLength,
+      fragmentInterval: dpiAdv.fragmentInterval,
+      fragmentMaxSplit: dpiAdv.fragmentMaxSplit,
+      rawTcpSplit: dpiAdv.rawTcpSplit,
     );
     return (
       adBlockShield: adBlockShield,
@@ -163,6 +179,7 @@ class _SetupConfigApplier {
       optimize4gPreset: optimize4gPreset,
       speedBoostPreset: speedBoostPreset,
       tlsEvasion: tlsEvasion,
+      smartGroupUpgrade: smartUpgrade && !singleDevice,
     );
   }
 
@@ -181,6 +198,7 @@ class _SetupConfigApplier {
     features.optimize4gPreset,
     features.speedBoostPreset,
     features.tlsEvasion,
+    features.smartGroupUpgrade,
   );
 
   Future<bool> inputsApplied() async {

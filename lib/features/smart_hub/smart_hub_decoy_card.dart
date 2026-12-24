@@ -23,6 +23,9 @@ class _SmartHubDecoySniSectionState
     extends ConsumerState<SmartHubDecoySniSection> {
   late final TextEditingController _sniController;
   late final TextEditingController _ttlController;
+  late final TextEditingController _hexController;
+  late final TextEditingController _fragLenController;
+  late final TextEditingController _fragIntController;
   var _busy = false;
   var _showAdvanced = false;
   ({int decoy, int fragment, int plain})? _counts;
@@ -38,6 +41,10 @@ class _SmartHubDecoySniSectionState
     _ttlController = TextEditingController(
       text: savedTtl > 0 ? '$savedTtl' : '',
     );
+    final adv = ref.read(dpiAdvancedConfigProvider);
+    _hexController = TextEditingController(text: adv.decoyHex);
+    _fragLenController = TextEditingController(text: adv.fragmentLength);
+    _fragIntController = TextEditingController(text: adv.fragmentInterval);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_refreshReadout());
     });
@@ -47,6 +54,9 @@ class _SmartHubDecoySniSectionState
   void dispose() {
     _sniController.dispose();
     _ttlController.dispose();
+    _hexController.dispose();
+    _fragLenController.dispose();
+    _fragIntController.dispose();
     super.dispose();
   }
 
@@ -72,12 +82,14 @@ class _SmartHubDecoySniSectionState
         decoyMethod,
         decoyTtl,
         tlsFragment,
+        adv,
       ) = await (
         ref.read(autoDecoySniProvider.notifier).ensureHydrated(),
         ref.read(customDecoySniProvider.notifier).ensureHydrated(),
         ref.read(decoyMethodProvider.notifier).ensureHydrated(),
         ref.read(decoyTtlProvider.notifier).ensureHydrated(),
         ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
+        ref.read(dpiAdvancedConfigProvider.notifier).ensureHydrated(),
       ).wait;
       final Map<String, dynamic> raw;
       if (isCustom) {
@@ -99,6 +111,12 @@ class _SmartHubDecoySniSectionState
         decoyMethod: decoyMethod,
         decoyTtl: decoyTtl,
         tlsFragment: tlsFragment,
+        decoyDropMode: adv.decoyDropMode,
+        decoyHex: adv.decoyHex,
+        fragmentLength: adv.fragmentLength,
+        fragmentInterval: adv.fragmentInterval,
+        fragmentMaxSplit: adv.fragmentMaxSplit,
+        rawTcpSplit: adv.rawTcpSplit,
       );
       setState(() {
         _loadedProfileId = profileId;
@@ -109,18 +127,22 @@ class _SmartHubDecoySniSectionState
     }
   }
 
+  Future<void> _syncAndRefresh(String tip, BannerLevel level) async {
+    await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    if (!mounted) return;
+    unawaited(_refreshReadout());
+    dialogs.showBanner(tip, level: level);
+  }
+
   Future<void> _toggleAutoDecoy(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
     setState(() => _busy = true);
     try {
       ref.read(autoDecoySniProvider.notifier).value = enable;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      unawaited(_refreshReadout());
-      dialogs.showBanner(
+      await _syncAndRefresh(
         enable ? l.autoDecoySniEnabledTip : l.autoDecoySniDisabledTip,
-        level: enable ? BannerLevel.success : BannerLevel.info,
+        enable ? BannerLevel.success : BannerLevel.info,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -133,12 +155,44 @@ class _SmartHubDecoySniSectionState
     setState(() => _busy = true);
     try {
       ref.read(tlsFragmentProvider.notifier).value = enable;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      unawaited(_refreshReadout());
-      dialogs.showBanner(
+      await _syncAndRefresh(
         enable ? l.tlsFragmentEnabledTip : l.tlsFragmentDisabledTip,
-        level: enable ? BannerLevel.success : BannerLevel.info,
+        enable ? BannerLevel.success : BannerLevel.info,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _applyFragmentPreset(DpiFragmentPreset preset) async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      final current = ref.read(dpiAdvancedConfigProvider);
+      final next = DpiAdvancedConfig.fromPreset(preset, base: current);
+      ref.read(dpiAdvancedConfigProvider.notifier).value = next;
+      ref.read(tlsFragmentProvider.notifier).value = true;
+      _fragLenController.text = next.fragmentLength;
+      _fragIntController.text = next.fragmentInterval;
+      await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _toggleRawTcpSplit(bool enable) async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      final current = ref.read(dpiAdvancedConfigProvider);
+      ref.read(dpiAdvancedConfigProvider.notifier).value = current.copyWith(
+        rawTcpSplit: enable,
+      );
+      await _syncAndRefresh(
+        enable ? l.decoyManualAppliedTip : l.tlsFragmentDisabledTip,
+        enable ? BannerLevel.success : BannerLevel.info,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -164,18 +218,45 @@ class _SmartHubDecoySniSectionState
       }
       ttl = parsed;
     }
+    final method = sanitizeDecoyMethod(ref.read(decoyMethodProvider));
+    final rawHex = _hexController.text.trim();
+    final cleanHex = sanitizeDecoyHex(rawHex);
+    if (method == 'hex' && rawHex.isNotEmpty && cleanHex.isEmpty) {
+      dialogs.showBanner(l.dpiHexInvalidTip, level: BannerLevel.warning);
+      return;
+    }
+    final cleanLen = sanitizeFragmentRange(
+      _fragLenController.text,
+      defaultFragmentLength,
+    );
+    final cleanInt = sanitizeFragmentRange(
+      _fragIntController.text,
+      defaultFragmentInterval,
+    );
     setState(() => _busy = true);
     try {
       ref.read(customDecoySniProvider.notifier).value = cleanSni;
       ref.read(decoyTtlProvider.notifier).value = ttl;
+      final adv = ref
+          .read(dpiAdvancedConfigProvider)
+          .copyWith(
+            decoyHex: cleanHex,
+            fragmentLength: cleanLen,
+            fragmentInterval: cleanInt,
+          );
+      ref.read(dpiAdvancedConfigProvider.notifier).value = adv;
       _sniController.text = cleanSni;
       _ttlController.text = ttl > 0 ? '$ttl' : '';
+      _hexController.text = cleanHex;
+      _fragLenController.text = cleanLen;
+      _fragIntController.text = cleanInt;
       await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
       if (!mounted) return;
       unawaited(_refreshReadout());
-      if (cleanSni.isEmpty && ttl == 0) {
+      if (cleanSni.isEmpty && ttl == 0 && adv.isDefault) {
         dialogs.showBanner(l.decoyManualClearedTip);
-      } else if (cleanSni.isEmpty &&
+      } else if (method != 'hex' &&
+          cleanSni.isEmpty &&
           ttl > 0 &&
           !ref.read(autoDecoySniProvider)) {
         dialogs.showBanner(l.decoyTtlNeedsSniTip, level: BannerLevel.warning);
@@ -190,14 +271,27 @@ class _SmartHubDecoySniSectionState
   Future<void> _selectDecoyMethod(String method) async {
     if (_busy) return;
     final l = context.appLocalizations;
-    final clean = sanitizeDecoyMethod(method);
     setState(() => _busy = true);
     try {
-      ref.read(decoyMethodProvider.notifier).value = clean;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      unawaited(_refreshReadout());
-      dialogs.showBanner(l.decoyManualAppliedTip, level: BannerLevel.success);
+      ref.read(decoyMethodProvider.notifier).value = sanitizeDecoyMethod(
+        method,
+      );
+      await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectDropMode(String dropMode) async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      final current = ref.read(dpiAdvancedConfigProvider);
+      ref.read(dpiAdvancedConfigProvider.notifier).value = current.copyWith(
+        decoyDropMode: dropMode,
+      );
+      await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -208,7 +302,16 @@ class _SmartHubDecoySniSectionState
       'swap' => l.decoyMethodSwap,
       'get' => l.decoyMethodGet,
       'post' => l.decoyMethodPost,
+      'hex' => l.decoyMethodHex,
       _ => l.decoyMethodHello,
+    };
+  }
+
+  String _dropModeText(AppLocalizations l, String mode) {
+    return switch (sanitizeDecoyDropMode(mode)) {
+      'ipopt' => l.dpiDropModeIpOpt,
+      'md5' => l.dpiDropModeMd5,
+      _ => l.dpiDropModeAuto,
     };
   }
 
@@ -219,33 +322,101 @@ class _SmartHubDecoySniSectionState
     try {
       _sniController.clear();
       _ttlController.clear();
+      _hexController.clear();
+      _fragLenController.text = defaultFragmentLength;
+      _fragIntController.text = defaultFragmentInterval;
       ref.read(customDecoySniProvider.notifier).value = '';
       ref.read(decoyMethodProvider.notifier).value = defaultDecoyMethod;
       ref.read(decoyTtlProvider.notifier).value = 0;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      unawaited(_refreshReadout());
-      dialogs.showBanner(l.decoyManualClearedTip);
+      ref.read(dpiAdvancedConfigProvider.notifier).value =
+          const DpiAdvancedConfig();
+      await _syncAndRefresh(l.decoyManualClearedTip, BannerLevel.info);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  List<Widget> _buildAdvancedItems(
-    AppLocalizations l,
-    String savedSni,
-    String savedMethod,
-    int savedTtl,
-  ) {
-    return [
-      ConfigOptionsItem<String>(
-        leading: const GlyphIcon(AppGlyphs.layers),
-        title: (l) => l.decoyMethodLabel,
-        options: supportedDecoyMethods,
-        textBuilder: (method) => _decoyMethodText(l, method),
-        selector: decoyMethodProvider,
-        onChanged: (_, value) => unawaited(_selectDecoyMethod(value)),
+  Widget _presetPill(
+    BuildContext context, {
+    required String label,
+    required bool selected,
+    required DpiFragmentPreset preset,
+  }) {
+    if (selected) {
+      return FilledButton(
+        style: ButtonStyle.from(
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        ),
+        onPressed: _busy ? null : () => unawaited(_applyFragmentPreset(preset)),
+        child: Text(label, style: AppTextStyle.caption1.of(context)),
+      );
+    }
+    return OutlinedButton(
+      style: ButtonStyle.from(
+        minimumSize: const Size(0, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
+      onPressed: _busy ? null : () => unawaited(_applyFragmentPreset(preset)),
+      child: Text(label, style: AppTextStyle.caption1.of(context)),
+    );
+  }
+
+  Widget _buildPresetRow(AppLocalizations l, DpiAdvancedConfig adv) {
+    final activePreset = adv.matchingPreset;
+    return GroupedSectionItem(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(
+            l.dpiPresetRowLabel,
+            style: AppTextStyle.caption1
+                .of(context, emphasized: true)
+                .copyWith(color: context.colorScheme.onSurfaceVariant),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _presetPill(
+                context,
+                label: l.dpiPresetFastMerge,
+                selected: activePreset == DpiFragmentPreset.fastMerge,
+                preset: DpiFragmentPreset.fastMerge,
+              ),
+              _presetPill(
+                context,
+                label: l.dpiPresetBalanced,
+                selected: activePreset == DpiFragmentPreset.balanced,
+                preset: DpiFragmentPreset.balanced,
+              ),
+              _presetPill(
+                context,
+                label: l.dpiPresetAggressive,
+                selected: activePreset == DpiFragmentPreset.aggressive,
+                preset: DpiFragmentPreset.aggressive,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildManualFields(AppLocalizations l, String savedMethod) {
+    return [
+      if (savedMethod == 'hex')
+        FormRow(
+          title: l.dpiHexPayloadLabel,
+          trailing: FormRowTextField(
+            controller: _hexController,
+            hintText: '1603010010...',
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+          ),
+        ),
       FormRow(
         title: l.customDecoySniLabel,
         trailing: FormRowTextField(
@@ -255,15 +426,6 @@ class _SmartHubDecoySniSectionState
           textInputAction: TextInputAction.next,
         ),
       ),
-      GroupedSectionItem(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Text(
-          l.dpiDecoySniHint,
-          style: AppTextStyle.caption1
-              .of(context)
-              .copyWith(color: context.colorScheme.onSurfaceVariant),
-        ),
-      ),
       FormRow(
         title: l.decoyTtlLabel,
         trailing: FormRowTextField(
@@ -271,10 +433,70 @@ class _SmartHubDecoySniSectionState
           hintText: l.decoyTtlHint,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          textInputAction: TextInputAction.next,
+        ),
+      ),
+      FormRow(
+        title: l.dpiFragmentLengthLabel,
+        trailing: FormRowTextField(
+          controller: _fragLenController,
+          hintText: defaultFragmentLength,
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+        ),
+      ),
+      FormRow(
+        title: l.dpiFragmentIntervalLabel,
+        trailing: FormRowTextField(
+          controller: _fragIntController,
+          hintText: defaultFragmentInterval,
+          autocorrect: false,
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => unawaited(_applyManual()),
         ),
       ),
+    ];
+  }
+
+  List<Widget> _buildAdvancedItems(
+    AppLocalizations l,
+    String savedSni,
+    String savedMethod,
+    int savedTtl,
+    DpiAdvancedConfig adv,
+  ) {
+    final colors = context.colorScheme;
+    return [
+      _buildPresetRow(l, adv),
+      ListItem.toggle(
+        leading: GlyphIcon(
+          AppGlyphs.bolt,
+          color: adv.rawTcpSplit ? colors.warning : null,
+        ),
+        title: Text(l.dpiRawTcpSplitTitle),
+        subtitle: Text(l.dpiRawTcpSplitDesc),
+        value: adv.rawTcpSplit,
+        onChanged: _busy
+            ? null
+            : (value) => unawaited(_toggleRawTcpSplit(value)),
+      ),
+      ConfigOptionsItem<String>(
+        leading: const GlyphIcon(AppGlyphs.layers),
+        title: (l) => l.decoyMethodLabel,
+        options: supportedDecoyMethods,
+        textBuilder: (method) => _decoyMethodText(l, method),
+        selector: decoyMethodProvider,
+        onChanged: (_, value) => unawaited(_selectDecoyMethod(value)),
+      ),
+      ConfigOptionsItem<String>(
+        leading: const GlyphIcon(AppGlyphs.sliders),
+        title: (l) => l.dpiDropModeLabel,
+        options: supportedDecoyDropModes,
+        textBuilder: (mode) => _dropModeText(l, mode),
+        selector: dpiAdvancedConfigProvider.select((s) => s.decoyDropMode),
+        onChanged: (_, value) => unawaited(_selectDropMode(value)),
+      ),
+      ..._buildManualFields(l, savedMethod),
       GroupedSectionItem(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(
@@ -289,7 +511,8 @@ class _SmartHubDecoySniSectionState
             ),
             if (savedSni.isNotEmpty ||
                 savedTtl > 0 ||
-                savedMethod != defaultDecoyMethod)
+                savedMethod != defaultDecoyMethod ||
+                !adv.isDefault)
               OutlinedButton(
                 style: ButtonStyle.from(minimumSize: const Size(64, 44)),
                 onPressed: _busy ? null : () => unawaited(_resetManual()),
@@ -301,6 +524,30 @@ class _SmartHubDecoySniSectionState
     ];
   }
 
+  void _listenFormControllers() {
+    ref.listen<String>(customDecoySniProvider, (_, next) {
+      if (next != _sniController.text) _sniController.text = next;
+    });
+    ref.listen<int>(decoyTtlProvider, (_, next) {
+      final text = next > 0 ? '$next' : '';
+      if (text != _ttlController.text) _ttlController.text = text;
+    });
+    ref.listen<DpiAdvancedConfig>(dpiAdvancedConfigProvider, (_, next) {
+      if (next.decoyHex != _hexController.text) {
+        _hexController.text = next.decoyHex;
+      }
+      if (next.fragmentLength != _fragLenController.text) {
+        _fragLenController.text = next.fragmentLength;
+      }
+      if (next.fragmentInterval != _fragIntController.text) {
+        _fragIntController.text = next.fragmentInterval;
+      }
+    });
+    ref.listen<String>(customSniOverrideProvider, (prev, next) {
+      if (prev != next) unawaited(_refreshReadout());
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
@@ -310,6 +557,7 @@ class _SmartHubDecoySniSectionState
     final savedSni = ref.watch(customDecoySniProvider);
     final savedMethod = ref.watch(decoyMethodProvider);
     final savedTtl = ref.watch(decoyTtlProvider);
+    final adv = ref.watch(dpiAdvancedConfigProvider);
     final oversizedWarning = ref.watch(sniOverrideOversizedWarningProvider);
     final profileId = ref.watch(currentProfileIdProvider);
 
@@ -319,18 +567,14 @@ class _SmartHubDecoySniSectionState
         if (mounted) unawaited(_refreshReadout());
       });
     }
-    ref.listen<String>(customDecoySniProvider, (_, next) {
-      if (next != _sniController.text) _sniController.text = next;
-    });
-    ref.listen<int>(decoyTtlProvider, (_, next) {
-      final text = next > 0 ? '$next' : '';
-      if (text != _ttlController.text) _ttlController.text = text;
-    });
-    ref.listen<String>(customSniOverrideProvider, (prev, next) {
-      if (prev != next) unawaited(_refreshReadout());
-    });
+    _listenFormControllers();
 
     final counts = _counts;
+    final summary =
+        '${_decoyMethodText(l, savedMethod)}'
+        '${savedSni.isNotEmpty ? ' · $savedSni' : ''}'
+        '${savedTtl > 0 ? ' · TTL $savedTtl' : ''}'
+        '${adv.rawTcpSplit ? ' · Raw TCP' : ''}';
     return generateSection(
       title: l.decoyEvasionSection,
       footer: l.decoyEvasionFooter,
@@ -374,7 +618,10 @@ class _SmartHubDecoySniSectionState
               : (value) => unawaited(_toggleTlsFragment(value)),
         ),
         if (oversizedWarning &&
-            (autoDecoy || tlsFragment || savedSni.isNotEmpty))
+            (autoDecoy ||
+                tlsFragment ||
+                savedSni.isNotEmpty ||
+                adv.rawTcpSplit))
           ListItem(
             leading: GlyphIcon(AppGlyphs.warning, color: colors.warning),
             title: Text(l.customSniOversizedWarning),
@@ -382,20 +629,14 @@ class _SmartHubDecoySniSectionState
         ListItem(
           leading: const GlyphIcon(AppGlyphs.sliders),
           title: Text(l.dpiAdvancedSection),
-          subtitle: Text(
-            '${_decoyMethodText(l, savedMethod)}'
-            '${savedSni.isNotEmpty ? ' · $savedSni' : ''}'
-            '${savedTtl > 0 ? ' · TTL $savedTtl' : ''}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+          subtitle: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
           trailing: GlyphIcon(
             _showAdvanced ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
           ),
           onTap: () => setState(() => _showAdvanced = !_showAdvanced),
         ),
         if (_showAdvanced)
-          ..._buildAdvancedItems(l, savedSni, savedMethod, savedTtl),
+          ..._buildAdvancedItems(l, savedSni, savedMethod, savedTtl, adv),
       ],
     );
   }

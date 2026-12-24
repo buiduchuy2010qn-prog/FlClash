@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rust_api/rust_api.dart' show NetworkState;
 
 export 'package:fl_clash/plugins/app_bank_models.dart';
+export 'package:fl_clash/plugins/app_ip_hunter.dart';
 export 'package:fl_clash/plugins/app_tether_models.dart';
 
 const _platformProbeTimeout = Duration(seconds: 2);

@@ -726,6 +726,7 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<WarpGeneratedProfile?> addCloudflareWarpProfile({
+    WarpTransportMode mode = WarpTransportMode.wireguard,
     Future<WarpGeneratedProfile> Function()? register,
   }) async {
     _showProfiles();
@@ -734,9 +735,21 @@ class ProfilesAction extends _$ProfilesAction {
     final loading = ref.read(loadingProvider(LoadingTag.profiles).notifier)
       ..start();
     try {
-      final generated = await (register ?? registerCloudflareWarpProfile)();
+      final generated = await switch ((register, mode)) {
+        (final fn?, _) => fn(),
+        (null, WarpTransportMode.masque) => registerCloudflareMasqueProfile(),
+        (null, WarpTransportMode.amneziaWg) => registerCloudflareWarpProfile(
+          amneziaWg: true,
+        ),
+        (null, WarpTransportMode.wireguard) => registerCloudflareWarpProfile(),
+      };
       if (!ref.mounted) return null;
-      final profile = await Profile.normal(label: 'Cloudflare WARP').saveFile(
+      final label = switch (mode) {
+        WarpTransportMode.wireguard => 'Cloudflare WARP',
+        WarpTransportMode.amneziaWg => 'Cloudflare WARP AmneziaWG',
+        WarpTransportMode.masque => 'Cloudflare WARP MASQUE',
+      };
+      final profile = await Profile.normal(label: label).saveFile(
         generated.yamlBytes,
         validate: (path, key) => _core.validateProfile(path, key),
       );

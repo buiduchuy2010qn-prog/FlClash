@@ -7,6 +7,7 @@ import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
+import 'package:fl_clash/views/profiles/warp_mode_sheet.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -155,11 +156,7 @@ class AddProfileMenu extends ConsumerWidget {
           PopupMenuItem(
             glyph: AppGlyphs.vpn,
             label: appLocalizations.warpBackupTitle,
-            onPressed: () => unawaited(
-              ref
-                  .read(profilesActionProvider.notifier)
-                  .addCloudflareWarpProfile(),
-            ),
+            onPressed: () => unawaited(showWarpModeSheet(context, ref)),
           ),
           if (system.isTV)
             PopupMenuItem(

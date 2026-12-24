@@ -14158,6 +14158,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan, countdown & daily budget'**
   String get profileSubDetails;
+
+  /// No description provided for @decoyMethodHex.
+  ///
+  /// In en, this message translates to:
+  /// **'hex (Custom raw hex payload)'**
+  String get decoyMethodHex;
+
+  /// No description provided for @dpiHexPayloadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex decoy payload'**
+  String get dpiHexPayloadLabel;
+
+  /// No description provided for @dpiHexInvalidTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex payload must be valid even-length hex (> 5 bytes).'**
+  String get dpiHexInvalidTip;
+
+  /// No description provided for @dpiDropModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoy drop mode'**
+  String get dpiDropModeLabel;
+
+  /// No description provided for @dpiDropModeAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (hop TTL / fallback)'**
+  String get dpiDropModeAuto;
+
+  /// No description provided for @dpiDropModeIpOpt.
+  ///
+  /// In en, this message translates to:
+  /// **'IP Options (IPv4 header)'**
+  String get dpiDropModeIpOpt;
+
+  /// No description provided for @dpiDropModeMd5.
+  ///
+  /// In en, this message translates to:
+  /// **'TCP MD5 signature'**
+  String get dpiDropModeMd5;
+
+  /// No description provided for @dpiPresetRowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick DPI fragment presets'**
+  String get dpiPresetRowLabel;
+
+  /// No description provided for @dpiPresetFastMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast 0ms (Merge)'**
+  String get dpiPresetFastMerge;
+
+  /// No description provided for @dpiPresetBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced (50-100B)'**
+  String get dpiPresetBalanced;
+
+  /// No description provided for @dpiPresetAggressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Strict (10-20B + Raw TCP)'**
+  String get dpiPresetAggressive;
+
+  /// No description provided for @dpiRawTcpSplitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw TCP split (Non-TLS HTTP/WS)'**
+  String get dpiRawTcpSplitTitle;
+
+  /// No description provided for @dpiRawTcpSplitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Split first TCP write on plain port 80 HTTP/WS and Snell nodes'**
+  String get dpiRawTcpSplitDesc;
+
+  /// No description provided for @dpiFragmentLengthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment length (bytes)'**
+  String get dpiFragmentLengthLabel;
+
+  /// No description provided for @dpiFragmentIntervalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragment interval (ms)'**
+  String get dpiFragmentIntervalLabel;
+
+  /// No description provided for @smartGroupUpgradeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart group auto-upgrade (Parallel race)'**
+  String get smartGroupUpgradeTitle;
+
+  /// No description provided for @smartGroupUpgradeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade url-test & fallback groups to Smart with diverse-IP staggered racing'**
+  String get smartGroupUpgradeDesc;
+
+  /// No description provided for @smartGroupUpgradeLockedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled while Single-Device Guard is active to keep strict 1-node isolation'**
+  String get smartGroupUpgradeLockedDesc;
+
+  /// No description provided for @smartGroupUpgradeEnabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled Smart group upgrade with staggered parallel racing.'**
+  String get smartGroupUpgradeEnabledTip;
+
+  /// No description provided for @smartGroupUpgradeDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled Smart group upgrade.'**
+  String get smartGroupUpgradeDisabledTip;
+
+  /// No description provided for @warpModeSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Cloudflare WARP mode'**
+  String get warpModeSheetTitle;
+
+  /// No description provided for @warpModeSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol & anti-blocking mode'**
+  String get warpModeSheetSubtitle;
+
+  /// No description provided for @warpModeWireguardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard WireGuard'**
+  String get warpModeWireguardTitle;
+
+  /// No description provided for @warpModeWireguardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest and widely compatible UDP tunnel'**
+  String get warpModeWireguardDesc;
+
+  /// No description provided for @warpModeAmneziaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AmneziaWG (Anti-UDP DPI)'**
+  String get warpModeAmneziaTitle;
+
+  /// No description provided for @warpModeAmneziaDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds WireGuard handshake junk packets to bypass ISP UDP filtering'**
+  String get warpModeAmneziaDesc;
+
+  /// No description provided for @warpModeMasqueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MASQUE (HTTP/3 + H2 443)'**
+  String get warpModeMasqueTitle;
+
+  /// No description provided for @warpModeMasqueDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disguised as HTTPS 443 with HTTP/2 TCP fallback for strict firewalls'**
+  String get warpModeMasqueDesc;
+
+  /// No description provided for @ipHunterSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto 4G/0d IP Hunter'**
+  String get ipHunterSectionTitle;
+
+  /// No description provided for @ipHunterSectionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotates cellular IP up to 10 rounds (3s-300s backoff) until it matches one of your target prefixes.'**
+  String get ipHunterSectionFooter;
+
+  /// No description provided for @ipHunterCurrentIpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current 4G IP'**
+  String get ipHunterCurrentIpLabel;
+
+  /// No description provided for @ipHunterPrefixesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target IP prefixes'**
+  String get ipHunterPrefixesLabel;
+
+  /// No description provided for @ipHunterRootRadioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root radio restart (Keep Hotspot/Wi-Fi)'**
+  String get ipHunterRootRadioTitle;
+
+  /// No description provided for @ipHunterRootRadioDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarts com.android.phone (UID 1001) only without dropping Wi-Fi, Bluetooth, or Hotspot'**
+  String get ipHunterRootRadioDesc;
+
+  /// No description provided for @ipHunterAirplaneModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Airplane Mode fallback'**
+  String get ipHunterAirplaneModeTitle;
+
+  /// No description provided for @ipHunterAirplaneModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Off uses mobile data toggle; on cycles Airplane Mode via ADB/Shizuku'**
+  String get ipHunterAirplaneModeDesc;
+
+  /// No description provided for @ipHunterStartButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Start IP Hunt'**
+  String get ipHunterStartButton;
+
+  /// No description provided for @ipHunterStopButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop immediately'**
+  String get ipHunterStopButton;
+
+  /// No description provided for @ipHunterIdleStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get ipHunterIdleStatus;
+
+  /// No description provided for @ipHunterRunningStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Hunting round {round}/{maxRounds}...'**
+  String ipHunterRunningStatus(int round, int maxRounds);
+
+  /// No description provided for @ipHunterWaitingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round}/{maxRounds} · next retry in {seconds}s'**
+  String ipHunterWaitingStatus(int round, int maxRounds, int seconds);
+
+  /// No description provided for @ipHunterMatchedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched prefix {prefix}'**
+  String ipHunterMatchedStatus(String prefix);
+
+  /// No description provided for @ipHunterNeedPrivilegeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB / Shizuku / Root required'**
+  String get ipHunterNeedPrivilegeShort;
+
+  /// No description provided for @ipHunterEmptyPrefixesTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at least one IP prefix (e.g. 10.;100.64.;171.224.).'**
+  String get ipHunterEmptyPrefixesTip;
+
+  /// No description provided for @ipHunterMatchedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Found matching 4G IP {ip} (prefix {prefix}).'**
+  String ipHunterMatchedTip(String ip, String prefix);
+
+  /// No description provided for @ipHunterNeedPrivilegeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Wireless ADB, Shizuku, or Root to let IP Hunter rotate 4G IP.'**
+  String get ipHunterNeedPrivilegeTip;
+
+  /// No description provided for @ipHunterExhaustedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached {maxRounds} rounds without matching target prefix.'**
+  String ipHunterExhaustedTip(int maxRounds);
 }
 
 class _AppLocalizationsDelegate

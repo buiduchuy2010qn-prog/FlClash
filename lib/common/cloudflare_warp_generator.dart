@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+enum WarpTransportMode { wireguard, amneziaWg, masque }
+
 class X25519KeyPair {
   const X25519KeyPair({
     required this.privateKey,
@@ -203,6 +205,7 @@ String buildWarpClashYaml({
   required String ipv4,
   required String ipv6,
   required List<int> reserved,
+  bool amneziaWg = false,
   List<WarpEndpointSpec> endpoints = defaultWarpEndpoints,
 }) {
   final cleanV4 = ipv4.split('/').first.trim();
@@ -210,6 +213,9 @@ String buildWarpClashYaml({
   final resList = reserved.length >= 3
       ? reserved.take(3).toList()
       : const [0, 0, 0];
+  final groupTitle = amneziaWg
+      ? 'Cloudflare WARP AmneziaWG'
+      : 'Cloudflare WARP';
 
   final sb = StringBuffer()
     ..writeln('mixed-port: 7890')
@@ -244,7 +250,21 @@ String buildWarpClashYaml({
       ..writeln('    public-key: ${_yamlQuote(peerPublicKey)}')
       ..writeln('    reserved: [${resList[0]}, ${resList[1]}, ${resList[2]}]')
       ..writeln('    udp: true')
-      ..writeln('    mtu: 1280')
+      ..writeln('    mtu: 1280');
+    if (amneziaWg) {
+      sb
+        ..writeln('    amnezia-wg-option:')
+        ..writeln('      jc: 4')
+        ..writeln('      jmin: 40')
+        ..writeln('      jmax: 70')
+        ..writeln('      s1: 0')
+        ..writeln('      s2: 0')
+        ..writeln('      h1: "1"')
+        ..writeln('      h2: "2"')
+        ..writeln('      h3: "3"')
+        ..writeln('      h4: "4"');
+    }
+    sb
       ..writeln('    remote-dns-resolve: true')
       ..writeln('    dns:')
       ..writeln('      - 1.1.1.1')
@@ -253,7 +273,7 @@ String buildWarpClashYaml({
 
   sb
     ..writeln('proxy-groups:')
-    ..writeln('  - name: "Cloudflare WARP"')
+    ..writeln('  - name: ${_yamlQuote(groupTitle)}')
     ..writeln('    type: select')
     ..writeln('    proxies:')
     ..writeln('      - "Auto Fastest"');
@@ -262,7 +282,7 @@ String buildWarpClashYaml({
   }
   sb
     ..writeln('  - name: "Auto Fastest"')
-    ..writeln('    type: url-test')
+    ..writeln('    type: smart')
     ..writeln('    url: "https://www.gstatic.com/generate_204"')
     ..writeln('    interval: 180')
     ..writeln('    tolerance: 50')
@@ -274,7 +294,7 @@ String buildWarpClashYaml({
   sb
     ..writeln('rules:')
     ..writeln('  - GEOIP,PRIVATE,DIRECT,no-resolve')
-    ..writeln('  - MATCH,Cloudflare WARP');
+    ..writeln('  - MATCH,$groupTitle');
   return sb.toString();
 }
 
@@ -317,8 +337,9 @@ Future<Map<String, dynamic>> _requestWarpRegistration(
 
 WarpGeneratedProfile _parseWarpRegistration(
   Map<String, dynamic> responseMap,
-  X25519KeyPair keyPair,
-) {
+  X25519KeyPair keyPair, {
+  bool amneziaWg = false,
+}) {
   final config = responseMap['config'];
   if (config is! Map) {
     throw Exception('Cloudflare WARP response missing config');
@@ -349,6 +370,7 @@ WarpGeneratedProfile _parseWarpRegistration(
     ipv4: ipv4,
     ipv6: ipv6,
     reserved: reserved,
+    amneziaWg: amneziaWg,
   );
 
   return WarpGeneratedProfile(
@@ -363,6 +385,7 @@ WarpGeneratedProfile _parseWarpRegistration(
 Future<WarpGeneratedProfile> registerCloudflareWarpProfile({
   Dio? client,
   Random? rng,
+  bool amneziaWg = false,
 }) async {
   final keyPair = generateX25519KeyPair(rng);
   final dio =
@@ -385,7 +408,7 @@ Future<WarpGeneratedProfile> registerCloudflareWarpProfile({
   };
   try {
     final responseMap = await _requestWarpRegistration(dio, payload);
-    return _parseWarpRegistration(responseMap, keyPair);
+    return _parseWarpRegistration(responseMap, keyPair, amneziaWg: amneziaWg);
   } finally {
     if (client == null) {
       dio.close();

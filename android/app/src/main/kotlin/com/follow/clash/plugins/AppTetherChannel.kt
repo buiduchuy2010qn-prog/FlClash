@@ -158,6 +158,32 @@ internal class AppTetherChannel(
                 )
             }
 
+            "startIpHunter" -> reply(result) {
+                com.follow.clash.tether.CellularIpHunter.start(
+                    context = application,
+                    prefixesRaw = call.argument<String>("prefixes").orEmpty(),
+                    maxRounds = call.argument<Number>("maxRounds")?.toInt()
+                        ?: com.follow.clash.tether.CellularIpHunter.DEFAULT_MAX_ROUNDS,
+                    useRootRadioRestart = call.argument<Boolean>("useRootRadioRestart") ?: false,
+                    airplaneMode = call.argument<Boolean>("airplaneMode") ?: false,
+                    fallbackReset = { airplane, holdMs ->
+                        ShizukuTetherManager.resetCellularIp(
+                            context = application,
+                            airplaneMode = airplane,
+                            holdMs = holdMs,
+                        )
+                    },
+                )
+            }
+
+            "stopIpHunter" -> reply(result) {
+                com.follow.clash.tether.CellularIpHunter.stop(application)
+            }
+
+            "getIpHunterStatus" -> reply(result) {
+                com.follow.clash.tether.CellularIpHunter.status(application)
+            }
+
             "openTetheringSettings" -> onMainThread {
                 result.success(systemActions.openTetheringSettings())
             }

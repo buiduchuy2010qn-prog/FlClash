@@ -77,6 +77,23 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
     }
   }
 
+  Future<void> _toggleSmartGroupUpgrade(bool enable) async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() => _busy = true);
+    try {
+      ref.read(smartGroupUpgradeProvider.notifier).value = enable;
+      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      if (!mounted) return;
+      dialogs.showBanner(
+        enable ? l.smartGroupUpgradeEnabledTip : l.smartGroupUpgradeDisabledTip,
+        level: enable ? BannerLevel.success : BannerLevel.info,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _toggleAdBlock(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
@@ -99,6 +116,8 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final mode = ref.watch(currentNetworkModeProvider);
+    final smartUpgrade = ref.watch(smartGroupUpgradeProvider);
+    final singleDevice = ref.watch(singleDeviceGuardProvider);
     final adBlock = ref.watch(adBlockShieldProvider);
     final profile = ref.watch(currentProfileProvider);
     final showAndroid =
@@ -149,6 +168,24 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
                         onTap: () => unawaited(
                           _selectMode(NetworkModeChoice.speedBoost),
                         ),
+                      ),
+                      ListItem.toggle(
+                        leading: GlyphIcon(
+                          AppGlyphs.sparkle,
+                          color: smartUpgrade && !singleDevice
+                              ? colors.primary
+                              : null,
+                        ),
+                        title: Text(l.smartGroupUpgradeTitle),
+                        subtitle: Text(
+                          singleDevice
+                              ? l.smartGroupUpgradeLockedDesc
+                              : l.smartGroupUpgradeDesc,
+                        ),
+                        value: smartUpgrade && !singleDevice,
+                        onChanged: (_busy || singleDevice)
+                            ? null
+                            : (v) => unawaited(_toggleSmartGroupUpgrade(v)),
                       ),
                     ],
                   ),

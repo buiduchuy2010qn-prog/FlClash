@@ -250,3 +250,89 @@ class TlsFragmentNotifier extends PersistedBoolNotifier {
 final tlsFragmentProvider = NotifierProvider<TlsFragmentNotifier, bool>(
   TlsFragmentNotifier.new,
 );
+
+class DpiAdvancedConfigNotifier extends Notifier<DpiAdvancedConfig> {
+  var _disposed = false;
+  var _overridden = false;
+  Completer<DpiAdvancedConfig>? _hydratedCompleter;
+
+  Future<DpiAdvancedConfig> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
+
+  @override
+  DpiAdvancedConfig build() {
+    _disposed = false;
+    _overridden = false;
+    final completer = Completer<DpiAdvancedConfig>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(const DpiAdvancedConfig());
+      }
+    });
+    unawaited(_hydrate(completer));
+    return const DpiAdvancedConfig();
+  }
+
+  Future<void> _hydrate(Completer<DpiAdvancedConfig> completer) async {
+    var result = const DpiAdvancedConfig();
+    try {
+      final saved = await preferences.getDpiAdvancedConfig();
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
+      state = saved;
+      result = saved;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+  }
+
+  DpiAdvancedConfig get value => state;
+
+  set value(DpiAdvancedConfig next) {
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
+    _overridden = true;
+    final changed = state != next;
+    if (changed) {
+      state = next;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) {
+      return;
+    }
+    unawaited(preferences.setDpiAdvancedConfig(next));
+  }
+}
+
+final dpiAdvancedConfigProvider =
+    NotifierProvider<DpiAdvancedConfigNotifier, DpiAdvancedConfig>(
+      DpiAdvancedConfigNotifier.new,
+    );
+
+class SmartGroupUpgradeNotifier extends PersistedBoolNotifier {
+  @override
+  Future<bool> readValue() => preferences.getSmartGroupUpgrade();
+
+  @override
+  Future<void> writeValue(bool value) =>
+      preferences.setSmartGroupUpgrade(value);
+}
+
+final smartGroupUpgradeProvider =
+    NotifierProvider<SmartGroupUpgradeNotifier, bool>(
+      SmartGroupUpgradeNotifier.new,
+    );

@@ -73,6 +73,8 @@ class Preferences {
   static const _decoyMethodKey = 'decoy_method_v1';
   static const _decoyTtlKey = 'decoy_ttl_v1';
   static const _tlsFragmentKey = 'tls_fragment_v1';
+  static const _dpiAdvancedConfigKey = 'dpi_advanced_v1';
+  static const _smartGroupUpgradeKey = 'smart_group_upgrade_v1';
   static const _privacyScreenShieldKey = 'privacy_screen_shield';
   static const _expiryAlertsEnabledKey = 'expiry_alerts_enabled_v1';
   static const _lastSubAlertLedgerKey = 'last_sub_alert_ledger_v1';
@@ -458,6 +460,29 @@ class Preferences {
   Future<bool> getTlsFragment() => _getBool(_tlsFragmentKey, false);
 
   Future<void> setTlsFragment(bool value) => _setBool(_tlsFragmentKey, value);
+
+  Future<DpiAdvancedConfig> getDpiAdvancedConfig() async {
+    final raw = await _getString(_dpiAdvancedConfigKey);
+    if (raw == null || raw.trim().isEmpty) return const DpiAdvancedConfig();
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return DpiAdvancedConfig.fromJson(decoded);
+      }
+      if (decoded is Map) {
+        return DpiAdvancedConfig.fromJson(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {}
+    return const DpiAdvancedConfig();
+  }
+
+  Future<void> setDpiAdvancedConfig(DpiAdvancedConfig value) =>
+      _setString(_dpiAdvancedConfigKey, json.encode(value.toJson()));
+
+  Future<bool> getSmartGroupUpgrade() => _getBool(_smartGroupUpgradeKey, false);
+
+  Future<void> setSmartGroupUpgrade(bool value) =>
+      _setBool(_smartGroupUpgradeKey, value);
 
   Future<bool> getPrivacyScreenShield() =>
       _getBool(_privacyScreenShieldKey, false);
