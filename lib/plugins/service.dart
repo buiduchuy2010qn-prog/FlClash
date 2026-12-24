@@ -43,7 +43,11 @@ typedef SpooledUsage = ({String file, String batch});
 
 abstract mixin class ServiceListener {
   /// [revision] is the command the stop answers; whether it still matters is the listener's call.
-  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {}
+  void onServiceStopped(
+    int revision, [
+    ServiceStartFailure? failure,
+    String? failureMessage,
+  ]) {}
 }
 
 class Service {
@@ -99,9 +103,11 @@ class Service {
             break;
           }
           final failure = ServiceStartFailure.fromCode(report['failure']);
+          final failureMessage = report['failureMessage'] as String?;
           _dispatch(
             'stop report',
-            (listener) => listener.onServiceStopped(revision, failure),
+            (listener) =>
+                listener.onServiceStopped(revision, failure, failureMessage),
           );
           break;
         default:

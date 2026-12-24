@@ -57,9 +57,10 @@ internal enum class StartKind {
     RESTART,
 }
 
-internal enum class StartFailure(val code: String) {
-    VPN_PERMISSION("vpn_permission"),
-    SERVICE("service"),
+internal sealed class StartFailure(val code: String) {
+    data object VPN_PERMISSION : StartFailure("vpn_permission")
+    data object SERVICE : StartFailure("service")
+    data class TUN(val message: String) : StartFailure("tun")
 }
 
 /**
@@ -71,6 +72,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private val arbiter = RunIntentArbiter()
     private val mutableRunState = MutableStateFlow(RunState.STOPPED)
     private val mutableTileState = MutableStateFlow(RunState.STOPPED)
+    private val mutableActiveVpnRun = MutableStateFlow<RunId?>(null)
     private val transitionLock = Mutex()
     private val startPreparationLock = Mutex()
     private val sharedStateLock = Any()
@@ -97,6 +99,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     /** An unavailable tile takes no taps, so a start stays tappable while it waits on a permission dialog. */
     val tileState = mutableTileState.asStateFlow()
+
+    /** The committed VPN run whose TUN stack should be observed for fatal faults. */
+    val activeVpnRun = mutableActiveVpnRun.asStateFlow()
 
     val isRunRequested: Boolean
         get() = arbiter.isRunningRequested
@@ -166,10 +171,15 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         BroadcastAction.VPN_REVOKED -> runIdOf(extra)?.let { handleRevoke(it) }
     }
 
+    fun handleTunFault(run: RunId, reason: String): Deferred<Unit> =
+        host.scope.async { handleRevoke(run, StartFailure.TUN(reason)) }
+
     /** Takes back only the run it names; a newer request keeps its intent and its consent wait. */
-    private suspend fun handleRevoke(run: RunId) {
+    private suspend fun handleRevoke(run: RunId, fault: StartFailure.TUN? = null) {
         val stopped = synchronized(runLock) {
-            val revoked = runtime?.takeIf { it.run == run } ?: return
+            // The system revokes and detaches the tunnel before broadcasting. A Core fault still has its run.
+            val candidate = if (fault == null) runtime else liveRuntime()
+            val revoked = candidate?.takeIf { it.run == run } ?: return
             runtime = null
             settleStopped(revoked.satisfiedBy)
         }
@@ -177,9 +187,13 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             if (runtime == null) stopService()
             publish()
         }
-        if (stopped != null) {
-            host.showToast(sharedState.stopTip)
-            notifyStopped(stopped)
+        if (stopped != null && isCurrent(stopped)) {
+            if (fault == null) {
+                host.showToast(sharedState.stopTip)
+            } else if (!host.hasUiAttached()) {
+                host.showToast(fault.message)
+            }
+            notifyStopped(stopped, fault)
         }
     }
 
@@ -456,8 +470,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     // A run request reads STARTING until settled, so no stopped toggle shows while it is on the way.
     private fun publish() = synchronized(runLock) {
         val current = arbiter.current()
+        val live = liveRuntime()
         mutableRunState.value = transition ?: when {
-            liveRuntime()?.satisfiedBy === current -> RunState.STARTED
+            live?.satisfiedBy === current -> RunState.STARTED
             current.running -> RunState.STARTING
             runtime == null -> RunState.STOPPED
             else -> RunState.STOPPING
@@ -467,6 +482,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             current.running -> RunState.STARTED
             else -> RunState.STOPPING
         }
+        mutableActiveVpnRun.value = live
+            ?.takeIf { ServiceMode.of(it.options) == ServiceMode.VPN }
+            ?.run
     }
 
     private suspend fun prepareVpn(request: RunRequest, mode: ServiceMode): Boolean {

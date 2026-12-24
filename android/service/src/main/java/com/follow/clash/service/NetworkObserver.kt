@@ -18,6 +18,7 @@ import androidx.core.content.getSystemService
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.core.Core
+import com.follow.clash.core.SESSION_REOPEN_DELAY_MILLIS
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -356,7 +357,7 @@ object NetworkObserver {
 
     private fun scheduleRetry() {
         handler.removeCallbacks(updateDnsTask)
-        handler.postDelayed(updateDnsTask, REOPEN_DELAY_MILLIS)
+        handler.postDelayed(updateDnsTask, SESSION_REOPEN_DELAY_MILLIS)
     }
 
     @Synchronized
@@ -540,7 +541,6 @@ object NetworkObserver {
 private const val DNS_PORT = 53
 private const val TRANSPORT_TEST_VALUE = 7
 private const val FAST_SWITCH_DELAY_MILLIS = 25L
-private const val REOPEN_DELAY_MILLIS = 1_000L
 private const val DNS_UPDATE_DELAY_MILLIS = 120L
 private const val HOTSPOT_SWITCH_HYSTERESIS_MS = 1_500L
 private const val HANDOFF_WAKELOCK_MS = 5_000L

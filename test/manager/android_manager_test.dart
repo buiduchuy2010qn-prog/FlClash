@@ -125,6 +125,34 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  testWidgets('a tun fault stop shows both label and failure message', (
+    tester,
+  ) async {
+    loadAppLocalizations(const Locale('en'));
+    await pumpAndroidManager(tester);
+    final listener =
+        tester.state(find.byType(AndroidManager)) as ServiceListener;
+
+    listener.onServiceStopped(
+      7,
+      ServiceStartFailure.tun,
+      'tun device read failed: broken pipe',
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(_RecordingSetupAction.adopts, [7]);
+    expect(
+      find.text(
+        '${currentAppLocalizations.disconnected}\ntun device read failed: broken pipe',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   testWidgets('a failure for a start Flutter has since replaced stays quiet', (
     tester,
   ) async {

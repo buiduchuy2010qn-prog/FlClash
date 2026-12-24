@@ -26,12 +26,18 @@ class _RecordingStopListener with ServiceListener {
   var stops = 0;
   final revisions = <int>[];
   final failures = <ServiceStartFailure?>[];
+  final failureMessages = <String?>[];
 
   @override
-  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {
+  void onServiceStopped(
+    int revision, [
+    ServiceStartFailure? failure,
+    String? failureMessage,
+  ]) {
     stops++;
     revisions.add(revision);
     failures.add(failure);
+    failureMessages.add(failureMessage);
   }
 }
 
@@ -39,7 +45,11 @@ class _ThrowingListener with ServiceListener {
   var called = false;
 
   @override
-  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {
+  void onServiceStopped(
+    int revision, [
+    ServiceStartFailure? failure,
+    String? failureMessage,
+  ]) {
     called = true;
     throw StateError('listener boom');
   }
@@ -51,7 +61,11 @@ class _MutatingListener with ServiceListener {
   _MutatingListener(this.target);
 
   @override
-  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {
+  void onServiceStopped(
+    int revision, [
+    ServiceStartFailure? failure,
+    String? failureMessage,
+  ]) {
     Service().removeListener(target);
   }
 }
@@ -295,12 +309,20 @@ void main() {
   group('stop reports', () {
     late _RecordingStopListener listener;
 
-    Future<void> reportStopped(Object? revision, {String? failure}) async {
+    Future<void> reportStopped(
+      Object? revision, {
+      String? failure,
+      String? failureMessage,
+    }) async {
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
             channelName,
             codec.encodeMethodCall(
-              MethodCall('stopped', {'revision': revision, 'failure': failure}),
+              MethodCall('stopped', {
+                'revision': revision,
+                'failure': failure,
+                'failureMessage': ?failureMessage,
+              }),
             ),
             null,
           );
@@ -341,6 +363,19 @@ void main() {
       await reportStopped(lastRevision(), failure: 'vpn_permission');
 
       expect(listener.failures, [ServiceStartFailure.vpnPermission]);
+    });
+
+    test('a tun fault stop carries both failure code and message', () async {
+      await Service().send(const StartService(_options));
+
+      await reportStopped(
+        lastRevision(),
+        failure: 'tun',
+        failureMessage: 'tun device read failed: broken pipe',
+      );
+
+      expect(listener.failures, [ServiceStartFailure.tun]);
+      expect(listener.failureMessages, ['tun device read failed: broken pipe']);
     });
 
     test(

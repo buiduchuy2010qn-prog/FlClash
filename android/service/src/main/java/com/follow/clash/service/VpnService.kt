@@ -49,10 +49,7 @@ internal fun shouldAllowBypass(
     unvalidatedCellular: Boolean,
 ): Boolean = allowBypass && ipv6 && !unvalidatedCellular
 
-internal fun shouldAllowMainTunQuic(
-    optimize4gPreset: Boolean,
-    speedBoostPreset: Boolean,
-): Boolean = !optimize4gPreset
+internal fun shouldAllowMainTunQuic(optimize4gPreset: Boolean): Boolean = !optimize4gPreset
 
 private fun readAllowMainTunQuic(context: Context): Boolean =
     runCatching {
@@ -62,7 +59,6 @@ private fun readAllowMainTunQuic(context: Context): Boolean =
         )
         shouldAllowMainTunQuic(
             optimize4gPreset = prefs.getBoolean("flutter.optimize_4g_preset", true),
-            speedBoostPreset = prefs.getBoolean("flutter.speed_boost_preset_v1", false),
         )
     }.getOrDefault(false)
 

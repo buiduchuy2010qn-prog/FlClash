@@ -39,6 +39,8 @@ internal interface ServiceStateHost {
 
     fun app(): AppGateway?
 
+    fun hasUiAttached(): Boolean = false
+
     fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean)
 
     fun notifyVpnStarted() = Unit
@@ -150,6 +152,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
             override fun prepareVpn(request: VpnConsentRequest) = plugin.prepareVpn(request)
         }
     }
+
+    override fun hasUiAttached(): Boolean = attachment?.servicePlugin != null
 
     override fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) {
         attachment?.servicePlugin?.notifyStopped(failure, stillCurrent)

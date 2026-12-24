@@ -194,7 +194,11 @@ class _AdoptingListener with ServiceListener {
   _AdoptingListener(this.setup, this.adoptions, this.adoptedFailures);
 
   @override
-  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {
+  void onServiceStopped(
+    int revision, [
+    ServiceStartFailure? failure,
+    String? failureMessage,
+  ]) {
     unawaited(
       setup.adoptServiceStop(revision).then((adopted) {
         adoptions.add(adopted);

@@ -31,6 +31,7 @@ Future<YamlMap> _dnsOf({
   required Map<String, dynamic> rawConfig,
   Dns dns = _dns,
   Set<DnsOverrideKey> keys = _keys,
+  bool appendSystemDns = false,
   String? os = 'windows',
 }) async {
   final result = await makeRealProfileTask(
@@ -40,7 +41,7 @@ Future<YamlMap> _dnsOf({
       rawConfig: rawConfig,
       realPatchConfig: const PatchClashConfig(),
       overrides: ProfileOverrides(dns: dns, dnsOverrideKeys: keys),
-      appendSystemDns: false,
+      appendSystemDns: appendSystemDns,
       os: os,
       proxyGroups: const [],
       rules: const [],
@@ -219,6 +220,42 @@ void main() {
       final filters = (dns['fake-ip-filter'] as YamlList).cast<String>();
       expect(filters.first, '+.corp.internal');
       expect(filters, containsAll(androidFakeIpBypass));
+    },
+  );
+
+  test(
+    'appendSystemDns preserves baseline nameservers when omitted and respects explicit empty override',
+    () async {
+      final omitted = await _dnsOf(
+        rawConfig: {
+          'dns': {'enable': true},
+        },
+        keys: const {},
+        appendSystemDns: true,
+      );
+      final omittedList = (omitted['nameserver'] as YamlList).cast<String>();
+      expect(omittedList.last, 'system://');
+      expect(omittedList.length, greaterThan(1));
+
+      final explicitEmpty = await _dnsOf(
+        rawConfig: {'dns': _profileDns},
+        dns: const Dns(nameserver: []),
+        keys: const {DnsOverrideKey.nameserver},
+        appendSystemDns: true,
+      );
+      expect(explicitEmpty['nameserver'], isEmpty);
+
+      final alreadyHasSystem = await _dnsOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'nameserver': ['1.1.1.1', 'system://'],
+          },
+        },
+        keys: const {},
+        appendSystemDns: true,
+      );
+      expect(alreadyHasSystem['nameserver'], ['1.1.1.1', 'system://']);
     },
   );
 }

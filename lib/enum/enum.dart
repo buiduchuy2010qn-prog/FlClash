@@ -907,11 +907,12 @@ enum CoreStatus { connecting, connected, disconnected }
 
 enum UpdatingScope { core, local }
 
-/// Why the Android service gave up a start, by the code `ServiceStateMachine`
+/// Why the Android service stopped, by the code `ServiceStateMachine`
 /// sends with its stopped report.
 enum ServiceStartFailure {
   vpnPermission('vpn_permission'),
-  service('service');
+  service('service'),
+  tun('tun');
 
   final String code;
 

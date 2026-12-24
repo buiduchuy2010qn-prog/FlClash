@@ -206,5 +206,63 @@ void main() {
         expect(preserved['tcp-concurrent'], isTrue);
       },
     );
+
+    test('Hysteria2 optimization preserves realistic asymmetric 4G Brutal caps '
+        'while stripping low symmetric or single-sided templates', () {
+      final raw = <String, dynamic>{
+        'proxies': [
+          {
+            'name': 'HY2-4G-Realistic',
+            'type': 'hysteria2',
+            'server': 'hy2.example.com',
+            'port': 443,
+            'password': 'pw',
+            'up': '50 Mbps',
+            'down': '500 Mbps',
+          },
+          {
+            'name': 'HY2-Template-100',
+            'type': 'hysteria2',
+            'server': 'hy2.example.com',
+            'port': 443,
+            'password': 'pw',
+            'up': '100 Mbps',
+            'down': '100 Mbps',
+          },
+          {
+            'name': 'HY2-Single-Low-Up',
+            'type': 'hysteria2',
+            'server': 'hy2.example.com',
+            'port': 443,
+            'password': 'pw',
+            'up': '50 Mbps',
+          },
+        ],
+      };
+      final result = optimizeAndroid4gConfig(
+        raw,
+        isAndroid: true,
+        optimize4gActive: true,
+      );
+      final proxies = (result['proxies'] as List).cast<Map>();
+
+      final realistic = proxies.firstWhere(
+        (p) => p['name'] == 'HY2-4G-Realistic',
+      );
+      expect(realistic['up'], '50 Mbps');
+      expect(realistic['down'], '500 Mbps');
+
+      final template = proxies.firstWhere(
+        (p) => p['name'] == 'HY2-Template-100',
+      );
+      expect(template.containsKey('up'), isFalse);
+      expect(template.containsKey('down'), isFalse);
+
+      final singleLow = proxies.firstWhere(
+        (p) => p['name'] == 'HY2-Single-Low-Up',
+      );
+      expect(singleLow.containsKey('up'), isFalse);
+      expect(singleLow.containsKey('down'), isFalse);
+    });
   });
 }

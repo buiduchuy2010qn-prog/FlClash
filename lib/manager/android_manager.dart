@@ -210,20 +210,29 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
   }
 
   @override
-  void onServiceStopped(int revision, [ServiceStartFailure? failure]) {
-    unawaited(_adoptServiceStop(revision, failure));
-    super.onServiceStopped(revision, failure);
+  void onServiceStopped(
+    int revision, [
+    ServiceStartFailure? failure,
+    String? failureMessage,
+  ]) {
+    unawaited(_adoptServiceStop(revision, failure, failureMessage));
+    super.onServiceStopped(revision, failure, failureMessage);
   }
 
   Future<void> _adoptServiceStop(
     int revision,
     ServiceStartFailure? failure,
+    String? failureMessage,
   ) async {
     final adopted = await ref
         .read(setupActionProvider.notifier)
         .adoptServiceStop(revision);
     if (adopted && failure != null) {
-      dialogs.showBanner(failure.label, level: BannerLevel.error);
+      final message = [
+        failure.label,
+        if (failureMessage != null && failureMessage.isNotEmpty) failureMessage,
+      ].join('\n');
+      dialogs.showBanner(message, level: BannerLevel.error);
     }
   }
 

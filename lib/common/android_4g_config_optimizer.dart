@@ -550,8 +550,12 @@ void _optimizeHysteria2Proxy(Map<String, Object?> item) {
   item.putIfAbsent('udp', () => true);
   final upBps = _parseRateBps(item['up']?.toString());
   final downBps = _parseRateBps(item['down']?.toString());
-  if ((upBps > 0 && upBps <= _maxTemplateBrutalCapBps) ||
-      (downBps > 0 && downBps <= _maxTemplateBrutalCapBps)) {
+  final lowUp = upBps > 0 && upBps <= _maxTemplateBrutalCapBps;
+  final lowDown = downBps > 0 && downBps <= _maxTemplateBrutalCapBps;
+  final isLowTemplateCap = (upBps > 0 && downBps > 0)
+      ? (lowUp && lowDown)
+      : (lowUp || lowDown);
+  if (isLowTemplateCap) {
     item.remove('up');
     item.remove('down');
   }

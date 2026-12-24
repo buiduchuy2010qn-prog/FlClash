@@ -484,6 +484,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
 
   void _onEngineStatus(EngineStatus status) {
     ref.read(serviceFaultsProvider.notifier).value = status.faults;
+    // Android attributes a TUN failure to its active run via ServiceStateMachine.
     final tunFault = status.faults
         .where((fault) => fault.service == FaultService.tun)
         .firstOrNull;

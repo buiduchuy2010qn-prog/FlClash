@@ -311,6 +311,7 @@ private class FakeHost(
     var storedSharedState = configuredState()
     var setupResult: Result<String> = Result.success("")
     var vpnPermissionGranted = true
+    var uiAttached = true
     var tile: TileGateway? = null
     var app: AppGateway? = null
     var duringSetup: (suspend () -> Unit)? = null
@@ -387,6 +388,8 @@ private class FakeHost(
         onApp?.invoke(++appCalls)
         return app
     }
+
+    override fun hasUiAttached(): Boolean = uiAttached
 
     fun drainMainQueue() {
         while (mainQueue.isNotEmpty()) {
@@ -2261,5 +2264,79 @@ class ServiceStateMachineTest {
         machine.sync(configuredState(enable = false))
         assertTrue(machine.restartAsFlutter().await())
         assertEquals(listOf(true, true), host.vpnStartedStates)
+    }
+
+    @Test
+    fun `a tun fault stops only the matching vpn run and reports its cause`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.sync(configuredState(enable = true))
+        assertTrue(machine.startAsFlutter().await())
+        val firstRun = requireNotNull(host.runtime).run
+
+        val observed = mutableListOf<Pair<() -> Unit, (String) -> Unit>>()
+        var closedWatches = 0
+        val watcher = backgroundScope.launch {
+            machine.observeTunFaults { onLost, onFault ->
+                observed += onLost to onFault
+                AutoCloseable { closedWatches++ }
+            }
+        }
+        testScheduler.runCurrent()
+        assertEquals(1, observed.size)
+
+        // Session loss triggers reopen after SESSION_REOPEN_DELAY_MILLIS.
+        observed[0].first()
+        testScheduler.advanceTimeBy(1_001L)
+        testScheduler.runCurrent()
+        assertEquals(2, observed.size)
+        assertEquals(1, closedWatches)
+
+        // Reporting a TUN fault tears down the zombie VPN run and sends StartFailure.TUN.
+        observed[1].second("tun device read failed: broken pipe")
+        testScheduler.runCurrent()
+
+        assertEquals(RunState.STOPPED, machine.runState.value)
+        assertNull(host.runtime)
+        assertEquals(listOf<StartFailure?>(StartFailure.TUN("tun device read failed: broken pipe")), host.stopFailures)
+        assertTrue(host.toasts.isEmpty())
+        assertEquals(2, closedWatches)
+        assertNull(machine.activeVpnRun.value)
+
+        // A stale fault for the old run cannot affect a newly started run.
+        assertTrue(machine.startAsFlutter().await())
+        val secondRun = requireNotNull(host.runtime).run
+        assertTrue(secondRun != firstRun)
+        machine.handleTunFault(firstRun, "stale failure").await()
+        assertEquals(RunState.STARTED, machine.runState.value)
+        assertEquals(secondRun, host.runtime?.run)
+
+        // Without UI attached, a TUN fault shows a toast explaining why the VPN stopped.
+        host.uiAttached = false
+        machine.handleTunFault(secondRun, "tun poller failed").await()
+        assertEquals(RunState.STOPPED, machine.runState.value)
+        assertEquals(listOf("tun poller failed"), host.toasts)
+
+        watcher.cancel()
+    }
+
+    @Test
+    fun `proxy only mode does not attach tun fault observation`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.sync(configuredState(enable = false))
+        var watchStarts = 0
+        val watcher = backgroundScope.launch {
+            machine.observeTunFaults { _, _ ->
+                watchStarts++
+                AutoCloseable {}
+            }
+        }
+        assertTrue(machine.startAsFlutter().await())
+        testScheduler.runCurrent()
+
+        assertEquals(0, watchStarts)
+        assertNull(machine.activeVpnRun.value)
+        watcher.cancel()
     }
 }

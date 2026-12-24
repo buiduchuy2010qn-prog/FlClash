@@ -135,7 +135,13 @@ internal class ServiceChannel(
             if (stillCurrent()) {
                 channel.invokeMethod(
                     "stopped",
-                    mapOf("revision" to commandRevision, "failure" to failure?.code),
+                    buildMap {
+                        put("revision", commandRevision)
+                        put("failure", failure?.code)
+                        if (failure is StartFailure.TUN) {
+                            put("failureMessage", failure.message)
+                        }
+                    },
                 )
             }
         }
