@@ -150,8 +150,9 @@ internal class ShizukuTetherBinder(
             val wasShizuku = !isAdbBound
             if (wasShizuku) {
                 val hadConn = serviceConnection != null && boundArgs != null
+                val hadSameService = service === candidate
                 unbindShizukuIfBoundLocked(remove = true)
-                if (!hadConn) {
+                if (!hadConn && !hadSameService) {
                     runCatching { candidate.destroy() }
                 }
             } else if (service === candidate) {

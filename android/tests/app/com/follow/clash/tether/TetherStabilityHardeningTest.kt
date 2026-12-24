@@ -604,6 +604,9 @@ class TetherStabilityHardeningTest {
             File(sysDir, "testtun1").mkdir()
             File(sysDir, "testtun1/flags").writeText("0x1091\n")
             assertTrue(TetherUpstreamInspector.hasLiveSiblingTestTunInterface("testtun0", sysDir))
+            assertTrue(TetherUpstreamInspector.hasLiveSiblingTestTunInterface("testtun1", sysDir))
+
+            File(sysDir, "testtun0/flags").writeText("0x1090\n")
             assertFalse(TetherUpstreamInspector.hasLiveSiblingTestTunInterface("testtun1", sysDir))
         } finally {
             sysDir.deleteRecursively()
@@ -658,6 +661,9 @@ class TetherStabilityHardeningTest {
         binder.retireUnhealthyService(fakeShizuku)
         assertNull(binder.service)
         assertEquals(1, destroyed)
+
+        binder.retireUnhealthyService(fakeShizuku)
+        assertEquals(2, destroyed)
 
         val ctx = ContextWrapper(null)
         assertEquals(
