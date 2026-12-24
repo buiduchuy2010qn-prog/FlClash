@@ -47,10 +47,10 @@ class BannerDeduplicator {
 class Dialogs {
   Dialogs._();
 
-  final _bannerDeduplicator = BannerDeduplicator();
+  final _bannerDeduplicators = Expando<BannerDeduplicator>('bannerDedupe');
 
-  @visibleForTesting
-  void resetBannerDedupe() => _bannerDeduplicator.clear();
+  BannerDeduplicator _deduplicatorFor(BannerHostState host) =>
+      _bannerDeduplicators[host] ??= BannerDeduplicator();
 
   // Focus sits in the route the user acts in, so an alert raised from a form
   // sheet, or a page pushed inside one, opens over it, beside the navigation
@@ -271,20 +271,17 @@ class Dialogs {
     if (text.isEmpty) {
       return;
     }
+    commonPrint.log('banner: $text');
     final context = rootNavigatorKey.currentContext;
     final host = context == null ? null : BannerHost.maybeOf(context);
     if (host == null) {
-      commonPrint.log('banner: $text');
       return;
     }
-    if (!_bannerDeduplicator.shouldShow(
-      text,
-      level,
-      hasAction: onTap != null,
-    )) {
+    if (!_deduplicatorFor(
+      host,
+    ).shouldShow(text, level, hasAction: onTap != null)) {
       return;
     }
-    commonPrint.log('banner: $text');
     host.show(text, level: level, onTap: onTap);
   }
 
