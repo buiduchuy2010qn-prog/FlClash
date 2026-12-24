@@ -217,14 +217,20 @@ object Core {
             bridgeSession = 0L
             if (previous != 0L) NativeCore.close(previous)
             if (callback != null) {
-                bridgeSession = NativeCore.open { frame ->
-                    try {
-                        callback(frame)
-                    } catch (error: Throwable) {
-                        Log.w(TAG, "event listener callback failed: ${error.message}")
-                    }
-                    true
-                }
+                bridgeSession = NativeCore.open(
+                    object : FrameReceiver {
+                        override fun onFrame(frame: ByteArray): Boolean {
+                            try {
+                                callback(frame)
+                            } catch (error: Throwable) {
+                                Log.w(TAG, "event listener callback failed: ${error.message}")
+                            }
+                            return true
+                        }
+
+                        override fun onClosed() = Unit
+                    },
+                )
             }
         }
     }
