@@ -111,9 +111,20 @@ class TetherStabilityHardeningTest {
             assertEquals(false, TetherUpstreamInspector.isSysClassNetUp("rmnet_data0", sysDir))
             assertEquals(false, TetherUpstreamInspector.isSysClassNetUp("missing0", sysDir))
 
-            val emptyProbe = TetherUpstreamInspector.probeDumpsysUpstreams("Current upstream interface(s): []\n")
-            assertTrue(emptyProbe.upstreams.isEmpty())
-            assertTrue(emptyProbe.explicitEmptyReported)
+            for (emptyDump in listOf(
+                "Current upstream interface(s): []\n",
+                "Current upstream interface(s): [null]\n",
+                "Current upstream interface(s): [none]\n",
+                "Current upstream interface(s): null\n",
+                "Current upstream interface(s): none\n",
+            )) {
+                val emptyProbe = TetherUpstreamInspector.probeDumpsysUpstreams(emptyDump)
+                assertTrue("Expected empty upstreams for $emptyDump", emptyProbe.upstreams.isEmpty())
+                assertTrue("Expected explicitEmptyReported for $emptyDump", emptyProbe.explicitEmptyReported)
+            }
+            val activeProbe = TetherUpstreamInspector.probeDumpsysUpstreams("Current upstream interface(s): [testtun16]\n")
+            assertEquals(listOf("testtun16"), activeProbe.upstreams)
+            assertFalse(activeProbe.explicitEmptyReported)
         } finally {
             sysDir.deleteRecursively()
         }

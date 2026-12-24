@@ -45,7 +45,7 @@ internal object TetherUpstreamInspector {
         RegexOption.IGNORE_CASE,
     )
     private val EXPLICIT_EMPTY_UPSTREAM_REGEX = Regex(
-        "Current\\s+upstream\\s+interface(?:\\(s\\))?\\s*[:=]\\s*(?:\\[\\s*(?:null|none)?\\s*\\]|null|none)\\b",
+        "Current\\s+upstream\\s+interface(?:\\(s\\))?\\s*[:=]\\s*(?:\\[\\s*(?:null|none)?\\s*\\]|(?:null|none)\\b)",
         RegexOption.IGNORE_CASE,
     )
     private val NON_INTERFACE_TOKENS = setOf(
