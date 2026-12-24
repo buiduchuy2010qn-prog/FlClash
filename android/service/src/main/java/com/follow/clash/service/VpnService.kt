@@ -247,7 +247,6 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                         setUnderlyingNetworks(network?.let { arrayOf(it) })
                     }
                 }
-                ServiceRuntimeHooks.notifyVpnStarted(this@VpnService)
             }
 
             override fun discard() {

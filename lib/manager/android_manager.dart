@@ -83,6 +83,8 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     ref.listenManual(speedBoostPresetProvider, (_, _) => _scheduleWidgetSync());
     ref.listenManual(optimize4gPresetProvider, (_, _) => _scheduleWidgetSync());
     ref.listenManual(autoDecoySniProvider, (_, _) => _scheduleWidgetSync());
+    ref.listenManual(customDecoySniProvider, (_, _) => _scheduleWidgetSync());
+    ref.listenManual(tlsFragmentProvider, (_, _) => _scheduleWidgetSync());
     ref.listenManual(
       expiryAlertsEnabledProvider,
       (_, _) => _scheduleWidgetSync(),
@@ -151,7 +153,10 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       speedBoost: ref.read(speedBoostPresetProvider),
       expiryAlertsEnabled: ref.read(expiryAlertsEnabledProvider),
       optimize4gPreset: ref.read(optimize4gPresetProvider),
-      autoDecoySni: ref.read(autoDecoySniProvider),
+      autoDecoySni:
+          ref.read(autoDecoySniProvider) ||
+          ref.read(customDecoySniProvider).trim().isNotEmpty ||
+          ref.read(tlsFragmentProvider),
     );
   }
 

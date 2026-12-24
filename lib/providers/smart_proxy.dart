@@ -147,10 +147,12 @@ class SmartProxyController extends Notifier<SmartProxyState> {
   }
 
   void scheduleNetworkTransition({required bool isWifi}) {
+    final seq = ++_transitionSeq;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(_networkTransitionDebounce, () {
       _debounceTimer = null;
-      unawaited(handleNetworkTransition(isWifi: isWifi));
+      if (!ref.mounted || seq != _transitionSeq) return;
+      unawaited(handleNetworkTransition(isWifi: isWifi, skipDebounce: true));
     });
   }
 
@@ -163,7 +165,10 @@ class SmartProxyController extends Notifier<SmartProxyState> {
         ref.read(currentProfileProvider)?.id == profileId;
   }
 
-  Future<String?> handleNetworkTransition({required bool isWifi}) async {
+  Future<String?> handleNetworkTransition({
+    required bool isWifi,
+    bool skipDebounce = false,
+  }) async {
     if (!_isAndroid || !ref.read(isStartProvider)) {
       return null;
     }
@@ -171,7 +176,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       return null;
     }
     final seq = ++_transitionSeq;
-    if (_debounceDelay > Duration.zero) {
+    if (!skipDebounce && _debounceDelay > Duration.zero) {
       await Future<void>.delayed(_debounceDelay);
       if (!ref.mounted || seq != _transitionSeq) {
         return null;

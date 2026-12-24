@@ -519,9 +519,29 @@ class BackgroundSmartFailoverLogicTest {
         assertTrue(gateway.closedConnections.isEmpty())
     }
 
+    @Test
+    fun `direct mode skips both periodic runCheck and switchFastest without probing or switching`() = runTest {
+        val gateway = FakeGateway(
+            autoFailover = true,
+            directMode = true,
+            proxyPick = "VN-TikTok-1",
+            globalPick = "VN-TikTok-1",
+            delays = mapOf(
+                ("VN-TikTok-1" to SMART_FAILOVER_PRIMARY_PROBE_URL) to -1,
+                ("VN-TikTok-2" to SMART_FAILOVER_PRIMARY_PROBE_URL) to 60,
+            ),
+        )
+        val engine = SmartFailoverEngine(gateway, confirmWaitMs = 0L)
+        assertNull(engine.runCheck(deadOnly = false, forceProbe = true))
+        assertNull(engine.switchFastest())
+        assertTrue(gateway.probedUrls.isEmpty())
+        assertTrue(gateway.selections.isEmpty())
+    }
+
     private class FakeGateway(
         private val autoFailover: Boolean,
         private val globalMode: Boolean = false,
+        private val directMode: Boolean = false,
         private var proxyPick: String,
         private var globalPick: String,
         private val delays: Map<Pair<String, String>, Int>,
@@ -580,6 +600,8 @@ class BackgroundSmartFailoverLogicTest {
         override fun isAutoFailoverEnabled(): Boolean = autoFailover
 
         override fun isGlobalMode(parsedMode: String?): Boolean = globalMode
+
+        override fun isDirectMode(parsedMode: String?): Boolean = directMode
 
         override fun isRunning(): Boolean = true
 

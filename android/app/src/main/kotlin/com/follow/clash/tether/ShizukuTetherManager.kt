@@ -760,7 +760,7 @@ object ShizukuTetherManager {
         active = false
         sessionStartedAtMs = 0L
         lastPushedBlockedMacs = emptySet()
-        HotspotClientStore.resetLiveBaselines()
+        HotspotClientStore.flushAndResetLiveBaselines(context)
         mutableActiveFlow.value = false
         LiveTelemetry.updateHotspot(false, 0)
         binder.releaseAppKeepAwakeLocks()

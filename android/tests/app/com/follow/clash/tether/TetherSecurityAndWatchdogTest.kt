@@ -596,4 +596,35 @@ class TetherSecurityAndWatchdogTest {
             ),
         )
     }
+
+    @Test
+    fun waitForTcpPortReadyPollsAsyncAdbdRestartBeforeReturning() {
+        var polls = 0
+        val sleeps = mutableListOf<Long>()
+        val ready = AdbTetherLauncher.waitForTcpPortReady(
+            checkPort = {
+                polls++
+                polls >= 4
+            },
+            sleepMs = { sleeps += it },
+            maxAttempts = 10,
+            intervalMs = 150L,
+        )
+        assertTrue(ready)
+        assertEquals(4, polls)
+        assertEquals(listOf(150L, 150L, 150L), sleeps)
+
+        var timeoutPolls = 0
+        val timedOut = AdbTetherLauncher.waitForTcpPortReady(
+            checkPort = {
+                timeoutPolls++
+                false
+            },
+            sleepMs = {},
+            maxAttempts = 5,
+            intervalMs = 150L,
+        )
+        assertFalse(timedOut)
+        assertEquals(5, timeoutPolls)
+    }
 }

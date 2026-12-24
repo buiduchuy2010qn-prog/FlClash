@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -50,16 +51,20 @@ class _SmartHubDecoySniSectionState
   }
 
   Future<void> _refreshReadout() async {
-    final profileId = ref.read(currentProfileIdProvider);
+    final profile = ref.read(currentProfileProvider);
+    final profileId = profile?.id ?? ref.read(currentProfileIdProvider);
     if (profileId == null) {
       if (mounted) setState(() => _counts = null);
       return;
     }
     try {
-      final path = await appPath.getProfilePath(profileId.toString());
-      if (await exceedsDartSniOverrideLimit(path)) {
-        if (mounted) setState(() => _counts = null);
-        return;
+      final isCustom = profile?.type == ProfileType.custom;
+      if (!isCustom) {
+        final path = await appPath.getProfilePath(profileId.toString());
+        if (await exceedsDartSniOverrideLimit(path)) {
+          if (mounted) setState(() => _counts = null);
+          return;
+        }
       }
       final (
         autoDecoy,
@@ -74,7 +79,19 @@ class _SmartHubDecoySniSectionState
         ref.read(decoyTtlProvider.notifier).ensureHydrated(),
         ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
       ).wait;
-      final raw = await ref.read(coreHandlerProvider).readConfig(profileId);
+      final Map<String, dynamic> raw;
+      if (isCustom) {
+        final setupState = await ref.read(setupStateProvider(profileId).future);
+        raw = {
+          'proxies': appProxiesPayload(
+            setupState.appProxies,
+            dialers: setupState.proxyDialers,
+            groups: setupState.proxyGroups,
+          ),
+        };
+      } else {
+        raw = await ref.read(coreHandlerProvider).readConfig(profileId);
+      }
       if (!mounted) return;
       final settings = TlsEvasionSettings(
         autoDecoySni: autoDecoy,
@@ -308,6 +325,9 @@ class _SmartHubDecoySniSectionState
     ref.listen<int>(decoyTtlProvider, (_, next) {
       final text = next > 0 ? '$next' : '';
       if (text != _ttlController.text) _ttlController.text = text;
+    });
+    ref.listen<String>(customSniOverrideProvider, (prev, next) {
+      if (prev != next) unawaited(_refreshReadout());
     });
 
     final counts = _counts;

@@ -328,6 +328,7 @@ private class FakeHost(
         get() = stopFailures.size
     val stopFailures = mutableListOf<StartFailure?>()
     val deliveredStops = mutableListOf<Pair<Int, StartFailure?>>()
+    val vpnStartedStates = mutableListOf<Boolean>()
     var commandRevision = 0
     var deferStopDelivery = false
     var stopDelivery: ((StartFailure?, () -> Boolean) -> Unit)? = null
@@ -405,6 +406,10 @@ private class FakeHost(
             }
         }
         if (deferStopDelivery) mainQueue.addLast(deliver) else deliver()
+    }
+
+    override fun notifyVpnStarted() {
+        vpnStartedStates += machine.isVpnRunning
     }
 
     override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> {
@@ -2238,5 +2243,23 @@ class ServiceStateMachineTest {
 
         app.consent.onResult(app.requestCode, true)
         assertTrue(restart.await())
+    }
+
+    @Test
+    fun `notifyVpnStarted fires only after runtime is committed with isVpnRunning true`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = host.machine
+        machine.sync(configuredState(enable = true))
+
+        machine.startAsFlutter().await()
+        assertEquals(listOf(true), host.vpnStartedStates)
+
+        assertTrue(machine.restartAsFlutter().await())
+        assertEquals(listOf(true, true), host.vpnStartedStates)
+
+        // Proxy-only mode must not emit notifyVpnStarted
+        machine.sync(configuredState(enable = false))
+        assertTrue(machine.restartAsFlutter().await())
+        assertEquals(listOf(true, true), host.vpnStartedStates)
     }
 }

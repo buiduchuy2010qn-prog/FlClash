@@ -13,6 +13,7 @@ internal interface SmartFailoverGateway {
     suspend fun closeConnection(id: String): Boolean
     fun isAutoFailoverEnabled(): Boolean
     fun isGlobalMode(parsedMode: String?): Boolean
+    fun isDirectMode(parsedMode: String?): Boolean = false
     fun isRunning(): Boolean
     fun monotonicNowMs(): Long
     fun wallNowMs(): Long
@@ -75,6 +76,7 @@ internal class SmartFailoverEngine(
         if (!rescueInFlight.compareAndSet(false, true)) return null
         try {
             val snapshot = parseProxiesSnapshot(gateway.listProxiesJson()) ?: return null
+            if (gateway.isDirectMode(snapshot.mode)) return null
             val primary = findPrimarySelectorGroup(snapshot, gateway.isGlobalMode(snapshot.mode)) ?: return null
             val groupName = primary.groupName
             val currentPick = primary.currentPick
@@ -159,6 +161,7 @@ internal class SmartFailoverEngine(
         if (!rescueInFlight.compareAndSet(false, true)) return null
         try {
             val snapshot = parseProxiesSnapshot(gateway.listProxiesJson()) ?: return null
+            if (gateway.isDirectMode(snapshot.mode)) return null
             val primary = findPrimarySelectorGroup(snapshot, gateway.isGlobalMode(snapshot.mode)) ?: return null
             val groupName = primary.groupName
             val currentPick = primary.currentPick

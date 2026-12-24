@@ -29,6 +29,7 @@ private class FakeBankPrivacyHost(
     val intPrefs = mutableMapOf<String, Int>()
     val longPrefs = mutableMapOf<String, Long>()
     val syncGuardCalls = mutableListOf<Boolean>()
+    val stealthNotificationModes = mutableListOf<String>()
     var cancelGuardCalls = 0
     var refreshUiCalls = 0
 
@@ -83,6 +84,20 @@ private class FakeBankPrivacyHost(
 
     override fun onRefreshExternalUi() {
         refreshUiCalls++
+    }
+
+    override fun onScheduleAutoRestore(minutes: Int): Long {
+        val deadline = System.currentTimeMillis() + minutes * 60_000L
+        longPrefs[DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS] = deadline
+        return deadline
+    }
+
+    override fun onCancelAutoRestore() {
+        longPrefs[DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS] = 0L
+    }
+
+    override fun onShowStealthNotification(mode: String, bankLabel: String, deadlineMs: Long) {
+        stealthNotificationModes += mode
     }
 
     override fun string(resId: Int, fallback: String): String = fallback
@@ -398,12 +413,13 @@ class DeveloperPrivacyManagerTest {
     }
 
     @Test
-    fun persistModeFalsePreservesStoredModeAndExpiredDeadlineStaysPersistedWhileStealthActive() {
+    fun persistModeFalsePreservesStoredModeAndActiveSessionAcrossStatusToggleAndDeadline() {
         val host = FakeBankPrivacyHost(permissionGranted = true, sdkInt = 34, wifiConnected = true)
         host.putStringPref(
             DeveloperPrivacyManager.KEY_STEALTH_MODE,
             DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
         )
+        host.putIntPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_MINUTES, 15)
 
         val res = DeveloperPrivacyManager.enableBankPrivacy(
             host,
@@ -416,13 +432,25 @@ class DeveloperPrivacyManagerTest {
             DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
             host.getStringPref(DeveloperPrivacyManager.KEY_STEALTH_MODE),
         )
-
-        // Simulate Doze-delayed expired deadline while stealth is still active
-        val expiredDeadline = System.currentTimeMillis() - 60_000L
-        host.putStringPref(
-            DeveloperPrivacyManager.KEY_STEALTH_MODE,
+        assertEquals(
             DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY,
+            host.getStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE),
         )
+        assertTrue(
+            "isBankPrivacyActive must recognize temporary debug_only session even when saved mode is keep_hotspot",
+            DeveloperPrivacyManager.isBankPrivacyActive(host),
+        )
+        @Suppress("UNCHECKED_CAST")
+        val initialStatus = res["status"] as Map<String, Any?>
+        assertEquals(true, initialStatus["stealthActive"])
+        assertEquals(DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY, initialStatus["activeStealthMode"])
+        assertTrue(
+            "Auto-restore deadline must survive getStatusMap() when saved mode is keep_hotspot",
+            (initialStatus["autoRestoreDeadlineMs"] as Long) > 0L,
+        )
+
+        // Simulate Doze-delayed expired deadline while stealth is still active (without touching KEY_STEALTH_MODE!)
+        val expiredDeadline = System.currentTimeMillis() - 60_000L
         host.putLongPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS, expiredDeadline)
         val status = DeveloperPrivacyManager.getStatusMap(host)
         assertEquals(true, status["stealthActive"])
@@ -432,5 +460,65 @@ class DeveloperPrivacyManagerTest {
             expiredDeadline,
             host.getLongPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS, 0L),
         )
+
+        // Toggling from Quick Tile while temporarily hidden must RESTORE instead of re-hiding with keep_hotspot!
+        val toggleRes = DeveloperPrivacyManager.toggleBankPrivacy(host)
+        assertEquals(true, toggleRes["ok"])
+        assertEquals(1, host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_USB])
+        assertEquals(1, host.globalSettings[DeveloperPrivacyManager.SETTING_DEV_OPTIONS])
+        assertFalse(DeveloperPrivacyManager.isBankPrivacyActive(host))
+        assertEquals(
+            "Saved mode preference must still remain keep_hotspot after restore",
+            DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
+            host.getStringPref(DeveloperPrivacyManager.KEY_STEALTH_MODE),
+        )
+    }
+
+    @Test
+    fun setSingleFlagWirelessDebuggingEnableFallsBackToPrivilegedWriteWhenDirectBlocked() {
+        val host = FakeBankPrivacyHost(
+            permissionGranted = true,
+            privilegedBackendAvailable = true,
+            sdkInt = 34,
+            wifiConnected = true,
+        )
+        host.globalSettings[DeveloperPrivacyManager.SETTING_DEV_OPTIONS] = 1
+        host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI] = 0
+        // Direct write throws SecurityException for adb_wifi_enabled, while privileged fallback succeeds
+        host.securityExceptionKeys += DeveloperPrivacyManager.SETTING_ADB_WIFI
+
+        val res = DeveloperPrivacyManager.setSingleFlag(
+            host,
+            DeveloperPrivacyManager.FLAG_WIRELESS_DEBUGGING,
+            enabled = true,
+        )
+        assertEquals(true, res["ok"])
+        assertEquals(1, host.privilegedPlans.size)
+        assertEquals(1, host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI])
+    }
+
+    @Test
+    fun setSingleFlagUsbOffWhileSavedModeKeepHotspotKeepsStealthActiveAndShowsDebugOnlyNotification() {
+        val host = FakeBankPrivacyHost(permissionGranted = true, sdkInt = 34, wifiConnected = true)
+        host.putStringPref(
+            DeveloperPrivacyManager.KEY_STEALTH_MODE,
+            DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT,
+        )
+        host.putIntPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_MINUTES, 10)
+        host.globalSettings[DeveloperPrivacyManager.SETTING_DEV_OPTIONS] = 1
+        host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_USB] = 1
+        host.globalSettings[DeveloperPrivacyManager.SETTING_ADB_WIFI] = 0
+
+        val res = DeveloperPrivacyManager.setSingleFlag(
+            host,
+            DeveloperPrivacyManager.FLAG_USB_DEBUGGING,
+            enabled = false,
+        )
+        assertEquals(true, res["ok"])
+        @Suppress("UNCHECKED_CAST")
+        val status = res["status"] as Map<String, Any?>
+        assertEquals(true, status["stealthActive"])
+        assertTrue((status["autoRestoreDeadlineMs"] as Long) > 0L)
+        assertEquals(listOf(DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY), host.stealthNotificationModes)
     }
 }

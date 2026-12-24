@@ -46,6 +46,7 @@ class BankGuardService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val debouncedRefreshTask = Runnable {
         serviceScope.launch {
+            runCatching { DeveloperPrivacyManager.reconcileExternalChange(applicationContext) }
             runCatching { refreshStateAndWatcher() }
         }
     }

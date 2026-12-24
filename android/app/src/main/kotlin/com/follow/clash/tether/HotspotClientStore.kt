@@ -16,6 +16,7 @@ object HotspotClientStore {
     private val tracker = HotspotClientTracker()
     private var loaded = false
     private var lastPersistMs = 0L
+    private var dirty = false
 
     private fun ensureLoadedLocked(context: Context) {
         if (loaded) return
@@ -36,6 +37,7 @@ object HotspotClientStore {
     private fun persistLocked(context: Context) {
         prefs(context).edit().putString(KEY_STATE_JSON, tracker.encodeJson()).apply()
         lastPersistMs = System.currentTimeMillis()
+        dirty = false
     }
 
     private fun dayKeyFor(nowMs: Long): String =
@@ -43,6 +45,16 @@ object HotspotClientStore {
 
     fun resetLiveBaselines() {
         synchronized(lock) {
+            tracker.resetLiveBaselines()
+        }
+    }
+
+    fun flushAndResetLiveBaselines(context: Context) {
+        synchronized(lock) {
+            ensureLoadedLocked(context)
+            if (dirty) {
+                persistLocked(context)
+            }
             tracker.resetLiveBaselines()
         }
     }
@@ -58,6 +70,7 @@ object HotspotClientStore {
         return synchronized(lock) {
             ensureLoadedLocked(context)
             val result = tracker.onPoll(nowMs, dayKey, connectedClients, snapshot)
+            dirty = true
             if (result.newlyBlocked.isNotEmpty() || nowMs - lastPersistMs >= PERSIST_INTERVAL_MS) {
                 persistLocked(context)
             }
@@ -138,7 +151,11 @@ object HotspotClientStore {
     fun exportStateJson(context: Context): String {
         return synchronized(lock) {
             ensureLoadedLocked(context)
-            tracker.encodeJson()
+            val raw = tracker.encodeJson()
+            val obj = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull()
+                ?: return raw
+            obj.addProperty("strictKillSwitch", ShizukuTetherPrefs.isStrictKillSwitch(context))
+            obj.toString()
         }
     }
 
@@ -157,6 +174,11 @@ object HotspotClientStore {
             ensureLoadedLocked(context)
             tracker.loadJson(raw)
             tracker.resetLiveBaselines()
+            obj.get("strictKillSwitch")?.takeUnless { it.isJsonNull }?.let { el ->
+                runCatching { el.asBoolean }.getOrNull()?.let { strict ->
+                    ShizukuTetherPrefs.setStrictKillSwitch(context, strict)
+                }
+            }
             persistLocked(context)
             true
         }

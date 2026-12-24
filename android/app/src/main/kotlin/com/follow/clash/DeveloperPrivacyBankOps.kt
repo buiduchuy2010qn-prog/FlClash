@@ -217,7 +217,7 @@ internal object DeveloperPrivacyBankOps {
         if (!enabled) {
             val p = DeveloperPrivacyManager.prefs(app)
             val stealthActive = p.getBoolean(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
-            val mode = DeveloperPrivacyManager.resolveStealthMode(app)
+            val mode = DeveloperPrivacyManager.resolveEffectiveStealthMode(app)
             val deadlineMs = DeveloperPrivacyManager.readAutoRestoreDeadlineMs(app)
             val usb = DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_ADB_USB)
             val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -277,6 +277,7 @@ internal object DeveloperPrivacyBankOps {
         }
         if (!canWriteDirect && !host.hasPrivilegedAutoGrantBackend()) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
             host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return permissionRequiredResult(host)
@@ -290,6 +291,7 @@ internal object DeveloperPrivacyBankOps {
         val applyOk = executePlan(host, plan, clearWaitDebugger = true)
         if (!applyOk) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
             host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return if (!canWriteDirect) permissionRequiredResult(host) else oemBlockedResult(host)
@@ -302,12 +304,14 @@ internal object DeveloperPrivacyBankOps {
         val waitOff = !DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER)
         if (!devOff || !wifiOff || !usbOff || !waitOff) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
             host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return oemBlockedResult(host)
         }
 
         host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, true)
+        host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, effectiveMode)
         if (!keepHotspot) {
             val autoMin = DeveloperPrivacyManager.normalizeAutoRestoreMinutes(
                 host.getIntPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_MINUTES, 0),
@@ -346,6 +350,7 @@ internal object DeveloperPrivacyBankOps {
         val canWriteDirect = host.hasWriteSecureSettings()
         if (!canWriteDirect && !host.hasPrivilegedAutoGrantBackend()) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
             host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return permissionRequiredResult(host)
@@ -369,6 +374,7 @@ internal object DeveloperPrivacyBankOps {
             usbEnabledNow = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_USB),
         )
         host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+        host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
         if (verified) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false)
         }
@@ -397,20 +403,25 @@ internal object DeveloperPrivacyBankOps {
     fun toggleBankPrivacy(host: BankPrivacyHost): Map<String, Any?> {
         if (!host.hasWriteSecureSettings() && !host.hasPrivilegedAutoGrantBackend()) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
             host.onSyncGuard(false)
             host.onCancelGuardNotification()
             return permissionRequiredResult(host)
         }
-        val mode = DeveloperPrivacyManager.resolveStealthMode(host)
+        val savedMode = DeveloperPrivacyManager.resolveStealthMode(host)
+        val effectiveMode = DeveloperPrivacyManager.resolveEffectiveStealthMode(host)
         val dev = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_DEV_OPTIONS)
         val usb = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_USB)
         val wifi = DeveloperPrivacyManager.readWifiDebugSafe(host)
-        val currentlyHidden = when (mode) {
+        fun isHiddenFor(mode: String): Boolean = when (mode) {
             DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi
             DeveloperPrivacyManager.STEALTH_MODE_FULL -> !dev && !usb && !wifi
             else -> !usb && !wifi
         }
-        return if (currentlyHidden) disableBankPrivacy(host) else enableBankPrivacy(host, modeOverride = mode)
+        val currentlyHidden = DeveloperPrivacyManager.isBankPrivacyActive(host) ||
+            isHiddenFor(effectiveMode) ||
+            isHiddenFor(savedMode)
+        return if (currentlyHidden) disableBankPrivacy(host) else enableBankPrivacy(host, modeOverride = savedMode)
     }
 
     fun setSingleFlag(context: Context, flag: String, enabled: Boolean): Map<String, Any?> =
@@ -434,6 +445,9 @@ internal object DeveloperPrivacyBankOps {
             val curWifi = DeveloperPrivacyManager.readWifiDebugSafe(host)
             snapshotCurrentFlags(host, curDev, curUsb, curWifi)
         }
+        if (!host.hasWriteSecureSettings() && host.hasPrivilegedAutoGrantBackend()) {
+            host.tryGrantWriteSecureSettings()
+        }
         if (flag == DeveloperPrivacyManager.FLAG_USB_DEBUGGING && !enabled && host.isHotspotActive()) {
             host.onStopHotspotIfActive()
         }
@@ -441,6 +455,7 @@ internal object DeveloperPrivacyBankOps {
             host = host,
             plan = plan,
             clearWaitDebugger = (flag == DeveloperPrivacyManager.FLAG_DEVELOPER_OPTIONS && !enabled),
+            requireWifiDebugEnable = (flag == DeveloperPrivacyManager.FLAG_WIRELESS_DEBUGGING && enabled),
         )
         if (!applyOk) {
             return if (!host.hasWriteSecureSettings()) permissionRequiredResult(host) else oemBlockedResult(host)
@@ -457,13 +472,22 @@ internal object DeveloperPrivacyBankOps {
         val dev = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_DEV_OPTIONS)
         val usb = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_USB)
         val wifi = DeveloperPrivacyManager.readWifiDebugSafe(host)
-        val mode = DeveloperPrivacyManager.resolveStealthMode(host)
-        val stealthNow = when (mode) {
+        val savedMode = DeveloperPrivacyManager.resolveStealthMode(host)
+        val effectiveMode = if (flag == DeveloperPrivacyManager.FLAG_USB_DEBUGGING && !enabled) {
+            if (!dev) DeveloperPrivacyManager.STEALTH_MODE_FULL else DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY
+        } else {
+            DeveloperPrivacyManager.resolveEffectiveStealthMode(host)
+        }
+        val stealthNow = when (effectiveMode) {
             DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi
             DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY -> !usb && !wifi
             else -> !dev && !usb && !wifi
         }
         host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, stealthNow)
+        host.putStringPref(
+            DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE,
+            if (stealthNow) effectiveMode else "",
+        )
         if (enabled && !stealthNow &&
             host.getBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false)
         ) {
@@ -482,7 +506,21 @@ internal object DeveloperPrivacyBankOps {
                 host.getIntPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_MINUTES, 0),
             )
             val deadlineMs = if (autoMin > 0) host.onScheduleAutoRestore(autoMin) else 0L
-            host.onShowStealthNotification(mode, "", deadlineMs)
+            host.onShowStealthNotification(
+                if (effectiveMode == DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT) {
+                    DeveloperPrivacyManager.STEALTH_MODE_DEBUG_ONLY
+                } else {
+                    effectiveMode
+                },
+                "",
+                deadlineMs,
+            )
+        }
+        if (enabled && !stealthNow && savedMode == DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT &&
+            flag == DeveloperPrivacyManager.FLAG_DEVELOPER_OPTIONS
+        ) {
+            host.onCancelAutoRestore()
+            host.onCancelStealthNotification()
         }
         if (enabled &&
             (flag == DeveloperPrivacyManager.FLAG_USB_DEBUGGING || flag == DeveloperPrivacyManager.FLAG_WIRELESS_DEBUGGING) &&
@@ -512,6 +550,7 @@ internal object DeveloperPrivacyBankOps {
         host: BankPrivacyHost,
         plan: List<Pair<String, Int>>,
         clearWaitDebugger: Boolean,
+        requireWifiDebugEnable: Boolean = false,
     ): Boolean {
         val effectivePlan = if (clearWaitDebugger &&
             plan.none { it.first == DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER }
@@ -526,7 +565,7 @@ internal object DeveloperPrivacyBankOps {
                 DeveloperPrivacyManager.writeIntSafe(host, key, value)
             }
         }
-        val requiredPlan = if (clearWaitDebugger) {
+        val requiredPlan = if (clearWaitDebugger || requireWifiDebugEnable) {
             effectivePlan
         } else {
             effectivePlan.filterNot { it.first == DeveloperPrivacyManager.SETTING_ADB_WIFI && it.second == 1 }

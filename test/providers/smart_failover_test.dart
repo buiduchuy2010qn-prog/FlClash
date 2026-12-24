@@ -689,4 +689,49 @@ void main() {
       );
     },
   );
+
+  test(
+    'runTimeProvider ticking every second while VPN runs does not reset stall counter or abort probes',
+    () async {
+      late final _FailoverHarness harness;
+      harness = await _createHarness(
+        enableFailover: true,
+        stallThreshold: 3,
+        delayProbe: (name, _) async {
+          // Simulate 1s foreground runtime tick occurring mid-probe.
+          final cur = harness.container.read(runTimeProvider) ?? 0;
+          harness.container.read(runTimeProvider.notifier).value = cur + 1000;
+          if (name == 'Node-A') return -1;
+          if (name == 'Node-B') return 95;
+          return 220;
+        },
+      );
+
+      // 3 consecutive stall ticks interleaved with 1s runTimeProvider updates.
+      harness.container.read(runTimeProvider.notifier).value = 2000;
+      expect(
+        await harness.controller.recordTrafficTick(
+          const Traffic(up: 512, down: 0),
+          activeConnections: 2,
+        ),
+        SmartFailoverOutcome.monitoring,
+      );
+      harness.container.read(runTimeProvider.notifier).value = 3000;
+      expect(
+        await harness.controller.recordTrafficTick(
+          const Traffic(up: 512, down: 0),
+          activeConnections: 2,
+        ),
+        SmartFailoverOutcome.monitoring,
+      );
+      harness.container.read(runTimeProvider.notifier).value = 4000;
+      final outcome = await harness.controller.recordTrafficTick(
+        const Traffic(up: 512, down: 0),
+        activeConnections: 2,
+      );
+
+      expect(outcome, SmartFailoverOutcome.switched);
+      expect(harness.switched, contains(('Proxy', 'Node-B')));
+    },
+  );
 }

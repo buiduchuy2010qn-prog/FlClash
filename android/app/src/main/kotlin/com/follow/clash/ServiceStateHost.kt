@@ -41,6 +41,8 @@ internal interface ServiceStateHost {
 
     fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean)
 
+    fun notifyVpnStarted() = Unit
+
     fun notifyVpnRestarting() = Unit
 
     suspend fun quickSetup(initParams: String, setupParams: String): Result<String>
@@ -151,6 +153,10 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) {
         attachment?.servicePlugin?.notifyStopped(failure, stillCurrent)
+    }
+
+    override fun notifyVpnStarted() {
+        ServiceRuntimeHooks.notifyVpnStarted(GlobalState.application)
     }
 
     override fun notifyVpnRestarting() {

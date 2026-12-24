@@ -241,6 +241,7 @@ Map<String, dynamic> optimizeAndroid4gConfig(
   bool isWindows = false,
   bool optimize4gActive = false,
   bool forceSnifferEnable = false,
+  bool? allowIpv6,
 }) {
   final next = sanitizeUntrustedHosts(Map<String, dynamic>.from(rawConfig));
 
@@ -256,8 +257,12 @@ Map<String, dynamic> optimizeAndroid4gConfig(
       next.putIfAbsent('unified-delay', () => true);
     }
     next['tcp-concurrent'] = false;
-    next.putIfAbsent('ipv6', () => false);
-    _optimizeProxyNodes(next);
+    if (allowIpv6 == true) {
+      next['ipv6'] = true;
+    } else {
+      next.putIfAbsent('ipv6', () => false);
+    }
+    _optimizeProxyNodes(next, allowIpv6: allowIpv6 ?? (next['ipv6'] == true));
     _reorderDummySelectorProxies(next);
     if (optimize4gActive) {
       _disableProxyProviderHealthChecks(next);
@@ -453,10 +458,12 @@ void _ensureSystemDnsList(Map<String, Object?> dns, String key) {
   dns[key] = <String>['system', ...items];
 }
 
-void _optimizeProxyNodes(Map<String, dynamic> config) {
+void _optimizeProxyNodes(
+  Map<String, dynamic> config, {
+  required bool allowIpv6,
+}) {
   final rawProxies = config['proxies'];
   if (rawProxies is! List || rawProxies.isEmpty) return;
-  final allowIpv6 = config['ipv6'] == true;
   final updated = <Object?>[];
   for (final entry in rawProxies) {
     if (entry is! Map) {

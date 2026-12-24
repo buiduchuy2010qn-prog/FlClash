@@ -18,6 +18,7 @@ class BankPrivacyStatus {
     required this.isBankSafe,
     required this.debugOnlyHidden,
     required this.stealthMode,
+    this.activeStealthMode,
     required this.stealthActive,
     required this.grantCommand,
     required this.adbGrantCommand,
@@ -52,6 +53,7 @@ class BankPrivacyStatus {
       isBankSafe = false,
       debugOnlyHidden = false,
       stealthMode = 'debug_only',
+      activeStealthMode = null,
       stealthActive = false,
       grantCommand = defaultBankGrantCommand,
       adbGrantCommand = defaultBankAdbGrantCommand,
@@ -105,6 +107,7 @@ class BankPrivacyStatus {
       debugOnlyHidden: debugHidden,
       hotspotSafeHidden: raw['hotspotSafeHidden'] == true,
       stealthMode: raw['stealthMode']?.toString() ?? 'debug_only',
+      activeStealthMode: raw['activeStealthMode']?.toString(),
       stealthActive: raw['stealthActive'] == true,
       grantCommand: raw['grantCommand']?.toString() ?? defaultBankGrantCommand,
       adbGrantCommand:
@@ -141,6 +144,7 @@ class BankPrivacyStatus {
   final bool debugOnlyHidden;
   final bool hotspotSafeHidden;
   final String stealthMode;
+  final String? activeStealthMode;
   final bool stealthActive;
   final String grantCommand;
   final String adbGrantCommand;
@@ -174,11 +178,14 @@ class BankPrivacyStatus {
 
   bool get isBankReady => isBankSafe || debugOnlyHidden;
 
-  bool get isHiddenForCurrentMode => switch (stealthMode) {
-    'keep_hotspot' => isBankSafe || hotspotSafeHidden,
-    'debug_only' => debugOnlyHidden,
-    _ => isBankSafe,
-  };
+  bool get isHiddenForCurrentMode {
+    if (stealthActive) return true;
+    return switch (activeStealthMode ?? stealthMode) {
+      'keep_hotspot' => isBankSafe || hotspotSafeHidden,
+      'debug_only' => debugOnlyHidden,
+      _ => isBankSafe,
+    };
+  }
 }
 
 @immutable

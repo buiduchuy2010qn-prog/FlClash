@@ -468,8 +468,13 @@ class App extends AppIconSource {
     return BankPrivacyStatus.fromMap(raw);
   }
 
-  Future<BankPrivacyResult> enableBankPrivacy({String? mode}) =>
-      _invokeBankPrivacyAction('enableBankPrivacy', {'mode': ?mode});
+  Future<BankPrivacyResult> enableBankPrivacy({
+    String? mode,
+    bool persistMode = true,
+  }) => _invokeBankPrivacyAction('enableBankPrivacy', {
+    'mode': ?mode,
+    'persistMode': persistMode,
+  });
 
   Future<BankPrivacyResult> disableBankPrivacy() =>
       _invokeBankPrivacyAction('disableBankPrivacy');

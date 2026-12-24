@@ -29,6 +29,7 @@ internal class AppBankChannel(
                 DeveloperPrivacyManager.enableBankPrivacy(
                     application,
                     modeOverride = call.argument<String>("mode"),
+                    persistMode = call.argument<Boolean>("persistMode") ?: true,
                 )
             }
 
@@ -41,6 +42,7 @@ internal class AppBankChannel(
                     context = application,
                     hide = call.argument<Boolean>("hide") ?: true,
                     modeOverride = call.argument<String>("mode"),
+                    persistMode = call.argument<Boolean>("persistMode") ?: true,
                 )
             }
 

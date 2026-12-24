@@ -98,6 +98,7 @@ object DeveloperPrivacyManager {
     internal const val PREFS_NAME = "flclash_dev_privacy"
     internal const val KEY_STEALTH_ACTIVE = "stealth_active"
     internal const val KEY_STEALTH_MODE = "stealth_mode"
+    internal const val KEY_ACTIVE_STEALTH_MODE = "active_stealth_mode"
     internal const val KEY_SNAPSHOT_SAVED = "snapshot_saved"
     internal const val KEY_SAVED_DEV = "saved_dev"
     internal const val KEY_SAVED_USB = "saved_usb"
@@ -306,6 +307,21 @@ object DeveloperPrivacyManager {
     internal fun resolveStealthMode(host: BankPrivacyHost): String =
         normalizeStealthMode(host.getStringPref(KEY_STEALTH_MODE)) ?: STEALTH_MODE_DEBUG_ONLY
 
+    fun resolveEffectiveStealthMode(context: Context): String {
+        val p = prefs(context)
+        if (p.getBoolean(KEY_STEALTH_ACTIVE, false)) {
+            normalizeStealthMode(p.getString(KEY_ACTIVE_STEALTH_MODE, null))?.let { return it }
+        }
+        return resolveStealthMode(context)
+    }
+
+    internal fun resolveEffectiveStealthMode(host: BankPrivacyHost): String {
+        if (host.getBooleanPref(KEY_STEALTH_ACTIVE, false)) {
+            normalizeStealthMode(host.getStringPref(KEY_ACTIVE_STEALTH_MODE))?.let { return it }
+        }
+        return resolveStealthMode(host)
+    }
+
     fun isFullStealthHidden(context: Context): Boolean {
         val app = context.applicationContext
         if (!prefs(app).getBoolean(KEY_STEALTH_ACTIVE, false)) return false
@@ -324,7 +340,7 @@ object DeveloperPrivacyManager {
         val usb = readBoolSafe(host, SETTING_ADB_USB)
         val wifi = readWifiDebugSafe(host)
         val dev = readBoolSafe(host, SETTING_DEV_OPTIONS)
-        return when (resolveStealthMode(host)) {
+        return when (resolveEffectiveStealthMode(host)) {
             STEALTH_MODE_FULL -> !dev && !usb && !wifi
             STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi
             else -> !usb && !wifi
@@ -339,7 +355,7 @@ object DeveloperPrivacyManager {
         val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) readGlobalBool(app, SETTING_ADB_WIFI) else false
         val waitDbg = readGlobalBool(app, SETTING_WAIT_DEBUGGER)
         val isBankSafe = computeExposedCount(dev, usb, wifi, waitDbg) == 0
-        val hidden = when (resolveStealthMode(app)) {
+        val hidden = when (resolveEffectiveStealthMode(app)) {
             STEALTH_MODE_KEEP_HOTSPOT -> isBankSafe || isHotspotSafeHidden(dev, usb, wifi, waitDbg)
             STEALTH_MODE_DEBUG_ONLY -> isDebugOnlyHidden(usb, wifi, waitDbg)
             else -> isBankSafe
@@ -384,19 +400,18 @@ object DeveloperPrivacyManager {
         val debugOnlyHidden = isDebugOnlyHidden(usb, wifi, waitDbg)
         val hotspotSafeHidden = isHotspotSafeHidden(dev, usb, wifi, waitDbg)
         val stealthMode = resolveStealthMode(host)
-        val hiddenForMode = when (stealthMode) {
+        val activeMode = resolveEffectiveStealthMode(host)
+        fun isHiddenFor(mode: String): Boolean = when (mode) {
             STEALTH_MODE_KEEP_HOTSPOT -> isBankSafe || hotspotSafeHidden
             STEALTH_MODE_DEBUG_ONLY -> debugOnlyHidden
             else -> isBankSafe
         }
-        if (host.getBooleanPref(KEY_STEALTH_ACTIVE, false) &&
-            !isBankSafe &&
-            !debugOnlyHidden &&
-            !hotspotSafeHidden
-        ) {
+        val hiddenForActiveMode = isHiddenFor(activeMode)
+        if (host.getBooleanPref(KEY_STEALTH_ACTIVE, false) && !hiddenForActiveMode) {
             host.putBooleanPref(KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(KEY_ACTIVE_STEALTH_MODE, "")
         }
-        val stealthActive = hiddenForMode && host.getBooleanPref(KEY_STEALTH_ACTIVE, false)
+        val stealthActive = hiddenForActiveMode && host.getBooleanPref(KEY_STEALTH_ACTIVE, false)
         val autoRestoreMinutes = normalizeAutoRestoreMinutes(host.getIntPref(KEY_AUTO_RESTORE_MINUTES, 0))
         var autoRestoreDeadlineMs = host.getLongPref(KEY_AUTO_RESTORE_DEADLINE_MS, 0L)
         val nowMs = System.currentTimeMillis()
@@ -422,6 +437,7 @@ object DeveloperPrivacyManager {
             "debugOnlyHidden" to debugOnlyHidden,
             "hotspotSafeHidden" to hotspotSafeHidden,
             "stealthMode" to stealthMode,
+            "activeStealthMode" to if (stealthActive) activeMode else stealthMode,
             "hasWifi" to host.hasWifiTransport(),
             "stealthActive" to stealthActive,
             "hasSnapshot" to host.getBooleanPref(KEY_SNAPSHOT_SAVED, false),

@@ -63,8 +63,8 @@ internal class ShizukuTetherStatusAssembler {
         val rootAvail = RootTetherLauncher.hasSuBinary()
         if (!isRunning &&
             AdbPairClient.isPaired(context) &&
-            AdbHelperRegistry.live() == null &&
-            !DeveloperPrivacyManager.isFullStealthHidden(context)
+            (AdbHelperRegistry.live() == null || AdbPairClient.isTcpMode(context)) &&
+            !DeveloperPrivacyManager.isBankPrivacyActive(context)
         ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }

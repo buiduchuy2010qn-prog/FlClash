@@ -49,7 +49,7 @@ internal object DeveloperPrivacyAutoRestore {
             }
             showStealthRestoreNotification(
                 context = app,
-                mode = DeveloperPrivacyManager.resolveStealthMode(app),
+                mode = DeveloperPrivacyManager.resolveEffectiveStealthMode(app),
                 deadlineMs = deadlineMs,
             )
         }
@@ -286,8 +286,11 @@ internal object DeveloperPrivacyAutoRestore {
     fun reconcileExternalChange(context: Context) {
         val app = context.applicationContext
         val host = AndroidBankPrivacyHost(app)
-        if (!DeveloperPrivacyManager.isBankPrivacyActive(host)) {
+        val wasActive = host.getBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+        val hasDeadline = host.getLongPref(DeveloperPrivacyManager.KEY_AUTO_RESTORE_DEADLINE_MS, 0L) > 0L
+        if ((wasActive || hasDeadline) && !DeveloperPrivacyManager.isBankPrivacyActive(host)) {
             host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
             cancelAutoRestore(app)
             cancelStealthRestoreNotification(app)
             host.onSyncGuard(false)
@@ -314,7 +317,7 @@ internal object DeveloperPrivacyAutoRestore {
             nowMs = nowMs,
             wifiDebuggingEnabled = wifi,
         )
-        val mode = DeveloperPrivacyManager.resolveStealthMode(app)
+        val mode = DeveloperPrivacyManager.resolveEffectiveStealthMode(app)
         when (action) {
             BootRecoveryAction.NONE -> {
                 if (deadlineMs > 0L && (usb || wifi)) {

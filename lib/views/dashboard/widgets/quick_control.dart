@@ -144,6 +144,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     BuildContext context, {
     required bool isAndroid,
     required bool allowLan,
+    required bool rootHotspot,
   }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
@@ -153,14 +154,15 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
         allowLan ? colors.success : null,
       );
     }
-    return switch ((_tetherStatus, allowLan)) {
-      (final status?, _) when status.active => (
+    return switch ((_tetherStatus, rootHotspot, allowLan)) {
+      (final status?, _, _) when status.active => (
         status.connectedClients.isNotEmpty
             ? '${l.running} · ${status.connectedClients.length}'
             : l.running,
         colors.success,
       ),
-      (_, true) => (l.allowLan, colors.success),
+      (_, true, _) => (l.running, colors.success),
+      (_, _, true) => (l.allowLan, colors.success),
       _ => (l.tetherHotspotToggle, null),
     };
   }
@@ -172,6 +174,14 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
       final bank? when bank.isBankSafe => (
         l.bankPrivacyStatusSafe,
         colors.success,
+      ),
+      final bank? when bank.debugOnlyHidden => (
+        l.bankPrivacyHeroDebugOnlyTitle,
+        colors.success,
+      ),
+      final bank? when bank.hotspotSafeHidden => (
+        l.bankPrivacyHeroHotspotSafeTitle,
+        colors.primary,
       ),
       final bank? when bank.exposedCount > 0 => (
         l.bankPrivacyStatusExposed(bank.exposedCount),
@@ -196,20 +206,37 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     final colors = context.colorScheme;
     final mode = ref.watch(currentNetworkModeProvider);
     final autoDecoy = ref.watch(autoDecoySniProvider);
+    final customDecoy = ref.watch(customDecoySniProvider);
+    final tlsFragment = ref.watch(tlsFragmentProvider);
+    final rootHotspot = ref.watch(rootHotspotShareProvider);
     final allowLan = ref.watch(
       patchClashConfigProvider.select((s) => s.allowLan),
     );
     final isAndroid =
         system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
+    ref.listen<bool>(appVisibleProvider, (prev, next) {
+      if (prev != true && next && isAndroid) {
+        unawaited(_refreshAndroidStatus());
+      }
+    });
+    ref.listen<bool>(isStartProvider, (prev, next) {
+      if (prev != next && isAndroid) {
+        unawaited(_refreshAndroidStatus());
+      }
+    });
     final density = DashboardDensityScope.of(context);
     final dense = isAndroid && density.isDesktop;
-    final dpiSub = autoDecoy
-        ? '${_modeShort(context, mode)} · Decoy'
+    final dpiBadge = (autoDecoy || customDecoy.trim().isNotEmpty)
+        ? 'Decoy'
+        : (tlsFragment ? 'Fragment' : null);
+    final dpiSub = dpiBadge != null
+        ? '${_modeShort(context, mode)} · $dpiBadge'
         : _modeShort(context, mode);
     final (hotspotSub, hotspotAccent) = _hotspotTileState(
       context,
       isAndroid: isAndroid,
       allowLan: allowLan,
+      rootHotspot: rootHotspot,
     );
     final (bankSub, bankAccent) = _bankTileState(context);
 
@@ -218,7 +245,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
       glyph: AppGlyphs.bolt,
       title: l.quickControlDpiTitle,
       subtitle: dpiSub,
-      accent: mode != NetworkModeChoice.standard || autoDecoy
+      accent: mode != NetworkModeChoice.standard || dpiBadge != null
           ? colors.primary
           : null,
       dense: dense,

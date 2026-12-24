@@ -91,27 +91,31 @@ object AdbTetherLauncher {
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !AdbPairClient.isPaired(app)) return
         if (DeveloperPrivacyManager.isBankPrivacyActive(app)) return
-        val configuredTcp = AdbPairClient.getTcpPort(app)
-        val hasWifi = hasWifiTransport(app)
+        val tcpModeEnabled = AdbPairClient.isTcpMode(app)
         val daemonAlreadyLive = AdbHelperRegistry.live() != null
-        val tcpListening = AdbPorts.isPortListening(configuredTcp, 150)
-        val needTcpPromote = shouldAutoPromoteTcpOnWifi(
-            tcpModeEnabled = AdbPairClient.isTcpMode(app),
-            hasWifi = hasWifi,
-            hotspotActive = ShizukuTetherManager.isActive(),
-            tcpPortListening = tcpListening,
-            bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
-        )
-        if (daemonAlreadyLive && !needTcpPromote) return
+        if (daemonAlreadyLive && !tcpModeEnabled) return
         if (!warming.compareAndSet(false, true)) return
         thread(name = "flclash-adb-warm", isDaemon = true) {
             try {
+                if (DeveloperPrivacyManager.isBankPrivacyActive(app)) return@thread
+                val configuredTcp = AdbPairClient.getTcpPort(app)
+                val hasWifi = hasWifiTransport(app)
+                val tcpListening = AdbPorts.isPortListening(configuredTcp, 150)
+                val needTcpPromote = shouldAutoPromoteTcpOnWifi(
+                    tcpModeEnabled = tcpModeEnabled,
+                    hasWifi = hasWifi,
+                    hotspotActive = ShizukuTetherManager.isActive(),
+                    tcpPortListening = tcpListening,
+                    bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+                )
+                if (AdbHelperRegistry.live() != null && !needTcpPromote) return@thread
                 if (AdbHelperRegistry.live() == null && AdbHelperRegistry.isDaemonWakePortAlive(app)) {
                     AdbHelperRegistry.wakeExistingDaemon(app, 3500L)
                     lastWarmFailureAtMs = 0L
                     if (!needTcpPromote) return@thread
                 }
-                val hasTcpPort = AdbPorts.isPortListening(configuredTcp, 150) ||
+                val hasTcpPort = tcpListening ||
+                    AdbPorts.isPortListening(configuredTcp, 150) ||
                     AdbPairClient.getActiveTcpPortThisBoot(app) > 0
                 if (!hasTcpPort) {
                     val lastFail = lastWarmFailureAtMs
@@ -135,6 +139,21 @@ object AdbTetherLauncher {
                 warming.set(false)
             }
         }
+    }
+
+    internal fun waitForTcpPortReady(
+        checkPort: () -> Boolean,
+        sleepMs: (Long) -> Unit = { Thread.sleep(it) },
+        maxAttempts: Int = 12,
+        intervalMs: Long = 150L,
+    ): Boolean {
+        for (attempt in 0 until maxAttempts) {
+            if (checkPort()) return true
+            if (attempt + 1 < maxAttempts) {
+                runCatching { sleepMs(intervalMs) }
+            }
+        }
+        return false
     }
 
     private fun promoteTcpModeIfTlsAvailable(app: Context, configuredTcp: Int) {
@@ -161,8 +180,17 @@ object AdbTetherLauncher {
         if (opened) {
             AdbPairClient.setActiveTcpPortThisBoot(app, configuredTcp)
             lastWarmFailureAtMs = 0L
-            // adbd restart may terminate helper in its cgroup; immediately re-warm via TCP 5555.
-            if (!isDaemonReachable(app)) {
+            // Wait for adbd async restart to bind TCP 5555 before checking helper survival / re-warming.
+            waitForTcpPortReady(
+                checkPort = {
+                    ShizukuTetherManager.isActive() || AdbPorts.isPortListening(configuredTcp, 150)
+                },
+            )
+            if (ShizukuTetherManager.isActive()) return
+            val liveBinder = AdbHelperRegistry.live()
+            val helperAlive = (liveBinder != null && runCatching { liveBinder.asBinder().pingBinder() }.getOrDefault(false)) ||
+                AdbHelperRegistry.isDaemonWakePortAlive(app)
+            if (!helperAlive) {
                 runCatching { launchOrAttach(app, backgroundWarm = true) }
             }
         }

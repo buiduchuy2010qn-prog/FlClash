@@ -447,12 +447,17 @@ class _NetworkOptimizeItem extends ConsumerWidget {
     final l = context.appLocalizations;
     final mode = ref.watch(currentNetworkModeProvider);
     final autoDecoy = ref.watch(autoDecoySniProvider);
+    final customDecoy = ref.watch(customDecoySniProvider);
+    final tlsFragment = ref.watch(tlsFragmentProvider);
     final modeText = switch (mode) {
       NetworkModeChoice.optimize4g => l.networkMode4gTitle,
       NetworkModeChoice.speedBoost => l.networkModeSpeedTitle,
       NetworkModeChoice.standard => l.networkModeStandardTitle,
     };
-    final subtitle = autoDecoy ? '$modeText · Decoy ON' : modeText;
+    final dpiLabel = (autoDecoy || customDecoy.trim().isNotEmpty)
+        ? 'Decoy ON'
+        : (tlsFragment ? 'Fragment ON' : null);
+    final subtitle = dpiLabel != null ? '$modeText · $dpiLabel' : modeText;
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.bolt),
       title: Text(l.networkOptimizeTitle),

@@ -419,10 +419,13 @@ class SystemAction extends _$SystemAction {
     return plugin.getBankPrivacyStatus();
   }
 
-  Future<BankPrivacyResult> enableBankPrivacy({String? mode}) async {
+  Future<BankPrivacyResult> enableBankPrivacy({
+    String? mode,
+    bool persistMode = true,
+  }) async {
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null) return const BankPrivacyResult.unavailable();
-    return plugin.enableBankPrivacy(mode: mode);
+    return plugin.enableBankPrivacy(mode: mode, persistMode: persistMode);
   }
 
   Future<BankPrivacyResult> disableBankPrivacy() async {

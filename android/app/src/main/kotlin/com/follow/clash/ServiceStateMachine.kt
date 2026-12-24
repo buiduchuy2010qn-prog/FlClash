@@ -396,7 +396,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         val started = runner.start(options, admitted = { isCurrent(request) }) { run ->
             commit(ServiceRuntime(run, options, startedAt, request))
         }
-        if (!started) dropRuntime()
+        if (!started) {
+            dropRuntime()
+        } else if (ServiceMode.of(options) == ServiceMode.VPN) {
+            host.notifyVpnStarted()
+        }
         return started
     }
 

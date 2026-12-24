@@ -51,6 +51,7 @@ class _SetupProfileBuilder {
       tlsEvasion: flags.tlsEvasion,
       optimize4g: flags.optimize4g,
       forceSnifferEnable: flags.forceSnifferEnable,
+      allowIpv6: patchConfig.ipv6,
     );
     final adBlockRules = flags.adBlock ? buildAdBlockRules() : const <Rule>[];
     final quicBlockRules = flags.optimize4g
@@ -213,6 +214,7 @@ class _SetupProfileBuilder {
     required TlsEvasionSettings tlsEvasion,
     required bool optimize4g,
     required bool forceSnifferEnable,
+    required bool allowIpv6,
   }) async {
     final profileId = setupState.profileId;
     final scriptContent = isCustom ? null : await setupState.script?.content;
@@ -260,21 +262,22 @@ class _SetupProfileBuilder {
     if (hasScript) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
     }
-    if (applySni) {
-      rawConfig = applySniOverrideToRawConfig(rawConfig, sniHost).config;
-    } else if (rawConfig.containsKey('x-sni-override')) {
-      rawConfig = Map<String, dynamic>.from(rawConfig)
-        ..remove('x-sni-override');
-    }
     rawConfig = optimizeAndroid4gConfig(
       rawConfig,
       isAndroid: system.isAndroid,
       isWindows: system.isWindows,
       optimize4gActive: optimize4g,
       forceSnifferEnable: forceSnifferEnable,
+      allowIpv6: allowIpv6,
     );
     if (applyEvasion) {
       rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;
+    }
+    if (applySni) {
+      rawConfig = applySniOverrideToRawConfig(rawConfig, sniHost).config;
+    } else if (rawConfig.containsKey('x-sni-override')) {
+      rawConfig = Map<String, dynamic>.from(rawConfig)
+        ..remove('x-sni-override');
     }
     return (rawConfig: rawConfig, profileBase: profileBase);
   }

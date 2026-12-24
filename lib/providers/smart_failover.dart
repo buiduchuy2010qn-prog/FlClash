@@ -204,12 +204,12 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
   }
 
   void _registerListeners() {
-    ref.listen(runTimeProvider, (prev, next) {
+    ref.listen(runTimeProvider.select((state) => state != null), (prev, next) {
       if (prev == next) return;
       _routeEpoch++;
       _resetStallCounter();
       _syncPeriodicTimer();
-      if (prev == null && next != null) _scheduleStartupCheck();
+      if (next) _scheduleStartupCheck();
     });
     ref.listen(currentProfileIdProvider, (prev, next) {
       if (prev == next) return;

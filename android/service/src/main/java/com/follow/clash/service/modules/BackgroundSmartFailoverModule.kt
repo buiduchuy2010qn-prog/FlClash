@@ -86,7 +86,11 @@ internal class BackgroundSmartFailoverModule(
             override fun isAutoFailoverEnabled(): Boolean =
                 ServiceRuntimeHooks.isAutoFailoverEnabled()
 
-            override fun isGlobalMode(parsedMode: String?): Boolean = readIsGlobalMode(parsedMode)
+            override fun isGlobalMode(parsedMode: String?): Boolean =
+                readActiveMode(parsedMode).equals("global", ignoreCase = true)
+
+            override fun isDirectMode(parsedMode: String?): Boolean =
+                readActiveMode(parsedMode).equals("direct", ignoreCase = true)
 
             override fun isRunning(): Boolean = running.get()
 
@@ -184,21 +188,20 @@ internal class BackgroundSmartFailoverModule(
         }
     }
 
-    private fun readIsGlobalMode(parsedMode: String?): Boolean {
+    private fun readActiveMode(parsedMode: String?): String {
         if (!parsedMode.isNullOrBlank()) {
-            return parsedMode.equals("global", ignoreCase = true)
+            return parsedMode.trim()
         }
         return runCatching {
             val raw = appContext
                 .getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_FLUTTER_CONFIG, null)
                 .orEmpty()
-            if (raw.isEmpty()) return@runCatching false
+            if (raw.isEmpty()) return@runCatching ""
             val root = JsonParser.parseString(raw).asJsonObject
             val clash = root.getAsJsonObject("patchClashConfig")
-            val mode = clash?.get("mode")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
-            mode.equals("global", ignoreCase = true)
-        }.getOrDefault(false)
+            clash?.get("mode")?.takeUnless { it.isJsonNull }?.asString?.trim().orEmpty()
+        }.getOrDefault("")
     }
 
     companion object {

@@ -380,7 +380,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   Future<void> _hideDebugNow() async {
     final res = await ref
         .read(systemActionProvider.notifier)
-        .enableBankPrivacy(mode: 'debug_only');
+        .enableBankPrivacy(mode: 'debug_only', persistMode: false);
     if (!mounted) return;
     unawaited(_refreshAndroidStatus());
     final msg = res.ok ? res.message : res.error;
