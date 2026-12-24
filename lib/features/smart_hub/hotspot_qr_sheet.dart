@@ -126,7 +126,7 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
     _passphraseController.text = info.passphrase;
     _hasPassphrase = info.passphrase.trim().isNotEmpty;
     _hidden = info.hidden;
-    _band = info.band >= 1 && info.band <= 3 ? info.band : 1;
+    _band = info.band >= 1 && info.band <= 4 ? info.band : 1;
     _securityType = info.securityType >= 1 && info.securityType <= 3
         ? info.securityType
         : 1;
@@ -175,7 +175,7 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
       ssid: ssid,
       passphrase: pass,
       hidden: _hidden,
-      band: _info.supports5Ghz ? _band : null,
+      band: (_info.supports5Ghz || _info.supports6Ghz) ? _band : null,
       securityType: _info.supportsWpa3
           ? (pass.trim().isEmpty ? 0 : _securityType)
           : null,
@@ -211,6 +211,7 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
   String _bandLabel(AppLocalizations l, int band) => switch (band) {
     2 => l.hotspotBand5Ghz,
     3 => l.hotspotBandDual,
+    4 => l.hotspotBand6Ghz,
     _ => l.hotspotBand2Ghz,
   };
 
@@ -222,10 +223,11 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
 
   String _capabilitySummaryLine() {
     final tags = <String>[
-      if (_info.supports5Ghz)
+      if (_info.supports5Ghz || _info.supports6Ghz)
         switch (_info.band) {
           2 => '5 GHz',
           3 => '2.4 & 5 GHz',
+          4 => '6 GHz',
           _ => '2.4 GHz',
         },
       if (_info.supportsWifi6 && _info.wifi6Enabled) 'Wi-Fi 6',
@@ -291,7 +293,12 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
   Widget _buildSoftApEditor(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final bandOptions = <int>[1, 2, if (_info.supportsDualBand) 3];
+    final bandOptions = <int>[
+      1,
+      if (_info.supports5Ghz) 2,
+      if (_info.supportsDualBand) 3,
+      if (_info.supports6Ghz) 4,
+    ];
     final currentBand = bandOptions.contains(_band) ? _band : bandOptions.first;
     final currentSec = (_securityType >= 1 && _securityType <= 3)
         ? _securityType
@@ -315,7 +322,7 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
             autocorrect: false,
           ),
         ),
-        if (_info.supports5Ghz)
+        if (bandOptions.length > 1)
           ListItem<int>.options(
             leading: const GlyphIcon(AppGlyphs.wifi),
             title: Text(l.hotspotBandLabel),

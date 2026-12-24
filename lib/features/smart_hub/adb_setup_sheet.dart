@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/plugins/battery.dart';
+import 'package:fl_clash/plugins/wifi_ssid.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -35,6 +37,8 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
   var _checkingRoot = false;
   var _rootConfirmed = false;
   var _showAdbWhenRooted = false;
+  bool? _hasLocationPermission;
+  bool? _canInstallOta;
   var _pairing = false;
   var _showManualPair = false;
   String? _pairFeedback;
@@ -71,11 +75,24 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
         actions.getAdbPairingStatus(),
         plugin.getBankPrivacyStatus(),
       ]);
+      bool? canInstall;
+      try {
+        canInstall = await plugin.canRequestPackageInstalls();
+      } catch (_) {}
+      bool? hasLocation;
+      if (system.isAndroid) {
+        try {
+          final perm = await wifiSsidManager.checkPermission();
+          hasLocation = perm == WifiSsidPermission.granted;
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _tetherStatus = results[0] as ShizukuTetherStatus;
         _pairingStatus = results[1] as AdbPairingStatus;
         _bankStatus = results[2] as BankPrivacyStatus;
+        _canInstallOta = canInstall;
+        _hasLocationPermission = hasLocation;
         if (_tetherStatus.rootAvailable ||
             _tetherStatus.privilegeMode == 'root') {
           _rootConfirmed = true;
@@ -194,6 +211,11 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     setState(() => _busy = true);
     try {
       final res = await plugin.autoGrantBankPermissionViaAdb();
+      if (!_bankStatus.hasUsageStatsPermission) {
+        try {
+          await plugin.grantBankUsageAccess();
+        } catch (_) {}
+      }
       if (!mounted) return;
       final msg = res.ok ? res.message : res.error;
       if (msg.isNotEmpty) {
@@ -206,6 +228,23 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _requestLocationPermission() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (!system.isAndroid) {
+      await plugin?.openAppSettings();
+      return;
+    }
+    try {
+      final res = await wifiSsidManager.requestPermission();
+      if (res == WifiSsidPermission.permanentlyDenied) {
+        await plugin?.openAppSettings();
+      }
+    } catch (_) {
+      await plugin?.openAppSettings();
+    }
+    if (mounted) await _refresh();
   }
 
   List<Widget> _buildAdbBlocks(BuildContext context, bool hasRoot) {
@@ -258,6 +297,41 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     ];
   }
 
+  Widget _buildPrivilegeOverview() {
+    final plugin = ref.read(mobileAppPluginProvider);
+    Future<void> runAndRefresh(Future<Object?> Function() action) async {
+      await action();
+      if (mounted) await _refresh();
+    }
+
+    return SystemPrivilegeOverviewSection(
+      tetherStatus: _tetherStatus,
+      bankStatus: _bankStatus,
+      rootConfirmed: _rootConfirmed,
+      checkingRoot: _checkingRoot,
+      grantingSpecial: _busy,
+      hasLocationPermission: _hasLocationPermission,
+      canInstallOta: _canInstallOta,
+      onCheckRoot: () => unawaited(_checkRootAccess()),
+      onAutoGrantSpecial: () => unawaited(_autoGrantBankPermission()),
+      onRequestBattery: () => unawaited(
+        runAndRefresh(() async => batteryOptimization?.requestIgnore()),
+      ),
+      onOpenNotifications: () =>
+          unawaited(runAndRefresh(() async => plugin?.openAppSettings())),
+      onOpenUsageAccess: () => unawaited(
+        runAndRefresh(() async => plugin?.openUsageAccessSettings()),
+      ),
+      onRequestLocation: () => unawaited(_requestLocationPermission()),
+      onOpenInstallOta: () => unawaited(
+        runAndRefresh(() async => plugin?.openInstallPermissionSettings()),
+      ),
+      onOpenOemBg: () => unawaited(
+        runAndRefresh(() async => plugin?.openOemBackgroundSettings()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
@@ -288,13 +362,7 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
               ),
               sliver: SliverList.list(
                 children: [
-                  SystemPrivilegeOverviewSection(
-                    tetherStatus: _tetherStatus,
-                    bankStatus: _bankStatus,
-                    rootConfirmed: _rootConfirmed,
-                    checkingRoot: _checkingRoot,
-                    onCheckRoot: () => unawaited(_checkRootAccess()),
-                  ),
+                  _buildPrivilegeOverview(),
                   const SizedBox(height: infoSectionSpacing),
                   ..._buildAdbBlocks(context, hasRoot),
                   if (!_bankStatus.hasWriteSecureSettings) ...[

@@ -85,6 +85,24 @@ class TetherUserServiceLogicTest {
             TetherSoftApHelper.BAND_DUAL,
             TetherSoftApHelper.resolveTargetBand(TetherSoftApHelper.BAND_DUAL, supports5Ghz = true, supportsDualBand = true),
         )
+        assertEquals(
+            TetherSoftApHelper.BAND_6GHZ,
+            TetherSoftApHelper.resolveTargetBand(
+                TetherSoftApHelper.BAND_6GHZ,
+                supports5Ghz = true,
+                supportsDualBand = true,
+                supports6Ghz = true,
+            ),
+        )
+        assertEquals(
+            TetherSoftApHelper.BAND_5GHZ,
+            TetherSoftApHelper.resolveTargetBand(
+                TetherSoftApHelper.BAND_6GHZ,
+                supports5Ghz = true,
+                supportsDualBand = true,
+                supports6Ghz = false,
+            ),
+        )
 
         assertEquals(
             TetherSoftApHelper.SECURITY_OPEN,

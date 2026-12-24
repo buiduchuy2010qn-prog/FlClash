@@ -20,6 +20,7 @@ internal object TetherSoftApHelper {
     internal const val BAND_2GHZ = 1
     internal const val BAND_5GHZ = 2
     internal const val BAND_DUAL = 3
+    internal const val BAND_6GHZ = 4
     internal const val SECURITY_OPEN = 0
     internal const val SECURITY_WPA2 = 1
     internal const val SECURITY_WPA2_WPA3 = 2
@@ -179,14 +180,18 @@ internal object TetherSoftApHelper {
         if (bands != null && bands.isNotEmpty()) {
             val has2 = bands.any { (it and BAND_2GHZ) != 0 }
             val has5 = bands.any { (it and BAND_5GHZ) != 0 }
+            val has6 = bands.any { (it and BAND_6GHZ) != 0 }
             if (bands.size >= 2 || (has2 && has5)) return BAND_DUAL
+            if (has6) return BAND_6GHZ
             if (has5) return BAND_5GHZ
             return BAND_2GHZ
         }
         val has2 = (singleBand and BAND_2GHZ) != 0
         val has5 = (singleBand and BAND_5GHZ) != 0
+        val has6 = (singleBand and BAND_6GHZ) != 0
         return when {
             has2 && has5 -> BAND_DUAL
+            has6 -> BAND_6GHZ
             has5 -> BAND_5GHZ
             else -> BAND_2GHZ
         }
@@ -196,8 +201,10 @@ internal object TetherSoftApHelper {
         requestedBand: Int,
         supports5Ghz: Boolean,
         supportsDualBand: Boolean,
+        supports6Ghz: Boolean = false,
     ): Int {
-        if (requestedBand !in BAND_2GHZ..BAND_DUAL) return -1
+        if (requestedBand !in BAND_2GHZ..BAND_6GHZ) return -1
+        if (requestedBand == BAND_6GHZ) return if (supports6Ghz) BAND_6GHZ else if (supports5Ghz) BAND_5GHZ else BAND_2GHZ
         if (!supports5Ghz) return BAND_2GHZ
         if (requestedBand == BAND_DUAL && !supportsDualBand) return BAND_5GHZ
         return requestedBand
@@ -221,6 +228,12 @@ internal object TetherSoftApHelper {
     private fun detectSoftApHardwareCaps(context: Context): Map<String, Boolean> {
         val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val supports5Ghz = runCatching { wm?.is5GHzBandSupported == true }.getOrDefault(false)
+        val supports6Ghz = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && runCatching {
+            val m = wm?.javaClass?.methods?.firstOrNull {
+                it.name == "is6GHzBandSupported" && it.parameterTypes.isEmpty()
+            }
+            (m?.invoke(wm) as? Boolean) == true
+        }.getOrDefault(false)
         val supportsDualBand = supports5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val supportsBridgedDualBand = supports5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
             val m = wm?.javaClass?.methods?.firstOrNull {
@@ -242,6 +255,7 @@ internal object TetherSoftApHelper {
         }.getOrDefault(false)
         return mapOf(
             "supports5Ghz" to supports5Ghz,
+            "supports6Ghz" to supports6Ghz,
             "supportsDualBand" to supportsDualBand,
             "supportsBridgedDualBand" to supportsBridgedDualBand,
             "supportsWpa3" to supportsWpa3,
@@ -295,6 +309,7 @@ internal object TetherSoftApHelper {
             sb.append(",\"band\":").append(band)
             sb.append(",\"wifi6Enabled\":").append(wifi6Enabled)
             sb.append(",\"supports5Ghz\":").append(caps["supports5Ghz"] == true)
+            sb.append(",\"supports6Ghz\":").append(caps["supports6Ghz"] == true)
             sb.append(",\"supportsDualBand\":").append(caps["supportsDualBand"] == true)
             sb.append(",\"supportsWifi6\":").append(caps["supportsWifi6"] == true)
             sb.append(",\"supportsWpa3\":").append(caps["supportsWpa3"] == true)
@@ -331,6 +346,7 @@ internal object TetherSoftApHelper {
             requestedBand = band,
             supports5Ghz = caps["supports5Ghz"] == true,
             supportsDualBand = caps["supportsDualBand"] == true,
+            supports6Ghz = caps["supports6Ghz"] == true,
         )
         return runCatching {
             val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
@@ -379,7 +395,7 @@ internal object TetherSoftApHelper {
                         Boolean::class.javaPrimitiveType,
                     ).invoke(builder, hidden)
                 }
-                if (targetBand in BAND_2GHZ..BAND_DUAL) {
+                if (targetBand in BAND_2GHZ..BAND_6GHZ) {
                     applyTargetBandToBuilder(
                         builderClass = builderClass,
                         builder = builder,

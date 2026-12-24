@@ -73,6 +73,16 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
     required this.rootConfirmed,
     required this.checkingRoot,
     required this.onCheckRoot,
+    this.grantingSpecial = false,
+    this.hasLocationPermission,
+    this.canInstallOta,
+    this.onAutoGrantSpecial,
+    this.onRequestBattery,
+    this.onOpenNotifications,
+    this.onOpenUsageAccess,
+    this.onRequestLocation,
+    this.onOpenInstallOta,
+    this.onOpenOemBg,
   });
 
   final ShizukuTetherStatus tetherStatus;
@@ -80,6 +90,16 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
   final bool rootConfirmed;
   final bool checkingRoot;
   final VoidCallback onCheckRoot;
+  final bool grantingSpecial;
+  final bool? hasLocationPermission;
+  final bool? canInstallOta;
+  final VoidCallback? onAutoGrantSpecial;
+  final VoidCallback? onRequestBattery;
+  final VoidCallback? onOpenNotifications;
+  final VoidCallback? onOpenUsageAccess;
+  final VoidCallback? onRequestLocation;
+  final VoidCallback? onOpenInstallOta;
+  final VoidCallback? onOpenOemBg;
 
   (String, String, Glyph, Color) _tierPresentation(
     BuildContext context,
@@ -132,6 +152,48 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
     );
   }
 
+  Widget _androidPermRow(
+    BuildContext context, {
+    required bool? granted,
+    required String title,
+    required String subtitle,
+    required VoidCallback? onTap,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final ok = granted == true;
+    final badgeText = granted == null
+        ? '—'
+        : (ok ? l.privilegePermGranted : l.privilegePermMissing);
+    final badgeColor = granted == null
+        ? colors.onSurfaceVariant
+        : (ok ? colors.success : colors.warning);
+    return ListItem(
+      leading: GlyphIcon(
+        ok ? AppGlyphs.checkCircle : AppGlyphs.info,
+        color: badgeColor,
+      ),
+      title: Text(title),
+      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            badgeText,
+            style: AppTextStyle.caption1
+                .of(context, emphasized: true)
+                .copyWith(color: badgeColor),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            const GlyphIcon(AppGlyphs.chevronForward),
+          ],
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+
   List<Widget> _buildCapabilityRows(
     BuildContext context,
     ActivePrivilegeTier tier,
@@ -141,6 +203,7 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
     final isPrivileged = tier != ActivePrivilegeTier.basic;
     final hasAndroid11 = tetherStatus.sdkInt == 0 || tetherStatus.sdkInt >= 30;
     final hotspotUnlocked = isRoot || (isPrivileged && hasAndroid11);
+    final softApUnlocked = isPrivileged && hasAndroid11;
     final bankUnlocked =
         bankStatus.hasWriteSecureSettings ||
         isPrivileged ||
@@ -156,6 +219,24 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
             : hotspotUnlocked
             ? l.privilegeCapHotspotAdb
             : l.privilegeCapHotspotLocked,
+      ),
+      _capabilityRow(
+        context,
+        unlocked: softApUnlocked,
+        title: l.privilegeCapSoftApTitle,
+        subtitle: softApUnlocked
+            ? l.privilegeCapSoftApReady
+            : l.privilegeCapSoftApLocked,
+      ),
+      _capabilityRow(
+        context,
+        unlocked: hotspotUnlocked,
+        title: l.privilegeCapClientsTitle,
+        subtitle: isRoot
+            ? l.privilegeCapClientsRoot
+            : hotspotUnlocked
+            ? l.privilegeCapClientsAdb
+            : l.privilegeCapClientsLocked,
       ),
       _capabilityRow(
         context,
@@ -179,14 +260,67 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
       ),
       _capabilityRow(
         context,
-        unlocked: hotspotUnlocked,
-        title: l.privilegeCapClientsTitle,
+        unlocked: isRoot,
+        title: l.privilegeCapMitmCaTitle,
         subtitle: isRoot
-            ? l.privilegeCapClientsRoot
-            : hotspotUnlocked
-            ? l.privilegeCapClientsAdb
-            : l.privilegeCapClientsLocked,
+            ? l.privilegeCapMitmCaRoot
+            : l.privilegeCapMitmCaLocked,
       ),
+    ];
+  }
+
+  List<Widget> _buildAndroidPermissionRows(
+    BuildContext context,
+    AppLocalizations l,
+  ) {
+    return [
+      _androidPermRow(
+        context,
+        granted: tetherStatus.batteryUnrestricted,
+        title: l.privilegePermBatteryTitle,
+        subtitle: l.privilegePermBatteryDesc,
+        onTap: onRequestBattery,
+      ),
+      _androidPermRow(
+        context,
+        granted: bankStatus.hasNotificationPermission,
+        title: l.privilegePermNotifTitle,
+        subtitle: l.privilegePermNotifDesc,
+        onTap: onOpenNotifications,
+      ),
+      _androidPermRow(
+        context,
+        granted: bankStatus.hasUsageStatsPermission,
+        title: l.privilegePermUsageTitle,
+        subtitle: l.privilegePermUsageDesc,
+        onTap: onOpenUsageAccess,
+      ),
+      _androidPermRow(
+        context,
+        granted: hasLocationPermission,
+        title: l.privilegePermLocationTitle,
+        subtitle: l.privilegePermLocationDesc,
+        onTap: onRequestLocation,
+      ),
+      _androidPermRow(
+        context,
+        granted: canInstallOta,
+        title: l.privilegePermOtaTitle,
+        subtitle: l.privilegePermOtaDesc,
+        onTap: onOpenInstallOta,
+      ),
+      if (tetherStatus.oem != 'standard' && onOpenOemBg != null)
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.settings),
+          title: Text(l.privilegePermOemBgTitle),
+          subtitle: Text(
+            l.privilegePermOemBgDesc,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const GlyphIcon(AppGlyphs.openExternal),
+          onTap: onOpenOemBg,
+        ),
     ];
   }
 
@@ -203,6 +337,9 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
       tier,
     );
     final isRoot = tier == ActivePrivilegeTier.root;
+    final isPrivileged = tier != ActivePrivilegeTier.basic;
+    final allSpecialGranted =
+        bankStatus.hasWriteSecureSettings && bankStatus.hasUsageStatsPermission;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -236,12 +373,40 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
               trailing: const GlyphIcon(AppGlyphs.chevronForward),
               onTap: checkingRoot ? null : onCheckRoot,
             ),
+            if (isPrivileged && onAutoGrantSpecial != null)
+              ListItem(
+                leading: grantingSpecial
+                    ? const ActivityIndicator(size: 18)
+                    : GlyphIcon(
+                        allSpecialGranted
+                            ? AppGlyphs.checkCircle
+                            : AppGlyphs.key,
+                        color: allSpecialGranted
+                            ? colors.success
+                            : colors.primary,
+                      ),
+                title: Text(l.privilegeAutoGrantAllTitle),
+                subtitle: Text(
+                  allSpecialGranted
+                      ? l.privilegeAutoGrantDone
+                      : l.privilegeAutoGrantAllDesc,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: grantingSpecial ? null : onAutoGrantSpecial,
+              ),
           ],
         ),
         const SizedBox(height: infoSectionSpacing),
         generateSection(
           title: l.privilegeUnlocksSection,
           items: _buildCapabilityRows(context, tier, l),
+        ),
+        const SizedBox(height: infoSectionSpacing),
+        generateSection(
+          title: l.privilegeAndroidPermsSection,
+          items: _buildAndroidPermissionRows(context, l),
         ),
       ],
     );

@@ -13733,6 +13733,12 @@ abstract class AppLocalizations {
   /// **'2.4 & 5 GHz (Dual-band)'**
   String get hotspotBandDual;
 
+  /// No description provided for @hotspotBand6Ghz.
+  ///
+  /// In en, this message translates to:
+  /// **'6 GHz (Wi-Fi 6E)'**
+  String get hotspotBand6Ghz;
+
   /// No description provided for @hotspotSecurityLabel.
   ///
   /// In en, this message translates to:
@@ -13768,6 +13774,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Faster throughput and lower latency for Wi-Fi 6 devices'**
   String get hotspotWifi6Desc;
+
+  /// No description provided for @privilegeAutoGrantAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-grant special permissions (1-tap)'**
+  String get privilegeAutoGrantAllTitle;
+
+  /// No description provided for @privilegeAutoGrantAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Grants WRITE_SECURE_SETTINGS & Usage Access via Root / ADB / Shizuku'**
+  String get privilegeAutoGrantAllDesc;
+
+  /// No description provided for @privilegeAutoGrantDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Special permissions are already granted'**
+  String get privilegeAutoGrantDone;
+
+  /// No description provided for @privilegeCapSoftApTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot SSID, 2.4/5GHz Band & Wi-Fi 6'**
+  String get privilegeCapSoftApTitle;
+
+  /// No description provided for @privilegeCapSoftApReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready (Root · ADB · Shizuku · Android 11+)'**
+  String get privilegeCapSoftApReady;
+
+  /// No description provided for @privilegeCapSoftApLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Root, ADB or Shizuku on Android 11+'**
+  String get privilegeCapSoftApLocked;
+
+  /// No description provided for @privilegeCapMitmCaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install MITM System CA Certificate'**
+  String get privilegeCapMitmCaTitle;
+
+  /// No description provided for @privilegeCapMitmCaRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready (Root only · Expert mode)'**
+  String get privilegeCapMitmCaRoot;
+
+  /// No description provided for @privilegeCapMitmCaLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (su) only — ADB / Shizuku cannot install System CA'**
+  String get privilegeCapMitmCaLocked;
+
+  /// No description provided for @privilegeAndroidPermsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Android system permissions'**
+  String get privilegeAndroidPermsSection;
+
+  /// No description provided for @privilegePermGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get privilegePermGranted;
+
+  /// No description provided for @privilegePermMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get privilegePermMissing;
+
+  /// No description provided for @privilegePermBatteryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrestricted battery'**
+  String get privilegePermBatteryTitle;
+
+  /// No description provided for @privilegePermBatteryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps VPN, auto-failover, Hotspot & Bank guard alive in background'**
+  String get privilegePermBatteryDesc;
+
+  /// No description provided for @privilegePermNotifTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get privilegePermNotifTitle;
+
+  /// No description provided for @privilegePermNotifDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest node button, Bank alerts, 6-digit ADB pair & unknown guest alerts'**
+  String get privilegePermNotifDesc;
+
+  /// No description provided for @privilegePermUsageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage access (Bank alerts)'**
+  String get privilegePermUsageTitle;
+
+  /// No description provided for @privilegePermUsageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Detects when you open a banking app to warn or auto-hide Debugging'**
+  String get privilegePermUsageDesc;
+
+  /// No description provided for @privilegePermLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location (Wi-Fi SSID)'**
+  String get privilegePermLocationTitle;
+
+  /// No description provided for @privilegePermLocationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only needed for Auto-VPN by Wi-Fi network name (SSID)'**
+  String get privilegePermLocationDesc;
+
+  /// No description provided for @privilegePermOtaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install unknown apps (OTA)'**
+  String get privilegePermOtaTitle;
+
+  /// No description provided for @privilegePermOtaDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets FlClash install in-app OTA APK updates directly'**
+  String get privilegePermOtaDesc;
+
+  /// No description provided for @privilegePermOemBgTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OEM background protection'**
+  String get privilegePermOemBgTitle;
+
+  /// No description provided for @privilegePermOemBgDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent manufacturer battery killer from stopping VPN or Hotspot'**
+  String get privilegePermOemBgDesc;
 
   /// No description provided for @tetherLanAndPermissions.
   ///

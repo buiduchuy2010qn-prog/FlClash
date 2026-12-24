@@ -334,6 +334,7 @@ internal object ShizukuTetherStatusAndDiag {
                 "band" to obj.int("band", TetherSoftApHelper.BAND_2GHZ),
                 "wifi6Enabled" to obj.bool("wifi6Enabled", false),
                 "supports5Ghz" to obj.bool("supports5Ghz", false),
+                "supports6Ghz" to obj.bool("supports6Ghz", false),
                 "supportsDualBand" to obj.bool("supportsDualBand", false),
                 "supportsWifi6" to obj.bool("supportsWifi6", false),
                 "supportsWpa3" to obj.bool("supportsWpa3", false),

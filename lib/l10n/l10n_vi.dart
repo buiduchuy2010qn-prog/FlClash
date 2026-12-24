@@ -7990,6 +7990,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get hotspotBandDual => '2.4 & 5 GHz (Băng tần kép)';
 
   @override
+  String get hotspotBand6Ghz => '6 GHz (Wi-Fi 6E)';
+
+  @override
   String get hotspotSecurityLabel => 'Bảo mật Wi-Fi';
 
   @override
@@ -8007,6 +8010,92 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get hotspotWifi6Desc =>
       'Tốc độ cao hơn và độ trễ thấp hơn cho thiết bị hỗ trợ Wi-Fi 6';
+
+  @override
+  String get privilegeAutoGrantAllTitle => 'Tự cấp quyền đặc biệt 1 chạm';
+
+  @override
+  String get privilegeAutoGrantAllDesc =>
+      'Cấp ngay WRITE_SECURE_SETTINGS & Truy cập sử dụng qua Root / ADB / Shizuku';
+
+  @override
+  String get privilegeAutoGrantDone => 'Các quyền đặc biệt đã được cấp đầy đủ';
+
+  @override
+  String get privilegeCapSoftApTitle =>
+      'Đổi tên Wi-Fi, Băng tần 2.4/5GHz & Wi-Fi 6';
+
+  @override
+  String get privilegeCapSoftApReady =>
+      'Sẵn sàng (Root · ADB · Shizuku · Android 11+)';
+
+  @override
+  String get privilegeCapSoftApLocked =>
+      'Cần Root, ADB hoặc Shizuku trên Android 11+';
+
+  @override
+  String get privilegeCapMitmCaTitle => 'Cài chứng chỉ MITM System CA';
+
+  @override
+  String get privilegeCapMitmCaRoot =>
+      'Sẵn sàng (Chỉ Root · Chế độ chuyên gia)';
+
+  @override
+  String get privilegeCapMitmCaLocked =>
+      'Chỉ hỗ trợ Root (su) — ADB / Shizuku không cài được System CA';
+
+  @override
+  String get privilegeAndroidPermsSection => 'Quyền Android hệ thống';
+
+  @override
+  String get privilegePermGranted => 'Đã cấp';
+
+  @override
+  String get privilegePermMissing => 'Chưa cấp';
+
+  @override
+  String get privilegePermBatteryTitle => 'Không hạn chế pin';
+
+  @override
+  String get privilegePermBatteryDesc =>
+      'Giữ VPN, tự đổi node, Phát Wi-Fi qua đêm và Cảnh báo Ngân hàng chạy bền';
+
+  @override
+  String get privilegePermNotifTitle => 'Thông báo';
+
+  @override
+  String get privilegePermNotifDesc =>
+      'Nút đổi node nhanh, cảnh báo Ngân hàng, ghép mã ADB 6 số & báo máy lạ';
+
+  @override
+  String get privilegePermUsageTitle =>
+      'Truy cập dữ liệu sử dụng (Cảnh báo Bank)';
+
+  @override
+  String get privilegePermUsageDesc =>
+      'Nhận biết lúc mở app Ngân hàng để tự cảnh báo hoặc tự ẩn Gỡ lỗi';
+
+  @override
+  String get privilegePermLocationTitle => 'Vị trí (đọc tên Wi-Fi)';
+
+  @override
+  String get privilegePermLocationDesc =>
+      'Chỉ cần nếu bật Tự động VPN theo tên Wi-Fi (SSID)';
+
+  @override
+  String get privilegePermOtaTitle =>
+      'Cài đặt ứng dụng không rõ nguồn gốc (OTA)';
+
+  @override
+  String get privilegePermOtaDesc =>
+      'Cho phép cập nhật APK trực tiếp trong ứng dụng';
+
+  @override
+  String get privilegePermOemBgTitle => 'Chạy nền theo hãng máy (OEM)';
+
+  @override
+  String get privilegePermOemBgDesc =>
+      'Tắt trình tiết kiệm pin của hãng để không bị giết VPN / Hotspot';
 
   @override
   String get tetherLanAndPermissions => 'Proxy LAN & Quyền';

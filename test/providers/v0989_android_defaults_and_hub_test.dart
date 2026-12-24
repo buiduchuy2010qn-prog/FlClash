@@ -274,6 +274,7 @@ void main() {
       'SystemPrivilegeOverviewSection renders active tier and fires Root check',
       (tester) async {
         var checks = 0;
+        var autoGrants = 0;
         await tester.pumpWidget(
           TestApp(
             locale: const Locale('en'),
@@ -289,11 +290,15 @@ void main() {
                   privilegeMode: 'root',
                   rootAvailable: true,
                   sdkInt: 29,
+                  batteryUnrestricted: true,
                 ),
                 bankStatus: const BankPrivacyStatus.unsupported(),
                 rootConfirmed: true,
                 checkingRoot: false,
+                hasLocationPermission: false,
+                canInstallOta: true,
                 onCheckRoot: () => checks++,
+                onAutoGrantSpecial: () => autoGrants++,
               ),
             ),
           ),
@@ -302,13 +307,26 @@ void main() {
 
         expect(find.text('Root (su) · Full access'), findsOneWidget);
         expect(find.text('Transparent Hotspot VPN'), findsOneWidget);
+        expect(
+          find.text('Hotspot SSID, 2.4/5GHz Band & Wi-Fi 6'),
+          findsOneWidget,
+        );
+        expect(find.text('Hotspot MAC Block & Quotas'), findsOneWidget);
         expect(find.text('Auto 4G/5G IP Reset'), findsOneWidget);
         expect(find.text('Auto Bank Privacy Stealth'), findsOneWidget);
-        expect(find.text('Hotspot MAC Block & Quotas'), findsOneWidget);
+        expect(find.text('Install MITM System CA Certificate'), findsOneWidget);
+        expect(find.text('Android system permissions'), findsOneWidget);
+        expect(find.text('Unrestricted battery'), findsOneWidget);
+        expect(find.text('Notifications'), findsOneWidget);
+        expect(find.text('Usage access (Bank alerts)'), findsOneWidget);
+        expect(find.text('Location (Wi-Fi SSID)'), findsOneWidget);
+        expect(find.text('Install unknown apps (OTA)'), findsOneWidget);
 
         await tester.tap(find.text('Check / Request Root (su)'));
+        await tester.tap(find.text('Auto-grant special permissions (1-tap)'));
         await tester.pump();
         expect(checks, 1);
+        expect(autoGrants, 1);
       },
     );
   });

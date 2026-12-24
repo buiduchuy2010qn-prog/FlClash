@@ -7677,6 +7677,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hotspotBandDual => '2.4 & 5 GHz (Dual-band)';
 
   @override
+  String get hotspotBand6Ghz => '6 GHz (Wi-Fi 6E)';
+
+  @override
   String get hotspotSecurityLabel => 'Security';
 
   @override
@@ -7694,6 +7697,90 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get hotspotWifi6Desc =>
       'Faster throughput and lower latency for Wi-Fi 6 devices';
+
+  @override
+  String get privilegeAutoGrantAllTitle =>
+      'Auto-grant special permissions (1-tap)';
+
+  @override
+  String get privilegeAutoGrantAllDesc =>
+      'Grants WRITE_SECURE_SETTINGS & Usage Access via Root / ADB / Shizuku';
+
+  @override
+  String get privilegeAutoGrantDone =>
+      'Special permissions are already granted';
+
+  @override
+  String get privilegeCapSoftApTitle => 'Hotspot SSID, 2.4/5GHz Band & Wi-Fi 6';
+
+  @override
+  String get privilegeCapSoftApReady =>
+      'Ready (Root · ADB · Shizuku · Android 11+)';
+
+  @override
+  String get privilegeCapSoftApLocked =>
+      'Requires Root, ADB or Shizuku on Android 11+';
+
+  @override
+  String get privilegeCapMitmCaTitle => 'Install MITM System CA Certificate';
+
+  @override
+  String get privilegeCapMitmCaRoot => 'Ready (Root only · Expert mode)';
+
+  @override
+  String get privilegeCapMitmCaLocked =>
+      'Root (su) only — ADB / Shizuku cannot install System CA';
+
+  @override
+  String get privilegeAndroidPermsSection => 'Android system permissions';
+
+  @override
+  String get privilegePermGranted => 'Granted';
+
+  @override
+  String get privilegePermMissing => 'Missing';
+
+  @override
+  String get privilegePermBatteryTitle => 'Unrestricted battery';
+
+  @override
+  String get privilegePermBatteryDesc =>
+      'Keeps VPN, auto-failover, Hotspot & Bank guard alive in background';
+
+  @override
+  String get privilegePermNotifTitle => 'Notifications';
+
+  @override
+  String get privilegePermNotifDesc =>
+      'Fastest node button, Bank alerts, 6-digit ADB pair & unknown guest alerts';
+
+  @override
+  String get privilegePermUsageTitle => 'Usage access (Bank alerts)';
+
+  @override
+  String get privilegePermUsageDesc =>
+      'Detects when you open a banking app to warn or auto-hide Debugging';
+
+  @override
+  String get privilegePermLocationTitle => 'Location (Wi-Fi SSID)';
+
+  @override
+  String get privilegePermLocationDesc =>
+      'Only needed for Auto-VPN by Wi-Fi network name (SSID)';
+
+  @override
+  String get privilegePermOtaTitle => 'Install unknown apps (OTA)';
+
+  @override
+  String get privilegePermOtaDesc =>
+      'Lets FlClash install in-app OTA APK updates directly';
+
+  @override
+  String get privilegePermOemBgTitle => 'OEM background protection';
+
+  @override
+  String get privilegePermOemBgDesc =>
+      'Prevent manufacturer battery killer from stopping VPN or Hotspot';
 
   @override
   String get tetherLanAndPermissions => 'LAN 프록시 및 권한';
