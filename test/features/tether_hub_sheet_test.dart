@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/smart_hub/smart_hub.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
@@ -10,9 +11,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
+
+class _MockApp extends Mock implements App {}
 
 class _StubSetupAction extends SetupAction {
   var applyCalls = 0;
@@ -338,6 +342,69 @@ void main() {
     );
 
     expect(find.byType(TetherHubSheet), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TetherHubSheet surfaces 1-tap ADB setup prompt when Android '
+      'privilege is not ready', (tester) async {
+    final mockApp = _MockApp();
+    when(
+      () => mockApp.getShizukuTetherStatus(),
+    ).thenAnswer((_) async => const ShizukuTetherStatus.unsupported());
+    when(
+      () => mockApp.getBankPrivacyStatus(),
+    ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
+    when(() => mockApp.getHotspotLanGatewayIp()).thenAnswer((_) async => '');
+    when(() => mockApp.isRootHotspotActive()).thenAnswer((_) async => false);
+    when(
+      () => mockApp.syncAutoShareOnVpn(
+        autoShareOnVpn: any(named: 'autoShareOnVpn'),
+        includeUsb: any(named: 'includeUsb'),
+      ),
+    ).thenAnswer((_) async => const ShizukuTetherStatus.unsupported());
+
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer(
+      overrides: [mobileAppPluginProvider.overrideWithValue(mockApp)],
+    );
+    container.listen(configProvider, (_, _) {});
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(viewSizeProvider.notifier).value = const Size(390, 844);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(
+          locale: Locale('en'),
+          child: SheetProvider(
+            type: SheetType.bottomSheet,
+            child: TetherHubSheet(showAndroidControls: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CustomScrollView)),
+    );
+    final scrollable = find.byType(Scrollable).first;
+    for (
+      var i = 0;
+      i < 8 && find.text(l10n.adbSetupTitle).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(scrollable, const Offset(0, -240));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text(l10n.adbSetupTitle), findsNWidgets(2));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);

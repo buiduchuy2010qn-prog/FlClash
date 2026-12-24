@@ -117,6 +117,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       iconActions: [
         if (!editing)
           IconButtonData(
+            glyph: AppGlyphs.bolt,
+            tooltip: appLocalizations.networkOptimizeTitle,
+            onPressed: () => unawaited(showNetworkOptimizeSheet(context)),
+          ),
+        if (!editing)
+          IconButtonData(
             glyph: AppGlyphs.edit,
             tooltip: appLocalizations.edit,
             onPressed: () => _edit(layout),

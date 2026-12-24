@@ -702,4 +702,36 @@ void main() {
       expect(dns.nameserver, defaultDns.nameserver);
     },
   );
+
+  test(
+    'Optimize4gPreset enforces unifiedDelay override and restores cleanly',
+    () async {
+      final container = createPresetContainer();
+      container.read(patchClashConfigProvider.notifier).update((state) {
+        return state.copyWith(
+          unifiedDelay: false,
+          generalOverrideKeys: const {},
+        );
+      });
+
+      final opt4g = container.read(optimize4gPresetProvider.notifier);
+      await opt4g.enablePreset();
+
+      final active = container.read(patchClashConfigProvider);
+      expect(active.unifiedDelay, isTrue);
+      expect(
+        active.generalOverrideKeys,
+        contains(GeneralOverrideKey.unifiedDelay),
+      );
+
+      await opt4g.disablePresetAndRestore();
+
+      final restored = container.read(patchClashConfigProvider);
+      expect(restored.unifiedDelay, isFalse);
+      expect(
+        restored.generalOverrideKeys,
+        isNot(contains(GeneralOverrideKey.unifiedDelay)),
+      );
+    },
+  );
 }

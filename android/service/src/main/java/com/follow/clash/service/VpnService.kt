@@ -52,7 +52,7 @@ internal fun shouldAllowBypass(
 internal fun shouldAllowMainTunQuic(
     optimize4gPreset: Boolean,
     speedBoostPreset: Boolean,
-): Boolean = speedBoostPreset && !optimize4gPreset
+): Boolean = !optimize4gPreset
 
 private fun readAllowMainTunQuic(context: Context): Boolean =
     runCatching {
@@ -64,7 +64,7 @@ private fun readAllowMainTunQuic(context: Context): Boolean =
             optimize4gPreset = prefs.getBoolean("flutter.optimize_4g_preset", false),
             speedBoostPreset = prefs.getBoolean("flutter.speed_boost_preset_v1", false),
         )
-    }.getOrDefault(false)
+    }.getOrDefault(true)
 
 private const val VPN_DNS = "198.18.0.2"
 private const val VPN_DNS6 = "fdfe:dcba:9876::2"

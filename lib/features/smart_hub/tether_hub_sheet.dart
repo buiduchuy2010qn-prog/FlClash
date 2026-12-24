@@ -455,6 +455,25 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     ];
   }
 
+  Widget _buildAdbSetupPromptSection(BuildContext context) {
+    final l = context.appLocalizations;
+    return generateSection(
+      title: l.adbSetupTitle,
+      items: [
+        ListItem(
+          leading: GlyphIcon(AppGlyphs.key, color: context.colorScheme.warning),
+          title: Text(l.adbSetupTitle),
+          subtitle: Text(l.adbSetupDesc),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => unawaited(() async {
+            await showAdbSetupSheet(context);
+            if (mounted) unawaited(_refreshAndroidStatus());
+          }()),
+        ),
+      ],
+    );
+  }
+
   List<Widget> _buildAndroidSlivers(
     BuildContext context, {
     required bool allowLan,
@@ -470,9 +489,18 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         : ((localIp != null && localIp.isNotEmpty) ? localIp : '192.168.43.1');
     final actions = ref.read(systemActionProvider.notifier);
     final plugin = ref.read(mobileAppPluginProvider);
+    final needsAdbSetup =
+        !_loadingAndroid &&
+        !_status.active &&
+        _status.state != ShizukuState.ready &&
+        _status.state != ShizukuState.active;
 
     return [
       ..._buildAndroidPrimarySections(context),
+      if (needsAdbSetup) ...[
+        const SizedBox(height: infoSectionSpacing),
+        _buildAdbSetupPromptSection(context),
+      ],
       const SizedBox(height: infoSectionSpacing),
       generateSection(
         title: l.tetherLanAndPermissions,

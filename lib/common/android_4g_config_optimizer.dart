@@ -250,7 +250,11 @@ Map<String, dynamic> optimizeAndroid4gConfig(
   }
 
   if (isAndroid) {
-    next.putIfAbsent('unified-delay', () => true);
+    if (optimize4gActive) {
+      next['unified-delay'] = true;
+    } else {
+      next.putIfAbsent('unified-delay', () => true);
+    }
     next['tcp-concurrent'] = false;
     next.putIfAbsent('ipv6', () => false);
     _optimizeProxyNodes(next);

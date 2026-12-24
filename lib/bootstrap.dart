@@ -21,6 +21,35 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+@visibleForTesting
+Future<void> ensureQuickControlDashboardCard(
+  ProviderContainer container,
+) async {
+  if (await preferences.getQuickControlDashboardMigratedV0984()) {
+    return;
+  }
+  await preferences.setQuickControlDashboardMigratedV0984(true);
+  final current = container.read(appSettingProvider).dashboardWidgets;
+  if (current.contains(DashboardWidget.quickControl)) {
+    return;
+  }
+  final next = List<DashboardWidget>.from(current);
+  final anchorIdx = next.indexOf(DashboardWidget.outboundMode);
+  if (anchorIdx >= 0) {
+    next.insert(anchorIdx + 1, DashboardWidget.quickControl);
+  } else {
+    final speedIdx = next.indexOf(DashboardWidget.networkSpeed);
+    if (speedIdx >= 0) {
+      next.insert(speedIdx + 1, DashboardWidget.quickControl);
+    } else {
+      next.add(DashboardWidget.quickControl);
+    }
+  }
+  container
+      .read(appSettingProvider.notifier)
+      .update((state) => state.copyWith(dashboardWidgets: next));
+}
+
 class Bootstrap {
   static Bootstrap? _instance;
 
@@ -136,6 +165,7 @@ class Bootstrap {
         );
     final profiles = await database.profilesDao.query().get();
     container.read(profilesProvider.notifier).reorder(profiles);
+    await ensureQuickControlDashboardCard(container);
     unawaited(
       container.read(privacyScreenShieldProvider.notifier).ensureHydrated(),
     );
@@ -143,6 +173,15 @@ class Bootstrap {
     unawaited(container.read(autoShareOnVpnProvider.notifier).ensureHydrated());
     unawaited(
       container.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
+    );
+    unawaited(container.read(expertModeProvider.notifier).ensureHydrated());
+    unawaited(
+      container.read(singleDeviceGuardProvider.notifier).ensureHydrated(),
+    );
+    unawaited(
+      container
+          .read(mobileDelayTestConcurrencyProvider.notifier)
+          .ensureHydrated(),
     );
     container.read(smartFailoverControllerProvider);
     loadAppLocalizations(

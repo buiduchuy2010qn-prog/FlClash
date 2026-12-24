@@ -184,5 +184,24 @@ void main() {
         expect((wsHeaders['User-Agent'] as String).isNotEmpty, isTrue);
       },
     );
+
+    test(
+      'optimize4gActive forces unified-delay true while inactive preserves false',
+      () {
+        final forced = optimizeAndroid4gConfig(
+          {'unified-delay': false},
+          isAndroid: true,
+          optimize4gActive: true,
+        );
+        expect(forced['unified-delay'], isTrue);
+
+        final preserved = optimizeAndroid4gConfig(
+          {'unified-delay': false},
+          isAndroid: true,
+          optimize4gActive: false,
+        );
+        expect(preserved['unified-delay'], isFalse);
+      },
+    );
   });
 }

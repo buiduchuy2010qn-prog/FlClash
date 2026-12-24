@@ -154,11 +154,11 @@ class TunOptionsTest {
     }
 
     @Test
-    fun `main tun blocks quic by default and on 4G preset unless speed boost is active alone`() {
-        assertFalse(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = false))
+    fun `main tun blocks quic only when 4G preset is active`() {
+        assertTrue(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = false))
+        assertTrue(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = true))
         assertFalse(shouldAllowMainTunQuic(optimize4gPreset = true, speedBoostPreset = false))
         assertFalse(shouldAllowMainTunQuic(optimize4gPreset = true, speedBoostPreset = true))
-        assertTrue(shouldAllowMainTunQuic(optimize4gPreset = false, speedBoostPreset = true))
         assertEquals(null, optionsWithRoutes(emptyList()).allowQuic)
         assertEquals(true, optionsWithRoutes(emptyList()).copy(allowQuic = true).allowQuic)
         assertEquals(false, optionsWithRoutes(emptyList()).copy(allowQuic = false).allowQuic)

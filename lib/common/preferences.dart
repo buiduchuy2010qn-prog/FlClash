@@ -63,6 +63,8 @@ class Preferences {
   static const _optimize4gPresetKey = 'optimize_4g_preset';
   static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
   static const _betltone0dSyncV0936Key = 'betltone_0d_sync_v0936';
+  static const _quickControlDashboardMigratedV0984Key =
+      'quick_control_dashboard_migrated_v0984';
   static const _speedBoostPresetKey = 'speed_boost_preset_v1';
   static const _speedBoostSnapshotKey = 'speed_boost_snapshot_v1';
   static const _customSniOverrideKey = 'custom_sni_override_v1';
@@ -404,6 +406,12 @@ class Preferences {
 
   Future<void> setBetltone0dSyncV0936(bool value) =>
       _setBool(_betltone0dSyncV0936Key, value);
+
+  Future<bool> getQuickControlDashboardMigratedV0984() =>
+      _getBool(_quickControlDashboardMigratedV0984Key, false);
+
+  Future<void> setQuickControlDashboardMigratedV0984(bool value) =>
+      _setBool(_quickControlDashboardMigratedV0984Key, value);
 
   Future<bool> getSpeedBoostPreset() => _getBool(_speedBoostPresetKey, false);
 

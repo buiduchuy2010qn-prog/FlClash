@@ -1,6 +1,7 @@
-- Thiết kế lại cấu trúc 13 màn hình và chuyển tab Công cụ sang Trung tâm có tìm kiếm nhanh, phân nhóm Tiện ích hằng ngày, Cơ bản và Lõi nâng cao
-- Thêm công tắc Chế độ Chuyên gia (tắt mặc định) giúp ẩn các mục cấu hình kỹ thuật sâu như Mạng, Chung, Nâng cao, DNS, MITM, Tailscale và Quy tắc khỏi giao diện phổ thông
-- Chặn thực sự lưu lượng QUIC UDP cổng 443 và 853 khi bật chế độ Tối ưu 4G và SIM 0đ trên cả chế độ Quy tắc lẫn Toàn cục trong nhân Concord
-- Hợp nhất các bảng Tối ưu mạng và Chống DPI, Chẩn đoán mạng, Thiết lập ADB/Shizuku không dây, Quyền riêng tư và An toàn cùng Cài đặt Proxy; chuyển Bảo vệ 1 thiết bị sang chụp và khôi phục cấu hình đối xứng
-- Đồng bộ trạng thái Tối ưu 4G và Auto Decoy SNI lên Widget màn hình chính Android, bổ sung công tắc nhanh trên khay hệ thống desktop và mở rộng sao lưu đồng bộ Chế độ Chuyên gia cùng Bảo vệ 1 thiết bị
-- Sửa lỗi thẻ hướng dẫn người mới trên Tổng quan không dừng hiệu ứng khi cuộn khuất màn hình và vẫn hiển thị lúc chỉnh sửa bố cục
+- Sửa lỗi đo ping trong app cao hơn Speedtest (khắc phục lỗi đợi trạng thái HTTP/1.1 trên nhân Concord khi đo độ trễ thống nhất và bật sẵn đo độ trễ ấm ở chế độ Tối ưu 4G).
+- Khôi phục nút Tối ưu mạng một chạm ở góc trên Tổng quan và tự động hiển thị thẻ Điều khiển nhanh cho máy nâng cấp.
+- Đồng bộ tên tab thanh điều hướng thành Trung tâm cho khớp tiêu đề bên trong.
+- Cho phép lưu lượng QUIC ở chế độ Tiêu chuẩn (chỉ chặn QUIC khi bật Tối ưu 4G).
+- Cho phép xem chi tiết gói, thiết bị và kiểm tra bảo mật cho bất kỳ hồ sơ nào trong danh sách Hồ sơ.
+- Hiển thị trạng thái Phát Wi-Fi VPN và Ẩn gỡ lỗi Ngân hàng theo thời gian thực ngay trên thẻ Điều khiển nhanh.
+- Đưa mục ghép đôi ADB/Shizuku ra ngoài trong Phát Wi-Fi VPN khi chưa cấp quyền.

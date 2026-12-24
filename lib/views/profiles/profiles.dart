@@ -469,12 +469,11 @@ class ProfileItem extends ConsumerWidget {
             _handlePushGenProfilePage(context, profile.id);
           },
         ),
-      if (profile.id == groupValue)
-        PopupMenuItem(
-          glyph: AppGlyphs.info,
-          label: appLocalizations.profileSubDetails,
-          onPressed: () => showProfileDetailSheet(context),
-        ),
+      PopupMenuItem(
+        glyph: AppGlyphs.info,
+        label: appLocalizations.profileSubDetails,
+        onPressed: () => showProfileDetailSheet(context, profileId: profile.id),
+      ),
       if (isUrl)
         PopupMenuItem(
           glyph: AppGlyphs.sync,

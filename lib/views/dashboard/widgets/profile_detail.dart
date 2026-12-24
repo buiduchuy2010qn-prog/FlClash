@@ -30,8 +30,11 @@ Future<void> syncProfile(WidgetRef ref, Profile profile) async {
   }, tag: LoadingTag.profiles);
 }
 
-void showProfileDetailSheet(BuildContext context) {
-  showNestedSheet<void>(context, builder: (_) => const ProfileDetailSheet());
+void showProfileDetailSheet(BuildContext context, {int? profileId}) {
+  showNestedSheet<void>(
+    context,
+    builder: (_) => ProfileDetailSheet(profileId: profileId),
+  );
 }
 
 void showProfilesSheet(BuildContext context) {
@@ -144,7 +147,9 @@ mixin ConfigCountsWatch<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 class ProfileDetailSheet extends ConsumerStatefulWidget {
-  const ProfileDetailSheet({super.key});
+  const ProfileDetailSheet({super.key, this.profileId});
+
+  final int? profileId;
 
   @override
   ConsumerState<ProfileDetailSheet> createState() => _ProfileDetailSheetState();
@@ -152,12 +157,30 @@ class ProfileDetailSheet extends ConsumerStatefulWidget {
 
 class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     with ConfigCountsWatch<ProfileDetailSheet> {
+  Profile? _resolveProfileRead() {
+    final targetId = widget.profileId;
+    if (targetId != null) {
+      return ref.read(profilesProvider).getProfile(targetId);
+    }
+    return ref.read(currentProfileProvider);
+  }
+
+  Profile? _resolveProfileWatch() {
+    final targetId = widget.profileId;
+    if (targetId != null) {
+      return ref.watch(
+        profilesProvider.select((profiles) => profiles.getProfile(targetId)),
+      );
+    }
+    return ref.watch(currentProfileProvider);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final profile = ref.read(currentProfileProvider);
+      final profile = _resolveProfileRead();
       if (profile == null) return;
       unawaited(
         ref.read(profilesActionProvider.notifier).refreshPortalStatus(profile),
@@ -193,7 +216,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     return l.quotaAvgDaily(avg);
   }
 
-  Widget? _buildSubscriptionSection(BuildContext context, Profile profile) {
+  Widget? _buildSubscriptionSection(
+    BuildContext context,
+    Profile profile, {
+    required bool isActive,
+  }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final sub = profile.subscriptionInfo;
@@ -203,7 +230,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     final portalBinding = ref.watch(
       portalAccountsProvider.select((s) => s[profile.id]),
     );
-    final forecast = ref.watch(currentQuotaForecastProvider);
+    final forecast = isActive ? ref.watch(currentQuotaForecastProvider) : null;
     final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
     final planSummary = summarizeDataPlan(sub);
     final securityReport = ref.watch(
@@ -309,11 +336,15 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
   @override
   Widget build(BuildContext context) {
     watchConfigCounts();
-    final profile = ref.watch(currentProfileProvider);
+    final profile = _resolveProfileWatch();
     if (profile == null) {
       return const SizedBox.shrink();
     }
-    final providers = ref.watch(providersProvider);
+    final activeProfileId = ref.watch(currentProfileIdProvider);
+    final isActive = profile.id == activeProfileId;
+    final providers = isActive
+        ? ref.watch(providersProvider)
+        : const <ExternalProvider>[];
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
     final scriptLabel = ref.watch(
       scriptsProvider.select(
@@ -323,7 +354,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
       ),
     );
     final appLocalizations = context.appLocalizations;
-    final subSection = _buildSubscriptionSection(context, profile);
+    final subSection = _buildSubscriptionSection(
+      context,
+      profile,
+      isActive: isActive,
+    );
     final securityReport = subSection == null
         ? ref.watch(profileSecurityProvider.select((s) => s[profile.id]))
         : null;
@@ -337,11 +372,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
             isLoading: isUpdating,
             onPressed: () => syncProfile(ref, profile),
           ),
-        IconButtonData(
-          glyph: AppGlyphs.eye,
-          tooltip: appLocalizations.runtimeConfig,
-          onPressed: () => _handlePreview(profile),
-        ),
+        if (isActive)
+          IconButtonData(
+            glyph: AppGlyphs.eye,
+            tooltip: appLocalizations.runtimeConfig,
+            onPressed: () => _handlePreview(profile),
+          ),
       ],
       body: CustomScrollView(
         slivers: [
@@ -354,13 +390,14 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
               slivers: [
                 SliverList.list(
                   children: [
-                    _StatsGrid(
-                      stats: switch (configCounts) {
-                        final counts? => profileStatsOf(counts, providers),
-                        null => null,
-                      },
-                      failed: configCountsFailed,
-                    ),
+                    if (isActive)
+                      _StatsGrid(
+                        stats: switch (configCounts) {
+                          final counts? => profileStatsOf(counts, providers),
+                          null => null,
+                        },
+                        failed: configCountsFailed,
+                      ),
                     ?subSection,
                     generateSection(
                       title: appLocalizations.profile,
@@ -387,7 +424,7 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
                     ),
                   ],
                 ),
-                if (providers.isNotEmpty)
+                if (isActive && providers.isNotEmpty)
                   ExternalProvidersSliver(providers: providers),
               ],
             ),

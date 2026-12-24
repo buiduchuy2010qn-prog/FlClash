@@ -101,6 +101,9 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       ref.read(autoFailoverProvider.notifier).ensureHydrated(),
       ref.read(autoShareOnVpnProvider.notifier).ensureHydrated(),
       ref.read(tetherIncludeUsbProvider.notifier).ensureHydrated(),
+      ref.read(expertModeProvider.notifier).ensureHydrated(),
+      ref.read(singleDeviceGuardProvider.notifier).ensureHydrated(),
+      ref.read(mobileDelayTestConcurrencyProvider.notifier).ensureHydrated(),
     ]);
     if (!mounted) return;
     await ref.read(autoVpnOnCellularProvider.notifier).pushAutoVpnSettings();

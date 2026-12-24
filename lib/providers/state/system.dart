@@ -347,7 +347,6 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final modules = ref.watch(mitmModuleNetworkProvider.future);
   final optimize4g = ref.watch(optimize4gPresetProvider);
-  final speedBoost = ref.watch(speedBoostPresetProvider);
   final tun = clashConfig.tun;
   return VpnOptions(
     enable: vpnSetting.enable && !safeMode,
@@ -368,7 +367,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     routeAddress: await routeAddress,
     mtu: tun.mtu,
     congestionController: tun.congestionController,
-    allowQuic: speedBoost && !optimize4g,
+    allowQuic: !optimize4g,
   );
 }
 

@@ -280,6 +280,11 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
     TunOverrideKey.strictRoute,
     TunOverrideKey.mtu,
   };
+  static const _presetGeneralOverrideKeys = {
+    GeneralOverrideKey.ipv6,
+    GeneralOverrideKey.tcpConcurrent,
+    GeneralOverrideKey.unifiedDelay,
+  };
 
   var _migratedOnRead = false;
 
@@ -365,15 +370,14 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
     ref.read(patchClashConfigProvider.notifier).update((state) {
       return state.copyWith(
         mode: Mode.rule,
+        unifiedDelay: defaultClashConfig.unifiedDelay,
         disableKeepAlive: false,
         keepAliveInterval: defaultKeepAliveInterval,
         keepAliveIdle: defaultKeepAliveInterval,
         findProcessMode: defaultClashConfig.findProcessMode,
         generalOverrideKeys: {
           for (final key in state.generalOverrideKeys)
-            if (key != GeneralOverrideKey.ipv6 &&
-                key != GeneralOverrideKey.tcpConcurrent)
-              key,
+            if (!_presetGeneralOverrideKeys.contains(key)) key,
         },
         tun: state.tun.copyWith(
           enable: isDesktop ? defaultTun.enable : state.tun.enable,
@@ -413,6 +417,7 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
       return state.copyWith(
         mode: Mode.global,
         ipv6: false,
+        unifiedDelay: true,
         tcpConcurrent: false,
         disableKeepAlive: false,
         keepAliveInterval: 15,
@@ -420,8 +425,7 @@ class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
         findProcessMode: FindProcessMode.strict,
         generalOverrideKeys: {
           ...state.generalOverrideKeys,
-          GeneralOverrideKey.ipv6,
-          GeneralOverrideKey.tcpConcurrent,
+          ..._presetGeneralOverrideKeys,
         },
         tun: state.tun.copyWith(
           enable: isDesktop ? true : state.tun.enable,
