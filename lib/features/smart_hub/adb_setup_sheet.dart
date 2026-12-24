@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bank_privacy_adb_section.dart';
+import 'privilege_overview_section.dart';
 import 'tether_hub_sections.dart';
 
 Future<void> showAdbSetupSheet(BuildContext context) {
@@ -31,6 +32,9 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
   BankPrivacyStatus _bankStatus = const BankPrivacyStatus.unsupported();
   var _loading = true;
   var _busy = false;
+  var _checkingRoot = false;
+  var _rootConfirmed = false;
+  var _showAdbWhenRooted = false;
   var _pairing = false;
   var _showManualPair = false;
   String? _pairFeedback;
@@ -72,6 +76,10 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
         _tetherStatus = results[0] as ShizukuTetherStatus;
         _pairingStatus = results[1] as AdbPairingStatus;
         _bankStatus = results[2] as BankPrivacyStatus;
+        if (_tetherStatus.rootAvailable ||
+            _tetherStatus.privilegeMode == 'root') {
+          _rootConfirmed = true;
+        }
         _loading = false;
       });
     } catch (_) {
@@ -161,6 +169,25 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     }
   }
 
+  Future<void> _checkRootAccess() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null || _checkingRoot) return;
+    final l = context.appLocalizations;
+    setState(() => _checkingRoot = true);
+    try {
+      final granted = await plugin.hasRootAccess();
+      if (!mounted) return;
+      setState(() => _rootConfirmed = granted);
+      dialogs.showBanner(
+        granted ? l.privilegeCheckRootGranted : l.privilegeCheckRootDenied,
+        level: granted ? BannerLevel.success : BannerLevel.warning,
+      );
+      if (granted) await _refresh();
+    } finally {
+      if (mounted) setState(() => _checkingRoot = false);
+    }
+  }
+
   Future<void> _autoGrantBankPermission() async {
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null || _busy) return;
@@ -181,12 +208,65 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     }
   }
 
+  List<Widget> _buildAdbBlocks(BuildContext context, bool hasRoot) {
+    final l = context.appLocalizations;
+    final actions = ref.read(systemActionProvider.notifier);
+    final adbSection = TetherAdbPairingSection(
+      status: _tetherStatus,
+      pairingStatus: _pairingStatus,
+      pairing: _pairing,
+      showManualPair: _showManualPair,
+      pairFeedback: _pairFeedback,
+      codeController: _codeController,
+      hostController: _hostController,
+      portController: _portController,
+      onTogglePairingNotification: () =>
+          unawaited(_togglePairingNotification()),
+      onOpenWirelessDebugging: () =>
+          unawaited(actions.openWirelessDebuggingSettings()),
+      onToggleTcpMode: (v) => unawaited(_setAdbTcpMode(v)),
+      onOpenDeveloperOptions: () => unawaited(actions.openDeveloperOptions()),
+      onToggleManualPair: (v) => setState(() => _showManualPair = v),
+      onSubmitManualPair: () => unawaited(
+        _submitCode(
+          code: _codeController.text.trim(),
+          host: _hostController.text.trim(),
+          port: int.tryParse(_portController.text.trim()),
+        ),
+      ),
+    );
+    if (!hasRoot) return [adbSection];
+    return [
+      generateSection(
+        items: [
+          ListItem(
+            leading: const GlyphIcon(AppGlyphs.key),
+            title: Text(l.privilegeAdbCollapsedTitle),
+            subtitle: Text(l.privilegeAdbCollapsedDesc),
+            trailing: GlyphIcon(
+              _showAdbWhenRooted ? AppGlyphs.chevronUp : AppGlyphs.chevronDown,
+            ),
+            onTap: () =>
+                setState(() => _showAdbWhenRooted = !_showAdbWhenRooted),
+          ),
+        ],
+      ),
+      if (_showAdbWhenRooted) ...[
+        const SizedBox(height: infoSectionSpacing),
+        adbSection,
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final actions = ref.read(systemActionProvider.notifier);
     final plugin = ref.read(mobileAppPluginProvider);
+    final hasRoot =
+        _rootConfirmed ||
+        _tetherStatus.rootAvailable ||
+        _tetherStatus.privilegeMode == 'root';
     return Scaffold(
       title: l.adbSetupTitle,
       iconActions: [
@@ -208,32 +288,15 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
               ),
               sliver: SliverList.list(
                 children: [
-                  TetherAdbPairingSection(
-                    status: _tetherStatus,
-                    pairingStatus: _pairingStatus,
-                    pairing: _pairing,
-                    showManualPair: _showManualPair,
-                    pairFeedback: _pairFeedback,
-                    codeController: _codeController,
-                    hostController: _hostController,
-                    portController: _portController,
-                    onTogglePairingNotification: () =>
-                        unawaited(_togglePairingNotification()),
-                    onOpenWirelessDebugging: () =>
-                        unawaited(actions.openWirelessDebuggingSettings()),
-                    onToggleTcpMode: (v) => unawaited(_setAdbTcpMode(v)),
-                    onOpenDeveloperOptions: () =>
-                        unawaited(actions.openDeveloperOptions()),
-                    onToggleManualPair: (v) =>
-                        setState(() => _showManualPair = v),
-                    onSubmitManualPair: () => unawaited(
-                      _submitCode(
-                        code: _codeController.text.trim(),
-                        host: _hostController.text.trim(),
-                        port: int.tryParse(_portController.text.trim()),
-                      ),
-                    ),
+                  SystemPrivilegeOverviewSection(
+                    tetherStatus: _tetherStatus,
+                    bankStatus: _bankStatus,
+                    rootConfirmed: _rootConfirmed,
+                    checkingRoot: _checkingRoot,
+                    onCheckRoot: () => unawaited(_checkRootAccess()),
                   ),
+                  const SizedBox(height: infoSectionSpacing),
+                  ..._buildAdbBlocks(context, hasRoot),
                   if (!_bankStatus.hasWriteSecureSettings) ...[
                     const SizedBox(height: infoSectionSpacing),
                     generateSection(

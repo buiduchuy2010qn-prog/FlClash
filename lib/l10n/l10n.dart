@@ -13334,13 +13334,19 @@ abstract class AppLocalizations {
   /// No description provided for @hubUtilitiesSection.
   ///
   /// In en, this message translates to:
-  /// **'Everyday tools'**
+  /// **'Network & Optimization'**
   String get hubUtilitiesSection;
+
+  /// No description provided for @hubShareAndPrivilegesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing & System Privileges'**
+  String get hubShareAndPrivilegesSection;
 
   /// No description provided for @hubEssentialsSection.
   ///
   /// In en, this message translates to:
-  /// **'Essentials'**
+  /// **'Protection & Settings'**
   String get hubEssentialsSection;
 
   /// No description provided for @hubAdvancedSection.
@@ -13454,14 +13460,254 @@ abstract class AppLocalizations {
   /// No description provided for @adbSetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Wireless ADB & Shizuku'**
+  /// **'System Privileges (Root · ADB · Shizuku)'**
   String get adbSetupTitle;
 
   /// No description provided for @adbSetupDesc.
   ///
   /// In en, this message translates to:
-  /// **'Pair once to enable Hotspot VPN share & Bank stealth without Root'**
+  /// **'Manage Root, Wireless ADB or Shizuku to unlock Hotspot VPN, 4G IP reset & Bank stealth'**
   String get adbSetupDesc;
+
+  /// No description provided for @privilegeOverviewSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Active privilege level'**
+  String get privilegeOverviewSection;
+
+  /// No description provided for @privilegeModeRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (su) · Full access'**
+  String get privilegeModeRoot;
+
+  /// No description provided for @privilegeModeAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in ADB · Android 11+'**
+  String get privilegeModeAdb;
+
+  /// No description provided for @privilegeModeShizuku.
+  ///
+  /// In en, this message translates to:
+  /// **'Shizuku · Android 11+'**
+  String get privilegeModeShizuku;
+
+  /// No description provided for @privilegeModeBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard (No privilege)'**
+  String get privilegeModeBasic;
+
+  /// No description provided for @privilegeModeRootDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Works even with USB Debugging & Developer Options OFF (supports Android 10+)'**
+  String get privilegeModeRootDesc;
+
+  /// No description provided for @privilegeModeAdbDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks transparent Hotspot VPN, 4G IP reset & Bank auto-grant without Root'**
+  String get privilegeModeAdbDesc;
+
+  /// No description provided for @privilegeModeShizukuDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks transparent Hotspot VPN, 4G IP reset & Bank auto-grant via Shizuku'**
+  String get privilegeModeShizukuDesc;
+
+  /// No description provided for @privilegeModeBasicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN core, 4G 0đ optimization & Proxy LAN (IP:7890) work out of the box'**
+  String get privilegeModeBasicDesc;
+
+  /// No description provided for @privilegeCheckRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check / Request Root (su)'**
+  String get privilegeCheckRootTitle;
+
+  /// No description provided for @privilegeCheckRootGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Root access confirmed (su uid=0)'**
+  String get privilegeCheckRootGranted;
+
+  /// No description provided for @privilegeCheckRootDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (su) not available on this device'**
+  String get privilegeCheckRootDenied;
+
+  /// No description provided for @privilegeUnlocksSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked capabilities'**
+  String get privilegeUnlocksSection;
+
+  /// No description provided for @privilegeCapHotspotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Hotspot VPN'**
+  String get privilegeCapHotspotTitle;
+
+  /// No description provided for @privilegeCapHotspotRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via Root (testtun + iptables, Android 10+)'**
+  String get privilegeCapHotspotRoot;
+
+  /// No description provided for @privilegeCapHotspotAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via ADB / Shizuku (testtun, Android 11+)'**
+  String get privilegeCapHotspotAdb;
+
+  /// No description provided for @privilegeCapHotspotLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Root or ADB/Shizuku (Proxy LAN still works)'**
+  String get privilegeCapHotspotLocked;
+
+  /// No description provided for @privilegeCapIpResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto 4G/5G IP Reset'**
+  String get privilegeCapIpResetTitle;
+
+  /// No description provided for @privilegeCapIpResetRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via Root (real Airplane Mode, no USB Debug needed)'**
+  String get privilegeCapIpResetRoot;
+
+  /// No description provided for @privilegeCapIpResetAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via ADB / Shizuku (Mobile Data / Airplane cycle)'**
+  String get privilegeCapIpResetAdb;
+
+  /// No description provided for @privilegeCapIpResetLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Root, ADB or Shizuku'**
+  String get privilegeCapIpResetLocked;
+
+  /// No description provided for @privilegeCapBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Bank Privacy Stealth'**
+  String get privilegeCapBankTitle;
+
+  /// No description provided for @privilegeCapBankReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready (WRITE_SECURE_SETTINGS granted)'**
+  String get privilegeCapBankReady;
+
+  /// No description provided for @privilegeCapBankAutoGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Can auto-grant in 1 tap via Root / ADB / Shizuku'**
+  String get privilegeCapBankAutoGrant;
+
+  /// No description provided for @privilegeCapBankLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs 1-time ADB, Shizuku or Root grant'**
+  String get privilegeCapBankLocked;
+
+  /// No description provided for @privilegeCapClientsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot MAC Block & Quotas'**
+  String get privilegeCapClientsTitle;
+
+  /// No description provided for @privilegeCapClientsRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via Root (iptables MAC block + SoftAP)'**
+  String get privilegeCapClientsRoot;
+
+  /// No description provided for @privilegeCapClientsAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via ADB / Shizuku (SoftAP block & time/MB quotas)'**
+  String get privilegeCapClientsAdb;
+
+  /// No description provided for @privilegeCapClientsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Root or ADB/Shizuku'**
+  String get privilegeCapClientsLocked;
+
+  /// No description provided for @privilegeAdbCollapsedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless ADB Setup (Optional with Root)'**
+  String get privilegeAdbCollapsedTitle;
+
+  /// No description provided for @privilegeAdbCollapsedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Root is already active — expand only if you also want ADB fallback'**
+  String get privilegeAdbCollapsedDesc;
+
+  /// No description provided for @tetherModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Share mode'**
+  String get tetherModeLabel;
+
+  /// No description provided for @tetherModeAutoTesttun.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (Root testtun)'**
+  String get tetherModeAutoTesttun;
+
+  /// No description provided for @tetherModeAdbShizuku.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB / Shizuku (testtun)'**
+  String get tetherModeAdbShizuku;
+
+  /// No description provided for @tetherModeRootIptables.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (iptables)'**
+  String get tetherModeRootIptables;
+
+  /// No description provided for @tetherModeProxyLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy LAN (IP:7890)'**
+  String get tetherModeProxyLan;
+
+  /// No description provided for @tetherModeAutoTesttunDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Full transparent Hotspot via Root with client counter, MAC block & quotas'**
+  String get tetherModeAutoTesttunDesc;
+
+  /// No description provided for @tetherModeAdbShizukuDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Hotspot without Root (Android 11+)'**
+  String get tetherModeAdbShizukuDesc;
+
+  /// No description provided for @tetherModeRootIptablesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightweight iptables NAT sharing — works on Android 10+ without USB Debugging'**
+  String get tetherModeRootIptablesDesc;
+
+  /// No description provided for @tetherModeProxyLanDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'No privilege needed — connect devices via HTTP/SOCKS5 proxy'**
+  String get tetherModeProxyLanDesc;
 
   /// No description provided for @tetherLanAndPermissions.
   ///

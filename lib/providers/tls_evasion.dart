@@ -6,7 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AutoDecoySniNotifier extends PersistedBoolNotifier {
   @override
-  Future<bool> readValue() => preferences.getAutoDecoySni();
+  bool get defaultValue => ref.read(androidSmartDefaultsProvider);
+
+  @override
+  Future<bool> readValue() => preferences.getAutoDecoySni(
+    fallback: ref.read(androidSmartDefaultsProvider),
+  );
 
   @override
   Future<void> writeValue(bool value) => preferences.setAutoDecoySni(value);

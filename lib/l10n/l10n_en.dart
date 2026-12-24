@@ -7749,10 +7749,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hubTitle => 'Hub';
 
   @override
-  String get hubUtilitiesSection => 'Everyday tools';
+  String get hubUtilitiesSection => 'Network & Optimization';
 
   @override
-  String get hubEssentialsSection => 'Essentials';
+  String get hubShareAndPrivilegesSection => 'Sharing & System Privileges';
+
+  @override
+  String get hubEssentialsSection => 'Protection & Settings';
 
   @override
   String get hubAdvancedSection => 'Core & Advanced';
@@ -7817,11 +7820,151 @@ class AppLocalizationsEn extends AppLocalizations {
       '7-point SIM check, zero-rated host tester & real server SNI';
 
   @override
-  String get adbSetupTitle => 'Wireless ADB & Shizuku';
+  String get adbSetupTitle => 'System Privileges (Root · ADB · Shizuku)';
 
   @override
   String get adbSetupDesc =>
-      'Pair once to enable Hotspot VPN share & Bank stealth without Root';
+      'Manage Root, Wireless ADB or Shizuku to unlock Hotspot VPN, 4G IP reset & Bank stealth';
+
+  @override
+  String get privilegeOverviewSection => 'Active privilege level';
+
+  @override
+  String get privilegeModeRoot => 'Root (su) · Full access';
+
+  @override
+  String get privilegeModeAdb => 'Built-in ADB · Android 11+';
+
+  @override
+  String get privilegeModeShizuku => 'Shizuku · Android 11+';
+
+  @override
+  String get privilegeModeBasic => 'Standard (No privilege)';
+
+  @override
+  String get privilegeModeRootDesc =>
+      'Works even with USB Debugging & Developer Options OFF (supports Android 10+)';
+
+  @override
+  String get privilegeModeAdbDesc =>
+      'Unlocks transparent Hotspot VPN, 4G IP reset & Bank auto-grant without Root';
+
+  @override
+  String get privilegeModeShizukuDesc =>
+      'Unlocks transparent Hotspot VPN, 4G IP reset & Bank auto-grant via Shizuku';
+
+  @override
+  String get privilegeModeBasicDesc =>
+      'VPN core, 4G 0đ optimization & Proxy LAN (IP:7890) work out of the box';
+
+  @override
+  String get privilegeCheckRootTitle => 'Check / Request Root (su)';
+
+  @override
+  String get privilegeCheckRootGranted => 'Root access confirmed (su uid=0)';
+
+  @override
+  String get privilegeCheckRootDenied =>
+      'Root (su) not available on this device';
+
+  @override
+  String get privilegeUnlocksSection => 'Unlocked capabilities';
+
+  @override
+  String get privilegeCapHotspotTitle => 'Transparent Hotspot VPN';
+
+  @override
+  String get privilegeCapHotspotRoot =>
+      'Ready via Root (testtun + iptables, Android 10+)';
+
+  @override
+  String get privilegeCapHotspotAdb =>
+      'Ready via ADB / Shizuku (testtun, Android 11+)';
+
+  @override
+  String get privilegeCapHotspotLocked =>
+      'Needs Root or ADB/Shizuku (Proxy LAN still works)';
+
+  @override
+  String get privilegeCapIpResetTitle => 'Auto 4G/5G IP Reset';
+
+  @override
+  String get privilegeCapIpResetRoot =>
+      'Ready via Root (real Airplane Mode, no USB Debug needed)';
+
+  @override
+  String get privilegeCapIpResetAdb =>
+      'Ready via ADB / Shizuku (Mobile Data / Airplane cycle)';
+
+  @override
+  String get privilegeCapIpResetLocked => 'Needs Root, ADB or Shizuku';
+
+  @override
+  String get privilegeCapBankTitle => 'Auto Bank Privacy Stealth';
+
+  @override
+  String get privilegeCapBankReady => 'Ready (WRITE_SECURE_SETTINGS granted)';
+
+  @override
+  String get privilegeCapBankAutoGrant =>
+      'Can auto-grant in 1 tap via Root / ADB / Shizuku';
+
+  @override
+  String get privilegeCapBankLocked =>
+      'Needs 1-time ADB, Shizuku or Root grant';
+
+  @override
+  String get privilegeCapClientsTitle => 'Hotspot MAC Block & Quotas';
+
+  @override
+  String get privilegeCapClientsRoot =>
+      'Ready via Root (iptables MAC block + SoftAP)';
+
+  @override
+  String get privilegeCapClientsAdb =>
+      'Ready via ADB / Shizuku (SoftAP block & time/MB quotas)';
+
+  @override
+  String get privilegeCapClientsLocked => 'Needs Root or ADB/Shizuku';
+
+  @override
+  String get privilegeAdbCollapsedTitle =>
+      'Wireless ADB Setup (Optional with Root)';
+
+  @override
+  String get privilegeAdbCollapsedDesc =>
+      'Root is already active — expand only if you also want ADB fallback';
+
+  @override
+  String get tetherModeLabel => 'Share mode';
+
+  @override
+  String get tetherModeAutoTesttun => 'Auto (Root testtun)';
+
+  @override
+  String get tetherModeAdbShizuku => 'ADB / Shizuku (testtun)';
+
+  @override
+  String get tetherModeRootIptables => 'Root (iptables)';
+
+  @override
+  String get tetherModeProxyLan => 'Proxy LAN (IP:7890)';
+
+  @override
+  String get tetherModeAutoTesttunDesc =>
+      'Full transparent Hotspot via Root with client counter, MAC block & quotas';
+
+  @override
+  String get tetherModeAdbShizukuDesc =>
+      'Transparent Hotspot without Root (Android 11+)';
+
+  @override
+  String get tetherModeRootIptablesDesc =>
+      'Lightweight iptables NAT sharing — works on Android 10+ without USB Debugging';
+
+  @override
+  String get tetherModeProxyLanDesc =>
+      'No privilege needed — connect devices via HTTP/SOCKS5 proxy';
 
   @override
   String get tetherLanAndPermissions => 'Proxy LAN & Permissions';

@@ -32,6 +32,8 @@ export 'tls_evasion.dart';
 
 final mobileAppPluginProvider = Provider<App?>((_) => app);
 
+final androidSmartDefaultsProvider = Provider<bool>((_) => system.isAndroid);
+
 final windowsPrivacyShieldProvider = Provider<bool Function(bool)>(
   (_) => setWindowsPrivacyScreenShield,
 );
@@ -253,7 +255,15 @@ final adBlockShieldProvider = NotifierProvider<AdBlockShieldNotifier, bool>(
 
 class AutoFailoverNotifier extends PersistedBoolNotifier {
   @override
-  Future<bool> readValue() => preferences.getAutoFailover();
+  bool get defaultValue => ref.read(androidSmartDefaultsProvider);
+
+  @override
+  Future<bool> readValue() async {
+    if (await preferences.getSingleDeviceGuard()) return false;
+    return preferences.getAutoFailover(
+      fallback: ref.read(androidSmartDefaultsProvider),
+    );
+  }
 
   @override
   Future<void> writeValue(bool value) => preferences.setAutoFailover(value);
@@ -512,7 +522,12 @@ final delayTestConcurrencyProvider = Provider<int>((ref) {
 
 class AutoTestAfterSubUpdateNotifier extends PersistedBoolNotifier {
   @override
-  Future<bool> readValue() => preferences.getAutoTestAfterSubUpdate();
+  bool get defaultValue => ref.read(androidSmartDefaultsProvider);
+
+  @override
+  Future<bool> readValue() => preferences.getAutoTestAfterSubUpdate(
+    fallback: ref.read(androidSmartDefaultsProvider),
+  );
 
   @override
   Future<void> writeValue(bool value) =>
@@ -526,7 +541,12 @@ final autoTestAfterSubUpdateProvider =
 
 class AutoSortAfterDelayTestNotifier extends PersistedBoolNotifier {
   @override
-  Future<bool> readValue() => preferences.getAutoSortAfterDelayTest();
+  bool get defaultValue => ref.read(androidSmartDefaultsProvider);
+
+  @override
+  Future<bool> readValue() => preferences.getAutoSortAfterDelayTest(
+    fallback: ref.read(androidSmartDefaultsProvider),
+  );
 
   @override
   Future<void> writeValue(bool value) =>
@@ -611,7 +631,12 @@ final tetherIncludeUsbProvider =
 
 class AutoSwitchNodeByNetworkNotifier extends PersistedBoolNotifier {
   @override
-  Future<bool> readValue() => preferences.getAutoSwitchNodeByNetwork();
+  bool get defaultValue => ref.read(androidSmartDefaultsProvider);
+
+  @override
+  Future<bool> readValue() => preferences.getAutoSwitchNodeByNetwork(
+    fallback: ref.read(androidSmartDefaultsProvider),
+  );
 
   @override
   Future<void> writeValue(bool value) =>

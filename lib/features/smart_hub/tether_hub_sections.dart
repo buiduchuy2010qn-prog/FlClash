@@ -13,45 +13,105 @@ import 'package:flutter/widgets.dart';
 import 'hotspot_automation_sheet.dart';
 import 'hotspot_client_sheet.dart';
 import 'hotspot_qr_sheet.dart';
+import 'privilege_overview_section.dart';
 
 class TetherHotspotHeroSection extends StatelessWidget {
   const TetherHotspotHeroSection({
     super.key,
     required this.status,
     required this.bankPrivacy,
+    required this.shareMode,
+    required this.availableModes,
+    required this.hasRoot,
+    required this.rootIptablesActive,
+    required this.allowLan,
+    required this.proxyHost,
+    required this.mixedPort,
+    required this.hideIp,
     required this.toggling,
     required this.pendingActive,
     required this.autoShare,
     required this.includeUsb,
     required this.liveExtraSeconds,
     required this.onToggleHotspot,
+    required this.onSelectShareMode,
     required this.onToggleAutoShare,
     required this.onToggleIncludeUsb,
     required this.onToggleKillSwitch,
     required this.onOpenHotspotQr,
+    required this.onOpenProxyQr,
+    required this.onOpenSystemTethering,
     required this.onOpenAutomation,
     required this.onOpenBankPrivacy,
   });
 
   final ShizukuTetherStatus status;
   final BankPrivacyStatus? bankPrivacy;
+  final TetherShareMode shareMode;
+  final List<TetherShareMode> availableModes;
+  final bool hasRoot;
+  final bool rootIptablesActive;
+  final bool allowLan;
+  final String proxyHost;
+  final int mixedPort;
+  final bool hideIp;
   final bool toggling;
   final bool? pendingActive;
   final bool autoShare;
   final bool includeUsb;
   final ValueListenable<int> liveExtraSeconds;
   final ValueChanged<bool> onToggleHotspot;
+  final ValueChanged<TetherShareMode> onSelectShareMode;
   final ValueChanged<bool> onToggleAutoShare;
   final ValueChanged<bool> onToggleIncludeUsb;
   final ValueChanged<bool> onToggleKillSwitch;
   final VoidCallback onOpenHotspotQr;
+  final VoidCallback onOpenProxyQr;
+  final VoidCallback onOpenSystemTethering;
   final VoidCallback onOpenAutomation;
   final VoidCallback onOpenBankPrivacy;
+
+  String _shareModeLabel(AppLocalizations l, TetherShareMode mode) =>
+      switch (mode) {
+        TetherShareMode.autoTesttun =>
+          hasRoot ? l.tetherModeAutoTesttun : l.tetherModeAdbShizuku,
+        TetherShareMode.rootIptables => l.tetherModeRootIptables,
+        TetherShareMode.proxyLan => l.tetherModeProxyLan,
+      };
+
+  String _shareModeDesc(AppLocalizations l, TetherShareMode mode) =>
+      switch (mode) {
+        TetherShareMode.autoTesttun =>
+          hasRoot ? l.tetherModeAutoTesttunDesc : l.tetherModeAdbShizukuDesc,
+        TetherShareMode.rootIptables => l.tetherModeRootIptablesDesc,
+        TetherShareMode.proxyLan => l.tetherModeProxyLanDesc,
+      };
+
+  bool get _isSelectedModeActive => switch (shareMode) {
+    TetherShareMode.autoTesttun => status.active,
+    TetherShareMode.rootIptables => rootIptablesActive,
+    TetherShareMode.proxyLan => allowLan,
+  };
 
   Widget _buildHeroSubtitle(AppLocalizations l, String backendLabel) {
     if (toggling && pendingActive != null) {
       return Text(
         pendingActive! ? l.tetherHotspotStarting : l.tetherHotspotStopping,
+      );
+    }
+    if (shareMode == TetherShareMode.rootIptables) {
+      return Text(
+        rootIptablesActive
+            ? '${l.shizukuStateActive} · ${l.tetherModeRootIptables}'
+            : l.tetherModeRootIptablesDesc,
+      );
+    }
+    if (shareMode == TetherShareMode.proxyLan) {
+      final addr = hideIp
+          ? '$maskedSensitiveValue:$mixedPort'
+          : '$proxyHost:$mixedPort';
+      return Text(
+        allowLan ? '${l.tetherStatusReady} · $addr' : l.tetherModeProxyLanDesc,
       );
     }
     if (!status.active) {
@@ -107,11 +167,159 @@ class TetherHotspotHeroSection extends StatelessWidget {
     );
   }
 
+  Widget _buildShareModeRow(BuildContext context, AppLocalizations l) {
+    if (availableModes.length <= 1) {
+      return ListItem(
+        leading: const GlyphIcon(AppGlyphs.sliders),
+        title: Text(l.tetherModeLabel),
+        subtitle: Text(
+          '${_shareModeLabel(l, shareMode)} · ${_shareModeDesc(l, shareMode)}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+    return ListItem<TetherShareMode>.options(
+      leading: const GlyphIcon(AppGlyphs.sliders),
+      title: Text(l.tetherModeLabel),
+      subtitle: Text(
+        _shareModeDesc(l, shareMode),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      options: availableModes,
+      value: shareMode,
+      textBuilder: (mode) => _shareModeLabel(l, mode),
+      onChanged: onSelectShareMode,
+    );
+  }
+
+  List<Widget> _buildProxyLanItems(BuildContext context, AppLocalizations l) {
+    final colors = context.colorScheme;
+    final rawAddr = '$proxyHost:$mixedPort';
+    final shownAddr = hideIp ? '$maskedSensitiveValue:$mixedPort' : rawAddr;
+    return [
+      if (allowLan) ...[
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.copy),
+          title: Text(l.hotspotProxyAddress),
+          subtitle: Text(shownAddr),
+          trailing: const GlyphIcon(AppGlyphs.copy),
+          onTap: () => unawaited(() async {
+            await Clipboard.setData(ClipboardData(text: rawAddr));
+            if (!context.mounted) return;
+            dialogs.showBanner(
+              l.hotspotCopiedTip(shownAddr),
+              level: BannerLevel.success,
+            );
+          }()),
+        ),
+        ListItem(
+          leading: GlyphIcon(AppGlyphs.qrCode, color: colors.primary),
+          title: Text(l.tetherShowQrButton),
+          subtitle: Text(shownAddr),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: onOpenProxyQr,
+        ),
+      ],
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.settings),
+        title: Text(l.tetherBankProxyOpenSystemHotspot),
+        trailing: const GlyphIcon(AppGlyphs.openExternal),
+        onTap: onOpenSystemTethering,
+      ),
+    ];
+  }
+
+  List<Widget> _buildRootIptablesItems(AppLocalizations l) {
+    return [
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.settings),
+        title: Text(l.tetherBankProxyOpenSystemHotspot),
+        trailing: const GlyphIcon(AppGlyphs.openExternal),
+        onTap: onOpenSystemTethering,
+      ),
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.qrCode),
+        title: Text(l.hotspotQrTitle),
+        subtitle: Text(l.hotspotQrDesc),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: onOpenHotspotQr,
+      ),
+    ];
+  }
+
+  List<Widget> _buildTesttunItems(BuildContext context, AppLocalizations l) {
+    final colors = context.colorScheme;
+    return [
+      if (status.active && !toggling)
+        DetailRow.stacked(
+          title: l.tetherUpstreamRouteLabel,
+          value: switch (status.upstreamStatus) {
+            'vpn_locked' => l.tetherUpstreamVpnLocked(
+              status.upstreamIface.isNotEmpty ? status.upstreamIface : 'VPN',
+            ),
+            'healing' || 'leaked' => l.tetherUpstreamHealing,
+            _ => l.tetherUpstreamVerifying,
+          },
+        ),
+      if (!toggling && !status.active && status.wifiHotspotActive)
+        ListItem(
+          leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+          title: Text(l.tetherSystemHotspotOnWarnTitle),
+          subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => onToggleHotspot(true),
+        ),
+      ListItem.toggle(
+        title: Text(l.tetherAutoShareOnVpn),
+        subtitle: Text(l.tetherAutoShareOnVpnDesc),
+        value: autoShare,
+        onChanged: onToggleAutoShare,
+      ),
+      ListItem.toggle(
+        title: Text(l.tetherIncludeUsb),
+        subtitle: Text(l.tetherIncludeUsbDesc),
+        value: includeUsb,
+        onChanged: onToggleIncludeUsb,
+      ),
+      ListItem.toggle(
+        title: Text(l.tetherStrictKillSwitch),
+        subtitle: Text(l.tetherStrictKillSwitchDesc),
+        value: status.strictKillSwitch,
+        onChanged: onToggleKillSwitch,
+      ),
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.qrCode),
+        title: Text(l.hotspotQrTitle),
+        subtitle: Text(l.hotspotQrDesc),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: onOpenHotspotQr,
+      ),
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.customize),
+        title: Text(l.hotspotAutoTitle),
+        subtitle: Text(l.hotspotAutoDesc),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: onOpenAutomation,
+      ),
+    ];
+  }
+
+  List<Widget> _buildModeSpecificItems(
+    BuildContext context,
+    AppLocalizations l,
+  ) => switch (shareMode) {
+    TetherShareMode.proxyLan => _buildProxyLanItems(context, l),
+    TetherShareMode.rootIptables => _buildRootIptablesItems(l),
+    TetherShareMode.autoTesttun => _buildTesttunItems(context, l),
+  };
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final effectiveActive = pendingActive ?? status.active;
+    final effectiveActive = pendingActive ?? _isSelectedModeActive;
     final backendLabel = switch (status.privilegeMode) {
       'root' => l.tetherBackendRoot,
       'shizuku' => l.tetherBackendShizuku,
@@ -133,57 +341,8 @@ class TetherHotspotHeroSection extends StatelessWidget {
           value: effectiveActive,
           onChanged: toggling ? null : onToggleHotspot,
         ),
-        if (status.active && !toggling)
-          DetailRow.stacked(
-            title: l.tetherUpstreamRouteLabel,
-            value: switch (status.upstreamStatus) {
-              'vpn_locked' => l.tetherUpstreamVpnLocked(
-                status.upstreamIface.isNotEmpty ? status.upstreamIface : 'VPN',
-              ),
-              'healing' || 'leaked' => l.tetherUpstreamHealing,
-              _ => l.tetherUpstreamVerifying,
-            },
-          ),
-        if (!toggling && !status.active && status.wifiHotspotActive)
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-            title: Text(l.tetherSystemHotspotOnWarnTitle),
-            subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => onToggleHotspot(true),
-          ),
-        ListItem.toggle(
-          title: Text(l.tetherAutoShareOnVpn),
-          subtitle: Text(l.tetherAutoShareOnVpnDesc),
-          value: autoShare,
-          onChanged: onToggleAutoShare,
-        ),
-        ListItem.toggle(
-          title: Text(l.tetherIncludeUsb),
-          subtitle: Text(l.tetherIncludeUsbDesc),
-          value: includeUsb,
-          onChanged: onToggleIncludeUsb,
-        ),
-        ListItem.toggle(
-          title: Text(l.tetherStrictKillSwitch),
-          subtitle: Text(l.tetherStrictKillSwitchDesc),
-          value: status.strictKillSwitch,
-          onChanged: onToggleKillSwitch,
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.qrCode),
-          title: Text(l.hotspotQrTitle),
-          subtitle: Text(l.hotspotQrDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: onOpenHotspotQr,
-        ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.customize),
-          title: Text(l.hotspotAutoTitle),
-          subtitle: Text(l.hotspotAutoDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: onOpenAutomation,
-        ),
+        _buildShareModeRow(context, l),
+        ..._buildModeSpecificItems(context, l),
         _buildBankShortcutRow(context),
       ],
     );
@@ -198,6 +357,7 @@ class TetherClientsAndHistorySections extends StatelessWidget {
     required this.liveClientExtraSeconds,
     required this.isClientOnlineNow,
     required this.onStatusUpdated,
+    this.showConnectedSection,
   });
 
   final ShizukuTetherStatus status;
@@ -206,6 +366,7 @@ class TetherClientsAndHistorySections extends StatelessWidget {
   liveClientExtraSeconds;
   final bool Function(TetherConnectedClient device) isClientOnlineNow;
   final ValueChanged<ShizukuTetherStatus> onStatusUpdated;
+  final bool? showConnectedSection;
 
   void _openClientLimit(BuildContext context, TetherConnectedClient client) {
     unawaited(
@@ -366,10 +527,11 @@ class TetherClientsAndHistorySections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showConnected = showConnectedSection ?? status.active;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (status.active) ...[
+        if (showConnected) ...[
           const SizedBox(height: infoSectionSpacing),
           _buildConnectedSection(context),
         ],

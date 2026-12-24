@@ -409,4 +409,150 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'TetherHubSheet on Android 10 Root defaults to Root iptables and hides ADB prompt',
+    (tester) async {
+      final mockApp = _MockApp();
+      const rootStatus = ShizukuTetherStatus(
+        state: ShizukuState.ready,
+        active: false,
+        wifiHotspotActive: false,
+        autoShareOnVpn: false,
+        includeUsb: false,
+        lastError: '',
+        privilegeMode: 'root',
+        rootAvailable: true,
+        sdkInt: 29,
+      );
+      when(
+        () => mockApp.getShizukuTetherStatus(),
+      ).thenAnswer((_) async => rootStatus);
+      when(
+        () => mockApp.getBankPrivacyStatus(),
+      ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
+      when(() => mockApp.getHotspotLanGatewayIp()).thenAnswer((_) async => '');
+      when(() => mockApp.isRootHotspotActive()).thenAnswer((_) async => false);
+      when(
+        () => mockApp.syncAutoShareOnVpn(
+          autoShareOnVpn: any(named: 'autoShareOnVpn'),
+          includeUsb: any(named: 'includeUsb'),
+        ),
+      ).thenAnswer((_) async => rootStatus);
+
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer(
+        overrides: [mobileAppPluginProvider.overrideWithValue(mockApp)],
+      );
+      container.listen(configProvider, (_, _) {});
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = const Size(390, 844);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: TetherHubSheet(showAndroidControls: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
+      expect(find.text(l10n.tetherModeLabel), findsOneWidget);
+      expect(find.text(l10n.tetherModeRootIptables), findsOneWidget);
+      expect(find.text(l10n.adbSetupTitle), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AdbSetupSheet shows Root privilege tier, collapses ADB setup, and invokes hasRootAccess',
+    (tester) async {
+      final mockApp = _MockApp();
+      const rootStatus = ShizukuTetherStatus(
+        state: ShizukuState.ready,
+        active: false,
+        wifiHotspotActive: false,
+        autoShareOnVpn: false,
+        includeUsb: false,
+        lastError: '',
+        privilegeMode: 'root',
+        rootAvailable: true,
+        sdkInt: 29,
+      );
+      when(
+        () => mockApp.getShizukuTetherStatus(),
+      ).thenAnswer((_) async => rootStatus);
+      when(
+        () => mockApp.getAdbPairingStatus(),
+      ).thenAnswer((_) async => const {'supported': true, 'paired': false});
+      when(
+        () => mockApp.getBankPrivacyStatus(),
+      ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
+      when(() => mockApp.hasRootAccess()).thenAnswer((_) async => true);
+
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer(
+        overrides: [mobileAppPluginProvider.overrideWithValue(mockApp)],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = const Size(390, 844);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            locale: Locale('en'),
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: AdbSetupSheet(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
+      expect(find.text(l10n.privilegeModeRoot), findsOneWidget);
+      expect(find.text(l10n.privilegeCheckRootTitle), findsOneWidget);
+
+      await tester.tap(find.text(l10n.privilegeCheckRootTitle));
+      await tester.pumpAndSettle();
+      verify(() => mockApp.hasRootAccess()).called(1);
+
+      final collapsedFinder = find.text(l10n.privilegeAdbCollapsedTitle);
+      await tester.scrollUntilVisible(
+        collapsedFinder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(collapsedFinder, findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

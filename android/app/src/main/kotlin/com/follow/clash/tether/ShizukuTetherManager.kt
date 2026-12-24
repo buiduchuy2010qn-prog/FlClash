@@ -704,6 +704,9 @@ object ShizukuTetherManager {
     }
 
     private fun pushBlockedMacsIfRunning(context: Context, blockedMacs: Set<String>) {
+        if (com.follow.clash.RootHotspotManager.isActive) {
+            com.follow.clash.RootHotspotManager.syncBlockedMacs(context, blockedMacs)
+        }
         val activeSvc = binder.currentLiveHelper()
         if (active && activeSvc != null) {
             runCatching {

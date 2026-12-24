@@ -18,6 +18,7 @@ interface TetherLifecycleListener {
 
 object ServiceRuntimeHooks {
     const val KEY_AUTO_FAILOVER = "flutter.smart_auto_failover_v2"
+    const val KEY_SINGLE_DEVICE_GUARD = "flutter.single_device_guard_v1"
     private const val FLUTTER_PREFS = "FlutterSharedPreferences"
 
     @Volatile
@@ -35,17 +36,29 @@ object ServiceRuntimeHooks {
         flutterUiVisible.set(visible)
     }
 
+    fun resolveDefaultAutoFailover(
+        hasSavedKey: Boolean,
+        savedValue: Boolean,
+        singleDeviceGuardEnabled: Boolean,
+    ): Boolean {
+        if (singleDeviceGuardEnabled) return false
+        return if (hasSavedKey) savedValue else true
+    }
+
     fun readAutoFailoverEnabled(context: Context): Boolean {
         val enabled = runCatching {
             val prefs = context.applicationContext.getSharedPreferences(
                 FLUTTER_PREFS,
                 Context.MODE_PRIVATE,
             )
-            if (prefs.contains(KEY_AUTO_FAILOVER)) {
-                prefs.getBoolean(KEY_AUTO_FAILOVER, false)
-            } else {
-                false
-            }
+            val singleDeviceGuard = prefs.getBoolean(KEY_SINGLE_DEVICE_GUARD, false)
+            val hasSavedKey = prefs.contains(KEY_AUTO_FAILOVER)
+            val savedValue = if (hasSavedKey) prefs.getBoolean(KEY_AUTO_FAILOVER, true) else true
+            resolveDefaultAutoFailover(
+                hasSavedKey = hasSavedKey,
+                savedValue = savedValue,
+                singleDeviceGuardEnabled = singleDeviceGuard,
+            )
         }.getOrDefault(false)
         cachedAutoFailover.set(enabled)
         return enabled

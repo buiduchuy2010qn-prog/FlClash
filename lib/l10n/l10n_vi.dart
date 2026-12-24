@@ -7759,10 +7759,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get hubTitle => 'Trung tâm';
 
   @override
-  String get hubUtilitiesSection => 'Tiện ích theo tình huống';
+  String get hubUtilitiesSection => 'Kết nối & Tối ưu mạng';
 
   @override
-  String get hubEssentialsSection => 'Cài đặt thiết yếu';
+  String get hubShareAndPrivilegesSection => 'Chia sẻ mạng & Quyền hệ thống';
+
+  @override
+  String get hubEssentialsSection => 'Bảo vệ, Tự động hóa & Cài đặt';
 
   @override
   String get hubAdvancedSection => 'Cấu hình lõi nâng cao';
@@ -7827,11 +7830,152 @@ class AppLocalizationsVi extends AppLocalizations {
       'Khám SIM 7 mục, thử host nền 0đ & ghi đè SNI thật';
 
   @override
-  String get adbSetupTitle => 'Thiết lập ADB không dây & Shizuku';
+  String get adbSetupTitle => 'Quyền hệ thống (Root · ADB · Shizuku)';
 
   @override
   String get adbSetupDesc =>
-      'Ghép 1 lần để dùng Phát Wi-Fi VPN và Bảo vệ Ngân hàng không cần Root';
+      'Quản lý Root, ADB không dây hoặc Shizuku để mở Phát Wi-Fi VPN, Đổi IP 4G & Ẩn Ngân hàng';
+
+  @override
+  String get privilegeOverviewSection => 'Cấp độ quyền đang dùng';
+
+  @override
+  String get privilegeModeRoot => 'Root (su) · Toàn quyền mạnh nhất';
+
+  @override
+  String get privilegeModeAdb => 'ADB nội bộ · Không cần Root';
+
+  @override
+  String get privilegeModeShizuku => 'Shizuku · Không cần Root';
+
+  @override
+  String get privilegeModeBasic => 'Cơ bản (Chưa cấp quyền)';
+
+  @override
+  String get privilegeModeRootDesc =>
+      'Chạy ổn định kể cả khi tắt Gỡ lỗi USB & Nhà phát triển (hỗ trợ cả Android 10+)';
+
+  @override
+  String get privilegeModeAdbDesc =>
+      'Mở Phát Wi-Fi VPN trong suốt, Đổi IP 4G & tự cấp quyền Ngân hàng không cần Root';
+
+  @override
+  String get privilegeModeShizukuDesc =>
+      'Mở Phát Wi-Fi VPN trong suốt, Đổi IP 4G & tự cấp quyền Ngân hàng qua Shizuku';
+
+  @override
+  String get privilegeModeBasicDesc =>
+      'Lõi VPN, tối ưu 4G 0đ và chia sẻ Proxy LAN (IP:7890) hoạt động sẵn không cần quyền';
+
+  @override
+  String get privilegeCheckRootTitle => 'Kiểm tra / Cấp quyền Root (su)';
+
+  @override
+  String get privilegeCheckRootGranted => 'Đã xác nhận quyền Root (su uid=0)';
+
+  @override
+  String get privilegeCheckRootDenied =>
+      'Thiết bị chưa có hoặc chưa cấp quyền Root (su)';
+
+  @override
+  String get privilegeUnlocksSection => 'Tính năng mở khóa theo quyền';
+
+  @override
+  String get privilegeCapHotspotTitle => 'Phát Wi-Fi VPN trong suốt';
+
+  @override
+  String get privilegeCapHotspotRoot =>
+      'Sẵn sàng qua Root (testtun + iptables, cả Android 10+)';
+
+  @override
+  String get privilegeCapHotspotAdb =>
+      'Sẵn sàng qua ADB / Shizuku (testtun, Android 11+)';
+
+  @override
+  String get privilegeCapHotspotLocked =>
+      'Cần Root hoặc ADB/Shizuku (Proxy LAN vẫn dùng bình thường)';
+
+  @override
+  String get privilegeCapIpResetTitle => 'Đổi IP sóng 4G/5G tự động';
+
+  @override
+  String get privilegeCapIpResetRoot =>
+      'Sẵn sàng qua Root (Chế độ Máy bay thật, không cần Gỡ lỗi USB)';
+
+  @override
+  String get privilegeCapIpResetAdb =>
+      'Sẵn sàng qua ADB / Shizuku (tắt/bật dữ liệu di động)';
+
+  @override
+  String get privilegeCapIpResetLocked => 'Cần Root, ADB hoặc Shizuku';
+
+  @override
+  String get privilegeCapBankTitle => 'Tự động ẩn Nhà phát triển (Ngân hàng)';
+
+  @override
+  String get privilegeCapBankReady =>
+      'Sẵn sàng (đã có quyền WRITE_SECURE_SETTINGS)';
+
+  @override
+  String get privilegeCapBankAutoGrant =>
+      'Có thể tự cấp quyền 1 chạm qua Root / ADB / Shizuku';
+
+  @override
+  String get privilegeCapBankLocked =>
+      'Cần cấp quyền 1 lần qua ADB, Shizuku hoặc Root';
+
+  @override
+  String get privilegeCapClientsTitle => 'Chặn MAC & giới hạn khách Hotspot';
+
+  @override
+  String get privilegeCapClientsRoot =>
+      'Sẵn sàng qua Root (chặn MAC tầng iptables + SoftAP)';
+
+  @override
+  String get privilegeCapClientsAdb =>
+      'Sẵn sàng qua ADB / Shizuku (chặn SoftAP & giới hạn phút/MB)';
+
+  @override
+  String get privilegeCapClientsLocked => 'Cần Root hoặc ADB/Shizuku';
+
+  @override
+  String get privilegeAdbCollapsedTitle =>
+      'Thiết lập ADB không dây (Tùy chọn khi đã có Root)';
+
+  @override
+  String get privilegeAdbCollapsedDesc =>
+      'Máy đã có Root hoạt động — chỉ mở nếu bạn muốn thiết lập thêm ADB dự phòng';
+
+  @override
+  String get tetherModeLabel => 'Chế độ phát';
+
+  @override
+  String get tetherModeAutoTesttun => 'Tự động (Root testtun)';
+
+  @override
+  String get tetherModeAdbShizuku => 'ADB / Shizuku (testtun)';
+
+  @override
+  String get tetherModeRootIptables => 'Root (iptables)';
+
+  @override
+  String get tetherModeProxyLan => 'Proxy LAN (IP:7890)';
+
+  @override
+  String get tetherModeAutoTesttunDesc =>
+      'Phát Wi-Fi VPN trong suốt qua Root kèm đếm máy khách, chặn MAC & giới hạn dung lượng';
+
+  @override
+  String get tetherModeAdbShizukuDesc =>
+      'Phát Wi-Fi VPN trong suốt không cần Root (Android 11+)';
+
+  @override
+  String get tetherModeRootIptablesDesc =>
+      'Chia sẻ NAT qua iptables gọn nhẹ — chạy cả Android 10+, không cần Gỡ lỗi USB';
+
+  @override
+  String get tetherModeProxyLanDesc =>
+      'Không cần quyền hệ thống — thiết bị khác kết nối qua Proxy HTTP/SOCKS5';
 
   @override
   String get tetherLanAndPermissions => 'Proxy LAN & Quyền';

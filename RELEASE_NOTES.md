@@ -1,4 +1,5 @@
-- Sửa lỗi mở tab Trung tâm bị tự động bật thanh tìm kiếm và bung bàn phím trên điện thoại.
-- Vá triệt để lỗi Phát Wi-Fi VPN (Hotspot) bị kẹt "No internet, secured" trên máy tính khi Android đánh mất upstream: tự nhận diện upstream rỗng kéo dài để khóa lại ưu tiên đường hầm VPN và tự phục hồi cầu mạng.
-- Tách khởi động Phát Wi-Fi VPN thành 2 pha chuẩn (dựng testtun và bật lõi Rust đọc gói trước, rồi mới kích hoạt điểm phát & kiểm định upstream) giúp Samsung One UI không đá mất upstream sau vài chục giây.
-- Hạn chế đổi node nền cắt kết nối máy khách khi điện thoại tắt màn hình phát Wi-Fi (chỉ tự đổi khi node thực sự chết hẳn) và thêm đệm chịu lỗi cho Watchdog trước các nhịp nghẽn IPC tạm thời.
+- Tự động bật sẵn 5 tính năng thông minh không rủi ro trên Android (Decoy SNI chống DPI, tự đổi node khi chuyển Wi-Fi và 4G, tự chuyển node khi mất mạng, tự đo ping sau khi cập nhật gói và tự sắp xếp theo ping thấp nhất), vẫn tôn trọng nếu người dùng tắt thủ công và có khiên bảo vệ SNI cho gói nền TikTok, Liên Quân, YouTube, Facebook, Zalo.
+- Nâng cấp Phát Wi-Fi Root (iptables) ngang tầm VPN Hotspot: tự động gắn lại luật khi bật điểm phát hoặc đổi mạng (không cần canh thứ tự), ép DNS cổng 53 qua đường hầm VPN tránh lỗi No internet, chống rò IP 4G gốc và IPv6, tối ưu TCP MSS, giữ WakeLock/WifiLock xuyên đêm, đồng thời hỗ trợ đếm và chặn máy khách trực tiếp bằng Root trên Android 10 trở lên.
+- Hợp nhất chọn Chế độ phát (Auto Root testtun, Root iptables, ADB/Shizuku, Proxy LAN) ngay thẻ đầu trang Phát Wi-Fi VPN với một nút bật duy nhất, tự chọn chế độ tối ưu theo máy.
+- Nâng cấp màn Thiết lập quyền thành Quyền hệ thống (Root, ADB, Shizuku): hiển thị rõ mức quyền đang dùng, nút kiểm tra và yêu cầu Root (su), bảng 4 tính năng đã mở khóa và tự thu gọn phần ghép nối ADB khi đã có Root.
+- Sắp xếp lại Trung tâm thành 3 cụm rõ ràng: Kết nối và Tối ưu mạng, Chia sẻ mạng và Quyền hệ thống, Bảo vệ, Tự động hóa và Cài đặt.

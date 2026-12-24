@@ -810,4 +810,54 @@ class TetherSecurityAndWatchdogTest {
             ),
         )
     }
+
+    @Test
+    fun rootHotspotIncludesDnsDnatKillSwitchIpv6DropMssClampAndMacBlocking() {
+        val blocked = listOf("AA:BB:CC:DD:EE:01", "not-a-mac; rm -rf /", "00:00:00:00:00:00")
+        assertEquals(listOf("aa:bb:cc:dd:ee:01"), RootHotspotManager.sanitizeBlockedMacs(blocked))
+
+        val enable = RootHotspotManager.buildEnableScript(blockedMacs = blocked)
+        assertTrue(enable.contains("FLCLASH_HOTSPOT_DNS"))
+        assertTrue(enable.contains("--dport 53 -j DNAT --to-destination 1.1.1.1:53"))
+        assertTrue(enable.contains("FLCLASH_HOTSPOT_FWD"))
+        assertTrue(enable.contains("! -o \"\$TUN_IF\""))
+        assertTrue(enable.contains("FLCLASH_HOTSPOT_FWD6"))
+        assertTrue(enable.contains("ip6tables"))
+        assertTrue(enable.contains("FLCLASH_HOTSPOT_MSS"))
+        assertTrue(enable.contains("--clamp-mss-to-pmtu"))
+        assertTrue(enable.contains("-m mac --mac-source \"aa:bb:cc:dd:ee:01\" -j DROP"))
+        assertFalse(enable.contains("rm -rf"))
+
+        val disable = RootHotspotManager.buildDisableScript()
+        assertTrue(disable.contains("FLCLASH_HOTSPOT_DNS"))
+        assertTrue(disable.contains("FLCLASH_HOTSPOT_NAT"))
+        assertTrue(disable.contains("FLCLASH_HOTSPOT_FWD"))
+        assertTrue(disable.contains("FLCLASH_HOTSPOT_MSS"))
+        assertTrue(disable.contains("FLCLASH_HOTSPOT_FWD6"))
+
+        val rawClients = """
+            ===UPSTREAM===
+            wlan0
+            rmnet_data1
+            ===NEIGH===
+            wlan0 192.168.1.50 lladdr 11:22:33:44:55:66 REACHABLE
+            swlan0 192.168.43.1 lladdr aa:aa:aa:aa:aa:01 REACHABLE
+            swlan0 192.168.43.25 lladdr aa:bb:cc:dd:ee:10 REACHABLE
+            swlan0 192.168.43.26 lladdr aa:bb:cc:dd:ee:11 FAILED
+            rndis0 192.168.42.99 lladdr aa:bb:cc:dd:ee:12 STALE
+            ===LEASES===
+            1730000000 aa:bb:cc:dd:ee:10 192.168.43.25 Huy-Laptop 01:aa:bb
+            1730000000 aa:bb:cc:dd:ee:12 192.168.42.99 * 01:aa:bb
+        """.trimIndent()
+        val clients = RootHotspotManager.parseRootClientsOutput(rawClients)
+        assertEquals(2, clients.size)
+        assertEquals(
+            mapOf("ip" to "192.168.43.25", "mac" to "aa:bb:cc:dd:ee:10", "hostname" to "Huy-Laptop"),
+            clients[0],
+        )
+        assertEquals(
+            mapOf("ip" to "192.168.42.99", "mac" to "aa:bb:cc:dd:ee:12", "hostname" to ""),
+            clients[1],
+        )
+    }
 }

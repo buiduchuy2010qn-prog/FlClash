@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.OemCompatHelper
+import com.follow.clash.RootHotspotManager
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
@@ -84,6 +85,7 @@ internal class ShizukuTetherStatusAssembler {
         } else {
             runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
         }
+        val rootIptablesActive = !isRunning && RootHotspotManager.isActive
         val rawClients = if (recentClientCache) {
             lastPolledClients
         } else if (isRunning && activeHelper != null) {
@@ -94,6 +96,8 @@ internal class ShizukuTetherStatusAssembler {
                 lastPolledHotspotUp = hotspotUp
                 lastClientPollElapsedMs = nowElapsed
             }
+        } else if (rootIptablesActive) {
+            RootHotspotManager.readConnectedClients()
         } else {
             emptyList()
         }
@@ -101,6 +105,11 @@ internal class ShizukuTetherStatusAssembler {
             val trafficJson = runCatching { activeHelper.clientTrafficStatsJson }.getOrNull()
             val enforcement = HotspotClientStore.recordPoll(context, rawClients, trafficJson)
             applyEnforcement(context, activeHelper, enforcement)
+        } else if (rootIptablesActive) {
+            val enforcement = HotspotClientStore.recordPoll(context, rawClients, null)
+            if (enforcement.newlyBlocked.isNotEmpty()) {
+                RootHotspotManager.syncBlockedMacs(context, enforcement.blockedMacs)
+            }
         }
         val clientPayload = HotspotClientStore.buildStatusPayload(context, rawClients)
         @Suppress("UNCHECKED_CAST")
@@ -125,7 +134,7 @@ internal class ShizukuTetherStatusAssembler {
             activeHelper == null -> "healing" to ""
             else -> ShizukuTetherStatusAndDiag.parseUpstreamStatusJson(upstreamJson)
         }
-        LiveTelemetry.updateHotspot(isRunning, rawClients.size)
+        LiveTelemetry.updateHotspot(isRunning || rootIptablesActive, rawClients.size)
         val shizukuVersion = if (privilegeMode == "shizuku") {
             runCatching { Shizuku.getVersion() }.getOrNull()
         } else {

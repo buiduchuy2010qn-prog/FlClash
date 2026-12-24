@@ -354,7 +354,8 @@ class Preferences {
     await sharedPreferencesIns?.setInt(key, value);
   }
 
-  Future<bool> getAutoFailover() => _getBool(_autoFailoverKey, false);
+  Future<bool> getAutoFailover({bool? fallback}) =>
+      _getBool(_autoFailoverKey, fallback ?? system.isAndroid);
 
   Future<void> setAutoFailover(bool value) => _setBool(_autoFailoverKey, value);
 
@@ -430,7 +431,8 @@ class Preferences {
     return _setString(_customSniOverrideKey, clean.isEmpty ? null : clean);
   }
 
-  Future<bool> getAutoDecoySni() => _getBool(_autoDecoySniKey, false);
+  Future<bool> getAutoDecoySni({bool? fallback}) =>
+      _getBool(_autoDecoySniKey, fallback ?? system.isAndroid);
 
   Future<void> setAutoDecoySni(bool value) => _setBool(_autoDecoySniKey, value);
 
@@ -559,14 +561,14 @@ class Preferences {
     value.clamp(1, maxConcurrentDelayTests),
   );
 
-  Future<bool> getAutoTestAfterSubUpdate() =>
-      _getBool(_autoTestAfterSubUpdateKey, false);
+  Future<bool> getAutoTestAfterSubUpdate({bool? fallback}) =>
+      _getBool(_autoTestAfterSubUpdateKey, fallback ?? system.isAndroid);
 
   Future<void> setAutoTestAfterSubUpdate(bool value) =>
       _setBool(_autoTestAfterSubUpdateKey, value);
 
-  Future<bool> getAutoSortAfterDelayTest() =>
-      _getBool(_autoSortAfterDelayTestKey, false);
+  Future<bool> getAutoSortAfterDelayTest({bool? fallback}) =>
+      _getBool(_autoSortAfterDelayTestKey, fallback ?? system.isAndroid);
 
   Future<void> setAutoSortAfterDelayTest(bool value) =>
       _setBool(_autoSortAfterDelayTestKey, value);
@@ -593,11 +595,12 @@ class Preferences {
   Future<void> setTetherIncludeUsb(bool value) =>
       _setBool(_tetherIncludeUsbKey, value);
 
-  Future<bool> getAutoSwitchNodeByNetwork() => _getBoolWithLegacy(
-    _autoSwitchNodeByNetworkKey,
-    _legacyAutoSwitchNodeByNetworkKey,
-    false,
-  );
+  Future<bool> getAutoSwitchNodeByNetwork({bool? fallback}) =>
+      _getBoolWithLegacy(
+        _autoSwitchNodeByNetworkKey,
+        _legacyAutoSwitchNodeByNetworkKey,
+        fallback ?? system.isAndroid,
+      );
 
   Future<void> setAutoSwitchNodeByNetwork(bool value) =>
       _setBool(_autoSwitchNodeByNetworkKey, value);

@@ -649,4 +649,43 @@ class BackgroundSmartFailoverLogicTest {
             ),
         )
     }
+
+    @Test
+    fun `native auto-failover defaults ON when unset and honors saved OFF and single-device guard`() {
+        assertTrue(
+            com.follow.clash.common.ServiceRuntimeHooks.resolveDefaultAutoFailover(
+                hasSavedKey = false,
+                savedValue = false,
+                singleDeviceGuardEnabled = false,
+            ),
+        )
+        assertFalse(
+            com.follow.clash.common.ServiceRuntimeHooks.resolveDefaultAutoFailover(
+                hasSavedKey = true,
+                savedValue = false,
+                singleDeviceGuardEnabled = false,
+            ),
+        )
+        assertTrue(
+            com.follow.clash.common.ServiceRuntimeHooks.resolveDefaultAutoFailover(
+                hasSavedKey = true,
+                savedValue = true,
+                singleDeviceGuardEnabled = false,
+            ),
+        )
+        assertFalse(
+            com.follow.clash.common.ServiceRuntimeHooks.resolveDefaultAutoFailover(
+                hasSavedKey = false,
+                savedValue = true,
+                singleDeviceGuardEnabled = true,
+            ),
+        )
+        assertFalse(
+            com.follow.clash.common.ServiceRuntimeHooks.resolveDefaultAutoFailover(
+                hasSavedKey = true,
+                savedValue = true,
+                singleDeviceGuardEnabled = true,
+            ),
+        )
+    }
 }

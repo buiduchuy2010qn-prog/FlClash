@@ -107,12 +107,13 @@ void main() {
       await tester.pump();
 
       expect(find.text('Hub'), findsOneWidget);
-      expect(find.text('Everyday tools'), findsOneWidget);
+      expect(find.text('Network & Optimization'), findsOneWidget);
       expect(find.text('Network & Anti-DPI'), findsOneWidget);
-      expect(find.text('VPN Hotspot (ADB / Shizuku)'), findsOneWidget);
       expect(find.text('Network Doctor'), findsOneWidget);
       expect(find.text('Traffic usage'), findsOneWidget);
-      expect(find.text('Essentials'), findsOneWidget);
+      expect(find.text('Sharing & System Privileges'), findsOneWidget);
+      expect(find.text('VPN Hotspot (ADB / Shizuku)'), findsOneWidget);
+      expect(find.text('Protection & Settings'), findsOneWidget);
       expect(find.text('Privacy & Safety'), findsOneWidget);
       expect(find.text('Expert mode'), findsOneWidget);
       expect(find.text('Core & Advanced'), findsNothing);

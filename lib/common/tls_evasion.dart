@@ -14,6 +14,46 @@ const _alwaysTlsTypes = <String>{'trojan', 'anytls'};
 
 const _nonTcpNetworks = <String>{'kcp', 'quic', 'hysteria', 'hysteria2'};
 
+const _carrierZeroRatedHostKeywords = <String>[
+  'tiktok',
+  'bytedance',
+  'byteoversea',
+  'ttlivecdn',
+  'musical.ly',
+  'garenanow',
+  'kgvn',
+  'lienquan',
+  'youtube',
+  'googlevideo',
+  'ytimg',
+  'ggpht',
+  'facebook',
+  'fbcdn',
+  'fbsbx',
+  'instagram',
+  'cdninstagram',
+  'zalo',
+  'zadn',
+  'tv360',
+  'mytv',
+  'vieon',
+  'cliptv',
+  'fptplay',
+  'spotify',
+  'scdn.co',
+  'netflix',
+  'nflxvideo',
+  'viettel',
+  'vinaphone',
+  'mobifone',
+];
+
+bool _isCarrierZeroRatedHost(String host) {
+  final lower = host.trim().toLowerCase();
+  if (lower.isEmpty) return false;
+  return _carrierZeroRatedHostKeywords.any(lower.contains);
+}
+
 const defaultDecoyMethod = 'hello';
 const supportedDecoyMethods = <String>['hello', 'swap', 'get', 'post'];
 
@@ -182,6 +222,13 @@ String _pickDecoySni(
     effectiveSni = sanitizeSniOverrideHost(fallbackServername);
   }
   if (effectiveSni.isEmpty || serverDomain == effectiveSni) return '';
+  // Guard zero-rated carrier plans (TikTok, Lien Quan, YouTube, FB, Zalo...):
+  // when SNI already carries a carrier zero-rated host while server is an
+  // ordinary VPS domain, never send the VPS domain first as an auto decoy.
+  if (_isCarrierZeroRatedHost(effectiveSni) &&
+      !_isCarrierZeroRatedHost(serverDomain)) {
+    return '';
+  }
   return serverDomain;
 }
 

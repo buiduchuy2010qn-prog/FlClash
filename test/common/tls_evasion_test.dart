@@ -224,6 +224,71 @@ void main() {
       expect((dl['decoy-opts'] as Map)['sni'], 'dl.example.com');
       expect(dl.containsKey('tfo'), isFalse);
     });
+
+    test(
+      'skips auto decoy when SNI is a carrier zero-rated host and server is ordinary VPS',
+      () {
+        final raw = {
+          'proxies': [
+            {
+              'name': 'tiktok-pack',
+              'type': 'vless',
+              'server': 'vn1.panel.fun',
+              'port': 443,
+              'tls': true,
+              'servername': 'v16-webapp.tiktok.com',
+            },
+            {
+              'name': 'lienquan-pack',
+              'type': 'vless',
+              'server': 'vn2.panel.fun',
+              'port': 443,
+              'tls': true,
+              'servername': 'dl.kgvn.garenanow.com',
+            },
+            {
+              'name': 'viettel-0d',
+              'type': 'vless',
+              'server': 'lq.viettel.vn',
+              'port': 443,
+              'tls': true,
+              'servername': 'real.vps.example.com',
+            },
+            {
+              'name': 'both-zero-rated',
+              'type': 'vless',
+              'server': 'lq.viettel.vn',
+              'port': 443,
+              'tls': true,
+              'servername': 'v16-webapp.tiktok.com',
+            },
+          ],
+        };
+
+        final res = applyTlsEvasionToRawConfig(
+          raw,
+          const TlsEvasionSettings(autoDecoySni: true),
+        );
+        final proxies = (res.config['proxies'] as List).cast<Map>();
+        expect(proxies[0].containsKey('decoy-opts'), isFalse);
+        expect(proxies[1].containsKey('decoy-opts'), isFalse);
+        expect((proxies[2]['decoy-opts'] as Map)['sni'], 'lq.viettel.vn');
+        expect((proxies[3]['decoy-opts'] as Map)['sni'], 'lq.viettel.vn');
+
+        final manual = applyTlsEvasionToRawConfig(
+          raw,
+          const TlsEvasionSettings(
+            autoDecoySni: true,
+            customDecoySni: 'manual.viettel.vn',
+          ),
+        );
+        final manualProxies = (manual.config['proxies'] as List).cast<Map>();
+        expect(
+          (manualProxies[0]['decoy-opts'] as Map)['sni'],
+          'manual.viettel.vn',
+        );
+      },
+    );
   });
 
   group('countTlsEvasionStrategies', () {

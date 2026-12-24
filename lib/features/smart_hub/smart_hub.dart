@@ -11,6 +11,7 @@ export 'network_doctor_sheet.dart';
 export 'network_optimize_sheet.dart';
 export 'portal_account_sheet.dart';
 export 'privacy_safety_sheet.dart';
+export 'privilege_overview_section.dart';
 export 'profile_security_sheet.dart';
 export 'smart_hub_decoy_card.dart';
 export 'speedtest_sheet.dart';

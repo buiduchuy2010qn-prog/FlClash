@@ -57,7 +57,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     super.dispose();
   }
 
-  List<_HubEntry> _buildUtilityEntries(AppLocalizations l) {
+  List<_HubEntry> _buildNetworkEntries(AppLocalizations l) {
     return [
       (
         title: l.networkOptimizeTitle,
@@ -67,31 +67,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         expert: false,
         item: const _NetworkOptimizeItem(),
       ),
-      (
-        title: l.tetherHubTitle,
-        subtitle: l.tetherHubSubtitle,
-        keywords: 'wifi hotspot tether lan proxy qr usb adb shizuku',
-        expert: false,
-        item: ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.wifi),
-          title: Text(l.tetherHubTitle),
-          subtitle: Text(l.tetherHubSubtitle),
-          widget: const TetherHubSheet(),
-        ),
-      ),
-      if (system.isAndroid)
-        (
-          title: l.bankPrivacyTitle,
-          subtitle: l.bankPrivacySubtitle,
-          keywords: 'bank debug adb hide developer banking stealth',
-          expert: false,
-          item: ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.lock),
-            title: Text(l.bankPrivacyTitle),
-            subtitle: Text(l.bankPrivacySubtitle),
-            widget: const BankPrivacySheet(),
-          ),
-        ),
       (
         title: l.networkDoctorTitle,
         subtitle: l.networkDoctorDesc,
@@ -116,6 +91,49 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           widget: const UsageView(),
         ),
       ),
+    ];
+  }
+
+  List<_HubEntry> _buildShareAndPrivilegeEntries(AppLocalizations l) {
+    return [
+      (
+        title: l.tetherHubTitle,
+        subtitle: l.tetherHubSubtitle,
+        keywords: 'wifi hotspot tether lan proxy qr usb adb shizuku root',
+        expert: false,
+        item: ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.wifi),
+          title: Text(l.tetherHubTitle),
+          subtitle: Text(l.tetherHubSubtitle),
+          widget: const TetherHubSheet(),
+        ),
+      ),
+      if (system.isAndroid)
+        (
+          title: l.adbSetupTitle,
+          subtitle: l.adbSetupDesc,
+          keywords: 'root su adb shizuku wireless debug pairing tcp 5555',
+          expert: false,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.key),
+            title: Text(l.adbSetupTitle),
+            subtitle: Text(l.adbSetupDesc),
+            widget: const AdbSetupSheet(),
+          ),
+        ),
+      if (system.isAndroid)
+        (
+          title: l.bankPrivacyTitle,
+          subtitle: l.bankPrivacySubtitle,
+          keywords: 'bank debug adb hide developer banking stealth',
+          expert: false,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.lock),
+            title: Text(l.bankPrivacyTitle),
+            subtitle: Text(l.bankPrivacySubtitle),
+            widget: const BankPrivacySheet(),
+          ),
+        ),
     ];
   }
 
@@ -158,19 +176,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           widget: const PrivacySafetySheet(),
         ),
       ),
-      if (system.isAndroid)
-        (
-          title: l.adbSetupTitle,
-          subtitle: l.adbSetupDesc,
-          keywords: 'adb shizuku wireless debug pairing tcp 5555',
-          expert: false,
-          item: ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.key),
-            title: Text(l.adbSetupTitle),
-            subtitle: Text(l.adbSetupDesc),
-            widget: const AdbSetupSheet(),
-          ),
-        ),
       (
         title: l.language,
         subtitle: '',
@@ -389,20 +394,26 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       appSettingProvider.select((state) => state.developerMode),
     );
     final expertMode = ref.watch(expertModeProvider);
-    final utilities = _buildUtilityEntries(l);
+    final networkEntries = _buildNetworkEntries(l);
+    final shareEntries = _buildShareAndPrivilegeEntries(l);
     final essentials = _buildEssentialEntries(l, expertMode);
     final advanced = _buildAdvancedEntries(l, developerMode);
     final normalized = _query.trim().toLowerCase();
     final sections = normalized.isNotEmpty
         ? _buildSearchSections(l, normalized, [
-            ...utilities,
+            ...networkEntries,
+            ...shareEntries,
             ...essentials,
             ...advanced,
           ])
         : [
             generateSection(
               title: l.hubUtilitiesSection,
-              items: [for (final e in utilities) e.item],
+              items: [for (final e in networkEntries) e.item],
+            ),
+            generateSection(
+              title: l.hubShareAndPrivilegesSection,
+              items: [for (final e in shareEntries) e.item],
             ),
             generateSection(
               title: l.hubEssentialsSection,

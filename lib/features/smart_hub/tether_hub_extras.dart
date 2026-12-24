@@ -590,11 +590,13 @@ class TetherFallbackSection extends StatelessWidget {
     required this.onRequestShizukuPermission,
     required this.onOpenShizukuApp,
     required this.onToggleRootHotspot,
+    this.showRootToggle = true,
   });
 
   final ShizukuTetherStatus status;
   final bool rootShare;
   final bool busyRoot;
+  final bool showRootToggle;
   final VoidCallback onRequestShizukuPermission;
   final VoidCallback onOpenShizukuApp;
   final ValueChanged<bool> onToggleRootHotspot;
@@ -645,18 +647,19 @@ class TetherFallbackSection extends StatelessWidget {
             title: Text(l.tetherBackendShizuku),
             subtitle: Text(l.shizukuOptionalNote),
           ),
-        ListItem.toggle(
-          leading: busyRoot
-              ? const ActivityIndicator(size: 18)
-              : GlyphIcon(
-                  AppGlyphs.bolt,
-                  color: rootShare ? colors.success : null,
-                ),
-          title: Text(l.hotspotRootShare),
-          subtitle: Text(l.hotspotRootShareDesc),
-          value: rootShare,
-          onChanged: busyRoot ? null : onToggleRootHotspot,
-        ),
+        if (showRootToggle)
+          ListItem.toggle(
+            leading: busyRoot
+                ? const ActivityIndicator(size: 18)
+                : GlyphIcon(
+                    AppGlyphs.bolt,
+                    color: rootShare ? colors.success : null,
+                  ),
+            title: Text(l.hotspotRootShare),
+            subtitle: Text(l.hotspotRootShareDesc),
+            value: rootShare,
+            onChanged: busyRoot ? null : onToggleRootHotspot,
+          ),
       ],
       footer: l.hotspotSectionDesc,
     );
