@@ -22,20 +22,6 @@ import 'tether_permission_guide.dart';
 
 typedef LanAddressesLoader = Future<List<String>> Function();
 
-typedef _AndroidHubViewData = ({
-  TetherShareMode shareMode,
-  TetherModeAccess modeAccess,
-  bool hasRoot,
-  bool rootShare,
-  bool allowLan,
-  bool isVpnRunning,
-  List<String> proxyAddresses,
-  bool hasDetectedProxyAddress,
-  String host,
-  int mixedPort,
-  bool hideIp,
-});
-
 Future<void> showTetherHubSheet(
   BuildContext context, {
   LanAddressesLoader? loadLanAddresses,
@@ -536,7 +522,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
 
   Widget _buildAndroidGuideWidget(
     BuildContext context,
-    _AndroidHubViewData data,
+    TetherAndroidHubViewData data,
   ) {
     final plugin = ref.read(mobileAppPluginProvider);
     return KeyedSubtree(
@@ -570,7 +556,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
 
   List<Widget> _buildAndroidHeroAndFooter(
     BuildContext context,
-    _AndroidHubViewData data,
+    TetherAndroidHubViewData data,
   ) {
     final autoShare = ref.watch(autoShareOnVpnProvider);
     final includeUsb = ref.watch(tetherIncludeUsbProvider);
@@ -661,42 +647,19 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     required int mixedPort,
     required bool hideIp,
   }) {
-    final savedRoot = ref.watch(rootHotspotShareProvider);
-    final preferredRaw = ref.watch(tetherPreferredShareModeProvider);
-    final rootShare = isVpnRunning && (_liveRootActive ?? savedRoot);
-    final proxyAddresses = mergeAndroidProxyAddresses(
+    final data = resolveTetherAndroidHubViewData(
+      status: _status,
+      hasRootBase: _hasRootBase,
+      liveRootActive: _liveRootActive,
+      savedRoot: ref.watch(rootHotspotShareProvider),
+      preferredRaw: ref.watch(tetherPreferredShareModeProvider),
+      selectedShareMode: _selectedShareMode,
       lanGatewayIp: _lanGatewayIp,
       localIp: ref.watch(localIpProvider),
       addresses: _addresses,
-    );
-    final host =
-        (_selectedAddress != null && proxyAddresses.contains(_selectedAddress))
-        ? _selectedAddress!
-        : (proxyAddresses.firstOrNull ?? '192.168.43.1');
-    final hasRoot = _hasRootBase || rootShare;
-    final shareMode =
-        _selectedShareMode ??
-        resolveDefaultTetherShareMode(
-          hasRoot: hasRoot,
-          sdkInt: _status.sdkInt,
-          testtunActive: _status.active,
-          rootIptablesActive: rootShare,
-          preferredMode: parseTetherShareMode(preferredRaw),
-        );
-    final data = (
-      shareMode: shareMode,
-      modeAccess: resolveTetherModeAccess(
-        shareMode,
-        status: _status,
-        hasRoot: hasRoot,
-      ),
-      hasRoot: hasRoot,
-      rootShare: rootShare,
+      selectedAddress: _selectedAddress,
       allowLan: allowLan,
       isVpnRunning: isVpnRunning,
-      proxyAddresses: proxyAddresses,
-      hasDetectedProxyAddress: proxyAddresses.isNotEmpty,
-      host: host,
       mixedPort: mixedPort,
       hideIp: hideIp,
     );
@@ -704,9 +667,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     return [
       TetherModeSelectorSection(
         status: _status,
-        selectedMode: shareMode,
-        hasRoot: hasRoot,
-        rootIptablesActive: rootShare,
+        selectedMode: data.shareMode,
+        hasRoot: data.hasRoot,
+        rootIptablesActive: data.rootShare,
         allowLan: allowLan,
         isVpnRunning: isVpnRunning,
         onSelectMode: _selectShareMode,

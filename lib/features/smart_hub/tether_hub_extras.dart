@@ -8,6 +8,77 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'privilege_overview_section.dart';
+
+typedef TetherAndroidHubViewData = ({
+  TetherShareMode shareMode,
+  TetherModeAccess modeAccess,
+  bool hasRoot,
+  bool rootShare,
+  bool allowLan,
+  bool isVpnRunning,
+  List<String> proxyAddresses,
+  bool hasDetectedProxyAddress,
+  String host,
+  int mixedPort,
+  bool hideIp,
+});
+
+TetherAndroidHubViewData resolveTetherAndroidHubViewData({
+  required ShizukuTetherStatus status,
+  required bool hasRootBase,
+  required bool? liveRootActive,
+  required bool savedRoot,
+  required String? preferredRaw,
+  required TetherShareMode? selectedShareMode,
+  required String lanGatewayIp,
+  required String? localIp,
+  required List<String> addresses,
+  required String? selectedAddress,
+  required bool allowLan,
+  required bool isVpnRunning,
+  required int mixedPort,
+  required bool hideIp,
+}) {
+  final rootShare = isVpnRunning && (liveRootActive ?? savedRoot);
+  final proxyAddresses = mergeAndroidProxyAddresses(
+    lanGatewayIp: lanGatewayIp,
+    localIp: localIp,
+    addresses: addresses,
+  );
+  final host =
+      (selectedAddress != null && proxyAddresses.contains(selectedAddress))
+      ? selectedAddress
+      : (proxyAddresses.firstOrNull ?? '192.168.43.1');
+  final hasRoot = hasRootBase || rootShare;
+  final shareMode =
+      selectedShareMode ??
+      resolveDefaultTetherShareMode(
+        hasRoot: hasRoot,
+        sdkInt: status.sdkInt,
+        testtunActive: status.active,
+        rootIptablesActive: rootShare,
+        preferredMode: parseTetherShareMode(preferredRaw),
+      );
+  return (
+    shareMode: shareMode,
+    modeAccess: resolveTetherModeAccess(
+      shareMode,
+      status: status,
+      hasRoot: hasRoot,
+    ),
+    hasRoot: hasRoot,
+    rootShare: rootShare,
+    allowLan: allowLan,
+    isVpnRunning: isVpnRunning,
+    proxyAddresses: proxyAddresses,
+    hasDetectedProxyAddress: proxyAddresses.isNotEmpty,
+    host: host,
+    mixedPort: mixedPort,
+    hideIp: hideIp,
+  );
+}
+
 String formatProxyLanUrl({
   required String scheme,
   required String host,
