@@ -7,6 +7,7 @@ import android.os.Build
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.TetherLifecycleListener
+import com.follow.clash.tether.HotspotAutoHookController
 import com.follow.clash.tether.ShizukuTetherManager
 import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,13 @@ class FlClashApplication : Application() {
                 BankGuardService.sync(appCtx)
                 GlobalState.launch(Dispatchers.IO) {
                     tetherLifecycleMutex.withLock {
+                        if (!ServiceState.isVpnRunning || com.follow.clash.service.VpnService.isStandbyActive) {
+                            return@withLock
+                        }
+                        if (HotspotAutoHookController.isArmed(appCtx)) {
+                            HotspotAutoHookController.onVpnStarted(appCtx)
+                            return@withLock
+                        }
                         when (
                             decideVpnStartTetherAction(
                                 vpnRunning = ServiceState.isVpnRunning,
@@ -100,6 +108,10 @@ class FlClashApplication : Application() {
                 GlobalState.launch(Dispatchers.IO) {
                     tetherLifecycleMutex.withLock {
                         if (ServiceState.isVpnRunning) return@withLock
+                        if (HotspotAutoHookController.isArmed(appCtx)) {
+                            HotspotAutoHookController.onVpnStopped(appCtx)
+                            return@withLock
+                        }
                         if (ShizukuTetherManager.isInVpnRestartGrace()) {
                             ShizukuTetherManager.stopForVpnRestart(appCtx)
                         } else {
@@ -114,6 +126,10 @@ class FlClashApplication : Application() {
                 val appCtx = context.applicationContext
                 GlobalState.launch(Dispatchers.IO) {
                     tetherLifecycleMutex.withLock {
+                        if (HotspotAutoHookController.isArmed(appCtx)) {
+                            HotspotAutoHookController.onVpnStopped(appCtx)
+                            return@withLock
+                        }
                         ShizukuTetherManager.stopForVpnLoss(appCtx)
                         RootHotspotManager.clearPendingRestartRestore()
                         RootHotspotManager.disableIfActive(appCtx)
@@ -130,6 +146,7 @@ class FlClashApplication : Application() {
         BankGuardService.sync(this)
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
         RootHotspotManager.reconcileOnAppLaunchAsync(this)
+        HotspotAutoHookController.onAppLaunch(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             com.follow.clash.tether.AdbTetherLauncher.registerWifiReconnectObserver(this)
             if (com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&

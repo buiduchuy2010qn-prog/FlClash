@@ -356,7 +356,7 @@ class _TetherContextualGuideCardState
     final actions = ref.read(systemActionProvider.notifier);
     if (access.readiness == TetherModeReadiness.unsupportedSdk) {
       return generateSection(
-        title: l.tetherGuideAdbTitle,
+        title: l.tetherGuideReadyTitle,
         items: [
           ListItem(
             leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
@@ -386,7 +386,7 @@ class _TetherContextualGuideCardState
         access: access,
       );
       return generateSection(
-        title: l.tetherGuideAdbTitle,
+        title: l.tetherGuideReadyTitle,
         items: [
           ListItem(
             leading: GlyphIcon(AppGlyphs.checkCircle, color: colors.success),
@@ -458,7 +458,7 @@ class _TetherContextualGuideCardState
     final supportsTesttun =
         widget.status.sdkInt == 0 || widget.status.sdkInt >= 30;
     return generateSection(
-      title: l.tetherGuideRootTitle,
+      title: l.tetherGuideReadyTitle,
       items: [
         ListItem(
           leading: GlyphIcon(AppGlyphs.verified, color: colors.success),
@@ -478,8 +478,8 @@ class _TetherContextualGuideCardState
             ],
             value: TetherShareMode.rootIptables,
             textBuilder: (m) => m == TetherShareMode.autoTesttun
-                ? l.tetherGuideRootEngineAuto
-                : l.tetherGuideRootEngineIptables,
+                ? l.tetherGuideRootEngineAutoShort
+                : l.tetherGuideRootEngineIptablesShort,
             onChanged: widget.onSelectMode,
           ),
       ],

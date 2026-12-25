@@ -28,5 +28,9 @@ interface ITetherService {
     ParcelFileDescriptor prepareTestTun(int mtu) = 21;
     boolean activateTetherHotspot(boolean includeUsb) = 22;
     boolean updateSoftApConfigEx(String ssid, String passphrase, boolean hidden, int band, int securityType, int wifi6Mode) = 23;
+    boolean startSystemWifiHotspot() = 24;
+    boolean stopSystemWifiHotspot() = 25;
+    boolean activateTetherHotspotAttachOnly(boolean includeUsb) = 26;
+    void detachTetherKeepHotspot() = 27;
     void destroy() = 16777114;
 }

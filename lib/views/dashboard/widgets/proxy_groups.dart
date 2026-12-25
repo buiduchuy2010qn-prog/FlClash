@@ -111,6 +111,14 @@ class _SelectedName extends ConsumerWidget {
   }
 }
 
+List<Group> _effectiveGroupsForMode(Mode mode, List<Group> groups) {
+  if (mode == Mode.global) {
+    final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
+    if (globalGroup != null) return [globalGroup];
+  }
+  return groups;
+}
+
 class _MobilePingChip extends ConsumerWidget {
   const _MobilePingChip({required this.groups});
 
@@ -118,7 +126,10 @@ class _MobilePingChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    for (final group in groups) {
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    for (final group in _effectiveGroupsForMode(mode, groups)) {
       final delay = ref.watch(
         delayProvider(proxyName: group.name, testUrl: group.testUrl),
       );
@@ -142,8 +153,11 @@ class _TimeoutChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
     var timedOut = 0;
-    for (final group in groups) {
+    for (final group in _effectiveGroupsForMode(mode, groups)) {
       final delay = ref.watch(
         delayProvider(proxyName: group.name, testUrl: group.testUrl),
       );

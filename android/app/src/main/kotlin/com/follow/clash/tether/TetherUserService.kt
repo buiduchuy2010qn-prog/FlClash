@@ -34,6 +34,7 @@ class TetherUserService() : ITetherService.Stub() {
     @Volatile
     private var parentDeathGeneration = 0L
     private var ownsTetherSession = false
+    private var standaloneHotspotStarted = false
     private var savedSoftApConfigBeforeBandFallback: Any? = null
     private var parentToken: IBinder? = null
     private val parentDeathRecipient = IBinder.DeathRecipient {
@@ -120,6 +121,7 @@ class TetherUserService() : ITetherService.Stub() {
                 lastErrorMessage = "Shizuku tethering requires Android 11+"
                 return null
             }
+            var reuseHotspot = false
             return try {
                 val context = resolveShellContext()
                 val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -156,7 +158,7 @@ class TetherUserService() : ITetherService.Stub() {
                     }
                 }
 
-                val reuseHotspot = isWifiHotspotActiveInternal(context, tm)
+                reuseHotspot = isWifiHotspotActiveInternal(context, tm)
                 if (reuseHotspot) {
                     stopTestNetworkOnlyLocked(keepPreferTest = true, context = context)
                 } else if (ownsTetherSession || activeTetheringTypes.isNotEmpty() || testInterfaceName != null) {
@@ -199,13 +201,19 @@ class TetherUserService() : ITetherService.Stub() {
                 ParcelFileDescriptor.dup(pfd.fileDescriptor)
             } catch (error: Throwable) {
                 lastErrorMessage = unwrapThrowableMessage(error)
-                stopTetherLocked()
+                if (reuseHotspot) stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest = true) else stopTetherLocked()
                 null
             }
         }
     }
 
-    override fun activateTetherHotspot(includeUsb: Boolean): Boolean {
+    override fun activateTetherHotspot(includeUsb: Boolean): Boolean =
+        activateHotspotInternal(includeUsb, attachOnly = false)
+
+    override fun activateTetherHotspotAttachOnly(includeUsb: Boolean): Boolean =
+        activateHotspotInternal(includeUsb, attachOnly = true)
+
+    private fun activateHotspotInternal(includeUsb: Boolean, attachOnly: Boolean): Boolean {
         synchronized(lock) {
             return try {
                 val context = resolveShellContext()
@@ -231,28 +239,32 @@ class TetherUserService() : ITetherService.Stub() {
                     testNetwork = resolvedTestNet
                     TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
                 }
-                val apAlreadyActive = (pendingReusedActiveSession || pendingReuseHotspot) &&
+                val apAlreadyActive = (pendingReusedActiveSession || pendingReuseHotspot || attachOnly) &&
                     isWifiHotspotActiveInternal(context, tm)
                 keepAwake.acquireLocks(context)
-                keepAwake.disableIdleTimeout(context, allowSoftApConfigWrite = !apAlreadyActive)
-                TetherDownstreamController.activateHotspotWithVerification(
-                    reusedActiveSession = pendingReusedActiveSession,
-                    apAlreadyActive = apAlreadyActive,
-                    stopConflicting = { stopConflictingDownstreamsLocked(tm, includeUsb, restartAllNonWifi = false) },
-                    startSoftApAndDownstreams = { startTetheringTypes(context, tm, includeUsb) },
-                    markWifiActiveAndStartExtras = {
-                        activeTetheringTypes.add(TETHERING_WIFI)
-                        if (includeUsb) startExtraTetheringTypes(tm)
-                    },
-                    verifyUpstream = { timeout -> verifyUpstreamLocked(cm, tm, ifaceName, timeout) },
-                    queryObservedUpstreams = { TetherUpstreamInspector.queryObservedUpstreams() },
-                    expectedIface = ifaceName,
-                    onObservedPrimary = { primary ->
-                        liveUpstreamIface.set(primary)
-                        lastUpstreamDumpElapsedMs.set(SystemClock.elapsedRealtime())
-                    },
-                    verifyTimeoutMs = UPSTREAM_VERIFY_TIMEOUT_MS,
-                )
+                keepAwake.disableIdleTimeout(context, allowSoftApConfigWrite = !apAlreadyActive && !attachOnly)
+                val stopConflicting = { stopConflictingDownstreamsLocked(tm, includeUsb, restartAllNonWifi = false) }
+                val markWifiAndExtras = {
+                    activeTetheringTypes.add(TETHERING_WIFI)
+                    if (includeUsb) startExtraTetheringTypes(tm)
+                }
+                val verify: (Long) -> Boolean = { timeout -> verifyUpstreamLocked(cm, tm, ifaceName, timeout) }
+                val queryObserved = { TetherUpstreamInspector.queryObservedUpstreams() }
+                val onObserved: (String?) -> Unit = { primary ->
+                    liveUpstreamIface.set(primary)
+                    lastUpstreamDumpElapsedMs.set(SystemClock.elapsedRealtime())
+                }
+                if (attachOnly) {
+                    TetherDownstreamController.attachToExistingHotspotWithVerification(
+                        apAlreadyActive, stopConflicting, markWifiAndExtras, verify, queryObserved, ifaceName, onObserved,
+                    )
+                } else {
+                    TetherDownstreamController.activateHotspotWithVerification(
+                        pendingReusedActiveSession, apAlreadyActive, stopConflicting,
+                        { startTetheringTypes(context, tm, includeUsb) }, markWifiAndExtras,
+                        verify, queryObserved, ifaceName, onObserved, UPSTREAM_VERIFY_TIMEOUT_MS,
+                    )
+                }
                 pendingNetworkSlot = null
                 pendingReuseHotspot = false
                 pendingReusedActiveSession = false
@@ -261,7 +273,7 @@ class TetherUserService() : ITetherService.Stub() {
                 true
             } catch (error: Throwable) {
                 lastErrorMessage = unwrapThrowableMessage(error)
-                stopTetherLocked()
+                if (attachOnly) stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest = true) else stopTetherLocked()
                 false
             }
         }
@@ -278,6 +290,32 @@ class TetherUserService() : ITetherService.Stub() {
 
     override fun stopTether() {
         synchronized(lock) { stopTetherLocked() }
+    }
+
+    override fun detachTetherKeepHotspot() {
+        synchronized(lock) { stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest = true) }
+    }
+
+    override fun startSystemWifiHotspot(): Boolean = synchronized(lock) {
+        lastErrorMessage = ""
+        runCatching {
+            val ctx = resolveShellContext()
+            val tm = ctx.getSystemService("tethering") ?: error("TetheringManager unavailable")
+            registerTetheringEventCallback(tm, ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)
+            registerSoftApCallback(ctx)
+            TetherDownstreamController.startStandaloneWifiHotspot(ctx, tm, ::isWifiHotspotActiveInternal) {
+                if (savedSoftApConfigBeforeBandFallback == null) savedSoftApConfigBeforeBandFallback = it
+            }.also { if (it) standaloneHotspotStarted = true }
+        }.onFailure { lastErrorMessage = unwrapThrowableMessage(it) }.getOrDefault(false)
+    }
+
+    override fun stopSystemWifiHotspot(): Boolean = synchronized(lock) {
+        standaloneHotspotStarted = false
+        val ctx = runCatching { resolveShellContext() }.getOrNull() ?: return false
+        TetherDownstreamController.stopStandaloneWifiHotspot(ctx, ::isWifiHotspotActiveInternal).also {
+            savedSoftApConfigBeforeBandFallback?.let { cfg -> TetherSoftApBandFallback.restoreSoftApConfiguration(ctx, cfg) }
+            savedSoftApConfigBeforeBandFallback = null
+        }
     }
 
     private fun refreshObservedUpstream(
@@ -395,7 +433,7 @@ class TetherUserService() : ITetherService.Stub() {
 
     override fun getConnectedClientsJson(): String {
         val context = runCatching { resolveShellContext() }.getOrNull()
-        val wifiStarted = synchronized(lock) { TETHERING_WIFI in activeTetheringTypes }
+        val wifiStarted = synchronized(lock) { TETHERING_WIFI in activeTetheringTypes || standaloneHotspotStarted }
         return clientCollector.collectConnectedClientsJson(
             context = context,
             wifiTetheringStarted = wifiStarted,
@@ -407,7 +445,7 @@ class TetherUserService() : ITetherService.Stub() {
     override fun getClientTrafficStatsJson(): String {
         val context = runCatching { resolveShellContext() }.getOrNull()
         val (iface, wifiStarted) = synchronized(lock) {
-            testInterfaceName to (TETHERING_WIFI in activeTetheringTypes)
+            testInterfaceName to (TETHERING_WIFI in activeTetheringTypes || standaloneHotspotStarted)
         }
         return clientCollector.collectClientTrafficStatsJson(
             context = context,
@@ -504,47 +542,35 @@ class TetherUserService() : ITetherService.Stub() {
 
     private fun isWifiHotspotActiveInternal(context: Context, tm: Any?): Boolean =
         TetherDownstreamController.isWifiHotspotActive(
-            context = context,
-            tm = tm,
-            liveWifiApState = liveWifiApState.get(),
-            activeTetheringTypes = synchronized(lock) { activeTetheringTypes.toSet() },
-            liveTetheredIfaces = liveTetheredIfaces.get(),
-            clientCollector = clientCollector,
+            context, tm, liveWifiApState.get(), synchronized(lock) { activeTetheringTypes.toSet() },
+            liveTetheredIfaces.get(), clientCollector,
         )
 
     private fun registerSoftApCallback(context: Context) {
-        if (softApCallback != null) return
-        softApCallback = TetherCallbackBridge.registerSoftApCallback(context, liveWifiApState, clientCollector)
+        if (softApCallback == null) {
+            softApCallback = TetherCallbackBridge.registerSoftApCallback(context, liveWifiApState, clientCollector)
+        }
     }
 
     private fun unregisterSoftApCallback(context: Context?) {
-        val cb = softApCallback
+        val cb = softApCallback ?: return
         softApCallback = null
         TetherCallbackBridge.unregisterSoftApCallback(context, cb, liveWifiApState, clientCollector)
     }
 
     private fun registerTetheringEventCallback(tm: Any, cm: ConnectivityManager? = null) {
-        if (tetheringEventCallback != null) return
-        tetheringEventCallback = TetherCallbackBridge.registerTetheringEventCallback(
-            tm,
-            cm,
-            liveTetheredIfaces,
-            liveUpstreamNetwork,
-            liveUpstreamIface,
-            clientCollector,
-        )
+        if (tetheringEventCallback == null) {
+            tetheringEventCallback = TetherCallbackBridge.registerTetheringEventCallback(
+                tm, cm, liveTetheredIfaces, liveUpstreamNetwork, liveUpstreamIface, clientCollector,
+            )
+        }
     }
 
     private fun unregisterTetheringEventCallback(tm: Any?) {
         val cb = tetheringEventCallback ?: return
         tetheringEventCallback = null
         TetherCallbackBridge.unregisterTetheringEventCallback(
-            tm,
-            cb,
-            liveTetheredIfaces,
-            liveUpstreamNetwork,
-            liveUpstreamIface,
-            clientCollector,
+            tm, cb, liveTetheredIfaces, liveUpstreamNetwork, liveUpstreamIface, clientCollector,
         )
     }
 
@@ -554,52 +580,24 @@ class TetherUserService() : ITetherService.Stub() {
         timeoutMs: Long,
         onMidWaitNudge: (() -> Unit)? = null,
     ): Boolean = TetherNetworkBridge.awaitUpstreamInterface(
-        cm,
-        expectedIface,
-        timeoutMs,
-        liveUpstreamIface,
-        liveUpstreamNetwork,
-        onMidWaitNudge,
-        expectedNetwork = testNetwork,
+        cm, expectedIface, timeoutMs, liveUpstreamIface, liveUpstreamNetwork, onMidWaitNudge, testNetwork,
     )
 
-    private fun verifyUpstreamLocked(
-        cm: ConnectivityManager,
-        tm: Any,
-        expectedIface: String,
-        timeoutMs: Long,
-    ): Boolean = awaitUpstreamInterface(cm, expectedIface, timeoutMs) {
-        runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
-    }
+    private fun verifyUpstreamLocked(cm: ConnectivityManager, tm: Any, expectedIface: String, timeoutMs: Long): Boolean =
+        awaitUpstreamInterface(cm, expectedIface, timeoutMs) {
+            runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, true) }
+        }
 
-    private fun stopConflictingDownstreamsLocked(
-        tm: Any,
-        includeUsb: Boolean,
-        restartAllNonWifi: Boolean,
-    ) = TetherDownstreamController.stopConflictingDownstreams(
-        tm = tm,
-        includeUsb = includeUsb,
-        restartAllNonWifi = restartAllNonWifi,
-        activeTetheringTypes = activeTetheringTypes,
-        liveTetheredIfaces = liveTetheredIfaces.get(),
-        isAnyUsbUp = ::isAnyUsbTetherInterfaceUp,
-    )
+    private fun stopConflictingDownstreamsLocked(tm: Any, includeUsb: Boolean, restartAllNonWifi: Boolean) =
+        TetherDownstreamController.stopConflictingDownstreams(
+            tm, includeUsb, restartAllNonWifi, activeTetheringTypes, liveTetheredIfaces.get(), ::isAnyUsbTetherInterfaceUp,
+        )
 
     private fun startTetheringTypes(context: Context, tm: Any, includeUsb: Boolean) =
         TetherDownstreamController.startTetheringTypes(
-            context = context,
-            tm = tm,
-            includeUsb = includeUsb,
-            activeTetheringTypes = activeTetheringTypes,
-            liveTetheredIfaces = liveTetheredIfaces.get(),
-            isWifiApActive = ::isWifiHotspotActiveInternal,
-            isAnyUsbUp = ::isAnyUsbTetherInterfaceUp,
-            onBandFallbackSaved = { prevCfg ->
-                if (savedSoftApConfigBeforeBandFallback == null) {
-                    savedSoftApConfigBeforeBandFallback = prevCfg
-                }
-            },
-        )
+            context, tm, includeUsb, activeTetheringTypes, liveTetheredIfaces.get(),
+            ::isWifiHotspotActiveInternal, ::isAnyUsbTetherInterfaceUp,
+        ) { prevCfg -> if (savedSoftApConfigBeforeBandFallback == null) savedSoftApConfigBeforeBandFallback = prevCfg }
 
     private fun startExtraTetheringTypes(tm: Any) =
         TetherDownstreamController.startExtraTetheringTypes(tm, activeTetheringTypes)
@@ -651,14 +649,22 @@ class TetherUserService() : ITetherService.Stub() {
         keepAwake.releaseLocks()
     }
 
-    private fun stopOwnResourcesWithoutTouchingSoftApLocked() {
+    private fun stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest: Boolean = false) {
         val context = runCatching { resolveShellContext() }.getOrNull()
         val tm = context?.getSystemService("tethering")
         unregisterSoftApCallback(context)
         unregisterTetheringEventCallback(tm)
         activeTetheringTypes.clear()
-        stopTestNetworkOnlyLocked(keepPreferTest = true, context = context)
+        stopTestNetworkOnlyLocked(keepPreferTest = !clearPreferTest, context = context)
         savedSoftApConfigBeforeBandFallback = null
+        if (clearPreferTest) {
+            if (blockedClientMacs.isNotEmpty() && context != null) {
+                runCatching { TetherSoftApHelper.applySoftApBlockedClients(context, emptySet()) }
+                blockedClientMacs = emptySet()
+            }
+            if (Process.myUid() == 0) TetherSoftApHelper.clearIptablesBlockedClients()
+            keepAwake.restoreIdleTimeout(context)
+        }
         ownsTetherSession = false
         keepAwake.releaseLocks()
     }
@@ -710,12 +716,13 @@ class TetherUserService() : ITetherService.Stub() {
             TetherSoftApHelper.clearIptablesBlockedClients()
         }
         ownsTetherSession = false
+        standaloneHotspotStarted = false
         keepAwake.restoreIdleTimeout(context)
         keepAwake.releaseLocks()
     }
 
     internal companion object {
-        const val CONTRACT_VERSION = 20
+        const val CONTRACT_VERSION = 21
         const val SHELL_PACKAGE = TetherShellContext.SHELL_PACKAGE
         const val TEST_TUN_IP = "10.129.0.1"
         const val TEST_TUN_DNS_IP = "10.129.0.2"

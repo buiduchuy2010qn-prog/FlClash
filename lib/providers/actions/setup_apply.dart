@@ -521,19 +521,21 @@ class _SetupConfigApplier {
   }
 }
 
-Future<void> _applyPresetAndSyncTunnel(SetupAction action, Ref ref) async {
-  await action.applyProfile(force: true, silence: true);
+Future<bool> _applyPresetAndSyncTunnel(SetupAction action, Ref ref) async {
+  final applied = await action.applyProfile(force: true, silence: true);
+  if (!applied) return false;
   if (!system.isAndroid ||
       !ref.read(isStartProvider) ||
       ref.read(suspendProvider) ||
       ref.read(safeModeProvider)) {
-    return;
+    return true;
   }
   final next = (await ref.read(vpnOptionsProvider.future)).effective;
   final running = ref.read(runningVpnOptionsProvider)?.effective;
   if (running != null && running != next) {
     await action.restartVpn();
   }
+  return true;
 }
 
 void _consumePendingSubUpdateAutoTest(Ref ref) {

@@ -645,10 +645,10 @@ final currentNetworkModeProvider = Provider<NetworkModeChoice>((ref) {
   );
 });
 
-Future<void> applyNetworkModeChoice(
+Future<bool> applyNetworkModeChoice(
   WidgetRef ref,
   NetworkModeChoice choice, {
-  required Future<void> Function() syncTunnel,
+  required Future<bool> Function() syncTunnel,
   Future<void> Function()? ensureBatteryExemption,
 }) async {
   final opt4g = ref.read(optimize4gPresetProvider.notifier);
@@ -678,5 +678,5 @@ Future<void> applyNetworkModeChoice(
         unawaited(ensureBatteryExemption());
       }
   }
-  await syncTunnel();
+  return syncTunnel();
 }

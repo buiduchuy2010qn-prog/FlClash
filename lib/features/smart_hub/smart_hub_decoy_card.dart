@@ -133,9 +133,18 @@ class _SmartHubDecoySniSectionState
   }
 
   Future<void> _syncAndRefresh(String tip, BannerLevel level) async {
-    await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+    final applied = await ref
+        .read(setupActionProvider.notifier)
+        .applyPresetAndSyncTunnel();
     if (!mounted) return;
     unawaited(_refreshReadout());
+    if (!applied) {
+      dialogs.showBanner(
+        context.appLocalizations.configApplyFailedTip,
+        level: BannerLevel.error,
+      );
+      return;
+    }
     dialogs.showBanner(tip, level: level);
   }
 
@@ -255,9 +264,15 @@ class _SmartHubDecoySniSectionState
       _hexController.text = cleanHex;
       _fragLenController.text = cleanLen;
       _fragIntController.text = cleanInt;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
       if (!mounted) return;
       unawaited(_refreshReadout());
+      if (!applied) {
+        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        return;
+      }
       if (cleanSni.isEmpty && ttl == 0 && adv.isDefault) {
         dialogs.showBanner(l.decoyManualClearedTip);
       } else if (method != 'hex' &&

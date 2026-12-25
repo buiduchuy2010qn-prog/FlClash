@@ -31,6 +31,8 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 runCatching { DeveloperPrivacyManager.handleDeviceBoot(ctx) }
                     .onFailure { GlobalState.log("BootReceiver bank recovery failed: $it") }
+                runCatching { com.follow.clash.tether.HotspotAutoHookController.onAppLaunch(ctx) }
+                    .onFailure { GlobalState.log("BootReceiver hotspot auto-hook restore failed: $it") }
                 if (!com.follow.clash.tether.ShizukuTetherManager.isActive()) {
                     runCatching { com.follow.clash.tether.TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(ctx) }
                 }

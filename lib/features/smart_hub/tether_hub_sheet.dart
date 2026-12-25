@@ -274,40 +274,50 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       _pendingToggle = (mode: TetherShareMode.autoTesttun, active: enable);
     });
     try {
-      if (!enable) {
-        final stopped = await plugin.stopShizukuTether();
-        if (mounted) {
-          setState(() => _applyAndroidStatus(stopped));
-          ref
-              .read(tetherHotspotLiveStateProvider.notifier)
-              .update(testtunActive: stopped.active);
-        }
-        return;
-      }
-      final includeUsb = ref.read(tetherIncludeUsbProvider);
-      if (!await _ensureVpnStartedForHotspot()) return;
-      final res = await plugin.startShizukuTether(includeUsb: includeUsb);
+      final next = await plugin.setWaitHotspotMode(
+        enabled: enable,
+        mode: 'auto_testtun',
+      );
       if (!mounted) return;
-      if (res.ok && res.status != null) {
-        ref.read(rootHotspotShareProvider.notifier).value = false;
-        setState(() => _applyAndroidStatus(res.status!, rootActive: false));
-        ref
-            .read(tetherHotspotLiveStateProvider.notifier)
-            .update(testtunActive: res.status!.active, rootActive: false);
-      } else {
-        await _refreshAndroidStatus();
-        if (!mounted) return;
-        final msg = res.error == 'vpn_not_running'
-            ? l.tetherVpnRequired
-            : (res.message.isNotEmpty ? res.message : l.hotspotRootFailed);
-        dialogs.showBanner(msg, level: BannerLevel.error);
-      }
+      if (enable) ref.read(rootHotspotShareProvider.notifier).value = false;
+      setState(() => _applyAndroidStatus(next, rootActive: false));
+      ref
+          .read(tetherHotspotLiveStateProvider.notifier)
+          .update(testtunActive: next.active, rootActive: false);
+      dialogs.showBanner(
+        !enable
+            ? l.tetherWaitHotspotDisabledTip
+            : (next.active
+                  ? l.tetherWaitHotspotSharingTip
+                  : l.tetherWaitHotspotArmedTip),
+        level: enable ? BannerLevel.success : BannerLevel.info,
+      );
     } catch (e) {
       if (mounted) {
         dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       _finishModeToggle(TetherShareMode.autoTesttun);
+    }
+  }
+
+  Future<void> _startSystemHotspotNow() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (_toggling || _busyRoot || plugin == null) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _toggling = true);
+    try {
+      if (!await _ensureVpnStartedForHotspot()) return;
+      final next = await plugin.startSystemHotspotNow();
+      if (!mounted) return;
+      setState(() => _applyAndroidStatus(next));
+      unawaited(_refreshAndroidStatus());
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
+    } finally {
+      if (mounted) setState(() => _toggling = false);
     }
   }
 
@@ -378,7 +388,8 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   }
 
   Future<void> _toggleRootHotspot(bool enable) async {
-    if (_busyRoot) return;
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (_busyRoot || plugin == null) return;
     final l = context.appLocalizations;
     final actions = ref.read(systemActionProvider.notifier);
     final rootNotifier = ref.read(rootHotspotShareProvider.notifier);
@@ -388,34 +399,24 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       _pendingToggle = (mode: TetherShareMode.rootIptables, active: enable);
     });
     try {
-      if (!enable) {
-        await actions.setRootHotspotShare(false);
-        rootNotifier.value = false;
-        if (mounted) {
-          setState(() {
-            _liveRootActive = false;
-            _clientClock.syncWithStatus(_status, rootActive: false);
-          });
-          ref
-              .read(tetherHotspotLiveStateProvider.notifier)
-              .update(rootActive: false);
-        }
-        return;
-      }
-      if (!await _ensureVpnStartedForHotspot()) return;
-      if (!ref.read(isStartProvider)) {
-        dialogs.showBanner(l.tetherVpnRequired, level: BannerLevel.warning);
-        return;
-      }
-      final ok = await actions.setRootHotspotShare(true);
-      rootNotifier.value = ok;
+      final next = await plugin.setWaitHotspotMode(
+        enabled: enable,
+        mode: 'root_iptables',
+      );
+      final liveRoot = enable ? await actions.isRootHotspotActive() : false;
+      rootNotifier.value = enable;
       if (!mounted) return;
-      setState(() => _liveRootActive = ok);
-      ref.read(tetherHotspotLiveStateProvider.notifier).update(rootActive: ok);
-      unawaited(_refreshAndroidStatus());
+      setState(() => _applyAndroidStatus(next, rootActive: liveRoot));
+      ref
+          .read(tetherHotspotLiveStateProvider.notifier)
+          .update(testtunActive: next.active, rootActive: liveRoot);
       dialogs.showBanner(
-        ok ? l.hotspotRootEnabledTip : l.hotspotRootFailed,
-        level: ok ? BannerLevel.success : BannerLevel.error,
+        !enable
+            ? l.tetherWaitHotspotDisabledTip
+            : (liveRoot
+                  ? l.tetherWaitHotspotSharingTip
+                  : l.tetherWaitHotspotArmedTip),
+        level: enable ? BannerLevel.success : BannerLevel.info,
       );
     } finally {
       _finishModeToggle(TetherShareMode.rootIptables);
@@ -594,6 +595,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         liveExtraSeconds: _liveExtraSecondsNotifier,
         onToggleHotspot: (v) =>
             unawaited(_toggleSelectedMode(data.shareMode, v)),
+        onStartSystemHotspotNow: () => unawaited(_startSystemHotspotNow()),
         onRequestModePermission: ({bool requiresAndroid11 = false}) =>
             _focusPermissionGuide(
               data.shareMode,
@@ -729,9 +731,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
-                top: androidMode
-                    ? context.sectionsTopPadding
-                    : context.contentTopPadding,
+                top: context.contentTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
               sliver: SliverList.list(

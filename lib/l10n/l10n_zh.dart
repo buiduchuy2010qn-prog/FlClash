@@ -4981,7 +4981,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => '打开开发者选项';
 
   @override
-  String get tetherHubTitle => '局域网代理共享';
+  String get tetherHubTitle => 'VPN 共享中心';
 
   @override
   String get tetherHubSubtitle => '通过 Wi-Fi/局域网代理与二维码共享 VPN';
@@ -5564,7 +5564,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hotspotRootEnabledTip => '已开启 Root 透明热点共享';
 
   @override
-  String get hotspotRootFailed => '开启 Root 共享失败，请确认 TUN 已启动并授予 su 权限。';
+  String get hotspotRootFailed =>
+      '开启 Root 共享失败，请确认 VPN TUN 已启动、Wi-Fi 热点可开启并已授予 su 权限。';
 
   @override
   String get hotspotRootShare => '透明热点隧道共享 (Root)';
@@ -6749,7 +6750,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '关闭 USB 与无线调试以通过银行检测，同时保留开发者选项。恢复前将暂停 ADB 热点。';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'VPN 热点 (ADB)';
+  String get bankPrivacyHotspotCompatLabel => 'VPN 热点';
 
   @override
   String get bankPrivacyHotspotCompatReady => '可用（USB 调试开启）';
@@ -7316,7 +7317,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get carrierAssistantDesc => '7 项 SIM 体检、免流 Host 测试与真实 SNI 覆盖';
 
   @override
-  String get adbSetupTitle => '无线 ADB 与 Shizuku 设置';
+  String get adbSetupTitle => '系统权限';
 
   @override
   String get adbSetupDesc => '一次配对即可免 Root 使用 Wi-Fi 共享与银行保护';
@@ -8092,4 +8093,52 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       '常规 4G/5G 流量可用（TLS 443 与 HTTP 80 畅通，无需单独免流主机）';
+
+  @override
+  String get configApplyFailedTip => '无法应用配置更改';
+
+  @override
+  String get tetherProxyHeroSection => '局域网代理共享 (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => '权限与连接状态';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip => '已开启等待热点模式 — 从系统下拉栏开启热点即可自动共享 VPN';
+
+  @override
+  String get tetherWaitHotspotSharingTip => '已将 VPN 隧道附加到当前 Wi-Fi 热点';
+
+  @override
+  String get tetherWaitHotspotDisabledTip => '已关闭等待热点模式';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      '预先就绪而不主动开启 Wi-Fi 热点 — 在系统栏开启热点时自动接管 VPN';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      '已就绪 · 下拉系统控制中心开启 Wi-Fi 热点即可自动共享 VPN';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc => '已就绪 · 启动 VPN 并在系统栏开启热点即可共享';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc => '等待权限 — 打开系统权限重新激活';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      '银行隐身时已暂停 · 恢复调试后自动回到等待模式（不主动开启 Wi-Fi）';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle => '立即开启 Wi-Fi 热点';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc => '直接开启系统 Wi-Fi 热点并自动附加 VPN';
 }

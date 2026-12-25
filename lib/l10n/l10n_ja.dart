@@ -5036,7 +5036,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => '開発者向けオプションを開く';
 
   @override
-  String get tetherHubTitle => 'LAN プロキシ共有';
+  String get tetherHubTitle => 'VPN 共有ハブ';
 
   @override
   String get tetherHubSubtitle => 'Wi-Fi/LAN プロキシと QR コードで VPN を共有';
@@ -5633,7 +5633,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hotspotRootEnabledTip => 'Root テザリング共有を有効にしました';
 
   @override
-  String get hotspotRootFailed => 'Root 共有を有効にできません。TUN 起動状態と su 権限を確認してください。';
+  String get hotspotRootFailed =>
+      'Root 共有を有効にできません。VPN TUN、Wi-Fi ホットスポット、su 権限を確認してください。';
 
   @override
   String get hotspotRootShare => '透過テザリングトンネル (Root)';
@@ -6858,7 +6859,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '開発者向けオプションをオンにしたままUSB・ワイヤレスデバッグをオフにします。ADB共有は復元するまで一時停止します。';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'VPNホットスポット (ADB)';
+  String get bankPrivacyHotspotCompatLabel => 'VPN ホットスポット';
 
   @override
   String get bankPrivacyHotspotCompatReady => '利用可能（USBデバッグ ON）';
@@ -7433,7 +7434,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get carrierAssistantDesc => 'SIM診断・ホスト検証・実SNI変更';
 
   @override
-  String get adbSetupTitle => 'ワイヤレスADB・Shizuku設定';
+  String get adbSetupTitle => 'システム権限';
 
   @override
   String get adbSetupDesc => 'Root不要でVPNテザリングと銀行保護を有効化';
@@ -8234,4 +8235,56 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       '通常の 4G/5G 通信が利用可能（TLS 443・HTTP 80 疎通済み — ゼロレートホスト不要）';
+
+  @override
+  String get configApplyFailedTip => '設定変更を適用できませんでした';
+
+  @override
+  String get tetherProxyHeroSection => 'LAN プロキシ共有 (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => '権限と接続ステータス';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip =>
+      'ホットスポット待機モードを有効にしました — Android のクイック設定からホットスポットをオンにすると自動で VPN 共有します';
+
+  @override
+  String get tetherWaitHotspotSharingTip =>
+      '有効な Wi-Fi ホットスポットに VPN トンネルを接続しました';
+
+  @override
+  String get tetherWaitHotspotDisabledTip => 'ホットスポット待機モードを無効にしました';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      'Wi-Fi ホットスポットをオンにせず待機 — システムのホットスポットをオンにすると自動で VPN を適用します';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      '待機中 · クイック設定から Wi-Fi ホットスポットをオンにすると自動で VPN 共有されます';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc =>
+      '待機中 · VPN を起動し、システムのホットスポットをオンにして共有してください';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc => '権限待機中 — システム権限を開いて再有効化してください';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      '銀行プライバシー中は一時停止 · デバッグ復元時に待機モードへ自動復帰します（Wi-Fi は起動しません）';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle => '今すぐ Wi-Fi ホットスポットをオン';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc =>
+      'システムの Wi-Fi ホットスポットを直接オンにして VPN を接続';
 }

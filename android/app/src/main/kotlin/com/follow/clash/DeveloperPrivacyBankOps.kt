@@ -284,6 +284,7 @@ internal object DeveloperPrivacyBankOps {
         }
 
         snapshotCurrentFlags(host, curDev, curUsb, curWifi)
+        host.onPauseHotspotWaitMode(keepHotspot)
         if (!keepHotspot && host.isHotspotActive()) {
             host.onStopHotspotIfActive()
         }
@@ -389,6 +390,7 @@ internal object DeveloperPrivacyBankOps {
         if (host.isAdbPaired() && !host.isDaemonReachable()) {
             host.onRewarmAdbDaemonAsync()
         }
+        host.onResumeHotspotWaitMode()
         return mapOf(
             "ok" to true,
             "permissionRequired" to false,
@@ -737,6 +739,14 @@ internal class AndroidBankPrivacyHost(
 
     override fun onStopHotspotIfActive() {
         runCatching { ShizukuTetherManager.stop(app) }
+    }
+
+    override fun onPauseHotspotWaitMode(keepHotspot: Boolean) {
+        runCatching { com.follow.clash.tether.HotspotAutoHookController.onBankPrivacyEnabled(app, keepHotspot) }
+    }
+
+    override fun onResumeHotspotWaitMode() {
+        runCatching { com.follow.clash.tether.HotspotAutoHookController.onBankPrivacyDisabled(app) }
     }
 
     override fun onScheduleAutoRestore(minutes: Int): Long =

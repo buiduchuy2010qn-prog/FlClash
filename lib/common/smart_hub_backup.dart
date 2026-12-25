@@ -10,7 +10,7 @@ export 'package:fl_clash/common/tls_evasion.dart';
 
 abstract final class SmartHubBackupCodec {
   static const key = 'smartHubExtras';
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
   static const _validWallpaperQualities = {'standard', 'uhd2k', 'ultra8k'};
   static const _validTetherShareModes = {
     'autoTesttun',
@@ -298,7 +298,7 @@ abstract final class SmartHubBackupCodec {
       await preferences.setDpiAdvancedConfig(
         DpiAdvancedConfig.fromJson(dpiMap),
       );
-    } else if (isOverride && schemaV >= 2) {
+    } else if (isOverride && schemaV >= 3) {
       await preferences.setDpiAdvancedConfig(const DpiAdvancedConfig());
     }
     if (raw['certPins'] case final Map rawPins) {
@@ -309,13 +309,13 @@ abstract final class SmartHubBackupCodec {
         if (host.isNotEmpty && pin.isNotEmpty) cleanPins[host] = pin;
       }
       await preferences.setCertPins(cleanPins);
-    } else if (isOverride && schemaV >= 2) {
+    } else if (isOverride && schemaV >= 3) {
       await preferences.setCertPins(const <String, String>{});
     }
     if (raw['tetherPreferredShareMode'] case final String mode
         when _validTetherShareModes.contains(mode.trim())) {
       await preferences.setTetherPreferredShareMode(mode.trim());
-    } else if (isOverride && schemaV >= 2) {
+    } else if (isOverride && schemaV >= 3) {
       await preferences.setTetherPreferredShareMode(null);
     }
   }

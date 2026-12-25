@@ -38,6 +38,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
     required this.includeUsb,
     required this.liveExtraSeconds,
     required this.onToggleHotspot,
+    this.onStartSystemHotspotNow,
     required this.onRequestModePermission,
     required this.onToggleAutoShare,
     required this.onToggleIncludeUsb,
@@ -63,6 +64,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
   final bool includeUsb;
   final ValueListenable<int> liveExtraSeconds;
   final ValueChanged<bool> onToggleHotspot;
+  final VoidCallback? onStartSystemHotspotNow;
   final void Function({bool requiresAndroid11}) onRequestModePermission;
   final ValueChanged<bool> onToggleAutoShare;
   final ValueChanged<bool> onToggleIncludeUsb;
@@ -71,9 +73,31 @@ class TetherHotspotHeroSection extends StatelessWidget {
   final VoidCallback onOpenSystemTethering;
   final VoidCallback onOpenAutomation;
 
-  bool get _isSelectedModeActive => switch (shareMode) {
+  String get _expectedWaitMode => switch (shareMode) {
+    TetherShareMode.autoTesttun => 'auto_testtun',
+    TetherShareMode.rootIptables => 'root_iptables',
+    TetherShareMode.proxyLan => '',
+  };
+
+  bool get _isWaitArmedForMode =>
+      _expectedWaitMode.isNotEmpty &&
+      status.waitHotspotArmed &&
+      status.waitHotspotMode == _expectedWaitMode;
+
+  bool get _isPausedByBankForMode =>
+      _expectedWaitMode.isNotEmpty &&
+      status.waitHotspotPausedByBank &&
+      status.waitHotspotMode == _expectedWaitMode;
+
+  bool get _isActivelySharingForMode => switch (shareMode) {
     TetherShareMode.autoTesttun => status.active,
-    TetherShareMode.rootIptables => rootIptablesActive,
+    TetherShareMode.rootIptables => rootIptablesActive && isVpnRunning,
+    TetherShareMode.proxyLan => allowLan && isVpnRunning,
+  };
+
+  bool get _isSelectedModeActive => switch (shareMode) {
+    TetherShareMode.autoTesttun => status.active || _isWaitArmedForMode,
+    TetherShareMode.rootIptables => rootIptablesActive || _isWaitArmedForMode,
     TetherShareMode.proxyLan => allowLan,
   };
 
@@ -107,11 +131,31 @@ class TetherHotspotHeroSection extends StatelessWidget {
         style: TextStyle(color: colors.warning),
       );
     }
+    if (_isPausedByBankForMode) {
+      return Text(
+        l.tetherWaitHotspotPausedBankDesc,
+        style: TextStyle(color: colors.primary),
+      );
+    }
+    if (_isWaitArmedForMode && !_isActivelySharingForMode) {
+      if (status.waitHotspotState == 'waiting_permission') {
+        return Text(
+          l.tetherWaitHotspotNeedPermDesc,
+          style: TextStyle(color: colors.warning),
+        );
+      }
+      return Text(
+        isVpnRunning
+            ? l.tetherWaitHotspotWaitingDesc
+            : l.tetherWaitHotspotWaitingVpnDesc,
+        style: TextStyle(color: isVpnRunning ? colors.success : colors.warning),
+      );
+    }
     if (shareMode == TetherShareMode.rootIptables) {
       return Text(
         rootIptablesActive && isVpnRunning
             ? '${l.shizukuStateActive} · ${l.tetherModeRootIptables}'
-            : l.tetherModeRootIptablesDesc,
+            : l.tetherWaitHotspotIdleDesc,
       );
     }
     if (shareMode == TetherShareMode.proxyLan) {
@@ -132,7 +176,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
       );
     }
     if (!status.active) {
-      return Text(l.tetherHotspotToggleDesc);
+      return Text(l.tetherWaitHotspotIdleDesc);
     }
     if (status.sessionStartedAtMs <= 0) {
       return Text('${l.shizukuStateActive} · $backendLabel');
@@ -267,8 +311,16 @@ class TetherHotspotHeroSection extends StatelessWidget {
     final effectiveActive = pendingActive ?? _isSelectedModeActive;
     final isLiveActive = switch (shareMode) {
       TetherShareMode.proxyLan => effectiveActive && isVpnRunning,
-      TetherShareMode.rootIptables => effectiveActive && isVpnRunning,
-      TetherShareMode.autoTesttun => effectiveActive,
+      TetherShareMode.rootIptables =>
+        (rootIptablesActive && isVpnRunning) ||
+            (_isWaitArmedForMode &&
+                isVpnRunning &&
+                status.waitHotspotState == 'waiting'),
+      TetherShareMode.autoTesttun =>
+        status.active ||
+            (_isWaitArmedForMode &&
+                isVpnRunning &&
+                status.waitHotspotState == 'waiting'),
     };
     final backendLabel = resolveActiveTetherBackendLabel(
       l,
@@ -281,7 +333,9 @@ class TetherHotspotHeroSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         generateSection(
-          title: l.tetherHotspotSection,
+          title: shareMode == TetherShareMode.proxyLan
+              ? l.tetherProxyHeroSection
+              : l.tetherHotspotSection,
           items: [
             _dimmedWrap(
               canOperate,
@@ -325,9 +379,22 @@ class TetherHotspotHeroSection extends StatelessWidget {
                   _ => l.tetherUpstreamVerifying,
                 },
               ),
+            if (_isWaitArmedForMode &&
+                !_isActivelySharingForMode &&
+                status.waitHotspotState == 'waiting' &&
+                !status.wifiHotspotActive &&
+                onStartSystemHotspotNow != null)
+              ListItem(
+                leading: GlyphIcon(AppGlyphs.wifi, color: colors.primary),
+                title: Text(l.tetherStartSystemHotspotNowTitle),
+                subtitle: Text(l.tetherStartSystemHotspotNowDesc),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: toggling ? null : onStartSystemHotspotNow,
+              ),
             if (shareMode == TetherShareMode.autoTesttun &&
                 !toggling &&
                 !status.active &&
+                !_isWaitArmedForMode &&
                 status.wifiHotspotActive &&
                 modeAccess.isReady)
               ListItem(

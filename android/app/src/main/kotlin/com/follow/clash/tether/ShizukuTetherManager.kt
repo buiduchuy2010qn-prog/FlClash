@@ -38,6 +38,8 @@ object ShizukuTetherManager {
     @Volatile
     private var active = false
     @Volatile
+    private var attachOnlySession = false
+    @Volatile
     private var hasAttemptedTetherThisProcess = false
     @Volatile
     private var sessionStartedAtMs = 0L
@@ -55,21 +57,9 @@ object ShizukuTetherManager {
 
     enum class TileToggleResult { STOPPED, STARTED, START_FAILED }
 
-    internal enum class AutomationStopReason {
-        NONE,
-        SLEEP_TIMER,
-        BATTERY_LOW,
-        IDLE_TIMEOUT,
-    }
+    internal enum class AutomationStopReason { NONE, SLEEP_TIMER, BATTERY_LOW, IDLE_TIMEOUT }
 
-    internal enum class WatchdogAction {
-        HEALTHY,
-        REATTACH_HELPER,
-        GRACE_WAIT,
-        HEAL,
-        STOP_AP_CLOSED,
-        STOP_VPN_LOST,
-    }
+    internal enum class WatchdogAction { HEALTHY, REATTACH_HELPER, GRACE_WAIT, HEAL, STOP_AP_CLOSED, STOP_VPN_LOST }
 
     fun isAutoShareOnVpn(context: Context): Boolean = ShizukuTetherPrefs.isAutoShareOnVpn(context)
 
@@ -326,6 +316,7 @@ object ShizukuTetherManager {
         context: Context,
         vpnRunning: Boolean,
         includeUsb: Boolean = isIncludeUsb(context),
+        attachOnly: Boolean = false,
     ): Map<String, Any?> {
         AdbTetherLauncher.resetWarmCooldown()
         setIncludeUsb(context, includeUsb)
@@ -392,7 +383,7 @@ object ShizukuTetherManager {
             val svc = bound
             hasAttemptedTetherThisProcess = true
             RootHotspotManager.clearPendingRestartRestore()
-            RootHotspotManager.disableIfActive(context)
+            if (attachOnly) RootHotspotManager.disable(context, stopSystemHotspot = false) else RootHotspotManager.disableIfActive(context)
             TetherSoftApHelper.recordAppSideTimeoutSnapshot(context)
             runCatching { svc.bindParentDeath(deathToken) }
             val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull()
@@ -401,7 +392,7 @@ object ShizukuTetherManager {
                 lastError = sanitizeErrorMessage(context, rawErr).ifEmpty {
                     context.localizedString(CommonR.string.tether_err_start_failed, "Failed to start VPN hotspot tunnel.")
                 }
-                stopLocked(notifyLoss = false, context = context)
+                stopLocked(notifyLoss = false, context = context, keepSoftAp = attachOnly)
                 return mapOf("ok" to false, "error" to "tether_start_failed", "message" to lastError)
             }
             val rawFd = runCatching { pfd.detachFd() }.getOrElse { err ->
@@ -409,7 +400,7 @@ object ShizukuTetherManager {
                     context.localizedString(CommonR.string.tether_err_fd_failed, "Failed to attach hotspot tunnel interface.")
                 }
                 runCatching { pfd.close() }
-                stopLocked(notifyLoss = false, context = context)
+                stopLocked(notifyLoss = false, context = context, keepSoftAp = attachOnly)
                 return mapOf("ok" to false, "error" to "fd_detach_failed", "message" to lastError)
             }
             val coreErr = Core.startTetherTun(
@@ -425,19 +416,22 @@ object ShizukuTetherManager {
                     CommonR.string.tether_err_core_rejected,
                     "VPN core could not attach hotspot tunnel.",
                 )
-                stopLocked(notifyLoss = false, context = context)
+                stopLocked(notifyLoss = false, context = context, keepSoftAp = attachOnly)
                 return mapOf("ok" to false, "error" to "core_tether_failed", "message" to lastError)
             }
-            val activated = runCatching { svc.activateTetherHotspot(includeUsb) }.getOrDefault(false)
+            val activated = runCatching {
+                if (attachOnly) svc.activateTetherHotspotAttachOnly(includeUsb) else svc.activateTetherHotspot(includeUsb)
+            }.getOrDefault(false)
             if (!activated) {
                 val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
                 lastError = sanitizeErrorMessage(context, rawErr).ifEmpty {
                     context.localizedString(CommonR.string.tether_err_start_failed, "Failed to start VPN hotspot tunnel.")
                 }
-                stopLocked(notifyLoss = false, context = context)
+                stopLocked(notifyLoss = false, context = context, keepSoftAp = attachOnly)
                 return mapOf("ok" to false, "error" to "tether_activate_failed", "message" to lastError)
             }
             active = true
+            attachOnlySession = attachOnly
             sessionStartedAtMs = System.currentTimeMillis()
             lastError = ""
             lastHealError = ""
@@ -468,9 +462,12 @@ object ShizukuTetherManager {
         return getStatus(context)
     }
 
-    fun stopIfActive(context: Context = GlobalState.application) {
-        stopInternal(context, force = false, notifyLoss = false)
+    fun detachKeepHotspot(context: Context = GlobalState.application): Map<String, Any?> {
+        stopInternal(context, force = true, notifyLoss = false, keepSoftAp = true)
+        return getStatus(context)
     }
+
+    fun stopIfActive(context: Context = GlobalState.application) = stopInternal(context, force = false, notifyLoss = false)
 
     fun stopForVpnRestart(context: Context = GlobalState.application) {
         synchronized(lock) {
@@ -486,7 +483,7 @@ object ShizukuTetherManager {
         stopInternal(context, force = false, notifyLoss = true)
     }
 
-    private fun stopInternal(context: Context, force: Boolean, notifyLoss: Boolean) {
+    private fun stopInternal(context: Context, force: Boolean, notifyLoss: Boolean, keepSoftAp: Boolean = false) {
         val appCtx = context.applicationContext
         val wasFlagActive = active || shouldRestoreSession(appCtx)
         if (!force && !wasFlagActive && !hasAttemptedTetherThisProcess && !Core.isTetherTunRunning()) return
@@ -505,7 +502,7 @@ object ShizukuTetherManager {
                 }
                 if (!wasSessionActive && !Core.isTetherTunRunning() && !helperTethering) return
             }
-            stopLocked(notifyLoss = notifyLoss, context = context, wasSessionActive = wasSessionActive)
+            stopLocked(notifyLoss = notifyLoss, context = context, wasSessionActive = wasSessionActive, keepSoftAp = keepSoftAp)
         }
     }
 
@@ -649,6 +646,7 @@ object ShizukuTetherManager {
                 return false
             }
             if (!isVpnReadyForTether()) return false
+            if (attachOnlySession && !runCatching { svc.isWifiHotspotActive }.getOrDefault(false)) return false
             binder.service = svc
             runCatching { svc.bindParentDeath(deathToken) }
             val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull()
@@ -671,7 +669,10 @@ object ShizukuTetherManager {
                 allowQuic = ShizukuTetherStatusAndDiag.shouldAllowTetherQuic(appContext),
             )
             if (coreErr.isNotEmpty()) return false
-            val activated = runCatching { svc.activateTetherHotspot(isIncludeUsb(appContext)) }.getOrDefault(false)
+            val activated = runCatching {
+                val usb = isIncludeUsb(appContext)
+                if (attachOnlySession) svc.activateTetherHotspotAttachOnly(usb) else svc.activateTetherHotspot(usb)
+            }.getOrDefault(false)
             if (!activated) {
                 val rawErr = runCatching { svc.lastError }.getOrNull().orEmpty()
                 if (rawErr.isNotBlank()) lastHealError = sanitizeErrorMessage(appContext, rawErr)
@@ -753,29 +754,31 @@ object ShizukuTetherManager {
         override fun isSessionActive(): Boolean = active
         override fun isInVpnRestartGrace(): Boolean = this@ShizukuTetherManager.isInVpnRestartGrace()
         override fun isStrictKillSwitch(context: Context): Boolean = this@ShizukuTetherManager.isStrictKillSwitch(context)
-        override fun recordPolledClients(clients: List<Map<String, String>>, hotspotUp: Boolean) =
-            statusAssembler.recordPolledClients(clients, hotspotUp)
-        override fun applyEnforcement(context: Context, svc: ITetherService, result: PollEnforcementResult) =
-            applyEnforcementResult(context, svc, result)
-        override fun tryReattachHelperOnly(appContext: Context): Boolean =
-            this@ShizukuTetherManager.tryReattachHelperOnly(appContext)
-        override fun tryHealTether(appContext: Context): Boolean =
-            this@ShizukuTetherManager.tryHealTether(appContext)
+        override fun recordPolledClients(clients: List<Map<String, String>>, hotspotUp: Boolean) = statusAssembler.recordPolledClients(clients, hotspotUp)
+        override fun applyEnforcement(context: Context, svc: ITetherService, result: PollEnforcementResult) = applyEnforcementResult(context, svc, result)
+        override fun tryReattachHelperOnly(appContext: Context): Boolean = this@ShizukuTetherManager.tryReattachHelperOnly(appContext)
+        override fun tryHealTether(appContext: Context): Boolean = this@ShizukuTetherManager.tryHealTether(appContext)
         override fun stopForAutomation(appContext: Context) = stopFromWatchdog(appContext, clearSleepTimer = true)
         override fun stopForApClosed(appContext: Context) = stopFromWatchdog(appContext)
-        override fun stopForVpnLost(appContext: Context, vpnRunning: Boolean, svcUp: Boolean) =
-            stopFromWatchdog(
-                appContext,
-                errorMsg = ShizukuTetherPrefs.resolveVpnLostErrorMessage(appContext, vpnRunning, lastHealError),
-                notifyLoss = !vpnRunning || !svcUp,
-            )
+        override fun stopForVpnLost(appContext: Context, vpnRunning: Boolean, svcUp: Boolean) = stopFromWatchdog(
+            appContext,
+            errorMsg = ShizukuTetherPrefs.resolveVpnLostErrorMessage(appContext, vpnRunning, lastHealError),
+            notifyLoss = !vpnRunning || !svcUp,
+        )
     }
 
-    private fun stopLocked(notifyLoss: Boolean, context: Context, wasSessionActive: Boolean = active) {
+    private fun stopLocked(
+        notifyLoss: Boolean,
+        context: Context,
+        wasSessionActive: Boolean = active,
+        keepSoftAp: Boolean = false,
+    ) {
         val coreWasRunning = Core.isTetherTunRunning()
+        val keepAp = keepSoftAp || attachOnlySession
         watchdogJob?.cancel()
         watchdogJob = null
         active = false
+        attachOnlySession = false
         sessionStartedAtMs = 0L
         lastHealError = ""
         lastPushedBlockedMacs = emptySet()
@@ -788,9 +791,9 @@ object ShizukuTetherManager {
         val shouldStopHelper = wasSessionActive || coreWasRunning ||
             runCatching { helper?.isTetheringActive == true }.getOrDefault(false)
         if (shouldStopHelper) {
-            runCatching { helper?.stopTether() }
+            runCatching { if (keepAp) helper?.detachTetherKeepHotspot() else helper?.stopTether() }
         }
-        TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(context)
+        if (!keepAp) TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(context)
         binder.unbindShizukuIfBound()
         if (notifyLoss) ShizukuTetherPrefs.postKillswitchAlert(context, WATCHDOG_ALERT_ID)
     }

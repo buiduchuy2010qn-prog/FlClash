@@ -46,7 +46,19 @@ class _PrivacySafetySheetState extends ConsumerState<PrivacySafetySheet> {
       final notifier = ref.read(singleDeviceGuardProvider.notifier);
       if (enable) {
         await notifier.enableGuard();
-        await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+        final applied = await ref
+            .read(setupActionProvider.notifier)
+            .applyPresetAndSyncTunnel();
+        if (!applied) {
+          await notifier.disableGuard();
+          if (mounted) {
+            dialogs.showBanner(
+              l.configApplyFailedTip,
+              level: BannerLevel.error,
+            );
+          }
+          return;
+        }
         if (ref.read(coreStatusProvider) == CoreStatus.connected) {
           await ref.read(coreActionProvider.notifier).closeConnections();
         }
@@ -58,7 +70,19 @@ class _PrivacySafetySheetState extends ConsumerState<PrivacySafetySheet> {
         }
       } else {
         await notifier.disableGuard();
-        await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+        final applied = await ref
+            .read(setupActionProvider.notifier)
+            .applyPresetAndSyncTunnel();
+        if (!applied) {
+          await notifier.enableGuard();
+          if (mounted) {
+            dialogs.showBanner(
+              l.configApplyFailedTip,
+              level: BannerLevel.error,
+            );
+          }
+          return;
+        }
         if (mounted) {
           dialogs.showBanner(l.singleDeviceGuardDisabledTip);
         }

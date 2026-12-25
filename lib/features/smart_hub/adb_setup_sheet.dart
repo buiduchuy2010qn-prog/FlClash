@@ -357,7 +357,7 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
           slivers: [
             SliverPadding(
               padding: context.listInsets.page(
-                top: context.sectionsTopPadding,
+                top: context.contentTopPadding,
                 bottom: 20 + context.bottomInset,
               ),
               sliver: SliverList.list(

@@ -5298,7 +5298,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => 'Открыть «Для разработчиков»';
 
   @override
-  String get tetherHubTitle => 'Общий LAN-прокси';
+  String get tetherHubTitle => 'Общий доступ VPN';
 
   @override
   String get tetherHubSubtitle =>
@@ -5925,7 +5925,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get hotspotRootFailed =>
-      'Не удалось включить Root-раздачу. Проверьте TUN и права su.';
+      'Не удалось включить Root-раздачу. Проверьте VPN TUN, точку доступа Wi-Fi и права su.';
 
   @override
   String get hotspotRootShare => 'Прозрачный туннель Hotspot (Root)';
@@ -7178,7 +7178,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отключает USB и беспроводную отладку для банков, не скрывая меню разработчика. Пауза точки доступа ADB до возврата.';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'Точка доступа VPN (ADB)';
+  String get bankPrivacyHotspotCompatLabel => 'Точка доступа VPN';
 
   @override
   String get bankPrivacyHotspotCompatReady => 'Доступна (USB-отладка вкл.)';
@@ -7809,7 +7809,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Диагностика SIM, тест хостов и реальный SNI';
 
   @override
-  String get adbSetupTitle => 'Беспроводной ADB и Shizuku';
+  String get adbSetupTitle => 'Системные права';
 
   @override
   String get adbSetupDesc =>
@@ -8621,4 +8621,60 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       'Обычный 4G/5G-интернет активен (TLS 443 и HTTP 80 открыты — отдельный zero-rated хост не требуется)';
+
+  @override
+  String get configApplyFailedTip =>
+      'Не удалось применить изменения конфигурации';
+
+  @override
+  String get tetherProxyHeroSection => 'LAN-прокси (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => 'Статус прав и подключения';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip =>
+      'Режим ожидания точки доступа включён — включите точку доступа Android в шторке для раздачи VPN';
+
+  @override
+  String get tetherWaitHotspotSharingTip =>
+      'VPN-туннель подключён к активной точке доступа Wi-Fi';
+
+  @override
+  String get tetherWaitHotspotDisabledTip =>
+      'Режим ожидания точки доступа отключён';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      'Подготовить раздачу VPN без включения Wi-Fi — автоматически подключится при включении точки доступа Android';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      'Готово · Включите точку доступа Wi-Fi в шторке Android для автоматической раздачи VPN';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc =>
+      'В ожидании · Включите VPN и точку доступа системы для раздачи';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc =>
+      'Ожидание прав — откройте Системные права для восстановления';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      'Пауза на время режима банка · Вернётся в режим ожидания после восстановления отладки (без включения Wi-Fi)';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle =>
+      'Включить точку доступа Wi-Fi сейчас';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc =>
+      'Запустить системную точку доступа Wi-Fi и сразу подключить VPN';
 }

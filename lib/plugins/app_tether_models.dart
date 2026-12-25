@@ -374,6 +374,10 @@ class ShizukuTetherStatus {
     this.blockedClients = const [],
     this.dailyClientHistory = const [],
     this.automationConfig = const HotspotAutomationConfig(),
+    this.waitHotspotArmed = false,
+    this.waitHotspotMode = '',
+    this.waitHotspotState = 'off',
+    this.waitHotspotPausedByBank = false,
   });
 
   const ShizukuTetherStatus.unsupported()
@@ -408,7 +412,11 @@ class ShizukuTetherStatus {
       todayHotspotBytes = 0,
       blockedClients = const [],
       dailyClientHistory = const [],
-      automationConfig = const HotspotAutomationConfig();
+      automationConfig = const HotspotAutomationConfig(),
+      waitHotspotArmed = false,
+      waitHotspotMode = '',
+      waitHotspotState = 'off',
+      waitHotspotPausedByBank = false;
 
   factory ShizukuTetherStatus.fromMap(Map<Object?, Object?>? raw) {
     if (raw == null) return const ShizukuTetherStatus.unsupported();
@@ -461,12 +469,20 @@ class ShizukuTetherStatus {
       automationConfig: autoRaw is Map
           ? HotspotAutomationConfig.fromMap(autoRaw)
           : const HotspotAutomationConfig(),
+      waitHotspotArmed: raw['waitHotspotArmed'] == true,
+      waitHotspotMode: raw['waitHotspotMode']?.toString() ?? '',
+      waitHotspotState: raw['waitHotspotState']?.toString() ?? 'off',
+      waitHotspotPausedByBank: raw['waitHotspotPausedByBank'] == true,
     );
   }
 
   final ShizukuState state;
   final bool active;
   final bool wifiHotspotActive;
+  final bool waitHotspotArmed;
+  final String waitHotspotMode;
+  final String waitHotspotState;
+  final bool waitHotspotPausedByBank;
   final bool autoShareOnVpn;
   final bool includeUsb;
   final String lastError;

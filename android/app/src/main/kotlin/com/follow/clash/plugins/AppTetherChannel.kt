@@ -84,6 +84,16 @@ internal class AppTetherChannel(
                 ShizukuTetherManager.stop(application)
             }
 
+            "setWaitHotspotMode" -> reply(result) {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                val mode = call.argument<String>("mode").orEmpty()
+                com.follow.clash.tether.HotspotAutoHookController.setWaitMode(application, enabled, mode)
+            }
+
+            "startSystemHotspotNow" -> reply(result) {
+                com.follow.clash.tether.HotspotAutoHookController.startSystemHotspotNow(application)
+            }
+
             "setAdbTcpMode" -> reply(result) {
                 val enabled = call.argument<Boolean>("enabled") ?: true
                 AdbPairClient.setTcpMode(application, enabled)

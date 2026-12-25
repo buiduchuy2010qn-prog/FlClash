@@ -5349,7 +5349,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => 'Ouvrir les options développeur';
 
   @override
-  String get tetherHubTitle => 'Partage proxy LAN';
+  String get tetherHubTitle => 'Partage VPN';
 
   @override
   String get tetherHubSubtitle =>
@@ -5978,7 +5978,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hotspotRootFailed =>
-      'Échec du partage root. Vérifiez TUN et l’accès su.';
+      'Échec du partage root. Vérifiez VPN TUN, le point d\'accès Wi-Fi et l’accès su.';
 
   @override
   String get hotspotRootShare => 'Tunnel hotspot transparent (Root)';
@@ -7243,7 +7243,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Coupe les débogages USB et sans fil tout en laissant Options développeur actif. Met en pause le Hotspot ADB.';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'Hotspot VPN (ADB)';
+  String get bankPrivacyHotspotCompatLabel => 'Hotspot VPN';
 
   @override
   String get bankPrivacyHotspotCompatReady => 'Disponible (Débogage USB actif)';
@@ -7872,7 +7872,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Diagnostic SIM, test d\'hôtes et SNI réel';
 
   @override
-  String get adbSetupTitle => 'ADB sans fil et Shizuku';
+  String get adbSetupTitle => 'Privilèges système';
 
   @override
   String get adbSetupDesc =>
@@ -8686,4 +8686,59 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       'Données 4G/5G générales actives (TLS 443 et HTTP 80 ouverts — aucun hôte dédié requis)';
+
+  @override
+  String get configApplyFailedTip =>
+      'Impossible d\'appliquer les modifications de configuration';
+
+  @override
+  String get tetherProxyHeroSection => 'Proxy LAN (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => 'État des privilèges et de la connexion';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip =>
+      'Mode veille activé — activez le point d\'accès Android depuis la barre rapide pour partager le VPN';
+
+  @override
+  String get tetherWaitHotspotSharingTip =>
+      'Tunnel VPN attaché au point d\'accès Wi-Fi actif';
+
+  @override
+  String get tetherWaitHotspotDisabledTip => 'Mode veille désactivé';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      'Arme le partage VPN sans activer le point d\'accès — s\'attache dès que vous activez le point d\'accès Android';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      'Prêt · Activez le point d\'accès Wi-Fi depuis le panneau système pour partager le VPN';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc =>
+      'En attente · Démarrez le VPN puis activez le point d\'accès système pour partager';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc =>
+      'En attente d\'autorisation — ouvrez Privilèges système pour réactiver';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      'En pause pendant le mode Banque · Reprend en veille au rétablissement du débogage (sans allumer le Wi-Fi)';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle =>
+      'Activer le point d\'accès Wi-Fi maintenant';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc =>
+      'Démarre le point d\'accès système et attache automatiquement le VPN';
 }

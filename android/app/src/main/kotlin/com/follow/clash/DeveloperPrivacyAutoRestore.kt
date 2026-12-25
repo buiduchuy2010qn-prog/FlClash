@@ -294,6 +294,7 @@ internal object DeveloperPrivacyAutoRestore {
             cancelAutoRestore(app)
             cancelStealthRestoreNotification(app)
             host.onSyncGuard(false)
+            host.onResumeHotspotWaitMode()
             host.onRefreshExternalUi()
         }
     }

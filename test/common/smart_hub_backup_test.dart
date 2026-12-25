@@ -416,6 +416,39 @@ void main() {
         expect(await preferences.getCustomSniOverride(), isNull);
       },
     );
+
+    test(
+      'preserves v0.9.95 wave fields when overriding from legacy v0.9.94 (v=2) archive and clears them on v=3',
+      () async {
+        const dpi = DpiAdvancedConfig(
+          decoyDropMode: 'md5',
+          fragmentLength: '20-40',
+          rawTcpSplit: true,
+        );
+        final pin = 'c' * 64;
+        await preferences.setDpiAdvancedConfig(dpi);
+        await preferences.setCertPins({'keep.example.org': pin});
+        await preferences.setTetherPreferredShareMode('rootIptables');
+
+        await SmartHubBackupCodec.restoreExtras(const {
+          'v': 2,
+          'autoVpnOnCellular': true,
+        }, isOverride: true);
+        expect(await preferences.getAutoVpnOnCellular(), isTrue);
+        expect(await preferences.getCertPins(), {'keep.example.org': pin});
+        expect(await preferences.getTetherPreferredShareMode(), 'rootIptables');
+        expect(await preferences.getDpiAdvancedConfig(), dpi);
+
+        await SmartHubBackupCodec.restoreExtras(const {
+          'v': 3,
+          'autoVpnOnCellular': false,
+        }, isOverride: true);
+        expect(await preferences.getAutoVpnOnCellular(), isFalse);
+        expect(await preferences.getCertPins(), isEmpty);
+        expect(await preferences.getTetherPreferredShareMode(), isNull);
+        expect((await preferences.getDpiAdvancedConfig()).isDefault, isTrue);
+      },
+    );
   });
 
   group('BackupAction Smart Hub integration', () {

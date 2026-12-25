@@ -81,21 +81,22 @@ internal class ShizukuTetherStatusAssembler {
             clearLastError()
         }
         val nowElapsed = SystemClock.elapsedRealtime()
-        val recentClientCache = isRunning &&
-            activeHelper != null &&
+        val rootIptablesActive = !isRunning && RootHotspotManager.isActive
+        val statusHelper = activeHelper ?: if (rootIptablesActive) AdbHelperRegistry.live() else null
+        val recentClientCache = (isRunning || rootIptablesActive) &&
+            statusHelper != null &&
             lastClientPollElapsedMs > 0L &&
             nowElapsed - lastClientPollElapsedMs < STATUS_IPC_CACHE_MS
         val hotspotUp = if (recentClientCache) {
             lastPolledHotspotUp
         } else {
-            runCatching { activeHelper?.isWifiHotspotActive == true }.getOrDefault(false)
+            runCatching { statusHelper?.isWifiHotspotActive == true }.getOrDefault(false)
         }
-        val rootIptablesActive = !isRunning && RootHotspotManager.isActive
         val rawClients = if (recentClientCache) {
             lastPolledClients
-        } else if (isRunning && activeHelper != null) {
+        } else if ((isRunning || rootIptablesActive) && statusHelper != null) {
             ShizukuTetherStatusAndDiag.parseConnectedClientsJson(
-                runCatching { activeHelper.connectedClientsJson }.getOrNull(),
+                runCatching { statusHelper.connectedClientsJson }.getOrNull(),
             ).also {
                 lastPolledClients = it
                 lastPolledHotspotUp = hotspotUp
@@ -110,8 +111,13 @@ internal class ShizukuTetherStatusAssembler {
             val trafficJson = runCatching { activeHelper.clientTrafficStatsJson }.getOrNull()
             val enforcement = HotspotClientStore.recordPoll(context, rawClients, trafficJson)
             applyEnforcement(context, activeHelper, enforcement)
-        } else if (rootIptablesActive) {
-            val enforcement = HotspotClientStore.recordPoll(context, rawClients, null)
+        } else if (rootIptablesActive && !recentClientCache) {
+            val trafficJson = if (statusHelper != null && hotspotUp) {
+                runCatching { statusHelper.clientTrafficStatsJson }.getOrNull()
+            } else {
+                null
+            }
+            val enforcement = HotspotClientStore.recordPoll(context, rawClients, trafficJson)
             if (enforcement.newlyBlocked.isNotEmpty()) {
                 RootHotspotManager.syncBlockedMacs(context, enforcement.blockedMacs)
             }
@@ -156,6 +162,16 @@ internal class ShizukuTetherStatusAssembler {
         } else {
             0L
         }
+        val waitHotspotArmed = HotspotAutoHookController.isArmed(context)
+        val waitHotspotMode = HotspotAutoHookController.getMode(context)
+        val waitHotspotPausedByBank = HotspotAutoHookController.isPausedByBankPrivacy(context)
+        val waitHotspotState = HotspotAutoHookController.currentUiState(
+            context = context,
+            shizukuActive = isRunning,
+            rootActive = rootIptablesActive,
+            hasAdbOrShizuku = privilegeMode != "none",
+            hasRoot = rootAvail,
+        )
         return mapOf(
             "state" to state,
             "privilegeMode" to privilegeMode,
@@ -163,6 +179,10 @@ internal class ShizukuTetherStatusAssembler {
             "rootAvailable" to rootAvail,
             "active" to isRunning,
             "wifiHotspotActive" to hotspotUp,
+            "waitHotspotArmed" to waitHotspotArmed,
+            "waitHotspotMode" to waitHotspotMode,
+            "waitHotspotState" to waitHotspotState,
+            "waitHotspotPausedByBank" to waitHotspotPausedByBank,
             "connectedClients" to enrichedClients,
             "connectedClientCount" to enrichedClients.size,
             "blockedClients" to clientPayload["blockedClients"],

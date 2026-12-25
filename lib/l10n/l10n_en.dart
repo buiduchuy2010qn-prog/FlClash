@@ -5302,7 +5302,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => 'Open System Developer Options';
 
   @override
-  String get tetherHubTitle => 'VPN Hotspot (ADB / Shizuku)';
+  String get tetherHubTitle => 'VPN Sharing Hub';
 
   @override
   String get tetherHubSubtitle =>
@@ -5929,7 +5929,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hotspotRootFailed =>
-      'Failed to enable root hotspot tunnel. Ensure TUN is active and root (su) is granted.';
+      'Failed to enable root hotspot tunnel. Ensure VPN TUN is running, Wi-Fi Hotspot can start, and root (su) is granted.';
 
   @override
   String get hotspotRootShare => 'Transparent hotspot VPN tunnel (Root)';
@@ -7183,7 +7183,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turns OFF USB & Wireless Debugging for banking apps while leaving Developer Options ON. Pauses ADB Hotspot until restored.';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'ADB Wi-Fi VPN Hotspot';
+  String get bankPrivacyHotspotCompatLabel => 'VPN Hotspot';
 
   @override
   String get bankPrivacyHotspotCompatReady => 'Available (USB Debug ON)';
@@ -7820,7 +7820,7 @@ class AppLocalizationsEn extends AppLocalizations {
       '7-point SIM check, zero-rated host tester & real server SNI';
 
   @override
-  String get adbSetupTitle => 'System Privileges (Root · ADB · Shizuku)';
+  String get adbSetupTitle => 'System Privileges';
 
   @override
   String get adbSetupDesc =>
@@ -8637,4 +8637,57 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       'General 4G/5G internet active (TLS 443 & HTTP 80 open — no zero-rated host needed)';
+
+  @override
+  String get configApplyFailedTip => 'Failed to apply configuration changes';
+
+  @override
+  String get tetherProxyHeroSection => 'LAN Proxy Share (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => 'Privilege & Connection Status';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip =>
+      'Hotspot wait mode enabled — turn on Android Wi-Fi Hotspot from Quick Settings to share VPN';
+
+  @override
+  String get tetherWaitHotspotSharingTip =>
+      'Attached VPN tunnel to active Wi-Fi Hotspot';
+
+  @override
+  String get tetherWaitHotspotDisabledTip => 'Hotspot wait mode disabled';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      'Arm VPN sharing without turning on Wi-Fi Hotspot — auto-attaches when you enable Android Hotspot';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      'Ready · Pull down Quick Settings and turn on Android Hotspot to share VPN';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc =>
+      'Armed · Start VPN and turn on Android Hotspot to share';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc =>
+      'Waiting for privilege — open System Privileges to restore';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      'Paused during Bank Privacy · Auto-resumes wait mode when debugging is restored (without starting Wi-Fi)';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle => 'Turn on Wi-Fi Hotspot now';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc =>
+      'Start the system Wi-Fi Hotspot directly and attach VPN';
 }

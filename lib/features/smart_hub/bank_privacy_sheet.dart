@@ -33,6 +33,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   late final ScrollController _controller;
   BankPrivacyStatus _status = const BankPrivacyStatus.unsupported();
   var _loading = true;
+  var _loadingPackages = false;
   var _busy = false;
   String? _busyFlag;
   var _bypassingBanks = false;
@@ -49,7 +50,14 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     unawaited(_refresh());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(packagesProvider).isEmpty) {
-        unawaited(ref.read(systemActionProvider.notifier).getPackages());
+        setState(() => _loadingPackages = true);
+        unawaited(
+          ref.read(systemActionProvider.notifier).getPackages().whenComplete(
+            () {
+              if (mounted) setState(() => _loadingPackages = false);
+            },
+          ),
+        );
       }
     });
   }
@@ -473,6 +481,7 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       BankPrivacyQuickLaunchSection(
         status: _status,
         installedBankApps: installedBankApps,
+        loadingPackages: _loadingPackages && installedBankApps.isEmpty,
         showAllBankApps: _showAllBankApps,
         busy: _busy,
         launchingPackage: _launchingPackage,

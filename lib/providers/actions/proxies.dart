@@ -1,28 +1,5 @@
 part of '../action.dart';
 
-class _DelayTestTarget {
-  const _DelayTestTarget({
-    required this.proxyName,
-    required this.testUrl,
-    required this.key,
-  });
-
-  final String proxyName;
-  final String testUrl;
-  final String key;
-}
-
-typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl});
-
-/// The tests queued or running, shared by every request until all have settled.
-class _DelayWindow {
-  _DelayWindow(int concurrency) : pool = TaskPool(concurrency);
-
-  final TaskPool pool;
-  final Map<String, Future<void>> probes = {};
-  final Completer<void> cancelled = Completer<void>();
-}
-
 @Riverpod(keepAlive: true)
 class ProxiesAction extends _$ProxiesAction {
   static const _resumeCheckCooldown = Duration(seconds: 30);
@@ -30,7 +7,9 @@ class ProxiesAction extends _$ProxiesAction {
 
   CoreController get _core => ref.read(coreHandlerProvider);
   _DelayWindow? _delayWindow;
-  final Map<String, String> _pendingSelectedRollback = {};
+  final Map<(int, String), String> _pendingSelectedRollback = {};
+  final Map<(int, String), int> _latestSelectionSeq = {};
+  var _selectionSeq = 0;
   final Map<String, DateTime> _quarantinedUntil = {};
   final Map<int, DateTime> _lastAutoSubRefreshAt = {};
   Timer? _autoPingTimer;
@@ -239,6 +218,7 @@ class ProxiesAction extends _$ProxiesAction {
     bool manualHeal = false,
     bool allowSubscriptionRecovery = true,
   }) async {
+    final startedProfileId = ref.read(currentProfileIdProvider);
     final allGroups = ref.read(groupsProvider);
     final group = allGroups.getGroup(groupName);
     if (group == null || group.all.isEmpty) return;
@@ -261,7 +241,10 @@ class ProxiesAction extends _$ProxiesAction {
         delayTest: (batch) => delayTest(batch, group.testUrl),
         delayOf: (name) => _currentDelayOf(name, testUrl),
       );
-      if (!ref.mounted) return;
+      if (!ref.mounted ||
+          ref.read(currentProfileIdProvider) != startedProfileId) {
+        return;
+      }
       final picked = pickBestProbedProxy(
         probed: probed,
         delayOf: (name) => _currentDelayOf(name, testUrl),
@@ -284,12 +267,15 @@ class ProxiesAction extends _$ProxiesAction {
           testUrl: testUrl,
           automatic: automatic,
           manualHeal: manualHeal,
+          profileId: startedProfileId,
         );
       }
     } finally {
       testing.stop(groupName);
     }
-    if (recoverNeeded && ref.mounted) {
+    if (recoverNeeded &&
+        ref.mounted &&
+        ref.read(currentProfileIdProvider) == startedProfileId) {
       await selectFastestProxy(
         groupName,
         automatic: automatic,
@@ -305,6 +291,7 @@ class ProxiesAction extends _$ProxiesAction {
     required String testUrl,
     required bool automatic,
     required bool manualHeal,
+    int? profileId,
   }) async {
     final groups = ref.read(groupsProvider);
     final selectedMap = ref.read(selectedMapProvider);
@@ -327,7 +314,12 @@ class ProxiesAction extends _$ProxiesAction {
       }
     }
     if (switched && group.type == GroupType.Selector) {
-      await changeProxy(groupName: group.name, proxyName: picked.proxy.name);
+      final ok = await changeProxy(
+        groupName: group.name,
+        proxyName: picked.proxy.name,
+        profileId: profileId,
+      );
+      if (!ok || !ref.mounted) return;
       updateGroupsDebounce();
     }
     if (manualHeal || (automatic && !switched)) return;
@@ -353,27 +345,52 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void changeProxyDebounce(String groupName, String proxyName) {
+    final profileId = ref.read(currentProfileIdProvider);
+    final key = (profileId ?? -1, groupName);
     _pendingSelectedRollback.putIfAbsent(
-      groupName,
-      () => _currentSelectedName(groupName),
+      key,
+      () => _selectedNameFor(profileId, groupName),
     );
-    ref
-        .read(profilesActionProvider.notifier)
-        .updateCurrentSelectedMap(groupName, proxyName);
+    _writeProfileSelection(profileId, groupName, proxyName);
     debouncer.call((FunctionTag.changeProxy, groupName), (
       String groupName,
       String proxyName,
+      int? profileId,
     ) async {
-      await changeProxy(groupName: groupName, proxyName: proxyName);
-      updateGroupsDebounce();
-    }, args: [groupName, proxyName]);
+      final ok = await changeProxy(
+        groupName: groupName,
+        proxyName: proxyName,
+        profileId: profileId,
+      );
+      if (ok) updateGroupsDebounce();
+    }, args: [groupName, proxyName, profileId]);
   }
 
   String currentSelectedName(String groupName) =>
       _currentSelectedName(groupName);
 
-  String _currentSelectedName(String groupName) {
-    return ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
+  String _currentSelectedName(String groupName) =>
+      ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
+
+  String _selectedNameFor(int? profileId, String groupName) => profileId == null
+      ? _currentSelectedName(groupName)
+      : (ref
+                .read(profilesProvider)
+                .getProfile(profileId)
+                ?.selectedMap[groupName] ??
+            '');
+
+  void _writeProfileSelection(
+    int? profileId,
+    String groupName,
+    String proxyName,
+  ) {
+    final action = ref.read(profilesActionProvider.notifier);
+    if (profileId != null) {
+      action.setSelection(profileId, groupName, proxyName);
+    } else {
+      action.updateCurrentSelectedMap(groupName, proxyName);
+    }
   }
 
   /// One build at a time; a call ends with the first build begun after it.
@@ -451,12 +468,24 @@ class ProxiesAction extends _$ProxiesAction {
   Future<bool> changeProxy({
     required String groupName,
     required String proxyName,
+    int? profileId,
   }) async {
-    final profilesAction = ref.read(profilesActionProvider.notifier);
-    final rollbackName =
-        _pendingSelectedRollback.remove(groupName) ??
-        _currentSelectedName(groupName);
-    profilesAction.updateCurrentSelectedMap(groupName, proxyName);
+    final targetProfileId = profileId ?? ref.read(currentProfileIdProvider);
+    final key = (targetProfileId ?? -1, groupName);
+    if (profileId != null && ref.read(currentProfileIdProvider) != profileId) {
+      final rollback = _pendingSelectedRollback.remove(key);
+      if (rollback != null) {
+        _writeProfileSelection(profileId, groupName, rollback);
+      }
+      return false;
+    }
+    final rollbackName = _pendingSelectedRollback.putIfAbsent(
+      key,
+      () => _selectedNameFor(targetProfileId, groupName),
+    );
+    final token = ++_selectionSeq;
+    _latestSelectionSeq[key] = token;
+    _writeProfileSelection(targetProfileId, groupName, proxyName);
     final sync = ref.read(coreStateSyncProvider);
     final bool changed;
     sync.selectStarted(groupName);
@@ -469,17 +498,19 @@ class ProxiesAction extends _$ProxiesAction {
         'changeProxy($groupName -> $proxyName) failed: $error',
         logLevel: coreFailureLogLevel(error),
       );
-      profilesAction.updateCurrentSelectedMap(groupName, rollbackName);
       sync.selectEnded(groupName, null);
+      if (_latestSelectionSeq[key] != token) return false;
+      _pendingSelectedRollback.remove(key);
+      _writeProfileSelection(targetProfileId, groupName, rollbackName);
       dialogs.showBanner(
         currentAppLocalizations.changeProxyFailedTip,
         level: BannerLevel.error,
       );
       return false;
     }
-    if (!changed) {
-      return true;
-    }
+    if (_latestSelectionSeq[key] != token) return false;
+    _pendingSelectedRollback.remove(key);
+    if (!changed) return true;
     try {
       if (ref.read(appSettingProvider).closeConnections) {
         await _core.api.closeConnections();
@@ -492,7 +523,6 @@ class ProxiesAction extends _$ProxiesAction {
         logLevel: coreFailureLogLevel(error),
       );
     }
-    // After the reset, which closes the probes out through the tunnel too.
     ref.read(routeTrackerProvider.notifier).markPicked();
     return true;
   }
@@ -655,40 +685,7 @@ class ProxiesAction extends _$ProxiesAction {
 
   List<_DelayTestTarget> _resolveDelayTestTargets(
     List<_DelayTestBatch> batches,
-  ) {
-    final groups = ref.read(groupsProvider);
-    final selectedMap = ref.read(
-      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
-    );
-    final seen = <String>{};
-    final targets = <_DelayTestTarget>[];
-    for (final batch in batches) {
-      final fallbackTestUrl = ref.read(realTestUrlProvider(batch.testUrl));
-      for (final proxy in batch.proxies) {
-        final state = computeRealSelectedProxyState(
-          proxy.name,
-          groups: groups,
-          selectedMap: selectedMap,
-        );
-        if (state.proxyName.isEmpty) {
-          continue;
-        }
-        final currentTestUrl = state.testUrl.takeFirstValid([fallbackTestUrl]);
-        final key = delayTestKey(currentTestUrl, state.proxyName);
-        if (!seen.add(key)) {
-          continue;
-        }
-        targets.add(
-          _DelayTestTarget(
-            proxyName: state.proxyName,
-            testUrl: currentTestUrl,
-            key: key,
-          ),
-        );
-      }
-    }
-    return targets;
-  }
+  ) => _collectDelayTestTargets(ref, batches);
 
   Future<void> _runDelayTests(
     List<_DelayTestBatch> batches, {

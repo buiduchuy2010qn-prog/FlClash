@@ -271,6 +271,7 @@ class BankPrivacyQuickLaunchSection extends StatelessWidget {
     super.key,
     required this.status,
     required this.installedBankApps,
+    this.loadingPackages = false,
     required this.showAllBankApps,
     required this.busy,
     required this.launchingPackage,
@@ -282,6 +283,7 @@ class BankPrivacyQuickLaunchSection extends StatelessWidget {
 
   final BankPrivacyStatus status;
   final List<Package> installedBankApps;
+  final bool loadingPackages;
   final bool showAllBankApps;
   final bool busy;
   final String? launchingPackage;
@@ -302,7 +304,12 @@ class BankPrivacyQuickLaunchSection extends StatelessWidget {
     return generateSection(
       title: l.bankPrivacyQuickLaunchSection,
       items: [
-        if (installedBankApps.isEmpty)
+        if (loadingPackages)
+          ListItem(
+            leading: const ActivityIndicator(size: 18),
+            title: Text(l.loading),
+          )
+        else if (installedBankApps.isEmpty)
           ListItem(
             leading: const GlyphIcon(AppGlyphs.info),
             title: Text(l.bankPrivacyQuickLaunchEmpty),

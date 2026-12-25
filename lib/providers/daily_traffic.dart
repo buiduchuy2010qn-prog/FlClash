@@ -113,6 +113,11 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
         unawaited(preferences.setDailyTrafficHistory(state.encode()));
       }
     });
+    ref.listen<bool>(dailyTrafficEnabledProvider, (prev, next) {
+      if (prev == true && !next) {
+        clearSessionBaseline();
+      }
+    });
     unawaited(_hydrate(completer));
     return const DailyTrafficLedger();
   }
@@ -167,8 +172,12 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
 
   void recordTotalSample({required int up, required int down, DateTime? now}) {
     if (_suppressWrites) return;
-    if (!ref.read(dailyTrafficEnabledProvider)) return;
     if (up < 0 || down < 0) return;
+    if (!ref.read(dailyTrafficEnabledProvider)) {
+      _lastTotalUp = up;
+      _lastTotalDown = down;
+      return;
+    }
 
     final prevUp = _lastTotalUp;
     final prevDown = _lastTotalDown;
@@ -204,6 +213,13 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   void resetSessionBaseline() {
     _lastTotalUp = 0;
     _lastTotalDown = 0;
+  }
+
+  /// Drops the cached session counter anchor so the next sample re-anchors
+  /// without emitting a spurious delta (e.g. filter mode change or pause).
+  void clearSessionBaseline() {
+    _lastTotalUp = null;
+    _lastTotalDown = null;
   }
 
   void clearHistory() {

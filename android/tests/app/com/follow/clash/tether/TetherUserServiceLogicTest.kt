@@ -60,7 +60,7 @@ class TetherUserServiceLogicTest {
 
     @Test
     fun contractVersionBumpedForPersistentOfflineDaemon() {
-        assertEquals(20, TetherUserService.CONTRACT_VERSION)
+        assertEquals(21, TetherUserService.CONTRACT_VERSION)
         assertTrue(TetherMain.WAKE_PORTS.isNotEmpty())
         assertTrue(TetherMain.WAKE_PORTS.all { it in 1024..65535 })
     }

@@ -16,12 +16,16 @@ import androidx.core.content.ContextCompat
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.service.VpnService
+import com.follow.clash.tether.AdbHelperRegistry
 import com.follow.clash.tether.HotspotClientStore
+import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.tether.ShizukuTetherManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -40,15 +44,17 @@ object RootHotspotManager {
     private const val SENTINEL = "FLCLASH_ROOT_GRANTED"
     internal const val RULE_PREF = "17900"
     internal const val DEFAULT_DNS_TARGET = "1.1.1.1"
-    private const val SU_TIMEOUT_SECONDS = 10L
+    private const val SU_TIMEOUT_SECONDS = 12L
     private const val CLIENT_READ_TIMEOUT_SECONDS = 3L
-    private const val CLIENT_CACHE_MS = 1_500L
+    internal const val CLIENT_CACHE_MS = 20_000L
     private const val REAPPLY_DEBOUNCE_MS = 800L
+    private const val HOTSPOT_IFACE_WAIT_MS = 4_000L
     private const val PREFS_NAME = "flclash_shizuku_tether"
     internal const val KEY_ROOT_HOTSPOT_ACTIVE = "root_hotspot_active"
     private const val ACTION_WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
     private const val ACTION_TETHER_STATE_CHANGED = "android.net.conn.TETHER_STATE_CHANGED"
-    private val CANDIDATE_IFACE_REGEX = Regex("^(ap|swlan|wlan|rndis|ncm|usb)[0-9]*$")
+    private const val SHELL_IFACE_PATTERN = "^(ap|ap_br_[a-zA-Z0-9_]+|swlan|softap|wlan|rndis|ncm|usb)[0-9]*$"
+    private val CANDIDATE_IFACE_REGEX = Regex(SHELL_IFACE_PATTERN)
     private val MAC_REGEX = Regex("^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
     private val IPV4_REGEX = Regex("^(\\d{1,3}\\.){3}\\d{1,3}$")
     private val WHITESPACE_REGEX = Regex("\\s+")
@@ -61,6 +67,9 @@ object RootHotspotManager {
 
     @Volatile
     private var restoreAfterVpnRestart = false
+
+    @Volatile
+    private var startedSystemHotspotByRoot = false
 
     @Volatile
     private var activeBlockedMacs: Set<String> = emptySet()
@@ -241,21 +250,32 @@ object RootHotspotManager {
         iptables -t mangle -A FLCLASH_HOTSPOT_MSS -o "${'$'}TUN_IF" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
         iptables -t mangle -A FLCLASH_HOTSPOT_MSS -i "${'$'}TUN_IF" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || true
         while ip rule del pref $RULE_PREF 2>/dev/null; do :; done
-        for IFACE in ${'$'}(ip -o addr show up scope global | awk '{print ${'$'}2}' | cut -d'@' -f1 | grep -E '^(ap|swlan|wlan|rndis|ncm|usb)[0-9]*' | sort -u); do
-          [ "${'$'}IFACE" = "${'$'}TUN_IF" ] && continue
-          case "${'$'}UPSTREAM_IFACES" in
-            *" ${'$'}IFACE "*) continue ;;
-          esac
-          iptables -t nat -A FLCLASH_HOTSPOT_DNS -i "${'$'}IFACE" -p udp --dport 53 -j DNAT --to-destination $safeDns:53
-          iptables -t nat -A FLCLASH_HOTSPOT_DNS -i "${'$'}IFACE" -p tcp --dport 53 -j DNAT --to-destination $safeDns:53
+        APPLIED_COUNT=0
+        for _ in 1 2 3; do
+          UPSTREAM_IFACES=" ${'$'}(ip -4 route show table all 2>/dev/null | awk '/^default / && / via / {for(i=1;i<=NF;i++) if(${'$'}i=="dev") print ${'$'}(i+1)}' | tr '\n' ' ') "
+          for IFACE in ${'$'}(ip -o -4 addr show up scope global | awk '{print ${'$'}2}' | cut -d'@' -f1 | grep -E '$SHELL_IFACE_PATTERN' | sort -u); do
+            [ "${'$'}IFACE" = "${'$'}TUN_IF" ] && continue
+            case "${'$'}UPSTREAM_IFACES" in
+              *" ${'$'}IFACE "*) continue ;;
+            esac
+            APPLIED_COUNT=${'$'}((APPLIED_COUNT + 1))
+            iptables -t nat -A FLCLASH_HOTSPOT_DNS -i "${'$'}IFACE" -p udp --dport 53 -j DNAT --to-destination $safeDns:53
+            iptables -t nat -A FLCLASH_HOTSPOT_DNS -i "${'$'}IFACE" -p tcp --dport 53 -j DNAT --to-destination $safeDns:53
 ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${'$'}TUN_IF" -j ACCEPT
-          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}TUN_IF" -o "${'$'}IFACE" -m state --state RELATED,ESTABLISHED -j ACCEPT
-          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" ! -o "${'$'}TUN_IF" -j REJECT --reject-with icmp-net-unreachable 2>/dev/null || iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" ! -o "${'$'}TUN_IF" -j DROP
-          ip6tables -A FLCLASH_HOTSPOT_FWD6 -i "${'$'}IFACE" ! -o "${'$'}TUN_IF" -j DROP 2>/dev/null || true
-          if [ -n "${'$'}TUN_TABLE" ]; then
-            ip rule add iif "${'$'}IFACE" lookup "${'$'}TUN_TABLE" pref $RULE_PREF 2>/dev/null || true
-          fi
+            iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}TUN_IF" -o "${'$'}IFACE" -m state --state RELATED,ESTABLISHED -j ACCEPT
+            iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" ! -o "${'$'}TUN_IF" -j REJECT --reject-with icmp-net-unreachable 2>/dev/null || iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" ! -o "${'$'}TUN_IF" -j DROP
+            ip6tables -A FLCLASH_HOTSPOT_FWD6 -i "${'$'}IFACE" ! -o "${'$'}TUN_IF" -j DROP 2>/dev/null || true
+            if [ -n "${'$'}TUN_TABLE" ]; then
+              ip rule add iif "${'$'}IFACE" lookup "${'$'}TUN_TABLE" pref $RULE_PREF 2>/dev/null || true
+            fi
+          done
+          [ "${'$'}APPLIED_COUNT" -gt 0 ] && break
+          sleep 1
         done
+        if [ "${'$'}APPLIED_COUNT" -eq 0 ]; then
+          echo FLCLASH_NO_HOTSPOT_IFACE
+          exit 3
+        fi
         ip route flush cache 2>/dev/null || true
         echo FLCLASH_HOTSPOT_OK
         """.trimIndent()
@@ -287,7 +307,7 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         echo ===UPSTREAM===
         ip -4 route show table all 2>/dev/null | awk '/^default / && / via / {for(i=1;i<=NF;i++) if(${'$'}i=="dev") print ${'$'}(i+1)}'
         echo ===NEIGH===
-        for IFACE in ${'$'}(ip -o addr show up scope global 2>/dev/null | awk '{print ${'$'}2}' | cut -d'@' -f1 | grep -E '^(ap|swlan|wlan|rndis|ncm|usb)[0-9]*' | sort -u); do
+        for IFACE in ${'$'}(ip -o -4 addr show up scope global 2>/dev/null | awk '{print ${'$'}2}' | cut -d'@' -f1 | grep -E '$SHELL_IFACE_PATTERN' | sort -u); do
           ip -4 neigh show dev "${'$'}IFACE" 2>/dev/null | awk -v iface="${'$'}IFACE" '{print iface, ${'$'}0}'
         done
         echo ===LEASES===
@@ -372,11 +392,58 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         if (lastClientReadElapsedMs > 0L && now - lastClientReadElapsedMs < CLIENT_CACHE_MS) {
             return cachedClients
         }
-        val raw = runSuCapture(buildReadClientsScript(), CLIENT_READ_TIMEOUT_SECONDS) ?: return cachedClients
+        val nonRoot = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) readLocalClientsWithoutSu() else null
+        val raw = nonRoot ?: runSuCapture(buildReadClientsScript(), CLIENT_READ_TIMEOUT_SECONDS) ?: return cachedClients
         val parsed = parseRootClientsOutput(raw)
         cachedClients = parsed
         lastClientReadElapsedMs = SystemClock.elapsedRealtime()
         return parsed
+    }
+
+    private fun readLocalClientsWithoutSu(): String? = runCatching {
+        val proc = ProcessBuilder("sh", "-c", buildReadClientsScript()).redirectErrorStream(true).start()
+        if (!proc.waitFor(CLIENT_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            proc.destroyForcibly()
+            return null
+        }
+        val out = proc.inputStream.bufferedReader().use { it.readText() }
+        if (proc.exitValue() == 0 && out.contains("===NEIGH===") && !out.contains("Permission denied", ignoreCase = true)) {
+            out
+        } else {
+            null
+        }
+    }.getOrNull()
+
+    private fun hasLiveDownstreamIpv4Interface(): Boolean = runCatching {
+        val ifaces = NetworkInterface.getNetworkInterfaces() ?: return false
+        while (ifaces.hasMoreElements()) {
+            val ni = ifaces.nextElement()
+            val name = ni.name.orEmpty()
+            if (!CANDIDATE_IFACE_REGEX.matches(name) || !ni.isUp || ni.isLoopback) continue
+            val addrs = ni.inetAddresses
+            while (addrs.hasMoreElements()) {
+                val addr = addrs.nextElement()
+                if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress) return true
+            }
+        }
+        false
+    }.getOrDefault(false)
+
+    private fun ensureSystemHotspotStartedLocked(app: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val helper = runCatching { RootTetherLauncher.launchOrAttach(app) }.getOrNull() ?: return false
+        if (runCatching { helper.isWifiHotspotActive }.getOrDefault(false)) return false
+        val started = runCatching { helper.startSystemWifiHotspot() }.getOrDefault(false)
+        if (!started) return false
+        val deadline = SystemClock.elapsedRealtime() + HOTSPOT_IFACE_WAIT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (hasLiveDownstreamIpv4Interface()) {
+                runCatching { Thread.sleep(250L) }
+                break
+            }
+            runCatching { Thread.sleep(200L) }
+        }
+        return true
     }
 
     fun syncBlockedMacs(context: Context, blockedMacs: Set<String>): Boolean = synchronized(scriptLock) {
@@ -406,7 +473,7 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         restoreAfterVpnRestartIfNeededWith(
             isVpnRunning = { ServiceState.isVpnRunning },
             isStandbyActive = { VpnService.isStandbyActive },
-            enableAction = { enableLocked(context) },
+            enableAction = { enableLocked(context, autoStartSystemHotspot = false) },
         )
     }
 
@@ -428,12 +495,12 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         enableAction()
     }
 
-    fun enable(context: Context): Boolean = synchronized(scriptLock) {
+    fun enable(context: Context, autoStartSystemHotspot: Boolean = true): Boolean = synchronized(scriptLock) {
         restoreAfterVpnRestart = false
-        enableLocked(context)
+        enableLocked(context, autoStartSystemHotspot = autoStartSystemHotspot)
     }
 
-    private fun enableLocked(context: Context): Boolean {
+    private fun enableLocked(context: Context, autoStartSystemHotspot: Boolean = true): Boolean {
         val app = context.applicationContext
         if (!shouldEnableHotspot(hasSuBinary = hasSuBinary(), isStandbyActive = VpnService.isStandbyActive)) {
             mutableActiveState.value = false
@@ -446,9 +513,17 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
             HotspotTileService.requestSync(app)
             return false
         }
+        val startedHotspotNow = if (autoStartSystemHotspot) ensureSystemHotspotStartedLocked(app) else false
+        if (startedHotspotNow) {
+            startedSystemHotspotByRoot = true
+        }
         val blocked = runCatching { HotspotClientStore.effectiveBlockedMacs(app) }.getOrDefault(activeBlockedMacs)
         activeBlockedMacs = sanitizeBlockedMacs(blocked).toSet()
         val ok = runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
+        if (!ok && startedHotspotNow) {
+            startedSystemHotspotByRoot = false
+            runCatching { AdbHelperRegistry.live()?.stopSystemWifiHotspot() }
+        }
         mutableActiveState.value = ok
         setPersistedActive(app, ok)
         if (ok) {
@@ -466,12 +541,12 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         return ok
     }
 
-    fun disable(context: Context? = null): Boolean = synchronized(scriptLock) {
+    fun disable(context: Context? = null, stopSystemHotspot: Boolean = true): Boolean = synchronized(scriptLock) {
         restoreAfterVpnRestart = false
-        disableLocked(context)
+        disableLocked(context, stopSystemHotspot = stopSystemHotspot)
     }
 
-    private fun disableLocked(context: Context?): Boolean {
+    private fun disableLocked(context: Context?, stopSystemHotspot: Boolean = true): Boolean {
         val app = resolveContext(context)
         cancelPendingReapplyLocked()
         unregisterMonitorsLocked()
@@ -488,6 +563,12 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
             return true
         }
         val ok = runSuScript(buildDisableScript())
+        if (stopSystemHotspot && startedSystemHotspotByRoot) {
+            startedSystemHotspotByRoot = false
+            runCatching { AdbHelperRegistry.live()?.stopSystemWifiHotspot() }
+        } else if (!stopSystemHotspot) {
+            startedSystemHotspotByRoot = false
+        }
         mutableActiveState.value = false
         if (ok) {
             setPersistedActive(app, false)

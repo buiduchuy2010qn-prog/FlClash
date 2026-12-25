@@ -43,6 +43,7 @@ part 'actions/system.dart';
 part 'actions/store.dart';
 part 'actions/theme.dart';
 part 'actions/proxies.dart';
+part 'actions/proxies_helpers.dart';
 part 'actions/profiles.dart';
 part 'actions/scripts.dart';
 part 'actions/mitm_modules.dart';

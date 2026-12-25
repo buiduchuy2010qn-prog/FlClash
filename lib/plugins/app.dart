@@ -664,6 +664,17 @@ class App extends AppIconSource {
   Future<ShizukuTetherStatus> stopShizukuTether() =>
       _invokeTetherStatus('stopShizukuTether');
 
+  Future<ShizukuTetherStatus> setWaitHotspotMode({
+    required bool enabled,
+    required String mode,
+  }) => _invokeTetherStatus('setWaitHotspotMode', {
+    'enabled': enabled,
+    'mode': mode,
+  });
+
+  Future<ShizukuTetherStatus> startSystemHotspotNow() =>
+      _invokeTetherStatus('startSystemHotspotNow');
+
   Future<ShizukuTetherStatus> setAdbTcpMode({
     required bool enabled,
     int? port,
@@ -714,10 +725,8 @@ class App extends AppIconSource {
     HotspotAutomationConfig config,
   ) => _invokeTetherStatus('setHotspotAutomationConfig', config.toMap());
 
-  Future<SoftApConfigData> getSoftApConfig() async {
-    final raw = await _invokeMapSafe('getSoftApConfig');
-    return SoftApConfigData.fromMap(raw);
-  }
+  Future<SoftApConfigData> getSoftApConfig() async =>
+      SoftApConfigData.fromMap(await _invokeMapSafe('getSoftApConfig'));
 
   Future<SoftApConfigData> updateSoftApConfig({
     required String ssid,
@@ -726,22 +735,19 @@ class App extends AppIconSource {
     int? band,
     int? securityType,
     bool? wifi6Enabled,
-  }) async {
-    final raw = await _invokeMapSafe('updateSoftApConfig', {
+  }) async => SoftApConfigData.fromMap(
+    await _invokeMapSafe('updateSoftApConfig', {
       'ssid': ssid,
       'passphrase': passphrase,
       'hidden': hidden,
       'band': ?band,
       'securityType': ?securityType,
       'wifi6Enabled': ?wifi6Enabled,
-    });
-    return SoftApConfigData.fromMap(raw);
-  }
+    }),
+  );
 
-  Future<AdbDiagnosticReport> runAdbDiagnostic() async {
-    final raw = await _invokeMapSafe('runAdbDiagnostic');
-    return AdbDiagnosticReport.fromMap(raw);
-  }
+  Future<AdbDiagnosticReport> runAdbDiagnostic() async =>
+      AdbDiagnosticReport.fromMap(await _invokeMapSafe('runAdbDiagnostic'));
 
   Future<String?> exportHotspotState() =>
       _invokeStringSafe('exportHotspotState');
@@ -762,31 +768,27 @@ class App extends AppIconSource {
   Future<CellularIpResetResult> resetCellularIp({
     bool airplaneMode = true,
     int holdMs = 3200,
-  }) async {
-    final raw = await _invokeMapSafe('resetCellularIp', {
+  }) async => CellularIpResetResult.fromMap(
+    await _invokeMapSafe('resetCellularIp', {
       'airplaneMode': airplaneMode,
       'holdMs': holdMs,
-    });
-    return CellularIpResetResult.fromMap(raw);
-  }
+    }),
+  );
 
   Future<bool> openTetheringSettings() =>
       _invokeBoolSafe('openTetheringSettings');
 
-  Future<String> getHotspotLanGatewayIp() async {
-    return (await _invokeStringSafe('getHotspotLanGatewayIp'))?.trim() ?? '';
-  }
+  Future<String> getHotspotLanGatewayIp() async =>
+      (await _invokeStringSafe('getHotspotLanGatewayIp'))?.trim() ?? '';
 }
 
-List<Package> _parsePackages(String raw) {
-  final decoded = json.decode(raw) as List<dynamic>;
-  return {for (final item in decoded) Package.fromJson(item)}.toList();
-}
+List<Package> _parsePackages(String raw) => {
+  for (final item in json.decode(raw) as List<dynamic>) Package.fromJson(item),
+}.toList();
 
-List<String> _parsePackageNames(String raw) {
-  final decoded = json.decode(raw) as List<dynamic>;
-  return [for (final item in decoded) item.toString()];
-}
+List<String> _parsePackageNames(String raw) => [
+  for (final item in json.decode(raw) as List<dynamic>) item.toString(),
+];
 
 final app = system.isAndroid ? App() : null;
 

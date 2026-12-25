@@ -9236,7 +9236,7 @@ abstract class AppLocalizations {
   /// No description provided for @tetherHubTitle.
   ///
   /// In en, this message translates to:
-  /// **'VPN Hotspot (ADB / Shizuku)'**
+  /// **'VPN Sharing Hub'**
   String get tetherHubTitle;
 
   /// No description provided for @tetherHubSubtitle.
@@ -10322,7 +10322,7 @@ abstract class AppLocalizations {
   /// No description provided for @hotspotRootFailed.
   ///
   /// In en, this message translates to:
-  /// **'Failed to enable root hotspot tunnel. Ensure TUN is active and root (su) is granted.'**
+  /// **'Failed to enable root hotspot tunnel. Ensure VPN TUN is running, Wi-Fi Hotspot can start, and root (su) is granted.'**
   String get hotspotRootFailed;
 
   /// No description provided for @hotspotRootShare.
@@ -12434,7 +12434,7 @@ abstract class AppLocalizations {
   /// No description provided for @bankPrivacyHotspotCompatLabel.
   ///
   /// In en, this message translates to:
-  /// **'ADB Wi-Fi VPN Hotspot'**
+  /// **'VPN Hotspot'**
   String get bankPrivacyHotspotCompatLabel;
 
   /// No description provided for @bankPrivacyHotspotCompatReady.
@@ -13460,7 +13460,7 @@ abstract class AppLocalizations {
   /// No description provided for @adbSetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'System Privileges (Root · ADB · Shizuku)'**
+  /// **'System Privileges'**
   String get adbSetupTitle;
 
   /// No description provided for @adbSetupDesc.
@@ -14866,6 +14866,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'General 4G/5G internet active (TLS 443 & HTTP 80 open — no zero-rated host needed)'**
   String get carrierDoctorPortsGeneralData;
+
+  /// No description provided for @configApplyFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to apply configuration changes'**
+  String get configApplyFailedTip;
+
+  /// No description provided for @tetherProxyHeroSection.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy Share (HTTP / SOCKS5)'**
+  String get tetherProxyHeroSection;
+
+  /// No description provided for @tetherGuideReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege & Connection Status'**
+  String get tetherGuideReadyTitle;
+
+  /// No description provided for @tetherGuideRootEngineAutoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'TestTun'**
+  String get tetherGuideRootEngineAutoShort;
+
+  /// No description provided for @tetherGuideRootEngineIptablesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'iptables NAT'**
+  String get tetherGuideRootEngineIptablesShort;
+
+  /// No description provided for @tetherWaitHotspotArmedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot wait mode enabled — turn on Android Wi-Fi Hotspot from Quick Settings to share VPN'**
+  String get tetherWaitHotspotArmedTip;
+
+  /// No description provided for @tetherWaitHotspotSharingTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached VPN tunnel to active Wi-Fi Hotspot'**
+  String get tetherWaitHotspotSharingTip;
+
+  /// No description provided for @tetherWaitHotspotDisabledTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotspot wait mode disabled'**
+  String get tetherWaitHotspotDisabledTip;
+
+  /// No description provided for @tetherWaitHotspotIdleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Arm VPN sharing without turning on Wi-Fi Hotspot — auto-attaches when you enable Android Hotspot'**
+  String get tetherWaitHotspotIdleDesc;
+
+  /// No description provided for @tetherWaitHotspotWaitingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready · Pull down Quick Settings and turn on Android Hotspot to share VPN'**
+  String get tetherWaitHotspotWaitingDesc;
+
+  /// No description provided for @tetherWaitHotspotWaitingVpnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Armed · Start VPN and turn on Android Hotspot to share'**
+  String get tetherWaitHotspotWaitingVpnDesc;
+
+  /// No description provided for @tetherWaitHotspotNeedPermDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for privilege — open System Privileges to restore'**
+  String get tetherWaitHotspotNeedPermDesc;
+
+  /// No description provided for @tetherWaitHotspotPausedBankDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused during Bank Privacy · Auto-resumes wait mode when debugging is restored (without starting Wi-Fi)'**
+  String get tetherWaitHotspotPausedBankDesc;
+
+  /// No description provided for @tetherStartSystemHotspotNowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Wi-Fi Hotspot now'**
+  String get tetherStartSystemHotspotNowTitle;
+
+  /// No description provided for @tetherStartSystemHotspotNowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the system Wi-Fi Hotspot directly and attach VPN'**
+  String get tetherStartSystemHotspotNowDesc;
 }
 
 class _AppLocalizationsDelegate

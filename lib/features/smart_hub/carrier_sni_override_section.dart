@@ -49,8 +49,14 @@ class _CarrierSniOverrideSectionState
     try {
       ref.read(customSniOverrideProvider.notifier).value = clean;
       _controller.text = clean;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
       if (!mounted) return;
+      if (!applied) {
+        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        return;
+      }
       dialogs.showBanner(
         clean.isEmpty ? l.customSniClearedTip : l.customSniAppliedTip(clean),
         level: BannerLevel.success,
@@ -67,8 +73,14 @@ class _CarrierSniOverrideSectionState
     try {
       _controller.clear();
       ref.read(customSniOverrideProvider.notifier).value = '';
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
       if (!mounted) return;
+      if (!applied) {
+        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        return;
+      }
       dialogs.showBanner(l.customSniClearedTip);
     } finally {
       if (mounted) setState(() => _applying = false);

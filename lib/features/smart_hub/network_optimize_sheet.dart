@@ -58,7 +58,7 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
     final l = context.appLocalizations;
     setState(() => _busy = true);
     try {
-      await applyNetworkModeChoice(
+      final applied = await applyNetworkModeChoice(
         ref,
         choice,
         syncTunnel: () =>
@@ -66,6 +66,10 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
         ensureBatteryExemption: _ensureBatteryExemption,
       );
       if (!mounted) return;
+      if (!applied) {
+        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        return;
+      }
       final tip = switch (choice) {
         NetworkModeChoice.standard => l.networkModeStandardTip,
         NetworkModeChoice.optimize4g => l.optimize4gAppliedTip,
@@ -80,11 +84,19 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
   Future<void> _toggleSmartGroupUpgrade(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final previous = ref.read(smartGroupUpgradeProvider);
     setState(() => _busy = true);
     try {
       ref.read(smartGroupUpgradeProvider.notifier).value = enable;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
       if (!mounted) return;
+      if (!applied) {
+        ref.read(smartGroupUpgradeProvider.notifier).value = previous;
+        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        return;
+      }
       dialogs.showBanner(
         enable ? l.smartGroupUpgradeEnabledTip : l.smartGroupUpgradeDisabledTip,
         level: enable ? BannerLevel.success : BannerLevel.info,
@@ -97,11 +109,19 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
   Future<void> _toggleAdBlock(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final previous = ref.read(adBlockShieldProvider);
     setState(() => _busy = true);
     try {
       ref.read(adBlockShieldProvider.notifier).value = enable;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
       if (!mounted) return;
+      if (!applied) {
+        ref.read(adBlockShieldProvider.notifier).value = previous;
+        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        return;
+      }
       dialogs.showBanner(
         enable ? l.adBlockShieldAppliedTip : l.adBlockShieldDisabledTip,
         level: enable ? BannerLevel.success : BannerLevel.info,

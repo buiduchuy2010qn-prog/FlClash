@@ -58,8 +58,16 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
         .read(tetherPreferredShareModeProvider.notifier)
         .ensureHydrated();
     if (!mounted || !ref.read(isStartProvider)) return;
-    final isAndroid =
-        system.isAndroid || ref.read(mobileAppPluginProvider) != null;
+    final plugin = ref.read(mobileAppPluginProvider);
+    final isAndroid = system.isAndroid || plugin != null;
+    if (plugin != null) {
+      final tetherStatus = await plugin.getShizukuTetherStatus();
+      if (!mounted || !ref.read(isStartProvider)) return;
+      if (tetherStatus.waitHotspotArmed ||
+          tetherStatus.waitHotspotPausedByBank) {
+        return;
+      }
+    }
     final wantsProxyLan = !isAndroid || preferredMode == 'proxyLan';
     if (wantsProxyLan && !ref.read(patchClashConfigProvider).allowLan) {
       ref

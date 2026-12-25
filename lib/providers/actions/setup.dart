@@ -321,11 +321,16 @@ class SetupAction extends _$SetupAction
     return true;
   }
 
-  void _resetTraffic() {
+  void _resetTraffic({bool reanchorDaily = false}) {
     resetCoreTraffic();
     ref.read(trafficsProvider.notifier).clear();
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
-    ref.read(dailyTrafficProvider.notifier).resetSessionBaseline();
+    final daily = ref.read(dailyTrafficProvider.notifier);
+    if (reanchorDaily) {
+      daily.clearSessionBaseline();
+    } else {
+      daily.resetSessionBaseline();
+    }
   }
 
   Future<void> _setCoreRunning(_RunRequest request) => _send(
@@ -413,7 +418,7 @@ class SetupAction extends _$SetupAction
       return;
     }
     if (command is RestartService) {
-      _resetTraffic();
+      _resetTraffic(reanchorDaily: true);
     }
     _confirmedStart = run?.startedAt;
     ref.read(runningVpnOptionsProvider.notifier).value = run?.options;
@@ -494,8 +499,13 @@ class SetupAction extends _$SetupAction
 
   Future<void> restartVpn() async {
     if (!ref.read(isStartProvider)) return;
+    final before = _latestRunRequest;
     await ref.read(mobileAppPluginProvider)?.prepareHotspotForVpnRestart();
-    if (!ref.mounted || !ref.read(isStartProvider)) return;
+    if (!ref.mounted ||
+        !ref.read(isStartProvider) ||
+        !identical(_latestRunRequest, before)) {
+      return;
+    }
     await _run(_RunKind.restart);
   }
 
@@ -767,6 +777,6 @@ class SetupAction extends _$SetupAction
     return fallback;
   }
 
-  Future<void> applyPresetAndSyncTunnel() =>
+  Future<bool> applyPresetAndSyncTunnel() =>
       _applyPresetAndSyncTunnel(this, ref);
 }

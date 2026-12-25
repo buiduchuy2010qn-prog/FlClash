@@ -79,6 +79,10 @@ internal interface BankPrivacyHost {
 
     fun onStopHotspotIfActive() = Unit
 
+    fun onPauseHotspotWaitMode(keepHotspot: Boolean) = Unit
+
+    fun onResumeHotspotWaitMode() = Unit
+
     fun onScheduleAutoRestore(minutes: Int): Long = 0L
 
     fun onCancelAutoRestore() = Unit

@@ -5116,7 +5116,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => '개발자 옵션 열기';
 
   @override
-  String get tetherHubTitle => 'LAN 프록시 공유';
+  String get tetherHubTitle => 'VPN 공유 허브';
 
   @override
   String get tetherHubSubtitle => 'Wi-Fi/LAN 프록시 및 QR 코드로 VPN 공유';
@@ -5711,7 +5711,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hotspotRootEnabledTip => 'Root 투명 핫스팟 공유가 활성화되었습니다';
 
   @override
-  String get hotspotRootFailed => 'Root 핫스팟 공유에 실패했습니다. TUN 상태와 su 권한을 확인하세요.';
+  String get hotspotRootFailed =>
+      'Root 핫스팟 공유에 실패했습니다. VPN TUN, Wi-Fi 핫스팟 및 su 권한을 확인하세요.';
 
   @override
   String get hotspotRootShare => '투명 핫스팟 터널 (Root)';
@@ -6941,7 +6942,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '개발자 옵션은 켜둔 채 USB·무선 디버깅만 끕니다. 복원 전까지 ADB 핫스팟은 일시 중단됩니다.';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'VPN 핫스팟 (ADB)';
+  String get bankPrivacyHotspotCompatLabel => 'VPN 핫스팟';
 
   @override
   String get bankPrivacyHotspotCompatReady => '사용 가능 (USB 디버깅 켜짐)';
@@ -7519,7 +7520,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get carrierAssistantDesc => 'SIM 진단, 호스트 테스트 및 실제 SNI 설정';
 
   @override
-  String get adbSetupTitle => '무선 ADB 및 Shizuku 설정';
+  String get adbSetupTitle => '시스템 권한';
 
   @override
   String get adbSetupDesc => '루팅 없이 핫스팟 공유 및 은행 보호 활성화';
@@ -8320,4 +8321,55 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       '일반 4G/5G 데이터 활성 (TLS 443 및 HTTP 80 정상 — 별도 무과금 호스트 불필요)';
+
+  @override
+  String get configApplyFailedTip => '구성 변경 사항을 적용하지 못했습니다';
+
+  @override
+  String get tetherProxyHeroSection => 'LAN 프록시 공유 (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => '권한 및 연결 상태';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip =>
+      '핫스팟 대기 모드가 켜졌습니다 — Android 빠른 설정에서 핫스팟을 켜면 자동으로 VPN이 공유됩니다';
+
+  @override
+  String get tetherWaitHotspotSharingTip => '활성 Wi-Fi 핫스팟에 VPN 터널을 연결했습니다';
+
+  @override
+  String get tetherWaitHotspotDisabledTip => '핫스팟 대기 모드가 꺼졌습니다';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      'Wi-Fi 핫스팟을 켜지 않고 대기 — 시스템 핫스팟을 켜면 자동으로 VPN을 연결합니다';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      '준비됨 · 빠른 설정에서 Wi-Fi 핫스팟을 켜면 자동으로 VPN이 공유됩니다';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc =>
+      '대기 중 · VPN을 켜고 시스템 핫스팟을 활성화하여 공유하세요';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc => '권한 대기 중 — 시스템 권한을 열어 다시 활성화하세요';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      '은행 보호 중 일시 중지됨 · 디버깅 복원 시 대기 모드로 자동 복구됩니다 (Wi-Fi 자동 켜짐 없음)';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle => '지금 Wi-Fi 핫스팟 켜기';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc =>
+      '시스템 Wi-Fi 핫스팟을 바로 켜고 VPN을 연결합니다';
 }

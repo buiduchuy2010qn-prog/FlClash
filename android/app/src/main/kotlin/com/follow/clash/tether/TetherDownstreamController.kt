@@ -169,6 +169,44 @@ internal object TetherDownstreamController {
         return "exempt[$exemptErr]; plain[$plainErr]; wifi[$wifiErr]"
     }
 
+    fun startStandaloneWifiHotspot(
+        context: Context,
+        tm: Any,
+        isWifiApActive: (Context, Any?) -> Boolean,
+        onBandFallbackSaved: (Any) -> Unit,
+    ): Boolean {
+        if (isWifiApActive(context, tm)) return true
+        val firstErr = startWifiTetheringAttempt(context, tm, isWifiApActive)
+        if (firstErr == null) return true
+        val prevCfg = TetherSoftApBandFallback.tryDowngradeSavedBandTo2Ghz(context)
+            ?: error("Failed to start Wi-Fi hotspot: $firstErr")
+        val retryErr = startWifiTetheringAttempt(context, tm, isWifiApActive)
+        if (retryErr != null) {
+            TetherSoftApBandFallback.restoreSoftApConfiguration(context, prevCfg)
+            error("Failed to start Wi-Fi hotspot: $firstErr; 2.4GHz-fallback[$retryErr]")
+        }
+        onBandFallbackSaved(prevCfg)
+        return true
+    }
+
+    fun stopStandaloneWifiHotspot(
+        context: Context,
+        isWifiApActive: (Context, Any?) -> Boolean,
+    ): Boolean {
+        val tm = context.getSystemService("tethering")
+        repeat(STOP_TETHERING_MAX_ATTEMPTS) {
+            if (tm != null) {
+                TetherNetworkBridge.stopTetheringType(tm, TetherUserService.TETHERING_WIFI)
+            }
+            TetherSoftApHelper.stopSoftApManagers(context)
+            repeat(STOP_POLLS_PER_ATTEMPT) {
+                if (!isWifiApActive(context, tm)) return true
+                runCatching { Thread.sleep(STOP_POLL_INTERVAL_MS) }
+            }
+        }
+        return !isWifiApActive(context, tm)
+    }
+
     fun startTetheringTypes(
         context: Context,
         tm: Any,
@@ -255,6 +293,34 @@ internal object TetherDownstreamController {
             )
             if (ethOk) activeTetheringTypes.add(TetherUserService.TETHERING_ETHERNET)
         }
+    }
+
+    fun attachToExistingHotspotWithVerification(
+        apAlreadyActive: Boolean,
+        stopConflicting: () -> Unit,
+        markWifiActiveAndStartExtras: () -> Unit,
+        verifyUpstream: (timeoutMs: Long) -> Boolean,
+        queryObservedUpstreams: () -> List<String>,
+        expectedIface: String,
+        onObservedPrimary: (String?) -> Unit,
+        reuseVerifyTimeoutMs: Long = 5_500L,
+    ) {
+        if (!apAlreadyActive) {
+            error("System Wi-Fi hotspot is not active (attach-only mode)")
+        }
+        stopConflicting()
+        if (verifyUpstream(reuseVerifyTimeoutMs)) {
+            markWifiActiveAndStartExtras()
+            return
+        }
+        val observedList = queryObservedUpstreams()
+        val primary = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, observedList)
+        onObservedPrimary(primary)
+        if (TetherUpstreamInspector.areAllUpstreamsLockedToExpected(expectedIface, observedList)) {
+            markWifiActiveAndStartExtras()
+            return
+        }
+        error("Hotspot upstream did not switch to $expectedIface without restarting Hotspot (observed=${primary ?: "none"})")
     }
 
     fun activateHotspotWithVerification(

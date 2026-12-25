@@ -5296,7 +5296,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bankPrivacyOpenDevSettings => 'Mở Tùy chọn nhà phát triển của máy';
 
   @override
-  String get tetherHubTitle => 'Phát Wi-Fi VPN (ADB / Shizuku)';
+  String get tetherHubTitle => 'Phát mạng & Chia sẻ VPN';
 
   @override
   String get tetherHubSubtitle =>
@@ -5924,7 +5924,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get hotspotRootFailed =>
-      'Không thể bật chia sẻ Root. Hãy đảm bảo TUN đang chạy và đã cấp quyền su.';
+      'Không thể bật chia sẻ Root. Hãy đảm bảo VPN TUN đang chạy, Điểm phát sóng Wi-Fi bật được và đã cấp quyền su.';
 
   @override
   String get hotspotRootShare => 'Chia sẻ xuyên suốt qua TUN (Root)';
@@ -7192,7 +7192,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tắt Gỡ lỗi USB & Gỡ lỗi không dây để qua app Bank mà không cần ẩn Tùy chọn nhà phát triển. Tạm dừng Phát Wi-Fi ADB cho tới khi bật lại.';
 
   @override
-  String get bankPrivacyHotspotCompatLabel => 'Phát Wi-Fi VPN (ADB)';
+  String get bankPrivacyHotspotCompatLabel => 'Phát Wi-Fi VPN';
 
   @override
   String get bankPrivacyHotspotCompatReady => 'Sẵn sàng (đang giữ Gỡ lỗi USB)';
@@ -7830,7 +7830,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Khám SIM 7 mục, thử host nền 0đ & ghi đè SNI thật';
 
   @override
-  String get adbSetupTitle => 'Quyền hệ thống (Root · ADB · Shizuku)';
+  String get adbSetupTitle => 'Quyền hệ thống';
 
   @override
   String get adbSetupDesc =>
@@ -8652,4 +8652,58 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get carrierDoctorPortsGeneralData =>
       'Đang có data 4G/5G nền (TLS 443 & HTTP 80 thông — không cần host 0đ riêng)';
+
+  @override
+  String get configApplyFailedTip => 'Không thể áp dụng thay đổi cấu hình';
+
+  @override
+  String get tetherProxyHeroSection => 'Phát Proxy LAN (HTTP / SOCKS5)';
+
+  @override
+  String get tetherGuideReadyTitle => 'Trạng thái quyền & Kết nối';
+
+  @override
+  String get tetherGuideRootEngineAutoShort => 'TestTun';
+
+  @override
+  String get tetherGuideRootEngineIptablesShort => 'iptables NAT';
+
+  @override
+  String get tetherWaitHotspotArmedTip =>
+      'Đã bật chế độ chờ phát VPN — kéo thanh máy bật Điểm phát sóng khi cần chia sẻ';
+
+  @override
+  String get tetherWaitHotspotSharingTip =>
+      'Đã bọc VPN vào Điểm phát sóng Wi-Fi đang bật';
+
+  @override
+  String get tetherWaitHotspotDisabledTip => 'Đã tắt chế độ chờ phát VPN';
+
+  @override
+  String get tetherWaitHotspotIdleDesc =>
+      'Bật sẵn chế độ chờ không tự phát Wi-Fi — tự bọc VPN khi bạn kéo thanh máy bật Điểm phát sóng';
+
+  @override
+  String get tetherWaitHotspotWaitingDesc =>
+      'Sẵn sàng · Kéo thanh trạng thái bật Điểm phát sóng Wi-Fi của máy để tự phát VPN';
+
+  @override
+  String get tetherWaitHotspotWaitingVpnDesc =>
+      'Đã chờ sẵn · Bật VPN rồi kéo thanh máy bật Điểm phát sóng để chia sẻ';
+
+  @override
+  String get tetherWaitHotspotNeedPermDesc =>
+      'Đang chờ quyền — mở Quyền hệ thống để kích hoạt lại';
+
+  @override
+  String get tetherWaitHotspotPausedBankDesc =>
+      'Tạm dừng khi Ẩn gỡ lỗi · Sẽ tự mở lại chế độ chờ khi bật gỡ lỗi (không tự phát Wi-Fi)';
+
+  @override
+  String get tetherStartSystemHotspotNowTitle =>
+      'Bật Điểm phát sóng Wi-Fi ngay';
+
+  @override
+  String get tetherStartSystemHotspotNowDesc =>
+      'Mở nhanh Điểm phát sóng của máy và tự gắn VPN ngay';
 }

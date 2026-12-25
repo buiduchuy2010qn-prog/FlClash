@@ -5,6 +5,7 @@ class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
   StreamSubscription<TrafficSample>? _trafficSubscription;
   var _trafficFeed = TrafficFeed.off;
+  var _trafficFeedGeneration = 0;
   bool _isUpdateDialogOpen = false;
   CancelToken? _updateCancelToken;
 
@@ -14,7 +15,12 @@ class CommonAction extends _$CommonAction {
     ref.listen(coreStatusProvider, (_, _) => _syncTrafficFeed());
     ref.listen(
       appSettingProvider.select((state) => state.onlyStatisticsProxy),
-      (_, _) => _syncTrafficFeed(),
+      (prev, next) {
+        if (prev != next) {
+          ref.read(dailyTrafficProvider.notifier).clearSessionBaseline();
+        }
+        _syncTrafficFeed();
+      },
     );
   }
 
@@ -74,6 +80,7 @@ class CommonAction extends _$CommonAction {
   }
 
   void _syncTrafficFeed() {
+    final generation = ++_trafficFeedGeneration;
     unawaited(_trafficSubscription?.cancel());
     _trafficSubscription = null;
     if (_trafficFeed == TrafficFeed.off ||
@@ -91,6 +98,10 @@ class CommonAction extends _$CommonAction {
         )
         .listen(
           (sample) {
+            if (generation != _trafficFeedGeneration ||
+                _trafficFeed == TrafficFeed.off) {
+              return;
+            }
             ref
                 .read(trafficsProvider.notifier)
                 .addTraffic(trafficOf(sample.up, sample.down));

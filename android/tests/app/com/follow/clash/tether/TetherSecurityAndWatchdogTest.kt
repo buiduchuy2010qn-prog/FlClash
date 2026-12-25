@@ -918,6 +918,19 @@ class TetherSecurityAndWatchdogTest {
         assertFalse(enableScript.contains("\$0 ~ (\"dev \" dev)"))
         assertTrue(enableScript.contains("\$(i+1)==dev"))
         assertTrue(enableScript.contains("t!=\"local\" && t!=\"main\""))
+        assertTrue(enableScript.contains("FLCLASH_NO_HOTSPOT_IFACE"))
+        assertTrue(enableScript.contains("APPLIED_COUNT"))
+        assertTrue(enableScript.contains("softap"))
+        assertTrue(enableScript.contains("ap_br_"))
+        assertTrue(RootHotspotManager.CLIENT_CACHE_MS >= 20_000L)
+        assertEquals(
+            listOf("softap0", "ap_br_wlan0", "ap_br_softap0", "swlan0"),
+            RootHotspotManager.filterDownstreamInterfaces(
+                candidateIfaces = listOf("wlan0", "softap0", "ap_br_wlan0", "ap_br_softap0", "swlan0", "tun0", "rmnet_data0"),
+                tunIface = "tun0",
+                upstreamDefaultIfaces = setOf("wlan0", "rmnet_data0"),
+            ),
+        )
 
         val blockCmd = TetherSoftApHelper.buildApplyIptablesBlockCmd(
             setOf("AA:BB:CC:DD:EE:01", "not-a-mac; id"),

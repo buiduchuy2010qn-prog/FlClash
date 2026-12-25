@@ -241,13 +241,6 @@ class TetherProxyConfigSection extends ConsumerWidget {
           trailing: const GlyphIcon(AppGlyphs.openExternal),
           onTap: onOpenSystemTethering,
         ),
-        if (allowLan && bankPrivacy?.usbDebuggingEnabled == true)
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.lock, color: colors.primary),
-            title: Text(l.tetherBankProxyHideDebugNow),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: onHideDebugNow,
-          ),
       ],
     );
   }
