@@ -67,6 +67,76 @@ String formatProxyEndpointLabel({
   return '$hostPart:$port';
 }
 
+TetherModePrerequisites _evaluateAdbPrerequisites(
+  AppLocalizations l, {
+  required ShizukuTetherStatus status,
+  required TetherModeAccess access,
+  required bool hasRoot,
+  required bool isVpnRunning,
+  BankPrivacyStatus? bankPrivacy,
+}) {
+  final sdkOk = status.sdkInt == 0 || status.sdkInt >= 30;
+  final privOk =
+      hasRoot ||
+      status.active ||
+      access.isAdbReady ||
+      access.isShizukuReady ||
+      status.adbDaemonAlive ||
+      status.adbTcpActivePort > 0 ||
+      status.state == ShizukuState.ready ||
+      status.state == ShizukuState.active;
+  final backend = resolveActiveTetherBackendLabel(
+    l,
+    status: status,
+    access: access,
+  );
+  final activeBankMode =
+      bankPrivacy?.activeStealthMode ?? bankPrivacy?.stealthMode;
+  final bankHidingDebug =
+      status.waitHotspotPausedByBank ||
+      (bankPrivacy != null &&
+          bankPrivacy.supported &&
+          bankPrivacy.stealthActive &&
+          activeBankMode != 'keep_hotspot');
+  final bankOk = hasRoot || !bankHidingDebug;
+  return TetherModePrerequisites(
+    items: [
+      TetherRequirementItem(
+        id: TetherRequirementId.sdk11,
+        title: l.tetherReqSdkTitle,
+        subtitle: sdkOk ? l.tetherReqSdkMet : l.tetherReqSdkUnmet,
+        met: sdkOk,
+        blocking: true,
+        actionLabel: sdkOk ? null : l.tetherReqActionFix,
+      ),
+      TetherRequirementItem(
+        id: TetherRequirementId.privilege,
+        title: l.tetherReqPrivTitle,
+        subtitle: privOk ? l.tetherReqPrivMet(backend) : l.tetherReqPrivUnmet,
+        met: privOk,
+        blocking: true,
+        actionLabel: privOk ? null : l.tetherReqActionFix,
+      ),
+      TetherRequirementItem(
+        id: TetherRequirementId.bankPrivacy,
+        title: l.tetherReqBankTitle,
+        subtitle: bankOk ? l.tetherReqBankMet : l.tetherReqBankUnmet,
+        met: bankOk,
+        blocking: true,
+        actionLabel: bankOk ? null : l.tetherReqActionFix,
+      ),
+      TetherRequirementItem(
+        id: TetherRequirementId.vpnRunning,
+        title: l.tetherReqVpnTitle,
+        subtitle: isVpnRunning ? l.tetherReqVpnMet : l.tetherReqVpnUnmet,
+        met: isVpnRunning,
+        blocking: true,
+        actionLabel: isVpnRunning ? null : l.tetherReqActionStartVpn,
+      ),
+    ],
+  );
+}
+
 TetherModePrerequisites evaluateTetherModePrerequisites(
   AppLocalizations l, {
   required TetherShareMode mode,
@@ -80,67 +150,13 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
 }) {
   switch (mode) {
     case TetherShareMode.autoTesttun:
-      final sdkOk = status.sdkInt == 0 || status.sdkInt >= 30;
-      final privOk =
-          hasRoot ||
-          status.active ||
-          access.isAdbReady ||
-          access.isShizukuReady ||
-          status.adbDaemonAlive ||
-          status.adbTcpActivePort > 0 ||
-          status.state == ShizukuState.ready ||
-          status.state == ShizukuState.active;
-      final backend = resolveActiveTetherBackendLabel(
+      return _evaluateAdbPrerequisites(
         l,
         status: status,
         access: access,
-      );
-      final activeBankMode =
-          bankPrivacy?.activeStealthMode ?? bankPrivacy?.stealthMode;
-      final bankHidingDebug =
-          status.waitHotspotPausedByBank ||
-          (bankPrivacy != null &&
-              bankPrivacy.supported &&
-              bankPrivacy.stealthActive &&
-              activeBankMode != 'keep_hotspot');
-      final bankOk = hasRoot || !bankHidingDebug;
-      return TetherModePrerequisites(
-        items: [
-          TetherRequirementItem(
-            id: TetherRequirementId.sdk11,
-            title: l.tetherReqSdkTitle,
-            subtitle: sdkOk ? l.tetherReqSdkMet : l.tetherReqSdkUnmet,
-            met: sdkOk,
-            blocking: true,
-            actionLabel: sdkOk ? null : l.tetherReqActionFix,
-          ),
-          TetherRequirementItem(
-            id: TetherRequirementId.privilege,
-            title: l.tetherReqPrivTitle,
-            subtitle: privOk
-                ? l.tetherReqPrivMet(backend)
-                : l.tetherReqPrivUnmet,
-            met: privOk,
-            blocking: true,
-            actionLabel: privOk ? null : l.tetherReqActionFix,
-          ),
-          TetherRequirementItem(
-            id: TetherRequirementId.bankPrivacy,
-            title: l.tetherReqBankTitle,
-            subtitle: bankOk ? l.tetherReqBankMet : l.tetherReqBankUnmet,
-            met: bankOk,
-            blocking: true,
-            actionLabel: bankOk ? null : l.tetherReqActionFix,
-          ),
-          TetherRequirementItem(
-            id: TetherRequirementId.vpnRunning,
-            title: l.tetherReqVpnTitle,
-            subtitle: isVpnRunning ? l.tetherReqVpnMet : l.tetherReqVpnUnmet,
-            met: isVpnRunning,
-            blocking: true,
-            actionLabel: isVpnRunning ? null : l.tetherReqActionStartVpn,
-          ),
-        ],
+        hasRoot: hasRoot,
+        isVpnRunning: isVpnRunning,
+        bankPrivacy: bankPrivacy,
       );
     case TetherShareMode.rootIptables:
       return TetherModePrerequisites(

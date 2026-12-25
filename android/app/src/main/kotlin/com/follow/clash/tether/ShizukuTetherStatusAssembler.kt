@@ -439,6 +439,16 @@ internal class ShizukuTetherStatusAssembler {
             isBankPrivacyActive = { com.follow.clash.DeveloperPrivacyManager.isBankPrivacyActive(app) },
             enableRootWithAutoVpn = {
                 startWithAutoVpnWith(
+                    isAlreadyActive = { RootHotspotManager.isActive },
+                    getStatus = { ShizukuTetherManager.getStatus(app) },
+                    hasPrivilege = { hasRoot && RootTetherLauncher.canUseRoot() },
+                    resolvePrivilegeError = {
+                        "need_root" to app.localizedString(
+                            CommonR.string.hotspot_tile_toast_need_root,
+                            "Root access (su) and active VPN tunnel are required",
+                        )
+                    },
+                    setLastError = setLastError,
                     isStandbyActive = { VpnService.isStandbyActive },
                     resumeFromStandby = {
                         com.follow.clash.AutoVpnController.notifyManualAction()
@@ -448,7 +458,7 @@ internal class ShizukuTetherStatusAssembler {
                     isRunRequested = { ServiceState.isRunRequested },
                     isRunning = { ServiceState.isRunning },
                     runState = { ServiceState.runState.value },
-                    startVpn = { ServiceState.handleStartActionWithResult() },
+                    requestVpnStart = { ServiceState.handleStartAction() },
                     startTether = { vpnReady ->
                         if (!vpnReady) {
                             val msg = app.localizedString(

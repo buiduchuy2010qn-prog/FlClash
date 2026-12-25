@@ -244,56 +244,20 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     }());
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildQuickGrid(
+    BuildContext context, {
+    required bool isAndroid,
+    required bool dense,
+    required NetworkModeChoice mode,
+    required String dpiSub,
+    required String? dpiBadge,
+    required String hotspotSub,
+    required Color? hotspotAccent,
+    required String bankSub,
+    required Color? bankAccent,
+  }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final mode = ref.watch(currentNetworkModeProvider);
-    final autoDecoy = ref.watch(autoDecoySniProvider);
-    final customDecoy = ref.watch(customDecoySniProvider);
-    final tlsFragment = ref.watch(tlsFragmentProvider);
-    final rootHotspot = ref.watch(rootHotspotShareProvider);
-    final isVpnRunning = ref.watch(isStartProvider);
-    final preferredMode = parseTetherShareMode(
-      ref.watch(tetherPreferredShareModeProvider),
-    );
-    final allowLan = ref.watch(
-      patchClashConfigProvider.select((s) => s.allowLan),
-    );
-    final mixedPort = ref.watch(
-      patchClashConfigProvider.select((s) => s.mixedPort),
-    );
-    final isAndroid =
-        system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
-    ref.listen<bool>(appVisibleProvider, (prev, next) {
-      if (prev != true && next && isAndroid) {
-        unawaited(_refreshAndroidStatus());
-      }
-    });
-    ref.listen<bool>(isStartProvider, (prev, next) {
-      if (prev != next && isAndroid) {
-        unawaited(_refreshAndroidStatus());
-      }
-    });
-    final density = DashboardDensityScope.of(context);
-    final dense = isAndroid && density.isDesktop;
-    final dpiBadge = (autoDecoy || customDecoy.trim().isNotEmpty)
-        ? 'Decoy'
-        : (tlsFragment ? 'Fragment' : null);
-    final dpiSub = dpiBadge != null
-        ? '${_modeShort(context, mode)} · $dpiBadge'
-        : _modeShort(context, mode);
-    final (hotspotSub, hotspotAccent) = _hotspotTileState(
-      context,
-      isAndroid: isAndroid,
-      isVpnRunning: isVpnRunning,
-      allowLan: allowLan,
-      mixedPort: mixedPort,
-      rootHotspot: rootHotspot,
-      preferredMode: preferredMode,
-    );
-    final (bankSub, bankAccent) = _bankTileState(context);
-
     final dpiTile = _tile(
       context,
       glyph: AppGlyphs.bolt,
@@ -370,6 +334,68 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
           ],
         ],
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = ref.watch(currentNetworkModeProvider);
+    final autoDecoy = ref.watch(autoDecoySniProvider);
+    final customDecoy = ref.watch(customDecoySniProvider);
+    final tlsFragment = ref.watch(tlsFragmentProvider);
+    final rootHotspot = ref.watch(rootHotspotShareProvider);
+    final isVpnRunning = ref.watch(isStartProvider);
+    final preferredMode = parseTetherShareMode(
+      ref.watch(tetherPreferredShareModeProvider),
+    );
+    final allowLan = ref.watch(
+      patchClashConfigProvider.select((s) => s.allowLan),
+    );
+    final mixedPort = ref.watch(
+      patchClashConfigProvider.select((s) => s.mixedPort),
+    );
+    final isAndroid =
+        system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
+    ref.listen<bool>(appVisibleProvider, (prev, next) {
+      if (prev != true && next && isAndroid) {
+        unawaited(_refreshAndroidStatus());
+      }
+    });
+    ref.listen<bool>(isStartProvider, (prev, next) {
+      if (prev != next && isAndroid) {
+        unawaited(_refreshAndroidStatus());
+      }
+    });
+    final density = DashboardDensityScope.of(context);
+    final dense = isAndroid && density.isDesktop;
+    final dpiBadge = (autoDecoy || customDecoy.trim().isNotEmpty)
+        ? 'Decoy'
+        : (tlsFragment ? 'Fragment' : null);
+    final dpiSub = dpiBadge != null
+        ? '${_modeShort(context, mode)} · $dpiBadge'
+        : _modeShort(context, mode);
+    final (hotspotSub, hotspotAccent) = _hotspotTileState(
+      context,
+      isAndroid: isAndroid,
+      isVpnRunning: isVpnRunning,
+      allowLan: allowLan,
+      mixedPort: mixedPort,
+      rootHotspot: rootHotspot,
+      preferredMode: preferredMode,
+    );
+    final (bankSub, bankAccent) = _bankTileState(context);
+
+    return _buildQuickGrid(
+      context,
+      isAndroid: isAndroid,
+      dense: dense,
+      mode: mode,
+      dpiSub: dpiSub,
+      dpiBadge: dpiBadge,
+      hotspotSub: hotspotSub,
+      hotspotAccent: hotspotAccent,
+      bankSub: bankSub,
+      bankAccent: bankAccent,
     );
   }
 }

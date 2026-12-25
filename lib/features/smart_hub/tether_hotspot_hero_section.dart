@@ -305,10 +305,98 @@ class TetherHotspotHeroSection extends StatelessWidget {
     );
   }
 
+  Widget _buildHeroSection(
+    BuildContext context, {
+    required bool effectiveActive,
+    required bool isLiveActive,
+    required bool canEnable,
+    required String backendLabel,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final canOperate = canEnable || effectiveActive;
+    return generateSection(
+      title: shareMode == TetherShareMode.proxyLan
+          ? l.tetherProxyHeroSection
+          : l.tetherHotspotSection,
+      items: [
+        _dimmedWrap(
+          canOperate,
+          ListItem.toggle(
+            leading: toggling
+                ? const ActivityIndicator(size: 18)
+                : GlyphIcon(
+                    effectiveActive ? AppGlyphs.wifi : AppGlyphs.wifiOff,
+                    color: isLiveActive
+                        ? colors.success
+                        : (effectiveActive || !canOperate
+                              ? colors.warning
+                              : null),
+                  ),
+            title: Text(_heroTitle(l)),
+            subtitle: _buildHeroSubtitle(context, backendLabel),
+            value: effectiveActive,
+            onChanged: toggling
+                ? null
+                : (v) {
+                    if (v && !canEnable) {
+                      final blocker = prerequisites?.firstBlocker;
+                      if (blocker != null && onFixRequirement != null) {
+                        onFixRequirement!(blocker.id);
+                      } else {
+                        onRequestModePermission();
+                      }
+                      return;
+                    }
+                    onToggleHotspot(v);
+                  },
+          ),
+        ),
+        if (shareMode == TetherShareMode.autoTesttun &&
+            status.active &&
+            !toggling)
+          DetailRow.stacked(
+            title: l.tetherUpstreamRouteLabel,
+            value: switch (status.upstreamStatus) {
+              'vpn_locked' => l.tetherUpstreamVpnLocked(
+                status.upstreamIface.isNotEmpty ? status.upstreamIface : 'VPN',
+              ),
+              'healing' || 'leaked' => l.tetherUpstreamHealing,
+              _ => l.tetherUpstreamVerifying,
+            },
+          ),
+        if (_isWaitArmedForMode &&
+            !_isActivelySharingForMode &&
+            status.waitHotspotState == 'waiting' &&
+            !status.wifiHotspotActive &&
+            onStartSystemHotspotNow != null)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.wifi, color: colors.primary),
+            title: Text(l.tetherStartSystemHotspotNowTitle),
+            subtitle: Text(l.tetherStartSystemHotspotNowDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: toggling ? null : onStartSystemHotspotNow,
+          ),
+        if (shareMode == TetherShareMode.autoTesttun &&
+            !toggling &&
+            !status.active &&
+            !_isWaitArmedForMode &&
+            status.wifiHotspotActive &&
+            canEnable)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
+            title: Text(l.tetherSystemHotspotOnWarnTitle),
+            subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: () => onToggleHotspot(true),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final colors = context.colorScheme;
     final effectiveActive = pendingActive ?? _isSelectedModeActive;
     final isLiveActive = switch (shareMode) {
       TetherShareMode.proxyLan => effectiveActive && isVpnRunning,
@@ -329,7 +417,6 @@ class TetherHotspotHeroSection extends StatelessWidget {
       access: modeAccess,
     );
     final canEnable = prerequisites?.canEnable ?? modeAccess.isReady;
-    final canOperate = canEnable || effectiveActive;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -348,84 +435,12 @@ class TetherHotspotHeroSection extends StatelessWidget {
           ),
           const SizedBox(height: infoSectionSpacing),
         ],
-        generateSection(
-          title: shareMode == TetherShareMode.proxyLan
-              ? l.tetherProxyHeroSection
-              : l.tetherHotspotSection,
-          items: [
-            _dimmedWrap(
-              canOperate,
-              ListItem.toggle(
-                leading: toggling
-                    ? const ActivityIndicator(size: 18)
-                    : GlyphIcon(
-                        effectiveActive ? AppGlyphs.wifi : AppGlyphs.wifiOff,
-                        color: isLiveActive
-                            ? colors.success
-                            : (effectiveActive || !canOperate
-                                  ? colors.warning
-                                  : null),
-                      ),
-                title: Text(_heroTitle(l)),
-                subtitle: _buildHeroSubtitle(context, backendLabel),
-                value: effectiveActive,
-                onChanged: toggling
-                    ? null
-                    : (v) {
-                        if (v && !canEnable) {
-                          final blocker = prerequisites?.firstBlocker;
-                          if (blocker != null && onFixRequirement != null) {
-                            onFixRequirement!(blocker.id);
-                          } else {
-                            onRequestModePermission();
-                          }
-                          return;
-                        }
-                        onToggleHotspot(v);
-                      },
-              ),
-            ),
-            if (shareMode == TetherShareMode.autoTesttun &&
-                status.active &&
-                !toggling)
-              DetailRow.stacked(
-                title: l.tetherUpstreamRouteLabel,
-                value: switch (status.upstreamStatus) {
-                  'vpn_locked' => l.tetherUpstreamVpnLocked(
-                    status.upstreamIface.isNotEmpty
-                        ? status.upstreamIface
-                        : 'VPN',
-                  ),
-                  'healing' || 'leaked' => l.tetherUpstreamHealing,
-                  _ => l.tetherUpstreamVerifying,
-                },
-              ),
-            if (_isWaitArmedForMode &&
-                !_isActivelySharingForMode &&
-                status.waitHotspotState == 'waiting' &&
-                !status.wifiHotspotActive &&
-                onStartSystemHotspotNow != null)
-              ListItem(
-                leading: GlyphIcon(AppGlyphs.wifi, color: colors.primary),
-                title: Text(l.tetherStartSystemHotspotNowTitle),
-                subtitle: Text(l.tetherStartSystemHotspotNowDesc),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: toggling ? null : onStartSystemHotspotNow,
-              ),
-            if (shareMode == TetherShareMode.autoTesttun &&
-                !toggling &&
-                !status.active &&
-                !_isWaitArmedForMode &&
-                status.wifiHotspotActive &&
-                canEnable)
-              ListItem(
-                leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-                title: Text(l.tetherSystemHotspotOnWarnTitle),
-                subtitle: Text(l.tetherSystemHotspotOnWarnDesc),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: () => onToggleHotspot(true),
-              ),
-          ],
+        _buildHeroSection(
+          context,
+          effectiveActive: effectiveActive,
+          isLiveActive: isLiveActive,
+          canEnable: canEnable,
+          backendLabel: backendLabel,
         ),
         if (shareMode != TetherShareMode.proxyLan) ...[
           const SizedBox(height: infoSectionSpacing),
