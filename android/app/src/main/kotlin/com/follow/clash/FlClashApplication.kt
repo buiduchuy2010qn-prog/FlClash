@@ -30,13 +30,17 @@ class FlClashApplication : Application() {
                 BankGuardService.sync(appCtx)
                 GlobalState.launch(Dispatchers.IO) {
                     tetherLifecycleMutex.withLock {
-                        if (!ServiceState.isVpnRunning) return@withLock
+                        if (!ServiceState.isVpnRunning || com.follow.clash.service.VpnService.isStandbyActive) {
+                            return@withLock
+                        }
                         if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
                             ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
                         } else if (
                             (ShizukuTetherManager.isAutoShareOnVpn(appCtx) ||
                                 ShizukuTetherManager.shouldRestoreSession(appCtx)) &&
-                            !ShizukuTetherManager.isActive()
+                            !ShizukuTetherManager.isActive() &&
+                            !RootHotspotManager.isActive &&
+                            !RootHotspotManager.isPendingRestartRestore
                         ) {
                             ShizukuTetherManager.start(appCtx, vpnRunning = true)
                         }

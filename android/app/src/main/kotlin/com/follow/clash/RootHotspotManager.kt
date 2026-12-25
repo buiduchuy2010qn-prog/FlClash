@@ -14,7 +14,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.LiveTelemetry
+import com.follow.clash.service.VpnService
 import com.follow.clash.tether.HotspotClientStore
+import com.follow.clash.tether.ShizukuTetherManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,6 +84,9 @@ object RootHotspotManager {
     val isActive: Boolean
         get() = mutableActiveState.value
 
+    internal val isPendingRestartRestore: Boolean
+        get() = restoreAfterVpnRestart
+
     internal fun sanitizeBlockedMacs(macs: Iterable<String>): List<String> = macs
         .map { it.trim().lowercase() }
         .filter { MAC_REGEX.matches(it) && it != "00:00:00:00:00:00" }
@@ -128,6 +134,13 @@ object RootHotspotManager {
         persistedActive: Boolean,
         isVpnRunning: Boolean,
     ): Boolean = !inMemoryActive && persistedActive && !isVpnRunning
+
+    internal fun shouldRestoreAfterVpnRestart(
+        restorePending: Boolean,
+        inMemoryActive: Boolean,
+        isVpnRunning: Boolean,
+        isStandbyActive: Boolean,
+    ): Boolean = (restorePending || inMemoryActive) && isVpnRunning && !isStandbyActive
 
     internal fun parseTunRouteTable(
         ipRouteTableAllOutput: String,
@@ -371,11 +384,29 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
     }
 
     fun restoreAfterVpnRestartIfNeeded(context: Context) {
-        synchronized(scriptLock) {
-            if (!restoreAfterVpnRestart && !isActive) return
-            restoreAfterVpnRestart = false
-            enableLocked(context)
+        restoreAfterVpnRestartIfNeededWith(
+            isVpnRunning = { ServiceState.isVpnRunning },
+            isStandbyActive = { VpnService.isStandbyActive },
+            enableAction = { enableLocked(context) },
+        )
+    }
+
+    internal fun restoreAfterVpnRestartIfNeededWith(
+        isVpnRunning: () -> Boolean,
+        isStandbyActive: () -> Boolean,
+        enableAction: () -> Boolean,
+    ): Boolean = synchronized(scriptLock) {
+        if (!shouldRestoreAfterVpnRestart(
+                restorePending = restoreAfterVpnRestart,
+                inMemoryActive = isActive,
+                isVpnRunning = isVpnRunning(),
+                isStandbyActive = isStandbyActive(),
+            )
+        ) {
+            return false
         }
+        restoreAfterVpnRestart = false
+        enableAction()
     }
 
     fun enable(context: Context): Boolean = synchronized(scriptLock) {
@@ -390,6 +421,9 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
             setPersistedActive(app, false)
             releaseKeepAwakeLocks()
             unregisterMonitorsLocked()
+            if (!ShizukuTetherManager.isActive()) {
+                LiveTelemetry.updateHotspot(false, 0)
+            }
             HotspotTileService.requestSync(app)
             return false
         }
@@ -401,9 +435,13 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         if (ok) {
             acquireKeepAwakeLocks(app)
             registerMonitorsLocked(app)
+            LiveTelemetry.updateHotspot(true, cachedClients.size)
         } else {
             releaseKeepAwakeLocks()
             unregisterMonitorsLocked()
+            if (!ShizukuTetherManager.isActive()) {
+                LiveTelemetry.updateHotspot(false, 0)
+            }
         }
         HotspotTileService.requestSync(app)
         return ok
@@ -424,6 +462,9 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         if (!hasSuBinary()) {
             mutableActiveState.value = false
             setPersistedActive(app, false)
+            if (!ShizukuTetherManager.isActive()) {
+                LiveTelemetry.updateHotspot(false, 0)
+            }
             app?.let(HotspotTileService::requestSync)
             return true
         }
@@ -431,6 +472,9 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         mutableActiveState.value = false
         if (ok) {
             setPersistedActive(app, false)
+        }
+        if (!ShizukuTetherManager.isActive()) {
+            LiveTelemetry.updateHotspot(false, 0)
         }
         app?.let(HotspotTileService::requestSync)
         return ok
@@ -476,7 +520,9 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
             pendingReapply = reapplyExecutor.schedule(
                 {
                     synchronized(scriptLock) {
-                        if (!isActive || !ServiceState.isVpnRunning || !hasSuBinary()) return@synchronized
+                        if (!isActive || !ServiceState.isVpnRunning || VpnService.isStandbyActive || !hasSuBinary()) {
+                            return@synchronized
+                        }
                         val blocked = runCatching {
                             HotspotClientStore.effectiveBlockedMacs(app)
                         }.getOrDefault(activeBlockedMacs)

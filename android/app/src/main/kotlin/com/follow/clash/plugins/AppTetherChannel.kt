@@ -22,7 +22,33 @@ internal class AppTetherChannel(
     private val systemActions: AppSystemActions,
     private val reply: (Result, suspend () -> Any?) -> Unit,
     private val onMainThread: (() -> Unit) -> Unit,
+    private val hotspotOps: HotspotOps = DefaultHotspotOps,
 ) {
+    internal interface HotspotOps {
+        fun prepareShizukuForVpnRestart()
+        fun prepareRootForVpnRestart(context: Context)
+        fun isShizukuActive(): Boolean
+        fun stopShizuku(context: Context)
+        fun isStandbyActive(): Boolean
+        suspend fun resumeFromStandby(): Boolean
+        fun enableRootHotspot(context: Context): Boolean
+        fun disableRootHotspot(context: Context): Boolean
+        fun isRootHotspotActive(): Boolean
+    }
+
+    private object DefaultHotspotOps : HotspotOps {
+        override fun prepareShizukuForVpnRestart() = ShizukuTetherManager.prepareForVpnRestart()
+        override fun prepareRootForVpnRestart(context: Context) = RootHotspotManager.prepareForVpnRestart(context)
+        override fun isShizukuActive(): Boolean = ShizukuTetherManager.isActive()
+        override fun stopShizuku(context: Context) {
+            ShizukuTetherManager.stop(context)
+        }
+        override fun isStandbyActive(): Boolean = VpnService.isStandbyActive
+        override suspend fun resumeFromStandby(): Boolean = ServiceState.resumeFromStandby()
+        override fun enableRootHotspot(context: Context): Boolean = RootHotspotManager.enable(context)
+        override fun disableRootHotspot(context: Context): Boolean = RootHotspotManager.disable(context)
+        override fun isRootHotspotActive(): Boolean = RootHotspotManager.isActive
+    }
     fun handle(call: MethodCall, result: Result): Boolean {
         when (call.method) {
             "getShizukuTetherStatus" -> reply(result) {
@@ -78,8 +104,8 @@ internal class AppTetherChannel(
             }
 
             "prepareHotspotForVpnRestart" -> {
-                ShizukuTetherManager.prepareForVpnRestart()
-                RootHotspotManager.prepareForVpnRestart(application)
+                hotspotOps.prepareShizukuForVpnRestart()
+                hotspotOps.prepareRootForVpnRestart(application)
                 result.success(true)
             }
 
@@ -197,24 +223,24 @@ internal class AppTetherChannel(
 
             "setRootHotspotShare" -> reply(result) {
                 if (call.argument<Boolean>("enabled") == true) {
-                    if (ShizukuTetherManager.isActive()) {
-                        ShizukuTetherManager.stop(application)
+                    if (hotspotOps.isShizukuActive()) {
+                        hotspotOps.stopShizuku(application)
                     }
-                    if (VpnService.isStandbyActive) {
-                        ServiceState.resumeFromStandby()
-                        if (VpnService.isStandbyActive) {
+                    if (hotspotOps.isStandbyActive()) {
+                        hotspotOps.resumeFromStandby()
+                        if (hotspotOps.isStandbyActive()) {
                             return@reply false
                         }
                     }
-                    RootHotspotManager.enable(application)
+                    hotspotOps.enableRootHotspot(application)
                 } else {
-                    RootHotspotManager.disable(application)
+                    hotspotOps.disableRootHotspot(application)
                     false
                 }
             }
 
             "isRootHotspotActive", "getRootHotspotStatus" -> {
-                result.success(RootHotspotManager.isActive)
+                result.success(hotspotOps.isRootHotspotActive())
             }
 
             else -> return false

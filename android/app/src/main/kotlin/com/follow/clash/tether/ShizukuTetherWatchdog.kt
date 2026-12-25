@@ -409,7 +409,7 @@ internal object ShizukuTetherWatchdog {
             val binderUp = isHelperBinderAlive(svc)
             val svcUp = binderUp && svc != null && runCatching { svc.isTetheringActive }.getOrDefault(false)
             val hotspotUp = svcUp && runCatching { svc.isWifiHotspotActive }.getOrDefault(false)
-            val vpnRunning = ServiceState.isVpnRunning
+            val vpnRunning = ServiceState.isVpnRunning && !com.follow.clash.service.VpnService.isStandbyActive
             val vpnStartingOrRequested = !vpnRunning && (
                 host.isInVpnRestartGrace() ||
                     ServiceState.runState.value == RunState.STARTING ||

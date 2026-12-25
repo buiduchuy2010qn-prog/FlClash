@@ -70,7 +70,11 @@ internal class ShizukuTetherStatusAssembler {
         ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }
-        if (isRunning && (activeHelper == null || !binder.isServiceHealthy(activeHelper)) && ServiceState.isVpnRunning) {
+        if (isRunning &&
+            (activeHelper == null || !binder.isServiceHealthy(activeHelper)) &&
+            ServiceState.isVpnRunning &&
+            !VpnService.isStandbyActive
+        ) {
             healNowAsync(context)
         }
         if (ShizukuTetherStatusAndDiag.shouldClearStaleError(isRunning, daemonAlive, state, currentLastError())) {
@@ -274,66 +278,154 @@ internal class ShizukuTetherStatusAssembler {
     ): Map<String, Any?> {
         val app = context.applicationContext
         ShizukuTetherManager.setIncludeUsb(app, includeUsb)
-        if (ShizukuTetherManager.isActive()) return mapOf("ok" to true, "status" to ShizukuTetherManager.getStatus(app))
-        if (!ShizukuTetherManager.isShizukuUsable() &&
-            !ShizukuTetherManager.isAdbReady(app) &&
-            !RootTetherLauncher.hasSuBinary()
-        ) {
-            val (_, state) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(app, isRunning = false)
-            val err = app.localizedString(
-                CommonR.string.tether_err_need_privilege,
-                "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
-            )
+        return startWithAutoVpnWith(
+            isAlreadyActive = ShizukuTetherManager::isActive,
+            getStatus = { ShizukuTetherManager.getStatus(app) },
+            hasPrivilege = {
+                ShizukuTetherManager.isShizukuUsable() ||
+                    ShizukuTetherManager.isAdbReady(app) ||
+                    RootTetherLauncher.hasSuBinary()
+            },
+            resolvePrivilegeError = {
+                val (_, state) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(app, isRunning = false)
+                val err = app.localizedString(
+                    CommonR.string.tether_err_need_privilege,
+                    "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+                )
+                state to err
+            },
+            setLastError = setLastError,
+            isStandbyActive = { VpnService.isStandbyActive },
+            resumeFromStandby = { ServiceState.resumeFromStandby() },
+            isVpnRunning = { ServiceState.isVpnRunning },
+            isRunRequested = { ServiceState.isRunRequested },
+            isRunning = { ServiceState.isRunning },
+            runState = { ServiceState.runState.value },
+            requestVpnStart = { ServiceState.handleStartAction() },
+            startTether = { vpnReady ->
+                withContext(Dispatchers.IO) {
+                    ShizukuTetherManager.start(app, vpnRunning = vpnReady, includeUsb = includeUsb)
+                }
+            },
+        )
+    }
+
+    internal suspend fun startWithAutoVpnWith(
+        isAlreadyActive: () -> Boolean,
+        getStatus: () -> Map<String, Any?>,
+        hasPrivilege: () -> Boolean,
+        resolvePrivilegeError: () -> Pair<String, String>,
+        setLastError: (String) -> Unit,
+        isStandbyActive: () -> Boolean,
+        resumeFromStandby: suspend () -> Boolean,
+        isVpnRunning: () -> Boolean,
+        isRunRequested: () -> Boolean,
+        isRunning: () -> Boolean,
+        runState: () -> RunState,
+        requestVpnStart: suspend () -> Unit,
+        startTether: suspend (vpnReady: Boolean) -> Map<String, Any?>,
+        nowMs: () -> Long = System::currentTimeMillis,
+        sleepMs: suspend (Long) -> Unit = { delay(it) },
+    ): Map<String, Any?> {
+        if (isAlreadyActive()) return mapOf("ok" to true, "status" to getStatus())
+        if (!hasPrivilege()) {
+            val (state, err) = resolvePrivilegeError()
             setLastError(err)
             return mapOf("ok" to false, "error" to state, "message" to err)
         }
-        if (VpnService.isStandbyActive) {
-            ServiceState.resumeFromStandby()
+        if (isStandbyActive()) {
+            resumeFromStandby()
         }
-        if (!ServiceState.isVpnRunning) {
-            if (!ServiceState.isRunRequested) {
-                ServiceState.handleStartAction()
+        if (!isVpnRunning()) {
+            if (!isRunRequested()) {
+                requestVpnStart()
             }
-            val startedAt = System.currentTimeMillis()
+            val startedAt = nowMs()
             val deadline = startedAt + 12_000L
-            while (System.currentTimeMillis() < deadline) {
-                if (ServiceState.isVpnRunning) break
-                val elapsed = System.currentTimeMillis() - startedAt
-                if (ServiceState.isRunning && !ServiceState.isVpnRunning && ServiceState.runState.value == RunState.STARTED) {
+            while (nowMs() < deadline) {
+                if (isVpnRunning()) break
+                val elapsed = nowMs() - startedAt
+                if (isRunning() && !isVpnRunning() && runState() == RunState.STARTED) {
                     break
                 }
                 if (elapsed > 1500L &&
-                    ServiceState.runState.value == RunState.STOPPED &&
-                    !ServiceState.isRunRequested
+                    runState() == RunState.STOPPED &&
+                    !isRunRequested()
                 ) {
                     break
                 }
-                delay(120L)
+                sleepMs(120L)
             }
         }
-        val vpnReady = ServiceState.isVpnRunning && !VpnService.isStandbyActive
-        return withContext(Dispatchers.IO) {
-            ShizukuTetherManager.start(app, vpnRunning = vpnReady, includeUsb = includeUsb)
-        }
+        val vpnReady = isVpnRunning() && !isStandbyActive()
+        return startTether(vpnReady)
     }
 
-    suspend fun toggleFromTile(context: Context, alertId: Int) {
-        val app = context.applicationContext
-        if (ShizukuTetherManager.isActive()) {
-            withContext(Dispatchers.IO) { ShizukuTetherManager.stop(app) }
-            return
-        }
-        val res = ShizukuTetherManager.startWithAutoVpn(app)
-        if (res["ok"] != true) {
-            val msg = res["message"]?.toString().orEmpty().ifEmpty {
-                app.localizedString(CommonR.string.tether_notif_hotspot_failed, "Could not start VPN hotspot.")
+    internal fun resumeOrHealAfterVpnStart(
+        vpnRunning: Boolean,
+        standbyActive: Boolean,
+        sessionActive: Boolean,
+        coreTetherTunRunning: () -> Boolean,
+        shouldRestoreSession: () -> Boolean,
+        tryHeal: () -> Unit,
+        startHotspot: () -> Unit,
+    ): Boolean {
+        if (!vpnRunning || standbyActive) return false
+        if (sessionActive) {
+            if (!coreTetherTunRunning()) {
+                tryHeal()
+                return true
             }
-            app.postAlertNotification(
-                id = alertId,
-                title = app.localizedString(CommonR.string.tether_notif_hotspot_title, "FlClash VPN Hotspot"),
-                body = msg,
-            )
+            return false
         }
+        if (shouldRestoreSession()) {
+            startHotspot()
+            return true
+        }
+        return false
+    }
+
+    suspend fun toggleFromTile(context: Context, alertId: Int): ShizukuTetherManager.TileToggleResult {
+        val app = context.applicationContext
+        return toggleFromTileWith(
+            isShizukuActive = ShizukuTetherManager::isActive,
+            isRootActive = { RootHotspotManager.isActive },
+            stopShizuku = { withContext(Dispatchers.IO) { ShizukuTetherManager.stop(app) } },
+            disableRoot = { withContext(Dispatchers.IO) { RootHotspotManager.disable(app) } },
+            startWithAutoVpn = { ShizukuTetherManager.startWithAutoVpn(app) },
+            postFailureAlert = { msg ->
+                app.postAlertNotification(
+                    id = alertId,
+                    title = app.localizedString(CommonR.string.tether_notif_hotspot_title, "FlClash VPN Hotspot"),
+                    body = msg.ifEmpty {
+                        app.localizedString(CommonR.string.tether_notif_hotspot_failed, "Could not start VPN hotspot.")
+                    },
+                )
+            },
+        )
+    }
+
+    internal suspend fun toggleFromTileWith(
+        isShizukuActive: () -> Boolean,
+        isRootActive: () -> Boolean,
+        stopShizuku: suspend () -> Unit,
+        disableRoot: suspend () -> Unit,
+        startWithAutoVpn: suspend () -> Map<String, Any?>,
+        postFailureAlert: (String) -> Unit,
+    ): ShizukuTetherManager.TileToggleResult {
+        val shizukuActive = isShizukuActive()
+        val rootActive = isRootActive()
+        if (shizukuActive || rootActive) {
+            if (shizukuActive) stopShizuku()
+            if (rootActive) disableRoot()
+            return ShizukuTetherManager.TileToggleResult.STOPPED
+        }
+        val res = startWithAutoVpn()
+        if (res["ok"] != true) {
+            postFailureAlert(res["message"]?.toString().orEmpty())
+            return ShizukuTetherManager.TileToggleResult.START_FAILED
+        }
+        return ShizukuTetherManager.TileToggleResult.STARTED
     }
 
     private companion object {

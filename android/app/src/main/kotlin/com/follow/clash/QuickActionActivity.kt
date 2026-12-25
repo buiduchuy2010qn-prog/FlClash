@@ -90,7 +90,7 @@ class QuickActionActivity : Activity() {
         if (intent.action == Components.ACTION_TOGGLE_HOTSPOT ||
             intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}"
         ) {
-            if (!ShizukuTetherManager.isActive()) {
+            if (!ShizukuTetherManager.isAnyHotspotActive()) {
                 val prepare = VpnService.prepare(this)
                 if (prepare != null) {
                     runCatching { startActivityForResult(prepare, REQUEST_VPN_FOR_HOTSPOT) }

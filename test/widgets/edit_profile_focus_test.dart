@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -22,6 +25,45 @@ class _NoopSetupAction extends SetupAction {
   void autoApplyProfile() {}
 }
 
+class _RecordingProfilesAction extends ProfilesAction {
+  final List<(Profile, Map<String, String>)> putCalls = [];
+  final List<(Profile, Map<String, String>)> updateCalls = [];
+
+  @override
+  void putProfile(Profile profile) {
+    putCalls.add((
+      profile,
+      Map<String, String>.from(ref.read(certPinsProvider)),
+    ));
+    super.putProfile(profile);
+  }
+
+  @override
+  Future<void> updateProfile(
+    Profile profile, {
+    bool showLoading = false,
+  }) async {
+    updateCalls.add((
+      profile,
+      Map<String, String>.from(ref.read(certPinsProvider)),
+    ));
+  }
+}
+
+class _GatedCertPinsNotifier extends CertPinsNotifier {
+  final Completer<void> gate;
+  int setPinCalls = 0;
+
+  _GatedCertPinsNotifier(this.gate);
+
+  @override
+  Future<void> setPinForHost(String host, String rawPin) async {
+    setPinCalls++;
+    await gate.future;
+    await super.setPinForHost(host, rawPin);
+  }
+}
+
 Profile _urlProfile() =>
     Profile.normal(label: 'test', url: 'https://example.com/sub');
 
@@ -32,6 +74,7 @@ Future<FocusNode> pumpEditProfile(
   Profile? profile,
   List<Override> overrides = const [],
   Future<FileInfo?> Function(Profile profile)? fileInfoReader,
+  VoidCallback? onPopped,
 }) async {
   tester.view.physicalSize = const Size(900, 800);
   tester.view.devicePixelRatio = 1;
@@ -89,7 +132,9 @@ Future<FocusNode> pumpEditProfile(
                       ),
                     ),
                   ],
-                  onDidRemovePage: (_) {},
+                  onDidRemovePage: (_) {
+                    onPopped?.call();
+                  },
                 ),
               ),
             ],
@@ -218,6 +263,163 @@ void main() {
         savedPin,
       );
       expect((await preferences.getCertPins())['example.com'], savedPin);
+    },
+  );
+
+  testWidgets(
+    'saving an edited cert pin awaits commit before pop and before updateProfile',
+    (tester) async {
+      const otherPin =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      const editedPin =
+          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+      await mockPreferences();
+      await preferences.setCertPins({'other.example.com': otherPin});
+      final profile = _urlProfile();
+      final gate = Completer<void>();
+      final certPinsNotifier = _GatedCertPinsNotifier(gate);
+      final recordingAction = _RecordingProfilesAction();
+      var poppedCount = 0;
+
+      await pumpEditProfile(
+        tester,
+        profile: profile,
+        onPopped: () => poppedCount++,
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          profilesActionProvider.overrideWith(() => recordingAction),
+          certPinsProvider.overrideWith(() => certPinsNotifier),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      final urlField = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == profile.url,
+      );
+      final certPinRow = find.widgetWithText(
+        FormRow,
+        currentAppLocalizations.certPinSha256,
+      );
+      final certPinField = find.descendant(
+        of: certPinRow,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(urlField, 'https://mirror.example.com/sub');
+      await tester.enterText(certPinField, editedPin);
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pump();
+
+      // While cert pin persistence is still awaiting hydration/commit, neither
+      // Navigator.pop nor updateProfile may race ahead, and a duplicate tap is ignored.
+      expect(certPinsNotifier.setPinCalls, 1);
+      expect(poppedCount, 0);
+      expect(recordingAction.updateCalls, isEmpty);
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pump();
+      expect(certPinsNotifier.setPinCalls, 1);
+
+      gate.complete();
+      await tester.pump();
+      expect(poppedCount, 1);
+      expect(
+        globalState.container.read(certPinsProvider)['mirror.example.com'],
+        editedPin,
+      );
+
+      await tester.pump(commonDuration);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(recordingAction.updateCalls, hasLength(1));
+      final (updatedProfile, pinsAtUpdateTime) =
+          recordingAction.updateCalls.single;
+      expect(updatedProfile.url, 'https://mirror.example.com/sub');
+      expect(pinsAtUpdateTime['mirror.example.com'], editedPin);
+      expect(pinsAtUpdateTime['other.example.com'], otherPin);
+      expect(
+        (await preferences.getCertPins())['mirror.example.com'],
+        editedPin,
+      );
+      expect((await preferences.getCertPins())['other.example.com'], otherPin);
+    },
+  );
+
+  testWidgets(
+    'saving an edited cert pin without changing URL commits certPinsProvider before putProfile',
+    (tester) async {
+      const editedPin =
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+      await mockPreferences();
+      final profile = _urlProfile();
+      final recordingAction = _RecordingProfilesAction();
+
+      await pumpEditProfile(
+        tester,
+        profile: profile,
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          profilesActionProvider.overrideWith(() => recordingAction),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      final certPinRow = find.widgetWithText(
+        FormRow,
+        currentAppLocalizations.certPinSha256,
+      );
+      final certPinField = find.descendant(
+        of: certPinRow,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(certPinField, editedPin);
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(recordingAction.putCalls, hasLength(1));
+      final (_, pinsAtPutTime) = recordingAction.putCalls.single;
+      expect(pinsAtPutTime['example.com'], editedPin);
+      expect((await preferences.getCertPins())['example.com'], editedPin);
+    },
+  );
+
+  testWidgets(
+    'changing URL host with a hydrated cert pin commits pin for new host before updateProfile',
+    (tester) async {
+      const savedPin =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      await mockPreferences();
+      await preferences.setCertPins({'example.com': savedPin});
+      final profile = _urlProfile();
+      final recordingAction = _RecordingProfilesAction();
+
+      await pumpEditProfile(
+        tester,
+        profile: profile,
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          profilesActionProvider.overrideWith(() => recordingAction),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(savedPin), findsOneWidget);
+
+      final urlField = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == profile.url,
+      );
+      await tester.enterText(urlField, 'https://moved.example.com/sub');
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pump(commonDuration);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(recordingAction.updateCalls, hasLength(1));
+      final (_, pinsAtUpdateTime) = recordingAction.updateCalls.single;
+      expect(pinsAtUpdateTime['moved.example.com'], savedPin);
+      expect(pinsAtUpdateTime['example.com'], savedPin);
+      expect((await preferences.getCertPins())['moved.example.com'], savedPin);
     },
   );
 }

@@ -44,6 +44,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   Uint8List? _editedData;
   bool _attempted = false;
   bool _certPinEdited = false;
+  bool _saving = false;
   final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
   late SetupAction _setupAction;
   Uint8List? _fileData;
@@ -153,77 +154,87 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   }
 
   Future<void> _handleConfirm() async {
+    if (_saving) return;
     if (_issue(context.appLocalizations) != null) {
       setState(() {
         _attempted = true;
       });
       return;
     }
-    final current =
-        ref.read(profilesProvider).getProfile(widget.profile.id) ??
-        widget.profile;
-    final interval = int.tryParse(_autoUpdateDurationController.text);
-    var profile = current.copyWith(
-      url: _urlController.text,
-      ageSecretKey: _ageSecretKeyController.text.trim(),
-      label: _labelController.text,
-      autoUpdate: _autoUpdate,
-      autoUpdateDuration: interval != null && interval > 0
-          ? Duration(minutes: interval)
-          : current.autoUpdateDuration,
-    );
-    final profilesAction = ref.read(profilesActionProvider.notifier);
-    final appLocalizations = context.appLocalizations;
-    if (profile.type == ProfileType.url) {
-      final host = CertPinning.hostOfUrl(profile.url);
-      if (host != null) {
-        final nextPin = CertPinning.normalizeSha256Pin(_certPinController.text);
-        final hostChanged = CertPinning.hostOfUrl(current.url) != host;
-        if (_certPinEdited || (hostChanged && nextPin.isNotEmpty)) {
-          unawaited(
-            ref.read(certPinsProvider.notifier).setPinForHost(host, nextPin),
+    _saving = true;
+    try {
+      final current =
+          ref.read(profilesProvider).getProfile(widget.profile.id) ??
+          widget.profile;
+      final interval = int.tryParse(_autoUpdateDurationController.text);
+      var profile = current.copyWith(
+        url: _urlController.text,
+        ageSecretKey: _ageSecretKeyController.text.trim(),
+        label: _labelController.text,
+        autoUpdate: _autoUpdate,
+        autoUpdateDuration: interval != null && interval > 0
+            ? Duration(minutes: interval)
+            : current.autoUpdateDuration,
+      );
+      final profilesAction = ref.read(profilesActionProvider.notifier);
+      final appLocalizations = context.appLocalizations;
+      if (profile.type == ProfileType.url) {
+        final host = CertPinning.hostOfUrl(profile.url);
+        if (host != null) {
+          final nextPin = CertPinning.normalizeSha256Pin(
+            _certPinController.text,
           );
-        }
-      }
-    }
-    final hasUpdate =
-        current.url != profile.url ||
-        current.ageSecretKey != profile.ageSecretKey;
-    if (_fileData != null) {
-      if (profile.type == ProfileType.url && _autoUpdate) {
-        final res = await dialogs.showMessage(
-          title: appLocalizations.tip,
-          message: TextSpan(text: appLocalizations.profileHasUpdate),
-        );
-        if (res == true) {
-          profile = profile.copyWith(autoUpdate: false);
-        }
-      }
-      final savedProfile = await globalState.safeRun(
-        () => profile.saveFile(
-          _fileData!,
-          validate: (path, key) =>
-              ref.read(coreHandlerProvider).validateProfile(path, key),
-        ),
-      );
-      if (savedProfile == null) {
-        return;
-      }
-      profilesAction.putProfile(savedProfile);
-    } else if (!hasUpdate) {
-      profilesAction.putProfile(profile);
-    } else {
-      unawaited(
-        globalState.safeRun(() async {
-          await Future.delayed(commonDuration);
-          if (hasUpdate) {
-            await profilesAction.updateProfile(profile);
+          final hostChanged = CertPinning.hostOfUrl(current.url) != host;
+          if (_certPinEdited || (hostChanged && nextPin.isNotEmpty)) {
+            await ref
+                .read(certPinsProvider.notifier)
+                .setPinForHost(host, nextPin);
+            if (!mounted) return;
           }
-        }),
-      );
-    }
-    if (mounted) {
-      Navigator.of(context).pop();
+        }
+      }
+      final hasUpdate =
+          current.url != profile.url ||
+          current.ageSecretKey != profile.ageSecretKey;
+      if (_fileData != null) {
+        if (profile.type == ProfileType.url && _autoUpdate) {
+          final res = await dialogs.showMessage(
+            title: appLocalizations.tip,
+            message: TextSpan(text: appLocalizations.profileHasUpdate),
+          );
+          if (!mounted) return;
+          if (res == true) {
+            profile = profile.copyWith(autoUpdate: false);
+          }
+        }
+        final coreHandler = ref.read(coreHandlerProvider);
+        final savedProfile = await globalState.safeRun(
+          () => profile.saveFile(
+            _fileData!,
+            validate: (path, key) => coreHandler.validateProfile(path, key),
+          ),
+        );
+        if (savedProfile == null) {
+          return;
+        }
+        profilesAction.putProfile(savedProfile);
+      } else if (!hasUpdate) {
+        profilesAction.putProfile(profile);
+      } else {
+        unawaited(
+          globalState.safeRun(() async {
+            await Future.delayed(commonDuration);
+            if (hasUpdate) {
+              await profilesAction.updateProfile(profile);
+            }
+          }),
+        );
+      }
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } finally {
+      _saving = false;
     }
   }
 

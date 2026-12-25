@@ -16,6 +16,7 @@ import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
 import com.follow.clash.tether.ShizukuTetherManager
+import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,17 +48,12 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     override fun onClick() {
         super.onClick()
         val appCtx = applicationContext
-        if (RootHotspotManager.isActive && !ShizukuTetherManager.isActive()) {
-            GlobalState.launch(Dispatchers.IO) {
-                RootHotspotManager.disable(appCtx)
-            }
-            return
-        }
-        val canToggleBg = ShizukuTetherManager.isActive() ||
+        val canToggleBg = ShizukuTetherManager.isAnyHotspotActive() ||
             (VpnService.prepare(appCtx) == null && ShizukuTetherManager.canToggleInBackground(appCtx))
         if (canToggleBg) {
             GlobalState.launch {
                 ShizukuTetherManager.toggleFromTile(appCtx)
+                VpnWidgetController.refreshNow(appCtx)
             }
             return
         }

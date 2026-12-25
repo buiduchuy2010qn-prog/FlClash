@@ -26,7 +26,8 @@ class HotspotActionReceiver : BroadcastReceiver() {
         val appCtx = context?.applicationContext ?: GlobalState.application
         when (action) {
             Components.ACTION_TOGGLE_HOTSPOT_BG -> {
-                if (!ShizukuTetherManager.isActive() && VpnService.prepare(appCtx) != null) {
+                val wasActive = ShizukuTetherManager.isAnyHotspotActive()
+                if (shouldLaunchVpnConsentForToggle(wasActive, VpnService.prepare(appCtx) != null)) {
                     val quick = QuickActionAuth.attach(
                         appCtx,
                         Components.quickActionActivity.intent.apply {
@@ -61,10 +62,10 @@ class HotspotActionReceiver : BroadcastReceiver() {
                 mainHandler.postDelayed(timeout, BROADCAST_TIMEOUT_MILLIS)
                 GlobalState.launch {
                     try {
-                        ShizukuTetherManager.toggleFromTile(appCtx)
-                        if (!ShizukuTetherManager.isActive()) {
+                        val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
+                        if (outcome == ShizukuTetherManager.TileToggleResult.START_FAILED) {
                             val err = ShizukuTetherManager.getLastError(appCtx)
-                            if (err.isNotBlank()) {
+                            if (shouldShowStartErrorToast(outcome, err)) {
                                 mainHandler.post {
                                     Toast.makeText(appCtx, err, Toast.LENGTH_SHORT).show()
                                 }
@@ -119,8 +120,18 @@ class HotspotActionReceiver : BroadcastReceiver() {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val BROADCAST_TIMEOUT_MILLIS = 8_500L
         val mainHandler = Handler(Looper.getMainLooper())
+
+        internal fun shouldLaunchVpnConsentForToggle(
+            wasHotspotActive: Boolean,
+            vpnConsentRequired: Boolean,
+        ): Boolean = !wasHotspotActive && vpnConsentRequired
+
+        internal fun shouldShowStartErrorToast(
+            outcome: ShizukuTetherManager.TileToggleResult,
+            lastError: String,
+        ): Boolean = outcome == ShizukuTetherManager.TileToggleResult.START_FAILED && lastError.isNotBlank()
     }
 }
