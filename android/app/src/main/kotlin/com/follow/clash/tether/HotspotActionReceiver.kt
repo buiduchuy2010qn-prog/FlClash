@@ -122,7 +122,7 @@ class HotspotActionReceiver : BroadcastReceiver() {
 
     internal companion object {
         const val BROADCAST_TIMEOUT_MILLIS = 8_500L
-        val mainHandler = Handler(Looper.getMainLooper())
+        val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
         internal fun shouldLaunchVpnConsentForToggle(
             wasHotspotActive: Boolean,
