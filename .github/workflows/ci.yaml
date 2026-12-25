@@ -214,6 +214,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
@@ -221,6 +228,7 @@ jobs:
             services/helper
             plugins/rust_api/rust
             android/core/jni
+            concord
 
       - name: Install Linux build dependencies
         run: |
@@ -238,6 +246,9 @@ jobs:
           cargo test --manifest-path services/helper/Cargo.toml
           cargo test --manifest-path plugins/rust_api/rust/Cargo.toml
           cargo test --manifest-path android/core/jni/Cargo.toml --lib
+          cargo test --manifest-path concord/Cargo.toml \
+            -p concord-config -p concord-tls -p concord-rules \
+            -p concord-group -p concord-tunnel -p concord-dns -p concord-proxy --lib
 
   windows-helper-test:
     name: Windows helper test

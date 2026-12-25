@@ -321,6 +321,8 @@ class CertPinsNotifier extends Notifier<Map<String, String>> {
     final normalizedHost = host.trim().toLowerCase();
     if (normalizedHost.isEmpty) return;
     final pin = CertPinning.normalizeSha256Pin(rawPin);
+    final existing = state[normalizedHost] ?? '';
+    if (pin == existing) return;
     final next = Map<String, String>.from(state);
     if (pin.isEmpty) {
       next.remove(normalizedHost);
@@ -328,7 +330,9 @@ class CertPinsNotifier extends Notifier<Map<String, String>> {
       next[normalizedHost] = pin;
     }
     state = Map<String, String>.unmodifiable(next);
-    await preferences.setCertPins(next);
+    try {
+      await preferences.setCertPins(next);
+    } catch (_) {}
   }
 }
 

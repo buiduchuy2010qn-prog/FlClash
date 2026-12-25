@@ -162,9 +162,13 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     if (profile.type == ProfileType.url) {
       final host = CertPinning.hostOfUrl(profile.url);
       if (host != null) {
-        await ref
-            .read(certPinsProvider.notifier)
-            .setPinForHost(host, _certPinController.text);
+        final nextPin = CertPinning.normalizeSha256Pin(_certPinController.text);
+        final currentPin = ref.read(certPinsProvider)[host] ?? '';
+        if (nextPin != currentPin) {
+          unawaited(
+            ref.read(certPinsProvider.notifier).setPinForHost(host, nextPin),
+          );
+        }
       }
     }
     final hasUpdate =
