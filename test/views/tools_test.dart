@@ -112,7 +112,7 @@ void main() {
       expect(find.text('Network Doctor'), findsOneWidget);
       expect(find.text('Traffic usage'), findsOneWidget);
       expect(find.text('Sharing & System Privileges'), findsOneWidget);
-      expect(find.text('VPN Hotspot (ADB / Shizuku)'), findsOneWidget);
+      expect(find.text('VPN Sharing Hub'), findsOneWidget);
       expect(find.text('Protection & Settings'), findsOneWidget);
       expect(find.text('Privacy & Safety'), findsOneWidget);
       expect(find.text('Expert mode'), findsOneWidget);

@@ -124,7 +124,8 @@ void main() {
         action.changeProxyDebounce('Proxy', 'A-New');
         container.read(currentProfileIdProvider.notifier).value = 2;
 
-        await Future<void>.delayed(const Duration(milliseconds: 350));
+        debouncer.flush((FunctionTag.changeProxy, 'Proxy'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
 
         final profiles = container.read(profilesProvider);
         expect(profiles.getProfile(1)?.selectedMap['Proxy'], 'A-Old');

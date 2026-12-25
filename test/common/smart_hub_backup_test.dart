@@ -761,7 +761,7 @@ void main() {
         final extras =
             decoded[SmartHubBackupCodec.key] as Map<String, Object?>?;
         expect(extras, isNotNull);
-        expect(extras!['v'], 2);
+        expect(extras!['v'], SmartHubBackupCodec.schemaVersion);
         expect(extras['adBlockShield'], isTrue);
         expect(extras['customSniOverride'], 'sni.example.net');
         expect(
