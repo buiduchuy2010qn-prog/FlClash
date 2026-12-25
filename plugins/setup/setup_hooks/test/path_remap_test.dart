@@ -143,4 +143,28 @@ void main() {
       containsAllInOrder(['-C', 'a', '--remap-path-prefix=$checkout=.']),
     );
   });
+
+  test('sets 16KB page size linker flag only for aarch64-linux-android', () {
+    const flag = '-Clink-arg=-Wl,-z,max-page-size=16384';
+    const arm64Key = 'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS';
+
+    final arm64Env = environment('aarch64-linux-android');
+    expect(arm64Env[arm64Key]!.split(' '), contains(flag));
+
+    final dedupEnv = environment('aarch64-linux-android', {arm64Key: flag});
+    final dedupFlags = dedupEnv[arm64Key]!.split(' ');
+    expect(dedupFlags.where((item) => item == flag), hasLength(1));
+
+    for (final triple in const [
+      'armv7-linux-androideabi',
+      'aarch64-apple-darwin',
+      'x86_64-unknown-linux-gnu',
+      'x86_64-pc-windows-msvc',
+    ]) {
+      final under = triple.toUpperCase().replaceAll('-', '_');
+      final key = 'CARGO_TARGET_${under}_RUSTFLAGS';
+      final otherFlags = environment(triple)[key]!.split(' ');
+      expect(otherFlags, isNot(contains(flag)), reason: triple);
+    }
+  });
 }

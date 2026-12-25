@@ -96,7 +96,12 @@ Map<String, String> _rustflags(
 ) {
   final target =
       'CARGO_TARGET_${triple.toUpperCase().replaceAll('-', '_')}_RUSTFLAGS';
-  final flags = [..._userRustflags(env, target), ...remaps];
+  final flags = [..._userRustflags(env, target)];
+  if (triple == 'aarch64-linux-android' &&
+      !flags.any((flag) => flag.contains('max-page-size=16384'))) {
+    flags.add('-Clink-arg=-Wl,-z,max-page-size=16384');
+  }
+  flags.addAll(remaps);
   if (env.containsKey('CARGO_ENCODED_RUSTFLAGS') ||
       env.containsKey('RUSTFLAGS') ||
       remaps.any(_splitsOnWhitespace)) {
