@@ -271,11 +271,22 @@ class _SmartHubDecoySniSectionState
   Future<void> _selectDecoyMethod(String method) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final cleanMethod = sanitizeDecoyMethod(method);
+    if (cleanMethod == 'hex') {
+      final existingHex = sanitizeDecoyHex(
+        _hexController.text.trim().isNotEmpty
+            ? _hexController.text
+            : ref.read(dpiAdvancedConfigProvider).decoyHex,
+      );
+      if (existingHex.length < 12) {
+        ref.read(decoyMethodProvider.notifier).value = cleanMethod;
+        dialogs.showBanner(l.dpiHexInvalidTip, level: BannerLevel.info);
+        return;
+      }
+    }
     setState(() => _busy = true);
     try {
-      ref.read(decoyMethodProvider.notifier).value = sanitizeDecoyMethod(
-        method,
-      );
+      ref.read(decoyMethodProvider.notifier).value = cleanMethod;
       await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
     } finally {
       if (mounted) setState(() => _busy = false);

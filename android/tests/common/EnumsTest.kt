@@ -1,5 +1,6 @@
 package com.follow.clash.common
 
+import android.content.pm.ServiceInfo
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -42,6 +43,18 @@ class EnumsTest {
         assertEquals(
             listOf("VPN_START_REQUESTED", "VPN_REVOKED"),
             BroadcastAction.entries.map { it.name },
+        )
+    }
+
+    @Test
+    fun `foreground service type uses systemExempted for VpnService and specialUse otherwise`() {
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+            resolveForegroundServiceType(isVpnService = true),
+        )
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            resolveForegroundServiceType(isVpnService = false),
         )
     }
 }

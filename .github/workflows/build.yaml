@@ -340,6 +340,57 @@ jobs:
             echo "$cert_out" | grep -qi "598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce"
           done
 
+      - name: Verify arm64 16KB ELF alignment
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          readelf_bin="$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -maxdepth 3 -name llvm-readelf | head -n 1)"
+          test -x "$readelf_bin"
+          arm64_apk="$(find dist -maxdepth 1 -name 'FlClash-*-android-arm64.apk' | head -n 1)"
+          test -f "$arm64_apk"
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+          unzip -q "$arm64_apk" 'lib/arm64-v8a/*.so' -d "$tmp_dir"
+          shopt -s nullglob
+          so_files=("$tmp_dir"/lib/arm64-v8a/*.so)
+          if [ "${#so_files[@]}" -eq 0 ]; then
+            echo "::error::No lib/arm64-v8a/*.so found inside $arm64_apk" >&2
+            exit 1
+          fi
+          failed=0
+          for so in "${so_files[@]}"; do
+            base="$(basename "$so")"
+            mapfile -t aligns < <("$readelf_bin" -lW "$so" | awk '$1 == "LOAD" { print $NF }')
+            if [ "${#aligns[@]}" -eq 0 ]; then
+              echo "::error::$base has no ELF LOAD segments" >&2
+              failed=1
+              continue
+            fi
+            so_ok=1
+            for align in "${aligns[@]}"; do
+              if [[ ! "$align" =~ ^(0x[0-9a-fA-F]+|[0-9]+)$ ]]; then
+                echo "::error::$base reported unparseable LOAD alignment '$align'" >&2
+                failed=1
+                so_ok=0
+                continue
+              fi
+              align_dec=$((align))
+              if ((align_dec < 16384)); then
+                echo "::error::$base has LOAD segment alignment $align ($align_dec < 16384 / 16KB)" >&2
+                failed=1
+                so_ok=0
+              fi
+            done
+            if [ "$so_ok" -eq 1 ]; then
+              echo "OK 16KB align: $base (${aligns[*]})"
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
       - name: List dist artifacts
         run: ls -lh dist
 

@@ -75,7 +75,13 @@ bool _isExcludedLanInterface(String rawName) {
     'vethernet',
     'virbr',
     'rmnet',
+    'r_rmnet',
+    'v4-rmnet',
     'ccmni',
+    'clat',
+    'epdg',
+    'ims',
+    'p2p',
     'dummy',
   ];
   for (final prefix in excluded) {
@@ -129,6 +135,7 @@ Future<List<String>> getLocalLanIpv4Addresses() async {
             parsed.isLoopback ||
             parsed.isLinkLocal ||
             text == '0.0.0.0' ||
+            _isNonLanIpv4(parsed) ||
             !seen.add(text)) {
           continue;
         }
@@ -139,4 +146,15 @@ Future<List<String>> getLocalLanIpv4Addresses() async {
   } catch (_) {
     return const [];
   }
+}
+
+bool _isNonLanIpv4(InternetAddress addr) {
+  final octets = addr.rawAddress;
+  if (octets.length != 4) return true;
+  final a = octets[0];
+  final b = octets[1];
+  // Fake-IP / RFC 2544 benchmark range (198.18.0.0/15) and CGNAT (100.64.0.0/10)
+  if (a == 198 && (b == 18 || b == 19)) return true;
+  if (a == 100 && b >= 64 && b <= 127) return true;
+  return false;
 }

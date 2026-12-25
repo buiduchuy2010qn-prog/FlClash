@@ -2526,5 +2526,10 @@
   "tetherProxyToggleTitle": "Bật phát Proxy LAN",
   "tetherToolsSubtitleProxyOn": "Đang bật Proxy LAN · cổng {port}",
   "tetherToolsSubtitleRootOn": "Đang phát Wi-Fi Root · chạm để quản lý",
-  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · Proxy LAN"
+  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · Proxy LAN",
+  "tetherToolsSubtitleWifiOn": "Đang phát Wi-Fi Hotspot · chạm để quản lý",
+  "tetherProxyNeedsVpnBadge": "Tạm dừng · VPN tắt",
+  "tetherProxyVpnOffSubtitle": "VPN đang tắt — bật VPN để mở cổng :{port}",
+  "tetherProxyStartVpnNow": "Bật VPN để kích hoạt Proxy LAN",
+  "carrierDoctorPortsGeneralData": "Đang có data 4G/5G nền (TLS 443 & HTTP 80 thông — không cần host 0đ riêng)"
 }

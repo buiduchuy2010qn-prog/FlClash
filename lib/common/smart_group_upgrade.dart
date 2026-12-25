@@ -96,10 +96,10 @@ SmartGroupUpgradeResult upgradeProxyGroupsToSmart(
     final rawUse = group['use'];
     final hasProviders = rawUse is List && rawUse.isNotEmpty;
     var realMemberCount = 0;
+    var removedHere = 0;
 
     if (rawMembers is List && rawMembers.isNotEmpty) {
       final filtered = <Object?>[];
-      var removedHere = 0;
       for (final member in rawMembers) {
         final name = member.toString().trim();
         if (dummyNames.contains(name) || isDummyInfoProxyName(name)) {
@@ -108,14 +108,13 @@ SmartGroupUpgradeResult upgradeProxyGroupsToSmart(
         }
         filtered.add(member);
       }
-      if (filtered.isNotEmpty) {
-        realMemberCount = filtered.length;
-        if (removedHere > 0) {
-          group['proxies'] = filtered;
-          strippedDummy += removedHere;
-        }
-      } else {
-        realMemberCount = rawMembers.length;
+      if (filtered.isEmpty) {
+        nextGroups.add(entry);
+        continue;
+      }
+      realMemberCount = filtered.length;
+      if (removedHere > 0) {
+        group['proxies'] = filtered;
       }
     }
 
@@ -124,6 +123,7 @@ SmartGroupUpgradeResult upgradeProxyGroupsToSmart(
       continue;
     }
 
+    strippedDummy += removedHere;
     group['type'] = 'smart';
     upgraded++;
     nextGroups.add(group);

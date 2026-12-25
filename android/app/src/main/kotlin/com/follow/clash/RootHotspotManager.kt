@@ -123,6 +123,45 @@ object RootHotspotManager {
         persistedActive: Boolean,
     ): Boolean = inMemoryActive || persistedActive
 
+    internal fun shouldCleanupOnAppLaunch(
+        inMemoryActive: Boolean,
+        persistedActive: Boolean,
+        isVpnRunning: Boolean,
+    ): Boolean = !inMemoryActive && persistedActive && !isVpnRunning
+
+    internal fun parseTunRouteTable(
+        ipRouteTableAllOutput: String,
+        tunIface: String,
+    ): String? {
+        val targetDev = tunIface.trim()
+        if (targetDev.isEmpty()) return null
+        var fallback: String? = null
+        for (rawLine in ipRouteTableAllOutput.lineSequence()) {
+            val tokens = rawLine.trim().split(WHITESPACE_REGEX)
+            if (tokens.size < 4) continue
+            var matchedDev = false
+            var table: String? = null
+            for (i in 0 until tokens.size - 1) {
+                if (tokens[i] == "dev" && tokens[i + 1] == targetDev) {
+                    matchedDev = true
+                }
+                if (tokens[i] == "table") {
+                    table = tokens[i + 1]
+                }
+            }
+            if (!matchedDev || table.isNullOrEmpty() || table == "local" || table == "main") {
+                continue
+            }
+            if (tokens[0] == "default") {
+                return table
+            }
+            if (fallback == null) {
+                fallback = table
+            }
+        }
+        return fallback
+    }
+
     internal fun buildEnableScript(
         blockedMacs: Iterable<String> = emptyList(),
         dnsTarget: String = DEFAULT_DNS_TARGET,
@@ -146,9 +185,9 @@ object RootHotspotManager {
           echo FLCLASH_NO_TUN
           exit 2
         fi
-        TUN_TABLE=${'$'}(ip route show table all | awk -v dev="${'$'}TUN_IF" '${'$'}0 ~ ("dev " dev) {for(i=1;i<=NF;i++) if(${'$'}i=="table") {print ${'$'}(i+1); exit}}')
+        TUN_TABLE=${'$'}(ip route show table all | awk -v dev="${'$'}TUN_IF" '{m=0; t=""; for(i=1;i<NF;i++){if(${'$'}i=="dev" && ${'$'}(i+1)==dev) m=1; if(${'$'}i=="table") t=${'$'}(i+1)} if(m && t!="" && t!="local" && t!="main"){if(${'$'}1=="default"){print t; found=1; exit} if(fb=="") fb=t}} END{if(!found && fb!="") print fb}')
         if [ -z "${'$'}TUN_TABLE" ]; then
-          TUN_TABLE=${'$'}(ip rule show | grep -E "oif ${'$'}TUN_IF|tun" | awk '/lookup/ {for(i=1;i<=NF;i++) if(${'$'}i=="lookup") print ${'$'}(i+1)}' | head -n1)
+          TUN_TABLE=${'$'}(ip rule show | awk -v dev="${'$'}TUN_IF" '{o=0; l=""; for(i=1;i<NF;i++){if(${'$'}i=="oif" && ${'$'}(i+1)==dev) o=1; if(${'$'}i=="lookup") l=${'$'}(i+1)} if(o && l!="" && l!="local" && l!="main"){print l; found=1; exit} if(!o && l==dev && fb=="") fb=l} END{if(!found && fb!="") print fb}')
         fi
         UPSTREAM_IFACES=" ${'$'}(ip -4 route show table all 2>/dev/null | awk '/^default / && / via / {for(i=1;i<=NF;i++) if(${'$'}i=="dev") print ${'$'}(i+1)}' | tr '\n' ' ') "
         iptables -t nat -N FLCLASH_HOTSPOT_NAT 2>/dev/null || true
@@ -402,6 +441,30 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
             val app = resolveContext(context)
             if (!shouldCleanupOnDisableIfActive(isActive, isPersistedActive(app))) return
             disableLocked(app)
+        }
+    }
+
+    /**
+     * Cleans up stale root ip rules / iptables chains left behind if the app process died
+     * (crash / OOM) while Root Hotspot was active and VPN is no longer running on cold launch.
+     */
+    fun reconcileOnAppLaunchAsync(context: Context) {
+        val app = context.applicationContext
+        reapplyExecutor.execute {
+            runCatching {
+                synchronized(scriptLock) {
+                    if (!shouldCleanupOnAppLaunch(
+                            inMemoryActive = isActive,
+                            persistedActive = isPersistedActive(app),
+                            isVpnRunning = ServiceState.isVpnRunning,
+                        )
+                    ) {
+                        return@synchronized
+                    }
+                    GlobalState.log("RootHotspotManager cleaning stale persisted hotspot rules on cold launch")
+                    disableLocked(app)
+                }
+            }
         }
     }
 

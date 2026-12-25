@@ -20,9 +20,17 @@ class _MockApp extends Mock implements App {}
 
 class _StubSetupAction extends SetupAction {
   var applyCalls = 0;
+  var startCalls = 0;
   var nextResult = true;
   Object? nextError;
   Completer<bool>? pendingApply;
+
+  @override
+  Future<bool> setRunning(bool running, {bool initialize = false}) async {
+    startCalls++;
+    ref.read(runTimeProvider.notifier).value = running ? 1 : null;
+    return true;
+  }
 
   @override
   Future<bool> applyProfile({
@@ -89,20 +97,131 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  test('formatLanProxyEndpoint builds HTTP and SOCKS5 proxy URIs', () {
-    expect(
-      formatLanProxyEndpoint(' 192.168.43.1 ', 7890),
-      'http://192.168.43.1:7890',
-    );
-    expect(
-      formatLanProxyEndpoint(
-        '192.168.43.1',
-        7890,
-        scheme: LanProxyScheme.socks5,
-      ),
-      'socks5://192.168.43.1:7890',
-    );
-  });
+  test(
+    'formatLanProxyEndpoint & formatProxyLanUrl handle IPv6, encoded auth & masking',
+    () {
+      expect(
+        formatLanProxyEndpoint(' 192.168.43.1 ', 7890),
+        'http://192.168.43.1:7890',
+      );
+      expect(
+        formatLanProxyEndpoint(
+          '192.168.43.1',
+          7890,
+          scheme: LanProxyScheme.socks5,
+        ),
+        'socks5://192.168.43.1:7890',
+      );
+      expect(
+        formatProxyLanUrl(
+          scheme: 'http',
+          host: 'fd00::1',
+          port: 7890,
+          authEnabled: true,
+          username: 'user@lan',
+          password: 'p@ss:w/rd#1',
+        ),
+        'http://user%40lan:p%40ss%3Aw%2Frd%231@[fd00::1]:7890',
+      );
+      expect(
+        formatProxyLanUrl(
+          scheme: 'socks5',
+          host: '192.168.43.1',
+          port: 7890,
+          authEnabled: true,
+          username: 'admin',
+          password: 'secret',
+          masked: true,
+        ),
+        'socks5://admin:$maskedSensitiveValue@$maskedSensitiveValue:7890',
+      );
+    },
+  );
+
+  test(
+    'mergeAndroidProxyAddresses filters polluted/link-local IPs and avoids fabricating gateway',
+    () {
+      expect(
+        mergeAndroidProxyAddresses(
+          lanGatewayIp: '',
+          localIp: '172.19.0.1',
+          addresses: const [
+            'fe80::1%wlan0',
+            '::1',
+            'fd00::1',
+            '127.0.0.1',
+            '169.254.10.2',
+            '198.18.0.1',
+            '198.19.0.2',
+            '100.64.1.2',
+          ],
+        ),
+        isEmpty,
+      );
+      expect(
+        mergeAndroidProxyAddresses(
+          lanGatewayIp: '192.168.43.1',
+          localIp: '10.22.0.5',
+          addresses: const ['10.0.0.5', '192.168.1.40', 'fe80::1'],
+        ),
+        ['192.168.43.1', '192.168.1.40', '10.0.0.5'],
+      );
+    },
+  );
+
+  test(
+    'TetherClientClockTracker keeps monotonic floor while root iptables is active',
+    () {
+      final tracker = TetherClientClockTracker();
+      const client = TetherConnectedClient(
+        ip: '192.168.43.10',
+        mac: 'aa:bb:cc:dd:ee:01',
+        hostname: 'Phone',
+        onlineSeconds: 10,
+      );
+      const rootOnlyStatus = ShizukuTetherStatus(
+        state: ShizukuState.ready,
+        active: false,
+        wifiHotspotActive: true,
+        autoShareOnVpn: false,
+        includeUsb: false,
+        lastError: '',
+        connectedClients: [client],
+      );
+      expect(tracker.extraSecondsFor(client, 3), 3);
+      tracker.syncWithStatus(rootOnlyStatus, rootActive: true);
+      expect(tracker.extraSecondsFor(client, 0), 3);
+      tracker.syncWithStatus(rootOnlyStatus, rootActive: false);
+      expect(tracker.extraSecondsFor(client, 0), 0);
+    },
+  );
+
+  test(
+    'resolveTetherPermissionHint prioritizes Android 11+ on rooted Android 10 SoftAP',
+    () {
+      final l = lookupAppLocalizations(const Locale('en'));
+      expect(
+        resolveTetherPermissionHint(
+          l,
+          mode: TetherShareMode.rootIptables,
+          sdkInt: 29,
+          hasRoot: true,
+          requiresAndroid11: true,
+        ),
+        l.tetherGuideLegacyTitle,
+      );
+      expect(
+        resolveTetherPermissionHint(
+          l,
+          mode: TetherShareMode.rootIptables,
+          sdkInt: 29,
+          hasRoot: false,
+          requiresAndroid11: false,
+        ),
+        l.tetherGuideRootLockedTitle,
+      );
+    },
+  );
 
   testWidgets('TetherHubSheet toggles allowLan, checks insets and targets, '
       'copies values, and opens QR sheet', (tester) async {
@@ -148,6 +267,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(patchClashConfigProvider).allowLan, isTrue);
     expect(setupAction.applyCalls, 1);
+    expect(setupAction.startCalls, 1);
     expect(find.text(l10n.tetherStatusReady), findsOneWidget);
 
     await tester.tap(find.text('192.168.43.1'));

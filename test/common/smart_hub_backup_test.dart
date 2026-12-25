@@ -83,6 +83,16 @@ void main() {
       await preferences.setDecoyMethod('swap');
       await preferences.setDecoyTtl(7);
       await preferences.setTlsFragment(true);
+      const dpiAdv = DpiAdvancedConfig(
+        decoyDropMode: 'ipopt',
+        decoyHex: '1603010010aabbcc',
+        fragmentLength: '30-60',
+        fragmentInterval: '0',
+        fragmentMaxSplit: 4,
+        rawTcpSplit: true,
+      );
+      await preferences.setDpiAdvancedConfig(dpiAdv);
+      await preferences.setSmartGroupUpgrade(true);
       await preferences.setOptimize4gPreset(true);
       await preferences.setSpeedBoostPreset(true);
       await preferences.setAutoFailover(true);
@@ -92,6 +102,11 @@ void main() {
       await preferences.setAutoStartOnBoot(true);
       await preferences.setAutoVpnTrustedWifiOnly(true);
       await preferences.setAutoVpnOnUntrustedWifi(true);
+      await preferences.setAutoVpnStandbyOnWifi(true);
+      await preferences.setOomGuardRoot(true);
+      final samplePin = 'a' * 64;
+      await preferences.setCertPins({'panel.example.com': samplePin});
+      await preferences.setTetherPreferredShareMode('proxyLan');
       final todayKey = dailyTrafficDayKey(DateTime.now());
       final historyPayload = const DailyTrafficLedger()
           .recordDelta(upDelta: 1024, downDelta: 2048)
@@ -165,6 +180,12 @@ void main() {
       expect(exported['decoyMethod'], 'swap');
       expect(exported['decoyTtl'], 7);
       expect(exported['tlsFragment'], isTrue);
+      expect(exported['dpiAdvancedConfig'], dpiAdv.toJson());
+      expect(exported['smartGroupUpgrade'], isTrue);
+      expect(exported['autoVpnStandbyOnWifi'], isTrue);
+      expect(exported['oomGuardRoot'], isTrue);
+      expect(exported['certPins'], {'panel.example.com': samplePin});
+      expect(exported['tetherPreferredShareMode'], 'proxyLan');
       expect(exported['tetherIncludeUsb'], isTrue);
       expect(exported['expertMode'], isTrue);
       expect(exported['singleDeviceGuard'], isTrue);
@@ -200,6 +221,12 @@ void main() {
       expect(await preferences.getDecoyMethod(), 'swap');
       expect(await preferences.getDecoyTtl(), 7);
       expect(await preferences.getTlsFragment(), isTrue);
+      expect(await preferences.getDpiAdvancedConfig(), dpiAdv);
+      expect(await preferences.getSmartGroupUpgrade(), isTrue);
+      expect(await preferences.getAutoVpnStandbyOnWifi(), isTrue);
+      expect(await preferences.getOomGuardRoot(), isTrue);
+      expect(await preferences.getCertPins(), {'panel.example.com': samplePin});
+      expect(await preferences.getTetherPreferredShareMode(), 'proxyLan');
       expect(await preferences.getOptimize4gPreset(), isTrue);
       // Presets are mutually exclusive: 4G preset takes precedence when both
       // flags were true in an older/corrupted backup.
@@ -448,9 +475,17 @@ void main() {
         final restoredHistory = const DailyTrafficLedger()
             .recordDelta(upDelta: 500, downDelta: 1500)
             .encode();
+        final pin64 = 'b' * 64;
         configMap[SmartHubBackupCodec.key] = {
           'v': 2,
           'adBlockShield': true,
+          'smartGroupUpgrade': true,
+          'dpiAdvancedConfig': {
+            'decoyDropMode': 'md5',
+            'fragmentLength': '10-20',
+            'fragmentInterval': '10-20',
+            'rawTcpSplit': true,
+          },
           'optimize4gPreset': true,
           'speedBoostPreset': false,
           'autoFailover': true,
@@ -460,6 +495,10 @@ void main() {
           'autoStartOnBoot': true,
           'autoVpnTrustedWifiOnly': false,
           'autoVpnOnUntrustedWifi': true,
+          'autoVpnStandbyOnWifi': true,
+          'oomGuardRoot': true,
+          'certPins': {'sub.example.org': pin64, 'bad.host': 'not-a-pin'},
+          'tetherPreferredShareMode': 'rootIptables',
           'expiryAlertsEnabled': false,
           'dailyTrafficEnabled': false,
           'dailyTrafficHistory': restoredHistory,
@@ -511,6 +550,13 @@ void main() {
         expect(target.read(autoStartOnBootProvider), isTrue);
         expect(target.read(autoVpnTrustedWifiOnlyProvider), isFalse);
         expect(target.read(autoVpnOnUntrustedWifiProvider), isTrue);
+        expect(target.read(autoVpnStandbyOnWifiProvider), isTrue);
+        expect(target.read(oomGuardRootProvider), isTrue);
+        expect(target.read(smartGroupUpgradeProvider), isTrue);
+        expect(target.read(dpiAdvancedConfigProvider).decoyDropMode, 'md5');
+        expect(target.read(dpiAdvancedConfigProvider).rawTcpSplit, isTrue);
+        expect(target.read(certPinsProvider), {'sub.example.org': pin64});
+        expect(target.read(tetherPreferredShareModeProvider), 'rootIptables');
         expect(target.read(dailyTrafficEnabledProvider), isFalse);
         expect(target.read(dailyTrafficProvider).days[todayKey]?.total, 2000);
         expect(target.read(autoTestAfterSubUpdateProvider), isTrue);
@@ -539,7 +585,7 @@ void main() {
           'trustedWifiOnly': false,
           'onUntrustedWifi': true,
           'trustedSsids': ['HomeWiFi', 'OfficeWiFi'],
-          'standbyOnWifi': false,
+          'standbyOnWifi': true,
         });
         expect(shieldCalls, contains(true));
         final restoredClash = target.read(patchClashConfigProvider);

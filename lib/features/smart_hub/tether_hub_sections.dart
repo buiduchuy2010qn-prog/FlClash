@@ -1,19 +1,23 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/plugins/battery.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'bank_privacy_sheet.dart';
 import 'hotspot_automation_sheet.dart';
 import 'hotspot_client_sheet.dart';
 import 'hotspot_qr_sheet.dart';
 import 'privilege_overview_section.dart';
+import 'tether_hub_extras.dart';
+import 'tether_proxy_config_section.dart';
+
+export 'tether_adb_pairing_section.dart';
 
 class TetherHotspotHeroSection extends StatelessWidget {
   const TetherHotspotHeroSection({
@@ -24,6 +28,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
     required this.hasRoot,
     required this.rootIptablesActive,
     required this.allowLan,
+    required this.isVpnRunning,
     required this.proxyHost,
     required this.mixedPort,
     required this.hideIp,
@@ -48,6 +53,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
   final bool hasRoot;
   final bool rootIptablesActive;
   final bool allowLan;
+  final bool isVpnRunning;
   final String proxyHost;
   final int mixedPort;
   final bool hideIp;
@@ -57,7 +63,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
   final bool includeUsb;
   final ValueListenable<int> liveExtraSeconds;
   final ValueChanged<bool> onToggleHotspot;
-  final VoidCallback onRequestModePermission;
+  final void Function({bool requiresAndroid11}) onRequestModePermission;
   final ValueChanged<bool> onToggleAutoShare;
   final ValueChanged<bool> onToggleIncludeUsb;
   final ValueChanged<bool> onToggleKillSwitch;
@@ -103,15 +109,24 @@ class TetherHotspotHeroSection extends StatelessWidget {
     }
     if (shareMode == TetherShareMode.rootIptables) {
       return Text(
-        rootIptablesActive
+        rootIptablesActive && isVpnRunning
             ? '${l.shizukuStateActive} · ${l.tetherModeRootIptables}'
             : l.tetherModeRootIptablesDesc,
       );
     }
     if (shareMode == TetherShareMode.proxyLan) {
+      if (allowLan && !isVpnRunning) {
+        return Text(
+          l.tetherProxyVpnOffSubtitle(mixedPort),
+          style: TextStyle(color: colors.warning),
+        );
+      }
+      final hostPart = proxyHost.contains(':') && !proxyHost.startsWith('[')
+          ? '[$proxyHost]'
+          : proxyHost;
       final addr = hideIp
           ? '$maskedSensitiveValue:$mixedPort'
-          : '$proxyHost:$mixedPort';
+          : '$hostPart:$mixedPort';
       return Text(
         allowLan ? '${l.tetherStatusReady} · $addr' : l.tetherModeProxyLanDesc,
       );
@@ -170,7 +185,9 @@ class TetherHotspotHeroSection extends StatelessWidget {
               softApUnlocked ? l.tetherSoftApConfigDesc : lockedSoftApDesc,
             ),
             trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: softApUnlocked ? onOpenHotspotQr : onRequestModePermission,
+            onTap: softApUnlocked
+                ? onOpenHotspotQr
+                : () => onRequestModePermission(requiresAndroid11: true),
           ),
         ),
         if (shareMode == TetherShareMode.rootIptables)
@@ -235,7 +252,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
               trailing: const GlyphIcon(AppGlyphs.chevronForward),
               onTap: hotspotUnlocked
                   ? onOpenAutomation
-                  : onRequestModePermission,
+                  : () => onRequestModePermission(),
             ),
           ),
         ],
@@ -248,11 +265,16 @@ class TetherHotspotHeroSection extends StatelessWidget {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final effectiveActive = pendingActive ?? _isSelectedModeActive;
-    final backendLabel = switch (status.privilegeMode) {
-      'root' => l.tetherBackendRoot,
-      'shizuku' => l.tetherBackendShizuku,
-      _ => l.tetherBackendAdb,
+    final isLiveActive = switch (shareMode) {
+      TetherShareMode.proxyLan => effectiveActive && isVpnRunning,
+      TetherShareMode.rootIptables => effectiveActive && isVpnRunning,
+      TetherShareMode.autoTesttun => effectiveActive,
     };
+    final backendLabel = resolveActiveTetherBackendLabel(
+      l,
+      status: status,
+      access: modeAccess,
+    );
     final canOperate = modeAccess.isReady || effectiveActive;
 
     return Column(
@@ -268,9 +290,11 @@ class TetherHotspotHeroSection extends StatelessWidget {
                     ? const ActivityIndicator(size: 18)
                     : GlyphIcon(
                         effectiveActive ? AppGlyphs.wifi : AppGlyphs.wifiOff,
-                        color: effectiveActive
+                        color: isLiveActive
                             ? colors.success
-                            : (canOperate ? null : colors.warning),
+                            : (effectiveActive || !canOperate
+                                  ? colors.warning
+                                  : null),
                       ),
                 title: Text(_heroTitle(l)),
                 subtitle: _buildHeroSubtitle(context, backendLabel),
@@ -573,211 +597,117 @@ class TetherClientsAndHistorySections extends StatelessWidget {
   }
 }
 
-class TetherAdbPairingSection extends StatelessWidget {
-  const TetherAdbPairingSection({
+class TetherAndroidFooterSections extends StatelessWidget {
+  const TetherAndroidFooterSections({
     super.key,
+    required this.shareMode,
     required this.status,
-    required this.pairingStatus,
-    required this.pairing,
-    required this.showManualPair,
-    required this.pairFeedback,
-    required this.codeController,
-    required this.hostController,
-    required this.portController,
-    required this.onTogglePairingNotification,
-    required this.onOpenWirelessDebugging,
-    required this.onToggleTcpMode,
+    required this.allowLan,
+    required this.isVpnRunning,
+    required this.rootShare,
+    required this.liveRootActive,
+    required this.hasDetectedProxyAddress,
+    required this.applyError,
+    required this.proxyAddresses,
+    required this.host,
+    required this.mixedPort,
+    required this.hideIp,
+    required this.bankPrivacy,
+    required this.liveExtraSeconds,
+    required this.liveClientExtraSeconds,
+    required this.onSelectAddress,
+    required this.onOpenSystemTethering,
+    required this.onHideDebugNow,
+    required this.onStartVpn,
+    required this.onStatusUpdated,
+    required this.onRefreshAndroidStatus,
     required this.onOpenDeveloperOptions,
-    required this.onToggleManualPair,
-    required this.onSubmitManualPair,
+    required this.onOpenOemBackgroundSettings,
   });
 
+  final TetherShareMode shareMode;
   final ShizukuTetherStatus status;
-  final AdbPairingStatus pairingStatus;
-  final bool pairing;
-  final bool showManualPair;
-  final String? pairFeedback;
-  final TextEditingController codeController;
-  final TextEditingController hostController;
-  final TextEditingController portController;
-  final VoidCallback onTogglePairingNotification;
-  final VoidCallback onOpenWirelessDebugging;
-  final ValueChanged<bool> onToggleTcpMode;
+  final bool allowLan;
+  final bool isVpnRunning;
+  final bool rootShare;
+  final bool liveRootActive;
+  final bool hasDetectedProxyAddress;
+  final String? applyError;
+  final List<String> proxyAddresses;
+  final String host;
+  final int mixedPort;
+  final bool hideIp;
+  final BankPrivacyStatus? bankPrivacy;
+  final ValueListenable<int> liveExtraSeconds;
+  final int Function(TetherConnectedClient client, int extraSeconds)
+  liveClientExtraSeconds;
+  final ValueChanged<String> onSelectAddress;
+  final VoidCallback onOpenSystemTethering;
+  final VoidCallback onHideDebugNow;
+  final VoidCallback onStartVpn;
+  final ValueChanged<ShizukuTetherStatus> onStatusUpdated;
+  final Future<void> Function() onRefreshAndroidStatus;
   final VoidCallback onOpenDeveloperOptions;
-  final ValueChanged<bool> onToggleManualPair;
-  final VoidCallback onSubmitManualPair;
-
-  List<Widget> _buildManualForm(BuildContext context) {
-    final l = context.appLocalizations;
-    return [
-      FormRow(
-        title: l.adbPairCodeLabel,
-        trailing: FormRowTextField(
-          controller: codeController,
-          hintText: '123456',
-          keyboardType: TextInputType.number,
-          autocorrect: false,
-          inputFormatters: [LengthLimitingTextInputFormatter(6)],
-        ),
-      ),
-      FormRow(
-        title: l.adbPairHostLabel,
-        trailing: FormRowTextField(
-          controller: hostController,
-          hintText: '192.168.1.x',
-          autocorrect: false,
-        ),
-      ),
-      FormRow(
-        title: l.adbPairPortLabel,
-        trailing: FormRowTextField(
-          controller: portController,
-          hintText: '37123',
-          keyboardType: TextInputType.number,
-          autocorrect: false,
-        ),
-      ),
-      if (pairFeedback != null)
-        GroupedSectionItem(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(pairFeedback!, style: AppTextStyle.caption1.of(context)),
-        ),
-      GroupedSectionItem(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            style: ButtonStyle.from(minimumSize: const Size(64, 44)),
-            onPressed: pairing ? null : onSubmitManualPair,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (pairing)
-                  const ActivityIndicator(size: 16)
-                else
-                  const GlyphIcon(AppGlyphs.checkCircle, fill: 1),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    l.adbPairSubmit,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ];
-  }
+  final Future<void> Function() onOpenOemBackgroundSettings;
 
   @override
   Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final colors = context.colorScheme;
-    if (status.sdkInt > 0 && status.sdkInt < 30) {
-      return generateSection(
-        title: l.tetherLegacyAndroidTitle,
-        items: [
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-            title: Text(l.tetherLegacyAndroidTitle),
-            subtitle: Text(l.tetherLegacyAndroidDesc),
-          ),
-        ],
-      );
-    }
-
-    final (adbLabel, adbColor) =
-        status.privilegeMode == 'root' ||
-            (status.rootAvailable &&
-                !status.adbPaired &&
-                !status.adbDaemonAlive &&
-                status.adbTcpActivePort <= 0)
-        ? (l.tetherBackendRoot, colors.success)
-        : status.adbDaemonAlive
-        ? (l.adbDaemonReadyBadge, colors.success)
-        : status.adbTcpActivePort > 0
-        ? (l.adbTcpActiveBadge(status.adbTcpActivePort), colors.success)
-        : (status.adbPaired || pairingStatus.paired)
-        ? (l.adbPairedStatus, colors.warning)
-        : (l.adbNotPairedStatus, colors.warning);
-    final runningNotif = pairingStatus.pairingServiceRunning;
-
-    return generateSection(
-      title: l.adbPairTitle,
-      items: [
-        DetailRow(
-          title: l.status,
-          value: Text(
-            adbLabel,
-            style: AppTextStyle.subheadline
-                .of(context, emphasized: true)
-                .copyWith(color: adbColor),
-          ),
-        ),
-        if (status.lastError.isNotEmpty)
-          DetailRow(
-            title: l.error,
-            value: Text(
-              status.lastError,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.caption1
-                  .of(context)
-                  .copyWith(color: colors.error),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (shareMode == TetherShareMode.proxyLan) ...[
+          const SizedBox(height: infoSectionSpacing),
+          TetherProxyConfigSection(
+            allowLan: allowLan,
+            isVpnRunning: isVpnRunning,
+            hasDetectedAddress: hasDetectedProxyAddress,
+            applyError: applyError,
+            addresses: proxyAddresses,
+            activeHost: host,
+            mixedPort: mixedPort,
+            hideIp: hideIp,
+            bankPrivacy: bankPrivacy,
+            onSelectAddress: onSelectAddress,
+            onOpenProxyQr: () => unawaited(
+              showLanProxyQrSheet(context, host: host, port: mixedPort),
             ),
+            onOpenSystemTethering: onOpenSystemTethering,
+            onHideDebugNow: onHideDebugNow,
+            onStartVpn: onStartVpn,
           ),
-        ListItem(
-          leading: GlyphIcon(
-            runningNotif ? AppGlyphs.close : AppGlyphs.bolt,
-            color: runningNotif ? colors.warning : null,
+        ] else
+          TetherClientsAndHistorySections(
+            status: status,
+            showConnectedSection: status.active || rootShare,
+            liveExtraSeconds: liveExtraSeconds,
+            liveClientExtraSeconds: liveClientExtraSeconds,
+            isClientOnlineNow: (device) => TetherClientClockTracker.isOnlineNow(
+              device,
+              status: status,
+              rootActive: liveRootActive,
+            ),
+            onStatusUpdated: onStatusUpdated,
           ),
-          title: Text(
-            runningNotif
-                ? l.adbPairNotificationShown
-                : l.adbPairShowNotification,
-          ),
-          subtitle: Text(l.adbPairSubtitle),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: onTogglePairingNotification,
+        const SizedBox(height: infoSectionSpacing),
+        TetherBankShortcutSection(
+          bankPrivacy: bankPrivacy,
+          onOpenBankPrivacy: () => unawaited(() async {
+            await showBankPrivacySheet(context);
+            if (context.mounted) unawaited(onRefreshAndroidStatus());
+          }()),
         ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.settings),
-          title: Text(l.adbPairOpenSettings),
-          trailing: const GlyphIcon(AppGlyphs.openExternal),
-          onTap: onOpenWirelessDebugging,
+        TetherOemCompatSection(
+          status: status,
+          onOpenDeveloperOptions: onOpenDeveloperOptions,
+          onRequestUnrestrictedBattery: () => unawaited(() async {
+            await batteryOptimization?.requestIgnore();
+            await onRefreshAndroidStatus();
+          }()),
+          onOpenOemBackgroundSettings: () => unawaited(() async {
+            await onOpenOemBackgroundSettings();
+            await onRefreshAndroidStatus();
+          }()),
         ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.radar),
-          title: Text(l.adbDiagTitle),
-          subtitle: Text(l.adbDiagDesc),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () => unawaited(showAdbDiagnosticSheet(context)),
-        ),
-        ListItem.toggle(
-          title: Text(l.adbTcpModeTitle),
-          subtitle: Text(l.adbTcpModeDesc),
-          value: status.adbTcpMode,
-          onChanged: onToggleTcpMode,
-        ),
-        if (!status.rootAvailable &&
-            status.adbTcpMode &&
-            !status.usbDebuggingEnabled)
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-            title: Text(l.adbUsbDebugOfflineWarnTitle),
-            subtitle: Text(l.adbUsbDebugOfflineWarnDesc),
-            trailing: const GlyphIcon(AppGlyphs.openExternal),
-            onTap: onOpenDeveloperOptions,
-          ),
-        ListItem.toggle(
-          title: Text(l.adbPairManualToggle),
-          value: showManualPair,
-          onChanged: onToggleManualPair,
-        ),
-        if (showManualPair) ..._buildManualForm(context),
       ],
     );
   }

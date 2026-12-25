@@ -16,7 +16,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
 import android.content.res.Configuration
+import android.net.VpnService
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -235,12 +237,19 @@ private fun Context.postAlertNotificationInternal(
     return true
 }
 
+internal fun resolveForegroundServiceType(isVpnService: Boolean): Int =
+    if (isVpnService) {
+        FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+    } else {
+        FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+    }
+
 fun Service.startForeground(notification: Notification) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         startForeground(
             GlobalState.NOTIFICATION_ID,
             notification,
-            FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            resolveForegroundServiceType(this is VpnService),
         )
     } else {
         startForeground(GlobalState.NOTIFICATION_ID, notification)

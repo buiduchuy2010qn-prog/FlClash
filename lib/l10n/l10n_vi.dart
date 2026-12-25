@@ -8633,4 +8633,23 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get tetherToolsSubtitleOverview =>
       'Wi-Fi ADB/Shizuku · Root · Proxy LAN';
+
+  @override
+  String get tetherToolsSubtitleWifiOn =>
+      'Đang phát Wi-Fi Hotspot · chạm để quản lý';
+
+  @override
+  String get tetherProxyNeedsVpnBadge => 'Tạm dừng · VPN tắt';
+
+  @override
+  String tetherProxyVpnOffSubtitle(int port) {
+    return 'VPN đang tắt — bật VPN để mở cổng :$port';
+  }
+
+  @override
+  String get tetherProxyStartVpnNow => 'Bật VPN để kích hoạt Proxy LAN';
+
+  @override
+  String get carrierDoctorPortsGeneralData =>
+      'Đang có data 4G/5G nền (TLS 443 & HTTP 80 thông — không cần host 0đ riêng)';
 }

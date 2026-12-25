@@ -412,34 +412,54 @@ void main() {
     expect(find.text('http://192.168.43.1:7890'), findsNothing);
   });
 
-  testWidgets('VpnManager autoShareOnVpn enables allowLan and root hotspot', (
-    tester,
-  ) async {
-    var rootShareCalls = 0;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_appChannel, (call) async {
-          if (call.method == 'setRootHotspotShare') {
-            rootShareCalls++;
-            return true;
-          }
-          return null;
-        });
+  testWidgets(
+    'VpnManager autoShareOnVpn respects preferred share mode without clobbering TestTun',
+    (tester) async {
+      var rootShareCalls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_appChannel, (call) async {
+            if (call.method == 'setRootHotspotShare') {
+              rootShareCalls++;
+              return true;
+            }
+            return null;
+          });
 
-    await preferences.setAutoShareOnVpn(true);
-    await preferences.setRootHotspotShare(true);
-    final container = await _pumpWidget(
-      tester,
-      wrapInSheet: false,
-      withAndroidPlugin: true,
-      disablePrivateRouteBypass: true,
-      child: const VpnManager(child: SizedBox.shrink()),
-    );
+      // Default / autoTesttun on Android: must NOT enable allowLan or invoke root iptables.
+      await preferences.setAutoShareOnVpn(true);
+      await preferences.setRootHotspotShare(true);
+      await preferences.setTetherPreferredShareMode('autoTesttun');
+      final container = await _pumpWidget(
+        tester,
+        wrapInSheet: false,
+        withAndroidPlugin: true,
+        disablePrivateRouteBypass: true,
+        child: const VpnManager(child: SizedBox.shrink()),
+      );
+      container.read(runTimeProvider.notifier).value = 1;
+      await tester.pumpAndSettle();
+      expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+      expect(rootShareCalls, 0);
 
-    expect(container.read(patchClashConfigProvider).allowLan, isFalse);
-    container.read(runTimeProvider.notifier).value = 1;
-    await tester.pumpAndSettle();
+      // rootIptables mode + rootHotspotShare: invokes setRootHotspotShare, leaves allowLan false.
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      container.read(tetherPreferredShareModeProvider.notifier).value =
+          'rootIptables';
+      container.read(runTimeProvider.notifier).value = 2;
+      await tester.pumpAndSettle();
+      expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+      expect(rootShareCalls, 1);
 
-    expect(container.read(patchClashConfigProvider).allowLan, isTrue);
-    expect(rootShareCalls, 1);
-  });
+      // proxyLan mode: enables allowLan, does NOT invoke setRootHotspotShare again.
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      container.read(tetherPreferredShareModeProvider.notifier).value =
+          'proxyLan';
+      container.read(runTimeProvider.notifier).value = 3;
+      await tester.pumpAndSettle();
+      expect(container.read(patchClashConfigProvider).allowLan, isTrue);
+      expect(rootShareCalls, 1);
+    },
+  );
 }

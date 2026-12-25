@@ -219,9 +219,17 @@ abstract class CargoBuild : DefaultTask() {
             execOperations.exec {
                 ndkEnvironment()
                 environment("CONCORD_LIB_DIR", dist.path)
+                val pageSizeFlags = if (abi == "arm64-v8a" &&
+                    rustflags.none { it.contains("max-page-size") }
+                ) {
+                    listOf("-Clink-arg=-Wl,-z,max-page-size=16384")
+                } else {
+                    emptyList()
+                }
                 environment(
                     "CARGO_ENCODED_RUSTFLAGS",
-                    (rustflags + prefixes.map { (from, to) -> "--remap-path-prefix=$from=$to" }).joinToString("\u001f"),
+                    (rustflags + pageSizeFlags + prefixes.map { (from, to) -> "--remap-path-prefix=$from=$to" })
+                        .joinToString("\u001f"),
                 )
                 listOf("CFLAGS", "CXXFLAGS").map { "${it}_$underscored" }.forEach { name ->
                     environment(name, (listOfNotNull(System.getenv(name)) + fileMaps + "-DNDEBUG").joinToString(" "))

@@ -290,6 +290,10 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(autoStartOnBootProvider);
     ref.invalidate(autoVpnTrustedWifiOnlyProvider);
     ref.invalidate(autoVpnOnUntrustedWifiProvider);
+    ref.invalidate(autoVpnStandbyOnWifiProvider);
+    ref.invalidate(oomGuardRootProvider);
+    ref.invalidate(certPinsProvider);
+    ref.invalidate(tetherPreferredShareModeProvider);
     ref.invalidate(dailyTrafficEnabledProvider);
     ref.invalidate(autoTestAfterSubUpdateProvider);
     ref.invalidate(autoSortAfterDelayTestProvider);
@@ -329,6 +333,10 @@ class BackupAction extends _$BackupAction {
       ref.read(autoStartOnBootProvider.notifier).ensureHydrated(),
       ref.read(autoVpnTrustedWifiOnlyProvider.notifier).ensureHydrated(),
       ref.read(autoVpnOnUntrustedWifiProvider.notifier).ensureHydrated(),
+      ref.read(autoVpnStandbyOnWifiProvider.notifier).ensureHydrated(),
+      ref.read(oomGuardRootProvider.notifier).ensureHydrated(),
+      ref.read(certPinsProvider.notifier).ensureHydrated(),
+      ref.read(tetherPreferredShareModeProvider.notifier).ensureHydrated(),
       ref.read(dailyTrafficEnabledProvider.notifier).ensureHydrated(),
       ref.read(dailyTrafficProvider.notifier).ensureHydrated(),
       ref.read(autoTestAfterSubUpdateProvider.notifier).ensureHydrated(),

@@ -2453,5 +2453,10 @@
   "tetherProxyToggleTitle": "开启局域网代理共享",
   "tetherToolsSubtitleProxyOn": "局域网代理已开启 · 端口 {port}",
   "tetherToolsSubtitleRootOn": "Root 热点共享运行中 · 点击管理",
-  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · 局域网代理"
+  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · 局域网代理",
+  "tetherToolsSubtitleWifiOn": "Wi-Fi 热点共享运行中 · 点击管理",
+  "tetherProxyNeedsVpnBadge": "已暂停 · VPN 未开启",
+  "tetherProxyVpnOffSubtitle": "VPN 未开启 — 启动 VPN 以开放端口 :{port}",
+  "tetherProxyStartVpnNow": "启动 VPN 以启用局域网代理",
+  "carrierDoctorPortsGeneralData": "常规 4G/5G 流量可用（TLS 443 与 HTTP 80 畅通，无需单独免流主机）"
 }

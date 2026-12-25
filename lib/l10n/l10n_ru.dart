@@ -8602,4 +8602,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tetherToolsSubtitleOverview =>
       'Wi-Fi ADB/Shizuku · Root · LAN Proxy';
+
+  @override
+  String get tetherToolsSubtitleWifiOn =>
+      'Точка доступа Wi-Fi активна · нажмите для управления';
+
+  @override
+  String get tetherProxyNeedsVpnBadge => 'Пауза · VPN выкл.';
+
+  @override
+  String tetherProxyVpnOffSubtitle(int port) {
+    return 'VPN выключен — запустите VPN, чтобы открыть порт :$port';
+  }
+
+  @override
+  String get tetherProxyStartVpnNow => 'Запустить VPN для активации LAN-прокси';
+
+  @override
+  String get carrierDoctorPortsGeneralData =>
+      'Обычный 4G/5G-интернет активен (TLS 443 и HTTP 80 открыты — отдельный zero-rated хост не требуется)';
 }

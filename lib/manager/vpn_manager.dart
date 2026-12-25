@@ -54,16 +54,32 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
         .read(autoShareOnVpnProvider.notifier)
         .ensureHydrated();
     if (!autoShare || !mounted || !ref.read(isStartProvider)) return;
-    if (!ref.read(patchClashConfigProvider).allowLan) {
+    final preferredMode = await ref
+        .read(tetherPreferredShareModeProvider.notifier)
+        .ensureHydrated();
+    if (!mounted || !ref.read(isStartProvider)) return;
+    final isAndroid =
+        system.isAndroid || ref.read(mobileAppPluginProvider) != null;
+    final wantsProxyLan = !isAndroid || preferredMode == 'proxyLan';
+    if (wantsProxyLan && !ref.read(patchClashConfigProvider).allowLan) {
       ref
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith(allowLan: true));
     }
-    final rootShare = await ref
-        .read(rootHotspotShareProvider.notifier)
-        .ensureHydrated();
-    if (rootShare && mounted && ref.read(isStartProvider)) {
-      await ref.read(systemActionProvider.notifier).setRootHotspotShare(true);
+    if (preferredMode == 'rootIptables') {
+      final rootShare = await ref
+          .read(rootHotspotShareProvider.notifier)
+          .ensureHydrated();
+      if (rootShare && mounted && ref.read(isStartProvider)) {
+        final ok = await ref
+            .read(systemActionProvider.notifier)
+            .setRootHotspotShare(true);
+        if (mounted && ref.read(isStartProvider)) {
+          ref
+              .read(tetherHotspotLiveStateProvider.notifier)
+              .update(rootActive: ok);
+        }
+      }
     }
   }
 

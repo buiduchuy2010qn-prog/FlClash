@@ -476,4 +476,57 @@ class HotspotClientTrackerTest {
         assertEquals(0L, recB["rxBytes"])
         assertEquals(0L, recB["onlineSeconds"])
     }
+
+    @Test
+    fun testTunProcNetDevMapsRxToClientDownloadAndTxToClientUploadMatchingIwStats() {
+        val baseProcNetDev = """
+            Inter-|   Receive                                                |  Transmit
+             face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+            testtun0:   10000      10    0    0    0     0          0         0    2000      10    0    0    0     0       0          0
+        """.trimIndent()
+        val nextProcNetDev = """
+            Inter-|   Receive                                                |  Transmit
+             face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+            testtun0:   60000      60    0    0    0     0          0         0   14000      40    0    0    0     0       0          0
+        """.trimIndent()
+
+        // Linux drivers/net/tun.c: /proc/net/dev rx_bytes (col 0) = client download; tx_bytes (col 8) = client upload.
+        val (baseUp, baseDown) = TetherClientCollector.resolveTestTunClientTrafficBytes(baseProcNetDev, "testtun0")
+        val (nextUp, nextDown) = TetherClientCollector.resolveTestTunClientTrafficBytes(nextProcNetDev, "testtun0")
+        assertEquals(2_000L to 10_000L, baseUp to baseDown)
+        assertEquals(14_000L to 60_000L, nextUp to nextDown)
+        assertEquals(0L to 0L, TetherClientCollector.resolveTestTunClientTrafficBytes(nextProcNetDev, null))
+
+        val tracker = HotspotClientTracker()
+        val wifiMac = "aa:bb:cc:dd:ee:40"
+        val usbMac = "aa:bb:cc:dd:ee:41"
+        val clients = listOf(
+            client(wifiMac, "192.168.43.10", "Phone"),
+            client(usbMac, "192.168.42.20", "USB-PC"),
+        )
+        val day = "2026-12-25"
+
+        // iw station dump: rx bytes = client upload (10_000 delta), tx bytes = client download (40_000 delta).
+        val baseIw = TetherClientDiscovery.parseIwStationDump(
+            "Station $wifiMac (on swlan0)\n\trx bytes:\t1000\n\ttx bytes:\t5000\n",
+        )
+        val nextIw = TetherClientDiscovery.parseIwStationDump(
+            "Station $wifiMac (on swlan0)\n\trx bytes:\t11000\n\ttx bytes:\t45000\n",
+        )
+
+        tracker.onPoll(1_000L, day, clients, ClientTrafficSnapshot(baseUp, baseDown, baseIw))
+        tracker.onPoll(6_000L, day, clients, ClientTrafficSnapshot(nextUp, nextDown, nextIw))
+
+        val status = tracker.buildStatusPayload(clients, day)
+        @Suppress("UNCHECKED_CAST")
+        val connected = status["connectedClients"] as List<Map<String, Any?>>
+        val wifiRec = connected.first { it["mac"] == wifiMac }
+        val usbRec = connected.first { it["mac"] == usbMac }
+
+        assertEquals(10_000L, wifiRec["txBytes"])
+        assertEquals(40_000L, wifiRec["rxBytes"])
+        // Remaining testtun0 delta (12_000 up - 10_000 = 2_000 up; 50_000 down - 40_000 = 10_000 down) goes to USB client.
+        assertEquals(2_000L, usbRec["txBytes"])
+        assertEquals(10_000L, usbRec["rxBytes"])
+    }
 }

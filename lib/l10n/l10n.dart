@@ -14836,6 +14836,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wi-Fi ADB/Shizuku · Root · LAN Proxy'**
   String get tetherToolsSubtitleOverview;
+
+  /// No description provided for @tetherToolsSubtitleWifiOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi Hotspot active · tap to manage'**
+  String get tetherToolsSubtitleWifiOn;
+
+  /// No description provided for @tetherProxyNeedsVpnBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · VPN off'**
+  String get tetherProxyNeedsVpnBadge;
+
+  /// No description provided for @tetherProxyVpnOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN is off — start VPN to open port :{port}'**
+  String tetherProxyVpnOffSubtitle(int port);
+
+  /// No description provided for @tetherProxyStartVpnNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN to activate LAN Proxy'**
+  String get tetherProxyStartVpnNow;
+
+  /// No description provided for @carrierDoctorPortsGeneralData.
+  ///
+  /// In en, this message translates to:
+  /// **'General 4G/5G internet active (TLS 443 & HTTP 80 open — no zero-rated host needed)'**
+  String get carrierDoctorPortsGeneralData;
 }
 
 class _AppLocalizationsDelegate

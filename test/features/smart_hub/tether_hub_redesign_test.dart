@@ -191,6 +191,115 @@ void main() {
       // No legacy duplicate bottom bank-proxy section.
       expect(find.text(l.tetherBankProxySection), findsNothing);
 
+      // Verify hideIp masks auth password and VPN-off warning appears when allowLan is on while VPN is off.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
+
+  testWidgets(
+    'Proxy LAN masks password under hideIp, shows VPN-off warning when stopped, and Android refresh reloads LAN IPs',
+    (tester) async {
+      final mockApp = _MockApp();
+      var addressLoads = 0;
+      when(() => mockApp.getShizukuTetherStatus()).thenAnswer(
+        (_) async => const ShizukuTetherStatus(
+          state: ShizukuState.notInstalled,
+          active: false,
+          wifiHotspotActive: false,
+          autoShareOnVpn: false,
+          includeUsb: false,
+          lastError: '',
+          sdkInt: 34,
+        ),
+      );
+      when(
+        () => mockApp.getBankPrivacyStatus(),
+      ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
+      when(
+        () => mockApp.getHotspotLanGatewayIp(),
+      ).thenAnswer((_) async => '192.168.43.1');
+      when(() => mockApp.isRootHotspotActive()).thenAnswer((_) async => false);
+      when(
+        () => mockApp.getAdbPairingStatus(),
+      ).thenAnswer((_) async => const {'supported': true, 'paired': false});
+      when(() => mockApp.hasRootAccess()).thenAnswer((_) async => false);
+      when(
+        () => mockApp.syncAutoShareOnVpn(
+          autoShareOnVpn: any(named: 'autoShareOnVpn'),
+          includeUsb: any(named: 'includeUsb'),
+        ),
+      ).thenAnswer((_) async => const ShizukuTetherStatus.unsupported());
+
+      tester.view
+        ..physicalSize = const Size(420, 2200)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer(
+        overrides: [mobileAppPluginProvider.overrideWithValue(mockApp)],
+      );
+      container.listen(configProvider, (_, _) {});
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = const Size(420, 2200);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(allowLan: true));
+      container
+          .read(networkSettingProvider.notifier)
+          .update(
+            (s) => s.copyWith.authentication(
+              enable: true,
+              username: 'lanuser',
+              password: 'topsecretpassword',
+            ),
+          );
+      container
+          .read(appSettingProvider.notifier)
+          .update((s) => s.copyWith(hideIp: true));
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('en'),
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: TetherHubSheet(
+                showAndroidControls: true,
+                loadLanAddresses: () async {
+                  addressLoads++;
+                  return const ['192.168.43.1'];
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(
+        tester.element(find.byType(CustomScrollView)),
+      );
+
+      // Block 1 shows paused warning badge (NOT Active) while VPN is off.
+      expect(find.text(l.tetherProxyNeedsVpnBadge), findsOneWidget);
+      expect(find.text(l.tetherBadgeActive), findsNothing);
+
+      await tester.tap(find.text(l.tetherModeProxyTitle));
+      await tester.pumpAndSettle();
+
+      // Raw plaintext password must NOT be rendered when hideIp == true.
+      expect(find.text('topsecretpassword'), findsNothing);
+      expect(find.text('••••••'), findsOneWidget);
+      expect(find.text(l.tetherProxyStartVpnNow), findsOneWidget);
+
+      // Android Refresh button triggers BOTH status refresh and address reload.
+      final beforeLoads = addressLoads;
+      await tester.tap(find.byTooltip(l.appTrafficRefresh));
+      await tester.pumpAndSettle();
+      expect(addressLoads, greaterThan(beforeLoads));
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 6));
     },

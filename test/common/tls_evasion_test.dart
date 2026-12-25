@@ -301,6 +301,60 @@ void main() {
         );
       },
     );
+
+    test(
+      'method hex with empty or too-short hex never falls through to SNI or emits decoy-opts',
+      () {
+        final raw = {
+          'proxies': [
+            {
+              'name': 'vt-node',
+              'type': 'vless',
+              'server': 'free.example.com',
+              'port': 443,
+              'tls': true,
+              'servername': 'node.secret.net',
+            },
+          ],
+        };
+        for (final badHex in [
+          '',
+          '1603010010',
+          '1603010010a',
+          'zzzzzzzzzzzz',
+        ]) {
+          final res = applyTlsEvasionToRawConfig(
+            raw,
+            TlsEvasionSettings(
+              autoDecoySni: true,
+              customDecoySni: 'manual.example.com',
+              decoyMethod: 'hex',
+              decoyHex: badHex,
+            ),
+          );
+          expect(res.applied, isFalse, reason: 'badHex=$badHex');
+          expect(res.decoyCount, 0, reason: 'badHex=$badHex');
+          final proxy = (res.config['proxies'] as List).first as Map;
+          expect(proxy.containsKey('decoy-opts'), isFalse);
+        }
+
+        final valid = applyTlsEvasionToRawConfig(
+          raw,
+          const TlsEvasionSettings(
+            autoDecoySni: true,
+            decoyMethod: 'hex',
+            decoyHex: '0x1603010010aa',
+          ),
+        );
+        expect(valid.applied, isTrue);
+        expect(valid.decoyCount, 1);
+        final validProxy = (valid.config['proxies'] as List).first as Map;
+        expect(validProxy['decoy-opts'], {
+          'method': 'hex',
+          'hex': '1603010010aa',
+        });
+      },
+    );
   });
 
   group('countTlsEvasionStrategies', () {

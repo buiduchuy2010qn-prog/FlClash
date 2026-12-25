@@ -2453,5 +2453,10 @@
   "tetherProxyToggleTitle": "Enable LAN Proxy Share",
   "tetherToolsSubtitleProxyOn": "LAN Proxy active · port {port}",
   "tetherToolsSubtitleRootOn": "Root Wi-Fi sharing active · tap to manage",
-  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · LAN Proxy"
+  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · LAN Proxy",
+  "tetherToolsSubtitleWifiOn": "Hotspot Wi-Fi activo · toca para gestionar",
+  "tetherProxyNeedsVpnBadge": "Pausado · VPN apagada",
+  "tetherProxyVpnOffSubtitle": "VPN apagada — inicia la VPN para abrir el puerto :{port}",
+  "tetherProxyStartVpnNow": "Iniciar VPN para activar Proxy LAN",
+  "carrierDoctorPortsGeneralData": "Datos 4G/5G generales activos (TLS 443 y HTTP 80 abiertos — no requiere host sin costo)"
 }

@@ -86,6 +86,49 @@ TetherShareMode? parseTetherShareMode(String? raw) {
   return null;
 }
 
+/// Unified priority for displaying the active privileged Wi-Fi hotspot backend
+/// across Block 1 (mode selector), Block 2 (guide card), and Block 3 (hero).
+String resolveActiveTetherBackendLabel(
+  AppLocalizations l, {
+  required ShizukuTetherStatus status,
+  required TetherModeAccess access,
+  bool includeTcpPort = true,
+}) {
+  if (status.privilegeMode == 'root') return l.tetherBackendRoot;
+  if (status.privilegeMode == 'shizuku') return l.tetherBackendShizuku;
+  if (status.privilegeMode == 'adb') {
+    if (includeTcpPort && status.adbTcpActivePort > 0) {
+      return 'ADB TCP ${status.adbTcpActivePort}';
+    }
+    return l.tetherBackendAdb;
+  }
+  if (access.isRootReady) return l.tetherBackendRoot;
+  if (status.adbTcpActivePort > 0) {
+    return includeTcpPort
+        ? 'ADB TCP ${status.adbTcpActivePort}'
+        : l.tetherBackendAdb;
+  }
+  if (access.isShizukuReady) return l.tetherBackendShizuku;
+  return l.tetherBackendAdb;
+}
+
+String resolveTetherPermissionHint(
+  AppLocalizations l, {
+  required TetherShareMode mode,
+  required int sdkInt,
+  required bool hasRoot,
+  bool requiresAndroid11 = false,
+}) {
+  final isLegacySdk = sdkInt > 0 && sdkInt < 30;
+  if (isLegacySdk &&
+      (requiresAndroid11 || mode == TetherShareMode.autoTesttun || hasRoot)) {
+    return l.tetherGuideLegacyTitle;
+  }
+  return mode == TetherShareMode.rootIptables
+      ? l.tetherGuideRootLockedTitle
+      : l.tetherGuideAdbLockedTitle;
+}
+
 TetherShareMode resolveDefaultTetherShareMode({
   required bool hasRoot,
   required int sdkInt,

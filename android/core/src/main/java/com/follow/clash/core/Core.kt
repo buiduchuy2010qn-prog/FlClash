@@ -169,6 +169,10 @@ object Core {
 
     fun closeAllConnections(): Boolean = client.closeAllConnections { Log.w(TAG, it) }
 
+    fun getMode(): String? = client.getMode { Log.w(TAG, it) }
+
+    fun setMode(mode: String): Boolean = client.setMode(mode) { Log.w(TAG, it) }
+
     fun startListener(): Result<Unit> = client.startEngine()
 
     fun stopListener() {

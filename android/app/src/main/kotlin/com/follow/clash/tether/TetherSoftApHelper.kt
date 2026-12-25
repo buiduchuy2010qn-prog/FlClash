@@ -10,7 +10,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import java.lang.reflect.Proxy
-import java.util.concurrent.TimeUnit
 
 internal object TetherSoftApHelper {
     private const val IPTABLES_BLOCK_CHAIN = "FLCLASH_CLIENT_BLOCK"
@@ -499,22 +498,40 @@ internal object TetherSoftApHelper {
         return false
     }
 
-    fun applyIptablesBlockedClients(macs: Set<String>): Boolean {
+    internal fun buildApplyIptablesBlockCmd(macs: Set<String>): String {
+        val safeMacs = macs.mapNotNull(TetherClientDiscovery::normalizeMac).distinct().sorted()
         val sb = StringBuilder()
-        sb.append("iptables -N $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
-        sb.append("iptables -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
-        sb.append("iptables -C FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null || iptables -I FORWARD 1 -j $IPTABLES_BLOCK_CHAIN; ")
-        for (mac in macs) {
-            sb.append("iptables -A $IPTABLES_BLOCK_CHAIN -m mac --mac-source '$mac' -j DROP; ")
+        sb.append("(iptables -w 2 -N $IPTABLES_BLOCK_CHAIN 2>/dev/null || true) && ")
+        sb.append("iptables -w 2 -F $IPTABLES_BLOCK_CHAIN && ")
+        sb.append("(iptables -w 2 -C FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null || iptables -w 2 -I FORWARD 1 -j $IPTABLES_BLOCK_CHAIN)")
+        for (mac in safeMacs) {
+            sb.append(" && iptables -w 2 -A $IPTABLES_BLOCK_CHAIN -m mac --mac-source '$mac' -j DROP")
         }
-        return TetherClientDiscovery.runShellExit(sb.toString(), timeoutMs = 3000L) == 0
+        sb.append("; rc=\$?; ")
+        sb.append("ip6tables -w 2 -N $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
+        sb.append("ip6tables -w 2 -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; ")
+        sb.append("(ip6tables -w 2 -C FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null || ip6tables -w 2 -I FORWARD 1 -j $IPTABLES_BLOCK_CHAIN 2>/dev/null) || true; ")
+        for (mac in safeMacs) {
+            sb.append("ip6tables -w 2 -A $IPTABLES_BLOCK_CHAIN -m mac --mac-source '$mac' -j DROP 2>/dev/null || true; ")
+        }
+        sb.append("exit \$rc")
+        return sb.toString()
     }
+
+    internal fun buildClearIptablesBlockCmd(): String =
+        "while iptables -w 2 -D FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null; do :; done; " +
+            "iptables -w 2 -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; " +
+            "iptables -w 2 -X $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; " +
+            "while ip6tables -w 2 -D FORWARD -j $IPTABLES_BLOCK_CHAIN 2>/dev/null; do :; done; " +
+            "ip6tables -w 2 -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true; " +
+            "ip6tables -w 2 -X $IPTABLES_BLOCK_CHAIN 2>/dev/null || true"
+
+    fun applyIptablesBlockedClients(macs: Set<String>): Boolean =
+        TetherClientDiscovery.runShellExit(buildApplyIptablesBlockCmd(macs), timeoutMs = 4000L) == 0
 
     fun clearIptablesBlockedClients() {
         runCatching {
-            ProcessBuilder("sh", "-c", "iptables -F $IPTABLES_BLOCK_CHAIN 2>/dev/null || true")
-                .start()
-                .waitFor(1000L, TimeUnit.MILLISECONDS)
+            TetherClientDiscovery.runShellExit(buildClearIptablesBlockCmd(), timeoutMs = 2500L)
         }
     }
 

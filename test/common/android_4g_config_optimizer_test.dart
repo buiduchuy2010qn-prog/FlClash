@@ -264,5 +264,61 @@ void main() {
       expect(singleLow.containsKey('up'), isFalse);
       expect(singleLow.containsKey('down'), isFalse);
     });
+
+    test('Hysteria2 bare numeric up/down rates are treated as Mbps', () {
+      final raw = <String, dynamic>{
+        'proxies': [
+          {
+            'name': 'HY2-Bare-High',
+            'type': 'hysteria2',
+            'server': 'hy2.example.com',
+            'port': 443,
+            'password': 'pw',
+            'up': 50,
+            'down': 500,
+          },
+          {
+            'name': 'HY2-Bare-String-High',
+            'type': 'hysteria2',
+            'server': 'hy2.example.com',
+            'port': 443,
+            'password': 'pw',
+            'up': '100',
+            'down': '500',
+          },
+          {
+            'name': 'HY2-Bare-Low-Template',
+            'type': 'hysteria2',
+            'server': 'hy2.example.com',
+            'port': 443,
+            'password': 'pw',
+            'up': 100,
+            'down': 100,
+          },
+        ],
+      };
+      final result = optimizeAndroid4gConfig(
+        raw,
+        isAndroid: true,
+        optimize4gActive: true,
+      );
+      final proxies = (result['proxies'] as List).cast<Map>();
+
+      final bareHigh = proxies.firstWhere((p) => p['name'] == 'HY2-Bare-High');
+      expect(bareHigh['up'], 50);
+      expect(bareHigh['down'], 500);
+
+      final bareStrHigh = proxies.firstWhere(
+        (p) => p['name'] == 'HY2-Bare-String-High',
+      );
+      expect(bareStrHigh['up'], '100');
+      expect(bareStrHigh['down'], '500');
+
+      final bareLow = proxies.firstWhere(
+        (p) => p['name'] == 'HY2-Bare-Low-Template',
+      );
+      expect(bareLow.containsKey('up'), isFalse);
+      expect(bareLow.containsKey('down'), isFalse);
+    });
   });
 }

@@ -3475,5 +3475,17 @@
     }
   },
   "tetherToolsSubtitleRootOn": "Root Wi-Fi sharing active · tap to manage",
-  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · LAN Proxy"
+  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · LAN Proxy",
+  "tetherToolsSubtitleWifiOn": "Wi-Fi Hotspot active · tap to manage",
+  "tetherProxyNeedsVpnBadge": "Paused · VPN off",
+  "tetherProxyVpnOffSubtitle": "VPN is off — start VPN to open port :{port}",
+  "@tetherProxyVpnOffSubtitle": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "tetherProxyStartVpnNow": "Start VPN to activate LAN Proxy",
+  "carrierDoctorPortsGeneralData": "General 4G/5G internet active (TLS 443 & HTTP 80 open — no zero-rated host needed)"
 }

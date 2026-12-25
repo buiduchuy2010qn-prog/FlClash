@@ -95,6 +95,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
   }
 
   List<_HubEntry> _buildShareAndPrivilegeEntries(AppLocalizations l) {
+    final isStart = ref.watch(isStartProvider);
     final allowLan = ref.watch(
       patchClashConfigProvider.select((state) => state.allowLan),
     );
@@ -102,10 +103,19 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       patchClashConfigProvider.select((state) => state.mixedPort),
     );
     final rootShare = ref.watch(rootHotspotShareProvider);
-    final shareSubtitle = rootShare
+    final liveTether = ref.watch(tetherHotspotLiveStateProvider);
+    final adbActive = isStart && liveTether.testtunActive;
+    final rootActive = isStart && (liveTether.rootActive ?? rootShare);
+    final proxyActive = isStart && allowLan;
+    final anyActive = adbActive || rootActive || proxyActive;
+    final shareSubtitle = adbActive
+        ? l.tetherToolsSubtitleWifiOn
+        : rootActive
         ? l.tetherToolsSubtitleRootOn
-        : allowLan
+        : proxyActive
         ? l.tetherToolsSubtitleProxyOn(mixedPort)
+        : (allowLan && !isStart)
+        ? l.tetherProxyVpnOffSubtitle(mixedPort)
         : (system.isAndroid
               ? l.tetherToolsSubtitleOverview
               : l.tetherHubSubtitle);
@@ -118,7 +128,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         item: ListItem.open(
           leading: GlyphIcon(
             AppGlyphs.wifi,
-            color: (rootShare || allowLan) ? context.colorScheme.success : null,
+            color: anyActive ? context.colorScheme.success : null,
           ),
           title: Text(l.tetherHubTitle),
           subtitle: Text(shareSubtitle),

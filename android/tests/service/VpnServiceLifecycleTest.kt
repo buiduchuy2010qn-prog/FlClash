@@ -379,4 +379,154 @@ class VpnServiceLifecycleTest {
             ),
         )
     }
+
+    @Test
+    fun `lockdown standby keeps active tun intact switches to direct and restores prior mode on exit or stop`() {
+        val controller = VpnStandbyController()
+        val modes = mutableListOf<String>()
+        var stoppedTun = false
+        var detachedNetworks = false
+        var establishedZeroRoute = false
+
+        assertTrue(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = true,
+                readCurrentMode = { "global" },
+                setMode = {
+                    modes += it
+                    true
+                },
+                detachUnderlyingNetworks = { detachedNetworks = true },
+                stopTun = { stoppedTun = true },
+                establishZeroRoute = {
+                    establishedZeroRoute = true
+                    true
+                },
+            ),
+        )
+        assertTrue(controller.isInStandby)
+        assertEquals(StandbyKind.LOCKDOWN_DIRECT, controller.kind)
+        assertEquals("global", controller.preStandbyMode)
+        assertEquals(listOf("direct"), modes)
+        assertFalse(detachedNetworks)
+        assertFalse(stoppedTun)
+        assertFalse(establishedZeroRoute)
+
+        assertEquals(
+            StandbyExitResult.RESUMED_IN_PLACE,
+            controller.exit(
+                isRunActive = true,
+                setMode = {
+                    modes += it
+                    true
+                },
+            ),
+        )
+        assertFalse(controller.isInStandby)
+        assertEquals(StandbyKind.NONE, controller.kind)
+        assertEquals(listOf("direct", "global"), modes)
+
+        // When current mode is unavailable, default restore mode is "rule" and clear() restores on stop.
+        modes.clear()
+        assertTrue(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = true,
+                readCurrentMode = { null },
+                setMode = {
+                    modes += it
+                    true
+                },
+                detachUnderlyingNetworks = {},
+                stopTun = {},
+                establishZeroRoute = { true },
+            ),
+        )
+        var closedFd = false
+        controller.clear(
+            restoreMode = true,
+            setMode = {
+                modes += it
+                true
+            },
+            closeStandbyFd = { closedFd = true },
+        )
+        assertFalse(controller.isInStandby)
+        assertTrue(closedFd)
+        assertEquals(listOf("direct", "rule"), modes)
+
+        // If config.patch fails, lockdown standby does not claim to be active.
+        assertFalse(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = true,
+                readCurrentMode = { "rule" },
+                setMode = { false },
+                detachUnderlyingNetworks = {},
+                stopTun = {},
+                establishZeroRoute = { true },
+            ),
+        )
+        assertFalse(controller.isInStandby)
+    }
+
+    @Test
+    fun `non-lockdown zero-route standby stops core tun strictly before establishing standby fd`() {
+        val controller = VpnStandbyController()
+        val events = mutableListOf<String>()
+
+        assertTrue(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = false,
+                readCurrentMode = { "rule" },
+                setMode = {
+                    events += "setMode:$it"
+                    true
+                },
+                detachUnderlyingNetworks = { events += "detach" },
+                stopTun = { events += "stopTun" },
+                establishZeroRoute = {
+                    events += "establish"
+                    true
+                },
+            ),
+        )
+        assertEquals(listOf("detach", "stopTun", "establish"), events)
+        assertTrue(controller.isInStandby)
+        assertEquals(StandbyKind.ZERO_ROUTE, controller.kind)
+        assertEquals(
+            StandbyExitResult.NEEDS_TUN_RESTART,
+            controller.exit(isRunActive = true, setMode = { true }),
+        )
+
+        var modePatchedOnClear = false
+        var fdClosed = false
+        controller.clear(
+            restoreMode = true,
+            setMode = {
+                modePatchedOnClear = true
+                true
+            },
+            closeStandbyFd = { fdClosed = true },
+        )
+        assertFalse(controller.isInStandby)
+        assertFalse(modePatchedOnClear)
+        assertTrue(fdClosed)
+
+        // Failed establish leaves controller inactive.
+        assertFalse(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = false,
+                readCurrentMode = { "rule" },
+                setMode = { true },
+                detachUnderlyingNetworks = {},
+                stopTun = {},
+                establishZeroRoute = { false },
+            ),
+        )
+        assertFalse(controller.isInStandby)
+    }
 }

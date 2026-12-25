@@ -83,5 +83,45 @@ void main() {
       );
       expect(res.changed, isFalse);
     });
+
+    test(
+      'skips 100% dummy groups and does not count stripped dummies for non-upgraded groups',
+      () {
+        final cfg = <String, dynamic>{
+          'proxies': [
+            {
+              'name': 'Hạn sử dụng: 2027-01-01',
+              'type': 'vless',
+              'server': '1.2.3.4',
+            },
+            {'name': 'Dummy Local', 'type': 'vless', 'server': '127.0.0.1'},
+            {'name': 'Node A', 'type': 'vless', 'server': '10.1.0.1'},
+          ],
+          'proxy-groups': [
+            {
+              'name': 'OnlyDummies',
+              'type': 'url-test',
+              'proxies': ['Hạn sử dụng: 2027-01-01', 'Dummy Local'],
+            },
+            {
+              'name': 'OneRealOneDummy',
+              'type': 'fallback',
+              'proxies': ['Hạn sử dụng: 2027-01-01', 'Node A'],
+            },
+          ],
+        };
+        final res = upgradeProxyGroupsToSmart(
+          cfg,
+          enabled: true,
+          singleDeviceGuard: false,
+        );
+        expect(res.changed, isFalse);
+        expect(res.upgradedCount, 0);
+        expect(res.strippedDummyCount, 0);
+        final groups = (res.config['proxy-groups'] as List).cast<Map>();
+        expect(groups[0]['type'], 'url-test');
+        expect(groups[1]['type'], 'fallback');
+      },
+    );
   });
 }

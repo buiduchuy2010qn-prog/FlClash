@@ -2,6 +2,10 @@ package com.follow.clash.tether
 
 import android.content.Context
 import android.os.SystemClock
+import com.follow.clash.common.GlobalState
+import com.follow.clash.core.Core
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
@@ -14,6 +18,12 @@ internal object CellularIpHunter {
     private const val RADIO_RECOVERY_WAIT_MS = 12_000L
     private const val CANCEL_SLICE_MS = 200L
     private val UID_1001_REGEX = Regex("""^Uid:\s+1001\b""", RegexOption.MULTILINE)
+    private val NON_RETRYABLE_ERRORS = setOf(
+        "mobile_data_disabled",
+        "airplane_mode_active",
+        "airplane_restore_failed",
+        "svc_data_restore_failed",
+    )
 
     data class Snapshot(
         val running: Boolean = false,
@@ -50,6 +60,38 @@ internal object CellularIpHunter {
 
     @Volatile
     private var lastSnapshot = Snapshot()
+
+    @Volatile
+    private var lastRootCheckResult: Boolean? = null
+
+    internal fun isNonRetryableError(error: String): Boolean =
+        error.trim() in NON_RETRYABLE_ERRORS
+
+    internal fun cachedRootAvailable(
+        rootConfirmed: Boolean = RootTetherLauncher.isRootConfirmed,
+        lastCheck: Boolean? = lastRootCheckResult,
+        suBinaryPresent: Boolean = RootTetherLauncher.hasSuBinary(),
+    ): Boolean = when {
+        rootConfirmed -> true
+        lastCheck != null -> lastCheck
+        else -> suBinaryPresent
+    }
+
+    internal fun buildRootKillPhoneCommand(localPids: List<Int>): String {
+        if (localPids.isNotEmpty()) {
+            return "kill -9 ${localPids.joinToString(" ")}"
+        }
+        // Android 11+ hidepid fallback: verify exact UID 1001 and exact cmdline inside root shell,
+        // exiting non-zero if zero com.android.phone processes were actually killed.
+        return "killed=0; " +
+            "for p in /proc/[0-9]*; do " +
+            "pid=\${p#/proc/}; " +
+            "grep -Eq '^Uid:[[:space:]]+1001([[:space:]]|\$)' \"\$p/status\" 2>/dev/null || continue; " +
+            "cmd=\$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null | sed 's/ .*//'); " +
+            "if [ \"\$cmd\" = \"com.android.phone\" ] && kill -9 \"\$pid\" 2>/dev/null; then killed=1; fi; " +
+            "done; " +
+            "[ \"\$killed\" -eq 1 ]"
+    }
 
     fun parsePrefixes(raw: String): List<String> =
         raw.split(';', ',', '\n', '\r', ' ', '\t')
@@ -103,7 +145,7 @@ internal object CellularIpHunter {
         }
         return current.copy(
             currentIp = liveIp.ifEmpty { current.currentIp },
-            rootAvailable = RootTetherLauncher.canUseRoot(),
+            rootAvailable = cachedRootAvailable(),
         ).toMap()
     }
 
@@ -114,7 +156,7 @@ internal object CellularIpHunter {
             cancelled = true,
             nextWaitSec = 0,
             currentIp = liveIp.ifEmpty { lastSnapshot.currentIp },
-            rootAvailable = RootTetherLauncher.canUseRoot(),
+            rootAvailable = cachedRootAvailable(),
         )
         lastSnapshot = snap
         return snap.toMap()
@@ -130,13 +172,12 @@ internal object CellularIpHunter {
     ): Map<String, Any?> {
         val prefixes = parsePrefixes(prefixesRaw)
         val clampedRounds = maxRounds.coerceIn(1, MAX_ALLOWED_ROUNDS)
-        val rootReady = RootTetherLauncher.canUseRoot()
         if (prefixes.isEmpty()) {
             val errSnap = Snapshot(
                 running = false,
                 maxRounds = clampedRounds,
                 currentIp = TetherCellularReset.readCellularIp(context),
-                rootAvailable = rootReady,
+                rootAvailable = cachedRootAvailable(),
                 error = "empty_prefixes",
             )
             lastSnapshot = errSnap
@@ -144,6 +185,11 @@ internal object CellularIpHunter {
         }
         if (!running.compareAndSet(false, true)) {
             return status(context)
+        }
+        val rootReady = if (useRootRadioRestart) {
+            RootTetherLauncher.canUseRoot().also { lastRootCheckResult = it }
+        } else {
+            cachedRootAvailable()
         }
         cancelRequested.set(false)
         val initialIp = TetherCellularReset.readCellularIp(context)
@@ -189,6 +235,7 @@ internal object CellularIpHunter {
                     prefixes = prefixes,
                     maxRounds = clampedRounds,
                     useRootRadioRestart = useRootRadioRestart,
+                    rootReady = rootReady,
                     airplaneMode = airplaneMode,
                     fallbackReset = fallbackReset,
                 )
@@ -206,10 +253,10 @@ internal object CellularIpHunter {
         prefixes: List<String>,
         maxRounds: Int,
         useRootRadioRestart: Boolean,
+        rootReady: Boolean,
         airplaneMode: Boolean,
         fallbackReset: (airplane: Boolean, holdMs: Int) -> Map<String, Any?>,
     ) {
-        val rootReady = RootTetherLauncher.canUseRoot()
         try {
             for (round in 1..maxRounds) {
                 if (cancelRequested.get()) {
@@ -244,6 +291,18 @@ internal object CellularIpHunter {
                         currentIp = rotateResult.ip.ifEmpty { lastSnapshot.currentIp },
                         needPrivilege = true,
                         error = rotateResult.error.ifEmpty { "need_privilege" },
+                        nextWaitSec = 0,
+                    )
+                    return
+                }
+
+                if (isNonRetryableError(rotateResult.error)) {
+                    lastSnapshot = lastSnapshot.copy(
+                        running = false,
+                        round = round,
+                        currentIp = rotateResult.ip.ifEmpty { lastSnapshot.currentIp },
+                        error = rotateResult.error,
+                        nextWaitSec = 0,
                     )
                     return
                 }
@@ -316,23 +375,18 @@ internal object CellularIpHunter {
      */
     private fun restartPhoneRadioViaRoot(context: Context): RotateOutcome {
         val beforeIp = TetherCellularReset.readCellularIp(context)
-        val localPids = findPhoneProcessPids()
-        val killCmd = if (localPids.isNotEmpty()) {
-            "kill -9 ${localPids.joinToString(" ")}"
-        } else {
-            // Android 11+ hidepid fallback: verify exact UID 1001 and exact cmdline inside root shell.
-            "for p in /proc/[0-9]*; do " +
-                "pid=\${p#/proc/}; " +
-                "grep -Eq '^Uid:[[:space:]]+1001([[:space:]]|\$)' \"\$p/status\" 2>/dev/null || continue; " +
-                "cmd=\$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null | sed 's/ .*//'); " +
-                "if [ \"\$cmd\" = \"com.android.phone\" ]; then kill -9 \"\$pid\"; fi; " +
-                "done"
-        }
+        val killCmd = buildRootKillPhoneCommand(findPhoneProcessPids())
         val res = TetherClientDiscovery.executeCommand(listOf("su", "-c", killCmd), 5_000L)
         if (res.exitCode != 0) {
             return RotateOutcome(ip = beforeIp, error = "radio_restart_failed")
         }
         val afterIp = waitForNewCellularIp(context, beforeIp)
+        // Flush stale cellular sockets and DNS in Concord after the radio daemon restarts.
+        runCatching { Core.resetNetwork() }
+        GlobalState.launch {
+            delay(1500L)
+            runCatching { Core.resetNetwork() }
+        }
         return RotateOutcome(ip = afterIp)
     }
 

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/battery.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -13,7 +12,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'adb_setup_sheet.dart';
-import 'bank_privacy_sheet.dart';
 import 'hotspot_automation_sheet.dart';
 import 'hotspot_qr_sheet.dart';
 import 'privilege_overview_section.dart';
@@ -21,9 +19,22 @@ import 'tether_hub_extras.dart';
 import 'tether_hub_sections.dart';
 import 'tether_mode_selector.dart';
 import 'tether_permission_guide.dart';
-import 'tether_proxy_config_section.dart';
 
 typedef LanAddressesLoader = Future<List<String>> Function();
+
+typedef _AndroidHubViewData = ({
+  TetherShareMode shareMode,
+  TetherModeAccess modeAccess,
+  bool hasRoot,
+  bool rootShare,
+  bool allowLan,
+  bool isVpnRunning,
+  List<String> proxyAddresses,
+  bool hasDetectedProxyAddress,
+  String host,
+  int mixedPort,
+  bool hideIp,
+});
 
 Future<void> showTetherHubSheet(
   BuildContext context, {
@@ -77,7 +88,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   var _loadingAddresses = true;
   var _refreshingAndroid = false;
   var _toggling = false;
-  bool? _pendingActive;
+  ({TetherShareMode mode, bool active})? _pendingToggle;
   var _applyingLan = false;
   String? _applyError;
   var _busyRoot = false;
@@ -141,16 +152,37 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     super.dispose();
   }
 
-  void _applyAndroidStatus(ShizukuTetherStatus next) {
+  bool get _hasRootBase =>
+      _rootConfirmed ||
+      _status.rootAvailable ||
+      _status.privilegeMode == 'root';
+
+  void _finishModeToggle(TetherShareMode mode) {
+    if (!mounted) return;
+    setState(() {
+      switch (mode) {
+        case TetherShareMode.autoTesttun:
+          _toggling = false;
+        case TetherShareMode.rootIptables:
+          _busyRoot = false;
+        case TetherShareMode.proxyLan:
+          _applyingLan = false;
+      }
+      if (_pendingToggle?.mode == mode) _pendingToggle = null;
+    });
+  }
+
+  void _applyAndroidStatus(ShizukuTetherStatus next, {bool? rootActive}) {
     _cachedAndroidStatus = next;
     _status = next;
     _loadingAndroid = false;
     _statusSyncedAt = DateTime.now();
     _liveExtraSecondsNotifier.value = 0;
+    if (rootActive != null) _liveRootActive = rootActive;
     if (next.rootAvailable || next.privilegeMode == 'root') {
       _rootConfirmed = true;
     }
-    _clientClock.syncWithStatus(next);
+    _clientClock.syncWithStatus(next, rootActive: _liveRootActive == true);
   }
 
   Future<void> _refreshAndroidStatus() async {
@@ -176,12 +208,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       } catch (_) {}
       if (!mounted) return;
       setState(() {
-        _applyAndroidStatus(next);
+        _applyAndroidStatus(next, rootActive: rootActive);
         _pairingStatus = pairing;
         _bankPrivacy = bank;
         _lanGatewayIp = gatewayIp;
-        _liveRootActive = rootActive;
       });
+      ref
+          .read(tetherHotspotLiveStateProvider.notifier)
+          .update(testtunActive: next.active, rootActive: rootActive);
     } catch (_) {
       if (mounted && _loadingAndroid) {
         setState(() => _loadingAndroid = false);
@@ -203,20 +237,13 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       raw = const [];
     }
     if (!mounted) return;
-    final cleaned = <String>[];
-    final seen = <String>{};
-    for (final item in raw) {
-      final ip = item.trim();
-      if (ip.isEmpty || ip == '0.0.0.0' || !seen.add(ip)) continue;
-      cleaned.add(ip);
-    }
+    final cleaned = normalizeLanAddressList(raw);
     final current = _selectedAddress;
-    final nextSelected = (current != null && cleaned.contains(current))
-        ? current
-        : cleaned.firstOrNull;
     setState(() {
       _addresses = cleaned;
-      _selectedAddress = nextSelected;
+      _selectedAddress = (current != null && cleaned.contains(current))
+          ? current
+          : cleaned.firstOrNull;
       _loadingAddresses = false;
     });
   }
@@ -248,12 +275,17 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     unawaited(HapticFeedback.selectionClick());
     setState(() {
       _toggling = true;
-      _pendingActive = enable;
+      _pendingToggle = (mode: TetherShareMode.autoTesttun, active: enable);
     });
     try {
       if (!enable) {
         final stopped = await plugin.stopShizukuTether();
-        if (mounted) setState(() => _applyAndroidStatus(stopped));
+        if (mounted) {
+          setState(() => _applyAndroidStatus(stopped));
+          ref
+              .read(tetherHotspotLiveStateProvider.notifier)
+              .update(testtunActive: stopped.active);
+        }
         return;
       }
       final includeUsb = ref.read(tetherIncludeUsbProvider);
@@ -262,10 +294,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       if (!mounted) return;
       if (res.ok && res.status != null) {
         ref.read(rootHotspotShareProvider.notifier).value = false;
-        setState(() {
-          _liveRootActive = false;
-          _applyAndroidStatus(res.status!);
-        });
+        setState(() => _applyAndroidStatus(res.status!, rootActive: false));
+        ref
+            .read(tetherHotspotLiveStateProvider.notifier)
+            .update(testtunActive: res.status!.active, rootActive: false);
       } else {
         await _refreshAndroidStatus();
         if (!mounted) return;
@@ -279,12 +311,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _toggling = false;
-          _pendingActive = null;
-        });
-      }
+      _finishModeToggle(TetherShareMode.autoTesttun);
     }
   }
 
@@ -300,8 +327,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       }
     }
 
+    unawaited(HapticFeedback.selectionClick());
     setState(() {
       _applyingLan = true;
+      _pendingToggle = (mode: TetherShareMode.proxyLan, active: enable);
       _applyError = null;
     });
     try {
@@ -317,6 +346,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         return;
       }
       if (!mounted) return;
+      if (enable && !ref.read(isStartProvider)) {
+        if (_isAndroidMode) {
+          if (!await _ensureVpnStartedForHotspot()) return;
+        } else {
+          await setupNotifier.setRunning(true);
+          if (!mounted) return;
+        }
+      }
       dialogs.showBanner(
         enable ? l.tetherAllowLanEnabledTip : l.tetherAllowLanDisabledTip,
         level: enable ? BannerLevel.success : BannerLevel.info,
@@ -331,7 +368,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
             _applyError = detail.isEmpty ? l.tetherAllowLanApplyError : detail,
       );
     } finally {
-      if (mounted) setState(() => _applyingLan = false);
+      _finishModeToggle(TetherShareMode.proxyLan);
     }
   }
 
@@ -343,13 +380,21 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     unawaited(HapticFeedback.selectionClick());
     setState(() {
       _busyRoot = true;
-      _pendingActive = enable;
+      _pendingToggle = (mode: TetherShareMode.rootIptables, active: enable);
     });
     try {
       if (!enable) {
         await actions.setRootHotspotShare(false);
         rootNotifier.value = false;
-        if (mounted) setState(() => _liveRootActive = false);
+        if (mounted) {
+          setState(() {
+            _liveRootActive = false;
+            _clientClock.syncWithStatus(_status, rootActive: false);
+          });
+          ref
+              .read(tetherHotspotLiveStateProvider.notifier)
+              .update(rootActive: false);
+        }
         return;
       }
       if (!await _ensureVpnStartedForHotspot()) return;
@@ -357,18 +402,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       rootNotifier.value = ok;
       if (!mounted) return;
       setState(() => _liveRootActive = ok);
-      if (ok) unawaited(_refreshAndroidStatus());
+      ref.read(tetherHotspotLiveStateProvider.notifier).update(rootActive: ok);
+      unawaited(_refreshAndroidStatus());
       dialogs.showBanner(
         ok ? l.hotspotRootEnabledTip : l.hotspotRootFailed,
         level: ok ? BannerLevel.success : BannerLevel.error,
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _busyRoot = false;
-          _pendingActive = null;
-        });
-      }
+      _finishModeToggle(TetherShareMode.rootIptables);
     }
   }
 
@@ -442,8 +483,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     ref.read(tetherPreferredShareModeProvider.notifier).value = next.name;
   }
 
-  void _focusPermissionGuide(TetherShareMode mode) {
-    final l = context.appLocalizations;
+  void _focusPermissionGuide(
+    TetherShareMode mode, {
+    bool requiresAndroid11 = false,
+  }) {
     if (_guideKey.currentContext case final guideCtx?) {
       unawaited(
         Scrollable.ensureVisible(
@@ -453,45 +496,42 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         ),
       );
     }
-    final hint = mode == TetherShareMode.rootIptables
-        ? l.tetherGuideRootLockedTitle
-        : (_status.sdkInt > 0 && _status.sdkInt < 30)
-        ? l.tetherGuideLegacyTitle
-        : l.tetherGuideAdbLockedTitle;
-    dialogs.showBanner(hint, level: BannerLevel.warning);
+    dialogs.showBanner(
+      resolveTetherPermissionHint(
+        context.appLocalizations,
+        mode: mode,
+        sdkInt: _status.sdkInt,
+        hasRoot: _hasRootBase,
+        requiresAndroid11: requiresAndroid11,
+      ),
+      level: BannerLevel.warning,
+    );
   }
 
-  Future<void> _toggleSelectedMode(TetherShareMode mode, bool enable) async {
-    switch (mode) {
-      case TetherShareMode.autoTesttun:
-        await _toggleHotspot(enable);
-      case TetherShareMode.rootIptables:
-        await _toggleRootHotspot(enable);
-      case TetherShareMode.proxyLan:
-        await _toggleAllowLan(enable);
-    }
-  }
+  Future<void> _toggleSelectedMode(TetherShareMode mode, bool enable) =>
+      switch (mode) {
+        TetherShareMode.autoTesttun => _toggleHotspot(enable),
+        TetherShareMode.rootIptables => _toggleRootHotspot(enable),
+        TetherShareMode.proxyLan => _toggleAllowLan(enable),
+      };
 
   Widget _buildAndroidGuideWidget(
-    BuildContext context, {
-    required TetherShareMode shareMode,
-    required bool hasRoot,
-    required String host,
-    required int mixedPort,
-    required bool hideIp,
-  }) {
+    BuildContext context,
+    _AndroidHubViewData data,
+  ) {
     final plugin = ref.read(mobileAppPluginProvider);
     return KeyedSubtree(
       key: _guideKey,
       child: TetherContextualGuideCard(
-        shareMode: shareMode,
+        shareMode: data.shareMode,
         status: _status,
         pairingStatus: _pairingStatus,
-        hasRoot: hasRoot,
+        hasRoot: data.hasRoot,
         checkingRoot: _checkingRoot,
-        proxyHost: host,
-        mixedPort: mixedPort,
-        hideIp: hideIp,
+        loadingStatus: _loadingAndroid && _cachedAndroidStatus == null,
+        proxyHost: data.host,
+        mixedPort: data.mixedPort,
+        hideIp: data.hideIp,
         onSelectMode: _selectShareMode,
         onPairingStatusChanged: (next) => setState(() => _pairingStatus = next),
         onRefreshStatus: _refreshAndroidStatus,
@@ -510,41 +550,46 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   }
 
   List<Widget> _buildAndroidHeroAndFooter(
-    BuildContext context, {
-    required TetherShareMode shareMode,
-    required TetherModeAccess modeAccess,
-    required bool hasRoot,
-    required bool rootShare,
-    required bool allowLan,
-    required List<String> proxyAddresses,
-    required String host,
-    required int mixedPort,
-    required bool hideIp,
-  }) {
+    BuildContext context,
+    _AndroidHubViewData data,
+  ) {
     final autoShare = ref.watch(autoShareOnVpnProvider);
     final includeUsb = ref.watch(tetherIncludeUsbProvider);
     final actions = ref.read(systemActionProvider.notifier);
     final plugin = ref.read(mobileAppPluginProvider);
-    final isBusy = _toggling || _busyRoot || _applyingLan;
+    final isBusy = switch (data.shareMode) {
+      TetherShareMode.autoTesttun => _toggling,
+      TetherShareMode.rootIptables => _busyRoot,
+      TetherShareMode.proxyLan => _applyingLan,
+    };
+    final modePending = _pendingToggle?.mode == data.shareMode
+        ? _pendingToggle?.active
+        : null;
 
     return [
       TetherHotspotHeroSection(
         status: _status,
-        shareMode: shareMode,
-        modeAccess: modeAccess,
-        hasRoot: hasRoot,
-        rootIptablesActive: rootShare,
-        allowLan: allowLan,
-        proxyHost: host,
-        mixedPort: mixedPort,
-        hideIp: hideIp,
+        shareMode: data.shareMode,
+        modeAccess: data.modeAccess,
+        hasRoot: data.hasRoot,
+        rootIptablesActive: data.rootShare,
+        allowLan: data.allowLan,
+        isVpnRunning: data.isVpnRunning,
+        proxyHost: data.host,
+        mixedPort: data.mixedPort,
+        hideIp: data.hideIp,
         toggling: isBusy,
-        pendingActive: _pendingActive,
+        pendingActive: modePending,
         autoShare: autoShare,
         includeUsb: includeUsb,
         liveExtraSeconds: _liveExtraSecondsNotifier,
-        onToggleHotspot: (v) => unawaited(_toggleSelectedMode(shareMode, v)),
-        onRequestModePermission: () => _focusPermissionGuide(shareMode),
+        onToggleHotspot: (v) =>
+            unawaited(_toggleSelectedMode(data.shareMode, v)),
+        onRequestModePermission: ({bool requiresAndroid11 = false}) =>
+            _focusPermissionGuide(
+              data.shareMode,
+              requiresAndroid11: requiresAndroid11,
+            ),
         onToggleAutoShare: (v) =>
             ref.read(autoShareOnVpnProvider.notifier).value = v,
         onToggleIncludeUsb: (v) =>
@@ -562,56 +607,30 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
           ),
         ),
       ),
-      if (shareMode == TetherShareMode.proxyLan) ...[
-        const SizedBox(height: infoSectionSpacing),
-        TetherProxyConfigSection(
-          allowLan: allowLan,
-          applyError: _applyError,
-          addresses: proxyAddresses,
-          activeHost: host,
-          mixedPort: mixedPort,
-          hideIp: hideIp,
-          bankPrivacy: _bankPrivacy,
-          onSelectAddress: (ip) => setState(() => _selectedAddress = ip),
-          onOpenProxyQr: () => unawaited(
-            showLanProxyQrSheet(context, host: host, port: mixedPort),
-          ),
-          onOpenSystemTethering: () =>
-              unawaited(plugin?.openTetheringSettings()),
-          onHideDebugNow: () => unawaited(_hideDebugNow()),
-        ),
-      ] else
-        TetherClientsAndHistorySections(
-          status: _status,
-          showConnectedSection: _status.active || rootShare,
-          liveExtraSeconds: _liveExtraSecondsNotifier,
-          liveClientExtraSeconds: _clientClock.extraSecondsFor,
-          isClientOnlineNow: (device) => TetherClientClockTracker.isOnlineNow(
-            device,
-            status: _status,
-            rootActive: _liveRootActive == true,
-          ),
-          onStatusUpdated: _onStatusUpdated,
-        ),
-      const SizedBox(height: infoSectionSpacing),
-      TetherBankShortcutSection(
-        bankPrivacy: _bankPrivacy,
-        onOpenBankPrivacy: () => unawaited(() async {
-          await showBankPrivacySheet(context);
-          if (mounted) unawaited(_refreshAndroidStatus());
-        }()),
-      ),
-      TetherOemCompatSection(
+      TetherAndroidFooterSections(
+        shareMode: data.shareMode,
         status: _status,
+        allowLan: data.allowLan,
+        isVpnRunning: data.isVpnRunning,
+        rootShare: data.rootShare,
+        liveRootActive: _liveRootActive == true,
+        hasDetectedProxyAddress: data.hasDetectedProxyAddress,
+        applyError: _applyError,
+        proxyAddresses: data.proxyAddresses,
+        host: data.host,
+        mixedPort: data.mixedPort,
+        hideIp: data.hideIp,
+        bankPrivacy: _bankPrivacy,
+        liveExtraSeconds: _liveExtraSecondsNotifier,
+        liveClientExtraSeconds: _clientClock.extraSecondsFor,
+        onSelectAddress: (ip) => setState(() => _selectedAddress = ip),
+        onOpenSystemTethering: () => unawaited(plugin?.openTetheringSettings()),
+        onHideDebugNow: () => unawaited(_hideDebugNow()),
+        onStartVpn: () => unawaited(_ensureVpnStartedForHotspot()),
+        onStatusUpdated: _onStatusUpdated,
+        onRefreshAndroidStatus: _refreshAndroidStatus,
         onOpenDeveloperOptions: () => unawaited(actions.openDeveloperOptions()),
-        onRequestUnrestrictedBattery: () => unawaited(() async {
-          await batteryOptimization?.requestIgnore();
-          await _refreshAndroidStatus();
-        }()),
-        onOpenOemBackgroundSettings: () => unawaited(() async {
-          await actions.openOemBackgroundSettings();
-          await _refreshAndroidStatus();
-        }()),
+        onOpenOemBackgroundSettings: actions.openOemBackgroundSettings,
       ),
     ];
   }
@@ -619,39 +638,48 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   List<Widget> _buildAndroidSlivers(
     BuildContext context, {
     required bool allowLan,
+    required bool isVpnRunning,
     required int mixedPort,
     required bool hideIp,
   }) {
     final savedRoot = ref.watch(rootHotspotShareProvider);
     final preferredRaw = ref.watch(tetherPreferredShareModeProvider);
-    final rootShare = _liveRootActive ?? savedRoot;
-    final localIp = ref.watch(localIpProvider);
+    final rootShare = _liveRootActive ?? (isVpnRunning && savedRoot);
     final proxyAddresses = mergeAndroidProxyAddresses(
       lanGatewayIp: _lanGatewayIp,
-      localIp: localIp,
+      localIp: ref.watch(localIpProvider),
       addresses: _addresses,
     );
     final host =
         (_selectedAddress != null && proxyAddresses.contains(_selectedAddress))
         ? _selectedAddress!
-        : proxyAddresses.first;
-    final hasRoot =
-        _rootConfirmed ||
-        _status.rootAvailable ||
-        _status.privilegeMode == 'root' ||
-        rootShare;
-    final defaultMode = resolveDefaultTetherShareMode(
+        : (proxyAddresses.firstOrNull ?? '192.168.43.1');
+    final hasRoot = _hasRootBase || rootShare;
+    final shareMode =
+        _selectedShareMode ??
+        resolveDefaultTetherShareMode(
+          hasRoot: hasRoot,
+          sdkInt: _status.sdkInt,
+          testtunActive: _status.active,
+          rootIptablesActive: rootShare,
+          preferredMode: parseTetherShareMode(preferredRaw),
+        );
+    final data = (
+      shareMode: shareMode,
+      modeAccess: resolveTetherModeAccess(
+        shareMode,
+        status: _status,
+        hasRoot: hasRoot,
+      ),
       hasRoot: hasRoot,
-      sdkInt: _status.sdkInt,
-      testtunActive: _status.active,
-      rootIptablesActive: rootShare,
-      preferredMode: parseTetherShareMode(preferredRaw),
-    );
-    final shareMode = _selectedShareMode ?? defaultMode;
-    final modeAccess = resolveTetherModeAccess(
-      shareMode,
-      status: _status,
-      hasRoot: hasRoot,
+      rootShare: rootShare,
+      allowLan: allowLan,
+      isVpnRunning: isVpnRunning,
+      proxyAddresses: proxyAddresses,
+      hasDetectedProxyAddress: proxyAddresses.isNotEmpty,
+      host: host,
+      mixedPort: mixedPort,
+      hideIp: hideIp,
     );
 
     return [
@@ -661,36 +689,20 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         hasRoot: hasRoot,
         rootIptablesActive: rootShare,
         allowLan: allowLan,
+        isVpnRunning: isVpnRunning,
         onSelectMode: _selectShareMode,
       ),
       const SizedBox(height: infoSectionSpacing),
-      _buildAndroidGuideWidget(
-        context,
-        shareMode: shareMode,
-        hasRoot: hasRoot,
-        host: host,
-        mixedPort: mixedPort,
-        hideIp: hideIp,
-      ),
+      _buildAndroidGuideWidget(context, data),
       const SizedBox(height: infoSectionSpacing),
-      ..._buildAndroidHeroAndFooter(
-        context,
-        shareMode: shareMode,
-        modeAccess: modeAccess,
-        hasRoot: hasRoot,
-        rootShare: rootShare,
-        allowLan: allowLan,
-        proxyAddresses: proxyAddresses,
-        host: host,
-        mixedPort: mixedPort,
-        hideIp: hideIp,
-      ),
+      ..._buildAndroidHeroAndFooter(context, data),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    final isVpnRunning = ref.watch(isStartProvider);
     final allowLan = ref.watch(
       patchClashConfigProvider.select((state) => state.allowLan),
     );
@@ -717,7 +729,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
               ? null
               : () => unawaited(
                   androidMode
-                      ? _refreshAndroidStatus()
+                      ? Future.wait([
+                          _refreshAndroidStatus(),
+                          _refreshAddresses(),
+                        ])
                       : _refreshAddresses(showLoading: true),
                 ),
         ),
@@ -738,6 +753,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                     ? _buildAndroidSlivers(
                         context,
                         allowLan: allowLan,
+                        isVpnRunning: isVpnRunning,
                         mixedPort: mixedPort,
                         hideIp: hideIp,
                       )
@@ -748,6 +764,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
                         TetherDesktopLanSections(
                           loadingAddresses: _loadingAddresses,
                           allowLan: allowLan,
+                          isVpnRunning: isVpnRunning,
                           applyingLan: _applyingLan,
                           applyError: _applyError,
                           addresses: _addresses,

@@ -86,6 +86,7 @@ class FlClashApplication : Application() {
         AutoVpnController.launch()
         BankGuardService.sync(this)
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
+        RootHotspotManager.reconcileOnAppLaunchAsync(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             com.follow.clash.tether.AdbTetherLauncher.registerWifiReconnectObserver(this)
             if (com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&

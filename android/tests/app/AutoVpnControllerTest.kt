@@ -230,5 +230,31 @@ class AutoVpnControllerTest {
                 preferZeroRouteStandby = true,
             ),
         )
+        // Turning on Hotspot or disabling offWifi while in standby must resume VPN cleanly.
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = false,
+                isRunRequested = true,
+                hotspotActive = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = false,
+                offWifi = false,
+                hasValidatedWifi = true,
+                hasCellular = false,
+                isRunRequested = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
     }
 }

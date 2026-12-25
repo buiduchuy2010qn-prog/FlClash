@@ -192,7 +192,7 @@ internal class TetherClientCollector {
         liveTetheredIfaces: Set<String>,
     ): String {
         val (tunUp, tunDown) = if (!testInterfaceName.isNullOrBlank()) {
-            TetherClientDiscovery.parseProcNetDevBytes(
+            resolveTestTunClientTrafficBytes(
                 TetherClientDiscovery.readTextFileSafe("/proc/net/dev"),
                 testInterfaceName,
             )
@@ -393,9 +393,27 @@ internal class TetherClientCollector {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val IW_STATS_CACHE_MS = 1_500L
         const val ROUTE_CACHE_MS = 1_500L
         const val DUMPSYS_CLIENTS_CACHE_MS = 10_000L
+
+        /**
+         * Maps Linux TUN `/proc/net/dev` counters for `testtun*` to client traffic direction:
+         * - `rx_bytes` (col 0, `tun_get_user`): packets Concord writes into the kernel -> client DOWNLOAD
+         * - `tx_bytes` (col 8, `tun_net_xmit`): packets routed from clients into Concord -> client UPLOAD
+         * Returns `(clientUploadBytes to clientDownloadBytes)` matching `iw station dump` per-MAC stats.
+         */
+        internal fun resolveTestTunClientTrafficBytes(
+            procNetDevContent: String,
+            testInterfaceName: String?,
+        ): Pair<Long, Long> {
+            if (testInterfaceName.isNullOrBlank()) return 0L to 0L
+            val (tunDown, tunUp) = TetherClientDiscovery.parseProcNetDevBytes(
+                procNetDevContent,
+                testInterfaceName,
+            )
+            return tunUp to tunDown
+        }
     }
 }

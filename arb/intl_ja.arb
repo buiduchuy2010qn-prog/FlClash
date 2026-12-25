@@ -2453,5 +2453,10 @@
   "tetherProxyToggleTitle": "Enable LAN Proxy Share",
   "tetherToolsSubtitleProxyOn": "LAN Proxy active · port {port}",
   "tetherToolsSubtitleRootOn": "Root Wi-Fi sharing active · tap to manage",
-  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · LAN Proxy"
+  "tetherToolsSubtitleOverview": "Wi-Fi ADB/Shizuku · Root · LAN Proxy",
+  "tetherToolsSubtitleWifiOn": "Wi-Fi ホットスポット有効 · タップして管理",
+  "tetherProxyNeedsVpnBadge": "一時停止 · VPN オフ",
+  "tetherProxyVpnOffSubtitle": "VPN がオフです — ポート :{port} を開くには VPN を起動してください",
+  "tetherProxyStartVpnNow": "VPN を起動して LAN プロキシを有効化",
+  "carrierDoctorPortsGeneralData": "通常の 4G/5G 通信が利用可能（TLS 443・HTTP 80 疎通済み — ゼロレートホスト不要）"
 }

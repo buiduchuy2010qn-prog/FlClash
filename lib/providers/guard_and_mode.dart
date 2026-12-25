@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,29 +210,66 @@ final singleDeviceGuardProvider =
 class TetherPreferredShareModeNotifier extends Notifier<String?> {
   var _disposed = false;
   var _overridden = false;
+  Completer<String?>? _hydratedCompleter;
+
+  Future<String?> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
 
   @override
   String? build() {
     _disposed = false;
     _overridden = false;
-    ref.onDispose(() => _disposed = true);
-    unawaited(_hydrate());
+    final completer = Completer<String?>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(null);
+      }
+    });
+    unawaited(_hydrate(completer));
     return null;
   }
 
-  Future<void> _hydrate() async {
+  Future<void> _hydrate(Completer<String?> completer) async {
+    String? result;
     try {
       final saved = await preferences.getTetherPreferredShareMode();
-      if (_disposed || _overridden) return;
-      state = (saved != null && saved.trim().isNotEmpty) ? saved.trim() : null;
-    } catch (_) {}
+      if (_disposed) return;
+      if (_overridden) {
+        result = state;
+        return;
+      }
+      final clean = (saved != null && saved.trim().isNotEmpty)
+          ? saved.trim()
+          : null;
+      state = clean;
+      result = clean;
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
   }
 
   set value(String? next) {
+    final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
     _overridden = true;
     final clean = (next != null && next.trim().isNotEmpty) ? next.trim() : null;
-    if (state == clean) return;
-    state = clean;
+    final changed = state != clean;
+    if (changed) {
+      state = clean;
+    }
+    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
+      completer.complete(state);
+    }
+    if (!changed && !pendingHydration) return;
     unawaited(preferences.setTetherPreferredShareMode(clean));
   }
 }
@@ -239,4 +277,33 @@ class TetherPreferredShareModeNotifier extends Notifier<String?> {
 final tetherPreferredShareModeProvider =
     NotifierProvider<TetherPreferredShareModeNotifier, String?>(
       TetherPreferredShareModeNotifier.new,
+    );
+
+typedef TetherHotspotLiveState = ({bool testtunActive, bool? rootActive});
+
+class TetherHotspotLiveStateNotifier extends Notifier<TetherHotspotLiveState> {
+  @override
+  TetherHotspotLiveState build() {
+    ref.watch(runTimeProvider.select((v) => v != null));
+    return const (testtunActive: false, rootActive: null);
+  }
+
+  void update({bool? testtunActive, bool? rootActive}) {
+    if (ref.read(runTimeProvider) == null) {
+      state = const (testtunActive: false, rootActive: null);
+      return;
+    }
+    final next = (
+      testtunActive: testtunActive ?? state.testtunActive,
+      rootActive: rootActive ?? state.rootActive,
+    );
+    if (state != next) {
+      state = next;
+    }
+  }
+}
+
+final tetherHotspotLiveStateProvider =
+    NotifierProvider<TetherHotspotLiveStateNotifier, TetherHotspotLiveState>(
+      TetherHotspotLiveStateNotifier.new,
     );

@@ -89,7 +89,9 @@ class _CarrierDiagnosticsSectionState
   @override
   void didUpdateWidget(covariant CarrierDiagnosticsSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.profile?.id != widget.profile?.id) {
+    if (oldWidget.profile?.id != widget.profile?.id ||
+        oldWidget.profile?.lastUpdateDate != widget.profile?.lastUpdateDate ||
+        oldWidget.profile?.url != widget.profile?.url) {
       unawaited(_loadProfileNodes());
     }
   }

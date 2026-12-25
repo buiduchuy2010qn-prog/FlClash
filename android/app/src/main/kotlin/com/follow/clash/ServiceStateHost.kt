@@ -47,6 +47,10 @@ internal interface ServiceStateHost {
 
     fun notifyVpnRestarting() = Unit
 
+    fun isVpnInStandby(): Boolean = false
+
+    fun tryExitVpnStandbyInPlace(): Boolean = false
+
     suspend fun quickSetup(initParams: String, setupParams: String): Result<String>
 }
 
@@ -166,6 +170,12 @@ internal object AndroidServiceStateHost : ServiceStateHost {
     override fun notifyVpnRestarting() {
         ServiceRuntimeHooks.notifyVpnRestarting(GlobalState.application)
     }
+
+    override fun isVpnInStandby(): Boolean =
+        com.follow.clash.service.VpnService.isStandbyActive
+
+    override fun tryExitVpnStandbyInPlace(): Boolean =
+        com.follow.clash.service.VpnService.exitActiveStandbyInPlace()
 
     override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =
         ServiceController.quickSetup(initParams, setupParams)

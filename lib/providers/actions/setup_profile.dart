@@ -247,15 +247,17 @@ class _SetupProfileBuilder {
         : null;
     final fileOversized =
         profilePath != null && await exceedsDartSniOverrideLimit(profilePath);
-    // Profiles > 4 MiB are transformed natively inside Concord Rust via
-    // `x-flclash-transform` so we never load the huge YAML into Dart memory
-    // and never have to skip SNI / Anti-DPI / Smart Group / Hygiene.
+    // Profiles > 4 MiB without a JS Script are transformed natively inside
+    // Concord Rust via `x-flclash-transform` so we never load huge YAML into
+    // Dart memory. When a JS Script is attached, Dart already loads rawConfig
+    // into memory, so apply all Dart transforms normally instead of skipping.
     _ref.read(sniOverrideOversizedWarningProvider.notifier).value = false;
-    final applySni = sniHost.isNotEmpty && !fileOversized;
-    final applyEvasion = tlsEvasion.hasAny && !fileOversized;
+    final useCoreTransform = fileOversized && !hasScript;
+    final applySni = sniHost.isNotEmpty && !useCoreTransform;
+    final applyEvasion = tlsEvasion.hasAny && !useCoreTransform;
     final applySmartUpgrade =
-        smartGroupUpgrade && !singleDeviceGuard && !fileOversized;
-    final needsFullAndroidHygiene = system.isAndroid && !fileOversized;
+        smartGroupUpgrade && !singleDeviceGuard && !useCoreTransform;
+    final needsFullAndroidHygiene = system.isAndroid && !useCoreTransform;
     final profileBase =
         profileId != null &&
             !isCustom &&
@@ -290,7 +292,7 @@ class _SetupProfileBuilder {
       forceSnifferEnable: forceSnifferEnable,
       allowIpv6: allowIpv6,
     );
-    if (profileBase != null && fileOversized) {
+    if (profileBase != null && useCoreTransform) {
       final CoreProfileTransform coreTransform = CoreProfileTransform(
         androidHygiene: system.isAndroid,
         smartGroupUpgrade: smartGroupUpgrade && !singleDeviceGuard,

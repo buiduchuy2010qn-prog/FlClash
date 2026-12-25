@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'tether_hub_extras.dart';
+
 /// Multi-purpose Proxy LAN configuration section embedded directly inside the
 /// Sharing Hub when the user picks Proxy LAN mode:
 /// - Interface IP picker (Hotspot gateway vs Wi-Fi LAN)
@@ -20,6 +22,7 @@ class TetherProxyConfigSection extends ConsumerWidget {
   const TetherProxyConfigSection({
     super.key,
     required this.allowLan,
+    required this.isVpnRunning,
     required this.applyError,
     required this.addresses,
     required this.activeHost,
@@ -30,9 +33,13 @@ class TetherProxyConfigSection extends ConsumerWidget {
     required this.onOpenProxyQr,
     required this.onOpenSystemTethering,
     required this.onHideDebugNow,
+    this.hasDetectedAddress = true,
+    this.onStartVpn,
   });
 
   final bool allowLan;
+  final bool isVpnRunning;
+  final bool hasDetectedAddress;
   final String? applyError;
   final List<String> addresses;
   final String activeHost;
@@ -43,25 +50,7 @@ class TetherProxyConfigSection extends ConsumerWidget {
   final VoidCallback onOpenProxyQr;
   final VoidCallback onOpenSystemTethering;
   final VoidCallback onHideDebugNow;
-
-  String _formatUrl(
-    String scheme, {
-    required String host,
-    required int port,
-    required bool authEnabled,
-    required String username,
-    required String password,
-    required bool masked,
-  }) {
-    final shownHost = masked ? maskedSensitiveValue : host;
-    if (authEnabled && username.isNotEmpty) {
-      final creds = masked
-          ? '$username:$maskedSensitiveValue'
-          : '$username:$password';
-      return '$scheme://$creds@$shownHost:$port';
-    }
-    return '$scheme://$shownHost:$port';
-  }
+  final VoidCallback? onStartVpn;
 
   Future<void> _copyText(
     BuildContext context, {
@@ -76,48 +65,120 @@ class TetherProxyConfigSection extends ConsumerWidget {
     );
   }
 
+  Widget _buildMaskedPasswordItem(
+    BuildContext context,
+    WidgetRef ref,
+    String password,
+  ) {
+    final l = context.appLocalizations;
+    return ListItem.input(
+      title: Text(l.password),
+      subtitle: Text(password.isEmpty ? '' : '••••••'),
+      dialogTitle: l.password,
+      value: password,
+      maxLength: TextInputLimits.password,
+      validator: (text) {
+        final normalized = text?.trim();
+        if (normalized == null || normalized.isEmpty) {
+          return l.emptyTip(l.password);
+        }
+        return null;
+      },
+      onChanged: (text) {
+        final normalized = text?.trim();
+        if (normalized == null || normalized == password) return;
+        ref
+            .read(networkSettingProvider.notifier)
+            .update(
+              (state) => state.copyWith.authentication(password: normalized),
+            );
+      },
+    );
+  }
+
+  List<Widget> _buildEndpointItems(
+    BuildContext context, {
+    required bool authEnabled,
+    required String username,
+    required String password,
+  }) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final rawHttp = formatProxyLanUrl(
+      scheme: 'http',
+      host: activeHost,
+      port: mixedPort,
+      authEnabled: authEnabled,
+      username: username,
+      password: password,
+    );
+    final shownHttp = formatProxyLanUrl(
+      scheme: 'http',
+      host: activeHost,
+      port: mixedPort,
+      authEnabled: authEnabled,
+      username: username,
+      password: password,
+      masked: hideIp,
+    );
+    final rawSocks = formatProxyLanUrl(
+      scheme: 'socks5',
+      host: activeHost,
+      port: mixedPort,
+      authEnabled: authEnabled,
+      username: username,
+      password: password,
+    );
+    final shownSocks = formatProxyLanUrl(
+      scheme: 'socks5',
+      host: activeHost,
+      port: mixedPort,
+      authEnabled: authEnabled,
+      username: username,
+      password: password,
+      masked: hideIp,
+    );
+    final bracketedHost =
+        activeHost.contains(':') && !activeHost.startsWith('[')
+        ? '[$activeHost]'
+        : activeHost;
+    return [
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.copy),
+        title: Text(l.tetherProxyHttpUrl),
+        subtitle: Text(shownHttp),
+        trailing: const GlyphIcon(AppGlyphs.copy),
+        onTap: () =>
+            unawaited(_copyText(context, raw: rawHttp, shown: shownHttp)),
+      ),
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.copy),
+        title: Text(l.tetherProxySocksUrl),
+        subtitle: Text(shownSocks),
+        trailing: const GlyphIcon(AppGlyphs.copy),
+        onTap: () =>
+            unawaited(_copyText(context, raw: rawSocks, shown: shownSocks)),
+      ),
+      ListItem(
+        leading: GlyphIcon(AppGlyphs.qrCode, color: colors.primary),
+        title: Text(l.tetherShowQrButton),
+        subtitle: Text(
+          hideIp
+              ? '$maskedSensitiveValue:$mixedPort'
+              : '$bracketedHost:$mixedPort',
+        ),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: onOpenProxyQr,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final auth = ref.watch(
       networkSettingProvider.select((state) => state.authentication),
-    );
-    final rawHttp = _formatUrl(
-      'http',
-      host: activeHost,
-      port: mixedPort,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: false,
-    );
-    final shownHttp = _formatUrl(
-      'http',
-      host: activeHost,
-      port: mixedPort,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: hideIp,
-    );
-    final rawSocks = _formatUrl(
-      'socks5',
-      host: activeHost,
-      port: mixedPort,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: false,
-    );
-    final shownSocks = _formatUrl(
-      'socks5',
-      host: activeHost,
-      port: mixedPort,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: hideIp,
     );
 
     return generateSection(
@@ -129,6 +190,22 @@ class TetherProxyConfigSection extends ConsumerWidget {
             leading: GlyphIcon(AppGlyphs.error, color: colors.error),
             title: Text(l.tetherAllowLanApplyErrorTitle),
             subtitle: Text(error),
+          ),
+        if (allowLan && !isVpnRunning)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.bolt, color: colors.warning),
+            title: Text(l.tetherProxyStartVpnNow),
+            subtitle: Text(l.tetherProxyVpnOffSubtitle(mixedPort)),
+            trailing: onStartVpn != null
+                ? const GlyphIcon(AppGlyphs.chevronForward)
+                : null,
+            onTap: onStartVpn,
+          ),
+        if (!hasDetectedAddress)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.wifiOff, color: colors.warning),
+            title: Text(l.tetherNoLanAddressTitle),
+            subtitle: Text(l.tetherNoLanAddressDesc),
           ),
         if (addresses.length > 1)
           ListItem<String>.options(
@@ -146,37 +223,18 @@ class TetherProxyConfigSection extends ConsumerWidget {
         const AuthenticationItem(),
         if (auth.enable) ...[
           const AuthenticationAccountItem(),
-          const AuthenticationPasswordItem(),
+          if (hideIp)
+            _buildMaskedPasswordItem(context, ref, auth.password)
+          else
+            const AuthenticationPasswordItem(),
         ],
-        if (allowLan) ...[
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(l.tetherProxyHttpUrl),
-            subtitle: Text(shownHttp),
-            trailing: const GlyphIcon(AppGlyphs.copy),
-            onTap: () =>
-                unawaited(_copyText(context, raw: rawHttp, shown: shownHttp)),
+        if (allowLan && isVpnRunning)
+          ..._buildEndpointItems(
+            context,
+            authEnabled: auth.enable,
+            username: auth.username,
+            password: auth.password,
           ),
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(l.tetherProxySocksUrl),
-            subtitle: Text(shownSocks),
-            trailing: const GlyphIcon(AppGlyphs.copy),
-            onTap: () =>
-                unawaited(_copyText(context, raw: rawSocks, shown: shownSocks)),
-          ),
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.qrCode, color: colors.primary),
-            title: Text(l.tetherShowQrButton),
-            subtitle: Text(
-              hideIp
-                  ? '$maskedSensitiveValue:$mixedPort'
-                  : '$activeHost:$mixedPort',
-            ),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: onOpenProxyQr,
-          ),
-        ],
         ListItem(
           leading: const GlyphIcon(AppGlyphs.settings),
           title: Text(l.tetherBankProxyOpenSystemHotspot),

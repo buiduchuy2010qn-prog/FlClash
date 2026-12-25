@@ -147,6 +147,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     suspend fun handleStartActionWithResult(): Boolean {
         if (isRunRequested) {
+            if (host.isVpnInStandby()) {
+                return resumeFromStandby()
+            }
             return true
         }
         val tile = host.tile()
@@ -158,6 +161,18 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     suspend fun resumeFromStandby(): Boolean {
+        val currentRuntime = synchronized(runLock) { liveRuntime() }
+        if (currentRuntime != null && host.isVpnInStandby()) {
+            val resumedInPlace = transitionLock.withLock {
+                if (liveRuntime() != null && host.tryExitVpnStandbyInPlace()) {
+                    publish()
+                    true
+                } else {
+                    false
+                }
+            }
+            if (resumedInPlace) return true
+        }
         val options = synchronized(runLock) { runtime?.options }
             ?: return handleStartActionWithResult()
         return requestRestart(options).await() != null
@@ -255,6 +270,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     // No new request for a settled run: one refused at a prompt would take the service down.
     private fun startedAs(options: VpnOptions, onClaim: () -> Unit): RunObservation? =
         synchronized(runLock) {
+            if (host.isVpnInStandby()) return null
             val current = arbiter.current()
             val settled = current.running && runtime?.satisfiedBy === current
             if (settled) adopt(current, options)?.also { onClaim() } else null
@@ -395,6 +411,21 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return transitionLock.withLock {
             when {
                 !isCurrent(request) -> StartFailure.SERVICE
+                kind == StartKind.START && host.isVpnInStandby() -> {
+                    if (host.tryExitVpnStandbyInPlace() && adopt(request, options) != null) {
+                        null.also { publish() }
+                    } else {
+                        transitioning(RunState.STARTING) {
+                            if (runtime != null) {
+                                host.notifyVpnRestarting()
+                                stopService()
+                            }
+                            StartFailure.SERVICE.takeUnless {
+                                startRun(request, options) && isCurrent(request)
+                            }
+                        }
+                    }
+                }
                 kind == StartKind.START && adopt(request, options) != null -> null.also { publish() }
 
                 else -> transitioning(RunState.STARTING) {

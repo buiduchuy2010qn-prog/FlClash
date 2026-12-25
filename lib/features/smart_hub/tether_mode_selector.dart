@@ -19,6 +19,7 @@ class TetherModeSelectorSection extends StatelessWidget {
     required this.hasRoot,
     required this.rootIptablesActive,
     required this.allowLan,
+    required this.isVpnRunning,
     required this.onSelectMode,
   });
 
@@ -27,12 +28,13 @@ class TetherModeSelectorSection extends StatelessWidget {
   final bool hasRoot;
   final bool rootIptablesActive;
   final bool allowLan;
+  final bool isVpnRunning;
   final ValueChanged<TetherShareMode> onSelectMode;
 
   bool _isModeActive(TetherShareMode mode) => switch (mode) {
     TetherShareMode.autoTesttun => status.active,
-    TetherShareMode.rootIptables => rootIptablesActive,
-    TetherShareMode.proxyLan => allowLan,
+    TetherShareMode.rootIptables => rootIptablesActive && isVpnRunning,
+    TetherShareMode.proxyLan => allowLan && isVpnRunning,
   };
 
   (String title, String desc, Glyph glyph) _modeCopy(
@@ -66,6 +68,9 @@ class TetherModeSelectorSection extends StatelessWidget {
     if (_isModeActive(mode)) {
       return (l.tetherBadgeActive, colors.success);
     }
+    if (mode == TetherShareMode.proxyLan && allowLan && !isVpnRunning) {
+      return (l.tetherProxyNeedsVpnBadge, colors.warning);
+    }
     return switch (access.readiness) {
       TetherModeReadiness.unsupportedSdk => (
         l.tetherBadgeNeedAndroid11,
@@ -80,13 +85,8 @@ class TetherModeSelectorSection extends StatelessWidget {
         TetherShareMode.proxyLan => (l.tetherBadgeAlwaysReady, colors.success),
         TetherShareMode.rootIptables => (l.tetherBadgeReady, colors.success),
         TetherShareMode.autoTesttun => (
-          status.adbTcpActivePort > 0
-              ? '${l.tetherBadgeReady} · TCP ${status.adbTcpActivePort}'
-              : access.isShizukuReady
-              ? '${l.tetherBadgeReady} · ${l.tetherBackendShizuku}'
-              : access.isRootReady
-              ? '${l.tetherBadgeReady} · ${l.tetherBackendRoot}'
-              : l.tetherBadgeReady,
+          '${l.tetherBadgeReady} · '
+              '${resolveActiveTetherBackendLabel(l, status: status, access: access)}',
           colors.success,
         ),
       },
@@ -114,6 +114,8 @@ class TetherModeSelectorSection extends StatelessWidget {
           glyph,
           color: isActive
               ? colors.success
+              : (mode == TetherShareMode.proxyLan && allowLan && !isVpnRunning)
+              ? colors.warning
               : isSelected
               ? (access.isReady ? colors.primary : colors.warning)
               : (access.isReady ? null : colors.onSurfaceVariant),

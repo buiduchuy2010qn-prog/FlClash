@@ -581,12 +581,14 @@ int _parseRateBps(String? raw) {
   if (match == null) return 0;
   final numVal = double.tryParse(match.group(1)!) ?? 0;
   final unit = match.group(2) ?? '';
+  final suffix = match.group(3) ?? '';
   final factor = switch (unit) {
     'k' => 1000.0,
     'm' => 1000.0 * 1000.0,
     'g' => 1000.0 * 1000.0 * 1000.0,
     't' => 1000.0 * 1000.0 * 1000.0 * 1000.0,
-    _ => 1.0,
+    // Per Clash / Mihomo / Concord spec, bare numbers mean Mbps.
+    _ => suffix.isEmpty ? 1000.0 * 1000.0 : 1.0,
   };
   return (numVal * factor / 8.0).round();
 }

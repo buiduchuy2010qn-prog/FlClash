@@ -277,21 +277,44 @@ final oomGuardRootProvider = NotifierProvider<OomGuardRootNotifier, bool>(
 
 class CertPinsNotifier extends Notifier<Map<String, String>> {
   var _disposed = false;
+  Completer<Map<String, String>>? _hydratedCompleter;
+
+  Future<Map<String, String>> ensureHydrated() async {
+    final completer = _hydratedCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+    return state;
+  }
 
   @override
   Map<String, String> build() {
     _disposed = false;
-    ref.onDispose(() => _disposed = true);
-    unawaited(_hydrate());
+    final completer = Completer<Map<String, String>>();
+    _hydratedCompleter = completer;
+    ref.onDispose(() {
+      _disposed = true;
+      if (!completer.isCompleted) {
+        completer.complete(const <String, String>{});
+      }
+    });
+    unawaited(_hydrate(completer));
     return const <String, String>{};
   }
 
-  Future<void> _hydrate() async {
+  Future<void> _hydrate(Completer<Map<String, String>> completer) async {
     try {
       final saved = await preferences.getCertPins();
-      if (_disposed || saved.isEmpty) return;
-      state = Map<String, String>.unmodifiable({...saved, ...state});
-    } catch (_) {}
+      if (_disposed) return;
+      if (saved.isNotEmpty) {
+        state = Map<String, String>.unmodifiable({...saved, ...state});
+      }
+    } catch (_) {
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete(state);
+      }
+    }
   }
 
   Future<void> setPinForHost(String host, String rawPin) async {

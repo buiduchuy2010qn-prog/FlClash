@@ -5,6 +5,7 @@ import java.math.BigInteger
 
 private val MAX_U64 = BigInteger("18446744073709551615")
 private val MAX_I64 = BigInteger.valueOf(Long.MAX_VALUE)
+private const val MODE_RPC_TIMEOUT_MS = 5_000L
 
 internal fun normalizeDnsAddress(entry: String): String {
     var value = entry.trim()
@@ -149,5 +150,26 @@ internal fun CoreClient.closeAllConnections(log: (String) -> Unit = {}): Boolean
         true
     } catch (error: CoreCallException) {
         if (error.kind != CoreCallException.NOT_RUNNING) log("connection.close(all) failed: ${error.message}")
+        false
+    }
+
+internal fun CoreClient.getMode(log: (String) -> Unit = {}): String? =
+    try {
+        val result = call("config.general", timeoutMillis = MODE_RPC_TIMEOUT_MS) as? JsonObject
+        result?.get("mode")?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
+    } catch (error: CoreCallException) {
+        if (error.kind != CoreCallException.NOT_RUNNING) log("config.general failed: ${error.message}")
+        null
+    }
+
+internal fun CoreClient.setMode(
+    mode: String,
+    log: (String) -> Unit = {},
+): Boolean =
+    try {
+        call("config.patch", mapOf("mode" to mode), timeoutMillis = MODE_RPC_TIMEOUT_MS)
+        true
+    } catch (error: CoreCallException) {
+        if (error.kind != CoreCallException.NOT_RUNNING) log("config.patch(mode=$mode) failed: ${error.message}")
         false
     }

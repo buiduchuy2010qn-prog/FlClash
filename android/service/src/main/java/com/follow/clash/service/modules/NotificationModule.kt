@@ -292,7 +292,14 @@ internal class NotificationModule(
             }
             if (stopped) return
             if (!foregroundStarted) {
-                service.startForeground(notification)
+                val promoted = runCatching {
+                    service.startForeground(notification)
+                }.onFailure { error ->
+                    GlobalState.log("NotificationModule startForeground failed: $error")
+                }.isSuccess
+                if (!promoted) {
+                    return
+                }
                 foregroundStarted = true
             } else {
                 runCatching {

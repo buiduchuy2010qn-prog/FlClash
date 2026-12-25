@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'hotspot_qr_sheet.dart';
 import 'privilege_overview_section.dart';
+import 'tether_hub_extras.dart';
 
 enum _ProxyClientPlatform { ios, android, desktop, apps }
 
@@ -25,6 +26,7 @@ class TetherContextualGuideCard extends ConsumerStatefulWidget {
     required this.pairingStatus,
     required this.hasRoot,
     required this.checkingRoot,
+    this.loadingStatus = false,
     required this.proxyHost,
     required this.mixedPort,
     required this.hideIp,
@@ -44,6 +46,7 @@ class TetherContextualGuideCard extends ConsumerStatefulWidget {
   final AdbPairingStatus pairingStatus;
   final bool hasRoot;
   final bool checkingRoot;
+  final bool loadingStatus;
   final String proxyHost;
   final int mixedPort;
   final bool hideIp;
@@ -77,9 +80,33 @@ class _TetherContextualGuideCardState
   @override
   void initState() {
     super.initState();
+    final discoveredHost = widget.pairingStatus.discoveredHost.trim();
+    final discoveredPort = widget.pairingStatus.hasDiscoveredPort
+        ? '${widget.pairingStatus.discoveredPort}'
+        : '';
     _codeController = TextEditingController();
-    _hostController = TextEditingController(text: '127.0.0.1');
-    _portController = TextEditingController();
+    _hostController = TextEditingController(
+      text: discoveredHost.isNotEmpty ? discoveredHost : '127.0.0.1',
+    );
+    _portController = TextEditingController(text: discoveredPort);
+  }
+
+  @override
+  void didUpdateWidget(covariant TetherContextualGuideCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.pairingStatus;
+    if (next.hasDiscoveredPort &&
+        (next.discoveredPort != oldWidget.pairingStatus.discoveredPort ||
+            next.discoveredHost != oldWidget.pairingStatus.discoveredHost)) {
+      final hostText = _hostController.text.trim();
+      if ((hostText.isEmpty || hostText == '127.0.0.1') &&
+          next.discoveredHost.isNotEmpty) {
+        _hostController.text = next.discoveredHost;
+      }
+      if (_portController.text.trim().isEmpty) {
+        _portController.text = '${next.discoveredPort}';
+      }
+    }
   }
 
   @override
@@ -168,7 +195,11 @@ class _TetherContextualGuideCardState
           hintText: '123456',
           keyboardType: TextInputType.number,
           autocorrect: false,
-          inputFormatters: [LengthLimitingTextInputFormatter(6)],
+          textInputAction: TextInputAction.next,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ],
         ),
       ),
       FormRow(
@@ -177,6 +208,7 @@ class _TetherContextualGuideCardState
           controller: _hostController,
           hintText: '192.168.1.x',
           autocorrect: false,
+          textInputAction: TextInputAction.next,
         ),
       ),
       FormRow(
@@ -186,6 +218,12 @@ class _TetherContextualGuideCardState
           hintText: '37123',
           keyboardType: TextInputType.number,
           autocorrect: false,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(5),
+          ],
+          onFieldSubmitted: (_) => unawaited(_submitManualPair()),
         ),
       ),
       if (_pairFeedback != null)
@@ -342,13 +380,11 @@ class _TetherContextualGuideCardState
     }
 
     if (access.isReady) {
-      final backend = access.isRootReady
-          ? l.tetherBackendRoot
-          : status.adbTcpActivePort > 0
-          ? 'ADB TCP ${status.adbTcpActivePort}'
-          : access.isShizukuReady
-          ? l.tetherBackendShizuku
-          : l.tetherBackendAdb;
+      final backend = resolveActiveTetherBackendLabel(
+        l,
+        status: status,
+        access: access,
+      );
       return generateSection(
         title: l.tetherGuideAdbTitle,
         items: [
@@ -453,9 +489,33 @@ class _TetherContextualGuideCardState
   Widget _buildProxyGuide(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final shownHost = widget.hideIp ? maskedSensitiveValue : widget.proxyHost;
-    final httpUrl = 'http://$shownHost:${widget.mixedPort}';
-    final socksUrl = 'socks5://$shownHost:${widget.mixedPort}';
+    final auth = ref.watch(
+      networkSettingProvider.select((state) => state.authentication),
+    );
+    final rawHost = widget.proxyHost.trim();
+    final shownHost = widget.hideIp
+        ? maskedSensitiveValue
+        : (rawHost.contains(':') && !rawHost.startsWith('[')
+              ? '[$rawHost]'
+              : rawHost);
+    final httpUrl = formatProxyLanUrl(
+      scheme: 'http',
+      host: rawHost,
+      port: widget.mixedPort,
+      authEnabled: auth.enable,
+      username: auth.username,
+      password: auth.password,
+      masked: widget.hideIp,
+    );
+    final socksUrl = formatProxyLanUrl(
+      scheme: 'socks5',
+      host: rawHost,
+      port: widget.mixedPort,
+      authEnabled: auth.enable,
+      username: auth.username,
+      password: auth.password,
+      masked: widget.hideIp,
+    );
     final stepText = switch (_proxyPlatform) {
       _ProxyClientPlatform.ios => l.tetherProxyStepsIos(
         shownHost,
@@ -521,6 +581,16 @@ class _TetherContextualGuideCardState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.loadingStatus) {
+      return generateSection(
+        items: [
+          ListItem(
+            leading: const ActivityIndicator(size: 18),
+            title: Text(context.appLocalizations.tetherHubTitle),
+          ),
+        ],
+      );
+    }
     final access = resolveTetherModeAccess(
       widget.shareMode,
       status: widget.status,

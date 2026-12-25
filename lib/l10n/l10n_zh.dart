@@ -8074,4 +8074,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tetherToolsSubtitleOverview => 'Wi-Fi ADB/Shizuku · Root · 局域网代理';
+
+  @override
+  String get tetherToolsSubtitleWifiOn => 'Wi-Fi 热点共享运行中 · 点击管理';
+
+  @override
+  String get tetherProxyNeedsVpnBadge => '已暂停 · VPN 未开启';
+
+  @override
+  String tetherProxyVpnOffSubtitle(int port) {
+    return 'VPN 未开启 — 启动 VPN 以开放端口 :$port';
+  }
+
+  @override
+  String get tetherProxyStartVpnNow => '启动 VPN 以启用局域网代理';
+
+  @override
+  String get carrierDoctorPortsGeneralData =>
+      '常规 4G/5G 流量可用（TLS 443 与 HTTP 80 畅通，无需单独免流主机）';
 }

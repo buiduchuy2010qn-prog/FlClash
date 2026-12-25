@@ -60,8 +60,10 @@ _doctorDataAndPorts(AppLocalizations l, CarrierPlanProbeResult probe) {
   };
   final portsSub = probe.captivePortalDetected
       ? l.carrierDoctorPortsCaptive
-      : (tlsCount > 0 || probe.hasGeneralData)
+      : tlsCount > 0
       ? l.carrierDoctorPortsTlsOk(tlsCount)
+      : probe.hasGeneralData
+      ? l.carrierDoctorPortsGeneralData
       : probe.http80Open
       ? l.carrierDoctorPortsHttp80Klvtlt
       : httpCount > 0

@@ -221,4 +221,33 @@ class CoreRpcTest {
         assertEquals(false, defaults.params(1L)["allowQuic"])
         assertEquals(true, defaults.copy(allowQuic = true).params(1L)["allowQuic"])
     }
+
+    @Test
+    fun `getMode and setMode call config general and config patch`() {
+        val core = StubCore { method, params ->
+            when (method) {
+                "config.general" -> """"result":{"seq":4,"mode":"global"}"""
+                "config.patch" -> {
+                    if (params?.get("mode")?.asString == "invalid") {
+                        """"error":{"code":-32602,"message":"unknown value","data":{"kind":"invalid_field"}}"""
+                    } else {
+                        """"result":{"seq":5}"""
+                    }
+                }
+                else -> """"result":{}"""
+            }
+        }
+        val client = CoreClient(core)
+
+        assertEquals("global", client.getMode())
+        assertTrue(client.setMode("direct"))
+        assertFalse(client.setMode("invalid"))
+
+        val patch = core.sent.first { it.get("method").asString == "config.patch" }
+        assertEquals("direct", patch.getAsJsonObject("params").get("mode").asString)
+
+        val absent = CoreClient(StubCore().apply { refuseOpen = true })
+        assertNull(absent.getMode())
+        assertFalse(absent.setMode("rule"))
+    }
 }

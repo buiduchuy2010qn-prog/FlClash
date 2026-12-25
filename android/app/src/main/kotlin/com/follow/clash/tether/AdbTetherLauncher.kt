@@ -115,7 +115,6 @@ object AdbTetherLauncher {
                     if (!needTcpPromote) return@thread
                 }
                 val hasTcpPort = tcpListening ||
-                    AdbPorts.isPortListening(configuredTcp, 150) ||
                     AdbPairClient.getActiveTcpPortThisBoot(app) > 0
                 if (!hasTcpPort) {
                     val lastFail = lastWarmFailureAtMs
@@ -124,7 +123,7 @@ object AdbTetherLauncher {
                     }
                 }
                 if (needTcpPromote && AdbHelperRegistry.live() != null && !ShizukuTetherManager.isActive()) {
-                    promoteTcpModeIfTlsAvailable(app, configuredTcp)
+                    promoteTcpModeIfTlsAvailable(app, configuredTcp, tcpPortListening = tcpListening)
                     return@thread
                 }
                 if (hasWifi || hasTcpPort) {
@@ -156,8 +155,12 @@ object AdbTetherLauncher {
         return false
     }
 
-    private fun promoteTcpModeIfTlsAvailable(app: Context, configuredTcp: Int) {
-        if (ShizukuTetherManager.isActive() || AdbPorts.isPortListening(configuredTcp, 150)) return
+    private fun promoteTcpModeIfTlsAvailable(
+        app: Context,
+        configuredTcp: Int,
+        tcpPortListening: Boolean = AdbPorts.isPortListening(configuredTcp, 150),
+    ) {
+        if (ShizukuTetherManager.isActive() || tcpPortListening) return
         val identity = AdbPairClient.loadOrCreateIdentity(app) ?: return
         val tlsEndpoint = AdbPorts.findWirelessConnectEndpoint(app, timeoutMs = 1400L) ?: return
         val opened = runCatching {

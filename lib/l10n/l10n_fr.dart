@@ -8666,4 +8666,24 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tetherToolsSubtitleOverview =>
       'Wi-Fi ADB/Shizuku · Root · LAN Proxy';
+
+  @override
+  String get tetherToolsSubtitleWifiOn =>
+      'Point d\'accès Wi-Fi actif · appuyer pour gérer';
+
+  @override
+  String get tetherProxyNeedsVpnBadge => 'En pause · VPN arrêté';
+
+  @override
+  String tetherProxyVpnOffSubtitle(int port) {
+    return 'VPN arrêté — démarrez le VPN pour ouvrir le port :$port';
+  }
+
+  @override
+  String get tetherProxyStartVpnNow =>
+      'Démarrer le VPN pour activer le proxy LAN';
+
+  @override
+  String get carrierDoctorPortsGeneralData =>
+      'Données 4G/5G générales actives (TLS 443 et HTTP 80 ouverts — aucun hôte dédié requis)';
 }

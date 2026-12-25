@@ -70,6 +70,9 @@ class ServiceStateHotspotHooksTest {
     ) : ServiceStateHost {
         val service = RecordingService()
         val events = service.events
+        var vpnInStandby = false
+        var exitStandbyInPlaceResult = false
+        var exitStandbyInPlaceCalls = 0
 
         private val system = object : ServiceSystem {
             override suspend fun bind(mode: ServiceMode, onLost: (String) -> Unit): ServiceBinding =
@@ -80,6 +83,7 @@ class ServiceStateHotspotHooksTest {
                 }
 
             override fun stopServices() {
+                vpnInStandby = false
                 events += "system.stopServices"
             }
 
@@ -107,8 +111,67 @@ class ServiceStateHotspotHooksTest {
             events += "hook.notifyVpnRestarting"
         }
 
+        override fun isVpnInStandby(): Boolean = vpnInStandby
+
+        override fun tryExitVpnStandbyInPlace(): Boolean {
+            exitStandbyInPlaceCalls++
+            if (exitStandbyInPlaceResult) {
+                vpnInStandby = false
+                events += "standby.exitInPlace"
+                return true
+            }
+            return false
+        }
+
         override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =
             Result.success("")
+    }
+
+    @Test
+    fun resumeFromStandbyAndStartHandleBothLockdownDirectInPlaceAndZeroRouteRestart() = runTest {
+        val host = RecordingHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+
+        assertNotNull(machine.requestStart(options(enableVpn = true)).await())
+        assertTrue(machine.isVpnRunning)
+
+        // Lockdown-Direct standby resumes in-place without tearing down TUN.
+        host.events.clear()
+        host.vpnInStandby = true
+        host.exitStandbyInPlaceResult = true
+        assertTrue(machine.resumeFromStandby())
+        assertFalse(host.vpnInStandby)
+        assertEquals(1, host.exitStandbyInPlaceCalls)
+        assertEquals(listOf("standby.exitInPlace"), host.events)
+
+        // requestStart while in Lockdown-Direct standby also exits in-place without restart.
+        host.events.clear()
+        host.vpnInStandby = true
+        host.exitStandbyInPlaceResult = true
+        assertNotNull(machine.requestStart(options(enableVpn = true)).await())
+        assertFalse(host.vpnInStandby)
+        assertEquals(listOf("standby.exitInPlace"), host.events)
+
+        // handleStartActionWithResult while in Zero-Route standby falls back to a clean TUN restart.
+        host.events.clear()
+        host.vpnInStandby = true
+        host.exitStandbyInPlaceResult = false
+        assertTrue(machine.handleStartActionWithResult())
+        assertFalse(host.vpnInStandby)
+        assertTrue(host.events.contains("hook.notifyVpnRestarting"))
+        assertTrue(host.events.contains("service.stop"))
+        assertTrue(host.events.contains("service.start"))
+        assertTrue(machine.isVpnRunning)
+
+        // requestStart while in Zero-Route standby also rebuilds TUN instead of silently adopting standby.
+        host.events.clear()
+        host.vpnInStandby = true
+        host.exitStandbyInPlaceResult = false
+        assertNotNull(machine.requestStart(options(enableVpn = true)).await())
+        assertFalse(host.vpnInStandby)
+        assertTrue(host.events.contains("hook.notifyVpnRestarting"))
+        assertTrue(host.events.contains("service.stop"))
+        assertTrue(host.events.contains("service.start"))
     }
 
     @Test

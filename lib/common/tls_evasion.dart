@@ -535,7 +535,7 @@ Map<String, dynamic> _buildFragmentMap(
   } else {
     final method = sanitizeDecoyMethod(settings.decoyMethod);
     final hex = method == 'hex' ? sanitizeDecoyHex(settings.decoyHex) : '';
-    final decoySni = hex.isNotEmpty
+    final decoySni = method == 'hex'
         ? ''
         : _pickDecoySni(
             target,
@@ -543,7 +543,10 @@ Map<String, dynamic> _buildFragmentMap(
             fallbackServer: fallbackServer,
             fallbackServername: fallbackServername,
           );
-    if (hex.isNotEmpty || decoySni.isNotEmpty) {
+    final canEmitDecoy = method == 'hex'
+        ? hex.length >= 12 && hex.length.isEven
+        : decoySni.isNotEmpty;
+    if (canEmitDecoy) {
       final ttl = sanitizeDecoyTtl(settings.decoyTtl);
       final drop = sanitizeDecoyDropMode(settings.decoyDropMode);
       target['decoy-opts'] = <String, dynamic>{

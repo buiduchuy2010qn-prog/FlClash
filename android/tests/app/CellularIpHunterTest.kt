@@ -77,4 +77,62 @@ class CellularIpHunterTest {
         assertEquals(true, result["cancelled"])
         assertFalse(result["running"] == true)
     }
+
+    @Test
+    fun buildRootKillPhoneCommandUsesExplicitPidsOrExitsNonZeroWhenHidepidFindsNone() {
+        assertEquals("kill -9 1234 5678", CellularIpHunter.buildRootKillPhoneCommand(listOf(1234, 5678)))
+
+        val hidepidCmd = CellularIpHunter.buildRootKillPhoneCommand(emptyList())
+        assertTrue(hidepidCmd.startsWith("killed=0; "))
+        assertTrue(hidepidCmd.contains("com.android.phone"))
+        assertTrue(hidepidCmd.contains("killed=1"))
+        assertTrue(hidepidCmd.endsWith("[ \"\$killed\" -eq 1 ]"))
+    }
+
+    @Test
+    fun nonRetryableErrorsAbortHuntEarlyWhileTransientErrorsStayRetryable() {
+        for (permanent in listOf(
+            "mobile_data_disabled",
+            "airplane_mode_active",
+            "airplane_restore_failed",
+            "svc_data_restore_failed",
+        )) {
+            assertTrue("Expected $permanent to be non-retryable", CellularIpHunter.isNonRetryableError(permanent))
+        }
+        for (retryable in listOf("", "radio_restart_failed", "svc_data_toggle_failed", "reset_failed")) {
+            assertFalse("Expected $retryable to be retryable", CellularIpHunter.isNonRetryableError(retryable))
+        }
+    }
+
+    @Test
+    fun cachedRootAvailableAvoidsRePromptingAfterDenialAndPrefersConfirmedRoot() {
+        assertTrue(
+            CellularIpHunter.cachedRootAvailable(
+                rootConfirmed = true,
+                lastCheck = false,
+                suBinaryPresent = false,
+            ),
+        )
+        assertFalse(
+            CellularIpHunter.cachedRootAvailable(
+                rootConfirmed = false,
+                lastCheck = false,
+                suBinaryPresent = true,
+            ),
+        )
+        assertTrue(
+            CellularIpHunter.cachedRootAvailable(
+                rootConfirmed = false,
+                lastCheck = null,
+                suBinaryPresent = true,
+            ),
+        )
+        assertFalse(
+            CellularIpHunter.cachedRootAvailable(
+                rootConfirmed = false,
+                lastCheck = null,
+                suBinaryPresent = false,
+            ),
+        )
+    }
 }

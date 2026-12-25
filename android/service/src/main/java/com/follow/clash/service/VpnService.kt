@@ -21,6 +21,8 @@ import com.follow.clash.service.models.VpnOptions
 import com.follow.clash.service.models.configureTun
 import com.follow.clash.service.models.tunMtu
 import com.follow.clash.service.modules.ServiceModules
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -69,10 +71,114 @@ private const val VPN_NET_ANY6 = "::"
 private const val STANDBY_ADDR = "198.18.0.1"
 private const val STANDBY_PREFIX = 30
 
+enum class StandbyExitResult {
+    NOT_IN_STANDBY,
+    RESUMED_IN_PLACE,
+    NEEDS_TUN_RESTART,
+}
+
+internal enum class StandbyKind {
+    NONE,
+    ZERO_ROUTE,
+    LOCKDOWN_DIRECT,
+}
+
+internal class VpnStandbyController {
+    private val lock = Any()
+
+    @Volatile
+    var kind: StandbyKind = StandbyKind.NONE
+        private set
+
+    @Volatile
+    var preStandbyMode: String? = null
+        private set
+
+    val isInStandby: Boolean
+        get() = kind != StandbyKind.NONE
+
+    fun enter(
+        isRunActive: Boolean,
+        isLockdown: Boolean,
+        readCurrentMode: () -> String?,
+        setMode: (String) -> Boolean,
+        detachUnderlyingNetworks: () -> Unit,
+        stopTun: () -> Unit,
+        establishZeroRoute: () -> Boolean,
+    ): Boolean = synchronized(lock) {
+        if (!isRunActive) return false
+        if (kind != StandbyKind.NONE) return true
+        if (isLockdown) {
+            val previous = readCurrentMode()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: DEFAULT_RESTORE_MODE
+            if (!setMode(STANDBY_DIRECT_MODE)) {
+                return false
+            }
+            preStandbyMode = previous
+            kind = StandbyKind.LOCKDOWN_DIRECT
+            return true
+        }
+        // Detach and stop Core TUN BEFORE Builder.establish() replaces the kernel TUN fd,
+        // preventing Rust TunSlot from emitting a fatal TUN fault that tears down VpnService.
+        detachUnderlyingNetworks()
+        stopTun()
+        if (!establishZeroRoute()) {
+            return false
+        }
+        preStandbyMode = null
+        kind = StandbyKind.ZERO_ROUTE
+        true
+    }
+
+    fun exit(
+        isRunActive: Boolean,
+        setMode: (String) -> Boolean,
+    ): StandbyExitResult = synchronized(lock) {
+        when (kind) {
+            StandbyKind.NONE -> StandbyExitResult.NOT_IN_STANDBY
+            StandbyKind.ZERO_ROUTE -> StandbyExitResult.NEEDS_TUN_RESTART
+            StandbyKind.LOCKDOWN_DIRECT -> {
+                val restoreMode = preStandbyMode ?: DEFAULT_RESTORE_MODE
+                kind = StandbyKind.NONE
+                preStandbyMode = null
+                if (!isRunActive) return StandbyExitResult.NEEDS_TUN_RESTART
+                if (setMode(restoreMode)) {
+                    StandbyExitResult.RESUMED_IN_PLACE
+                } else {
+                    StandbyExitResult.NEEDS_TUN_RESTART
+                }
+            }
+        }
+    }
+
+    fun clear(
+        restoreMode: Boolean,
+        setMode: (String) -> Boolean,
+        closeStandbyFd: () -> Unit,
+    ) = synchronized(lock) {
+        val previousKind = kind
+        val savedMode = preStandbyMode
+        kind = StandbyKind.NONE
+        preStandbyMode = null
+        if (restoreMode && previousKind == StandbyKind.LOCKDOWN_DIRECT && !savedMode.isNullOrBlank()) {
+            setMode(savedMode)
+        }
+        closeStandbyFd()
+    }
+
+    companion object {
+        const val STANDBY_DIRECT_MODE = "direct"
+        const val DEFAULT_RESTORE_MODE = "rule"
+    }
+}
+
 class VpnService : SystemVpnService(), ManagedService, RunResources {
     private val modules = ServiceModules(this)
     private val runs = ManagedRuns(this)
     private val binder = LocalBinder()
+    private val standby = VpnStandbyController()
 
     @Volatile
     private var revoking = false
@@ -84,7 +190,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     private var standbyFd: ParcelFileDescriptor? = null
 
     val isInStandby: Boolean
-        get() = standbyFd != null
+        get() = runs.isActive && standby.isInStandby
 
     private fun closeStandbyFd() {
         val existing = standbyFd
@@ -92,33 +198,90 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         runCatching { existing?.close() }
     }
 
+    private fun clearStandbyState(
+        restoreMode: Boolean,
+        asyncModeRestore: Boolean = false,
+    ) {
+        standby.clear(
+            restoreMode = restoreMode,
+            setMode = { mode ->
+                if (asyncModeRestore) {
+                    GlobalState.launch(Dispatchers.IO) {
+                        runCatching { Core.setMode(mode) }
+                    }
+                    true
+                } else {
+                    runCatching { Core.setMode(mode) }.getOrDefault(false)
+                }
+            },
+            closeStandbyFd = ::closeStandbyFd,
+        )
+    }
+
     /**
-     * Enters Zero-Route Standby: atomically swaps the active TUN interface for a
-     * local-only interface with NO default routes and stops the Core TUN stack so
-     * trusted Wi-Fi flows natively without tearing down the VpnService session.
+     * Enters Standby for Trusted Wi-Fi without tearing down the VpnService session:
+     * - Under Always-On Lockdown: keeps active TUN routes intact and switches Concord to `"direct"`
+     *   (remembering the prior mode) so traffic flows direct instead of blackholing.
+     * - Non-Lockdown: stops Core TUN cleanly BEFORE establishing a local-only zero-route TUN fd
+     *   so Rust TunSlot never raises a fatal TUN fault when Android swaps the kernel interface.
      */
     fun enterStandby(): Boolean {
-        if (!runs.isActive) return false
-        if (standbyFd != null) return true
-        val pfd = runCatching {
-            with(Builder()) {
-                addAddress(STANDBY_ADDR, STANDBY_PREFIX)
-                setMtu(1500)
-                setSession("${getString(CommonR.string.app_name)} (Standby)")
-                setBlocking(false)
-                allowBypass()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    setMetered(false)
+        val lockdown = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            runCatching { isLockdownEnabled }.getOrDefault(false)) ||
+            isAlwaysOnLockdown(this)
+        val entered = standby.enter(
+            isRunActive = runs.isActive,
+            isLockdown = lockdown,
+            readCurrentMode = { runCatching { Core.getMode() }.getOrNull() },
+            setMode = { mode -> runCatching { Core.setMode(mode) }.getOrDefault(false) },
+            detachUnderlyingNetworks = {
+                NetworkObserver.setUnderlyingNetworkListener(null)
+                runCatching { setUnderlyingNetworks(null) }
+            },
+            stopTun = { runCatching { Core.stopTun() } },
+            establishZeroRoute = {
+                val pfd = runCatching {
+                    with(Builder()) {
+                        addAddress(STANDBY_ADDR, STANDBY_PREFIX)
+                        setMtu(1500)
+                        setSession("${getString(CommonR.string.app_name)} (Standby)")
+                        setBlocking(false)
+                        allowBypass()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            setMetered(false)
+                        }
+                        establish()
+                    }
+                }.getOrNull()
+                if (pfd != null) {
+                    standbyFd = pfd
+                    true
+                } else {
+                    false
                 }
-                establish()
-            }
-        }.getOrNull() ?: return false
-        standbyFd = pfd
-        NetworkObserver.setUnderlyingNetworkListener(null)
-        runCatching { setUnderlyingNetworks(null) }
-        runCatching { Core.stopTun() }
-        GlobalState.log("VpnService entered Zero-Route Standby")
-        return true
+            },
+        )
+        if (entered) {
+            GlobalState.log(
+                if (standby.kind == StandbyKind.LOCKDOWN_DIRECT) {
+                    "VpnService entered Lockdown-Direct Standby (savedMode=${standby.preStandbyMode})"
+                } else {
+                    "VpnService entered Zero-Route Standby"
+                },
+            )
+        }
+        return entered
+    }
+
+    fun exitStandby(): StandbyExitResult {
+        val result = standby.exit(
+            isRunActive = runs.isActive,
+            setMode = { mode -> runCatching { Core.setMode(mode) }.getOrDefault(false) },
+        )
+        if (result == StandbyExitResult.RESUMED_IN_PLACE) {
+            GlobalState.log("VpnService exited Lockdown-Direct Standby in place")
+        }
+        return result
     }
 
     override fun onCreate() {
@@ -128,7 +291,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     override fun onDestroy() {
         try {
-            closeStandbyFd()
+            clearStandbyState(restoreMode = true, asyncModeRestore = true)
             runs.end()
         } finally {
             clearForegroundPlaceholder()
@@ -217,7 +380,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     override fun onRevoke() {
         revoking = true
         val revoked = try {
-            closeStandbyFd()
+            clearStandbyState(restoreMode = true, asyncModeRestore = true)
             runs.end()
         } finally {
             clearForegroundPlaceholder()
@@ -261,7 +424,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             }
             activeInstance = this@VpnService
             establish()?.detachFd()
-                ?.also { closeStandbyFd() }
+                ?.also { clearStandbyState(restoreMode = true) }
                 ?: run {
                     if (activeInstance === this@VpnService) {
                         activeInstance = null
@@ -359,7 +522,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
 
     override fun stop() {
         try {
-            closeStandbyFd()
+            clearStandbyState(restoreMode = true)
             runs.end()
         } finally {
             clearForegroundPlaceholder()
@@ -382,6 +545,12 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             get() = currentInstance?.isInStandby == true
 
         fun enterActiveStandby(): Boolean = currentInstance?.enterStandby() == true
+
+        fun exitActiveStandby(): StandbyExitResult =
+            currentInstance?.exitStandby() ?: StandbyExitResult.NOT_IN_STANDBY
+
+        fun exitActiveStandbyInPlace(): Boolean =
+            exitActiveStandby() == StandbyExitResult.RESUMED_IN_PLACE
 
         fun isAlwaysOnLockdown(context: Context): Boolean {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

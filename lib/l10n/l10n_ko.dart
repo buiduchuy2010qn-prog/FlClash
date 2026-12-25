@@ -8302,4 +8302,22 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tetherToolsSubtitleOverview =>
       'Wi-Fi ADB/Shizuku · Root · LAN Proxy';
+
+  @override
+  String get tetherToolsSubtitleWifiOn => 'Wi-Fi 핫스팟 활성 · 탭하여 관리';
+
+  @override
+  String get tetherProxyNeedsVpnBadge => '일시 중지 · VPN 꺼짐';
+
+  @override
+  String tetherProxyVpnOffSubtitle(int port) {
+    return 'VPN이 꺼져 있습니다 — 포트 :$port을(를) 열려면 VPN을 시작하세요';
+  }
+
+  @override
+  String get tetherProxyStartVpnNow => 'VPN을 시작하여 LAN 프록시 활성화';
+
+  @override
+  String get carrierDoctorPortsGeneralData =>
+      '일반 4G/5G 데이터 활성 (TLS 443 및 HTTP 80 정상 — 별도 무과금 호스트 불필요)';
 }

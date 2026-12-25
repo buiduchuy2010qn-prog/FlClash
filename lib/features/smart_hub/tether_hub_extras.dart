@@ -8,7 +8,30 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'hotspot_qr_sheet.dart';
+String formatProxyLanUrl({
+  required String scheme,
+  required String host,
+  required int port,
+  bool authEnabled = false,
+  String username = '',
+  String password = '',
+  bool masked = false,
+  String mask = maskedSensitiveValue,
+}) {
+  final trimmed = host.trim();
+  final bracketedHost = trimmed.contains(':') && !trimmed.startsWith('[')
+      ? '[$trimmed]'
+      : trimmed;
+  final shownHost = masked ? mask : bracketedHost;
+  if (authEnabled && username.isNotEmpty) {
+    final encodedUser = Uri.encodeComponent(username);
+    final creds = masked
+        ? '$encodedUser:$mask'
+        : '$encodedUser:${Uri.encodeComponent(password)}';
+    return '$scheme://$creds@$shownHost:$port';
+  }
+  return '$scheme://$shownHost:$port';
+}
 
 class WindowsHotspotBackend {
   const WindowsHotspotBackend({
@@ -172,11 +195,12 @@ class _TetherHubWindowsSectionState
   }
 }
 
-class TetherDesktopLanSections extends StatelessWidget {
+class TetherDesktopLanSections extends ConsumerWidget {
   const TetherDesktopLanSections({
     super.key,
     required this.loadingAddresses,
     required this.allowLan,
+    required this.isVpnRunning,
     required this.applyingLan,
     required this.applyError,
     required this.addresses,
@@ -189,6 +213,7 @@ class TetherDesktopLanSections extends StatelessWidget {
 
   final bool loadingAddresses;
   final bool allowLan;
+  final bool isVpnRunning;
   final bool applyingLan;
   final String? applyError;
   final List<String> addresses;
@@ -201,15 +226,17 @@ class TetherDesktopLanSections extends StatelessWidget {
   Widget _buildOverview(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final ready = allowLan && activeIp != null;
+    final ready = allowLan && isVpnRunning && activeIp != null;
     final statusLabel = ready
         ? l.tetherStatusReady
         : !allowLan
         ? l.tetherStatusLanOff
+        : !isVpnRunning
+        ? l.tetherProxyVpnOffSubtitle(mixedPort)
         : l.tetherStatusNoIp;
     final statusColor = ready
         ? colors.success
-        : !allowLan
+        : (!allowLan || !isVpnRunning)
         ? colors.warning
         : colors.onSurfaceVariant;
     return generateSection(
@@ -233,10 +260,16 @@ class TetherDesktopLanSections extends StatelessWidget {
               ? const ActivityIndicator(size: 18)
               : GlyphIcon(
                   allowLan ? AppGlyphs.wifi : AppGlyphs.wifiOff,
-                  color: allowLan ? colors.success : null,
+                  color: allowLan
+                      ? (isVpnRunning ? colors.success : colors.warning)
+                      : null,
                 ),
           title: Text(l.allowLan),
-          subtitle: Text(l.tetherAllowLanDesc),
+          subtitle: Text(
+            allowLan && !isVpnRunning
+                ? l.tetherProxyVpnOffSubtitle(mixedPort)
+                : l.tetherAllowLanDesc,
+          ),
           value: allowLan,
           onChanged: applyingLan ? null : onToggleAllowLan,
         ),
@@ -284,11 +317,77 @@ class TetherDesktopLanSections extends StatelessWidget {
     );
   }
 
-  Widget _buildEndpoint(BuildContext context) {
+  Widget _buildEndpointActions(
+    BuildContext context, {
+    required String ip,
+    required String rawEndpoint,
+  }) {
+    final l = context.appLocalizations;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+              onPressed: () => onOpenQr(ip, mixedPort),
+              icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
+              label: Text(
+                l.tetherShowQrButton,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+              onPressed: () => unawaited(dialogs.copy(rawEndpoint)),
+              icon: const GlyphIcon(AppGlyphs.copy),
+              label: Text(
+                l.tetherCopyEndpoint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEndpoint(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final auth = ref.watch(
+      networkSettingProvider.select((state) => state.authentication),
+    );
+    final hideIp = ref.watch(
+      appSettingProvider.select((state) => state.hideIp),
+    );
     final ip = activeIp;
-    final endpoint = ip == null ? null : formatLanProxyEndpoint(ip, mixedPort);
+    final rawEndpoint = ip == null
+        ? null
+        : formatProxyLanUrl(
+            scheme: 'http',
+            host: ip,
+            port: mixedPort,
+            authEnabled: auth.enable,
+            username: auth.username,
+            password: auth.password,
+          );
+    final shownEndpoint = ip == null
+        ? null
+        : formatProxyLanUrl(
+            scheme: 'http',
+            host: ip,
+            port: mixedPort,
+            authEnabled: auth.enable,
+            username: auth.username,
+            password: auth.password,
+            masked: hideIp,
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -300,7 +399,7 @@ class TetherDesktopLanSections extends StatelessWidget {
                 title: l.tetherHostIpLabel,
                 value: const SkeletonText(width: 120),
               )
-            else if (ip == null || endpoint == null)
+            else if (ip == null || rawEndpoint == null || shownEndpoint == null)
               ListItem(
                 leading: GlyphIcon(AppGlyphs.wifiOff, color: colors.warning),
                 title: Text(l.tetherNoLanAddressTitle),
@@ -313,73 +412,59 @@ class TetherDesktopLanSections extends StatelessWidget {
                   title: Text(l.tetherInterfaceIpLabel),
                   options: addresses,
                   value: ip,
-                  textBuilder: (item) => item,
+                  textBuilder: (item) => hideIp ? maskedSensitiveValue : item,
                   onChanged: onSelectAddress,
                 ),
-              DetailRow.text(
-                title: l.tetherHostIpLabel,
-                value: ip,
-                copyable: true,
-              ),
+              if (hideIp)
+                ListItem(
+                  title: Text(l.tetherHostIpLabel),
+                  subtitle: const Text(maskedSensitiveValue),
+                  trailing: const GlyphIcon(AppGlyphs.copy),
+                  onTap: () => unawaited(dialogs.copy(ip)),
+                )
+              else
+                DetailRow.text(
+                  title: l.tetherHostIpLabel,
+                  value: ip,
+                  copyable: true,
+                ),
               DetailRow.text(
                 title: l.tetherPortLabel,
                 value: '$mixedPort',
                 copyable: true,
               ),
-              DetailRow.stacked(
-                leading: const GlyphIcon(AppGlyphs.link),
-                title: l.tetherProxyUrlLabel,
-                value: endpoint,
-                copyable: true,
-              ),
+              if (hideIp)
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.link),
+                  title: Text(l.tetherProxyUrlLabel),
+                  subtitle: Text(shownEndpoint),
+                  trailing: const GlyphIcon(AppGlyphs.copy),
+                  onTap: () => unawaited(dialogs.copy(rawEndpoint)),
+                )
+              else
+                DetailRow.stacked(
+                  leading: const GlyphIcon(AppGlyphs.link),
+                  title: l.tetherProxyUrlLabel,
+                  value: rawEndpoint,
+                  copyable: true,
+                ),
             ],
           ],
         ),
-        if (!loadingAddresses && ip != null && endpoint != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: ButtonStyle.from(minimumSize: const Size(64, 44)),
-                    onPressed: () => onOpenQr(ip, mixedPort),
-                    icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
-                    label: Text(
-                      l.tetherShowQrButton,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: ButtonStyle.from(minimumSize: const Size(64, 44)),
-                    onPressed: () => unawaited(dialogs.copy(endpoint)),
-                    icon: const GlyphIcon(AppGlyphs.copy),
-                    label: Text(
-                      l.tetherCopyEndpoint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (!loadingAddresses && ip != null && rawEndpoint != null)
+          _buildEndpointActions(context, ip: ip, rawEndpoint: rawEndpoint),
       ],
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildOverview(context),
         if (applyError case final message?) _buildErrorBanner(context, message),
-        _buildEndpoint(context),
+        _buildEndpoint(context, ref),
       ],
     );
   }
@@ -495,8 +580,8 @@ class TetherClientClockTracker {
     return (eff - client.onlineSeconds).clamp(0, 120);
   }
 
-  void syncWithStatus(ShizukuTetherStatus next) {
-    if (!next.active) {
+  void syncWithStatus(ShizukuTetherStatus next, {bool rootActive = false}) {
+    if (!next.active && !rootActive) {
       _floorSec.clear();
       return;
     }
@@ -526,6 +611,42 @@ class TetherClientClockTracker {
   }
 }
 
+bool isUsableAndroidLanAddress(String raw) {
+  var ip = raw.trim();
+  if (ip.isEmpty || ip == '0.0.0.0') return false;
+  final zoneIdx = ip.indexOf('%');
+  if (zoneIdx >= 0) ip = ip.substring(0, zoneIdx);
+  final parsed = InternetAddress.tryParse(ip);
+  if (parsed == null ||
+      parsed.isLoopback ||
+      parsed.isLinkLocal ||
+      parsed.isMulticast) {
+    return false;
+  }
+  if (parsed.type == InternetAddressType.IPv6) {
+    return false;
+  }
+  final octets = parsed.rawAddress;
+  if (octets.length != 4) return false;
+  final a = octets[0];
+  final b = octets[1];
+  if (a == 0 || a == 127) return false;
+  if (a == 169 && b == 254) return false;
+  if (a == 198 && (b == 18 || b == 19)) return false;
+  if (a == 100 && b >= 64 && b <= 127) return false;
+  if (a == 192 && b == 168) return true;
+  if (a == 10) return true;
+  if (a == 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
+int _lanAddressRank(String ip) {
+  if (ip.startsWith('192.168.')) return 0;
+  if (ip.startsWith('172.')) return 1;
+  if (ip.startsWith('10.')) return 2;
+  return 3;
+}
+
 List<String> mergeAndroidProxyAddresses({
   required String lanGatewayIp,
   required String? localIp,
@@ -535,15 +656,36 @@ List<String> mergeAndroidProxyAddresses({
   final result = <String>[];
   void addIp(String? raw) {
     final ip = raw?.trim() ?? '';
-    if (ip.isEmpty || ip == '0.0.0.0' || !seen.add(ip)) return;
+    if (!isUsableAndroidLanAddress(ip) || !seen.add(ip)) return;
     result.add(ip);
   }
 
   addIp(lanGatewayIp);
-  addIp(localIp);
-  for (final ip in addresses) {
+  final validAddresses = [
+    for (final ip in addresses)
+      if (isUsableAndroidLanAddress(ip)) ip.trim(),
+  ]..sort((a, b) => _lanAddressRank(a).compareTo(_lanAddressRank(b)));
+  for (final ip in validAddresses) {
     addIp(ip);
   }
-  if (result.isEmpty) result.add('192.168.43.1');
+  // Avoid polluting the list with tun0 (172.19.x) or rmnet (10.x/100.64.x)
+  // from generic localIpProvider; only fall back to localIp if no interface
+  // address was detected and it is a standard 192.168.x LAN address.
+  if (validAddresses.isEmpty &&
+      localIp != null &&
+      localIp.trim().startsWith('192.168.')) {
+    addIp(localIp);
+  }
   return result;
+}
+
+List<String> normalizeLanAddressList(List<String> raw) {
+  final cleaned = <String>[];
+  final seen = <String>{};
+  for (final item in raw) {
+    final ip = item.trim();
+    if (ip.isEmpty || ip == '0.0.0.0' || !seen.add(ip)) continue;
+    cleaned.add(ip);
+  }
+  return cleaned;
 }

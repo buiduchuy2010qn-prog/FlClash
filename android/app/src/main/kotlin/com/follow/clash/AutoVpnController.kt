@@ -115,7 +115,10 @@ internal fun decideAutoVpnAction(
     preferZeroRouteStandby: Boolean = false,
 ): AutoVpnAction {
     fun pauseOrStopAction(): AutoVpnAction {
-        if (!isRunRequested || hotspotActive) return AutoVpnAction.NONE
+        if (!isRunRequested) return AutoVpnAction.NONE
+        if (hotspotActive) {
+            return if (isStandbyActive) AutoVpnAction.START else AutoVpnAction.NONE
+        }
         if (preferZeroRouteStandby) {
             return if (isStandbyActive) AutoVpnAction.NONE else AutoVpnAction.STANDBY
         }
@@ -130,9 +133,15 @@ internal fun decideAutoVpnAction(
         val trusted = isSsidTrusted(currentWifiSsid, trustedSsids)
         if (trustedWifiOnly && trustedSsids.isNotEmpty()) {
             if (trusted) {
-                return if (offWifi) pauseOrStopAction() else AutoVpnAction.NONE
+                return if (offWifi) {
+                    pauseOrStopAction()
+                } else if (isStandbyActive) {
+                    AutoVpnAction.START
+                } else {
+                    AutoVpnAction.NONE
+                }
             }
-            if (onUntrustedWifi && knownSsid) {
+            if ((onUntrustedWifi && knownSsid) || isStandbyActive) {
                 return startOrResumeAction()
             }
             return AutoVpnAction.NONE
@@ -140,7 +149,7 @@ internal fun decideAutoVpnAction(
         if (offWifi) {
             return pauseOrStopAction()
         }
-        if (onUntrustedWifi && knownSsid && !trusted) {
+        if ((onUntrustedWifi && knownSsid && !trusted) || isStandbyActive) {
             return startOrResumeAction()
         }
         return AutoVpnAction.NONE
@@ -450,7 +459,8 @@ object AutoVpnController {
         val offWifi = readBool(ctx, KEY_OFF_WIFI)
         val trustedWifiOnly = readBool(ctx, KEY_TRUSTED_WIFI_ONLY)
         val onUntrustedWifi = readBool(ctx, KEY_ON_UNTRUSTED_WIFI)
-        if (!onCellular && !offWifi && !onUntrustedWifi) return
+        val isStandbyActive = com.follow.clash.service.VpnService.isStandbyActive
+        if (!onCellular && !offWifi && !onUntrustedWifi && !isStandbyActive) return
 
         val lastManual = lastManualActionElapsedMs
         if (lastManual > 0L && SystemClock.elapsedRealtime() - lastManual < MANUAL_COOLDOWN_MS) {
@@ -472,7 +482,6 @@ object AutoVpnController {
         val trustedSsids = readTrustedSsids(ctx)
         val standbyOnWifi = readBool(ctx, KEY_STANDBY_ON_WIFI)
         val isLockdown = com.follow.clash.service.VpnService.isAlwaysOnLockdown(ctx)
-        val isStandbyActive = com.follow.clash.service.VpnService.isStandbyActive
 
         when (
             decideAutoVpnAction(
@@ -493,7 +502,7 @@ object AutoVpnController {
         ) {
             AutoVpnAction.START -> {
                 if (isStandbyActive) {
-                    GlobalState.launch {
+                    GlobalState.launch(Dispatchers.IO) {
                         val resumed = runCatching { ServiceState.resumeFromStandby() }
                             .onFailure { err ->
                                 GlobalState.log("AutoVpn standby resume failed: $err")

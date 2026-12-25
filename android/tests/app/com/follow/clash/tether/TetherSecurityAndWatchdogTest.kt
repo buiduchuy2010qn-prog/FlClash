@@ -860,4 +860,89 @@ class TetherSecurityAndWatchdogTest {
             clients[1],
         )
     }
+
+    @Test
+    fun rootHotspotColdLaunchCleanupTunTableParsingAndIptablesIpv6Teardown() {
+        assertTrue(
+            RootHotspotManager.shouldCleanupOnAppLaunch(
+                inMemoryActive = false,
+                persistedActive = true,
+                isVpnRunning = false,
+            ),
+        )
+        assertFalse(
+            RootHotspotManager.shouldCleanupOnAppLaunch(
+                inMemoryActive = false,
+                persistedActive = true,
+                isVpnRunning = true,
+            ),
+        )
+        assertFalse(
+            RootHotspotManager.shouldCleanupOnAppLaunch(
+                inMemoryActive = true,
+                persistedActive = true,
+                isVpnRunning = false,
+            ),
+        )
+        assertFalse(
+            RootHotspotManager.shouldCleanupOnAppLaunch(
+                inMemoryActive = false,
+                persistedActive = false,
+                isVpnRunning = false,
+            ),
+        )
+
+        val routeTableAll = """
+            local 198.18.0.1 dev tun0 table local proto kernel scope host src 198.18.0.1
+            198.18.0.0/30 dev tun0 table main proto kernel scope link src 198.18.0.1
+            default dev tun01 table 1099 proto static scope link
+            10.0.0.0/8 dev tun0 table 1020 proto static scope link
+            default dev tun0 table 1030 proto static scope link
+        """.trimIndent()
+        assertEquals("1030", RootHotspotManager.parseTunRouteTable(routeTableAll, "tun0"))
+        assertEquals("1099", RootHotspotManager.parseTunRouteTable(routeTableAll, "tun01"))
+
+        val splitRouteOnly = """
+            local 198.18.0.1 dev tun0 table local proto kernel scope host
+            0.0.0.0/1 dev tun0 table 1042 proto static scope link
+        """.trimIndent()
+        assertEquals("1042", RootHotspotManager.parseTunRouteTable(splitRouteOnly, "tun0"))
+        assertNull(
+            RootHotspotManager.parseTunRouteTable(
+                "local 198.18.0.1 dev tun0 table local proto kernel scope host",
+                "tun0",
+            ),
+        )
+
+        val enableScript = RootHotspotManager.buildEnableScript()
+        assertFalse(enableScript.contains("\$0 ~ (\"dev \" dev)"))
+        assertTrue(enableScript.contains("\$(i+1)==dev"))
+        assertTrue(enableScript.contains("t!=\"local\" && t!=\"main\""))
+
+        val blockCmd = TetherSoftApHelper.buildApplyIptablesBlockCmd(
+            setOf("AA:BB:CC:DD:EE:01", "not-a-mac; id"),
+        )
+        assertTrue(blockCmd.contains("iptables -w 2 -N FLCLASH_CLIENT_BLOCK"))
+        assertTrue(blockCmd.contains("iptables -w 2 -A FLCLASH_CLIENT_BLOCK -m mac --mac-source 'aa:bb:cc:dd:ee:01' -j DROP"))
+        assertTrue(blockCmd.contains("ip6tables -w 2 -N FLCLASH_CLIENT_BLOCK"))
+        assertTrue(blockCmd.contains("ip6tables -w 2 -A FLCLASH_CLIENT_BLOCK -m mac --mac-source 'aa:bb:cc:dd:ee:01' -j DROP 2>/dev/null || true"))
+        assertTrue(blockCmd.contains("rc=\$?"))
+        assertTrue(blockCmd.endsWith("exit \$rc"))
+        assertFalse(blockCmd.contains("not-a-mac"))
+
+        val clearCmd = TetherSoftApHelper.buildClearIptablesBlockCmd()
+        assertTrue(clearCmd.contains("iptables -w 2 -D FORWARD -j FLCLASH_CLIENT_BLOCK"))
+        assertTrue(clearCmd.contains("iptables -w 2 -F FLCLASH_CLIENT_BLOCK"))
+        assertTrue(clearCmd.contains("iptables -w 2 -X FLCLASH_CLIENT_BLOCK"))
+        assertTrue(clearCmd.contains("ip6tables -w 2 -D FORWARD -j FLCLASH_CLIENT_BLOCK"))
+        assertTrue(clearCmd.contains("ip6tables -w 2 -F FLCLASH_CLIENT_BLOCK"))
+        assertTrue(clearCmd.contains("ip6tables -w 2 -X FLCLASH_CLIENT_BLOCK"))
+
+        val appManifest = File("src/main/AndroidManifest.xml").readText()
+        val serviceManifest = File("../service/src/main/AndroidManifest.xml").readText()
+        assertTrue(appManifest.contains("android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"))
+        assertTrue(serviceManifest.contains("android:foregroundServiceType=\"systemExempted\""))
+        assertFalse(serviceManifest.contains("android:value=\"vpn\""))
+        assertTrue(serviceManifest.contains("android:value=\"proxy\""))
+    }
 }
