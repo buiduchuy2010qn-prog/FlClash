@@ -178,10 +178,8 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       final host = CertPinning.hostOfUrl(profile.url);
       if (host != null) {
         final nextPin = CertPinning.normalizeSha256Pin(_certPinController.text);
-        final currentPin = ref.read(certPinsProvider)[host] ?? '';
         final hostChanged = CertPinning.hostOfUrl(current.url) != host;
-        if ((_certPinEdited || (hostChanged && nextPin.isNotEmpty)) &&
-            nextPin != currentPin) {
+        if (_certPinEdited || (hostChanged && nextPin.isNotEmpty)) {
           unawaited(
             ref.read(certPinsProvider.notifier).setPinForHost(host, nextPin),
           );

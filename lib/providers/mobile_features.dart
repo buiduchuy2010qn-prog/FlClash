@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/guard_and_mode.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -320,6 +321,8 @@ class CertPinsNotifier extends Notifier<Map<String, String>> {
   Future<void> setPinForHost(String host, String rawPin) async {
     final normalizedHost = host.trim().toLowerCase();
     if (normalizedHost.isEmpty) return;
+    await ensureHydrated();
+    if (_disposed) return;
     final pin = CertPinning.normalizeSha256Pin(rawPin);
     final existing = state[normalizedHost] ?? '';
     if (pin == existing) return;
