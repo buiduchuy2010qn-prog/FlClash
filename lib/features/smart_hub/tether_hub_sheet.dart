@@ -403,6 +403,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         return;
       }
       if (!await _ensureVpnStartedForHotspot()) return;
+      if (!ref.read(isStartProvider)) {
+        dialogs.showBanner(l.tetherVpnRequired, level: BannerLevel.warning);
+        return;
+      }
       final ok = await actions.setRootHotspotShare(true);
       rootNotifier.value = ok;
       if (!mounted) return;

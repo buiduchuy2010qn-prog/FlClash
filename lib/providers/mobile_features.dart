@@ -669,15 +669,12 @@ class AutoShareOnVpnNotifier extends PersistedBoolNotifier {
   @override
   Future<void> writeValue(bool value) => preferences.setAutoShareOnVpn(value);
 
-  Future<void> _syncNativeAutoShare(bool autoShare) async {
-    final includeUsb = await ref
-        .read(tetherIncludeUsbProvider.notifier)
-        .ensureHydrated();
-    if (isDisposed) return;
-    await ref
-        .read(mobileAppPluginProvider)
-        ?.syncAutoShareOnVpn(autoShareOnVpn: autoShare, includeUsb: includeUsb);
-  }
+  Future<void> _syncNativeAutoShare(bool autoShare) =>
+      syncEffectiveNativeAutoShare(
+        ref,
+        isDisposed: () => isDisposed,
+        autoShareOnVpn: autoShare,
+      );
 
   @override
   void onHydrated(bool saved) {
@@ -702,15 +699,12 @@ class TetherIncludeUsbNotifier extends PersistedBoolNotifier {
   @override
   Future<void> writeValue(bool value) => preferences.setTetherIncludeUsb(value);
 
-  Future<void> _syncNativeIncludeUsb(bool includeUsb) async {
-    final autoShare = await ref
-        .read(autoShareOnVpnProvider.notifier)
-        .ensureHydrated();
-    if (isDisposed) return;
-    await ref
-        .read(mobileAppPluginProvider)
-        ?.syncAutoShareOnVpn(autoShareOnVpn: autoShare, includeUsb: includeUsb);
-  }
+  Future<void> _syncNativeIncludeUsb(bool includeUsb) =>
+      syncEffectiveNativeAutoShare(
+        ref,
+        isDisposed: () => isDisposed,
+        includeUsb: includeUsb,
+      );
 
   @override
   void onHydrated(bool saved) {

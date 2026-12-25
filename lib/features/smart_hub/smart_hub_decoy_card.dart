@@ -83,6 +83,7 @@ class _SmartHubDecoySniSectionState
         decoyTtl,
         tlsFragment,
         adv,
+        sniOverride,
       ) = await (
         ref.read(autoDecoySniProvider.notifier).ensureHydrated(),
         ref.read(customDecoySniProvider.notifier).ensureHydrated(),
@@ -90,6 +91,7 @@ class _SmartHubDecoySniSectionState
         ref.read(decoyTtlProvider.notifier).ensureHydrated(),
         ref.read(tlsFragmentProvider.notifier).ensureHydrated(),
         ref.read(dpiAdvancedConfigProvider.notifier).ensureHydrated(),
+        ref.read(customSniOverrideProvider.notifier).ensureHydrated(),
       ).wait;
       final Map<String, dynamic> raw;
       if (isCustom) {
@@ -105,6 +107,9 @@ class _SmartHubDecoySniSectionState
         raw = await ref.read(coreHandlerProvider).readConfig(profileId);
       }
       if (!mounted) return;
+      final effectiveRaw = sniOverride.isNotEmpty
+          ? applySniOverrideToRawConfig(raw, sniOverride).config
+          : raw;
       final settings = TlsEvasionSettings(
         autoDecoySni: autoDecoy,
         customDecoySni: customDecoy,
@@ -120,7 +125,7 @@ class _SmartHubDecoySniSectionState
       );
       setState(() {
         _loadedProfileId = profileId;
-        _counts = countTlsEvasionStrategies(raw, settings);
+        _counts = countTlsEvasionStrategies(effectiveRaw, settings);
       });
     } catch (_) {
       if (mounted) setState(() => _counts = null);

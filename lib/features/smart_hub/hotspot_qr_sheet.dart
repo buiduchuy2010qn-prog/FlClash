@@ -168,7 +168,7 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
     if (_saving || plugin == null) return;
     final l = context.appLocalizations;
     final ssid = _ssidController.text.trim();
-    final pass = _passphraseController.text;
+    final pass = _passphraseController.text.trim();
     if (ssid.isEmpty) {
       dialogs.showBanner(l.hotspotSsidEmptyError, level: BannerLevel.warning);
       return;

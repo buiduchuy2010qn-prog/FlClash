@@ -141,12 +141,18 @@ internal class VpnStandbyController {
             StandbyKind.ZERO_ROUTE -> StandbyExitResult.NEEDS_TUN_RESTART
             StandbyKind.LOCKDOWN_DIRECT -> {
                 val restoreMode = preStandbyMode ?: DEFAULT_RESTORE_MODE
-                kind = StandbyKind.NONE
-                preStandbyMode = null
-                if (!isRunActive) return StandbyExitResult.NEEDS_TUN_RESTART
+                if (!isRunActive) {
+                    kind = StandbyKind.NONE
+                    preStandbyMode = null
+                    return StandbyExitResult.NEEDS_TUN_RESTART
+                }
                 if (setMode(restoreMode)) {
+                    kind = StandbyKind.NONE
+                    preStandbyMode = null
                     StandbyExitResult.RESUMED_IN_PLACE
                 } else {
+                    // Preserve LOCKDOWN_DIRECT + preStandbyMode so the fallback stop/restart
+                    // clearStandbyState(restoreMode = true) retries restoring the prior mode.
                     StandbyExitResult.NEEDS_TUN_RESTART
                 }
             }

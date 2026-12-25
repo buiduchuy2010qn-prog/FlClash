@@ -292,7 +292,8 @@ class _SetupProfileBuilder {
       forceSnifferEnable: forceSnifferEnable,
       allowIpv6: allowIpv6,
     );
-    if (profileBase != null && useCoreTransform) {
+    final effectiveUseCoreTransform = profileBase != null && useCoreTransform;
+    if (effectiveUseCoreTransform) {
       final CoreProfileTransform coreTransform = CoreProfileTransform(
         androidHygiene: system.isAndroid,
         smartGroupUpgrade: smartGroupUpgrade && !singleDeviceGuard,
@@ -310,7 +311,11 @@ class _SetupProfileBuilder {
       rawConfig = Map<String, dynamic>.from(rawConfig)
         ..remove(coreProfileTransformKey);
     }
-    if (applySmartUpgrade) {
+    final runSmartUpgradeInDart =
+        smartGroupUpgrade && !singleDeviceGuard && !effectiveUseCoreTransform;
+    final runSniInDart = sniHost.isNotEmpty && !effectiveUseCoreTransform;
+    final runEvasionInDart = tlsEvasion.hasAny && !effectiveUseCoreTransform;
+    if (runSmartUpgradeInDart) {
       final SmartGroupUpgradeResult smartRes = upgradeProxyGroupsToSmart(
         rawConfig,
         enabled: smartGroupUpgrade,
@@ -318,13 +323,13 @@ class _SetupProfileBuilder {
       );
       rawConfig = smartRes.config;
     }
-    if (applySni) {
+    if (runSniInDart) {
       rawConfig = applySniOverrideToRawConfig(rawConfig, sniHost).config;
     } else if (rawConfig.containsKey('x-sni-override')) {
       rawConfig = Map<String, dynamic>.from(rawConfig)
         ..remove('x-sni-override');
     }
-    if (applyEvasion) {
+    if (runEvasionInDart) {
       rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;
     }
     return (rawConfig: rawConfig, profileBase: profileBase);

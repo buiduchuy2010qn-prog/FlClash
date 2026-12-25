@@ -171,19 +171,21 @@ bool isDummyInfoProxyName(String name) {
   return trimmed.isNotEmpty && _dummyProxyNamePattern.hasMatch(trimmed);
 }
 
-bool _isDummyProxyMap(Map<Object?, Object?> item) {
+bool isDummyProxyEntry(Map<Object?, Object?> item) {
   if (isDummyInfoProxyName(item['name']?.toString() ?? '')) {
     return true;
   }
   final server = (item['server']?.toString() ?? '').trim().toLowerCase();
   if (const {
-    '127.0.0.1',
-    '0.0.0.0',
-    '::',
-    '::1',
-    'localhost',
-    'example.com',
-  }.contains(server)) {
+        '127.0.0.1',
+        '0.0.0.0',
+        '::',
+        '::1',
+        'localhost',
+        'example.com',
+      }.contains(server) ||
+      server.endsWith('.invalid') ||
+      server.endsWith('.local')) {
     return true;
   }
   final rawPort = item['port'];
@@ -624,7 +626,7 @@ void _reorderDummySelectorProxies(Map<String, dynamic> config) {
   final rawProxies = config['proxies'];
   if (rawProxies is List) {
     for (final entry in rawProxies) {
-      if (entry is Map && _isDummyProxyMap(entry)) {
+      if (entry is Map && isDummyProxyEntry(entry)) {
         final name = entry['name']?.toString().trim() ?? '';
         if (name.isNotEmpty) dummyNames.add(name);
       }

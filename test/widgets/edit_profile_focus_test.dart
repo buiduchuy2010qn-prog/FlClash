@@ -10,9 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../helpers/host_scaffold.dart';
+import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
-import '../helpers/host_scaffold.dart';
 
 /// The edit page disposes the profile by scheduling an auto-apply; keep that a
 /// no-op so the setup machinery never runs in a widget test.
@@ -183,4 +184,40 @@ void main() {
     expect(saved.autoUpdate, isFalse);
     expect(saved.autoUpdateDuration, profile.autoUpdateDuration);
   });
+
+  testWidgets(
+    'cold-opening EditProfileView before certPinsProvider hydrates does not wipe saved pin on save',
+    (tester) async {
+      const savedPin =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      await mockPreferences();
+      await preferences.setCertPins({'example.com': savedPin});
+      final profile = _urlProfile();
+
+      await pumpEditProfile(
+        tester,
+        profile: profile,
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      // Hydrated pin should populate the field and survive renaming the profile.
+      expect(find.text(savedPin), findsOneWidget);
+      final nameField = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == profile.label,
+      );
+      await tester.enterText(nameField, 'renamed');
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        globalState.container.read(certPinsProvider)['example.com'],
+        savedPin,
+      );
+      expect((await preferences.getCertPins())['example.com'], savedPin);
+    },
+  );
 }

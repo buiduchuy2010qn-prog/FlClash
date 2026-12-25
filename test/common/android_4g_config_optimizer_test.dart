@@ -320,5 +320,35 @@ void main() {
       expect(bareLow.containsKey('up'), isFalse);
       expect(bareLow.containsKey('down'), isFalse);
     });
+
+    test('reorders .invalid and .local dummy nodes behind real proxies', () {
+      final raw = <String, dynamic>{
+        'proxies': [
+          {
+            'name': 'Notice-A',
+            'type': 'vless',
+            'server': 'notice.invalid',
+            'port': 443,
+          },
+          {
+            'name': 'Notice-B',
+            'type': 'vless',
+            'server': 'status.local',
+            'port': 443,
+          },
+          {'name': 'VN-1', 'type': 'vless', 'server': '1.2.3.4', 'port': 443},
+        ],
+        'proxy-groups': [
+          {
+            'name': 'Select',
+            'type': 'select',
+            'proxies': ['Notice-A', 'DIRECT', 'Notice-B', 'VN-1'],
+          },
+        ],
+      };
+      final result = optimizeAndroid4gConfig(raw, isAndroid: true);
+      final group = (result['proxy-groups'] as List).single as Map;
+      expect(group['proxies'], ['VN-1', 'Notice-A', 'Notice-B', 'DIRECT']);
+    });
   });
 }

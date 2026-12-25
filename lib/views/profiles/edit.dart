@@ -43,6 +43,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   late bool _autoUpdate;
   Uint8List? _editedData;
   bool _attempted = false;
+  bool _certPinEdited = false;
   final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
   late SetupAction _setupAction;
   Uint8List? _fileData;
@@ -60,12 +61,26 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
         ? ''
         : (ref.read(certPinsProvider)[initialHost] ?? '');
     _certPinController = TextEditingController(text: initialPin);
+    if (widget.profile.type == ProfileType.url && initialHost != null) {
+      unawaited(_hydrateInitialCertPin(initialHost));
+    }
     _autoUpdate = widget.profile.autoUpdate;
     _autoUpdateDurationController = TextEditingController(
       text: widget.profile.autoUpdateDuration.inMinutes.toString(),
     );
     _setupAction = ref.read(setupActionProvider.notifier);
     _updateFileInfo();
+  }
+
+  Future<void> _hydrateInitialCertPin(String initialHost) async {
+    final pins = await ref.read(certPinsProvider.notifier).ensureHydrated();
+    if (!mounted || _certPinEdited || _certPinController.text.isNotEmpty) {
+      return;
+    }
+    final savedPin = pins[initialHost] ?? '';
+    if (savedPin.isNotEmpty) {
+      _certPinController.text = savedPin;
+    }
   }
 
   Future<void> _updateFileInfo() async {
@@ -164,7 +179,9 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       if (host != null) {
         final nextPin = CertPinning.normalizeSha256Pin(_certPinController.text);
         final currentPin = ref.read(certPinsProvider)[host] ?? '';
-        if (nextPin != currentPin) {
+        final hostChanged = CertPinning.hostOfUrl(current.url) != host;
+        if ((_certPinEdited || (hostChanged && nextPin.isNotEmpty)) &&
+            nextPin != currentPin) {
           unawaited(
             ref.read(certPinsProvider.notifier).setPinForHost(host, nextPin),
           );
@@ -354,7 +371,10 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
             _CertPinField(
               controller: _certPinController,
               invalid: issue?.field == _ProfileField.certPin,
-              onChanged: _handleChanged,
+              onChanged: (value) {
+                _certPinEdited = true;
+                _handleChanged(value);
+              },
             ),
         ],
       ),

@@ -158,5 +158,47 @@ void main() {
         expect(group['use'], ['main-provider']);
       },
     );
+
+    test(
+      'strips example.com and port<=1 dummy nodes matching Rust flclash_transform',
+      () {
+        final raw = <String, dynamic>{
+          'proxies': [
+            {
+              'name': 'Info-Example',
+              'type': 'vless',
+              'server': 'example.com',
+              'port': 443,
+            },
+            {
+              'name': 'Info-Port1',
+              'type': 'vless',
+              'server': 'info.vendor.net',
+              'port': 1,
+            },
+            {'name': 'VN-1', 'type': 'vless', 'server': '1.1.1.1', 'port': 443},
+            {'name': 'SG-1', 'type': 'vless', 'server': '2.2.2.2', 'port': 443},
+          ],
+          'proxy-groups': [
+            {
+              'name': 'Auto',
+              'type': 'url-test',
+              'proxies': ['Info-Example', 'Info-Port1', 'VN-1', 'SG-1'],
+            },
+          ],
+        };
+        final res = upgradeProxyGroupsToSmart(
+          raw,
+          enabled: true,
+          singleDeviceGuard: false,
+        );
+        expect(res.changed, isTrue);
+        expect(res.upgradedCount, 1);
+        expect(res.strippedDummyCount, 2);
+        final group = (res.config['proxy-groups'] as List).single as Map;
+        expect(group['type'], 'smart');
+        expect(group['proxies'], ['VN-1', 'SG-1']);
+      },
+    );
   });
 }

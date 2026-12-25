@@ -11,6 +11,7 @@ import com.follow.clash.RootHotspotManager
 import com.follow.clash.RunState
 import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.service.VpnService
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
@@ -286,6 +287,9 @@ internal class ShizukuTetherStatusAssembler {
             setLastError(err)
             return mapOf("ok" to false, "error" to state, "message" to err)
         }
+        if (VpnService.isStandbyActive) {
+            ServiceState.resumeFromStandby()
+        }
         if (!ServiceState.isVpnRunning) {
             if (!ServiceState.isRunRequested) {
                 ServiceState.handleStartAction()
@@ -307,7 +311,7 @@ internal class ShizukuTetherStatusAssembler {
                 delay(120L)
             }
         }
-        val vpnReady = ServiceState.isVpnRunning
+        val vpnReady = ServiceState.isVpnRunning && !VpnService.isStandbyActive
         return withContext(Dispatchers.IO) {
             ShizukuTetherManager.start(app, vpnRunning = vpnReady, includeUsb = includeUsb)
         }

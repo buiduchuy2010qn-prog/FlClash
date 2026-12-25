@@ -469,6 +469,40 @@ class VpnServiceLifecycleTest {
             ),
         )
         assertFalse(controller.isInStandby)
+
+        // If restoring mode fails transiently during exit(), preserve preStandbyMode so the
+        // subsequent fallback restart clear(restoreMode = true) retries restoring it.
+        modes.clear()
+        assertTrue(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = true,
+                readCurrentMode = { "global" },
+                setMode = {
+                    modes += it
+                    true
+                },
+                detachUnderlyingNetworks = {},
+                stopTun = {},
+                establishZeroRoute = { true },
+            ),
+        )
+        assertEquals(
+            StandbyExitResult.NEEDS_TUN_RESTART,
+            controller.exit(isRunActive = true, setMode = { false }),
+        )
+        assertTrue(controller.isInStandby)
+        assertEquals("global", controller.preStandbyMode)
+        controller.clear(
+            restoreMode = true,
+            setMode = {
+                modes += it
+                true
+            },
+            closeStandbyFd = {},
+        )
+        assertFalse(controller.isInStandby)
+        assertEquals(listOf("direct", "global"), modes)
     }
 
     @Test

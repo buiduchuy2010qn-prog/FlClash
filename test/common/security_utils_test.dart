@@ -265,6 +265,41 @@ PersistentKeepalive = 25
         expect(wrapped.proxies, hasLength(1));
         expect(wrapped.proxies.first['name'], 'SG-Reality');
 
+        final malformedFragJson = json.encode({
+          'outbounds': [
+            {
+              'protocol': 'shadowsocks',
+              'settings': {
+                'servers': [
+                  {
+                    'address': '1.2.3.4',
+                    'port': 8388,
+                    'method': 'aes-128-gcm',
+                    'password': 'pw',
+                  },
+                ],
+              },
+            },
+          ],
+        });
+        final malformedWrapped = decodeCompatShareLine(
+          'v2rayn://${base64Url.encode(utf8.encode(malformedFragJson))}#100%_VN%2',
+        );
+        expect(malformedWrapped.proxies, hasLength(1));
+        expect(malformedWrapped.proxies.first['name'], 'shadowsocks-1');
+
+        final wgNoName = base64Url.encode(
+          utf8.encode(
+            '[Interface]\nPrivateKey = privkey\nAddress = 10.0.0.2/32\n'
+            '[Peer]\nPublicKey = pubkey\nEndpoint = 1.2.3.4:51820\n',
+          ),
+        );
+        final wgMalformedFrag = decodeCompatShareLine(
+          'v2rayn://$wgNoName#100%_VN%2',
+        );
+        expect(wgMalformedFrag.proxies, hasLength(1));
+        expect(wgMalformedFrag.proxies.first['name'], isNotEmpty);
+
         final innerVless = base64.encode(
           utf8.encode('vless://uuid@example.com:443#Node1'),
         );

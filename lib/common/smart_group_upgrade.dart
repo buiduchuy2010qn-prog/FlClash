@@ -2,14 +2,6 @@ import 'package:fl_clash/common/android_4g_config_optimizer.dart';
 
 const _upgradeableGroupTypes = <String>{'url-test', 'fallback'};
 
-const _dummyServerHosts = <String>{
-  '127.0.0.1',
-  '0.0.0.0',
-  'localhost',
-  '::1',
-  '::',
-};
-
 class SmartGroupUpgradeResult {
   const SmartGroupUpgradeResult({
     required this.config,
@@ -31,24 +23,12 @@ class SmartGroupUpgradeResult {
   bool get changed => upgradedCount > 0 || strippedDummyCount > 0;
 }
 
-bool _isDummyProxyEntry(Map<Object?, Object?> item) {
-  final name = item['name']?.toString() ?? '';
-  if (isDummyInfoProxyName(name)) return true;
-  final server = (item['server']?.toString() ?? '').trim().toLowerCase();
-  if (_dummyServerHosts.contains(server) ||
-      server.endsWith('.invalid') ||
-      server.endsWith('.local')) {
-    return true;
-  }
-  return false;
-}
-
 Set<String> _collectDummyProxyNames(Map<String, dynamic> config) {
   final names = <String>{};
   final rawProxies = config['proxies'];
   if (rawProxies is! List) return names;
   for (final item in rawProxies) {
-    if (item is Map && _isDummyProxyEntry(item)) {
+    if (item is Map && isDummyProxyEntry(item)) {
       final name = item['name']?.toString().trim() ?? '';
       if (name.isNotEmpty) names.add(name);
     }

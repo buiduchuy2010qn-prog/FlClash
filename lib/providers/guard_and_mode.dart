@@ -207,6 +207,44 @@ final singleDeviceGuardProvider =
       SingleDeviceGuardNotifier.new,
     );
 
+bool effectiveNativeAutoShareOnVpn({
+  required bool autoShare,
+  required String? preferredMode,
+}) => autoShare && (preferredMode == null || preferredMode == 'autoTesttun');
+
+Future<void> syncEffectiveNativeAutoShare(
+  Ref ref, {
+  required bool Function() isDisposed,
+  bool? autoShareOnVpn,
+  bool? includeUsb,
+  String? preferredMode,
+  bool hasPreferredMode = false,
+}) async {
+  final autoShare =
+      autoShareOnVpn ??
+      await ref.read(autoShareOnVpnProvider.notifier).ensureHydrated();
+  if (isDisposed()) return;
+  final usb =
+      includeUsb ??
+      await ref.read(tetherIncludeUsbProvider.notifier).ensureHydrated();
+  if (isDisposed()) return;
+  final mode = hasPreferredMode
+      ? preferredMode
+      : await ref
+            .read(tetherPreferredShareModeProvider.notifier)
+            .ensureHydrated();
+  if (isDisposed()) return;
+  await ref
+      .read(mobileAppPluginProvider)
+      ?.syncAutoShareOnVpn(
+        autoShareOnVpn: effectiveNativeAutoShareOnVpn(
+          autoShare: autoShare,
+          preferredMode: mode,
+        ),
+        includeUsb: usb,
+      );
+}
+
 class TetherPreferredShareModeNotifier extends Notifier<String?> {
   var _disposed = false;
   var _overridden = false;
@@ -256,6 +294,16 @@ class TetherPreferredShareModeNotifier extends Notifier<String?> {
         completer.complete(result);
       }
     }
+    if (!_disposed && !_overridden && result != null) {
+      unawaited(
+        syncEffectiveNativeAutoShare(
+          ref,
+          isDisposed: () => _disposed,
+          preferredMode: result,
+          hasPreferredMode: true,
+        ),
+      );
+    }
   }
 
   set value(String? next) {
@@ -271,6 +319,14 @@ class TetherPreferredShareModeNotifier extends Notifier<String?> {
     }
     if (!changed && !pendingHydration) return;
     unawaited(preferences.setTetherPreferredShareMode(clean));
+    unawaited(
+      syncEffectiveNativeAutoShare(
+        ref,
+        isDisposed: () => _disposed,
+        preferredMode: clean,
+        hasPreferredMode: true,
+      ),
+    );
   }
 }
 

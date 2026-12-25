@@ -292,6 +292,37 @@ void main() {
           ),
           isTrue,
         );
+
+        // Switching preferred share mode to proxyLan or rootIptables must disable
+        // native TestTUN auto-start while keeping Dart's autoShareOnVpn preference.
+        calls.clear();
+        container.read(tetherPreferredShareModeProvider.notifier).value =
+            'proxyLan';
+        await pumpEventQueue();
+        expect(container.read(autoShareOnVpnProvider), isTrue);
+        expect(
+          calls.any(
+            (c) =>
+                c.method == 'syncAutoShareOnVpn' &&
+                (c.arguments as Map)['autoShareOnVpn'] == false &&
+                (c.arguments as Map)['includeUsb'] == true,
+          ),
+          isTrue,
+        );
+
+        calls.clear();
+        container.read(tetherPreferredShareModeProvider.notifier).value =
+            'autoTesttun';
+        await pumpEventQueue();
+        expect(
+          calls.any(
+            (c) =>
+                c.method == 'syncAutoShareOnVpn' &&
+                (c.arguments as Map)['autoShareOnVpn'] == true &&
+                (c.arguments as Map)['includeUsb'] == true,
+          ),
+          isTrue,
+        );
       },
     );
   });

@@ -247,8 +247,10 @@ jobs:
           cargo test --manifest-path plugins/rust_api/rust/Cargo.toml
           cargo test --manifest-path android/core/jni/Cargo.toml --lib
           cargo test --manifest-path concord/Cargo.toml \
-            -p concord-config -p concord-tls -p concord-rules \
-            -p concord-group -p concord-tunnel -p concord-dns -p concord-proxy --lib
+            -p concord-common -p concord-config -p concord-tls -p concord-rules \
+            -p concord-group -p concord-tunnel -p concord-dns -p concord-proxy \
+            -p concord-netstack -p concord-tun -p concord-quic -p concord-mesh \
+            -p concord-mitm -p concord-inbound -p concord-engine -p concord-api --lib
           cargo test --manifest-path concord/Cargo.toml -p xtask --bin xtask dist::environment::tests
           cargo test --manifest-path concord/Cargo.toml -p concord-tsnet --test build_plan
 

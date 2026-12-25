@@ -2,7 +2,9 @@ package com.follow.clash.plugins
 
 import android.content.Context
 import com.follow.clash.RootHotspotManager
+import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
+import com.follow.clash.service.VpnService
 import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.tether.HotspotAutomationConfig
 import com.follow.clash.tether.ShizukuTetherManager
@@ -77,6 +79,7 @@ internal class AppTetherChannel(
 
             "prepareHotspotForVpnRestart" -> {
                 ShizukuTetherManager.prepareForVpnRestart()
+                RootHotspotManager.prepareForVpnRestart(application)
                 result.success(true)
             }
 
@@ -196,6 +199,12 @@ internal class AppTetherChannel(
                 if (call.argument<Boolean>("enabled") == true) {
                     if (ShizukuTetherManager.isActive()) {
                         ShizukuTetherManager.stop(application)
+                    }
+                    if (VpnService.isStandbyActive) {
+                        ServiceState.resumeFromStandby()
+                        if (VpnService.isStandbyActive) {
+                            return@reply false
+                        }
                     }
                     RootHotspotManager.enable(application)
                 } else {

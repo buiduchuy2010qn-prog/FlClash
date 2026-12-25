@@ -135,7 +135,13 @@ List<Map<String, dynamic>> _applyFallbackFragmentName(
   String fragment,
 ) {
   if (fragment.isEmpty || proxies.length != 1) return proxies;
-  final name = Uri.decodeQueryComponent(fragment).trim();
+  String decoded;
+  try {
+    decoded = Uri.decodeQueryComponent(fragment);
+  } catch (_) {
+    decoded = fragment;
+  }
+  final name = decoded.trim();
   if (name.isEmpty) return proxies;
   final existing = proxies.first['name']?.toString().trim() ?? '';
   if (existing.isEmpty) proxies.first['name'] = name;
