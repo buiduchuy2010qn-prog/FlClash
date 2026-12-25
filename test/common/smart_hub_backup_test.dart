@@ -539,6 +539,7 @@ void main() {
           'trustedWifiOnly': false,
           'onUntrustedWifi': true,
           'trustedSsids': ['HomeWiFi', 'OfficeWiFi'],
+          'standbyOnWifi': false,
         });
         expect(shieldCalls, contains(true));
         final restoredClash = target.read(patchClashConfigProvider);

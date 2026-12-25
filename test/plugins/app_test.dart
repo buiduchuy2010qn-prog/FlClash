@@ -413,6 +413,7 @@ void main() {
         'trustedWifiOnly': false,
         'onUntrustedWifi': true,
         'trustedSsids': ['HomeWiFi'],
+        'standbyOnWifi': false,
       });
       expect(calls[1].arguments, {'started': true});
       expect(calls[2].arguments, {'enabled': true});

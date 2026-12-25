@@ -54,7 +54,6 @@ class Request {
     _clashDio = Dio();
     _clashDio.httpClientAdapter = OverridesAwareAdapter(() {
       final client = HttpClient();
-      client.badCertificateCallback = _allowSubscriptionCert;
       client.findProxy = (Uri uri) {
         client.userAgent = _defaultClashUa;
         return _findProxy(uri);
@@ -64,24 +63,12 @@ class Request {
     directDio = Dio();
     directDio.httpClientAdapter = OverridesAwareAdapter(() {
       final client = HttpClient();
-      client.badCertificateCallback = _allowSubscriptionCert;
       client.findProxy = (Uri _) => 'DIRECT';
       return client;
     });
     releaseDio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
     releaseDio.httpClientAdapter = OverridesAwareAdapter(_verifyingClient);
     _releases = ReleaseDiscovery(dio: dio, releaseDio: releaseDio);
-  }
-
-  bool _allowSubscriptionCert(X509Certificate cert, String host, int port) {
-    final read = _read;
-    if (read == null) return false;
-    return FlClashHttpOverrides.allowBadCertificateForReader(
-      read,
-      cert,
-      host,
-      port,
-    );
   }
 
   HttpClient _verifyingClient() => HttpClient()

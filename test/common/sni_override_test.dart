@@ -375,9 +375,13 @@ void main() {
             patchConfig: const PatchClashConfig(),
           );
 
-      expect(container.read(sniOverrideOversizedWarningProvider), isTrue);
+      expect(container.read(sniOverrideOversizedWarningProvider), isFalse);
       expect(built.base, isNotNull);
       expect(built.yaml.contains('x-sni-override'), isFalse);
+      final transform =
+          built.base?.overlay['x-flclash-transform'] as Map<String, dynamic>?;
+      expect(transform, isNotNull);
+      expect(transform?['sni-override'], 'cdn.target.net');
       verify(() => mocks.api.inspectProfile(any())).called(1);
       verifyNever(() => mocks.api.readConfig(any()));
     });
@@ -471,13 +475,18 @@ void main() {
 
       container.read(customSniOverrideProvider.notifier).value =
           'cdn.target.net';
-      await container
+      final withSni = await container
           .read(setupActionProvider.notifier)
           .getProfile(
             setupState: baseSetup,
             patchConfig: const PatchClashConfig(),
           );
-      expect(container.read(sniOverrideOversizedWarningProvider), isTrue);
+      expect(container.read(sniOverrideOversizedWarningProvider), isFalse);
+      expect(
+        (withSni.base?.overlay['x-flclash-transform']
+            as Map<String, dynamic>?)?['sni-override'],
+        'cdn.target.net',
+      );
 
       container.read(customSniOverrideProvider.notifier).value = '';
       final built = await container
@@ -489,6 +498,11 @@ void main() {
 
       expect(container.read(sniOverrideOversizedWarningProvider), isFalse);
       expect(built.base, isNotNull);
+      expect(
+        (built.base?.overlay['x-flclash-transform']
+            as Map<String, dynamic>?)?['sni-override'],
+        isNull,
+      );
       verify(() => mocks.api.inspectProfile(any())).called(2);
       verifyNever(() => mocks.api.readConfig(any()));
     });

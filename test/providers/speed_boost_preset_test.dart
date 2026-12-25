@@ -368,6 +368,7 @@ void main() {
       'trustedWifiOnly': true,
       'onUntrustedWifi': true,
       'trustedSsids': ['OfficeWiFi'],
+      'standbyOnWifi': false,
     });
 
     container.read(autoVpnOnCellularProvider.notifier).value = false;
