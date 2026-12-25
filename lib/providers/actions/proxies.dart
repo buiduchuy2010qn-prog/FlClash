@@ -352,7 +352,7 @@ class ProxiesAction extends _$ProxiesAction {
       () => _selectedNameFor(profileId, groupName),
     );
     _writeProfileSelection(profileId, groupName, proxyName);
-    debouncer.call((FunctionTag.changeProxy, groupName), (
+    debouncer.call((FunctionTag.changeProxy, profileId, groupName), (
       String groupName,
       String proxyName,
       int? profileId,

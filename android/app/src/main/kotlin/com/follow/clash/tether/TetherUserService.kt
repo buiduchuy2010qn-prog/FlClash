@@ -34,6 +34,7 @@ class TetherUserService() : ITetherService.Stub() {
     @Volatile
     private var parentDeathGeneration = 0L
     private var ownsTetherSession = false
+    private var hotspotOwnedByHelper = false
     private var standaloneHotspotStarted = false
     private var savedSoftApConfigBeforeBandFallback: Any? = null
     private var parentToken: IBinder? = null
@@ -42,19 +43,21 @@ class TetherUserService() : ITetherService.Stub() {
         Thread {
             runCatching { Thread.sleep(PARENT_DEATH_GRACE_MS) }
             val shouldExit = synchronized(lock) {
+                val successor = hasSuccessorHelperActiveLocked()
                 val action = TetherUpstreamInspector.resolveParentDeathAction(
                     adbDaemonMode = adbDaemonMode,
                     ownsSession = ownsTetherSession,
-                    successorOwnsUpstream = hasSuccessorHelperActiveLocked(),
+                    successorOwnsUpstream = successor,
                     generationChanged = parentDeathGeneration != gen,
                     parentAlive = runCatching { parentToken?.pingBinder() == true }.getOrDefault(false),
+                    ownsHotspot = hotspotOwnedByHelper || standaloneHotspotStarted,
                 )
                 when (action) {
                     ParentDeathAction.IGNORE -> false
                     ParentDeathAction.STOP_AND_KEEP_ALIVE -> { runCatching { stopTetherLocked() }; false }
-                    ParentDeathAction.TEARDOWN_OWN_TEST_NET_AND_KEEP_ALIVE -> { runCatching { stopOwnResourcesWithoutTouchingSoftApLocked() }; false }
+                    ParentDeathAction.TEARDOWN_OWN_TEST_NET_AND_KEEP_ALIVE -> { runCatching { stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest = !successor) }; false }
                     ParentDeathAction.STOP_AND_EXIT -> { runCatching { stopTetherLocked() }; true }
-                    ParentDeathAction.TEARDOWN_OWN_TEST_NET_AND_EXIT -> { runCatching { stopOwnResourcesWithoutTouchingSoftApLocked() }; true }
+                    ParentDeathAction.TEARDOWN_OWN_TEST_NET_AND_EXIT -> { runCatching { stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest = !successor) }; true }
                     ParentDeathAction.EXIT_ONLY -> { runCatching { releaseCallbacksAndLocksOnlyLocked() }; true }
                 }
             }
@@ -237,10 +240,15 @@ class TetherUserService() : ITetherService.Stub() {
                     val resolvedTestNet = TetherNetworkBridge.awaitTestNetwork(cm, ifaceName, slot, 6000L)
                         ?: throw IllegalStateException("Test network ($ifaceName) did not become ready")
                     testNetwork = resolvedTestNet
+                    if (attachOnly || pendingReuseHotspot) {
+                        runCatching { TetherNetworkBridge.setPreferTestNetworks(tm, cm, false) }
+                        runCatching { Thread.sleep(60L) }
+                    }
                     TetherNetworkBridge.setPreferTestNetworks(tm, cm, true)
                 }
                 val apAlreadyActive = (pendingReusedActiveSession || pendingReuseHotspot || attachOnly) &&
                     isWifiHotspotActiveInternal(context, tm)
+                if (attachOnly) hotspotOwnedByHelper = false else if (!pendingReusedActiveSession && !apAlreadyActive) hotspotOwnedByHelper = true
                 keepAwake.acquireLocks(context)
                 keepAwake.disableIdleTimeout(context, allowSoftApConfigWrite = !apAlreadyActive && !attachOnly)
                 val stopConflicting = { stopConflictingDownstreamsLocked(tm, includeUsb, restartAllNonWifi = false) }
@@ -257,11 +265,13 @@ class TetherUserService() : ITetherService.Stub() {
                 if (attachOnly) {
                     TetherDownstreamController.attachToExistingHotspotWithVerification(
                         apAlreadyActive, stopConflicting, markWifiAndExtras, verify, queryObserved, ifaceName, onObserved,
+                        isApStillActive = { isWifiHotspotActiveInternal(context, tm) },
+                        rebindActiveHotspotOnce = { startTetheringTypes(context, tm, includeUsb) },
                     )
                 } else {
                     TetherDownstreamController.activateHotspotWithVerification(
                         pendingReusedActiveSession, apAlreadyActive, stopConflicting,
-                        { startTetheringTypes(context, tm, includeUsb) }, markWifiAndExtras,
+                        { hotspotOwnedByHelper = true; startTetheringTypes(context, tm, includeUsb) }, markWifiAndExtras,
                         verify, queryObserved, ifaceName, onObserved, UPSTREAM_VERIFY_TIMEOUT_MS,
                     )
                 }
@@ -494,40 +504,22 @@ class TetherUserService() : ITetherService.Stub() {
         updateSoftApConfigEx(ssid, passphrase, hidden, -1, -1, -1)
 
     override fun updateSoftApConfigEx(
-        ssid: String?,
-        passphrase: String?,
-        hidden: Boolean,
-        band: Int,
-        securityType: Int,
-        wifi6Mode: Int,
+        ssid: String?, passphrase: String?, hidden: Boolean, band: Int, securityType: Int, wifi6Mode: Int,
     ): Boolean {
         val ctx = runCatching { resolveShellContext() }.getOrElse { err ->
             lastErrorMessage = unwrapThrowableMessage(err)
             return false
         }
-        val (ok, err) = TetherSoftApHelper.updateSoftApConfig(
-            context = ctx,
-            ssid = ssid,
-            passphrase = passphrase,
-            hidden = hidden,
-            band = band,
-            securityType = securityType,
-            wifi6Mode = wifi6Mode,
-        )
-        if (ok) {
-            synchronized(lock) { savedSoftApConfigBeforeBandFallback = null }
-        }
+        val (ok, err) = TetherSoftApHelper.updateSoftApConfig(ctx, ssid, passphrase, hidden, band, securityType, wifi6Mode)
+        if (ok) synchronized(lock) { savedSoftApConfigBeforeBandFallback = null }
         lastErrorMessage = err
         return ok
     }
 
-    internal fun keepAdbPersistentInShell(appPackageName: String? = null) {
+    internal fun keepAdbPersistentInShell(appPackageName: String? = null) =
         TetherShellContext.keepAdbPersistentInShell(resolveShellContext(), appPackageName)
-    }
 
-    internal fun setAdbDaemonMode(enabled: Boolean) {
-        adbDaemonMode = enabled
-    }
+    internal fun setAdbDaemonMode(enabled: Boolean) { adbDaemonMode = enabled }
 
     internal fun shellContextForBroadcast(): Context = resolveShellContext()
 
@@ -547,9 +539,7 @@ class TetherUserService() : ITetherService.Stub() {
         )
 
     private fun registerSoftApCallback(context: Context) {
-        if (softApCallback == null) {
-            softApCallback = TetherCallbackBridge.registerSoftApCallback(context, liveWifiApState, clientCollector)
-        }
+        if (softApCallback == null) softApCallback = TetherCallbackBridge.registerSoftApCallback(context, liveWifiApState, clientCollector)
     }
 
     private fun unregisterSoftApCallback(context: Context?) {
@@ -666,15 +656,18 @@ class TetherUserService() : ITetherService.Stub() {
             keepAwake.restoreIdleTimeout(context)
         }
         ownsTetherSession = false
+        hotspotOwnedByHelper = false
         keepAwake.releaseLocks()
     }
 
     private fun cleanupForProcessExit() {
         if (!exitCleanupDone.compareAndSet(false, true)) return
         synchronized(lock) {
+            val successor = hasSuccessorHelperActiveLocked()
             when {
                 !ownsTetherSession -> releaseCallbacksAndLocksOnlyLocked()
-                hasSuccessorHelperActiveLocked() -> stopOwnResourcesWithoutTouchingSoftApLocked()
+                successor || (!hotspotOwnedByHelper && !standaloneHotspotStarted) ->
+                    stopOwnResourcesWithoutTouchingSoftApLocked(clearPreferTest = !successor)
                 else -> stopTetherLocked()
             }
         }
@@ -716,6 +709,7 @@ class TetherUserService() : ITetherService.Stub() {
             TetherSoftApHelper.clearIptablesBlockedClients()
         }
         ownsTetherSession = false
+        hotspotOwnedByHelper = false
         standaloneHotspotStarted = false
         keepAwake.restoreIdleTimeout(context)
         keepAwake.releaseLocks()

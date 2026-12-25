@@ -108,6 +108,8 @@ void main() {
         when(
           () => mocks.api.selectProxy(any(), any()),
         ).thenAnswer((_) async => (changed: true, seq: 1));
+        when(mocks.api.resetNetwork).thenAnswer((_) async {});
+        when(mocks.api.closeConnections).thenAnswer((_) async {});
 
         final container = ProviderContainer(
           overrides: [
@@ -118,19 +120,25 @@ void main() {
             currentProfileIdProvider.overrideWithBuild((_, _) => 1),
           ],
         );
-        addTearDown(container.dispose);
+        addTearDown(() {
+          debouncer.cancel(FunctionTag.updateGroups);
+          container.dispose();
+        });
 
         final action = container.read(proxiesActionProvider.notifier);
         action.changeProxyDebounce('Proxy', 'A-New');
         container.read(currentProfileIdProvider.notifier).value = 2;
+        action.changeProxyDebounce('Proxy', 'B-New');
 
-        debouncer.flush((FunctionTag.changeProxy, 'Proxy'));
+        debouncer.flush((FunctionTag.changeProxy, 1, 'Proxy'));
+        debouncer.flush((FunctionTag.changeProxy, 2, 'Proxy'));
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         final profiles = container.read(profilesProvider);
         expect(profiles.getProfile(1)?.selectedMap['Proxy'], 'A-Old');
-        expect(profiles.getProfile(2)?.selectedMap['Proxy'], 'B-Keep');
-        verifyNever(() => mocks.api.selectProxy(any(), any()));
+        expect(profiles.getProfile(2)?.selectedMap['Proxy'], 'B-New');
+        verify(() => mocks.api.selectProxy('Proxy', 'B-New')).called(1);
+        verifyNever(() => mocks.api.selectProxy('Proxy', 'A-New'));
       },
     );
 

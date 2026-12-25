@@ -329,12 +329,13 @@ internal object TetherUpstreamInspector {
         successorOwnsUpstream: Boolean,
         generationChanged: Boolean,
         parentAlive: Boolean,
+        ownsHotspot: Boolean = true,
     ): ParentDeathAction {
         if (generationChanged || parentAlive) return ParentDeathAction.IGNORE
         if (!ownsSession) {
             return if (adbDaemonMode) ParentDeathAction.IGNORE else ParentDeathAction.EXIT_ONLY
         }
-        if (successorOwnsUpstream) {
+        if (successorOwnsUpstream || !ownsHotspot) {
             return if (adbDaemonMode) {
                 ParentDeathAction.TEARDOWN_OWN_TEST_NET_AND_KEEP_ALIVE
             } else {

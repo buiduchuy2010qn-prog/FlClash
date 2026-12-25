@@ -97,6 +97,13 @@ object ShizukuTetherManager {
 
     fun isAnyHotspotActive(): Boolean = isActive() || RootHotspotManager.isActive
 
+    internal fun shouldKeepSoftApOnStop(
+        keepSoftAp: Boolean,
+        attachOnly: Boolean,
+        isVpnLoss: Boolean,
+        strictKillSwitch: Boolean,
+    ): Boolean = if (isVpnLoss && strictKillSwitch) false else keepSoftAp || attachOnly
+
     internal fun isVpnReadyForTether(
         vpnRunning: Boolean = ServiceState.isVpnRunning,
         standbyActive: Boolean = VpnService.isStandbyActive,
@@ -383,7 +390,7 @@ object ShizukuTetherManager {
             val svc = bound
             hasAttemptedTetherThisProcess = true
             RootHotspotManager.clearPendingRestartRestore()
-            if (attachOnly) RootHotspotManager.disable(context, stopSystemHotspot = false) else RootHotspotManager.disableIfActive(context)
+            if (RootHotspotManager.isActive) RootHotspotManager.disable(context, stopSystemHotspot = false) else if (!attachOnly) RootHotspotManager.disableIfActive(context)
             TetherSoftApHelper.recordAppSideTimeoutSnapshot(context)
             runCatching { svc.bindParentDeath(deathToken) }
             val pfd = runCatching { svc.prepareTestTun(1400) }.getOrNull()
@@ -532,25 +539,16 @@ object ShizukuTetherManager {
     }
 
     fun setClientLimit(
-        context: Context,
-        mac: String,
-        timeLimitMinutes: Int,
-        dataLimitMb: Int,
-        nickname: String? = null,
+        context: Context, mac: String, timeLimitMinutes: Int, dataLimitMb: Int, nickname: String? = null,
     ): Map<String, Any?> {
-        val blocked = HotspotClientStore.setClientLimit(context, mac, timeLimitMinutes, dataLimitMb, nickname)
-        pushBlockedMacsIfRunning(context, blocked)
+        pushBlockedMacsIfRunning(context, HotspotClientStore.setClientLimit(context, mac, timeLimitMinutes, dataLimitMb, nickname))
         return getStatus(context)
     }
 
     fun setClientBlocked(
-        context: Context,
-        mac: String,
-        blocked: Boolean,
-        resetTodayQuota: Boolean = false,
+        context: Context, mac: String, blocked: Boolean, resetTodayQuota: Boolean = false,
     ): Map<String, Any?> {
-        val updated = HotspotClientStore.setClientBlocked(context, mac, blocked, resetTodayQuota)
-        pushBlockedMacsIfRunning(context, updated)
+        pushBlockedMacsIfRunning(context, HotspotClientStore.setClientBlocked(context, mac, blocked, resetTodayQuota))
         return getStatus(context)
     }
 
@@ -560,8 +558,7 @@ object ShizukuTetherManager {
     }
 
     fun setAutomationConfig(context: Context, config: HotspotAutomationConfig): Map<String, Any?> {
-        val blocked = HotspotClientStore.setAutomationConfig(context, config)
-        pushBlockedMacsIfRunning(context, blocked)
+        pushBlockedMacsIfRunning(context, HotspotClientStore.setAutomationConfig(context, config))
         return getStatus(context)
     }
 
@@ -573,10 +570,10 @@ object ShizukuTetherManager {
         return mapOf("ok" to ok, "status" to getStatus(context))
     }
 
-    private fun resolveHelperForControl(context: Context): ITetherService? {
-        binder.currentLiveHelper()?.let { return it }
-        return binder.bindHelperService(context) { err -> lastError = err }
-    }
+    internal fun resolveHelperForControl(context: Context): ITetherService? =
+        binder.currentLiveHelper() ?: binder.bindHelperService(context) { err -> lastError = err }
+
+    internal fun recordControlError(message: String) { lastError = message }
 
     fun getSoftApConfig(context: Context): Map<String, Any?> =
         ShizukuTetherStatusAndDiag.getSoftApConfig(
@@ -774,7 +771,7 @@ object ShizukuTetherManager {
         keepSoftAp: Boolean = false,
     ) {
         val coreWasRunning = Core.isTetherTunRunning()
-        val keepAp = keepSoftAp || attachOnlySession
+        val keepAp = shouldKeepSoftApOnStop(keepSoftAp, attachOnlySession, notifyLoss, isStrictKillSwitch(context))
         watchdogJob?.cancel()
         watchdogJob = null
         active = false

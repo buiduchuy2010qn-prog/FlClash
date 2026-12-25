@@ -627,7 +627,10 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
                             HotspotClientStore.effectiveBlockedMacs(app)
                         }.getOrDefault(activeBlockedMacs)
                         activeBlockedMacs = sanitizeBlockedMacs(blocked).toSet()
-                        runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
+                        val ok = runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
+                        if (!ok) {
+                            disableLocked(app, stopSystemHotspot = false)
+                        }
                     }
                 },
                 REAPPLY_DEBOUNCE_MS,

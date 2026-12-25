@@ -32,8 +32,10 @@ internal fun decideVpnStartTetherAction(
     shouldRestoreShizuku: Boolean,
     rootActive: Boolean,
     rootPendingRestartRestore: Boolean,
+    waitPausedByBank: Boolean = false,
+    bankPrivacyActive: Boolean = false,
 ): VpnStartTetherAction {
-    if (!vpnRunning || standbyActive || rootEnableInProgress) {
+    if (!vpnRunning || standbyActive || rootEnableInProgress || waitPausedByBank || bankPrivacyActive) {
         return VpnStartTetherAction.NONE
     }
     if (shizukuSessionActive) {
@@ -67,6 +69,11 @@ class FlClashApplication : Application() {
                         if (!ServiceState.isVpnRunning || com.follow.clash.service.VpnService.isStandbyActive) {
                             return@withLock
                         }
+                        if (HotspotAutoHookController.isPausedByBankPrivacy(appCtx) ||
+                            DeveloperPrivacyManager.isBankPrivacyActive(appCtx)
+                        ) {
+                            return@withLock
+                        }
                         if (HotspotAutoHookController.isArmed(appCtx)) {
                             HotspotAutoHookController.onVpnStarted(appCtx)
                             return@withLock
@@ -82,6 +89,8 @@ class FlClashApplication : Application() {
                                 shouldRestoreShizuku = ShizukuTetherManager.shouldRestoreSession(appCtx),
                                 rootActive = RootHotspotManager.isActive,
                                 rootPendingRestartRestore = RootHotspotManager.isPendingRestartRestore,
+                                waitPausedByBank = HotspotAutoHookController.isPausedByBankPrivacy(appCtx),
+                                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(appCtx),
                             )
                         ) {
                             VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU ->
@@ -127,7 +136,7 @@ class FlClashApplication : Application() {
                 GlobalState.launch(Dispatchers.IO) {
                     tetherLifecycleMutex.withLock {
                         if (HotspotAutoHookController.isArmed(appCtx)) {
-                            HotspotAutoHookController.onVpnStopped(appCtx)
+                            HotspotAutoHookController.onVpnRevoked(appCtx)
                             return@withLock
                         }
                         ShizukuTetherManager.stopForVpnLoss(appCtx)

@@ -24,6 +24,7 @@ import java.net.NetworkInterface
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Coordinates the 4-state "Wait for System Wi-Fi Hotspot" (Auto-Hook) lifecycle
@@ -60,8 +61,10 @@ object HotspotAutoHookController {
     private const val ATTACH_DEBOUNCE_MS = 250L
     private const val DETACH_DEBOUNCE_MS = 500L
     private const val POST_ATTACH_GRACE_MS = 4_000L
+    private const val ATTACH_FAILURE_COOLDOWN_MS = 4_000L
 
     private val lock = Any()
+    private val armGeneration = AtomicLong(0L)
     private val executor = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "flclash-hotspot-autohook").apply { isDaemon = true }
     }
@@ -75,6 +78,9 @@ object HotspotAutoHookController {
 
     @Volatile
     private var lastAttachElapsedMs = 0L
+
+    @Volatile
+    private var lastAttachFailureElapsedMs = 0L
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -110,7 +116,7 @@ object HotspotAutoHookController {
         return if (hasPriv) STATE_WAITING else STATE_WAITING_PERMISSION
     }
 
-    internal enum class ApEventAction { NONE, ATTACH, DETACH }
+    internal enum class ApEventAction { NONE, ATTACH, DETACH, DETACH_DEFERRED }
 
     internal fun decideApEventAction(
         apState: Int,
@@ -125,7 +131,7 @@ object HotspotAutoHookController {
             WIFI_AP_STATE_ENABLING, WIFI_AP_STATE_ENABLED -> ApEventAction.ATTACH
             WIFI_AP_STATE_DISABLED -> {
                 if (attachingNow || elapsedSinceAttachMs in 0L until POST_ATTACH_GRACE_MS) {
-                    ApEventAction.NONE
+                    ApEventAction.DETACH_DEFERRED
                 } else {
                     ApEventAction.DETACH
                 }
@@ -133,6 +139,21 @@ object HotspotAutoHookController {
             else -> ApEventAction.NONE
         }
     }
+
+    internal fun shouldKeepAttachedAfterAsync(
+        entryGeneration: Long,
+        currentGeneration: Long,
+        armed: Boolean,
+        pausedByBank: Boolean,
+        bankPrivacyActive: Boolean,
+        expectedMode: String,
+        currentMode: String,
+    ): Boolean = entryGeneration == currentGeneration &&
+        armed &&
+        !pausedByBank &&
+        !bankPrivacyActive &&
+        expectedMode == currentMode &&
+        currentMode != MODE_NONE
 
     internal data class BankTransitionResult(
         val nextArmed: Boolean,
@@ -225,6 +246,8 @@ object HotspotAutoHookController {
         val app = context.applicationContext
         val mode = normalizeMode(rawMode)
         if (mode == MODE_NONE) return
+        armGeneration.incrementAndGet()
+        lastAttachFailureElapsedMs = 0L
         val prevMode = getMode(app)
         prefs(app).edit()
             .putBoolean(KEY_ARMED, true)
@@ -256,6 +279,7 @@ object HotspotAutoHookController {
 
     fun disarm(context: Context) {
         val app = context.applicationContext
+        armGeneration.incrementAndGet()
         prefs(app).edit()
             .putBoolean(KEY_ARMED, false)
             .putString(KEY_MODE, MODE_NONE)
@@ -303,8 +327,26 @@ object HotspotAutoHookController {
     fun onVpnStopped(context: Context) {
         val app = context.applicationContext
         if (!isArmed(app)) return
+        armGeneration.incrementAndGet()
         cancelPendingTask()
         detachActiveTunnelKeepArmed(app)
+    }
+
+    fun onVpnRevoked(context: Context) {
+        val app = context.applicationContext
+        if (!isArmed(app)) return
+        armGeneration.incrementAndGet()
+        cancelPendingTask()
+        if (ShizukuTetherManager.isActive()) {
+            ShizukuTetherManager.stopForVpnLoss(app)
+        }
+        if (RootHotspotManager.isActive) {
+            RootHotspotManager.disable(app, stopSystemHotspot = false)
+        }
+        if (!ShizukuTetherManager.isActive() && !RootHotspotManager.isActive) {
+            LiveTelemetry.updateHotspot(false, 0)
+        }
+        HotspotTileService.requestSync(app)
     }
 
     fun onBankPrivacyEnabled(context: Context, keepHotspot: Boolean) {
@@ -317,6 +359,7 @@ object HotspotAutoHookController {
             currentlyPausedByBank = isPausedByBankPrivacy(app),
             mode = mode,
         )
+        if (!result.nextArmed) armGeneration.incrementAndGet()
         prefs(app).edit()
             .putBoolean(KEY_ARMED, result.nextArmed)
             .putBoolean(KEY_PAUSED_BANK, result.nextPausedByBank)
@@ -369,23 +412,30 @@ object HotspotAutoHookController {
      */
     fun startSystemHotspotNow(context: Context): Map<String, Any?> {
         val app = context.applicationContext
-        val mode = getMode(app)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            ShizukuTetherManager.recordControlError("Starting system Wi-Fi Hotspot requires Android 11+.")
             return ShizukuTetherManager.getStatus(app)
         }
-        val helper = runCatching {
-            ShizukuTetherManager.currentLiveHelper()
-                ?: if (mode == MODE_ROOT_IPTABLES || RootTetherLauncher.hasSuBinary()) {
-                    RootTetherLauncher.launchOrAttach(app)
-                } else {
-                    AdbTetherLauncher.launchOrAttach(app)
-                }
-        }.getOrNull()
-        if (helper != null) {
-            val started = runCatching { helper.startSystemWifiHotspot() }.getOrDefault(false)
-            if (started && isArmed(app)) {
-                scheduleAttach(app, delayMs = 350L)
+        val helper = runCatching { ShizukuTetherManager.resolveHelperForControl(app) }.getOrNull()
+        if (helper == null) {
+            if (ShizukuTetherManager.getLastError(app).isBlank()) {
+                ShizukuTetherManager.recordControlError("Privileged helper (ADB, Shizuku, or Root) is not ready.")
             }
+            return ShizukuTetherManager.getStatus(app)
+        }
+        val started = runCatching { helper.startSystemWifiHotspot() }.getOrDefault(false)
+        if (!started) {
+            val helperErr = runCatching { helper.lastError }.getOrNull().orEmpty().trim()
+            ShizukuTetherManager.recordControlError(
+                helperErr.ifEmpty { "Failed to start system Wi-Fi Hotspot." },
+            )
+            return ShizukuTetherManager.getStatus(app)
+        }
+        ShizukuTetherManager.recordControlError("")
+        lastAttachFailureElapsedMs = 0L
+        if (isArmed(app)) {
+            val delay = if (getMode(app) == MODE_AUTO_TESTTUN) 0L else 350L
+            scheduleAttach(app, delayMs = delay)
         }
         return ShizukuTetherManager.getStatus(app)
     }
@@ -437,7 +487,13 @@ object HotspotAutoHookController {
                             handleApStateBroadcast(app, apState)
                         }
                         ACTION_TETHER_STATE_CHANGED -> {
-                            if (isArmed(app) &&
+                            val failAge = if (lastAttachFailureElapsedMs > 0L) {
+                                SystemClock.elapsedRealtime() - lastAttachFailureElapsedMs
+                            } else {
+                                Long.MAX_VALUE
+                            }
+                            if (failAge >= ATTACH_FAILURE_COOLDOWN_MS &&
+                                isArmed(app) &&
                                 !isPausedByBankPrivacy(app) &&
                                 !DeveloperPrivacyManager.isBankPrivacyActive(app) &&
                                 isSystemHotspotCurrentlyActive(app)
@@ -488,8 +544,17 @@ object HotspotAutoHookController {
                 elapsedSinceAttachMs = elapsed,
             )
         ) {
-            ApEventAction.ATTACH -> scheduleAttach(app, delayMs = ATTACH_DEBOUNCE_MS)
-            ApEventAction.DETACH -> scheduleDetach(app)
+            ApEventAction.ATTACH -> {
+                lastAttachFailureElapsedMs = 0L
+                val delay = if (apState == WIFI_AP_STATE_ENABLING && getMode(app) == MODE_AUTO_TESTTUN) {
+                    0L
+                } else {
+                    ATTACH_DEBOUNCE_MS
+                }
+                scheduleAttach(app, delayMs = delay)
+            }
+            ApEventAction.DETACH -> scheduleDetach(app, delayMs = DETACH_DEBOUNCE_MS)
+            ApEventAction.DETACH_DEFERRED -> scheduleDetach(app, delayMs = POST_ATTACH_GRACE_MS + DETACH_DEBOUNCE_MS)
             ApEventAction.NONE -> Unit
         }
     }
@@ -508,7 +573,7 @@ object HotspotAutoHookController {
         }
     }
 
-    private fun scheduleDetach(app: Context) {
+    private fun scheduleDetach(app: Context, delayMs: Long = DETACH_DEBOUNCE_MS) {
         synchronized(lock) {
             pendingTask?.cancel(false)
             pendingTask = executor.schedule(
@@ -517,13 +582,14 @@ object HotspotAutoHookController {
                         detachActiveTunnelKeepArmed(app)
                     }
                 },
-                DETACH_DEBOUNCE_MS,
+                delayMs,
                 TimeUnit.MILLISECONDS,
             )
         }
     }
 
     private fun performAttach(app: Context) {
+        val entryGen = armGeneration.get()
         if (!isArmed(app) || isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app)) {
             return
         }
@@ -542,7 +608,12 @@ object HotspotAutoHookController {
                 MODE_ROOT_IPTABLES -> {
                     if (!RootHotspotManager.isActive) {
                         val ok = RootHotspotManager.enable(app, autoStartSystemHotspot = false)
-                        if (ok) lastAttachElapsedMs = SystemClock.elapsedRealtime()
+                        if (ok) {
+                            lastAttachElapsedMs = SystemClock.elapsedRealtime()
+                            lastAttachFailureElapsedMs = 0L
+                        } else {
+                            lastAttachFailureElapsedMs = SystemClock.elapsedRealtime()
+                        }
                     }
                 }
                 MODE_AUTO_TESTTUN -> {
@@ -553,9 +624,26 @@ object HotspotAutoHookController {
                             includeUsb = ShizukuTetherManager.isIncludeUsb(app),
                             attachOnly = true,
                         )
-                        if (res["ok"] == true) lastAttachElapsedMs = SystemClock.elapsedRealtime()
+                        if (res["ok"] == true) {
+                            lastAttachElapsedMs = SystemClock.elapsedRealtime()
+                            lastAttachFailureElapsedMs = 0L
+                        } else {
+                            lastAttachFailureElapsedMs = SystemClock.elapsedRealtime()
+                        }
                     }
                 }
+            }
+            val keepAttached = shouldKeepAttachedAfterAsync(
+                entryGeneration = entryGen,
+                currentGeneration = armGeneration.get(),
+                armed = isArmed(app),
+                pausedByBank = isPausedByBankPrivacy(app),
+                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+                expectedMode = mode,
+                currentMode = getMode(app),
+            )
+            if (!keepAttached) {
+                detachActiveTunnelKeepArmed(app)
             }
         } finally {
             attaching = false

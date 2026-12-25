@@ -311,6 +311,9 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       final next = await plugin.startSystemHotspotNow();
       if (!mounted) return;
       setState(() => _applyAndroidStatus(next));
+      if (!next.wifiHotspotActive && next.lastError.isNotEmpty) {
+        dialogs.showBanner(next.lastError, level: BannerLevel.error);
+      }
       unawaited(_refreshAndroidStatus());
     } catch (e) {
       if (mounted) {

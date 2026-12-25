@@ -303,7 +303,10 @@ internal object TetherDownstreamController {
         queryObservedUpstreams: () -> List<String>,
         expectedIface: String,
         onObservedPrimary: (String?) -> Unit,
-        reuseVerifyTimeoutMs: Long = 5_500L,
+        reuseVerifyTimeoutMs: Long = 3_000L,
+        isApStillActive: () -> Boolean = { true },
+        rebindActiveHotspotOnce: (() -> Unit)? = null,
+        rebindVerifyTimeoutMs: Long = 5_000L,
     ) {
         if (!apAlreadyActive) {
             error("System Wi-Fi hotspot is not active (attach-only mode)")
@@ -319,6 +322,21 @@ internal object TetherDownstreamController {
         if (TetherUpstreamInspector.areAllUpstreamsLockedToExpected(expectedIface, observedList)) {
             markWifiActiveAndStartExtras()
             return
+        }
+        if (rebindActiveHotspotOnce != null && isApStillActive()) {
+            rebindActiveHotspotOnce()
+            if (verifyUpstream(rebindVerifyTimeoutMs)) {
+                markWifiActiveAndStartExtras()
+                return
+            }
+            val afterRebind = queryObservedUpstreams()
+            val afterPrimary = TetherUpstreamInspector.selectPrimaryObservedUpstream(expectedIface, afterRebind)
+            onObservedPrimary(afterPrimary)
+            if (TetherUpstreamInspector.areAllUpstreamsLockedToExpected(expectedIface, afterRebind)) {
+                markWifiActiveAndStartExtras()
+                return
+            }
+            error("Hotspot upstream stayed on ${afterPrimary ?: "none"} after rebind (expected $expectedIface)")
         }
         error("Hotspot upstream did not switch to $expectedIface without restarting Hotspot (observed=${primary ?: "none"})")
     }
