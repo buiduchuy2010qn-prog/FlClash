@@ -62,6 +62,7 @@ class Preferences {
   static const _autoVpnStandbyOnWifiKey = 'auto_vpn_standby_on_wifi_v1';
   static const _oomGuardRootKey = 'oom_guard_root_v1';
   static const _certPinsKey = 'cert_pins_v1';
+  static const _tetherPreferredShareModeKey = 'tether_preferred_share_mode_v1';
   static const _adBlockShieldKey = 'ad_block_shield_v1';
   static const _optimize4gPresetKey = 'optimize_4g_preset';
   static const _optimize4gSnapshotKey = 'optimize_4g_snapshot_v1';
@@ -685,6 +686,12 @@ class Preferences {
 
   Future<void> setCertPins(Map<String, String> pins) =>
       _setString(_certPinsKey, pins.isEmpty ? null : json.encode(pins));
+
+  Future<String?> getTetherPreferredShareMode() =>
+      _getString(_tetherPreferredShareModeKey);
+
+  Future<void> setTetherPreferredShareMode(String? mode) =>
+      _setString(_tetherPreferredShareModeKey, mode);
 
   Future<String> getOrCreateDeviceHwid() async {
     final cached = _cachedDeviceHwid;

@@ -395,23 +395,19 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.byType(CustomScrollView)),
     );
-    final scrollable = find.byType(Scrollable).first;
-    for (
-      var i = 0;
-      i < 8 && find.text(l10n.adbSetupTitle).evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(scrollable, const Offset(0, -240));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text(l10n.adbSetupTitle), findsNWidgets(2));
+    expect(find.text(l10n.tetherModeSelectorTitle), findsOneWidget);
+    expect(find.text(l10n.tetherModeWifiTransparentTitle), findsOneWidget);
+    expect(find.text(l10n.tetherModeWifiRootTitle), findsOneWidget);
+    expect(find.text(l10n.tetherModeProxyTitle), findsOneWidget);
+    expect(find.text(l10n.tetherGuideAdbLockedTitle), findsOneWidget);
+    expect(find.text(l10n.adbPairShowNotification), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'TetherHubSheet on Android 10 Root defaults to Root iptables and hides ADB prompt',
+    'TetherHubSheet on Android 10 Root defaults to Root mode and shows Root ready card',
     (tester) async {
       final mockApp = _MockApp();
       const rootStatus = ShizukuTetherStatus(
@@ -470,9 +466,9 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CustomScrollView)),
       );
-      expect(find.text(l10n.tetherModeLabel), findsOneWidget);
-      expect(find.text(l10n.tetherModeRootIptables), findsOneWidget);
-      expect(find.text(l10n.adbSetupTitle), findsNothing);
+      expect(find.text(l10n.tetherModeWifiRootTitle), findsOneWidget);
+      expect(find.text(l10n.tetherGuideRootReadyTitle), findsOneWidget);
+      expect(find.text(l10n.tetherGuideAdbLockedTitle), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 6));

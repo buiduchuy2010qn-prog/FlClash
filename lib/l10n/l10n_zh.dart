@@ -7882,4 +7882,196 @@ class AppLocalizationsZh extends AppLocalizations {
   String vpnAddressOverlapsFakeIp(String pool) {
     return '与 Fake-IP 地址池 ($pool) 重叠。';
   }
+
+  @override
+  String get tetherModeSelectorTitle => '选择共享模式';
+
+  @override
+  String get tetherModeWifiTransparentTitle => '透明 Wi-Fi 共享 (ADB / Shizuku)';
+
+  @override
+  String get tetherModeWifiTransparentDesc => '其他设备连接热点即自动走 VPN，无需任何代理设置';
+
+  @override
+  String get tetherModeWifiRootTitle => '全权限 Wi-Fi 共享 (Root)';
+
+  @override
+  String get tetherModeWifiRootDesc => '通过 Root (su) 进行系统级热点 VPN 共享';
+
+  @override
+  String get tetherModeProxyTitle => '局域网代理共享 (免权限)';
+
+  @override
+  String get tetherModeProxyDesc => '通过普通 Wi-Fi 或热点共享 HTTP/SOCKS5 代理';
+
+  @override
+  String get tetherBadgeReady => '已就绪';
+
+  @override
+  String get tetherBadgeAlwaysReady => '随时可用';
+
+  @override
+  String get tetherBadgeActive => '共享中';
+
+  @override
+  String get tetherBadgeNeedAdb => '需要 ADB / Shizuku';
+
+  @override
+  String get tetherBadgeNeedRoot => '需要 Root (su) 权限';
+
+  @override
+  String get tetherBadgeNeedAndroid11 => '需要 Android 11+';
+
+  @override
+  String get tetherGuideAdbTitle => 'ADB / Shizuku 授权指南';
+
+  @override
+  String get tetherGuideAdbLockedTitle => '无线 ADB 或 Shizuku 尚未就绪';
+
+  @override
+  String get tetherGuideAdbSteps =>
+      '1. 在开发者选项中开启无线调试。\n2. 点击开启 6 位配对码通知并输入配对码（或在下方手动输入）。\n3. 开启保持 TCP 5555 端口（保持 USB 调试开启），关闭 Wi-Fi 也能共享 4G。';
+
+  @override
+  String tetherGuideAdbReadyBadge(String backend) {
+    return '已连接 ($backend)';
+  }
+
+  @override
+  String get tetherGuideAdbManage => '打开完整权限与诊断';
+
+  @override
+  String get tetherGuideLegacyTitle => '此模式需要 Android 11 及以上';
+
+  @override
+  String get tetherGuideLegacyDesc =>
+      'Android 10 及以下不支持原生无线 ADB，请在下方切换至 Root 热点或局域网代理。';
+
+  @override
+  String get tetherGuideSwitchToRoot => '切换至 Root 热点';
+
+  @override
+  String get tetherGuideSwitchToProxy => '切换至局域网代理';
+
+  @override
+  String get tetherGuideRootTitle => 'Root (su) 权限与路由模式';
+
+  @override
+  String get tetherGuideRootLockedTitle => '尚未授予 FlClash Root (su) 权限';
+
+  @override
+  String get tetherGuideRootSteps =>
+      '1. 确认设备已安装 Magisk、KernelSU 或 APatch。\n2. 点击下方立即申请 Root 权限并选择允许。\n3. KernelSU / APatch 用户请在管理器中为 FlClash 开启超级用户权限后重新检测。';
+
+  @override
+  String get tetherGuideRootRequestBtn => '立即检测并申请 Root 权限';
+
+  @override
+  String get tetherGuideRootReadyTitle => '已授予 Root (su) 权限';
+
+  @override
+  String get tetherGuideRootEngineTitle => 'Root 路由引擎';
+
+  @override
+  String get tetherGuideRootEngineAuto => '透明共享 (TestTun · 设备统计与拉黑)';
+
+  @override
+  String get tetherGuideRootEngineIptables => '直接 iptables NAT (深度兼容各类 ROM)';
+
+  @override
+  String get tetherProxyGuideTitle => '客户端连接教程';
+
+  @override
+  String get tetherProxyGuideShow => '查看 iPhone、Android、电脑逐步配置方法';
+
+  @override
+  String get tetherProxyGuidePrepSteps =>
+      '步骤 1：打开本机 Wi-Fi 热点（或连入同一 Wi-Fi）。\n步骤 2：开启下方局域网代理开关获取 IP 和端口。\n步骤 3：选择下方设备类型查看设置步骤：';
+
+  @override
+  String get tetherProxyPlatformIos => 'iPhone / iPad';
+
+  @override
+  String get tetherProxyPlatformAndroid => 'Android';
+
+  @override
+  String get tetherProxyPlatformDesktop => 'Windows / macOS';
+
+  @override
+  String get tetherProxyPlatformApps => '应用 / HTTP 与 SOCKS5';
+
+  @override
+  String tetherProxyStepsIos(String host, int port) {
+    return '设置 → 无线局域网 → 点击热点旁的 (i) → 配置代理 → 手动 → 服务器：$host，端口：$port → 存储。';
+  }
+
+  @override
+  String tetherProxyStepsAndroid(String host, int port) {
+    return '设置 → WLAN → 长按当前网络 → 修改网络 → 高级选项 → 代理：手动 → 主机名：$host，端口：$port → 保存。';
+  }
+
+  @override
+  String tetherProxyStepsDesktop(String host, int port, String httpUrl) {
+    return '打开 Windows / macOS 系统代理设置 → 开启手动代理 → 地址：$host，端口：$port（或 $httpUrl）。';
+  }
+
+  @override
+  String tetherProxyStepsApps(int port, String httpUrl, String socksUrl) {
+    return '同一端口 $port 同时支持 HTTP 和 SOCKS5：\n• HTTP: $httpUrl\n• SOCKS5: $socksUrl';
+  }
+
+  @override
+  String get tetherProxyConfigTitle => '局域网代理高级配置';
+
+  @override
+  String get tetherProxyHttpUrl => 'HTTP 代理地址';
+
+  @override
+  String get tetherProxySocksUrl => 'SOCKS5 代理地址';
+
+  @override
+  String get tetherProxyAuthHint => '开启密码认证可防止同一 Wi-Fi 下陌生人蹭网';
+
+  @override
+  String get tetherConfigSectionTitle => '热点共享配置';
+
+  @override
+  String get tetherSoftApConfigTitle => 'Wi-Fi 名称、密码、2.4/5GHz 与二维码';
+
+  @override
+  String get tetherSoftApConfigDesc =>
+      '修改 SSID、密码、2.4GHz / 5GHz / Wi-Fi 6 频段并分享二维码';
+
+  @override
+  String get tetherLockedToggleAdb => '需要配对无线 ADB 或 Shizuku 才能开启 — 点击查看指引';
+
+  @override
+  String get tetherLockedToggleRoot => '需要 Root (su) 权限才能开启 — 点击立即授权';
+
+  @override
+  String get tetherLockedToggleLegacy => '需要 Android 11+ — 点击切换至 Root 或局域网代理';
+
+  @override
+  String get tetherLockedFeatureNeedPriv => '需要 ADB/Shizuku 或 Root 权限 — 点击授权';
+
+  @override
+  String get tetherLockedFeatureNeedAndroid11 =>
+      '需要 Android 11+ 及 ADB/Shizuku 或 Root';
+
+  @override
+  String get tetherRootToggleTitle => '开启 Root Wi-Fi 共享';
+
+  @override
+  String get tetherProxyToggleTitle => '开启局域网代理共享';
+
+  @override
+  String tetherToolsSubtitleProxyOn(int port) {
+    return '局域网代理已开启 · 端口 $port';
+  }
+
+  @override
+  String get tetherToolsSubtitleRootOn => 'Root 热点共享运行中 · 点击管理';
+
+  @override
+  String get tetherToolsSubtitleOverview => 'Wi-Fi ADB/Shizuku · Root · 局域网代理';
 }

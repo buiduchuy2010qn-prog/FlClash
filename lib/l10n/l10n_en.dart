@@ -8412,4 +8412,210 @@ class AppLocalizationsEn extends AppLocalizations {
   String vpnAddressOverlapsFakeIp(String pool) {
     return 'Overlaps the fake-IP pool ($pool).';
   }
+
+  @override
+  String get tetherModeSelectorTitle => 'Choose sharing mode';
+
+  @override
+  String get tetherModeWifiTransparentTitle =>
+      'Transparent Wi-Fi (ADB / Shizuku)';
+
+  @override
+  String get tetherModeWifiTransparentDesc =>
+      'Connected devices use VPN directly, zero setup needed';
+
+  @override
+  String get tetherModeWifiRootTitle => 'Full-Privilege Wi-Fi (Root)';
+
+  @override
+  String get tetherModeWifiRootDesc =>
+      'System-level Wi-Fi VPN sharing via Root (su)';
+
+  @override
+  String get tetherModeProxyTitle => 'LAN Proxy Share (No permission needed)';
+
+  @override
+  String get tetherModeProxyDesc =>
+      'Share HTTP/SOCKS5 proxy over normal Wi-Fi or Hotspot';
+
+  @override
+  String get tetherBadgeReady => 'Ready';
+
+  @override
+  String get tetherBadgeAlwaysReady => 'Always ready';
+
+  @override
+  String get tetherBadgeActive => 'Active';
+
+  @override
+  String get tetherBadgeNeedAdb => 'Needs ADB / Shizuku';
+
+  @override
+  String get tetherBadgeNeedRoot => 'Needs Root (su)';
+
+  @override
+  String get tetherBadgeNeedAndroid11 => 'Needs Android 11+';
+
+  @override
+  String get tetherGuideAdbTitle => 'ADB / Shizuku Setup Guide';
+
+  @override
+  String get tetherGuideAdbLockedTitle => 'Wireless ADB or Shizuku not ready';
+
+  @override
+  String get tetherGuideAdbSteps =>
+      '1. Enable Wireless Debugging in Developer Options.\n2. Tap Start 6-digit pairing notification and enter the pairing code (or enter manually below).\n3. Keep TCP 5555 enabled (with USB Debugging on) to share 4G even when Wi-Fi is off.';
+
+  @override
+  String tetherGuideAdbReadyBadge(String backend) {
+    return 'Connected ($backend)';
+  }
+
+  @override
+  String get tetherGuideAdbManage => 'Open full permissions & diagnostics';
+
+  @override
+  String get tetherGuideLegacyTitle => 'Requires Android 11 or newer';
+
+  @override
+  String get tetherGuideLegacyDesc =>
+      'Android 10 and older do not support native Wireless ADB. Switch to Root Wi-Fi or LAN Proxy below.';
+
+  @override
+  String get tetherGuideSwitchToRoot => 'Switch to Root Wi-Fi';
+
+  @override
+  String get tetherGuideSwitchToProxy => 'Switch to LAN Proxy';
+
+  @override
+  String get tetherGuideRootTitle => 'Root Access (su) & Routing Engine';
+
+  @override
+  String get tetherGuideRootLockedTitle => 'Root (su) not granted to FlClash';
+
+  @override
+  String get tetherGuideRootSteps =>
+      '1. Ensure Magisk, KernelSU, or APatch is installed.\n2. Tap Request Root Access below and choose Grant.\n3. On KernelSU / APatch: open your Root manager, find FlClash, enable Superuser, then re-check here.';
+
+  @override
+  String get tetherGuideRootRequestBtn => 'Check & Request Root Now';
+
+  @override
+  String get tetherGuideRootReadyTitle => 'Root (su) granted';
+
+  @override
+  String get tetherGuideRootEngineTitle => 'Root routing engine';
+
+  @override
+  String get tetherGuideRootEngineAuto =>
+      'Transparent (TestTun · Client stats & block)';
+
+  @override
+  String get tetherGuideRootEngineIptables =>
+      'Direct iptables NAT (Deep ROM compat)';
+
+  @override
+  String get tetherProxyGuideTitle => 'Client Setup Guide';
+
+  @override
+  String get tetherProxyGuideShow =>
+      'View step-by-step setup for iPhone, Android & PC';
+
+  @override
+  String get tetherProxyGuidePrepSteps =>
+      'Step 1: Turn on this device\'s Wi-Fi Hotspot (or join the same Wi-Fi).\nStep 2: Turn on LAN Proxy Share below to get the IP & Port.\nStep 3: Pick the client platform below:';
+
+  @override
+  String get tetherProxyPlatformIos => 'iPhone / iPad';
+
+  @override
+  String get tetherProxyPlatformAndroid => 'Android';
+
+  @override
+  String get tetherProxyPlatformDesktop => 'Windows / macOS';
+
+  @override
+  String get tetherProxyPlatformApps => 'Apps / HTTP & SOCKS5';
+
+  @override
+  String tetherProxyStepsIos(String host, int port) {
+    return 'Settings → Wi-Fi → tap (i) next to the Wi-Fi network → Configure Proxy → Manual → Server: $host, Port: $port → Save.';
+  }
+
+  @override
+  String tetherProxyStepsAndroid(String host, int port) {
+    return 'Settings → Wi-Fi → long-press Wi-Fi network → Modify network → Advanced options → Proxy: Manual → Host: $host, Port: $port → Save.';
+  }
+
+  @override
+  String tetherProxyStepsDesktop(String host, int port, String httpUrl) {
+    return 'Open system Proxy settings on Windows / macOS → enable manual proxy → Host: $host, Port: $port (or URL $httpUrl).';
+  }
+
+  @override
+  String tetherProxyStepsApps(int port, String httpUrl, String socksUrl) {
+    return 'Supports both HTTP and SOCKS5 on port $port:\n• HTTP: $httpUrl\n• SOCKS5: $socksUrl';
+  }
+
+  @override
+  String get tetherProxyConfigTitle => 'LAN Proxy Configuration';
+
+  @override
+  String get tetherProxyHttpUrl => 'HTTP Proxy URL';
+
+  @override
+  String get tetherProxySocksUrl => 'SOCKS5 Proxy URL';
+
+  @override
+  String get tetherProxyAuthHint =>
+      'Enable authentication so strangers on shared Wi-Fi cannot use your VPN';
+
+  @override
+  String get tetherConfigSectionTitle => 'Sharing Configuration';
+
+  @override
+  String get tetherSoftApConfigTitle => 'Wi-Fi Name, Password, 2.4/5GHz & QR';
+
+  @override
+  String get tetherSoftApConfigDesc =>
+      'Edit SSID, password, 2.4GHz / 5GHz / Wi-Fi 6 band and share QR code';
+
+  @override
+  String get tetherLockedToggleAdb =>
+      'Needs Wireless ADB or Shizuku to turn on — tap for setup guide';
+
+  @override
+  String get tetherLockedToggleRoot =>
+      'Needs Root (su) permission to turn on — tap to request access';
+
+  @override
+  String get tetherLockedToggleLegacy =>
+      'Requires Android 11+ — tap to switch to Root or LAN Proxy';
+
+  @override
+  String get tetherLockedFeatureNeedPriv =>
+      'Requires ADB/Shizuku or Root — tap to grant permission';
+
+  @override
+  String get tetherLockedFeatureNeedAndroid11 =>
+      'Requires Android 11+ with ADB/Shizuku or Root';
+
+  @override
+  String get tetherRootToggleTitle => 'Enable Root Wi-Fi Hotspot';
+
+  @override
+  String get tetherProxyToggleTitle => 'Enable LAN Proxy Share';
+
+  @override
+  String tetherToolsSubtitleProxyOn(int port) {
+    return 'LAN Proxy active · port $port';
+  }
+
+  @override
+  String get tetherToolsSubtitleRootOn =>
+      'Root Wi-Fi sharing active · tap to manage';
+
+  @override
+  String get tetherToolsSubtitleOverview =>
+      'Wi-Fi ADB/Shizuku · Root · LAN Proxy';
 }

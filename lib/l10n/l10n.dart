@@ -14488,6 +14488,354 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Overlaps the fake-IP pool ({pool}).'**
   String vpnAddressOverlapsFakeIp(String pool);
+
+  /// No description provided for @tetherModeSelectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose sharing mode'**
+  String get tetherModeSelectorTitle;
+
+  /// No description provided for @tetherModeWifiTransparentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent Wi-Fi (ADB / Shizuku)'**
+  String get tetherModeWifiTransparentTitle;
+
+  /// No description provided for @tetherModeWifiTransparentDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected devices use VPN directly, zero setup needed'**
+  String get tetherModeWifiTransparentDesc;
+
+  /// No description provided for @tetherModeWifiRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-Privilege Wi-Fi (Root)'**
+  String get tetherModeWifiRootTitle;
+
+  /// No description provided for @tetherModeWifiRootDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'System-level Wi-Fi VPN sharing via Root (su)'**
+  String get tetherModeWifiRootDesc;
+
+  /// No description provided for @tetherModeProxyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy Share (No permission needed)'**
+  String get tetherModeProxyTitle;
+
+  /// No description provided for @tetherModeProxyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Share HTTP/SOCKS5 proxy over normal Wi-Fi or Hotspot'**
+  String get tetherModeProxyDesc;
+
+  /// No description provided for @tetherBadgeReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get tetherBadgeReady;
+
+  /// No description provided for @tetherBadgeAlwaysReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Always ready'**
+  String get tetherBadgeAlwaysReady;
+
+  /// No description provided for @tetherBadgeActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get tetherBadgeActive;
+
+  /// No description provided for @tetherBadgeNeedAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs ADB / Shizuku'**
+  String get tetherBadgeNeedAdb;
+
+  /// No description provided for @tetherBadgeNeedRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Root (su)'**
+  String get tetherBadgeNeedRoot;
+
+  /// No description provided for @tetherBadgeNeedAndroid11.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Android 11+'**
+  String get tetherBadgeNeedAndroid11;
+
+  /// No description provided for @tetherGuideAdbTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB / Shizuku Setup Guide'**
+  String get tetherGuideAdbTitle;
+
+  /// No description provided for @tetherGuideAdbLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless ADB or Shizuku not ready'**
+  String get tetherGuideAdbLockedTitle;
+
+  /// No description provided for @tetherGuideAdbSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Enable Wireless Debugging in Developer Options.\n2. Tap Start 6-digit pairing notification and enter the pairing code (or enter manually below).\n3. Keep TCP 5555 enabled (with USB Debugging on) to share 4G even when Wi-Fi is off.'**
+  String get tetherGuideAdbSteps;
+
+  /// No description provided for @tetherGuideAdbReadyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected ({backend})'**
+  String tetherGuideAdbReadyBadge(String backend);
+
+  /// No description provided for @tetherGuideAdbManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full permissions & diagnostics'**
+  String get tetherGuideAdbManage;
+
+  /// No description provided for @tetherGuideLegacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Android 11 or newer'**
+  String get tetherGuideLegacyTitle;
+
+  /// No description provided for @tetherGuideLegacyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 10 and older do not support native Wireless ADB. Switch to Root Wi-Fi or LAN Proxy below.'**
+  String get tetherGuideLegacyDesc;
+
+  /// No description provided for @tetherGuideSwitchToRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Root Wi-Fi'**
+  String get tetherGuideSwitchToRoot;
+
+  /// No description provided for @tetherGuideSwitchToProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to LAN Proxy'**
+  String get tetherGuideSwitchToProxy;
+
+  /// No description provided for @tetherGuideRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root Access (su) & Routing Engine'**
+  String get tetherGuideRootTitle;
+
+  /// No description provided for @tetherGuideRootLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (su) not granted to FlClash'**
+  String get tetherGuideRootLockedTitle;
+
+  /// No description provided for @tetherGuideRootSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Ensure Magisk, KernelSU, or APatch is installed.\n2. Tap Request Root Access below and choose Grant.\n3. On KernelSU / APatch: open your Root manager, find FlClash, enable Superuser, then re-check here.'**
+  String get tetherGuideRootSteps;
+
+  /// No description provided for @tetherGuideRootRequestBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check & Request Root Now'**
+  String get tetherGuideRootRequestBtn;
+
+  /// No description provided for @tetherGuideRootReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (su) granted'**
+  String get tetherGuideRootReadyTitle;
+
+  /// No description provided for @tetherGuideRootEngineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root routing engine'**
+  String get tetherGuideRootEngineTitle;
+
+  /// No description provided for @tetherGuideRootEngineAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent (TestTun · Client stats & block)'**
+  String get tetherGuideRootEngineAuto;
+
+  /// No description provided for @tetherGuideRootEngineIptables.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct iptables NAT (Deep ROM compat)'**
+  String get tetherGuideRootEngineIptables;
+
+  /// No description provided for @tetherProxyGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Client Setup Guide'**
+  String get tetherProxyGuideTitle;
+
+  /// No description provided for @tetherProxyGuideShow.
+  ///
+  /// In en, this message translates to:
+  /// **'View step-by-step setup for iPhone, Android & PC'**
+  String get tetherProxyGuideShow;
+
+  /// No description provided for @tetherProxyGuidePrepSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 1: Turn on this device\'s Wi-Fi Hotspot (or join the same Wi-Fi).\nStep 2: Turn on LAN Proxy Share below to get the IP & Port.\nStep 3: Pick the client platform below:'**
+  String get tetherProxyGuidePrepSteps;
+
+  /// No description provided for @tetherProxyPlatformIos.
+  ///
+  /// In en, this message translates to:
+  /// **'iPhone / iPad'**
+  String get tetherProxyPlatformIos;
+
+  /// No description provided for @tetherProxyPlatformAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get tetherProxyPlatformAndroid;
+
+  /// No description provided for @tetherProxyPlatformDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows / macOS'**
+  String get tetherProxyPlatformDesktop;
+
+  /// No description provided for @tetherProxyPlatformApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps / HTTP & SOCKS5'**
+  String get tetherProxyPlatformApps;
+
+  /// No description provided for @tetherProxyStepsIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Wi-Fi → tap (i) next to the Wi-Fi network → Configure Proxy → Manual → Server: {host}, Port: {port} → Save.'**
+  String tetherProxyStepsIos(String host, int port);
+
+  /// No description provided for @tetherProxyStepsAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Wi-Fi → long-press Wi-Fi network → Modify network → Advanced options → Proxy: Manual → Host: {host}, Port: {port} → Save.'**
+  String tetherProxyStepsAndroid(String host, int port);
+
+  /// No description provided for @tetherProxyStepsDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Open system Proxy settings on Windows / macOS → enable manual proxy → Host: {host}, Port: {port} (or URL {httpUrl}).'**
+  String tetherProxyStepsDesktop(String host, int port, String httpUrl);
+
+  /// No description provided for @tetherProxyStepsApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports both HTTP and SOCKS5 on port {port}:\n• HTTP: {httpUrl}\n• SOCKS5: {socksUrl}'**
+  String tetherProxyStepsApps(int port, String httpUrl, String socksUrl);
+
+  /// No description provided for @tetherProxyConfigTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy Configuration'**
+  String get tetherProxyConfigTitle;
+
+  /// No description provided for @tetherProxyHttpUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP Proxy URL'**
+  String get tetherProxyHttpUrl;
+
+  /// No description provided for @tetherProxySocksUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'SOCKS5 Proxy URL'**
+  String get tetherProxySocksUrl;
+
+  /// No description provided for @tetherProxyAuthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable authentication so strangers on shared Wi-Fi cannot use your VPN'**
+  String get tetherProxyAuthHint;
+
+  /// No description provided for @tetherConfigSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing Configuration'**
+  String get tetherConfigSectionTitle;
+
+  /// No description provided for @tetherSoftApConfigTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi Name, Password, 2.4/5GHz & QR'**
+  String get tetherSoftApConfigTitle;
+
+  /// No description provided for @tetherSoftApConfigDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit SSID, password, 2.4GHz / 5GHz / Wi-Fi 6 band and share QR code'**
+  String get tetherSoftApConfigDesc;
+
+  /// No description provided for @tetherLockedToggleAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Wireless ADB or Shizuku to turn on — tap for setup guide'**
+  String get tetherLockedToggleAdb;
+
+  /// No description provided for @tetherLockedToggleRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Root (su) permission to turn on — tap to request access'**
+  String get tetherLockedToggleRoot;
+
+  /// No description provided for @tetherLockedToggleLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Android 11+ — tap to switch to Root or LAN Proxy'**
+  String get tetherLockedToggleLegacy;
+
+  /// No description provided for @tetherLockedFeatureNeedPriv.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires ADB/Shizuku or Root — tap to grant permission'**
+  String get tetherLockedFeatureNeedPriv;
+
+  /// No description provided for @tetherLockedFeatureNeedAndroid11.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires Android 11+ with ADB/Shizuku or Root'**
+  String get tetherLockedFeatureNeedAndroid11;
+
+  /// No description provided for @tetherRootToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Root Wi-Fi Hotspot'**
+  String get tetherRootToggleTitle;
+
+  /// No description provided for @tetherProxyToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable LAN Proxy Share'**
+  String get tetherProxyToggleTitle;
+
+  /// No description provided for @tetherToolsSubtitleProxyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Proxy active · port {port}'**
+  String tetherToolsSubtitleProxyOn(int port);
+
+  /// No description provided for @tetherToolsSubtitleRootOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Root Wi-Fi sharing active · tap to manage'**
+  String get tetherToolsSubtitleRootOn;
+
+  /// No description provided for @tetherToolsSubtitleOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi ADB/Shizuku · Root · LAN Proxy'**
+  String get tetherToolsSubtitleOverview;
 }
 
 class _AppLocalizationsDelegate

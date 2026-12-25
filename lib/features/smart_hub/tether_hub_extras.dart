@@ -5,7 +5,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -478,190 +477,73 @@ class TetherOemCompatSection extends StatelessWidget {
   }
 }
 
-class TetherBankProxySection extends StatelessWidget {
-  const TetherBankProxySection({
-    super.key,
-    required this.allowLan,
-    required this.applyingLan,
-    required this.applyError,
-    required this.host,
-    required this.mixedPort,
-    required this.hideIp,
-    required this.bankPrivacy,
-    required this.onToggleAllowLan,
-    required this.onOpenSystemTethering,
-    required this.onHideDebugNow,
-  });
+/// Maintains monotonic per-client online-time floors across live 1s ticks and
+/// periodic native status refreshes.
+class TetherClientClockTracker {
+  final Map<String, int> _floorSec = {};
 
-  final bool allowLan;
-  final bool applyingLan;
-  final String? applyError;
-  final String host;
-  final int mixedPort;
-  final bool hideIp;
-  final BankPrivacyStatus? bankPrivacy;
-  final ValueChanged<bool> onToggleAllowLan;
-  final VoidCallback onOpenSystemTethering;
-  final VoidCallback onHideDebugNow;
+  static String keyOf(TetherConnectedClient client) =>
+      client.mac.isNotEmpty ? client.mac.toLowerCase() : client.ip;
 
-  @override
-  Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final colors = context.colorScheme;
-    final proxyAddress = '$host:$mixedPort';
-    final displayedProxyAddress = hideIp
-        ? '$maskedSensitiveValue:$mixedPort'
-        : proxyAddress;
-    return generateSection(
-      title: l.tetherBankProxySection,
-      items: [
-        ListItem.toggle(
-          leading: applyingLan
-              ? const ActivityIndicator(size: 18)
-              : GlyphIcon(
-                  AppGlyphs.wifi,
-                  color: allowLan ? colors.success : colors.primary,
-                ),
-          title: Text(l.tetherBankProxyToggleTitle),
-          subtitle: Text(l.tetherBankProxyToggleDesc),
-          value: allowLan,
-          onChanged: applyingLan ? null : onToggleAllowLan,
-        ),
-        if (applyError case final error?)
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.error, color: colors.error),
-            title: Text(l.tetherAllowLanApplyErrorTitle),
-            subtitle: Text(error),
-          ),
-        if (allowLan) ...[
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.copy),
-            title: Text(l.hotspotProxyAddress),
-            subtitle: Text(displayedProxyAddress),
-            trailing: const GlyphIcon(AppGlyphs.copy),
-            onTap: () => unawaited(() async {
-              await Clipboard.setData(ClipboardData(text: proxyAddress));
-              if (!context.mounted) return;
-              dialogs.showBanner(
-                l.hotspotCopiedTip(displayedProxyAddress),
-                level: BannerLevel.success,
-              );
-            }()),
-          ),
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.qrCode, color: colors.primary),
-            title: Text(l.tetherShowQrButton),
-            subtitle: Text(displayedProxyAddress),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => unawaited(
-              showLanProxyQrSheet(context, host: host, port: mixedPort),
-            ),
-          ),
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-            title: Text(l.tetherBankProxyGuideTitle),
-            subtitle: Text(l.tetherBankProxyGuideDesc(displayedProxyAddress)),
-          ),
-        ],
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.settings),
-          title: Text(l.tetherBankProxyOpenSystemHotspot),
-          trailing: const GlyphIcon(AppGlyphs.openExternal),
-          onTap: onOpenSystemTethering,
-        ),
-        if (allowLan && bankPrivacy?.usbDebuggingEnabled == true)
-          ListItem(
-            leading: GlyphIcon(AppGlyphs.lock, color: colors.primary),
-            title: Text(l.tetherBankProxyHideDebugNow),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: onHideDebugNow,
-          ),
-      ],
+  int extraSecondsFor(TetherConnectedClient client, int extraSeconds) {
+    final key = keyOf(client);
+    final raw = client.onlineSeconds + extraSeconds;
+    if (key.isEmpty) return extraSeconds;
+    final prev = _floorSec[key] ?? 0;
+    final eff = raw >= prev ? raw : prev;
+    _floorSec[key] = eff;
+    return (eff - client.onlineSeconds).clamp(0, 120);
+  }
+
+  void syncWithStatus(ShizukuTetherStatus next) {
+    if (!next.active) {
+      _floorSec.clear();
+      return;
+    }
+    final activeByKey = <String, TetherConnectedClient>{
+      for (final client in next.connectedClients)
+        if (keyOf(client).isNotEmpty) keyOf(client): client,
+    };
+    _floorSec.removeWhere((key, floorSec) {
+      final c = activeByKey[key];
+      if (c == null) return true;
+      return c.onlineSeconds + 5 < floorSec;
+    });
+  }
+
+  static bool isOnlineNow(
+    TetherConnectedClient device, {
+    required ShizukuTetherStatus status,
+    required bool rootActive,
+  }) {
+    if (!status.active && !rootActive) return false;
+    final mac = device.mac.toLowerCase();
+    return status.connectedClients.any(
+      (c) =>
+          (mac.isNotEmpty && c.mac.toLowerCase() == mac) ||
+          (device.ip.isNotEmpty && c.ip == device.ip),
     );
   }
 }
 
-class TetherFallbackSection extends StatelessWidget {
-  const TetherFallbackSection({
-    super.key,
-    required this.status,
-    required this.rootShare,
-    required this.busyRoot,
-    required this.onRequestShizukuPermission,
-    required this.onOpenShizukuApp,
-    required this.onToggleRootHotspot,
-    this.showRootToggle = true,
-  });
-
-  final ShizukuTetherStatus status;
-  final bool rootShare;
-  final bool busyRoot;
-  final bool showRootToggle;
-  final VoidCallback onRequestShizukuPermission;
-  final VoidCallback onOpenShizukuApp;
-  final ValueChanged<bool> onToggleRootHotspot;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final colors = context.colorScheme;
-    final (shizukuLabel, shizukuColor) = switch (status.state) {
-      ShizukuState.notInstalled => (
-        l.shizukuStateNotInstalled,
-        colors.onSurfaceVariant,
-      ),
-      ShizukuState.notRunning => (l.shizukuStateNotRunning, colors.warning),
-      ShizukuState.noPermission => (l.shizukuStateNoPermission, colors.warning),
-      ShizukuState.ready => (l.shizukuStateReady, colors.primary),
-      ShizukuState.active => (l.shizukuStateActive, colors.success),
-    };
-    return generateSection(
-      title: l.tetherFallbackSection,
-      last: true,
-      items: [
-        if (status.shizukuInstalled) ...[
-          DetailRow(
-            title: l.tetherBackendShizuku,
-            value: Text(
-              shizukuLabel,
-              style: AppTextStyle.subheadline
-                  .of(context, emphasized: true)
-                  .copyWith(color: shizukuColor),
-            ),
-          ),
-          if (status.state == ShizukuState.noPermission)
-            ListItem(
-              leading: const GlyphIcon(AppGlyphs.verified),
-              title: Text(l.shizukuRequestPermission),
-              trailing: const GlyphIcon(AppGlyphs.chevronForward),
-              onTap: onRequestShizukuPermission,
-            ),
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.openExternal),
-            title: Text(l.shizukuOpenApp),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: onOpenShizukuApp,
-          ),
-        ] else
-          ListItem(
-            title: Text(l.tetherBackendShizuku),
-            subtitle: Text(l.shizukuOptionalNote),
-          ),
-        if (showRootToggle)
-          ListItem.toggle(
-            leading: busyRoot
-                ? const ActivityIndicator(size: 18)
-                : GlyphIcon(
-                    AppGlyphs.bolt,
-                    color: rootShare ? colors.success : null,
-                  ),
-            title: Text(l.hotspotRootShare),
-            subtitle: Text(l.hotspotRootShareDesc),
-            value: rootShare,
-            onChanged: busyRoot ? null : onToggleRootHotspot,
-          ),
-      ],
-      footer: l.hotspotSectionDesc,
-    );
+List<String> mergeAndroidProxyAddresses({
+  required String lanGatewayIp,
+  required String? localIp,
+  required List<String> addresses,
+}) {
+  final seen = <String>{};
+  final result = <String>[];
+  void addIp(String? raw) {
+    final ip = raw?.trim() ?? '';
+    if (ip.isEmpty || ip == '0.0.0.0' || !seen.add(ip)) return;
+    result.add(ip);
   }
+
+  addIp(lanGatewayIp);
+  addIp(localIp);
+  for (final ip in addresses) {
+    addIp(ip);
+  }
+  if (result.isEmpty) result.add('192.168.43.1');
+  return result;
 }

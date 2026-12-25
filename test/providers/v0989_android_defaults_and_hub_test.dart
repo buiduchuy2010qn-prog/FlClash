@@ -212,63 +212,91 @@ void main() {
       },
     );
 
-    test('availableTetherShareModes and default mode match SDK & Root', () {
-      expect(availableTetherShareModes(hasRoot: true, sdkInt: 29), const [
-        TetherShareMode.rootIptables,
-        TetherShareMode.proxyLan,
-      ]);
-      expect(
-        resolveDefaultTetherShareMode(
-          hasRoot: true,
-          sdkInt: 29,
-          testtunActive: false,
-          rootIptablesActive: false,
-        ),
-        TetherShareMode.rootIptables,
-      );
+    test(
+      'availableTetherShareModes always lists all 3 modes & default matches SDK/Root',
+      () {
+        const allThree = [
+          TetherShareMode.autoTesttun,
+          TetherShareMode.rootIptables,
+          TetherShareMode.proxyLan,
+        ];
+        expect(availableTetherShareModes(hasRoot: true, sdkInt: 29), allThree);
+        expect(
+          resolveDefaultTetherShareMode(
+            hasRoot: true,
+            sdkInt: 29,
+            testtunActive: false,
+            rootIptablesActive: false,
+          ),
+          TetherShareMode.rootIptables,
+        );
 
-      expect(availableTetherShareModes(hasRoot: false, sdkInt: 29), const [
-        TetherShareMode.proxyLan,
-      ]);
-      expect(
-        resolveDefaultTetherShareMode(
-          hasRoot: false,
-          sdkInt: 29,
-          testtunActive: false,
-          rootIptablesActive: false,
-        ),
-        TetherShareMode.proxyLan,
-      );
+        expect(availableTetherShareModes(hasRoot: false, sdkInt: 29), allThree);
+        expect(
+          resolveDefaultTetherShareMode(
+            hasRoot: false,
+            sdkInt: 29,
+            testtunActive: false,
+            rootIptablesActive: false,
+          ),
+          TetherShareMode.proxyLan,
+        );
 
-      expect(availableTetherShareModes(hasRoot: true, sdkInt: 34), const [
-        TetherShareMode.autoTesttun,
-        TetherShareMode.rootIptables,
-        TetherShareMode.proxyLan,
-      ]);
-      expect(
-        resolveDefaultTetherShareMode(
-          hasRoot: true,
-          sdkInt: 34,
-          testtunActive: false,
-          rootIptablesActive: false,
-        ),
-        TetherShareMode.autoTesttun,
-      );
-      expect(
-        resolveDefaultTetherShareMode(
-          hasRoot: true,
-          sdkInt: 34,
-          testtunActive: false,
-          rootIptablesActive: true,
-        ),
-        TetherShareMode.rootIptables,
-      );
+        expect(availableTetherShareModes(hasRoot: true, sdkInt: 34), allThree);
+        expect(
+          resolveDefaultTetherShareMode(
+            hasRoot: true,
+            sdkInt: 34,
+            testtunActive: false,
+            rootIptablesActive: false,
+          ),
+          TetherShareMode.autoTesttun,
+        );
+        expect(
+          resolveDefaultTetherShareMode(
+            hasRoot: true,
+            sdkInt: 34,
+            testtunActive: false,
+            rootIptablesActive: true,
+          ),
+          TetherShareMode.rootIptables,
+        );
 
-      expect(availableTetherShareModes(hasRoot: false, sdkInt: 34), const [
-        TetherShareMode.autoTesttun,
-        TetherShareMode.proxyLan,
-      ]);
-    });
+        expect(availableTetherShareModes(hasRoot: false, sdkInt: 34), allThree);
+        expect(
+          resolveTetherModeAccess(
+            TetherShareMode.rootIptables,
+            status: const ShizukuTetherStatus.unsupported(),
+            hasRoot: false,
+          ).readiness,
+          TetherModeReadiness.needsPermission,
+        );
+        expect(
+          resolveTetherModeAccess(
+            TetherShareMode.autoTesttun,
+            status: const ShizukuTetherStatus(
+              state: ShizukuState.notInstalled,
+              active: false,
+              wifiHotspotActive: false,
+              autoShareOnVpn: false,
+              includeUsb: false,
+              lastError: '',
+              sdkInt: 29,
+            ),
+            hasRoot: false,
+          ).readiness,
+          TetherModeReadiness.unsupportedSdk,
+        );
+        expect(
+          resolveTetherModeAccess(
+            TetherShareMode.proxyLan,
+            status: const ShizukuTetherStatus.unsupported(),
+            hasRoot: false,
+          ).isReady,
+          isTrue,
+        );
+      },
+    );
 
     testWidgets(
       'SystemPrivilegeOverviewSection renders active tier and fires Root check',

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
@@ -203,4 +204,39 @@ class SingleDeviceGuardNotifier extends PersistedBoolNotifier {
 final singleDeviceGuardProvider =
     NotifierProvider<SingleDeviceGuardNotifier, bool>(
       SingleDeviceGuardNotifier.new,
+    );
+
+class TetherPreferredShareModeNotifier extends Notifier<String?> {
+  var _disposed = false;
+  var _overridden = false;
+
+  @override
+  String? build() {
+    _disposed = false;
+    _overridden = false;
+    ref.onDispose(() => _disposed = true);
+    unawaited(_hydrate());
+    return null;
+  }
+
+  Future<void> _hydrate() async {
+    try {
+      final saved = await preferences.getTetherPreferredShareMode();
+      if (_disposed || _overridden) return;
+      state = (saved != null && saved.trim().isNotEmpty) ? saved.trim() : null;
+    } catch (_) {}
+  }
+
+  set value(String? next) {
+    _overridden = true;
+    final clean = (next != null && next.trim().isNotEmpty) ? next.trim() : null;
+    if (state == clean) return;
+    state = clean;
+    unawaited(preferences.setTetherPreferredShareMode(clean));
+  }
+}
+
+final tetherPreferredShareModeProvider =
+    NotifierProvider<TetherPreferredShareModeNotifier, String?>(
+      TetherPreferredShareModeNotifier.new,
     );

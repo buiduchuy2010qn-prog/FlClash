@@ -8425,4 +8425,212 @@ class AppLocalizationsVi extends AppLocalizations {
   String vpnAddressOverlapsFakeIp(String pool) {
     return 'Trùng dải địa chỉ Fake-IP ($pool).';
   }
+
+  @override
+  String get tetherModeSelectorTitle => 'Chọn chế độ phát mạng';
+
+  @override
+  String get tetherModeWifiTransparentTitle =>
+      'Wi-Fi Trong Suốt (ADB / Shizuku)';
+
+  @override
+  String get tetherModeWifiTransparentDesc =>
+      'Máy khác bắt Wi-Fi là dùng VPN ngay, không cần cài đặt';
+
+  @override
+  String get tetherModeWifiRootTitle => 'Wi-Fi Toàn Quyền (Root)';
+
+  @override
+  String get tetherModeWifiRootDesc =>
+      'Phát Wi-Fi chuẩn hệ thống bằng quyền Root, siêu ổn định';
+
+  @override
+  String get tetherModeProxyTitle => 'Phát Proxy LAN (Không cần quyền)';
+
+  @override
+  String get tetherModeProxyDesc =>
+      'Chia sẻ cổng HTTP/SOCKS5 qua Wi-Fi hoặc Điểm phát sóng thường';
+
+  @override
+  String get tetherBadgeReady => 'Sẵn sàng';
+
+  @override
+  String get tetherBadgeAlwaysReady => 'Luôn sẵn sàng';
+
+  @override
+  String get tetherBadgeActive => 'Đang phát';
+
+  @override
+  String get tetherBadgeNeedAdb => 'Cần ghép ADB / Shizuku';
+
+  @override
+  String get tetherBadgeNeedRoot => 'Cần quyền Root (su)';
+
+  @override
+  String get tetherBadgeNeedAndroid11 => 'Cần Android 11+';
+
+  @override
+  String get tetherGuideAdbTitle => 'Hướng dẫn cấp quyền ADB / Shizuku';
+
+  @override
+  String get tetherGuideAdbLockedTitle =>
+      'Chưa cấp quyền ADB không dây hoặc Shizuku';
+
+  @override
+  String get tetherGuideAdbSteps =>
+      '1. Bật Gỡ lỗi không dây trong Cài đặt nhà phát triển.\n2. Bấm Bật thông báo tự dò mã 6 số rồi nhập mã ghép nối (hoặc nhập thủ công bên dưới).\n3. Bật Giữ cổng TCP 5555 (giữ Gỡ lỗi USB bật) để phát 4G ngay cả khi tắt Wi-Fi.';
+
+  @override
+  String tetherGuideAdbReadyBadge(String backend) {
+    return 'Đã kết nối ($backend)';
+  }
+
+  @override
+  String get tetherGuideAdbManage => 'Mở thiết lập quyền & chẩn đoán đầy đủ';
+
+  @override
+  String get tetherGuideLegacyTitle => 'Chế độ này cần Android 11 trở lên';
+
+  @override
+  String get tetherGuideLegacyDesc =>
+      'Máy Android 10 trở xuống không hỗ trợ ADB không dây tự động. Hãy chuyển sang Wi-Fi Toàn Quyền (Root) hoặc Phát Proxy LAN bên dưới.';
+
+  @override
+  String get tetherGuideSwitchToRoot => 'Chuyển sang Wi-Fi Root';
+
+  @override
+  String get tetherGuideSwitchToProxy => 'Chuyển sang Proxy LAN';
+
+  @override
+  String get tetherGuideRootTitle => 'Quyền Root (su) & Kiểu định tuyến';
+
+  @override
+  String get tetherGuideRootLockedTitle =>
+      'Chưa cấp quyền Root (su) cho FlClash';
+
+  @override
+  String get tetherGuideRootSteps =>
+      '1. Đảm bảo máy đã cài Magisk, KernelSU hoặc APatch.\n2. Bấm Xin quyền Root ngay bên dưới và chọn Cho phép (Grant).\n3. Với KernelSU / APatch: mở trình quản lý Root → chọn FlClash → bật quyền Superuser rồi quay lại kiểm tra.';
+
+  @override
+  String get tetherGuideRootRequestBtn => 'Kiểm tra & Xin quyền Root ngay';
+
+  @override
+  String get tetherGuideRootReadyTitle => 'Đã cấp quyền Root (su)';
+
+  @override
+  String get tetherGuideRootEngineTitle => 'Kiểu định tuyến khi dùng Root';
+
+  @override
+  String get tetherGuideRootEngineAuto =>
+      'Trong suốt (TestTun · Đếm & chặn thiết bị)';
+
+  @override
+  String get tetherGuideRootEngineIptables =>
+      'iptables NAT trực tiếp (Tương thích mọi ROM)';
+
+  @override
+  String get tetherProxyGuideTitle => 'Hướng dẫn kết nối cho máy khác';
+
+  @override
+  String get tetherProxyGuideShow =>
+      'Xem hướng dẫn cài đặt theo từng hệ máy (iPhone, Android, PC)';
+
+  @override
+  String get tetherProxyGuidePrepSteps =>
+      'Bước 1: Bật Điểm phát sóng Wi-Fi của máy này (hoặc nối chung 1 mạng Wi-Fi).\nBước 2: Bật công tắc Phát Proxy LAN bên dưới để lấy IP & Cổng.\nBước 3: Chọn loại thiết bị cần bắt mạng ngay dưới đây:';
+
+  @override
+  String get tetherProxyPlatformIos => 'iPhone / iPad';
+
+  @override
+  String get tetherProxyPlatformAndroid => 'Android';
+
+  @override
+  String get tetherProxyPlatformDesktop => 'Windows / macOS';
+
+  @override
+  String get tetherProxyPlatformApps => 'App / HTTP & SOCKS5';
+
+  @override
+  String tetherProxyStepsIos(String host, int port) {
+    return 'Cài đặt → Wi-Fi → chạm biểu tượng (i) cạnh mạng Wi-Fi → Định cấu hình Proxy → Thủ công → nhập Máy chủ: $host, Cổng: $port → Lưu.';
+  }
+
+  @override
+  String tetherProxyStepsAndroid(String host, int port) {
+    return 'Cài đặt → Wi-Fi → chạm giữ mạng Wi-Fi → Sửa đổi mạng → Tùy chọn nâng cao → Proxy: Thủ công → nhập Máy chủ: $host, Cổng: $port → Lưu.';
+  }
+
+  @override
+  String tetherProxyStepsDesktop(String host, int port, String httpUrl) {
+    return 'Mở Cài đặt Proxy hệ thống trên Windows / macOS → bật Proxy thủ công → nhập Máy chủ: $host, Cổng: $port (hoặc URL $httpUrl).';
+  }
+
+  @override
+  String tetherProxyStepsApps(int port, String httpUrl, String socksUrl) {
+    return 'Hỗ trợ đồng thời cả HTTP và SOCKS5 trên cùng cổng $port:\n• HTTP: $httpUrl\n• SOCKS5: $socksUrl';
+  }
+
+  @override
+  String get tetherProxyConfigTitle => 'Cấu hình Proxy LAN đa chuyên dụng';
+
+  @override
+  String get tetherProxyHttpUrl => 'Địa chỉ HTTP Proxy';
+
+  @override
+  String get tetherProxySocksUrl => 'Địa chỉ SOCKS5 Proxy';
+
+  @override
+  String get tetherProxyAuthHint =>
+      'Bật mật khẩu xác thực để người lạ chung Wi-Fi không dùng ké VPN';
+
+  @override
+  String get tetherConfigSectionTitle => 'Cấu hình phát mạng chuyên dụng';
+
+  @override
+  String get tetherSoftApConfigTitle => 'Tên Wi-Fi, Mật khẩu, 2.4/5GHz & Mã QR';
+
+  @override
+  String get tetherSoftApConfigDesc =>
+      'Chỉnh SSID, mật khẩu, băng tần 2.4GHz / 5GHz / Wi-Fi 6 và quét mã QR';
+
+  @override
+  String get tetherLockedToggleAdb =>
+      'Cần ghép ADB không dây hoặc Shizuku để bật — chạm để xem hướng dẫn';
+
+  @override
+  String get tetherLockedToggleRoot =>
+      'Cần cấp quyền Root (su) để bật — chạm để xin quyền ngay';
+
+  @override
+  String get tetherLockedToggleLegacy =>
+      'Chế độ này cần Android 11+ — chạm để chuyển sang Root hoặc Proxy LAN';
+
+  @override
+  String get tetherLockedFeatureNeedPriv =>
+      'Cần quyền ADB/Shizuku hoặc Root — chạm để cấp quyền';
+
+  @override
+  String get tetherLockedFeatureNeedAndroid11 =>
+      'Cần Android 11+ kèm ADB/Shizuku hoặc Root';
+
+  @override
+  String get tetherRootToggleTitle => 'Bật phát Wi-Fi Root';
+
+  @override
+  String get tetherProxyToggleTitle => 'Bật phát Proxy LAN';
+
+  @override
+  String tetherToolsSubtitleProxyOn(int port) {
+    return 'Đang bật Proxy LAN · cổng $port';
+  }
+
+  @override
+  String get tetherToolsSubtitleRootOn =>
+      'Đang phát Wi-Fi Root · chạm để quản lý';
+
+  @override
+  String get tetherToolsSubtitleOverview =>
+      'Wi-Fi ADB/Shizuku · Root · Proxy LAN';
 }

@@ -9,23 +9,81 @@ enum ActivePrivilegeTier { root, adb, shizuku, basic }
 
 enum TetherShareMode { autoTesttun, rootIptables, proxyLan }
 
+enum TetherModeReadiness { ready, needsPermission, unsupportedSdk }
+
+class TetherModeAccess {
+  const TetherModeAccess({
+    required this.readiness,
+    this.isAdbReady = false,
+    this.isShizukuReady = false,
+    this.isRootReady = false,
+  });
+
+  final TetherModeReadiness readiness;
+  final bool isAdbReady;
+  final bool isShizukuReady;
+  final bool isRootReady;
+
+  bool get isReady => readiness == TetherModeReadiness.ready;
+}
+
+/// Always lists all 3 sharing modes without hiding locked ones. Modes missing
+/// privileges or Android 11+ support stay visible (dimmed) with an explicit
+/// permission label and inline setup guide when selected.
 List<TetherShareMode> availableTetherShareModes({
   required bool hasRoot,
   required int sdkInt,
+}) => const [
+  TetherShareMode.autoTesttun,
+  TetherShareMode.rootIptables,
+  TetherShareMode.proxyLan,
+];
+
+TetherModeAccess resolveTetherModeAccess(
+  TetherShareMode mode, {
+  required ShizukuTetherStatus status,
+  required bool hasRoot,
 }) {
-  final isLegacyAndroid10 = sdkInt > 0 && sdkInt < 30;
-  if (isLegacyAndroid10) {
-    return hasRoot
-        ? const [TetherShareMode.rootIptables, TetherShareMode.proxyLan]
-        : const [TetherShareMode.proxyLan];
+  final isLegacyAndroid10 = status.sdkInt > 0 && status.sdkInt < 30;
+  final adbReady =
+      status.adbDaemonAlive ||
+      status.adbTcpActivePort > 0 ||
+      status.privilegeMode == 'adb';
+  final shizukuReady =
+      status.state == ShizukuState.ready ||
+      status.state == ShizukuState.active ||
+      status.privilegeMode == 'shizuku';
+  return switch (mode) {
+    TetherShareMode.proxyLan => const TetherModeAccess(
+      readiness: TetherModeReadiness.ready,
+    ),
+    TetherShareMode.rootIptables => TetherModeAccess(
+      readiness: hasRoot
+          ? TetherModeReadiness.ready
+          : TetherModeReadiness.needsPermission,
+      isRootReady: hasRoot,
+    ),
+    TetherShareMode.autoTesttun =>
+      isLegacyAndroid10
+          ? const TetherModeAccess(
+              readiness: TetherModeReadiness.unsupportedSdk,
+            )
+          : TetherModeAccess(
+              readiness: (hasRoot || status.active || adbReady || shizukuReady)
+                  ? TetherModeReadiness.ready
+                  : TetherModeReadiness.needsPermission,
+              isAdbReady: adbReady,
+              isShizukuReady: shizukuReady,
+              isRootReady: hasRoot,
+            ),
+  };
+}
+
+TetherShareMode? parseTetherShareMode(String? raw) {
+  for (final mode in TetherShareMode.values) {
+    if (mode.name == raw) return mode;
   }
-  return hasRoot
-      ? const [
-          TetherShareMode.autoTesttun,
-          TetherShareMode.rootIptables,
-          TetherShareMode.proxyLan,
-        ]
-      : const [TetherShareMode.autoTesttun, TetherShareMode.proxyLan];
+  return null;
 }
 
 TetherShareMode resolveDefaultTetherShareMode({
@@ -33,15 +91,22 @@ TetherShareMode resolveDefaultTetherShareMode({
   required int sdkInt,
   required bool testtunActive,
   required bool rootIptablesActive,
+  TetherShareMode? preferredMode,
 }) {
-  final modes = availableTetherShareModes(hasRoot: hasRoot, sdkInt: sdkInt);
-  if (testtunActive && modes.contains(TetherShareMode.autoTesttun)) {
+  final isLegacyAndroid10 = sdkInt > 0 && sdkInt < 30;
+  if (testtunActive && !isLegacyAndroid10) {
     return TetherShareMode.autoTesttun;
   }
-  if (rootIptablesActive && modes.contains(TetherShareMode.rootIptables)) {
+  if (rootIptablesActive) {
     return TetherShareMode.rootIptables;
   }
-  return modes.first;
+  if (preferredMode != null) {
+    return preferredMode;
+  }
+  if (isLegacyAndroid10) {
+    return hasRoot ? TetherShareMode.rootIptables : TetherShareMode.proxyLan;
+  }
+  return TetherShareMode.autoTesttun;
 }
 
 ActivePrivilegeTier resolveActivePrivilegeTier(

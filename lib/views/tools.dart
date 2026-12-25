@@ -95,32 +95,36 @@ class _ToolViewState extends ConsumerState<ToolsView> {
   }
 
   List<_HubEntry> _buildShareAndPrivilegeEntries(AppLocalizations l) {
+    final allowLan = ref.watch(
+      patchClashConfigProvider.select((state) => state.allowLan),
+    );
+    final mixedPort = ref.watch(
+      patchClashConfigProvider.select((state) => state.mixedPort),
+    );
+    final rootShare = ref.watch(rootHotspotShareProvider);
+    final shareSubtitle = rootShare
+        ? l.tetherToolsSubtitleRootOn
+        : allowLan
+        ? l.tetherToolsSubtitleProxyOn(mixedPort)
+        : (system.isAndroid
+              ? l.tetherToolsSubtitleOverview
+              : l.tetherHubSubtitle);
     return [
       (
         title: l.tetherHubTitle,
-        subtitle: l.tetherHubSubtitle,
+        subtitle: shareSubtitle,
         keywords: 'wifi hotspot tether lan proxy qr usb adb shizuku root',
         expert: false,
         item: ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.wifi),
+          leading: GlyphIcon(
+            AppGlyphs.wifi,
+            color: (rootShare || allowLan) ? context.colorScheme.success : null,
+          ),
           title: Text(l.tetherHubTitle),
-          subtitle: Text(l.tetherHubSubtitle),
+          subtitle: Text(shareSubtitle),
           widget: const TetherHubSheet(),
         ),
       ),
-      if (system.isAndroid)
-        (
-          title: l.adbSetupTitle,
-          subtitle: l.adbSetupDesc,
-          keywords: 'root su adb shizuku wireless debug pairing tcp 5555',
-          expert: false,
-          item: ListItem.open(
-            leading: const GlyphIcon(AppGlyphs.key),
-            title: Text(l.adbSetupTitle),
-            subtitle: Text(l.adbSetupDesc),
-            widget: const AdbSetupSheet(),
-          ),
-        ),
       if (system.isAndroid)
         (
           title: l.bankPrivacyTitle,
@@ -132,6 +136,19 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             title: Text(l.bankPrivacyTitle),
             subtitle: Text(l.bankPrivacySubtitle),
             widget: const BankPrivacySheet(),
+          ),
+        ),
+      if (system.isAndroid)
+        (
+          title: l.adbSetupTitle,
+          subtitle: l.adbSetupDesc,
+          keywords: 'root su adb shizuku wireless debug pairing tcp 5555',
+          expert: false,
+          item: ListItem.open(
+            leading: const GlyphIcon(AppGlyphs.key),
+            title: Text(l.adbSetupTitle),
+            subtitle: Text(l.adbSetupDesc),
+            widget: const AdbSetupSheet(),
           ),
         ),
     ];
