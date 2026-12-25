@@ -25,6 +25,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
@@ -87,6 +88,19 @@ object RootHotspotManager {
     internal val isPendingRestartRestore: Boolean
         get() = restoreAfterVpnRestart
 
+    private val enableTransitionDepth = AtomicInteger(0)
+
+    val isEnableInProgress: Boolean
+        get() = enableTransitionDepth.get() > 0
+
+    fun beginEnableTransition() {
+        enableTransitionDepth.incrementAndGet()
+    }
+
+    fun endEnableTransition() {
+        enableTransitionDepth.updateAndGet { current -> if (current > 0) current - 1 else 0 }
+    }
+
     internal fun sanitizeBlockedMacs(macs: Iterable<String>): List<String> = macs
         .map { it.trim().lowercase() }
         .filter { MAC_REGEX.matches(it) && it != "00:00:00:00:00:00" }
@@ -141,6 +155,11 @@ object RootHotspotManager {
         isVpnRunning: Boolean,
         isStandbyActive: Boolean,
     ): Boolean = (restorePending || inMemoryActive) && isVpnRunning && !isStandbyActive
+
+    internal fun shouldEnableHotspot(
+        hasSuBinary: Boolean,
+        isStandbyActive: Boolean,
+    ): Boolean = hasSuBinary && !isStandbyActive
 
     internal fun parseTunRouteTable(
         ipRouteTableAllOutput: String,
@@ -416,7 +435,7 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
 
     private fun enableLocked(context: Context): Boolean {
         val app = context.applicationContext
-        if (!hasSuBinary()) {
+        if (!shouldEnableHotspot(hasSuBinary = hasSuBinary(), isStandbyActive = VpnService.isStandbyActive)) {
             mutableActiveState.value = false
             setPersistedActive(app, false)
             releaseKeepAwakeLocks()

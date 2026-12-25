@@ -493,7 +493,8 @@ object AutoVpnController {
                 hasCellular = hasCellular,
                 isRunRequested = ServiceState.isRunRequested,
                 hotspotActive = com.follow.clash.tether.ShizukuTetherManager.isActive() ||
-                    RootHotspotManager.isActive,
+                    RootHotspotManager.isActive ||
+                    RootHotspotManager.isEnableInProgress,
                 trustedWifiOnly = trustedWifiOnly,
                 trustedSsids = trustedSsids,
                 currentWifiSsid = currentSsid,

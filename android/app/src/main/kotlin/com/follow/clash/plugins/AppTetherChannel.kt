@@ -1,6 +1,7 @@
 package com.follow.clash.plugins
 
 import android.content.Context
+import com.follow.clash.AutoVpnController
 import com.follow.clash.RootHotspotManager
 import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
@@ -31,6 +32,9 @@ internal class AppTetherChannel(
         fun stopShizuku(context: Context)
         fun isStandbyActive(): Boolean
         suspend fun resumeFromStandby(): Boolean
+        fun notifyManualVpnAction() = Unit
+        fun beginRootEnableTransition() = Unit
+        fun endRootEnableTransition() = Unit
         fun enableRootHotspot(context: Context): Boolean
         fun disableRootHotspot(context: Context): Boolean
         fun isRootHotspotActive(): Boolean
@@ -45,6 +49,9 @@ internal class AppTetherChannel(
         }
         override fun isStandbyActive(): Boolean = VpnService.isStandbyActive
         override suspend fun resumeFromStandby(): Boolean = ServiceState.resumeFromStandby()
+        override fun notifyManualVpnAction() = AutoVpnController.notifyManualAction()
+        override fun beginRootEnableTransition() = RootHotspotManager.beginEnableTransition()
+        override fun endRootEnableTransition() = RootHotspotManager.endEnableTransition()
         override fun enableRootHotspot(context: Context): Boolean = RootHotspotManager.enable(context)
         override fun disableRootHotspot(context: Context): Boolean = RootHotspotManager.disable(context)
         override fun isRootHotspotActive(): Boolean = RootHotspotManager.isActive
@@ -223,16 +230,22 @@ internal class AppTetherChannel(
 
             "setRootHotspotShare" -> reply(result) {
                 if (call.argument<Boolean>("enabled") == true) {
-                    if (hotspotOps.isShizukuActive()) {
-                        hotspotOps.stopShizuku(application)
-                    }
-                    if (hotspotOps.isStandbyActive()) {
-                        hotspotOps.resumeFromStandby()
-                        if (hotspotOps.isStandbyActive()) {
-                            return@reply false
+                    hotspotOps.beginRootEnableTransition()
+                    try {
+                        if (hotspotOps.isShizukuActive()) {
+                            hotspotOps.stopShizuku(application)
                         }
+                        if (hotspotOps.isStandbyActive()) {
+                            hotspotOps.notifyManualVpnAction()
+                            hotspotOps.resumeFromStandby()
+                            if (hotspotOps.isStandbyActive()) {
+                                return@reply false
+                            }
+                        }
+                        hotspotOps.enableRootHotspot(application)
+                    } finally {
+                        hotspotOps.endRootEnableTransition()
                     }
-                    hotspotOps.enableRootHotspot(application)
                 } else {
                     hotspotOps.disableRootHotspot(application)
                     false

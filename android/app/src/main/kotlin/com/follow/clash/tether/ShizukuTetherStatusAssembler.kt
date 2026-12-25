@@ -296,7 +296,10 @@ internal class ShizukuTetherStatusAssembler {
             },
             setLastError = setLastError,
             isStandbyActive = { VpnService.isStandbyActive },
-            resumeFromStandby = { ServiceState.resumeFromStandby() },
+            resumeFromStandby = {
+                com.follow.clash.AutoVpnController.notifyManualAction()
+                ServiceState.resumeFromStandby()
+            },
             isVpnRunning = { ServiceState.isVpnRunning },
             isRunRequested = { ServiceState.isRunRequested },
             isRunning = { ServiceState.isRunning },

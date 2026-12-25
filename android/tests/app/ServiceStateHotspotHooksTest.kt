@@ -107,6 +107,10 @@ class ServiceStateHotspotHooksTest {
         override fun tile(): TileGateway? = null
         override fun app(): AppGateway? = null
         override fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) = Unit
+        override fun notifyVpnStarted() {
+            events += "hook.notifyVpnStarted"
+        }
+
         override fun notifyVpnRestarting() {
             events += "hook.notifyVpnRestarting"
         }
@@ -135,22 +139,23 @@ class ServiceStateHotspotHooksTest {
         assertNotNull(machine.requestStart(options(enableVpn = true)).await())
         assertTrue(machine.isVpnRunning)
 
-        // Lockdown-Direct standby resumes in-place without tearing down TUN.
+        // Lockdown-Direct standby resumes in-place without tearing down TUN, and still notifies
+        // tether listeners so armed hotspot restart-restore hooks run after leaving standby.
         host.events.clear()
         host.vpnInStandby = true
         host.exitStandbyInPlaceResult = true
         assertTrue(machine.resumeFromStandby())
         assertFalse(host.vpnInStandby)
         assertEquals(1, host.exitStandbyInPlaceCalls)
-        assertEquals(listOf("standby.exitInPlace"), host.events)
+        assertEquals(listOf("standby.exitInPlace", "hook.notifyVpnStarted"), host.events)
 
-        // requestStart while in Lockdown-Direct standby also exits in-place without restart.
+        // requestStart while in Lockdown-Direct standby also exits in-place and notifies started.
         host.events.clear()
         host.vpnInStandby = true
         host.exitStandbyInPlaceResult = true
         assertNotNull(machine.requestStart(options(enableVpn = true)).await())
         assertFalse(host.vpnInStandby)
-        assertEquals(listOf("standby.exitInPlace"), host.events)
+        assertEquals(listOf("standby.exitInPlace", "hook.notifyVpnStarted"), host.events)
 
         // handleStartActionWithResult while in Zero-Route standby falls back to a clean TUN restart.
         host.events.clear()
@@ -161,6 +166,7 @@ class ServiceStateHotspotHooksTest {
         assertTrue(host.events.contains("hook.notifyVpnRestarting"))
         assertTrue(host.events.contains("service.stop"))
         assertTrue(host.events.contains("service.start"))
+        assertTrue(host.events.contains("hook.notifyVpnStarted"))
         assertTrue(machine.isVpnRunning)
 
         // requestStart while in Zero-Route standby also rebuilds TUN instead of silently adopting standby.
@@ -172,6 +178,7 @@ class ServiceStateHotspotHooksTest {
         assertTrue(host.events.contains("hook.notifyVpnRestarting"))
         assertTrue(host.events.contains("service.stop"))
         assertTrue(host.events.contains("service.start"))
+        assertTrue(host.events.contains("hook.notifyVpnStarted"))
     }
 
     @Test

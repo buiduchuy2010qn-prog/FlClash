@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.follow.clash.RootHotspotManager
 import com.follow.clash.RunState
+import com.follow.clash.VpnStartTetherAction
+import com.follow.clash.decideVpnStartTetherAction
 import com.follow.clash.plugins.AppSystemActions
 import com.follow.clash.plugins.AppTetherChannel
 import io.flutter.plugin.common.MethodCall
@@ -24,11 +26,17 @@ class HotspotStandbyAndRootToggleTest {
     @Before
     fun setUp() {
         RootHotspotManager.clearPendingRestartRestore()
+        while (RootHotspotManager.isEnableInProgress) {
+            RootHotspotManager.endEnableTransition()
+        }
     }
 
     @After
     fun tearDown() {
         RootHotspotManager.clearPendingRestartRestore()
+        while (RootHotspotManager.isEnableInProgress) {
+            RootHotspotManager.endEnableTransition()
+        }
     }
 
     private fun fakePrefs(values: Map<String, Any?>): SharedPreferences = Proxy.newProxyInstance(
@@ -81,6 +89,8 @@ class HotspotStandbyAndRootToggleTest {
         var enableRootResult: Boolean = true,
         var rootActive: Boolean = false,
         var delegatePrepareRootToReal: Boolean = false,
+        var delegateEnableTransitionToReal: Boolean = false,
+        var onResume: (() -> Unit)? = null,
     ) : AppTetherChannel.HotspotOps {
         val events = mutableListOf<String>()
 
@@ -104,8 +114,27 @@ class HotspotStandbyAndRootToggleTest {
 
         override fun isStandbyActive(): Boolean = standbyActive
 
+        override fun notifyManualVpnAction() {
+            events += "notifyManualVpnAction"
+        }
+
+        override fun beginRootEnableTransition() {
+            events += "beginRootEnable"
+            if (delegateEnableTransitionToReal) {
+                RootHotspotManager.beginEnableTransition()
+            }
+        }
+
+        override fun endRootEnableTransition() {
+            events += "endRootEnable"
+            if (delegateEnableTransitionToReal) {
+                RootHotspotManager.endEnableTransition()
+            }
+        }
+
         override suspend fun resumeFromStandby(): Boolean {
             events += "resumeFromStandby"
+            onResume?.invoke()
             if (resumeClearsStandby) {
                 standbyActive = false
                 return true
@@ -146,12 +175,19 @@ class HotspotStandbyAndRootToggleTest {
     fun appTetherChannelRootHotspotWakesStandbyBeforeEnableAndAbortsIfStillInStandby() {
         val ctx = fakeContext()
 
-        // 1. Standby wakes cleanly -> stops Shizuku if active, resumes standby, then enables Root Hotspot.
+        // 1. Standby wakes cleanly -> marks Root enable transition (preventing onVpnStarted
+        //    Shizuku auto-share race), stops Shizuku, notifies manual action, resumes standby,
+        //    then enables Root Hotspot and clears transition flag.
+        var inProgressDuringResume = false
         val wakingOps = FakeHotspotOps(
             shizukuActive = true,
             standbyActive = true,
             resumeClearsStandby = true,
             enableRootResult = true,
+            delegateEnableTransitionToReal = true,
+            onResume = {
+                inProgressDuringResume = RootHotspotManager.isEnableInProgress
+            },
         )
         val wakingChannel = createChannel(ctx, wakingOps)
         val wakeResult = CapturingResult()
@@ -163,13 +199,27 @@ class HotspotStandbyAndRootToggleTest {
         )
         assertTrue(wakeResult.succeeded)
         assertEquals(true, wakeResult.successValue)
-        assertEquals(listOf("stopShizuku", "resumeFromStandby", "enableRoot"), wakingOps.events)
+        assertTrue(inProgressDuringResume)
+        assertFalse(RootHotspotManager.isEnableInProgress)
+        assertEquals(
+            listOf(
+                "beginRootEnable",
+                "stopShizuku",
+                "notifyManualVpnAction",
+                "resumeFromStandby",
+                "enableRoot",
+                "endRootEnable",
+            ),
+            wakingOps.events,
+        )
 
-        // 2. Standby refuses to wake -> aborts and returns false without enabling Root Hotspot.
+        // 2. Standby refuses to wake -> aborts, returns false without enabling Root Hotspot,
+        //    and still releases the enable transition flag in finally.
         val stuckOps = FakeHotspotOps(
             standbyActive = true,
             resumeClearsStandby = false,
             enableRootResult = true,
+            delegateEnableTransitionToReal = true,
         )
         val stuckChannel = createChannel(ctx, stuckOps)
         val stuckResult = CapturingResult()
@@ -181,7 +231,11 @@ class HotspotStandbyAndRootToggleTest {
         )
         assertTrue(stuckResult.succeeded)
         assertEquals(false, stuckResult.successValue)
-        assertEquals(listOf("resumeFromStandby"), stuckOps.events)
+        assertFalse(RootHotspotManager.isEnableInProgress)
+        assertEquals(
+            listOf("beginRootEnable", "notifyManualVpnAction", "resumeFromStandby", "endRootEnable"),
+            stuckOps.events,
+        )
         assertFalse(stuckOps.rootActive)
 
         // 3. Disabling Root Hotspot invokes disableRootHotspot and returns false.
@@ -522,5 +576,103 @@ class HotspotStandbyAndRootToggleTest {
         )
         assertEquals(1, healCalls)
         assertEquals(1, startCalls)
+    }
+
+    @Test
+    fun rootEnableGuardsStandbyAndVpnStartDispatchAvoidsShizukuVsRootRace() {
+        // Direct RootHotspotManager enable guard refuses standby TUN even when su is present.
+        assertFalse(RootHotspotManager.shouldEnableHotspot(hasSuBinary = true, isStandbyActive = true))
+        assertFalse(RootHotspotManager.shouldEnableHotspot(hasSuBinary = false, isStandbyActive = false))
+        assertTrue(RootHotspotManager.shouldEnableHotspot(hasSuBinary = true, isStandbyActive = false))
+
+        // Nested enable transitions balance cleanly and floor at zero.
+        assertFalse(RootHotspotManager.isEnableInProgress)
+        RootHotspotManager.beginEnableTransition()
+        RootHotspotManager.beginEnableTransition()
+        assertTrue(RootHotspotManager.isEnableInProgress)
+        RootHotspotManager.endEnableTransition()
+        assertTrue(RootHotspotManager.isEnableInProgress)
+        RootHotspotManager.endEnableTransition()
+        assertFalse(RootHotspotManager.isEnableInProgress)
+        RootHotspotManager.endEnableTransition()
+        assertFalse(RootHotspotManager.isEnableInProgress)
+
+        // FlClashApplication onVpnStarted decision table:
+        // 1. Standby VPN never triggers Shizuku or Root restore.
+        assertEquals(
+            VpnStartTetherAction.NONE,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = true,
+                rootEnableInProgress = false,
+                shizukuSessionActive = true,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = true,
+                rootActive = false,
+                rootPendingRestartRestore = true,
+            ),
+        )
+        // 2. While AppTetherChannel is waking VPN from standby to enable Root Hotspot,
+        //    onVpnStarted MUST NOT auto-start Shizuku even if autoShareOnVpn is enabled.
+        assertEquals(
+            VpnStartTetherAction.NONE,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = false,
+                rootEnableInProgress = true,
+                shizukuSessionActive = false,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = false,
+                rootActive = false,
+                rootPendingRestartRestore = false,
+            ),
+        )
+        // 3. Armed Root restart restore runs instead of Shizuku auto-share.
+        assertEquals(
+            VpnStartTetherAction.RESTORE_ROOT,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = false,
+                rootEnableInProgress = false,
+                shizukuSessionActive = false,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = false,
+                rootActive = false,
+                rootPendingRestartRestore = true,
+            ),
+        )
+        // 4. Active Shizuku session restores Shizuku without double-restoring Root on top.
+        assertEquals(
+            VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = false,
+                rootEnableInProgress = false,
+                shizukuSessionActive = true,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = true,
+                rootActive = false,
+                rootPendingRestartRestore = true,
+            ),
+        )
+        // 5. Auto-share starts Shizuku when neither Root nor Shizuku is active/pending.
+        assertEquals(
+            VpnStartTetherAction.AUTO_START_SHIZUKU,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = false,
+                rootEnableInProgress = false,
+                shizukuSessionActive = false,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = false,
+                rootActive = false,
+                rootPendingRestartRestore = false,
+            ),
+        )
     }
 }

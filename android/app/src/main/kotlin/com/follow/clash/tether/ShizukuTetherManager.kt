@@ -391,6 +391,7 @@ object ShizukuTetherManager {
             }
             val svc = bound
             hasAttemptedTetherThisProcess = true
+            RootHotspotManager.clearPendingRestartRestore()
             RootHotspotManager.disableIfActive(context)
             TetherSoftApHelper.recordAppSideTimeoutSnapshot(context)
             runCatching { svc.bindParentDeath(deathToken) }
@@ -780,7 +781,7 @@ object ShizukuTetherManager {
         lastPushedBlockedMacs = emptySet()
         HotspotClientStore.flushAndResetLiveBaselines(context)
         mutableActiveFlow.value = false
-        LiveTelemetry.updateHotspot(false, 0)
+        if (!RootHotspotManager.isActive) LiveTelemetry.updateHotspot(false, 0)
         binder.releaseAppKeepAwakeLocks()
         runCatching { Core.stopTetherTun() }
         val helper = binder.service ?: AdbHelperRegistry.live()

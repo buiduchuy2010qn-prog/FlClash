@@ -14,6 +14,39 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal enum class VpnStartTetherAction {
+    NONE,
+    RESUME_OR_HEAL_SHIZUKU,
+    AUTO_START_SHIZUKU,
+    RESTORE_ROOT,
+}
+
+internal fun decideVpnStartTetherAction(
+    vpnRunning: Boolean,
+    standbyActive: Boolean,
+    rootEnableInProgress: Boolean,
+    shizukuSessionActive: Boolean,
+    shizukuActive: Boolean,
+    autoShareOnVpn: Boolean,
+    shouldRestoreShizuku: Boolean,
+    rootActive: Boolean,
+    rootPendingRestartRestore: Boolean,
+): VpnStartTetherAction {
+    if (!vpnRunning || standbyActive || rootEnableInProgress) {
+        return VpnStartTetherAction.NONE
+    }
+    if (shizukuSessionActive) {
+        return VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU
+    }
+    if (rootPendingRestartRestore || rootActive) {
+        return VpnStartTetherAction.RESTORE_ROOT
+    }
+    if ((autoShareOnVpn || shouldRestoreShizuku) && !shizukuActive) {
+        return VpnStartTetherAction.AUTO_START_SHIZUKU
+    }
+    return VpnStartTetherAction.NONE
+}
+
 class FlClashApplication : Application() {
     private val tetherLifecycleMutex = Mutex()
 
@@ -30,21 +63,27 @@ class FlClashApplication : Application() {
                 BankGuardService.sync(appCtx)
                 GlobalState.launch(Dispatchers.IO) {
                     tetherLifecycleMutex.withLock {
-                        if (!ServiceState.isVpnRunning || com.follow.clash.service.VpnService.isStandbyActive) {
-                            return@withLock
-                        }
-                        if (ShizukuTetherManager.isSessionActiveFlag(appCtx)) {
-                            ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
-                        } else if (
-                            (ShizukuTetherManager.isAutoShareOnVpn(appCtx) ||
-                                ShizukuTetherManager.shouldRestoreSession(appCtx)) &&
-                            !ShizukuTetherManager.isActive() &&
-                            !RootHotspotManager.isActive &&
-                            !RootHotspotManager.isPendingRestartRestore
+                        when (
+                            decideVpnStartTetherAction(
+                                vpnRunning = ServiceState.isVpnRunning,
+                                standbyActive = com.follow.clash.service.VpnService.isStandbyActive,
+                                rootEnableInProgress = RootHotspotManager.isEnableInProgress,
+                                shizukuSessionActive = ShizukuTetherManager.isSessionActiveFlag(appCtx),
+                                shizukuActive = ShizukuTetherManager.isActive(),
+                                autoShareOnVpn = ShizukuTetherManager.isAutoShareOnVpn(appCtx),
+                                shouldRestoreShizuku = ShizukuTetherManager.shouldRestoreSession(appCtx),
+                                rootActive = RootHotspotManager.isActive,
+                                rootPendingRestartRestore = RootHotspotManager.isPendingRestartRestore,
+                            )
                         ) {
-                            ShizukuTetherManager.start(appCtx, vpnRunning = true)
+                            VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU ->
+                                ShizukuTetherManager.resumeOrHealAfterVpnStart(appCtx)
+                            VpnStartTetherAction.AUTO_START_SHIZUKU ->
+                                ShizukuTetherManager.start(appCtx, vpnRunning = true)
+                            VpnStartTetherAction.RESTORE_ROOT ->
+                                RootHotspotManager.restoreAfterVpnRestartIfNeeded(appCtx)
+                            VpnStartTetherAction.NONE -> Unit
                         }
-                        RootHotspotManager.restoreAfterVpnRestartIfNeeded(appCtx)
                     }
                 }
             }

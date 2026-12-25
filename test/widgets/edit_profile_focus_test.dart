@@ -422,4 +422,116 @@ void main() {
       expect((await preferences.getCertPins())['moved.example.com'], savedPin);
     },
   );
+
+  testWidgets(
+    'clearing a saved cert pin awaits removal before putProfile while keeping other hosts',
+    (tester) async {
+      const savedPin =
+          '1111111111111111111111111111111111111111111111111111111111111111';
+      const otherPin =
+          '2222222222222222222222222222222222222222222222222222222222222222';
+      await mockPreferences();
+      await preferences.setCertPins({
+        'example.com': savedPin,
+        'keep.example.com': otherPin,
+      });
+      final profile = _urlProfile();
+      final gate = Completer<void>();
+      final certPinsNotifier = _GatedCertPinsNotifier(gate);
+      final recordingAction = _RecordingProfilesAction();
+      var poppedCount = 0;
+
+      await pumpEditProfile(
+        tester,
+        profile: profile,
+        onPopped: () => poppedCount++,
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          profilesActionProvider.overrideWith(() => recordingAction),
+          certPinsProvider.overrideWith(() => certPinsNotifier),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(savedPin), findsOneWidget);
+
+      final certPinRow = find.widgetWithText(
+        FormRow,
+        currentAppLocalizations.certPinSha256,
+      );
+      final certPinField = find.descendant(
+        of: certPinRow,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(certPinField, '');
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pump();
+
+      expect(certPinsNotifier.setPinCalls, 1);
+      expect(poppedCount, 0);
+      expect(recordingAction.putCalls, isEmpty);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(poppedCount, 1);
+      expect(recordingAction.putCalls, hasLength(1));
+      final (_, pinsAtPutTime) = recordingAction.putCalls.single;
+      expect(pinsAtPutTime.containsKey('example.com'), isFalse);
+      expect(pinsAtPutTime['keep.example.com'], otherPin);
+      final persisted = await preferences.getCertPins();
+      expect(persisted.containsKey('example.com'), isFalse);
+      expect(persisted['keep.example.com'], otherPin);
+    },
+  );
+
+  testWidgets(
+    'formatted SHA256 cert pin with prefix and colons normalizes and commits before updateProfile',
+    (tester) async {
+      const normalizedPin =
+          'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+      const formattedPin =
+          'SHA256:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:'
+          'AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89';
+      await mockPreferences();
+      final profile = _urlProfile();
+      final recordingAction = _RecordingProfilesAction();
+
+      await pumpEditProfile(
+        tester,
+        profile: profile,
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          profilesActionProvider.overrideWith(() => recordingAction),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      final urlField = find.byWidgetPredicate(
+        (w) => w is TextField && w.controller?.text == profile.url,
+      );
+      final certPinRow = find.widgetWithText(
+        FormRow,
+        currentAppLocalizations.certPinSha256,
+      );
+      final certPinField = find.descendant(
+        of: certPinRow,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(urlField, 'https://pinned.example.com/sub');
+      await tester.enterText(certPinField, formattedPin);
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pump(commonDuration);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(recordingAction.updateCalls, hasLength(1));
+      final (_, pinsAtUpdateTime) = recordingAction.updateCalls.single;
+      expect(pinsAtUpdateTime['pinned.example.com'], normalizedPin);
+      expect(
+        (await preferences.getCertPins())['pinned.example.com'],
+        normalizedPin,
+      );
+    },
+  );
 }

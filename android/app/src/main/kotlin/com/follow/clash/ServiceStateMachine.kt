@@ -163,15 +163,21 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     suspend fun resumeFromStandby(): Boolean {
         val currentRuntime = synchronized(runLock) { liveRuntime() }
         if (currentRuntime != null && host.isVpnInStandby()) {
-            val resumedInPlace = transitionLock.withLock {
-                if (liveRuntime() != null && host.tryExitVpnStandbyInPlace()) {
+            val resumedVpn = transitionLock.withLock {
+                val live = liveRuntime()
+                if (live != null && host.tryExitVpnStandbyInPlace()) {
                     publish()
-                    true
+                    ServiceMode.of(live.options) == ServiceMode.VPN
                 } else {
-                    false
+                    null
                 }
             }
-            if (resumedInPlace) return true
+            if (resumedVpn != null) {
+                if (resumedVpn) {
+                    host.notifyVpnStarted()
+                }
+                return true
+            }
         }
         val options = synchronized(runLock) { runtime?.options }
             ?: return handleStartActionWithResult()
@@ -413,7 +419,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
                 !isCurrent(request) -> StartFailure.SERVICE
                 kind == StartKind.START && host.isVpnInStandby() -> {
                     if (host.tryExitVpnStandbyInPlace() && adopt(request, options) != null) {
-                        null.also { publish() }
+                        publish()
+                        if (ServiceMode.of(options) == ServiceMode.VPN) {
+                            host.notifyVpnStarted()
+                        }
+                        null
                     } else {
                         transitioning(RunState.STARTING) {
                             if (runtime != null) {
