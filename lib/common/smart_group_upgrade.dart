@@ -108,13 +108,17 @@ SmartGroupUpgradeResult upgradeProxyGroupsToSmart(
         }
         filtered.add(member);
       }
-      if (filtered.isEmpty) {
+      if (filtered.isEmpty && !hasProviders) {
         nextGroups.add(entry);
         continue;
       }
       realMemberCount = filtered.length;
       if (removedHere > 0) {
-        group['proxies'] = filtered;
+        if (filtered.isEmpty) {
+          group.remove('proxies');
+        } else {
+          group['proxies'] = filtered;
+        }
       }
     }
 

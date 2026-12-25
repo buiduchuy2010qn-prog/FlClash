@@ -256,5 +256,35 @@ class AutoVpnControllerTest {
                 preferZeroRouteStandby = true,
             ),
         )
+        // Leaving Wi-Fi for 4G while in standby must resume VPN even if onCellular auto-start is off.
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = false,
+                offWifi = true,
+                hasValidatedWifi = false,
+                hasCellular = true,
+                isRunRequested = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
+        // Transient unknown SSID on trusted-Wi-Fi standby must not flap VPN awake when offWifi stays on.
+        assertEquals(
+            AutoVpnAction.NONE,
+            decideAutoVpnAction(
+                onCellular = true,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = false,
+                isRunRequested = true,
+                trustedWifiOnly = true,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "<unknown ssid>",
+                onUntrustedWifi = true,
+                isStandbyActive = true,
+                preferZeroRouteStandby = true,
+            ),
+        )
     }
 }

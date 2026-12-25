@@ -460,6 +460,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(container.read(patchClashConfigProvider).allowLan, isTrue);
       expect(rootShareCalls, 1);
+
+      // Legacy null preferred mode + rootHotspotShare: preserves root auto-share on upgrade.
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      container.read(tetherPreferredShareModeProvider.notifier).value = null;
+      container.read(runTimeProvider.notifier).value = 4;
+      await tester.pumpAndSettle();
+      expect(rootShareCalls, 2);
     },
   );
 }

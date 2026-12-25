@@ -110,6 +110,15 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     super.initState();
     _controller = sheetScrollController(context);
     if (_isAndroidMode) {
+      ref.listenManual(isStartProvider, (prev, next) {
+        if (prev == true && !next && mounted) {
+          setState(() {
+            _liveRootActive = false;
+            _clientClock.syncWithStatus(_status, rootActive: false);
+          });
+          unawaited(_refreshAndroidStatus());
+        }
+      });
       unawaited(_refreshAndroidStatus());
       unawaited(_refreshAddresses());
       _clientPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
@@ -123,7 +132,8 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       });
       _liveClockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted ||
-            (!_status.active && _liveRootActive != true) ||
+            (!_status.active &&
+                (!ref.read(isStartProvider) || _liveRootActive != true)) ||
             _toggling ||
             !ref.read(appVisibleProvider) ||
             ModalRoute.of(context)?.isCurrent == false) {
@@ -354,10 +364,19 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
           if (!mounted) return;
         }
       }
-      dialogs.showBanner(
-        enable ? l.tetherAllowLanEnabledTip : l.tetherAllowLanDisabledTip,
-        level: enable ? BannerLevel.success : BannerLevel.info,
-      );
+      final vpnUp = ref.read(isStartProvider);
+      if (enable && !vpnUp) {
+        final port = ref.read(patchClashConfigProvider).mixedPort;
+        dialogs.showBanner(
+          l.tetherProxyVpnOffSubtitle(port),
+          level: BannerLevel.warning,
+        );
+      } else {
+        dialogs.showBanner(
+          enable ? l.tetherAllowLanEnabledTip : l.tetherAllowLanDisabledTip,
+          level: enable ? BannerLevel.success : BannerLevel.info,
+        );
+      }
       if (_isAndroidMode) unawaited(_refreshAndroidStatus());
     } catch (error) {
       rollback();
@@ -613,7 +632,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
         allowLan: data.allowLan,
         isVpnRunning: data.isVpnRunning,
         rootShare: data.rootShare,
-        liveRootActive: _liveRootActive == true,
+        liveRootActive: data.isVpnRunning && _liveRootActive == true,
         hasDetectedProxyAddress: data.hasDetectedProxyAddress,
         applyError: _applyError,
         proxyAddresses: data.proxyAddresses,
@@ -644,7 +663,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   }) {
     final savedRoot = ref.watch(rootHotspotShareProvider);
     final preferredRaw = ref.watch(tetherPreferredShareModeProvider);
-    final rootShare = _liveRootActive ?? (isVpnRunning && savedRoot);
+    final rootShare = isVpnRunning && (_liveRootActive ?? savedRoot);
     final proxyAddresses = mergeAndroidProxyAddresses(
       lanGatewayIp: _lanGatewayIp,
       localIp: ref.watch(localIpProvider),

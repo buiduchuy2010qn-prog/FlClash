@@ -157,7 +157,14 @@ void main() {
     test('returns empty list when only tunnel or cellular exist', () async {
       listing([
         _FakeInterface('tun0', [_v4('172.19.0.1')]),
+        _FakeInterface('testtun0', [_v4('10.129.0.1')]),
         _FakeInterface('rmnet_data0', [_v4('10.22.0.5')]),
+        _FakeInterface('r_rmnet_data0', [_v4('10.22.0.6')]),
+        _FakeInterface('v4-ccmni0', [_v4('10.30.0.1')]),
+        _FakeInterface('clat4', [_v4('192.0.0.4')]),
+        _FakeInterface('epdg0', [_v4('10.50.0.1')]),
+        _FakeInterface('p2p0', [_v4('192.168.49.1')]),
+        _FakeInterface('wlan0', [_v4('198.18.0.1'), _v4('100.64.1.2')]),
         _FakeInterface('vEthernet (Default Switch)', [_v4('172.28.0.1')]),
       ]);
 

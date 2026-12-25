@@ -66,7 +66,7 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith(allowLan: true));
     }
-    if (preferredMode == 'rootIptables') {
+    if (preferredMode == 'rootIptables' || preferredMode == null) {
       final rootShare = await ref
           .read(rootHotspotShareProvider.notifier)
           .ensureHydrated();

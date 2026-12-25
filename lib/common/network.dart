@@ -66,6 +66,7 @@ bool _isExcludedLanInterface(String rawName) {
   }
   const excluded = [
     'tun',
+    'testtun',
     'utun',
     'tap',
     'wg',
@@ -78,9 +79,12 @@ bool _isExcludedLanInterface(String rawName) {
     'r_rmnet',
     'v4-rmnet',
     'ccmni',
+    'v4-ccmni',
     'clat',
     'epdg',
     'ims',
+    'ip_vti',
+    'xfrm',
     'p2p',
     'dummy',
   ];

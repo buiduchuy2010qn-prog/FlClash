@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.follow.clash.common.GlobalState
 import com.follow.clash.core.Core
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -383,7 +384,7 @@ internal object CellularIpHunter {
         val afterIp = waitForNewCellularIp(context, beforeIp)
         // Flush stale cellular sockets and DNS in Concord after the radio daemon restarts.
         runCatching { Core.resetNetwork() }
-        GlobalState.launch {
+        GlobalState.launch(Dispatchers.IO) {
             delay(1500L)
             runCatching { Core.resetNetwork() }
         }

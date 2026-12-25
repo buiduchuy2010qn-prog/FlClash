@@ -318,14 +318,14 @@ class _SetupProfileBuilder {
       );
       rawConfig = smartRes.config;
     }
-    if (applyEvasion) {
-      rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;
-    }
     if (applySni) {
       rawConfig = applySniOverrideToRawConfig(rawConfig, sniHost).config;
     } else if (rawConfig.containsKey('x-sni-override')) {
       rawConfig = Map<String, dynamic>.from(rawConfig)
         ..remove('x-sni-override');
+    }
+    if (applyEvasion) {
+      rawConfig = applyTlsEvasionToRawConfig(rawConfig, tlsEvasion).config;
     }
     return (rawConfig: rawConfig, profileBase: profileBase);
   }

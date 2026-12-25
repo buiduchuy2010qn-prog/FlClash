@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/sni_override.dart';
 import 'package:fl_clash/common/tls_evasion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -405,5 +406,35 @@ void main() {
         plain: 0,
       ));
     });
+
+    test(
+      'zero-rated SNI override applied before TLS evasion suppresses non-zero-rated auto decoy SNI',
+      () {
+        final raw = <String, dynamic>{
+          'proxies': [
+            {
+              'name': 'Normal-Node',
+              'type': 'vless',
+              'server': 'vps.example.net',
+              'port': 443,
+              'tls': true,
+              'servername': 'normal.example.com',
+            },
+          ],
+        };
+        final afterSni = applySniOverrideToRawConfig(
+          raw,
+          'dl.kgvn.garenanow.com',
+        ).config;
+        final afterEvasion = applyTlsEvasionToRawConfig(
+          afterSni,
+          const TlsEvasionSettings(autoDecoySni: true, tlsFragment: true),
+        ).config;
+        final node = (afterEvasion['proxies'] as List).single as Map;
+        expect(node['servername'], 'dl.kgvn.garenanow.com');
+        expect(node.containsKey('decoy-opts'), isFalse);
+        expect(node['tls-fragment'], isA<Map>());
+      },
+    );
   });
 }

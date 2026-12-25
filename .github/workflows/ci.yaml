@@ -249,6 +249,8 @@ jobs:
           cargo test --manifest-path concord/Cargo.toml \
             -p concord-config -p concord-tls -p concord-rules \
             -p concord-group -p concord-tunnel -p concord-dns -p concord-proxy --lib
+          cargo test --manifest-path concord/Cargo.toml -p xtask --bin xtask dist::environment::tests
+          cargo test --manifest-path concord/Cargo.toml -p concord-tsnet --test build_plan
 
   windows-helper-test:
     name: Windows helper test

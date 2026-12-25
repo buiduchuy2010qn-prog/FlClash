@@ -123,5 +123,40 @@ void main() {
         expect(groups[1]['type'], 'fallback');
       },
     );
+
+    test(
+      'upgrades provider-backed group whose static proxies are all dummy nodes and strips proxies',
+      () {
+        final cfg = <String, dynamic>{
+          'proxies': [
+            {
+              'name': 'Hạn sử dụng: 2027-01-01',
+              'type': 'vless',
+              'server': '1.2.3.4',
+            },
+          ],
+          'proxy-groups': [
+            {
+              'name': 'ProviderOnlyAfterStrip',
+              'type': 'url-test',
+              'proxies': ['Hạn sử dụng: 2027-01-01'],
+              'use': ['main-provider'],
+            },
+          ],
+        };
+        final res = upgradeProxyGroupsToSmart(
+          cfg,
+          enabled: true,
+          singleDeviceGuard: false,
+        );
+        expect(res.changed, isTrue);
+        expect(res.upgradedCount, 1);
+        expect(res.strippedDummyCount, 1);
+        final group = (res.config['proxy-groups'] as List).single as Map;
+        expect(group['type'], 'smart');
+        expect(group.containsKey('proxies'), isFalse);
+        expect(group['use'], ['main-provider']);
+      },
+    );
   });
 }

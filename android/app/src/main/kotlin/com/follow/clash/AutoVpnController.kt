@@ -141,7 +141,9 @@ internal fun decideAutoVpnAction(
                     AutoVpnAction.NONE
                 }
             }
-            if ((onUntrustedWifi && knownSsid) || isStandbyActive) {
+            if ((knownSsid && (onUntrustedWifi || isStandbyActive)) ||
+                (isStandbyActive && (!offWifi || hotspotActive))
+            ) {
                 return startOrResumeAction()
             }
             return AutoVpnAction.NONE
@@ -154,7 +156,7 @@ internal fun decideAutoVpnAction(
         }
         return AutoVpnAction.NONE
     }
-    if (onCellular && hasCellular) {
+    if ((onCellular || (isStandbyActive && isRunRequested)) && hasCellular) {
         return startOrResumeAction()
     }
     return AutoVpnAction.NONE
