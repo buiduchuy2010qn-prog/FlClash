@@ -408,8 +408,15 @@ internal class ShizukuTetherStatusAssembler {
         return false
     }
 
-    suspend fun toggleFromTile(context: Context, alertId: Int): ShizukuTetherManager.TileToggleResult {
+    suspend fun toggleFromTile(
+        context: Context,
+        alertId: Int,
+        setLastError: (String) -> Unit = {},
+    ): ShizukuTetherManager.TileToggleResult {
         val app = context.applicationContext
+        val preferredMode = ShizukuTetherPrefs.readPreferredShareMode(app)
+        val hasRoot = RootTetherLauncher.hasSuBinary()
+        val (privMode, _) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(app, isRunning = false)
         return toggleFromTileWith(
             isShizukuActive = ShizukuTetherManager::isActive,
             isRootActive = { RootHotspotManager.isActive },
@@ -425,8 +432,81 @@ internal class ShizukuTetherStatusAssembler {
                     },
                 )
             },
+            preferredMode = preferredMode,
+            sdkInt = Build.VERSION.SDK_INT,
+            canUseRoot = { hasRoot && RootTetherLauncher.canUseRoot() },
+            hasAdbOrShizukuPrivilege = { privMode != "none" || hasRoot },
+            isBankPrivacyActive = { com.follow.clash.DeveloperPrivacyManager.isBankPrivacyActive(app) },
+            enableRootWithAutoVpn = {
+                startWithAutoVpnWith(
+                    isStandbyActive = { VpnService.isStandbyActive },
+                    resumeFromStandby = {
+                        com.follow.clash.AutoVpnController.notifyManualAction()
+                        ServiceState.resumeFromStandby()
+                    },
+                    isVpnRunning = { ServiceState.isVpnRunning },
+                    isRunRequested = { ServiceState.isRunRequested },
+                    isRunning = { ServiceState.isRunning },
+                    runState = { ServiceState.runState.value },
+                    startVpn = { ServiceState.handleStartActionWithResult() },
+                    startTether = { vpnReady ->
+                        if (!vpnReady) {
+                            val msg = app.localizedString(
+                                CommonR.string.hotspot_tile_toast_need_vpn,
+                                "Start VPN first before sharing hotspot",
+                            )
+                            setLastError(msg)
+                            mapOf("ok" to false, "message" to msg)
+                        } else {
+                            val ok = withContext(Dispatchers.IO) { RootHotspotManager.enable(app) }
+                            if (ok) {
+                                setLastError("")
+                                mapOf("ok" to true)
+                            } else {
+                                val msg = app.localizedString(
+                                    CommonR.string.hotspot_tile_toast_need_root,
+                                    "Root access (su) and active VPN tunnel are required",
+                                )
+                                setLastError(msg)
+                                mapOf("ok" to false, "message" to msg)
+                            }
+                        }
+                    },
+                )
+            },
+            onOpenGuide = { msg -> setLastError(msg) },
+            guideMessages = TileGuideMessages(
+                proxyMode = app.localizedString(
+                    CommonR.string.hotspot_tile_toast_proxy_mode,
+                    "Proxy LAN mode is active — open FlClash Sharing Hub to enable Proxy & share via standard Wi-Fi Hotspot, or switch to Root/ADB mode.",
+                ),
+                needRoot = app.localizedString(
+                    CommonR.string.hotspot_tile_toast_need_root,
+                    "Root access (su) and active VPN tunnel are required",
+                ),
+                needAndroid11 = app.localizedString(
+                    CommonR.string.tether_err_android11_required,
+                    "VPN hotspot (testtun) requires Android 11 or newer. Switch to Root (iptables) or LAN Proxy mode.",
+                ),
+                bankPaused = app.localizedString(
+                    CommonR.string.hotspot_tile_toast_bank_paused,
+                    "Bank Debugging Privacy is active — restore debugging first before sharing VPN Wi-Fi.",
+                ),
+                needPrivilege = app.localizedString(
+                    CommonR.string.tether_err_need_privilege,
+                    "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
+                ),
+            ),
         )
     }
+
+    internal data class TileGuideMessages(
+        val proxyMode: String = "Proxy LAN mode selected",
+        val needRoot: String = "Root access required",
+        val needAndroid11: String = "Android 11+ required",
+        val bankPaused: String = "Bank privacy active",
+        val needPrivilege: String = "ADB or Shizuku setup required",
+    )
 
     internal suspend fun toggleFromTileWith(
         isShizukuActive: () -> Boolean,
@@ -435,6 +515,14 @@ internal class ShizukuTetherStatusAssembler {
         disableRoot: suspend () -> Unit,
         startWithAutoVpn: suspend () -> Map<String, Any?>,
         postFailureAlert: (String) -> Unit,
+        preferredMode: String = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
+        sdkInt: Int = 34,
+        canUseRoot: () -> Boolean = { false },
+        hasAdbOrShizukuPrivilege: () -> Boolean = { true },
+        isBankPrivacyActive: () -> Boolean = { false },
+        enableRootWithAutoVpn: (suspend () -> Map<String, Any?>)? = null,
+        onOpenGuide: (String) -> Unit = {},
+        guideMessages: TileGuideMessages = TileGuideMessages(),
     ): ShizukuTetherManager.TileToggleResult {
         val shizukuActive = isShizukuActive()
         val rootActive = isRootActive()
@@ -443,12 +531,44 @@ internal class ShizukuTetherStatusAssembler {
             if (rootActive) disableRoot()
             return ShizukuTetherManager.TileToggleResult.STOPPED
         }
-        val res = startWithAutoVpn()
-        if (res["ok"] != true) {
-            postFailureAlert(res["message"]?.toString().orEmpty())
-            return ShizukuTetherManager.TileToggleResult.START_FAILED
+        when (ShizukuTetherPrefs.normalizePreferredShareMode(preferredMode)) {
+            ShizukuTetherPrefs.MODE_PROXY_LAN -> {
+                onOpenGuide(guideMessages.proxyMode)
+                return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+            }
+            ShizukuTetherPrefs.MODE_ROOT_IPTABLES -> {
+                if (!canUseRoot()) {
+                    onOpenGuide(guideMessages.needRoot)
+                    return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                }
+                val res = (enableRootWithAutoVpn ?: startWithAutoVpn)()
+                if (res["ok"] != true) {
+                    postFailureAlert(res["message"]?.toString().orEmpty())
+                    return ShizukuTetherManager.TileToggleResult.START_FAILED
+                }
+                return ShizukuTetherManager.TileToggleResult.STARTED
+            }
+            else -> {
+                if (sdkInt in 1 until Build.VERSION_CODES.R) {
+                    onOpenGuide(guideMessages.needAndroid11)
+                    return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                }
+                if (isBankPrivacyActive() && !canUseRoot()) {
+                    onOpenGuide(guideMessages.bankPaused)
+                    return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                }
+                if (!hasAdbOrShizukuPrivilege()) {
+                    onOpenGuide(guideMessages.needPrivilege)
+                    return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                }
+                val res = startWithAutoVpn()
+                if (res["ok"] != true) {
+                    postFailureAlert(res["message"]?.toString().orEmpty())
+                    return ShizukuTetherManager.TileToggleResult.START_FAILED
+                }
+                return ShizukuTetherManager.TileToggleResult.STARTED
+            }
         }
-        return ShizukuTetherManager.TileToggleResult.STARTED
     }
 
     private companion object {

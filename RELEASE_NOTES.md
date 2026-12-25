@@ -1,5 +1,4 @@
-- Khắc phục hoàn toàn chế độ Chờ phát Wi-Fi (ADB/Shizuku testtun) trên Android 14: bỏ gọi su thừa khi Root không bật, gắn testtun ngay ở trạng thái ENABLING (0ms), xoay vòng preferTestNetworks và chỉ re-bind Wi-Fi tether 1 lần duy nhất khi điểm phát đang bật bị kẹt upstream 4G gốc.
-- Ưu tiên tuyệt đối chính sách Tự tắt điểm phát nếu rớt VPN khi mất hoặc bị thu hồi VPN kể cả ở chế độ attachOnly để chặn rò 4G trực tiếp.
-- Chặn nhánh tự phát Wi-Fi cũ khi đang Ẩn gỡ lỗi Ngân hàng hoặc đang tạm dừng Chờ phát Wi-Fi, bảo đảm không bao giờ tự bật Wi-Fi ngoài ý muốn khi VPN nối lại.
-- Tách quyền sở hữu điểm phát Wi-Fi trong helper (hotspotOwnedByHelper) để khi tiến trình app bị dừng hoặc thoát, helper chỉ gỡ testtun chứ không tắt điểm phát do người dùng bật.
-- Vá lỗi đua lệnh bất đồng bộ khi tắt Chờ phát Wi-Fi đang giữa chừng, xử lý tắt điểm phát trong 4 giây đầu sau khi gắn (DETACH_DEFERRED), hạ trạng thái Root khi áp lại iptables thất bại, hỗ trợ nút Bật Điểm phát sóng Wi-Fi ngay trên máy chỉ dùng Shizuku kèm thông báo lỗi thật, và tách khóa debounce chọn proxy theo từng profileId.
+- Sửa lỗi chọn chế độ phát Proxy LAN nhưng khi bật điểm phát sóng hoặc bấm phím tắt phát Wi-Fi vẫn tự nhảy sang ADB: tự động tắt chế độ Chờ phát Wi-Fi (ADB/Root) và tự phát theo VPN cũ khi chuyển sang hoặc bật Proxy LAN.
+- Đồng bộ phím tắt Cài đặt nhanh, thông báo VPN và widget màn hình chính theo đúng chế độ phát đã chọn (Proxy LAN, Root hoặc ADB/Shizuku), không tự chạy ADB khi đang ở Proxy LAN hoặc khi chưa đủ điều kiện.
+- Bổ sung bảng Điều kiện để bật (X/Y) ngay phía trên nút phát cho cả 3 chế độ (Android 11+, quyền ADB/Shizuku/Root, Ẩn gỡ lỗi Ngân hàng, trạng thái VPN và Điểm phát sóng), khóa nút phát khi thiếu điều kiện kèm nút sửa nhanh 1 chạm.
+- Hiển thị đồng nhất trạng thái Đang chờ phát, Tạm dừng Ẩn Bank, Proxy LAN kèm cổng và Cần thiết lập quyền trên cả danh sách chế độ lẫn thẻ Điều khiển nhanh ở Tổng quan.

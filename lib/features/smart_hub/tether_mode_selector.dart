@@ -58,6 +58,12 @@ class TetherModeSelectorSection extends StatelessWidget {
     ),
   };
 
+  String _expectedWaitMode(TetherShareMode mode) => switch (mode) {
+    TetherShareMode.autoTesttun => 'auto_testtun',
+    TetherShareMode.rootIptables => 'root_iptables',
+    TetherShareMode.proxyLan => '',
+  };
+
   (String label, Color color) _statusBadge(
     BuildContext context,
     TetherShareMode mode,
@@ -67,6 +73,23 @@ class TetherModeSelectorSection extends StatelessWidget {
     final colors = context.colorScheme;
     if (_isModeActive(mode)) {
       return (l.tetherBadgeActive, colors.success);
+    }
+    final waitMode = _expectedWaitMode(mode);
+    if (waitMode.isNotEmpty && status.waitHotspotMode == waitMode) {
+      if (status.waitHotspotPausedByBank) {
+        return (l.tetherBadgePausedBank, colors.primary);
+      }
+      if (status.waitHotspotArmed) {
+        if (status.waitHotspotState == 'waiting_permission') {
+          return (
+            mode == TetherShareMode.rootIptables
+                ? l.tetherBadgeNeedRoot
+                : l.tetherBadgeNeedAdb,
+            colors.warning,
+          );
+        }
+        return (l.tetherBadgeWaiting, colors.primary);
+      }
     }
     if (mode == TetherShareMode.proxyLan && allowLan && !isVpnRunning) {
       return (l.tetherProxyNeedsVpnBadge, colors.warning);

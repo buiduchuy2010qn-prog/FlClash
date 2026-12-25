@@ -354,4 +354,156 @@ class HotspotAutoHookControllerTest {
             ),
         )
     }
+
+    @Test
+    fun tileToggleRespectsPreferredShareModeAndBlocksUnmetPrerequisites() {
+        val assembler = ShizukuTetherStatusAssembler()
+        var adbStarts = 0
+        var rootStarts = 0
+        var guidedMsg = ""
+
+        val proxyRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    adbStarts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                preferredMode = ShizukuTetherPrefs.MODE_PROXY_LAN,
+                enableRootWithAutoVpn = {
+                    rootStarts++
+                    mapOf("ok" to true)
+                },
+                onOpenGuide = { guidedMsg = it },
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.OPEN_GUIDE, proxyRes)
+        assertEquals(0, adbStarts)
+        assertEquals(0, rootStarts)
+        assertTrue(guidedMsg.isNotEmpty())
+
+        guidedMsg = ""
+        val rootDeniedRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    adbStarts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                preferredMode = ShizukuTetherPrefs.MODE_ROOT_IPTABLES,
+                canUseRoot = { false },
+                enableRootWithAutoVpn = {
+                    rootStarts++
+                    mapOf("ok" to true)
+                },
+                onOpenGuide = { guidedMsg = it },
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.OPEN_GUIDE, rootDeniedRes)
+        assertEquals(0, adbStarts)
+        assertEquals(0, rootStarts)
+
+        val rootOkRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    adbStarts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                preferredMode = ShizukuTetherPrefs.MODE_ROOT_IPTABLES,
+                canUseRoot = { true },
+                enableRootWithAutoVpn = {
+                    rootStarts++
+                    mapOf("ok" to true)
+                },
+                onOpenGuide = { guidedMsg = it },
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.STARTED, rootOkRes)
+        assertEquals(0, adbStarts)
+        assertEquals(1, rootStarts)
+
+        val adbNoPrivRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    adbStarts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                preferredMode = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
+                hasAdbOrShizukuPrivilege = { false },
+                onOpenGuide = { guidedMsg = it },
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.OPEN_GUIDE, adbNoPrivRes)
+        assertEquals(0, adbStarts)
+
+        val adbBankPausedRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    adbStarts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                preferredMode = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
+                hasAdbOrShizukuPrivilege = { true },
+                canUseRoot = { false },
+                isBankPrivacyActive = { true },
+                onOpenGuide = { guidedMsg = it },
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.OPEN_GUIDE, adbBankPausedRes)
+        assertEquals(0, adbStarts)
+
+        assertEquals(
+            VpnStartTetherAction.NONE,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = false,
+                rootEnableInProgress = false,
+                shizukuSessionActive = true,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = true,
+                rootActive = false,
+                rootPendingRestartRestore = false,
+                preferredShareMode = ShizukuTetherPrefs.MODE_PROXY_LAN,
+            ),
+        )
+        assertEquals(
+            VpnStartTetherAction.NONE,
+            decideVpnStartTetherAction(
+                vpnRunning = true,
+                standbyActive = false,
+                rootEnableInProgress = false,
+                shizukuSessionActive = false,
+                shizukuActive = false,
+                autoShareOnVpn = true,
+                shouldRestoreShizuku = true,
+                rootActive = false,
+                rootPendingRestartRestore = false,
+                preferredShareMode = ShizukuTetherPrefs.MODE_ROOT_IPTABLES,
+            ),
+        )
+    }
 }

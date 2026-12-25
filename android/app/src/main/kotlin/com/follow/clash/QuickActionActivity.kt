@@ -90,17 +90,30 @@ class QuickActionActivity : Activity() {
         if (intent.action == Components.ACTION_TOGGLE_HOTSPOT ||
             intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}"
         ) {
+            val appCtx = applicationContext
             if (!ShizukuTetherManager.isAnyHotspotActive()) {
-                val prepare = VpnService.prepare(this)
-                if (prepare != null) {
-                    runCatching { startActivityForResult(prepare, REQUEST_VPN_FOR_HOTSPOT) }
-                        .onFailure { finish() }
-                    return false
+                val preferred = com.follow.clash.tether.ShizukuTetherPrefs.readPreferredShareMode(appCtx)
+                if (preferred != com.follow.clash.tether.ShizukuTetherPrefs.MODE_PROXY_LAN) {
+                    val prepare = VpnService.prepare(this)
+                    if (prepare != null) {
+                        runCatching { startActivityForResult(prepare, REQUEST_VPN_FOR_HOTSPOT) }
+                            .onFailure { finish() }
+                        return false
+                    }
                 }
             }
             GlobalState.launch {
-                ShizukuTetherManager.toggleFromTile(applicationContext)
-                VpnWidgetController.refreshNow(applicationContext)
+                val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
+                VpnWidgetController.refreshNow(appCtx)
+                if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
+                    val msg = ShizukuTetherManager.getLastError(appCtx)
+                    if (msg.isNotBlank()) GlobalState.application.showToast(msg)
+                    runCatching {
+                        val launch = appCtx.packageManager.getLaunchIntentForPackage(appCtx.packageName)
+                            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        if (launch != null) appCtx.startActivity(launch)
+                    }
+                }
             }
             return true
         }

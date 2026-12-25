@@ -50,6 +50,11 @@
     <string name="hotspot_tile_label">Phát Wi-Fi VPN</string>
     <string name="hotspot_tile_subtitle_active">Đang phát qua Root</string>
     <string name="hotspot_tile_subtitle_ready">Sẵn sàng</string>
+    <string name="hotspot_tile_subtitle_proxy">Proxy LAN</string>
+    <string name="hotspot_tile_subtitle_waiting">Chờ phát Wi-Fi</string>
+    <string name="hotspot_tile_subtitle_setup">Cần thiết lập</string>
+    <string name="hotspot_tile_toast_proxy_mode">Bạn đang chọn chế độ Phát Proxy LAN — hãy mở FlClash → Phát mạng để bật Proxy và phát bằng Điểm phát sóng thường, hoặc đổi sang chế độ Root/ADB.</string>
+    <string name="hotspot_tile_toast_bank_paused">Đang bật Ẩn Gỡ lỗi Ngân hàng — hãy bật lại gỡ lỗi trước khi phát Wi-Fi VPN.</string>
     <string name="hotspot_tile_toast_enabled">Đã bật chia sẻ điểm phát VPN (Root)</string>
     <string name="hotspot_tile_toast_disabled">Đã tắt chia sẻ điểm phát VPN (Root)</string>
     <string name="hotspot_tile_toast_need_vpn">Hãy bật VPN trước khi chia sẻ điểm phát</string>

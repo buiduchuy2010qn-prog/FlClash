@@ -14956,6 +14956,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start the system Wi-Fi Hotspot directly and attach VPN'**
   String get tetherStartSystemHotspotNowDesc;
+
+  /// No description provided for @tetherReqSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prerequisites ({met}/{total})'**
+  String tetherReqSectionTitle(int met, int total);
+
+  /// No description provided for @tetherReqAllReady.
+  ///
+  /// In en, this message translates to:
+  /// **'All prerequisites met ({met}/{total})'**
+  String tetherReqAllReady(int met, int total);
+
+  /// No description provided for @tetherReqBlockedPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete first'**
+  String get tetherReqBlockedPrefix;
+
+  /// No description provided for @tetherReqSdkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 11 or newer'**
+  String get tetherReqSdkTitle;
+
+  /// No description provided for @tetherReqSdkMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported by this device'**
+  String get tetherReqSdkMet;
+
+  /// No description provided for @tetherReqSdkUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'This device runs Android 10 — switch to Root or Proxy LAN'**
+  String get tetherReqSdkUnmet;
+
+  /// No description provided for @tetherReqPrivTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System privilege (ADB / Shizuku / Root)'**
+  String get tetherReqPrivTitle;
+
+  /// No description provided for @tetherReqPrivMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready via {backend}'**
+  String tetherReqPrivMet(String backend);
+
+  /// No description provided for @tetherReqPrivUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair Wireless ADB, start Shizuku, or grant Root in the guide above'**
+  String get tetherReqPrivUnmet;
+
+  /// No description provided for @tetherReqRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Root permission (su)'**
+  String get tetherReqRootTitle;
+
+  /// No description provided for @tetherReqRootMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Root access granted'**
+  String get tetherReqRootMet;
+
+  /// No description provided for @tetherReqRootUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant Root access in Magisk / KernelSU first'**
+  String get tetherReqRootUnmet;
+
+  /// No description provided for @tetherReqBankTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Debugging not hidden by Bank Privacy'**
+  String get tetherReqBankTitle;
+
+  /// No description provided for @tetherReqBankMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for ADB / Shizuku'**
+  String get tetherReqBankMet;
+
+  /// No description provided for @tetherReqBankUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank Privacy is hiding debugging — restore debugging or use Keep USB Debug mode'**
+  String get tetherReqBankUnmet;
+
+  /// No description provided for @tetherReqVpnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN connection running'**
+  String get tetherReqVpnTitle;
+
+  /// No description provided for @tetherReqVpnMet.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN tunnel active'**
+  String get tetherReqVpnMet;
+
+  /// No description provided for @tetherReqVpnUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN first to wrap shared traffic'**
+  String get tetherReqVpnUnmet;
+
+  /// No description provided for @tetherReqLanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi Hotspot or shared LAN'**
+  String get tetherReqLanTitle;
+
+  /// No description provided for @tetherReqLanMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Clients connect via {endpoint}'**
+  String tetherReqLanMet(String endpoint);
+
+  /// No description provided for @tetherReqLanUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi'**
+  String get tetherReqLanUnmet;
+
+  /// No description provided for @tetherReqActionFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get tetherReqActionFix;
+
+  /// No description provided for @tetherReqActionStartVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Start VPN'**
+  String get tetherReqActionStartVpn;
+
+  /// No description provided for @tetherReqActionOpenHotspot.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Hotspot'**
+  String get tetherReqActionOpenHotspot;
+
+  /// No description provided for @tetherSwitchedToProxyDisarmedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off ADB/Root hotspot auto-hook so standard Wi-Fi Hotspot uses Proxy LAN cleanly'**
+  String get tetherSwitchedToProxyDisarmedTip;
+
+  /// No description provided for @tetherBadgeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Hotspot'**
+  String get tetherBadgeWaiting;
+
+  /// No description provided for @tetherBadgePausedBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · Bank Privacy'**
+  String get tetherBadgePausedBank;
+
+  /// No description provided for @quickControlHotspotWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting · {mode}'**
+  String quickControlHotspotWaiting(String mode);
+
+  /// No description provided for @quickControlHotspotProxyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy LAN · :{port}'**
+  String quickControlHotspotProxyOn(int port);
+
+  /// No description provided for @quickControlHotspotProxyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy LAN · Off'**
+  String get quickControlHotspotProxyOff;
+
+  /// No description provided for @quickControlHotspotNeedSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup required'**
+  String get quickControlHotspotNeedSetup;
 }
 
 class _AppLocalizationsDelegate

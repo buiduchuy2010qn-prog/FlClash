@@ -8706,4 +8706,115 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get tetherStartSystemHotspotNowDesc =>
       'Mở nhanh Điểm phát sóng của máy và tự gắn VPN ngay';
+
+  @override
+  String tetherReqSectionTitle(int met, int total) {
+    return 'Điều kiện để bật ($met/$total)';
+  }
+
+  @override
+  String tetherReqAllReady(int met, int total) {
+    return 'Đã đủ điều kiện ($met/$total)';
+  }
+
+  @override
+  String get tetherReqBlockedPrefix => 'Cần hoàn tất trước';
+
+  @override
+  String get tetherReqSdkTitle => 'Android 11 trở lên';
+
+  @override
+  String get tetherReqSdkMet => 'Thiết bị hỗ trợ đầy đủ';
+
+  @override
+  String get tetherReqSdkUnmet =>
+      'Máy chạy Android 10 — hãy chuyển sang Root hoặc Proxy LAN';
+
+  @override
+  String get tetherReqPrivTitle => 'Quyền hệ thống (ADB / Shizuku / Root)';
+
+  @override
+  String tetherReqPrivMet(String backend) {
+    return 'Đã sẵn sàng qua $backend';
+  }
+
+  @override
+  String get tetherReqPrivUnmet =>
+      'Ghép ADB không dây, bật Shizuku hoặc cấp Root ở hướng dẫn phía trên';
+
+  @override
+  String get tetherReqRootTitle => 'Quyền Root (su)';
+
+  @override
+  String get tetherReqRootMet => 'Đã cấp quyền Root (su)';
+
+  @override
+  String get tetherReqRootUnmet =>
+      'Chưa cấp quyền Root — bấm để kiểm tra & cấp quyền';
+
+  @override
+  String get tetherReqBankTitle => 'Không bị Ẩn gỡ lỗi Ngân hàng chặn';
+
+  @override
+  String get tetherReqBankMet => 'Không bị Ẩn gỡ lỗi chặn';
+
+  @override
+  String get tetherReqBankUnmet =>
+      'Đang ẩn gỡ lỗi Ngân hàng — bật lại gỡ lỗi hoặc chuyển chế độ Giữ Gỡ lỗi USB';
+
+  @override
+  String get tetherReqVpnTitle => 'Kết nối VPN đang chạy';
+
+  @override
+  String get tetherReqVpnMet => 'Đường hầm VPN đang hoạt động';
+
+  @override
+  String get tetherReqVpnUnmet => 'Cần bật VPN trước để bọc lưu lượng chia sẻ';
+
+  @override
+  String get tetherReqLanTitle => 'Điểm phát sóng thường hoặc chung Wi-Fi';
+
+  @override
+  String tetherReqLanMet(String endpoint) {
+    return 'Máy khác kết nối qua $endpoint';
+  }
+
+  @override
+  String get tetherReqLanUnmet =>
+      'Bật Điểm phát sóng thường trên máy (không cần ADB) hoặc nối chung Wi-Fi';
+
+  @override
+  String get tetherReqActionFix => 'Thiết lập';
+
+  @override
+  String get tetherReqActionStartVpn => 'Bật VPN';
+
+  @override
+  String get tetherReqActionOpenHotspot => 'Mở Điểm phát';
+
+  @override
+  String get tetherSwitchedToProxyDisarmedTip =>
+      'Đã tắt Chờ phát Wi-Fi (ADB/Root) để dùng Proxy LAN — bật Điểm phát sóng thường sẽ không nhảy sang ADB';
+
+  @override
+  String get tetherBadgeWaiting => 'Đang chờ phát';
+
+  @override
+  String get tetherBadgePausedBank => 'Tạm dừng · Ẩn Bank';
+
+  @override
+  String quickControlHotspotWaiting(String mode) {
+    return 'Chờ phát · $mode';
+  }
+
+  @override
+  String quickControlHotspotProxyOn(int port) {
+    return 'Proxy LAN · :$port';
+  }
+
+  @override
+  String get quickControlHotspotProxyOff => 'Proxy LAN · Chưa bật';
+
+  @override
+  String get quickControlHotspotNeedSetup => 'Cần thiết lập quyền';
 }

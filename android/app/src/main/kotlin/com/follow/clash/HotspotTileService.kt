@@ -15,7 +15,9 @@ import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
+import com.follow.clash.tether.HotspotAutoHookController
 import com.follow.clash.tether.ShizukuTetherManager
+import com.follow.clash.tether.ShizukuTetherPrefs
 import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +54,17 @@ class HotspotTileService : android.service.quicksettings.TileService() {
             (VpnService.prepare(appCtx) == null && ShizukuTetherManager.canToggleInBackground(appCtx))
         if (canToggleBg) {
             GlobalState.launch {
-                ShizukuTetherManager.toggleFromTile(appCtx)
+                val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
                 VpnWidgetController.refreshNow(appCtx)
+                if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
+                    val msg = ShizukuTetherManager.getLastError(appCtx)
+                    if (msg.isNotBlank()) GlobalState.application.showToast(msg)
+                    runCatching {
+                        val launch = appCtx.packageManager.getLaunchIntentForPackage(appCtx.packageName)
+                            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        if (launch != null) appCtx.startActivity(launch)
+                    }
+                }
             }
             return
         }
@@ -74,21 +85,36 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     }
 
     private fun updateTile(tetherActive: Boolean, rootActive: Boolean, clients: Int) {
+        val app = applicationContext
         val active = tetherActive || rootActive
+        val waitArmed = HotspotAutoHookController.isArmed(app)
+        val preferred = ShizukuTetherPrefs.readPreferredShareMode(app)
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 subtitle = when {
-                    tetherActive -> applicationContext.localizedString(
+                    tetherActive -> app.localizedString(
                         CommonR.string.hotspot_status_prefix,
                         "Hotspot: %1\$d",
                         clients,
                     )
-                    rootActive -> applicationContext.localizedString(
+                    rootActive -> app.localizedString(
                         CommonR.string.hotspot_tile_subtitle_active,
                         "Sharing via Root",
                     )
-                    else -> applicationContext.localizedString(
+                    waitArmed -> app.localizedString(
+                        CommonR.string.hotspot_tile_subtitle_waiting,
+                        "Waiting for Hotspot",
+                    )
+                    preferred == ShizukuTetherPrefs.MODE_PROXY_LAN -> app.localizedString(
+                        CommonR.string.hotspot_tile_subtitle_proxy,
+                        "Proxy LAN",
+                    )
+                    !ShizukuTetherManager.canToggleInBackground(app) -> app.localizedString(
+                        CommonR.string.hotspot_tile_subtitle_setup,
+                        "Setup required",
+                    )
+                    else -> app.localizedString(
                         CommonR.string.hotspot_tile_subtitle_ready,
                         "Ready",
                     )

@@ -55,7 +55,7 @@ object ShizukuTetherManager {
     private var lastPushedBlockedMacs: Set<String> = emptySet()
     private var watchdogJob: Job? = null
 
-    enum class TileToggleResult { STOPPED, STARTED, START_FAILED }
+    enum class TileToggleResult { STOPPED, STARTED, START_FAILED, OPEN_GUIDE }
 
     internal enum class AutomationStopReason { NONE, SLEEP_TIMER, BATTERY_LOW, IDLE_TIMEOUT }
 
@@ -195,8 +195,14 @@ object ShizukuTetherManager {
         return helper
     }
 
-    fun canToggleInBackground(context: Context): Boolean =
-        isAnyHotspotActive() || isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.hasSuBinary()
+    fun canToggleInBackground(context: Context): Boolean {
+        if (isAnyHotspotActive()) return true
+        return when (ShizukuTetherPrefs.readPreferredShareMode(context)) {
+            ShizukuTetherPrefs.MODE_PROXY_LAN -> false
+            ShizukuTetherPrefs.MODE_ROOT_IPTABLES -> RootTetherLauncher.hasSuBinary()
+            else -> isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.hasSuBinary()
+        }
+    }
 
     fun getLastError(context: Context): String = sanitizeErrorMessage(context, lastError)
 
@@ -236,39 +242,24 @@ object ShizukuTetherManager {
         ShizukuTetherStatusAndDiag.buildTetherTunOptions(allowQuic)
 
     internal fun decideAutomationStopReason(
-        nowMs: Long,
-        sleepTimerEndMs: Long,
-        batteryGuardPercent: Int,
-        batteryPercent: Int,
-        isCharging: Boolean,
-        idleAutoStopMinutes: Int,
-        clientCount: Int,
-        zeroClientsSinceMs: Long,
-        monotonicNowMs: Long = nowMs,
+        nowMs: Long, sleepTimerEndMs: Long, batteryGuardPercent: Int, batteryPercent: Int,
+        isCharging: Boolean, idleAutoStopMinutes: Int, clientCount: Int,
+        zeroClientsSinceMs: Long, monotonicNowMs: Long = nowMs,
     ): AutomationStopReason = ShizukuTetherWatchdog.decideAutomationStopReason(
         nowMs, sleepTimerEndMs, batteryGuardPercent, batteryPercent,
         isCharging, idleAutoStopMinutes, clientCount, zeroClientsSinceMs, monotonicNowMs,
     )
 
     internal fun decideWatchdogAction(
-        coreUp: Boolean,
-        svcUp: Boolean,
-        hotspotUp: Boolean,
-        hotspotSeenUp: Boolean,
-        consecutiveApDown: Int,
-        startupPolls: Int,
-        vpnRunning: Boolean,
-        vpnStartingOrRequested: Boolean,
-        consecutiveHealFailures: Int,
-        vpnGraceWaits: Int,
-        strictKillSwitch: Boolean = true,
+        coreUp: Boolean, svcUp: Boolean, hotspotUp: Boolean, hotspotSeenUp: Boolean,
+        consecutiveApDown: Int, startupPolls: Int, vpnRunning: Boolean, vpnStartingOrRequested: Boolean,
+        consecutiveHealFailures: Int, vpnGraceWaits: Int, strictKillSwitch: Boolean = true,
         apDownStrikeLimit: Int = ShizukuTetherWatchdog.WATCHDOG_AP_DOWN_STRIKES,
         apStartupGraceLimit: Int = ShizukuTetherWatchdog.WATCHDOG_AP_STARTUP_POLLS,
         healMaxAttempts: Int = ShizukuTetherWatchdog.WATCHDOG_HEAL_MAX_ATTEMPTS,
         vpnGraceLimit: Int = ShizukuTetherWatchdog.WATCHDOG_VPN_GRACE_POLLS,
         softVpnGraceLimit: Int = ShizukuTetherWatchdog.WATCHDOG_SOFT_VPN_GRACE_POLLS,
-        transientSvcMisses: Int = 0,
-        transientSvcGraceLimit: Int = 0,
+        transientSvcMisses: Int = 0, transientSvcGraceLimit: Int = 0,
     ): WatchdogAction = ShizukuTetherWatchdog.decideWatchdogAction(
         coreUp, svcUp, hotspotUp, hotspotSeenUp, consecutiveApDown, startupPolls,
         vpnRunning, vpnStartingOrRequested, consecutiveHealFailures, vpnGraceWaits,
@@ -317,7 +308,8 @@ object ShizukuTetherManager {
         includeUsb: Boolean = isIncludeUsb(context),
     ): Map<String, Any?> = statusAssembler.startWithAutoVpn(context, includeUsb) { err -> lastError = err }
 
-    suspend fun toggleFromTile(context: Context): TileToggleResult = statusAssembler.toggleFromTile(context, WATCHDOG_ALERT_ID)
+    suspend fun toggleFromTile(context: Context): TileToggleResult =
+        statusAssembler.toggleFromTile(context, WATCHDOG_ALERT_ID, ::recordControlError)
 
     fun start(
         context: Context,

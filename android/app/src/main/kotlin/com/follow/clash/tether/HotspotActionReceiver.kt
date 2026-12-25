@@ -63,11 +63,20 @@ class HotspotActionReceiver : BroadcastReceiver() {
                 GlobalState.launch {
                     try {
                         val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
-                        if (outcome == ShizukuTetherManager.TileToggleResult.START_FAILED) {
+                        if (outcome == ShizukuTetherManager.TileToggleResult.START_FAILED ||
+                            outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                        ) {
                             val err = ShizukuTetherManager.getLastError(appCtx)
                             if (shouldShowStartErrorToast(outcome, err)) {
                                 mainHandler.post {
-                                    Toast.makeText(appCtx, err, Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(appCtx, err, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
+                                runCatching {
+                                    val launch = appCtx.packageManager.getLaunchIntentForPackage(appCtx.packageName)
+                                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                    if (launch != null) appCtx.startActivity(launch)
                                 }
                             }
                         }
@@ -132,6 +141,7 @@ class HotspotActionReceiver : BroadcastReceiver() {
         internal fun shouldShowStartErrorToast(
             outcome: ShizukuTetherManager.TileToggleResult,
             lastError: String,
-        ): Boolean = outcome == ShizukuTetherManager.TileToggleResult.START_FAILED && lastError.isNotBlank()
+        ): Boolean = (outcome == ShizukuTetherManager.TileToggleResult.START_FAILED ||
+            outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) && lastError.isNotBlank()
     }
 }

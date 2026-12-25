@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/smart_hub/bank_privacy_sheet.dart';
 import 'package:fl_clash/features/smart_hub/network_doctor_sheet.dart';
 import 'package:fl_clash/features/smart_hub/network_optimize_sheet.dart';
+import 'package:fl_clash/features/smart_hub/privilege_overview_section.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -143,8 +144,11 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
   (String, Color?) _hotspotTileState(
     BuildContext context, {
     required bool isAndroid,
+    required bool isVpnRunning,
     required bool allowLan,
+    required int mixedPort,
     required bool rootHotspot,
+    required TetherShareMode? preferredMode,
   }) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
@@ -154,17 +158,57 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
         allowLan ? colors.success : null,
       );
     }
-    return switch ((_tetherStatus, rootHotspot, allowLan)) {
-      (final status?, _, _) when status.active => (
+    final status = _tetherStatus;
+    if (status != null && status.active) {
+      return (
         status.connectedClients.isNotEmpty
             ? '${l.running} · ${status.connectedClients.length}'
             : l.running,
         colors.success,
-      ),
-      (_, true, _) => (l.running, colors.success),
-      (_, _, true) => (l.allowLan, colors.success),
-      _ => (l.tetherHotspotToggle, null),
-    };
+      );
+    }
+    if (rootHotspot && isVpnRunning) {
+      return (l.running, colors.success);
+    }
+    if (status != null && status.waitHotspotPausedByBank) {
+      return (l.tetherBadgePausedBank, colors.primary);
+    }
+    if (status != null && status.waitHotspotArmed) {
+      if (status.waitHotspotState == 'waiting_permission') {
+        return (l.quickControlHotspotNeedSetup, colors.warning);
+      }
+      final modeLabel = status.waitHotspotMode == 'root_iptables'
+          ? 'Root'
+          : 'ADB';
+      return (l.quickControlHotspotWaiting(modeLabel), colors.primary);
+    }
+    if (preferredMode == TetherShareMode.proxyLan || allowLan) {
+      if (allowLan && isVpnRunning) {
+        return (l.quickControlHotspotProxyOn(mixedPort), colors.success);
+      }
+      if (allowLan && !isVpnRunning) {
+        return (l.tetherProxyNeedsVpnBadge, colors.warning);
+      }
+      return (l.quickControlHotspotProxyOff, null);
+    }
+    if (status != null) {
+      final hasRoot = status.rootAvailable || status.privilegeMode == 'root';
+      final hasPriv =
+          hasRoot ||
+          status.adbDaemonAlive ||
+          status.adbTcpActivePort > 0 ||
+          status.privilegeMode == 'adb' ||
+          status.privilegeMode == 'shizuku' ||
+          status.state == ShizukuState.ready ||
+          status.state == ShizukuState.active;
+      if (preferredMode == TetherShareMode.rootIptables && !hasRoot) {
+        return (l.quickControlHotspotNeedSetup, colors.warning);
+      }
+      if (preferredMode != TetherShareMode.rootIptables && !hasPriv) {
+        return (l.quickControlHotspotNeedSetup, colors.warning);
+      }
+    }
+    return (l.tetherHotspotToggle, null);
   }
 
   (String, Color?) _bankTileState(BuildContext context) {
@@ -209,8 +253,15 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     final customDecoy = ref.watch(customDecoySniProvider);
     final tlsFragment = ref.watch(tlsFragmentProvider);
     final rootHotspot = ref.watch(rootHotspotShareProvider);
+    final isVpnRunning = ref.watch(isStartProvider);
+    final preferredMode = parseTetherShareMode(
+      ref.watch(tetherPreferredShareModeProvider),
+    );
     final allowLan = ref.watch(
       patchClashConfigProvider.select((s) => s.allowLan),
+    );
+    final mixedPort = ref.watch(
+      patchClashConfigProvider.select((s) => s.mixedPort),
     );
     final isAndroid =
         system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
@@ -235,8 +286,11 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     final (hotspotSub, hotspotAccent) = _hotspotTileState(
       context,
       isAndroid: isAndroid,
+      isVpnRunning: isVpnRunning,
       allowLan: allowLan,
+      mixedPort: mixedPort,
       rootHotspot: rootHotspot,
+      preferredMode: preferredMode,
     );
     final (bankSub, bankAccent) = _bankTileState(context);
 

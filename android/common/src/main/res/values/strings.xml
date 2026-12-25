@@ -51,6 +51,11 @@
     <string name="hotspot_tile_label">VPN Hotspot</string>
     <string name="hotspot_tile_subtitle_active">Sharing via Root</string>
     <string name="hotspot_tile_subtitle_ready">Ready</string>
+    <string name="hotspot_tile_subtitle_proxy">Proxy LAN</string>
+    <string name="hotspot_tile_subtitle_waiting">Waiting for Hotspot</string>
+    <string name="hotspot_tile_subtitle_setup">Setup required</string>
+    <string name="hotspot_tile_toast_proxy_mode">Proxy LAN mode is active — open FlClash Sharing Hub to enable Proxy &amp; share via standard Wi-Fi Hotspot, or switch to Root/ADB mode.</string>
+    <string name="hotspot_tile_toast_bank_paused">Bank Debugging Privacy is active — restore debugging first before sharing VPN Wi-Fi.</string>
     <string name="hotspot_tile_toast_enabled">Root VPN hotspot sharing enabled</string>
     <string name="hotspot_tile_toast_disabled">Root VPN hotspot sharing disabled</string>
     <string name="hotspot_tile_toast_need_vpn">Start VPN first before sharing hotspot</string>

@@ -9,6 +9,7 @@ import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.TetherLifecycleListener
 import com.follow.clash.tether.HotspotAutoHookController
 import com.follow.clash.tether.ShizukuTetherManager
+import com.follow.clash.tether.ShizukuTetherPrefs
 import com.follow.clash.widget.VpnWidgetController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,17 +35,24 @@ internal fun decideVpnStartTetherAction(
     rootPendingRestartRestore: Boolean,
     waitPausedByBank: Boolean = false,
     bankPrivacyActive: Boolean = false,
+    preferredShareMode: String = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
 ): VpnStartTetherAction {
     if (!vpnRunning || standbyActive || rootEnableInProgress || waitPausedByBank || bankPrivacyActive) {
         return VpnStartTetherAction.NONE
     }
-    if (shizukuSessionActive) {
+    if (preferredShareMode == ShizukuTetherPrefs.MODE_PROXY_LAN) {
+        return VpnStartTetherAction.NONE
+    }
+    if (shizukuSessionActive && preferredShareMode != ShizukuTetherPrefs.MODE_ROOT_IPTABLES) {
         return VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU
     }
     if (rootPendingRestartRestore || rootActive) {
         return VpnStartTetherAction.RESTORE_ROOT
     }
-    if ((autoShareOnVpn || shouldRestoreShizuku) && !shizukuActive) {
+    if (preferredShareMode == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
+        (autoShareOnVpn || shouldRestoreShizuku) &&
+        !shizukuActive
+    ) {
         return VpnStartTetherAction.AUTO_START_SHIZUKU
     }
     return VpnStartTetherAction.NONE
@@ -91,6 +99,7 @@ class FlClashApplication : Application() {
                                 rootPendingRestartRestore = RootHotspotManager.isPendingRestartRestore,
                                 waitPausedByBank = HotspotAutoHookController.isPausedByBankPrivacy(appCtx),
                                 bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(appCtx),
+                                preferredShareMode = ShizukuTetherPrefs.readPreferredShareMode(appCtx),
                             )
                         ) {
                             VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU ->

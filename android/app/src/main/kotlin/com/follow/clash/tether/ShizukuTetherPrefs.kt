@@ -8,6 +8,8 @@ import com.follow.clash.common.postAlertNotification
 
 internal object ShizukuTetherPrefs {
     private const val PREFS_NAME = "flclash_shizuku_tether"
+    private const val FLUTTER_PREFS_NAME = "FlutterSharedPreferences"
+    private const val KEY_FLUTTER_PREFERRED_SHARE_MODE = "flutter.tether_preferred_share_mode_v1"
     private const val KEY_AUTO_SHARE_ON_VPN = "auto_share_on_vpn"
     private const val KEY_INCLUDE_USB = "tether_include_usb"
     private const val KEY_SESSION_ACTIVE = "tether_session_active"
@@ -15,8 +17,28 @@ internal object ShizukuTetherPrefs {
     private const val KEY_STRICT_KILL_SWITCH = "tether_strict_kill_switch"
     private const val KEY_MANAGED_SOFTAP_BLOCKS = "tether_managed_softap_blocks"
 
+    const val MODE_AUTO_TESTTUN = "autoTesttun"
+    const val MODE_ROOT_IPTABLES = "rootIptables"
+    const val MODE_PROXY_LAN = "proxyLan"
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    internal fun normalizePreferredShareMode(raw: String?): String = when (raw?.trim()) {
+        MODE_PROXY_LAN, "proxy_lan" -> MODE_PROXY_LAN
+        MODE_ROOT_IPTABLES, "root_iptables" -> MODE_ROOT_IPTABLES
+        MODE_AUTO_TESTTUN, "auto_testtun" -> MODE_AUTO_TESTTUN
+        else -> MODE_AUTO_TESTTUN
+    }
+
+    fun readPreferredShareMode(context: Context): String {
+        val flutterRaw = runCatching {
+            context.applicationContext
+                .getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_FLUTTER_PREFERRED_SHARE_MODE, null)
+        }.getOrNull()
+        return normalizePreferredShareMode(flutterRaw)
+    }
 
     fun isAutoShareOnVpn(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_SHARE_ON_VPN, false)

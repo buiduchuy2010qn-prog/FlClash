@@ -8287,4 +8287,115 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get tetherStartSystemHotspotNowDesc =>
       'システムの Wi-Fi ホットスポットを直接オンにして VPN を接続';
+
+  @override
+  String tetherReqSectionTitle(int met, int total) {
+    return 'Prerequisites ($met/$total)';
+  }
+
+  @override
+  String tetherReqAllReady(int met, int total) {
+    return 'All prerequisites met ($met/$total)';
+  }
+
+  @override
+  String get tetherReqBlockedPrefix => 'Complete first';
+
+  @override
+  String get tetherReqSdkTitle => 'Android 11 or newer';
+
+  @override
+  String get tetherReqSdkMet => 'Supported by this device';
+
+  @override
+  String get tetherReqSdkUnmet =>
+      'This device runs Android 10 — switch to Root or Proxy LAN';
+
+  @override
+  String get tetherReqPrivTitle => 'System privilege (ADB / Shizuku / Root)';
+
+  @override
+  String tetherReqPrivMet(String backend) {
+    return 'Ready via $backend';
+  }
+
+  @override
+  String get tetherReqPrivUnmet =>
+      'Pair Wireless ADB, start Shizuku, or grant Root in the guide above';
+
+  @override
+  String get tetherReqRootTitle => 'Root permission (su)';
+
+  @override
+  String get tetherReqRootMet => 'Root access granted';
+
+  @override
+  String get tetherReqRootUnmet =>
+      'Grant Root access in Magisk / KernelSU first';
+
+  @override
+  String get tetherReqBankTitle => 'Debugging not hidden by Bank Privacy';
+
+  @override
+  String get tetherReqBankMet => 'Ready for ADB / Shizuku';
+
+  @override
+  String get tetherReqBankUnmet =>
+      'Bank Privacy is hiding debugging — restore debugging or use Keep USB Debug mode';
+
+  @override
+  String get tetherReqVpnTitle => 'VPN connection running';
+
+  @override
+  String get tetherReqVpnMet => 'VPN tunnel active';
+
+  @override
+  String get tetherReqVpnUnmet => 'Start VPN first to wrap shared traffic';
+
+  @override
+  String get tetherReqLanTitle => 'Wi-Fi Hotspot or shared LAN';
+
+  @override
+  String tetherReqLanMet(String endpoint) {
+    return 'Clients connect via $endpoint';
+  }
+
+  @override
+  String get tetherReqLanUnmet =>
+      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+
+  @override
+  String get tetherReqActionFix => 'Set up';
+
+  @override
+  String get tetherReqActionStartVpn => 'Start VPN';
+
+  @override
+  String get tetherReqActionOpenHotspot => 'Open Hotspot';
+
+  @override
+  String get tetherSwitchedToProxyDisarmedTip =>
+      'Turned off ADB/Root hotspot auto-hook so standard Wi-Fi Hotspot uses Proxy LAN cleanly';
+
+  @override
+  String get tetherBadgeWaiting => 'Waiting for Hotspot';
+
+  @override
+  String get tetherBadgePausedBank => 'Paused · Bank Privacy';
+
+  @override
+  String quickControlHotspotWaiting(String mode) {
+    return 'Waiting · $mode';
+  }
+
+  @override
+  String quickControlHotspotProxyOn(int port) {
+    return 'Proxy LAN · :$port';
+  }
+
+  @override
+  String get quickControlHotspotProxyOff => 'Proxy LAN · Off';
+
+  @override
+  String get quickControlHotspotNeedSetup => 'Setup required';
 }

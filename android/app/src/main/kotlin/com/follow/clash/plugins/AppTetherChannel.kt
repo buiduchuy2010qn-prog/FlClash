@@ -2,6 +2,7 @@ package com.follow.clash.plugins
 
 import android.content.Context
 import com.follow.clash.AutoVpnController
+import com.follow.clash.HotspotTileService
 import com.follow.clash.RootHotspotManager
 import com.follow.clash.ServiceState
 import com.follow.clash.adbpair.AdbPairClient
@@ -111,6 +112,7 @@ internal class AppTetherChannel(
                 call.argument<Boolean>("includeUsb")?.let {
                     ShizukuTetherManager.setIncludeUsb(application, it)
                 }
+                HotspotTileService.requestSync(application)
                 ShizukuTetherManager.getStatus(application)
             }
 
