@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -17,8 +18,9 @@ class _MockApp extends Mock implements App {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await preferences.setTetherPreferredShareMode(null);
   });
 
   Future<(ProviderContainer, AppLocalizations)> pumpHub(
@@ -49,7 +51,7 @@ void main() {
     ).thenAnswer((_) async => status);
 
     tester.view
-      ..physicalSize = const Size(400, 1200)
+      ..physicalSize = const Size(420, 2200)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -59,7 +61,7 @@ void main() {
     container.listen(configProvider, (_, _) {});
     addTearDown(container.dispose);
     globalState.container = container;
-    container.read(viewSizeProvider.notifier).value = const Size(400, 1200);
+    container.read(viewSizeProvider.notifier).value = const Size(420, 2200);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
