@@ -550,7 +550,11 @@ void main() {
         expect(container.read(currentProfileProvider)?.selectedMap, {
           'Proxy': 'HK-00',
         });
-        debouncer.cancel((FunctionTag.changeProxy, 'Proxy'));
+        debouncer.cancel((
+          FunctionTag.changeProxy,
+          container.read(currentProfileIdProvider),
+          'Proxy',
+        ));
       },
     );
   });
