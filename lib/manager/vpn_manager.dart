@@ -42,6 +42,11 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
         _showRestartTip();
       }
     });
+    ref.listenManual(runningVpnOptionsProvider, (prev, next) {
+      if (prev?.enable != true && next?.enable == true) {
+        unawaited(_applyAutoShareOnVpn());
+      }
+    });
     ref.listenManual(runTimeProvider, (prev, next) {
       if (prev == null && next != null) {
         unawaited(_applyAutoShareOnVpn());
@@ -57,15 +62,27 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
     final preferredMode = await ref
         .read(tetherPreferredShareModeProvider.notifier)
         .ensureHydrated();
-    if (!mounted || !ref.read(isStartProvider)) return;
+    bool stillWanted() =>
+        mounted &&
+        ref.read(isStartProvider) &&
+        ref.read(autoShareOnVpnProvider) &&
+        ref.read(tetherPreferredShareModeProvider) == preferredMode;
+    if (!stillWanted()) return;
     final plugin = ref.read(mobileAppPluginProvider);
     final isAndroid = system.isAndroid || plugin != null;
     if (plugin != null) {
+      if (preferredMode == 'autoTesttun') return;
       final tetherStatus = await plugin.getShizukuTetherStatus();
-      if (!mounted || !ref.read(isStartProvider)) return;
+      if (!stillWanted()) return;
       if (tetherStatus.waitHotspotArmed ||
           tetherStatus.waitHotspotPausedByBank) {
         return;
+      }
+      if (tetherStatus.sdkInt > 0 && preferredMode != 'proxyLan') {
+        if (!tetherStatus.effectiveRootGranted) return;
+        try {
+          if (!await plugin.isVpnReadyForTether() || !stillWanted()) return;
+        } catch (_) {}
       }
     }
     final wantsProxyLan = !isAndroid || preferredMode == 'proxyLan';
@@ -78,11 +95,11 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
       final rootShare = await ref
           .read(rootHotspotShareProvider.notifier)
           .ensureHydrated();
-      if (rootShare && mounted && ref.read(isStartProvider)) {
+      if (rootShare && stillWanted()) {
         final ok = await ref
             .read(systemActionProvider.notifier)
             .setRootHotspotShare(true);
-        if (mounted && ref.read(isStartProvider)) {
+        if (stillWanted()) {
           ref
               .read(tetherHotspotLiveStateProvider.notifier)
               .update(rootActive: ok);

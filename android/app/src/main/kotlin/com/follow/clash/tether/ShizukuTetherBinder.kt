@@ -75,9 +75,7 @@ internal class ShizukuTetherBinder(
             isAdbBound = false
             return@synchronized bindShizukuUserService(context, onError)
         }
-        if (RootTetherLauncher.hasSuBinary() &&
-            (RootTetherLauncher.isRootConfirmed || !ShizukuTetherStatusAndDiag.isAdbReady(context))
-        ) {
+        if (RootTetherLauncher.isRootConfirmed) {
             runCatching { RootTetherLauncher.launchOrAttach(context) }.getOrNull()?.let { rootSvc ->
                 isAdbBound = true
                 service = rootSvc
@@ -90,13 +88,6 @@ internal class ShizukuTetherBinder(
             service = adbSvc
             adbSvc
         }.getOrElse { err ->
-            if (RootTetherLauncher.hasSuBinary()) {
-                runCatching { RootTetherLauncher.launchOrAttach(context) }.getOrNull()?.let { rootSvc ->
-                    isAdbBound = true
-                    service = rootSvc
-                    return@synchronized rootSvc
-                }
-            }
             onError(
                 ShizukuTetherStatusAndDiag.sanitizeErrorMessage(
                     context,

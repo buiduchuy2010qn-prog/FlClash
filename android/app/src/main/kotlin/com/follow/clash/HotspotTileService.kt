@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import com.follow.clash.common.Components
@@ -50,21 +49,10 @@ class HotspotTileService : android.service.quicksettings.TileService() {
     override fun onClick() {
         super.onClick()
         val appCtx = applicationContext
-        val canToggleBg = ShizukuTetherManager.isAnyHotspotActive() ||
-            (VpnService.prepare(appCtx) == null && ShizukuTetherManager.canToggleInBackground(appCtx))
-        if (canToggleBg) {
-            GlobalState.launch {
-                val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
+        if (ShizukuTetherManager.isAnyHotspotActive()) {
+            GlobalState.launch(Dispatchers.IO) {
+                ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = true)
                 VpnWidgetController.refreshNow(appCtx)
-                if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
-                    val msg = ShizukuTetherManager.getLastError(appCtx)
-                    if (msg.isNotBlank()) GlobalState.application.showToast(msg)
-                    runCatching {
-                        val launch = appCtx.packageManager.getLaunchIntentForPackage(appCtx.packageName)
-                            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        if (launch != null) appCtx.startActivity(launch)
-                    }
-                }
             }
             return
         }

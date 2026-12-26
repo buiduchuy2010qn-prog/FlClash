@@ -5,6 +5,7 @@ import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/manager/manager.dart';
@@ -115,7 +116,13 @@ class ApplicationState extends ConsumerState<Application> {
       unawaited(
         ref.read(profilesActionProvider.notifier).addProfileFromLink(url),
       );
-    });
+    }, onOpenSharing: _openSharing);
+  }
+
+  Future<void> _openSharing() async {
+    final overlay = globalState.navigatorKey.currentState?.overlay;
+    if (!system.isAndroid || overlay == null) return;
+    await showTetherHubSheet(overlay.context);
   }
 
   void _autoUpdateProfilesTask() {

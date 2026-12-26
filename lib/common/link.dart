@@ -91,10 +91,15 @@ class LinkManager {
       Platform.isAndroid ? androidLinks() : desktopLinks();
 
   Future<void> initAppLinksListen(
-    Function(String url) installConfigCallBack,
-  ) async {
+    Function(String url) installConfigCallBack, {
+    VoidCallback? onOpenSharing,
+  }) async {
     destroy();
     subscription = uriLinkStream().listen((uri) {
+      if (uri.toString() == 'flclash://sharing') {
+        onOpenSharing?.call();
+        return;
+      }
       _handle(uri, installConfigCallBack);
     });
   }

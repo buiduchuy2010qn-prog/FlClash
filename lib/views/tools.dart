@@ -102,12 +102,13 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final mixedPort = ref.watch(
       patchClashConfigProvider.select((state) => state.mixedPort),
     );
-    final rootShare = ref.watch(rootHotspotShareProvider);
     final liveTether = ref.watch(tetherHotspotLiveStateProvider);
     final adbActive = isStart && liveTether.testtunActive;
-    final rootActive = isStart && (liveTether.rootActive ?? rootShare);
+    final rootActive = isStart && liveTether.rootActive == true;
     final proxyActive = isStart && allowLan;
     final anyActive = adbActive || rootActive || proxyActive;
+    final android =
+        system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
     final shareSubtitle = adbActive
         ? l.tetherToolsSubtitleWifiOn
         : rootActive
@@ -116,9 +117,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         ? l.tetherToolsSubtitleProxyOn(mixedPort)
         : (allowLan && !isStart)
         ? l.tetherProxyVpnOffSubtitle(mixedPort)
-        : (system.isAndroid
-              ? l.tetherToolsSubtitleOverview
-              : l.tetherHubSubtitle);
+        : (android ? l.tetherToolsSubtitleOverview : l.tetherHubSubtitle);
     return [
       (
         title: l.tetherHubTitle,

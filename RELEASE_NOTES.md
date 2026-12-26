@@ -1,4 +1,4 @@
-- Sửa lỗi chọn chế độ phát Proxy LAN nhưng khi bật điểm phát sóng hoặc bấm phím tắt phát Wi-Fi vẫn tự nhảy sang ADB: tự động tắt chế độ Chờ phát Wi-Fi (ADB/Root) và tự phát theo VPN cũ khi chuyển sang hoặc bật Proxy LAN.
-- Đồng bộ phím tắt Cài đặt nhanh, thông báo VPN và widget màn hình chính theo đúng chế độ phát đã chọn (Proxy LAN, Root hoặc ADB/Shizuku), không tự chạy ADB khi đang ở Proxy LAN hoặc khi chưa đủ điều kiện.
-- Bổ sung bảng Điều kiện để bật (X/Y) ngay phía trên nút phát cho cả 3 chế độ (Android 11+, quyền ADB/Shizuku/Root, Ẩn gỡ lỗi Ngân hàng, trạng thái VPN và Điểm phát sóng), khóa nút phát khi thiếu điều kiện kèm nút sửa nhanh 1 chạm.
-- Hiển thị đồng nhất trạng thái Đang chờ phát, Tạm dừng Ẩn Bank, Proxy LAN kèm cổng và Cần thiết lập quyền trên cả danh sách chế độ lẫn thẻ Điều khiển nhanh ở Tổng quan.
+- Chống chặn mở ứng dụng từ nền (BAL Android 10-16) khi bấm phím tắt Phát Wi-Fi ở Cài đặt nhanh, Thông báo VPN hoặc Widget: tự thu gọn thanh trạng thái, hiện lý do rõ ràng và mở thẳng vào Trung tâm Chia sẻ mạng (flclash://sharing) khi đang ở Proxy LAN hoặc thiếu điều kiện.
+- Chặn đánh thức ngầm dịch vụ ADB khi đang chọn chế độ Proxy LAN hoặc Root, đồng thời khóa kiểm tra điều kiện cứng ngay ở tầng Android Native (chế độ đã chọn, Android 11+, Ẩn gỡ lỗi Ngân hàng, quyền thật và VPN sẵn sàng).
+- Phân biệt quyền Root đã cấp thật (rootGranted) với máy chỉ có sẵn tệp su chưa bấm Cho phép, kèm thời gian chờ 15 giây để hộp thoại Magisk/KernelSU kịp hiển thị.
+- Tự động làm mới trạng thái và địa chỉ IP LAN ngay lập tức khi quay lại từ Cài đặt Android, đồng bộ nút LAN ở thẻ IP nội bộ sang đúng chế độ Proxy LAN, và khắc phục lỗi tab Công cụ cùng thẻ Điều khiển nhanh báo nhầm đang phát Wi-Fi Root khi mới ở trạng thái Chờ phát.

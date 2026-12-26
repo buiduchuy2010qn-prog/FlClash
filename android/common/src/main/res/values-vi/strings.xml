@@ -98,6 +98,7 @@
     <string name="shizuku_err_not_running">Dịch vụ Shizuku chưa chạy.</string>
     <string name="shizuku_err_no_permission">Chưa cấp quyền Shizuku cho FlClash.</string>
     <string name="tether_err_need_privilege">Hãy ghép nối Gỡ lỗi không dây 1 lần (hoặc chạy Shizuku) trước khi phát Wi-Fi VPN.</string>
+    <string name="tether_open_sharing">Mở cài đặt chia sẻ mạng để hoàn tất thiết lập.</string>
     <string name="tether_err_vpn_not_running">Cần bật VPN trước khi phát Wi-Fi chia sẻ mạng.</string>
     <string name="tether_err_bind_timeout">Hết thời gian kết nối dịch vụ phát mạng.</string>
     <string name="tether_err_start_failed">Không khởi chạy được cầu mạng điểm phát VPN.</string>

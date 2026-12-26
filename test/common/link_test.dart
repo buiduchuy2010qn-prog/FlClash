@@ -104,6 +104,22 @@ void main() {
     expect(received, isEmpty);
   });
 
+  test(
+    'the sharing link only opens the guide and accepts no commands',
+    () async {
+      var opened = 0;
+      await linkManager.initAppLinksListen(
+        received.add,
+        onOpenSharing: () => opened++,
+      );
+      await emit('flclash://sharing');
+      await emit('flclash://sharing?enable=true');
+      await emit('https://sharing');
+      expect(opened, 1);
+      expect(received, isEmpty);
+    },
+  );
+
   test('listening again replaces the previous subscription', () async {
     await listen();
     final first = linkManager.subscription;

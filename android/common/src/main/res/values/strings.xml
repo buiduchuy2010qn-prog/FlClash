@@ -99,6 +99,7 @@
     <string name="shizuku_err_not_running">Shizuku service is not running.</string>
     <string name="shizuku_err_no_permission">Shizuku permission is not granted.</string>
     <string name="tether_err_need_privilege">Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.</string>
+    <string name="tether_open_sharing">Open sharing settings to finish setup.</string>
     <string name="tether_err_vpn_not_running">VPN must be connected before starting hotspot sharing.</string>
     <string name="tether_err_bind_timeout">Timed out connecting to hotspot helper service.</string>
     <string name="tether_err_start_failed">Failed to start VPN hotspot tunnel.</string>

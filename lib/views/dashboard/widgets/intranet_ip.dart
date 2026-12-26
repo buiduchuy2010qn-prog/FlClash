@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/smart_hub/privilege_overview_section.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
@@ -29,6 +33,19 @@ typedef _LanRowMetrics = ({
 
 class IntranetIpCard extends ConsumerWidget {
   const IntranetIpCard({super.key});
+
+  void _changeLan(BuildContext context, WidgetRef ref, bool enable) {
+    if (enable &&
+        (system.isAndroid || ref.read(mobileAppPluginProvider) != null)) {
+      ref.read(tetherPreferredShareModeProvider.notifier).value =
+          TetherShareMode.proxyLan.name;
+      unawaited(showTetherHubSheet(context));
+      return;
+    }
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(allowLan: enable));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,9 +88,6 @@ class IntranetIpCard extends ConsumerWidget {
         : allowLan
         ? '$localIp:$port'
         : localIp;
-    void change(bool value) => ref
-        .read(patchClashConfigProvider.notifier)
-        .update((state) => state.copyWith(allowLan: value));
     return DashboardCard(
       semanticLabel: appLocalizations.intranetIP,
       child: Column(
@@ -137,8 +151,8 @@ class IntranetIpCard extends ConsumerWidget {
                     : row.padding.copyWith(left: row.titleStart),
                 radius: row.radius,
                 showIcon: showIcon,
-                onTap: () => change(!allowLan),
-                onChanged: change,
+                onTap: () => _changeLan(context, ref, !allowLan),
+                onChanged: (value) => _changeLan(context, ref, value),
               );
             },
           ),

@@ -122,28 +122,22 @@ class App extends AppIconSource {
     return Isolate.run(() => _parsePackages(packagesString));
   }
 
-  Future<bool> isInstalledAppsPermissionGranted() async {
-    return await methodChannel.invokeMethod<bool>(
-          'isInstalledAppsPermissionGranted',
-        ) ??
-        true;
-  }
+  Future<bool> isInstalledAppsPermissionGranted() async =>
+      await methodChannel.invokeMethod<bool>(
+        'isInstalledAppsPermissionGranted',
+      ) ??
+      true;
 
-  Future<bool> requestInstalledAppsPermission() async {
-    return await methodChannel.invokeMethod<bool>(
-          'requestInstalledAppsPermission',
-        ) ??
-        false;
-  }
+  Future<bool> requestInstalledAppsPermission() =>
+      _invokeBoolSafe('requestInstalledAppsPermission');
+
+  Future<bool> hasLocalNetworkPermission() =>
+      _invokeBoolSafe('hasLocalNetworkPermission');
 
   /// Android 17 drops traffic between the app and the local network until the
   /// user grants this; earlier versions answer true.
-  Future<bool> requestLocalNetworkPermission() async {
-    return await methodChannel.invokeMethod<bool>(
-          'requestLocalNetworkPermission',
-        ) ??
-        false;
-  }
+  Future<bool> requestLocalNetworkPermission() =>
+      _invokeBoolSafe('requestLocalNetworkPermission');
 
   Future<List<String>> getChinaPackageNames() async {
     final packageNamesString = await methodChannel.invokeMethod<String>(
@@ -650,16 +644,18 @@ class App extends AppIconSource {
   Future<bool> requestShizukuPermission() =>
       _invokeBoolSafe('requestShizukuPermission');
 
+  Future<bool> requestTetherRootAccess() =>
+      _invokeBoolSafe('requestTetherRootAccess');
+
+  Future<bool> isVpnReadyForTether() => _invokeBoolSafe('isVpnReadyForTether');
+
   Future<bool> openShizukuApp() => _invokeBoolSafe('openShizukuApp');
 
   Future<ShizukuTetherActionResult> startShizukuTether({
     bool? includeUsb,
-  }) async {
-    final raw = await _invokeMapSafe('startShizukuTether', {
-      'includeUsb': ?includeUsb,
-    });
-    return ShizukuTetherActionResult.fromMap(raw);
-  }
+  }) async => ShizukuTetherActionResult.fromMap(
+    await _invokeMapSafe('startShizukuTether', {'includeUsb': ?includeUsb}),
+  );
 
   Future<ShizukuTetherStatus> stopShizukuTether() =>
       _invokeTetherStatus('stopShizukuTether');

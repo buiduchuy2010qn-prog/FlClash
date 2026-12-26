@@ -31,14 +31,18 @@ internal object ShizukuTetherPrefs {
         else -> MODE_AUTO_TESTTUN
     }
 
-    fun readPreferredShareMode(context: Context): String {
+    fun readExplicitPreferredShareMode(context: Context): String? {
         val flutterRaw = runCatching {
             context.applicationContext
                 .getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_FLUTTER_PREFERRED_SHARE_MODE, null)
-        }.getOrNull()
+        }.getOrNull()?.trim()
+        if (flutterRaw.isNullOrEmpty()) return null
         return normalizePreferredShareMode(flutterRaw)
     }
+
+    fun readPreferredShareMode(context: Context): String =
+        readExplicitPreferredShareMode(context) ?: MODE_AUTO_TESTTUN
 
     fun isAutoShareOnVpn(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_SHARE_ON_VPN, false)

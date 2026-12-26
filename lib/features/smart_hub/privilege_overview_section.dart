@@ -136,15 +136,15 @@ TetherShareMode resolveDefaultTetherShareMode({
   required bool rootIptablesActive,
   TetherShareMode? preferredMode,
 }) {
+  if (preferredMode != null) {
+    return preferredMode;
+  }
   final isLegacyAndroid10 = sdkInt > 0 && sdkInt < 30;
   if (testtunActive && !isLegacyAndroid10) {
     return TetherShareMode.autoTesttun;
   }
   if (rootIptablesActive) {
     return TetherShareMode.rootIptables;
-  }
-  if (preferredMode != null) {
-    return preferredMode;
   }
   if (isLegacyAndroid10) {
     return hasRoot ? TetherShareMode.rootIptables : TetherShareMode.proxyLan;

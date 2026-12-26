@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
-import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -225,7 +224,7 @@ internal class NotificationModule(
         synchronized(notificationLock) {
             if (stopped) return
             LiveTelemetry.updateSpeedText(params.speedText)
-            val hotspotNeedsActivity = !params.hotspotActive && VpnService.prepare(service) != null
+            val hotspotNeedsActivity = !params.hotspotActive
             val structuralState = NotificationStructuralState(
                 title = params.title,
                 stopText = params.stopText,

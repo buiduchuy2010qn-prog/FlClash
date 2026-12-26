@@ -2,7 +2,9 @@ package com.follow.clash.tether
 
 import android.content.Context
 import android.os.Binder
+import android.os.Build
 import android.os.SystemClock
+import com.follow.clash.DeveloperPrivacyManager
 import com.follow.clash.RootHotspotManager
 import com.follow.clash.ServiceState
 import com.follow.clash.common.GlobalState
@@ -199,8 +201,10 @@ object ShizukuTetherManager {
         if (isAnyHotspotActive()) return true
         return when (ShizukuTetherPrefs.readPreferredShareMode(context)) {
             ShizukuTetherPrefs.MODE_PROXY_LAN -> false
-            ShizukuTetherPrefs.MODE_ROOT_IPTABLES -> RootTetherLauncher.hasSuBinary()
-            else -> isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.hasSuBinary()
+            ShizukuTetherPrefs.MODE_ROOT_IPTABLES -> RootTetherLauncher.isRootConfirmed
+            else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                (RootTetherLauncher.isRootConfirmed || !DeveloperPrivacyManager.isBankPrivacyActive(context)) &&
+                (isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.isRootConfirmed)
         }
     }
 
@@ -308,8 +312,8 @@ object ShizukuTetherManager {
         includeUsb: Boolean = isIncludeUsb(context),
     ): Map<String, Any?> = statusAssembler.startWithAutoVpn(context, includeUsb) { err -> lastError = err }
 
-    suspend fun toggleFromTile(context: Context): TileToggleResult =
-        statusAssembler.toggleFromTile(context, WATCHDOG_ALERT_ID, ::recordControlError)
+    suspend fun toggleFromTile(context: Context, stopOnly: Boolean = false): TileToggleResult =
+        statusAssembler.toggleFromTile(context, WATCHDOG_ALERT_ID, ::recordControlError, stopOnly = stopOnly)
 
     fun start(
         context: Context,

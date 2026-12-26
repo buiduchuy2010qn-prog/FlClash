@@ -2,7 +2,7 @@ package com.follow.clash
 
 import android.app.Activity
 import android.content.Intent
-import android.net.VpnService
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -39,22 +39,6 @@ class QuickActionActivity : Activity() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_VPN_FOR_HOTSPOT) {
-            if (resultCode == RESULT_OK) {
-                val appCtx = applicationContext
-                GlobalState.launch {
-                    ShizukuTetherManager.toggleFromTile(appCtx)
-                    VpnWidgetController.refreshNow(appCtx)
-                }
-            }
-            finish()
-        }
-    }
-
-    @Suppress("DEPRECATION")
     private fun handle(intent: Intent): Boolean {
         if (!isAuthorizedCaller(intent)) {
             GlobalState.log("QuickActionActivity rejected unauthorized caller for action=${intent.action}")
@@ -91,31 +75,28 @@ class QuickActionActivity : Activity() {
             intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}"
         ) {
             val appCtx = applicationContext
-            if (!ShizukuTetherManager.isAnyHotspotActive()) {
-                val preferred = com.follow.clash.tether.ShizukuTetherPrefs.readPreferredShareMode(appCtx)
-                if (preferred != com.follow.clash.tether.ShizukuTetherPrefs.MODE_PROXY_LAN) {
-                    val prepare = VpnService.prepare(this)
-                    if (prepare != null) {
-                        runCatching { startActivityForResult(prepare, REQUEST_VPN_FOR_HOTSPOT) }
-                            .onFailure { finish() }
-                        return false
+            GlobalState.launch(Dispatchers.Main.immediate) {
+                try {
+                    val outcome = withContext(Dispatchers.IO) {
+                        ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = false)
                     }
+                    if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE && !isDestroyed) {
+                        val msg = ShizukuTetherManager.getLastError(appCtx)
+                        if (msg.isNotBlank()) GlobalState.application.showToast(msg)
+                        runCatching {
+                            startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("flclash://sharing"))
+                                    .setComponent(Components.mainActivity)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                            )
+                        }
+                    }
+                } finally {
+                    VpnWidgetController.refreshNow(appCtx)
+                    finish()
                 }
             }
-            GlobalState.launch {
-                val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
-                VpnWidgetController.refreshNow(appCtx)
-                if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
-                    val msg = ShizukuTetherManager.getLastError(appCtx)
-                    if (msg.isNotBlank()) GlobalState.application.showToast(msg)
-                    runCatching {
-                        val launch = appCtx.packageManager.getLaunchIntentForPackage(appCtx.packageName)
-                            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        if (launch != null) appCtx.startActivity(launch)
-                    }
-                }
-            }
-            return true
+            return false
         }
         val action = QuickAction.entries.firstOrNull { it.action == intent.action } ?: return true
         ShortcutManagerCompat.reportShortcutUsed(this, action.shortcutId)
@@ -157,9 +138,5 @@ class QuickActionActivity : Activity() {
             launchedFromPackage = callerPkg,
             defaultHomePackage = QuickActionAuth.resolveDefaultHomePackage(applicationContext),
         )
-    }
-
-    companion object {
-        private const val REQUEST_VPN_FOR_HOTSPOT = 4091
     }
 }

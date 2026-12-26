@@ -4,19 +4,16 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import com.follow.clash.HotspotTileService
 import com.follow.clash.common.BroadcastLease
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
-import com.follow.clash.common.QuickActionAuth
 import com.follow.clash.common.R as CommonR
-import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
 import com.follow.clash.widget.VpnWidgetController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -26,60 +23,15 @@ class HotspotActionReceiver : BroadcastReceiver() {
         val appCtx = context?.applicationContext ?: GlobalState.application
         when (action) {
             Components.ACTION_TOGGLE_HOTSPOT_BG -> {
-                val wasActive = ShizukuTetherManager.isAnyHotspotActive()
-                if (shouldLaunchVpnConsentForToggle(wasActive, VpnService.prepare(appCtx) != null)) {
-                    val quick = QuickActionAuth.attach(
-                        appCtx,
-                        Components.quickActionActivity.intent.apply {
-                            this.action = "${appCtx.packageName}${HotspotTileService.ACTION_SUFFIX}"
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                        },
-                    )
-                    val started = runCatching {
-                        appCtx.startActivity(quick)
-                        true
-                    }.getOrDefault(false)
-                    VpnWidgetController.refreshNow(appCtx)
-                    if (!started) {
-                        mainHandler.post {
-                            Toast.makeText(
-                                appCtx,
-                                appCtx.localizedString(
-                                    CommonR.string.tether_err_vpn_not_running,
-                                    "VPN must be connected before starting hotspot sharing.",
-                                ),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    }
-                    return
-                }
                 val pendingResult = goAsync()
                 val lease = BroadcastLease { runCatching { pendingResult.finish() } }
                 val timeout = Runnable {
                     lease.release { GlobalState.log("HotspotActionReceiver timed out: $action") }
                 }
                 mainHandler.postDelayed(timeout, BROADCAST_TIMEOUT_MILLIS)
-                GlobalState.launch {
+                GlobalState.launch(Dispatchers.IO) {
                     try {
-                        val outcome = ShizukuTetherManager.toggleFromTile(appCtx)
-                        if (outcome == ShizukuTetherManager.TileToggleResult.START_FAILED ||
-                            outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
-                        ) {
-                            val err = ShizukuTetherManager.getLastError(appCtx)
-                            if (shouldShowStartErrorToast(outcome, err)) {
-                                mainHandler.post {
-                                    Toast.makeText(appCtx, err, Toast.LENGTH_LONG).show()
-                                }
-                            }
-                            if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
-                                runCatching {
-                                    val launch = appCtx.packageManager.getLaunchIntentForPackage(appCtx.packageName)
-                                        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                    if (launch != null) appCtx.startActivity(launch)
-                                }
-                            }
-                        }
+                        ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = true)
                         VpnWidgetController.refreshNow(appCtx)
                     } finally {
                         mainHandler.removeCallbacks(timeout)

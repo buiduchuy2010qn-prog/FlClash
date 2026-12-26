@@ -64,7 +64,7 @@ internal class AppPermissionBridge(
 
     fun requestLocalNetworkPermission(callback: (Boolean) -> Unit) = onMainThread {
         requestLocalNetworkCallback.replace(callback, supersededValue = false)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || hasLocalNetworkPermission()) {
+        if (hasLocalNetworkPermission()) {
             resolveLocalNetwork(true)
             return@onMainThread
         }
@@ -153,10 +153,11 @@ internal class AppPermissionBridge(
         else -> false
     }
 
-    private fun hasLocalNetworkPermission(): Boolean = ContextCompat.checkSelfPermission(
-        application,
-        Manifest.permission.ACCESS_LOCAL_NETWORK,
-    ) == PackageManager.PERMISSION_GRANTED
+    fun hasLocalNetworkPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+        ContextCompat.checkSelfPermission(
+            application,
+            Manifest.permission.ACCESS_LOCAL_NETWORK,
+        ) == PackageManager.PERMISSION_GRANTED
 
     private fun resolveNotification(shouldStart: Boolean) {
         isRequestingNotificationPermission = false

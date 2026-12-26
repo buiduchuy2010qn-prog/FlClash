@@ -9,6 +9,7 @@ import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.service.VpnService
 import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.tether.HotspotAutomationConfig
+import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.tether.ShizukuTetherManager
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel.Result
@@ -69,6 +70,14 @@ internal class AppTetherChannel(
                         if (cont.isActive) cont.resume(granted)
                     }
                 }
+            }
+
+            "requestTetherRootAccess" -> reply(result) {
+                RootTetherLauncher.checkRootAccess(prompt = true)
+            }
+
+            "isVpnReadyForTether" -> reply(result) {
+                ShizukuTetherManager.isVpnReadyForTether()
             }
 
             "openShizukuApp" -> onMainThread {

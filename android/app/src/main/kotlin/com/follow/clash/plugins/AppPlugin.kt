@@ -226,6 +226,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             "isInstalledAppsPermissionGranted" -> reply(result) { packageResolver.hasInstalledAppsPermission() }
             "requestInstalledAppsPermission" ->
                 permissions.requestInstalledAppsPermission { granted -> result.success(granted) }
+            "hasLocalNetworkPermission" -> result.success(permissions.hasLocalNetworkPermission())
             "requestLocalNetworkPermission" ->
                 permissions.requestLocalNetworkPermission { granted -> result.success(granted) }
             "getPackageIcon" -> reply(result) {
@@ -256,7 +257,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                     requireNotNull(call.argument<ByteArray>("der")),
                 )
             }
-            "hasRootAccess" -> reply(result) { SystemCaStore.hasRootAccess(GlobalState.application) }
+            "hasRootAccess" -> reply(result) {
+                com.follow.clash.tether.RootTetherLauncher.checkRootAccess(prompt = true) ||
+                    SystemCaStore.hasRootAccess(GlobalState.application)
+            }
             "removeCaCertificateWithRoot" -> reply(result) {
                 SystemCaStore.remove(
                     GlobalState.application,

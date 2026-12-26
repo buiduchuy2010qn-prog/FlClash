@@ -21,21 +21,21 @@ object RootTetherLauncher {
         return dirs.any { dir -> dir.isNotEmpty() && File(dir, "su").exists() }
     }
 
-    fun canUseRoot(): Boolean {
-        if (isRootConfirmed) return true
-        if (!hasSuBinary()) return false
-        return runCatching {
+    fun canUseRoot(): Boolean = isRootConfirmed || checkRootAccess()
+
+    fun checkRootAccess(prompt: Boolean = false): Boolean {
+        val granted = hasSuBinary() && runCatching {
             val proc = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
-            val finished = proc.waitFor(2500L, TimeUnit.MILLISECONDS)
+            val finished = proc.waitFor(if (prompt) 15_000L else 2500L, TimeUnit.MILLISECONDS)
             if (!finished) {
                 proc.destroyForcibly()
-                return false
+                return@runCatching false
             }
             val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
-            val ok = proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
-            if (ok) isRootConfirmed = true
-            ok
+            proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
         }.getOrDefault(false)
+        isRootConfirmed = granted
+        return granted
     }
 
     fun launchOrAttach(context: Context): ITetherService = synchronized(AdbHelperRegistry.binderLaunchLock) {

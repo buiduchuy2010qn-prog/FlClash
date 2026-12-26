@@ -92,9 +92,6 @@ internal object ShizukuTetherStatusAndDiag {
         if (isAdbReady(context, daemonAliveOverride)) {
             return "adb" to (if (isRunning) "active" else "ready")
         }
-        if (RootTetherLauncher.hasSuBinary()) {
-            return "root" to (if (isRunning) "active" else "ready")
-        }
         val pingOk = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         if (!pingOk) {
             val installed = isShizukuInstalled(context)

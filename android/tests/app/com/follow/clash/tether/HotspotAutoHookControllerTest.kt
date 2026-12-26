@@ -506,4 +506,98 @@ class HotspotAutoHookControllerTest {
             ),
         )
     }
+
+    @Test
+    fun v0998StartBlockReasonsAndStopOnlyTileGuards() {
+        assertNotNull(
+            HotspotAutoHookController.startBlockReasonFor(
+                mode = HotspotAutoHookController.MODE_AUTO_TESTTUN,
+                preferred = HotspotAutoHookController.MODE_PROXY_LAN,
+                sdk = 34,
+                startWifi = false,
+                bankPaused = false,
+                vpnReady = { true },
+                hasAdbOrShizuku = { true },
+                hasRoot = { false },
+            ),
+        )
+        assertNotNull(
+            HotspotAutoHookController.startBlockReasonFor(
+                mode = HotspotAutoHookController.MODE_ROOT_IPTABLES,
+                preferred = HotspotAutoHookController.MODE_ROOT_IPTABLES,
+                sdk = 34,
+                startWifi = false,
+                bankPaused = false,
+                vpnReady = { true },
+                hasAdbOrShizuku = { false },
+                hasRoot = { false },
+            ),
+        )
+        assertNotNull(
+            HotspotAutoHookController.startBlockReasonFor(
+                mode = HotspotAutoHookController.MODE_AUTO_TESTTUN,
+                preferred = HotspotAutoHookController.MODE_AUTO_TESTTUN,
+                sdk = 34,
+                startWifi = false,
+                bankPaused = false,
+                vpnReady = { false },
+                hasAdbOrShizuku = { true },
+                hasRoot = { false },
+            ),
+        )
+        assertEquals(
+            null,
+            HotspotAutoHookController.startBlockReasonFor(
+                mode = HotspotAutoHookController.MODE_AUTO_TESTTUN,
+                preferred = HotspotAutoHookController.MODE_AUTO_TESTTUN,
+                sdk = 34,
+                startWifi = true,
+                bankPaused = false,
+                vpnReady = { true },
+                hasAdbOrShizuku = { true },
+                hasRoot = { false },
+            ),
+        )
+
+        val assembler = ShizukuTetherStatusAssembler()
+        var starts = 0
+        val stopOnlyRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    starts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                stopOnly = true,
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.STOPPED, stopOnlyRes)
+        assertEquals(0, starts)
+
+        var guideMsg = ""
+        val needVpnRes = kotlinx.coroutines.runBlocking {
+            assembler.toggleFromTileWith(
+                isShizukuActive = { false },
+                isRootActive = { false },
+                stopShizuku = {},
+                disableRoot = {},
+                startWithAutoVpn = {
+                    starts++
+                    mapOf("ok" to true)
+                },
+                postFailureAlert = {},
+                preferredMode = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
+                hasAdbOrShizukuPrivilege = { true },
+                vpnReady = { false },
+                onOpenGuide = { guideMsg = it },
+            )
+        }
+        assertEquals(ShizukuTetherManager.TileToggleResult.OPEN_GUIDE, needVpnRes)
+        assertEquals(0, starts)
+        assertTrue(guideMsg.isNotEmpty())
+    }
 }

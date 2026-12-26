@@ -51,7 +51,14 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
         plugin.getShizukuTetherStatus(),
         actions.getBankPrivacyStatus(),
       ).wait;
+      var rootActive = false;
+      try {
+        rootActive = await actions.isRootHotspotActive();
+      } catch (_) {}
       if (!mounted) return;
+      ref
+          .read(tetherHotspotLiveStateProvider.notifier)
+          .update(testtunActive: tether.active, rootActive: rootActive);
       setState(() {
         _tetherStatus = tether;
         _bankPrivacy = bank;
@@ -192,7 +199,8 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
       return (l.quickControlHotspotProxyOff, null);
     }
     if (status != null) {
-      final hasRoot = status.rootAvailable || status.privilegeMode == 'root';
+      final hasRoot =
+          status.effectiveRootGranted || status.privilegeMode == 'root';
       final hasPriv =
           hasRoot ||
           status.adbDaemonAlive ||
@@ -343,7 +351,9 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     final autoDecoy = ref.watch(autoDecoySniProvider);
     final customDecoy = ref.watch(customDecoySniProvider);
     final tlsFragment = ref.watch(tlsFragmentProvider);
-    final rootHotspot = ref.watch(rootHotspotShareProvider);
+    final rootHotspot = ref.watch(
+      tetherHotspotLiveStateProvider.select((s) => s.rootActive == true),
+    );
     final isVpnRunning = ref.watch(isStartProvider);
     final preferredMode = parseTetherShareMode(
       ref.watch(tetherPreferredShareModeProvider),

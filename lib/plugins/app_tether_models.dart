@@ -351,6 +351,7 @@ class ShizukuTetherStatus {
     this.privilegeMode = 'none',
     this.shizukuInstalled = false,
     this.rootAvailable = false,
+    this.rootGranted,
     this.adbPaired = false,
     this.adbHelperRunning = false,
     this.adbDaemonAlive = false,
@@ -390,6 +391,7 @@ class ShizukuTetherStatus {
       privilegeMode = 'none',
       shizukuInstalled = false,
       rootAvailable = false,
+      rootGranted = false,
       adbPaired = false,
       adbHelperRunning = false,
       adbDaemonAlive = false,
@@ -441,6 +443,9 @@ class ShizukuTetherStatus {
       privilegeMode: raw['privilegeMode']?.toString() ?? 'none',
       shizukuInstalled: raw['shizukuInstalled'] == true,
       rootAvailable: raw['rootAvailable'] == true,
+      rootGranted: raw.containsKey('rootGranted')
+          ? raw['rootGranted'] == true
+          : null,
       adbPaired: raw['adbPaired'] == true,
       adbHelperRunning: raw['adbHelperRunning'] == true,
       adbDaemonAlive: raw['adbDaemonAlive'] == true,
@@ -489,7 +494,10 @@ class ShizukuTetherStatus {
   final String privilegeMode;
   final bool shizukuInstalled;
   final bool rootAvailable;
+  final bool? rootGranted;
   final bool adbPaired;
+
+  bool get effectiveRootGranted => rootGranted ?? rootAvailable;
   final bool adbHelperRunning;
   final bool adbDaemonAlive;
   final bool adbTcpMode;

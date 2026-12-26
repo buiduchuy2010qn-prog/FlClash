@@ -1,3 +1,6 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
+import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
@@ -9,15 +12,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/common_button.dart';
 
-import '../../helpers/test_app.dart';
 import '../../helpers/host_scaffold.dart';
+import '../../helpers/preferences.dart';
+import '../../helpers/test_app.dart';
 
 void main() {
   late ProviderContainer container;
+  App? plugin;
 
   setUp(() {
+    plugin = null;
     container = ProviderContainer(
-      overrides: [localIpProvider.overrideWithBuild((_, _) => '192.168.1.23')],
+      overrides: [
+        localIpProvider.overrideWithBuild((_, _) => '192.168.1.23'),
+        mobileAppPluginProvider.overrideWith((_) => plugin),
+      ],
     );
     globalState.container = container;
   });
@@ -68,6 +77,44 @@ void main() {
     expect(container.read(patchClashConfigProvider).allowLan, isTrue);
     expect(find.text('Port 7890'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Android opens Proxy LAN before changing LAN access', (
+    tester,
+  ) async {
+    final previousLister = listNetworkInterfaces;
+    listNetworkInterfaces = ({bool includeLoopback = false}) async => const [];
+    addTearDown(() => listNetworkInterfaces = previousLister);
+    await mockPreferences();
+    plugin = App();
+    const channel = MethodChannel('$packageName/app');
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.method);
+      if (call.method == 'getShizukuTetherStatus') return {'sdkInt': 34};
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await pumpCard(tester, density: DashboardDensity.mobile);
+    await tester.tap(find.byType(DashboardSwitch));
+    await tester.pumpAndSettle();
+    expect(find.byType(TetherHubSheet), findsOneWidget);
+    expect(container.read(tetherPreferredShareModeProvider), 'proxyLan');
+    expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+    expect(calls, isNot(contains('setWaitHotspotMode')));
+    expect(calls, isNot(contains('startSystemHotspotNow')));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TetherHubSheet), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('copies the address with the port once the network may use it', (

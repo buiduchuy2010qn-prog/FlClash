@@ -63,7 +63,9 @@ internal class ShizukuTetherStatusAssembler {
         )
         val installed = ShizukuTetherStatusAndDiag.isShizukuInstalled(context)
         val rootAvail = RootTetherLauncher.hasSuBinary()
+        val rootGranted = RootTetherLauncher.isRootConfirmed
         if (!isRunning &&
+            ShizukuTetherPrefs.readPreferredShareMode(context) == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
             AdbPairClient.isPaired(context) &&
             (AdbHelperRegistry.live() == null || AdbPairClient.isTcpMode(context)) &&
             !DeveloperPrivacyManager.isBankPrivacyActive(context)
@@ -90,7 +92,8 @@ internal class ShizukuTetherStatusAssembler {
         val hotspotUp = if (recentClientCache) {
             lastPolledHotspotUp
         } else {
-            runCatching { statusHelper?.isWifiHotspotActive == true }.getOrDefault(false)
+            runCatching { statusHelper?.isWifiHotspotActive }.getOrNull()
+                ?: HotspotAutoHookController.isSystemHotspotCurrentlyActive(context)
         }
         val rawClients = if (recentClientCache) {
             lastPolledClients
@@ -170,13 +173,14 @@ internal class ShizukuTetherStatusAssembler {
             shizukuActive = isRunning,
             rootActive = rootIptablesActive,
             hasAdbOrShizuku = privilegeMode != "none",
-            hasRoot = rootAvail,
+            hasRoot = rootGranted,
         )
         return mapOf(
             "state" to state,
             "privilegeMode" to privilegeMode,
             "shizukuInstalled" to installed,
             "rootAvailable" to rootAvail,
+            "rootGranted" to rootGranted,
             "active" to isRunning,
             "wifiHotspotActive" to hotspotUp,
             "waitHotspotArmed" to waitHotspotArmed,
@@ -412,10 +416,10 @@ internal class ShizukuTetherStatusAssembler {
         context: Context,
         alertId: Int,
         setLastError: (String) -> Unit = {},
+        stopOnly: Boolean = false,
     ): ShizukuTetherManager.TileToggleResult {
         val app = context.applicationContext
         val preferredMode = ShizukuTetherPrefs.readPreferredShareMode(app)
-        val hasRoot = RootTetherLauncher.hasSuBinary()
         val (privMode, _) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(app, isRunning = false)
         return toggleFromTileWith(
             isShizukuActive = ShizukuTetherManager::isActive,
@@ -432,16 +436,22 @@ internal class ShizukuTetherStatusAssembler {
                     },
                 )
             },
+            stopOnly = stopOnly,
+            disarm = { if (HotspotAutoHookController.isArmed(app)) HotspotAutoHookController.disarm(app) },
             preferredMode = preferredMode,
             sdkInt = Build.VERSION.SDK_INT,
-            canUseRoot = { hasRoot && RootTetherLauncher.canUseRoot() },
-            hasAdbOrShizukuPrivilege = { privMode != "none" || hasRoot },
+            canUseRoot = { RootTetherLauncher.isRootConfirmed && RootTetherLauncher.checkRootAccess() },
+            hasAdbOrShizukuPrivilege = { privMode != "none" || RootTetherLauncher.isRootConfirmed },
             isBankPrivacyActive = { com.follow.clash.DeveloperPrivacyManager.isBankPrivacyActive(app) },
+            vpnReady = {
+                ShizukuTetherManager.isVpnReadyForTether() &&
+                    android.net.VpnService.prepare(app) == null
+            },
             enableRootWithAutoVpn = {
                 startWithAutoVpnWith(
                     isAlreadyActive = { RootHotspotManager.isActive },
                     getStatus = { ShizukuTetherManager.getStatus(app) },
-                    hasPrivilege = { hasRoot && RootTetherLauncher.canUseRoot() },
+                    hasPrivilege = { RootTetherLauncher.isRootConfirmed && RootTetherLauncher.checkRootAccess() },
                     resolvePrivilegeError = {
                         "need_root" to app.localizedString(
                             CommonR.string.hotspot_tile_toast_need_root,
@@ -506,6 +516,10 @@ internal class ShizukuTetherStatusAssembler {
                     CommonR.string.tether_err_need_privilege,
                     "Pair Wireless Debugging once (or start Shizuku) before sharing VPN hotspot.",
                 ),
+                needVpn = app.localizedString(
+                    CommonR.string.tether_err_vpn_not_running,
+                    "VPN must be connected before starting hotspot sharing.",
+                ),
             ),
         )
     }
@@ -516,6 +530,7 @@ internal class ShizukuTetherStatusAssembler {
         val needAndroid11: String = "Android 11+ required",
         val bankPaused: String = "Bank privacy active",
         val needPrivilege: String = "ADB or Shizuku setup required",
+        val needVpn: String = "Start VPN first before sharing hotspot",
     )
 
     internal suspend fun toggleFromTileWith(
@@ -525,20 +540,24 @@ internal class ShizukuTetherStatusAssembler {
         disableRoot: suspend () -> Unit,
         startWithAutoVpn: suspend () -> Map<String, Any?>,
         postFailureAlert: (String) -> Unit,
+        stopOnly: Boolean = false,
+        disarm: () -> Unit = {},
         preferredMode: String = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
         sdkInt: Int = 34,
         canUseRoot: () -> Boolean = { false },
         hasAdbOrShizukuPrivilege: () -> Boolean = { true },
         isBankPrivacyActive: () -> Boolean = { false },
+        vpnReady: () -> Boolean = { true },
         enableRootWithAutoVpn: (suspend () -> Map<String, Any?>)? = null,
         onOpenGuide: (String) -> Unit = {},
         guideMessages: TileGuideMessages = TileGuideMessages(),
     ): ShizukuTetherManager.TileToggleResult {
         val shizukuActive = isShizukuActive()
         val rootActive = isRootActive()
-        if (shizukuActive || rootActive) {
+        if (stopOnly || shizukuActive || rootActive) {
             if (shizukuActive) stopShizuku()
             if (rootActive) disableRoot()
+            if (shizukuActive || rootActive) disarm()
             return ShizukuTetherManager.TileToggleResult.STOPPED
         }
         when (ShizukuTetherPrefs.normalizePreferredShareMode(preferredMode)) {
@@ -549,6 +568,10 @@ internal class ShizukuTetherStatusAssembler {
             ShizukuTetherPrefs.MODE_ROOT_IPTABLES -> {
                 if (!canUseRoot()) {
                     onOpenGuide(guideMessages.needRoot)
+                    return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                }
+                if (!vpnReady()) {
+                    onOpenGuide(guideMessages.needVpn)
                     return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
                 }
                 val res = (enableRootWithAutoVpn ?: startWithAutoVpn)()
@@ -569,6 +592,10 @@ internal class ShizukuTetherStatusAssembler {
                 }
                 if (!hasAdbOrShizukuPrivilege()) {
                     onOpenGuide(guideMessages.needPrivilege)
+                    return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
+                }
+                if (!vpnReady()) {
+                    onOpenGuide(guideMessages.needVpn)
                     return ShizukuTetherManager.TileToggleResult.OPEN_GUIDE
                 }
                 val res = startWithAutoVpn()

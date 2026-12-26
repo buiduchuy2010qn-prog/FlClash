@@ -445,4 +445,48 @@ void main() {
       expect(find.text(l.quickControlHotspotProxyOn(7890)), findsOneWidget);
     },
   );
+
+  test(
+    'rootAvailable without rootGranted blocks Root and explicit preferredMode wins',
+    () {
+      final l = lookupAppLocalizations(const Locale('en'));
+      const ungrantedRoot = ShizukuTetherStatus(
+        state: ShizukuState.notInstalled,
+        active: false,
+        wifiHotspotActive: false,
+        autoShareOnVpn: false,
+        includeUsb: false,
+        lastError: '',
+        rootAvailable: true,
+        rootGranted: false,
+        sdkInt: 34,
+      );
+      expect(ungrantedRoot.effectiveRootGranted, isFalse);
+      final rootAccess = resolveTetherModeAccess(
+        TetherShareMode.rootIptables,
+        status: ungrantedRoot,
+        hasRoot: ungrantedRoot.effectiveRootGranted,
+      );
+      final reqs = evaluateTetherModePrerequisites(
+        l,
+        mode: TetherShareMode.rootIptables,
+        status: ungrantedRoot,
+        access: rootAccess,
+        hasRoot: ungrantedRoot.effectiveRootGranted,
+        isVpnRunning: true,
+      );
+      expect(reqs.canEnable, isFalse);
+      expect(reqs.firstBlocker?.id, TetherRequirementId.rootAccess);
+      expect(
+        resolveDefaultTetherShareMode(
+          hasRoot: true,
+          sdkInt: 34,
+          testtunActive: true,
+          rootIptablesActive: false,
+          preferredMode: TetherShareMode.proxyLan,
+        ),
+        TetherShareMode.proxyLan,
+      );
+    },
+  );
 }

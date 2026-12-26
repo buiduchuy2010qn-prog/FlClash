@@ -17,6 +17,7 @@ import com.follow.clash.common.GlobalState
 import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.service.VpnService
 import com.follow.clash.tether.AdbHelperRegistry
+import com.follow.clash.tether.HotspotAutoHookController
 import com.follow.clash.tether.HotspotClientStore
 import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.tether.ShizukuTetherManager
@@ -433,6 +434,9 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val helper = runCatching { RootTetherLauncher.launchOrAttach(app) }.getOrNull() ?: return false
         if (runCatching { helper.isWifiHotspotActive }.getOrDefault(false)) return false
+        if (HotspotAutoHookController.startBlockReason(app, HotspotAutoHookController.MODE_ROOT_IPTABLES, startWifi = true) != null) {
+            return false
+        }
         val started = runCatching { helper.startSystemWifiHotspot() }.getOrDefault(false)
         if (!started) return false
         val deadline = SystemClock.elapsedRealtime() + HOTSPOT_IFACE_WAIT_MS
@@ -502,6 +506,9 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
 
     private fun enableLocked(context: Context, autoStartSystemHotspot: Boolean = true): Boolean {
         val app = context.applicationContext
+        if (HotspotAutoHookController.startBlockReason(app, HotspotAutoHookController.MODE_ROOT_IPTABLES) != null) {
+            return false
+        }
         if (!shouldEnableHotspot(hasSuBinary = hasSuBinary(), isStandbyActive = VpnService.isStandbyActive)) {
             mutableActiveState.value = false
             setPersistedActive(app, false)
@@ -519,7 +526,7 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
         }
         val blocked = runCatching { HotspotClientStore.effectiveBlockedMacs(app) }.getOrDefault(activeBlockedMacs)
         activeBlockedMacs = sanitizeBlockedMacs(blocked).toSet()
-        val ok = runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
+        val ok = ShizukuTetherManager.isVpnReadyForTether() && runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
         if (!ok && startedHotspotNow) {
             startedSystemHotspotByRoot = false
             runCatching { AdbHelperRegistry.live()?.stopSystemWifiHotspot() }
@@ -627,7 +634,7 @@ ${blockSection}          iptables -A FLCLASH_HOTSPOT_FWD -i "${'$'}IFACE" -o "${
                             HotspotClientStore.effectiveBlockedMacs(app)
                         }.getOrDefault(activeBlockedMacs)
                         activeBlockedMacs = sanitizeBlockedMacs(blocked).toSet()
-                        val ok = runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
+                        val ok = ShizukuTetherManager.isVpnReadyForTether() && runSuScript(buildEnableScript(blockedMacs = activeBlockedMacs))
                         if (!ok) {
                             disableLocked(app, stopSystemHotspot = false)
                         }

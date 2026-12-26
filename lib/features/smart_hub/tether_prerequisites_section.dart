@@ -147,6 +147,7 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
   BankPrivacyStatus? bankPrivacy,
   String proxyEndpoint = '',
   bool hasDetectedProxyAddress = false,
+  bool lanPermissionDenied = false,
 }) {
   switch (mode) {
     case TetherShareMode.autoTesttun:
@@ -180,7 +181,9 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
         ],
       );
     case TetherShareMode.proxyLan:
-      final lanOk = status.wifiHotspotActive || hasDetectedProxyAddress;
+      final lanOk =
+          !lanPermissionDenied &&
+          (status.wifiHotspotActive || hasDetectedProxyAddress);
       return TetherModePrerequisites(
         items: [
           TetherRequirementItem(
@@ -198,8 +201,12 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
                 ? l.tetherReqLanMet(proxyEndpoint)
                 : l.tetherReqLanUnmet,
             met: lanOk,
-            blocking: false,
-            actionLabel: lanOk ? null : l.tetherReqActionOpenHotspot,
+            blocking: lanPermissionDenied,
+            actionLabel: lanOk
+                ? null
+                : (lanPermissionDenied
+                      ? l.tetherReqActionFix
+                      : l.tetherReqActionOpenHotspot),
           ),
         ],
       );
