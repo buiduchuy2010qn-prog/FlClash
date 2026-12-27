@@ -37,19 +37,21 @@ internal fun decideVpnStartTetherAction(
     bankPrivacyActive: Boolean = false,
     preferredShareMode: String = ShizukuTetherPrefs.MODE_AUTO_TESTTUN,
 ): VpnStartTetherAction {
-    if (!vpnRunning || standbyActive || rootEnableInProgress || waitPausedByBank || bankPrivacyActive) {
+    val bankActive = waitPausedByBank || bankPrivacyActive
+    if (!vpnRunning || standbyActive || rootEnableInProgress) {
         return VpnStartTetherAction.NONE
     }
     if (preferredShareMode == ShizukuTetherPrefs.MODE_PROXY_LAN) {
         return VpnStartTetherAction.NONE
     }
-    if (shizukuSessionActive && preferredShareMode != ShizukuTetherPrefs.MODE_ROOT_IPTABLES) {
+    if (!bankActive && shizukuSessionActive && preferredShareMode != ShizukuTetherPrefs.MODE_ROOT_IPTABLES) {
         return VpnStartTetherAction.RESUME_OR_HEAL_SHIZUKU
     }
     if (rootPendingRestartRestore || rootActive) {
         return VpnStartTetherAction.RESTORE_ROOT
     }
-    if (preferredShareMode == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
+    if (!bankActive &&
+        preferredShareMode == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
         (autoShareOnVpn || shouldRestoreShizuku) &&
         !shizukuActive
     ) {
@@ -83,13 +85,13 @@ class FlClashApplication : Application() {
                         if (!ServiceState.isVpnRunning || com.follow.clash.service.VpnService.isStandbyActive) {
                             return@withLock
                         }
-                        if (HotspotAutoHookController.isPausedByBankPrivacy(appCtx) ||
+                        val waitMode = HotspotAutoHookController.getMode(appCtx)
+                        val bankActive = HotspotAutoHookController.isPausedByBankPrivacy(appCtx) ||
                             DeveloperPrivacyManager.isBankPrivacyActive(appCtx)
-                        ) {
-                            return@withLock
-                        }
                         if (HotspotAutoHookController.isArmed(appCtx)) {
-                            HotspotAutoHookController.onVpnStarted(appCtx)
+                            if (waitMode == HotspotAutoHookController.MODE_ROOT_IPTABLES || !bankActive) {
+                                HotspotAutoHookController.onVpnStarted(appCtx)
+                            }
                             return@withLock
                         }
                         when (
@@ -141,7 +143,11 @@ class FlClashApplication : Application() {
                         } else {
                             ShizukuTetherManager.stopIfActive(appCtx)
                         }
-                        RootHotspotManager.disableIfActive(appCtx)
+                        if (RootHotspotManager.isPendingRestartRestore) {
+                            RootHotspotManager.disableKeepPendingRestore(appCtx)
+                        } else {
+                            RootHotspotManager.disableIfActive(appCtx)
+                        }
                     }
                 }
             }
@@ -170,10 +176,12 @@ class FlClashApplication : Application() {
         BankGuardService.sync(this)
         ShizukuTetherManager.reconcileOnAppLaunchAsync(this)
         RootHotspotManager.reconcileOnAppLaunchAsync(this)
+        com.follow.clash.tether.RootTetherLauncher.refreshRootConfirmedOnLaunchAsync(this)
         HotspotAutoHookController.onAppLaunch(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             com.follow.clash.tether.AdbTetherLauncher.registerWifiReconnectObserver(this)
-            if (com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&
+            if (ShizukuTetherPrefs.readPreferredShareMode(this) == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
+                com.follow.clash.adbpair.AdbPairClient.isPaired(this) &&
                 !DeveloperPrivacyManager.isBankPrivacyActive(this)
             ) {
                 com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(this)

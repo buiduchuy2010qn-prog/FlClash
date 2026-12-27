@@ -95,20 +95,39 @@ object HotspotAutoHookController {
         else -> MODE_NONE
     }
 
+    internal fun isVpnReadyForWaitMode(
+        vpnRunning: Boolean,
+        standbyActive: Boolean,
+        allowStandby: Boolean,
+    ): Boolean = if (allowStandby) vpnRunning else (vpnRunning && !standbyActive)
+
     internal fun startBlockReason(
         context: Context,
         mode: String,
         startWifi: Boolean = false,
         requireVpn: Boolean = true,
+        allowStandby: Boolean = false,
+        enforcePreferredMatch: Boolean = true,
     ): Int? = startBlockReasonFor(
         mode = mode,
-        preferred = ShizukuTetherPrefs.readExplicitPreferredShareMode(context)?.let(::normalizeMode),
+        preferred = if (enforcePreferredMatch) {
+            ShizukuTetherPrefs.readExplicitPreferredShareMode(context)?.let(::normalizeMode)
+        } else {
+            null
+        },
         sdk = Build.VERSION.SDK_INT,
         startWifi = startWifi,
-        bankPaused = isPausedByBankPrivacy(context) || DeveloperPrivacyManager.isBankPrivacyActive(context),
-        vpnReady = { !requireVpn || ShizukuTetherManager.isVpnReadyForTether() },
+        bankPaused = mode != MODE_ROOT_IPTABLES &&
+            (isPausedByBankPrivacy(context) || DeveloperPrivacyManager.isBankPrivacyActive(context)),
+        vpnReady = {
+            !requireVpn || isVpnReadyForWaitMode(
+                vpnRunning = ServiceState.isVpnRunning,
+                standbyActive = VpnService.isStandbyActive,
+                allowStandby = allowStandby,
+            )
+        },
         hasAdbOrShizuku = { ShizukuTetherManager.isShizukuUsable() || ShizukuTetherManager.isAdbReady(context) },
-        hasRoot = { RootTetherLauncher.isRootConfirmed && RootTetherLauncher.checkRootAccess() },
+        hasRoot = { RootTetherLauncher.checkRootAccess(context, prompt = false) },
     )
 
     internal fun startBlockReasonFor(
@@ -147,7 +166,7 @@ object HotspotAutoHookController {
         hasAdbOrShizuku: Boolean,
         hasRoot: Boolean,
     ): String {
-        if (pausedByBank) return STATE_PAUSED_BANK
+        if (pausedByBank && mode != MODE_ROOT_IPTABLES) return STATE_PAUSED_BANK
         if (!armed || mode == MODE_NONE) return STATE_OFF
         val sharing = when (mode) {
             MODE_AUTO_TESTTUN -> shizukuActive
@@ -172,8 +191,10 @@ object HotspotAutoHookController {
         bankPrivacyActive: Boolean,
         attachingNow: Boolean,
         elapsedSinceAttachMs: Long,
+        mode: String = MODE_AUTO_TESTTUN,
     ): ApEventAction {
-        if (!armed || pausedByBank || bankPrivacyActive) return ApEventAction.NONE
+        val blockedByBank = mode != MODE_ROOT_IPTABLES && (pausedByBank || bankPrivacyActive)
+        if (!armed || blockedByBank) return ApEventAction.NONE
         return when (apState) {
             WIFI_AP_STATE_ENABLING, WIFI_AP_STATE_ENABLED -> ApEventAction.ATTACH
             WIFI_AP_STATE_DISABLED -> {
@@ -195,12 +216,14 @@ object HotspotAutoHookController {
         bankPrivacyActive: Boolean,
         expectedMode: String,
         currentMode: String,
-    ): Boolean = entryGeneration == currentGeneration &&
-        armed &&
-        !pausedByBank &&
-        !bankPrivacyActive &&
-        expectedMode == currentMode &&
-        currentMode != MODE_NONE
+    ): Boolean {
+        val blockedByBank = currentMode != MODE_ROOT_IPTABLES && (pausedByBank || bankPrivacyActive)
+        return entryGeneration == currentGeneration &&
+            armed &&
+            !blockedByBank &&
+            expectedMode == currentMode &&
+            currentMode != MODE_NONE
+    }
 
     internal data class BankTransitionResult(
         val nextArmed: Boolean,
@@ -218,10 +241,10 @@ object HotspotAutoHookController {
         mode: String,
     ): BankTransitionResult {
         if (hidingForBank) {
-            if (keepHotspotMode) {
+            if (keepHotspotMode || mode == MODE_ROOT_IPTABLES) {
                 return BankTransitionResult(
                     nextArmed = currentlyArmed,
-                    nextPausedByBank = currentlyPausedByBank,
+                    nextPausedByBank = if (mode == MODE_ROOT_IPTABLES) false else currentlyPausedByBank,
                     shouldStopActiveSession = false,
                     shouldRegisterReceiver = currentlyArmed,
                     shouldWarmAdb = false,
@@ -285,7 +308,14 @@ object HotspotAutoHookController {
             disarm(app)
             return ShizukuTetherManager.getStatus(app)
         }
-        startBlockReason(app, mode)?.let { return blockedStatus(app, it) }
+        if (mode == MODE_AUTO_TESTTUN || mode == MODE_ROOT_IPTABLES) {
+            startBlockReason(app, mode, allowStandby = true, enforcePreferredMatch = false)?.let {
+                return blockedStatus(app, it)
+            }
+            ShizukuTetherPrefs.writePreferredShareModeSync(app, mode)
+        } else {
+            startBlockReason(app, mode, allowStandby = true)?.let { return blockedStatus(app, it) }
+        }
         arm(app, mode)
         return ShizukuTetherManager.getStatus(app)
     }
@@ -317,9 +347,8 @@ object HotspotAutoHookController {
         ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(app)
         }
-        if (isSystemHotspotCurrentlyActive(app) &&
-            !DeveloperPrivacyManager.isBankPrivacyActive(app)
-        ) {
+        val bankBlocked = mode != MODE_ROOT_IPTABLES && DeveloperPrivacyManager.isBankPrivacyActive(app)
+        if (isSystemHotspotCurrentlyActive(app) && !bankBlocked) {
             scheduleAttach(app, delayMs = 0L)
         }
         HotspotTileService.requestSync(app)
@@ -346,11 +375,15 @@ object HotspotAutoHookController {
 
     fun onAppLaunch(context: Context) {
         val app = context.applicationContext
-        if (isPausedByBankPrivacy(app) && !DeveloperPrivacyManager.isBankPrivacyActive(app)) {
+        val mode = getMode(app)
+        if (isPausedByBankPrivacy(app) &&
+            (mode == MODE_ROOT_IPTABLES || !DeveloperPrivacyManager.isBankPrivacyActive(app))
+        ) {
             onBankPrivacyDisabled(app)
             return
         }
-        if (isArmed(app) && !isPausedByBankPrivacy(app)) {
+        val bankBlocked = mode != MODE_ROOT_IPTABLES && isPausedByBankPrivacy(app)
+        if (isArmed(app) && !bankBlocked) {
             ensureReceiverRegistered(app)
             if (isSystemHotspotCurrentlyActive(app) &&
                 ServiceState.isVpnRunning &&
@@ -363,7 +396,10 @@ object HotspotAutoHookController {
 
     fun onVpnStarted(context: Context) {
         val app = context.applicationContext
-        if (!isArmed(app) || isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app)) {
+        val mode = getMode(app)
+        val bankBlocked = mode != MODE_ROOT_IPTABLES &&
+            (isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app))
+        if (!isArmed(app) || bankBlocked) {
             return
         }
         ensureReceiverRegistered(app)
@@ -464,19 +500,44 @@ object HotspotAutoHookController {
         val mode = getMode(app)
         val generation = armGeneration.get()
         if (!isArmed(app)) return blockedStatus(app, CommonR.string.tether_open_sharing)
-        startBlockReason(app, mode, startWifi = true)?.let { return blockedStatus(app, it) }
+        startBlockReason(app, mode, startWifi = true, allowStandby = true)?.let { return blockedStatus(app, it) }
+        if (VpnService.isStandbyActive) {
+            com.follow.clash.AutoVpnController.notifyManualAction()
+            val resumed = runCatching { runBlocking { ServiceState.resumeFromStandby() } }.getOrDefault(false)
+            if (!resumed || VpnService.isStandbyActive) {
+                return blockedStatus(app, CommonR.string.tether_err_vpn_not_running)
+            }
+        }
+        if (generation != armGeneration.get() || !isArmed(app) || getMode(app) != mode) {
+            return blockedStatus(app, CommonR.string.tether_open_sharing)
+        }
         if (isSystemHotspotCurrentlyActive(app)) {
             scheduleAttach(app, delayMs = 0L)
             return ShizukuTetherManager.getStatus(app) + ("ok" to true)
         }
+        var launchErr = ""
         val helper = runCatching {
             if (mode == MODE_ROOT_IPTABLES) RootTetherLauncher.launchOrAttach(app)
             else ShizukuTetherManager.resolveHelperForControl(app)
-        }.getOrNull() ?: return blockedStatus(app, CommonR.string.tether_err_bind_timeout)
+        }.onFailure { err ->
+            launchErr = ShizukuTetherManager.sanitizeErrorMessage(
+                app,
+                TetherUserService.unwrapThrowableMessage(err),
+            )
+        }.getOrNull()
+        if (helper == null) {
+            val specific = launchErr.ifBlank { ShizukuTetherManager.getLastError(app).trim() }
+            return if (specific.isNotBlank()) {
+                ShizukuTetherManager.recordControlError(specific)
+                ShizukuTetherManager.getStatus(app) + mapOf("ok" to false, "lastError" to specific)
+            } else {
+                blockedStatus(app, CommonR.string.tether_err_bind_timeout)
+            }
+        }
         if (generation != armGeneration.get() || !isArmed(app) || getMode(app) != mode) {
             return blockedStatus(app, CommonR.string.tether_open_sharing)
         }
-        startBlockReason(app, mode, startWifi = true)?.let { return blockedStatus(app, it) }
+        startBlockReason(app, mode, startWifi = true, allowStandby = false)?.let { return blockedStatus(app, it) }
         val started = runCatching { helper.startSystemWifiHotspot() }.getOrDefault(false)
         if (!started) {
             val helperErr = runCatching { helper.lastError }.getOrNull().orEmpty().trim()
@@ -550,10 +611,12 @@ object HotspotAutoHookController {
                             } else {
                                 Long.MAX_VALUE
                             }
+                            val mode = getMode(app)
+                            val bankBlocked = mode != MODE_ROOT_IPTABLES &&
+                                (isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app))
                             if (failAge >= ATTACH_FAILURE_COOLDOWN_MS &&
                                 isArmed(app) &&
-                                !isPausedByBankPrivacy(app) &&
-                                !DeveloperPrivacyManager.isBankPrivacyActive(app) &&
+                                !bankBlocked &&
                                 isSystemHotspotCurrentlyActive(app)
                             ) {
                                 scheduleAttach(app, delayMs = ATTACH_DEBOUNCE_MS)
@@ -600,6 +663,7 @@ object HotspotAutoHookController {
                 bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
                 attachingNow = attaching,
                 elapsedSinceAttachMs = elapsed,
+                mode = getMode(app),
             )
         ) {
             ApEventAction.ATTACH -> {
@@ -648,15 +712,18 @@ object HotspotAutoHookController {
 
     private fun performAttach(app: Context) {
         val entryGen = armGeneration.get()
-        if (!isArmed(app) || isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app)) {
+        val mode = getMode(app)
+        val bankBlocked = mode != MODE_ROOT_IPTABLES &&
+            (isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app))
+        if (!isArmed(app) || bankBlocked) {
             return
         }
-        val mode = getMode(app)
         startBlockReason(app, mode, requireVpn = false)?.let { reason ->
             ShizukuTetherManager.recordControlError(app.localizedString(reason, "Complete hotspot prerequisites first."))
             return
         }
         if (VpnService.isStandbyActive) {
+            com.follow.clash.AutoVpnController.notifyManualAction()
             runCatching { runBlocking { ServiceState.resumeFromStandby() } }
         }
         if (entryGen != armGeneration.get() || !isArmed(app) || getMode(app) != mode) return

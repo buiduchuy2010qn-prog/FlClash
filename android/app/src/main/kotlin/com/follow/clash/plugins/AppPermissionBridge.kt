@@ -62,13 +62,16 @@ internal class AppPermissionBridge(
         resolveNotification(true)
     }
 
-    fun requestLocalNetworkPermission(callback: (Boolean) -> Unit) = onMainThread {
+    fun requestLocalNetworkPermission(
+        userInitiated: Boolean = false,
+        callback: (Boolean) -> Unit,
+    ) = onMainThread {
         requestLocalNetworkCallback.replace(callback, supersededValue = false)
         if (hasLocalNetworkPermission()) {
             resolveLocalNetwork(true)
             return@onMainThread
         }
-        if (skipLocalNetworkPermissionRequest) {
+        if (!userInitiated && skipLocalNetworkPermissionRequest) {
             resolveLocalNetwork(false)
             return@onMainThread
         }
@@ -77,6 +80,22 @@ internal class AppPermissionBridge(
         }
         val activity = currentActivity()
         if (activity == null) {
+            resolveLocalNetwork(false)
+            return@onMainThread
+        }
+        val shouldRequest = shouldRequestLocalNetworkPermission(
+            userInitiated = userInitiated,
+            skipPreviouslyRequested = skipLocalNetworkPermissionRequest,
+            shouldShowRationale = if (userInitiated) {
+                ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.ACCESS_LOCAL_NETWORK,
+                )
+            } else {
+                false
+            },
+        )
+        if (!shouldRequest) {
             resolveLocalNetwork(false)
             return@onMainThread
         }
@@ -183,5 +202,15 @@ internal class AppPermissionBridge(
 
         fun isPermissionGranted(grantResults: IntArray): Boolean =
             grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+
+        fun shouldRequestLocalNetworkPermission(
+            userInitiated: Boolean,
+            skipPreviouslyRequested: Boolean,
+            shouldShowRationale: Boolean,
+        ): Boolean = if (userInitiated) {
+            !skipPreviouslyRequested || shouldShowRationale
+        } else {
+            !skipPreviouslyRequested
+        }
     }
 }

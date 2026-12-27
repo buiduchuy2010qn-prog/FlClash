@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.view.WindowManager
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.Components
@@ -24,6 +25,7 @@ class QuickActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
+            finish()
             return
         }
         if (handle(intent)) {
@@ -50,6 +52,10 @@ class QuickActionActivity : Activity() {
             val pkg = intent.getStringExtra(Components.EXTRA_BANK_PACKAGE)?.trim().orEmpty()
             if (pkg.isEmpty()) return true
             val appCtx = applicationContext
+            window?.addFlags(
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            )
             GlobalState.launch(Dispatchers.IO) {
                 try {
                     val res = DeveloperPrivacyManager.launchBankAppWithStealth(appCtx, pkg)
@@ -61,7 +67,7 @@ class QuickActionActivity : Activity() {
                     }
                 } finally {
                     withContext(Dispatchers.Main.immediate) {
-                        finish()
+                        if (!isDestroyed && !isFinishing) finish()
                     }
                 }
             }
@@ -75,25 +81,36 @@ class QuickActionActivity : Activity() {
             intent.action == "${applicationContext.packageName}${HotspotTileService.ACTION_SUFFIX}"
         ) {
             val appCtx = applicationContext
-            GlobalState.launch(Dispatchers.Main.immediate) {
-                try {
-                    val outcome = withContext(Dispatchers.IO) {
-                        ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = false)
-                    }
-                    if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE && !isDestroyed) {
-                        val msg = ShizukuTetherManager.getLastError(appCtx)
-                        if (msg.isNotBlank()) GlobalState.application.showToast(msg)
-                        runCatching {
-                            startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("flclash://sharing"))
-                                    .setComponent(Components.mainActivity)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                            )
-                        }
-                    }
+            window?.addFlags(
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            )
+            GlobalState.launch(Dispatchers.IO) {
+                val outcome = try {
+                    ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = false)
                 } finally {
-                    VpnWidgetController.refreshNow(appCtx)
-                    finish()
+                    GlobalState.launch(Dispatchers.IO) {
+                        VpnWidgetController.refreshNow(appCtx)
+                    }
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    try {
+                        if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE &&
+                            !isDestroyed && !isFinishing
+                        ) {
+                            val msg = ShizukuTetherManager.getLastError(appCtx)
+                            if (msg.isNotBlank()) GlobalState.application.showToast(msg)
+                            runCatching {
+                                startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("flclash://sharing"))
+                                        .setComponent(Components.mainActivity)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                                )
+                            }
+                        }
+                    } finally {
+                        if (!isDestroyed && !isFinishing) finish()
+                    }
                 }
             }
             return false

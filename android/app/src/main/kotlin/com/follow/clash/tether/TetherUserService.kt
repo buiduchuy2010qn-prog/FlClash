@@ -646,6 +646,10 @@ class TetherUserService() : ITetherService.Stub() {
         unregisterTetheringEventCallback(tm)
         activeTetheringTypes.clear()
         stopTestNetworkOnlyLocked(keepPreferTest = !clearPreferTest, context = context)
+        val savedBandCfg = savedSoftApConfigBeforeBandFallback
+        if (savedBandCfg != null) {
+            TetherSoftApBandFallback.restoreSoftApConfiguration(context, savedBandCfg)
+        }
         savedSoftApConfigBeforeBandFallback = null
         if (clearPreferTest) {
             if (blockedClientMacs.isNotEmpty() && context != null) {

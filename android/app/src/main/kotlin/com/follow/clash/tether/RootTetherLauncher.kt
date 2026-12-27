@@ -1,15 +1,21 @@
 package com.follow.clash.tether
 
 import android.content.Context
+import com.follow.clash.HotspotTileService
 import com.follow.clash.adbpair.AdbPairClient
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 object RootTetherLauncher {
+    private const val PREFS_NAME = "flclash_shizuku_tether"
+    internal const val KEY_ROOT_GRANTED_ONCE = "root_granted_once"
     private const val LOG_FILE = "/data/local/tmp/flclash_tether.log"
     private const val BINDER_TIMEOUT_SECONDS = 12L
+    private val launchRefreshStarted = AtomicBoolean(false)
 
     @Volatile
     var isRootConfirmed: Boolean = false
@@ -21,20 +27,83 @@ object RootTetherLauncher {
         return dirs.any { dir -> dir.isNotEmpty() && File(dir, "su").exists() }
     }
 
+    fun wasRootGrantedOnce(context: Context): Boolean = runCatching {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ROOT_GRANTED_ONCE, false)
+    }.getOrDefault(false)
+
+    private fun setRootGrantedOnce(context: Context?, granted: Boolean) {
+        if (context == null) return
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_ROOT_GRANTED_ONCE, granted)
+                .apply()
+        }
+    }
+
+    internal fun shouldRefreshRootOnLaunch(
+        hasSu: Boolean,
+        wasGrantedOnce: Boolean,
+        preferredMode: String,
+        waitMode: String,
+    ): Boolean = hasSu && (
+        wasGrantedOnce ||
+            preferredMode == ShizukuTetherPrefs.MODE_ROOT_IPTABLES ||
+            waitMode == HotspotAutoHookController.MODE_ROOT_IPTABLES
+        )
+
+    fun refreshRootConfirmedOnLaunchAsync(context: Context) {
+        val app = context.applicationContext
+        if (!launchRefreshStarted.compareAndSet(false, true)) return
+        thread(name = "flclash-root-refresh", isDaemon = true) {
+            runCatching {
+                val shouldRefresh = shouldRefreshRootOnLaunch(
+                    hasSu = hasSuBinary(),
+                    wasGrantedOnce = wasRootGrantedOnce(app),
+                    preferredMode = ShizukuTetherPrefs.readPreferredShareMode(app),
+                    waitMode = HotspotAutoHookController.getMode(app),
+                )
+                if (shouldRefresh) {
+                    val before = isRootConfirmed
+                    val after = checkRootAccess(app, prompt = false)
+                    if (before != after) {
+                        HotspotTileService.requestSync(app)
+                    }
+                }
+            }
+        }
+    }
+
     fun canUseRoot(): Boolean = isRootConfirmed || checkRootAccess()
 
-    fun checkRootAccess(prompt: Boolean = false): Boolean {
-        val granted = hasSuBinary() && runCatching {
+    fun checkRootAccess(prompt: Boolean = false): Boolean = checkRootAccess(context = null, prompt = prompt)
+
+    fun checkRootAccess(context: Context?, prompt: Boolean = false): Boolean = checkRootAccessWith(
+        hasSu = hasSuBinary(),
+        probeRoot = {
             val proc = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
             val finished = proc.waitFor(if (prompt) 15_000L else 2500L, TimeUnit.MILLISECONDS)
             if (!finished) {
                 proc.destroyForcibly()
-                return@runCatching false
+                return@probeRoot false
             }
             val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
             proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
-        }.getOrDefault(false)
+        },
+        persistGrantedOnce = { granted -> setRootGrantedOnce(context, granted) },
+    )
+
+    internal fun checkRootAccessWith(
+        hasSu: Boolean,
+        probeRoot: () -> Boolean,
+        persistGrantedOnce: (Boolean) -> Unit,
+    ): Boolean {
+        val granted = hasSu && runCatching(probeRoot).getOrDefault(false)
         isRootConfirmed = granted
+        persistGrantedOnce(granted)
         return granted
     }
 

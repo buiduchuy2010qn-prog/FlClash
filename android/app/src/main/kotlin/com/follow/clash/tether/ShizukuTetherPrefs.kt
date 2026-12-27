@@ -13,6 +13,7 @@ internal object ShizukuTetherPrefs {
     private const val KEY_AUTO_SHARE_ON_VPN = "auto_share_on_vpn"
     private const val KEY_INCLUDE_USB = "tether_include_usb"
     private const val KEY_SESSION_ACTIVE = "tether_session_active"
+    private const val KEY_ATTACH_ONLY_SESSION = "tether_attach_only_session"
     private const val KEY_SESSION_STARTED_AT_MS = "tether_session_started_at_ms"
     private const val KEY_STRICT_KILL_SWITCH = "tether_strict_kill_switch"
     private const val KEY_MANAGED_SOFTAP_BLOCKS = "tether_managed_softap_blocks"
@@ -44,6 +45,18 @@ internal object ShizukuTetherPrefs {
     fun readPreferredShareMode(context: Context): String =
         readExplicitPreferredShareMode(context) ?: MODE_AUTO_TESTTUN
 
+    fun writePreferredShareModeSync(context: Context, rawMode: String): String {
+        val normalized = normalizePreferredShareMode(rawMode)
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_FLUTTER_PREFERRED_SHARE_MODE, normalized)
+                .commit()
+        }
+        return normalized
+    }
+
     fun isAutoShareOnVpn(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_SHARE_ON_VPN, false)
 
@@ -68,19 +81,34 @@ internal object ShizukuTetherPrefs {
     fun shouldRestoreSession(context: Context): Boolean =
         prefs(context).getBoolean(KEY_SESSION_ACTIVE, false)
 
+    fun isAttachOnlySession(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ATTACH_ONLY_SESSION, false)
+
     fun clearSessionRestore(context: Context) {
-        prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, false).apply()
+        prefs(context).edit()
+            .putBoolean(KEY_SESSION_ACTIVE, false)
+            .putBoolean(KEY_ATTACH_ONLY_SESSION, false)
+            .apply()
     }
 
     fun readSessionStartedAtMs(context: Context): Long =
         prefs(context).getLong(KEY_SESSION_STARTED_AT_MS, 0L)
 
-    fun markSessionActive(context: Context, running: Boolean, startedAtMs: Long) {
+    fun markSessionActive(
+        context: Context,
+        running: Boolean,
+        startedAtMs: Long,
+        attachOnly: Boolean? = null,
+    ) {
         val editor = prefs(context).edit().putBoolean(KEY_SESSION_ACTIVE, running)
         if (running && startedAtMs > 0L) {
             editor.putLong(KEY_SESSION_STARTED_AT_MS, startedAtMs)
         } else if (!running) {
             editor.putLong(KEY_SESSION_STARTED_AT_MS, 0L)
+            editor.putBoolean(KEY_ATTACH_ONLY_SESSION, false)
+        }
+        if (running && attachOnly != null) {
+            editor.putBoolean(KEY_ATTACH_ONLY_SESSION, attachOnly)
         }
         editor.apply()
     }

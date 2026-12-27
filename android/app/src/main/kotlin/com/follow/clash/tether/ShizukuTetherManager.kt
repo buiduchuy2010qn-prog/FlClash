@@ -88,8 +88,12 @@ object ShizukuTetherManager {
 
     fun clearSessionRestore(context: Context) = ShizukuTetherPrefs.clearSessionRestore(context)
 
-    private fun markSessionActive(context: Context, running: Boolean, startedAtMs: Long = sessionStartedAtMs) =
-        ShizukuTetherPrefs.markSessionActive(context, running, startedAtMs)
+    private fun markSessionActive(
+        context: Context,
+        running: Boolean,
+        startedAtMs: Long = sessionStartedAtMs,
+        attachOnly: Boolean? = null,
+    ) = ShizukuTetherPrefs.markSessionActive(context, running, startedAtMs, attachOnly)
 
     fun isActive(): Boolean = active && (
         Core.isTetherTunRunning() ||
@@ -149,6 +153,7 @@ object ShizukuTetherManager {
                     binder.isAdbBound = reconciled.isAdbBound
                     hasAttemptedTetherThisProcess = true
                     active = true
+                    attachOnlySession = ShizukuTetherPrefs.isAttachOnlySession(appCtx)
                     val savedStart = ShizukuTetherPrefs.readSessionStartedAtMs(appCtx)
                     sessionStartedAtMs = if (savedStart > 0L) savedStart else System.currentTimeMillis()
                     if (!Core.isTetherTunRunning()) {
@@ -452,7 +457,7 @@ object ShizukuTetherManager {
             if (savedBlocked.isNotEmpty() || hadManagedBlocks) {
                 syncBlockedMacsToHelper(appCtx, svc, savedBlocked)
             }
-            markSessionActive(appCtx, true, sessionStartedAtMs)
+            markSessionActive(appCtx, true, sessionStartedAtMs, attachOnly = attachOnly)
             binder.acquireAppKeepAwakeLocks(appCtx)
             startWatchdogLocked(appCtx)
             GlobalState.log("VPN tether hotspot started via $privilegeMode ($TETHER_SUBNET_CIDR)")

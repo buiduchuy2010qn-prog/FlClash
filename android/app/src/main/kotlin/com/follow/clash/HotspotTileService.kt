@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HotspotTileService : android.service.quicksettings.TileService() {
     private var scope: CoroutineScope? = null
@@ -72,11 +73,18 @@ class HotspotTileService : android.service.quicksettings.TileService() {
         super.onStopListening()
     }
 
-    private fun updateTile(tetherActive: Boolean, rootActive: Boolean, clients: Int) {
+    private suspend fun updateTile(tetherActive: Boolean, rootActive: Boolean, clients: Int) {
         val app = applicationContext
         val active = tetherActive || rootActive
         val waitArmed = HotspotAutoHookController.isArmed(app)
         val preferred = ShizukuTetherPrefs.readPreferredShareMode(app)
+        val canToggle = if (!active && !waitArmed && preferred != ShizukuTetherPrefs.MODE_PROXY_LAN) {
+            withContext(Dispatchers.IO) {
+                ShizukuTetherManager.canToggleInBackground(app)
+            }
+        } else {
+            true
+        }
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -98,7 +106,7 @@ class HotspotTileService : android.service.quicksettings.TileService() {
                         CommonR.string.hotspot_tile_subtitle_proxy,
                         "Proxy LAN",
                     )
-                    !ShizukuTetherManager.canToggleInBackground(app) -> app.localizedString(
+                    !canToggle -> app.localizedString(
                         CommonR.string.hotspot_tile_subtitle_setup,
                         "Setup required",
                     )

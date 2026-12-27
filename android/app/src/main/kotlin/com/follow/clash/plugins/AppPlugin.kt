@@ -227,8 +227,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             "requestInstalledAppsPermission" ->
                 permissions.requestInstalledAppsPermission { granted -> result.success(granted) }
             "hasLocalNetworkPermission" -> result.success(permissions.hasLocalNetworkPermission())
-            "requestLocalNetworkPermission" ->
-                permissions.requestLocalNetworkPermission { granted -> result.success(granted) }
+            "requestLocalNetworkPermission" -> {
+                val userInitiated = call.argument<Boolean>("userInitiated") == true
+                permissions.requestLocalNetworkPermission(userInitiated = userInitiated) { granted ->
+                    result.success(granted)
+                }
+            }
             "getPackageIcon" -> reply(result) {
                 GlobalState.application.packageManager.getPackageIconPath(
                     call.argument<String>("packageName") ?: "",
@@ -258,7 +262,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 )
             }
             "hasRootAccess" -> reply(result) {
-                com.follow.clash.tether.RootTetherLauncher.checkRootAccess(prompt = true) ||
+                com.follow.clash.tether.RootTetherLauncher.isRootConfirmed ||
                     SystemCaStore.hasRootAccess(GlobalState.application)
             }
             "removeCaCertificateWithRoot" -> reply(result) {
@@ -421,7 +425,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         permissions.requestNotificationPermission(callback)
 
     fun requestLocalNetworkPermission(callback: (Boolean) -> Unit) =
-        permissions.requestLocalNetworkPermission(callback)
+        permissions.requestLocalNetworkPermission(userInitiated = false, callback = callback)
 
     internal fun prepareVpn(request: VpnConsentRequest) = permissions.prepareVpn(request)
 

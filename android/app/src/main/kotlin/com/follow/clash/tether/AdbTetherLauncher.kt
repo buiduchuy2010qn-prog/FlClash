@@ -87,10 +87,27 @@ object AdbTetherLauncher {
         return AdbHelperRegistry.isDaemonWakePortAlive(context)
     }
 
+    internal fun shouldWarmAdbDaemon(
+        preferredMode: String,
+        sdkInt: Int,
+        paired: Boolean,
+        bankPrivacyActive: Boolean,
+    ): Boolean = preferredMode == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
+        sdkInt >= Build.VERSION_CODES.R &&
+        paired &&
+        !bankPrivacyActive
+
     fun ensureDaemonWarmAsync(context: Context) {
         val app = context.applicationContext
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !AdbPairClient.isPaired(app)) return
-        if (DeveloperPrivacyManager.isBankPrivacyActive(app)) return
+        if (!shouldWarmAdbDaemon(
+                preferredMode = ShizukuTetherPrefs.readPreferredShareMode(app),
+                sdkInt = Build.VERSION.SDK_INT,
+                paired = AdbPairClient.isPaired(app),
+                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+            )
+        ) {
+            return
+        }
         val tcpModeEnabled = AdbPairClient.isTcpMode(app)
         val daemonAlreadyLive = AdbHelperRegistry.live() != null
         if (daemonAlreadyLive && !tcpModeEnabled) return

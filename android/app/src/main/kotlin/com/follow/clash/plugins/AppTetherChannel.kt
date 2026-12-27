@@ -11,6 +11,7 @@ import com.follow.clash.tether.AdbTetherLauncher
 import com.follow.clash.tether.HotspotAutomationConfig
 import com.follow.clash.tether.RootTetherLauncher
 import com.follow.clash.tether.ShizukuTetherManager
+import com.follow.clash.tether.ShizukuTetherPrefs
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel.Result
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -73,7 +74,14 @@ internal class AppTetherChannel(
             }
 
             "requestTetherRootAccess" -> reply(result) {
-                RootTetherLauncher.checkRootAccess(prompt = true)
+                RootTetherLauncher.checkRootAccess(application, prompt = true)
+            }
+
+            "setPreferredShareMode" -> reply(result) {
+                val mode = call.argument<String>("mode").orEmpty()
+                ShizukuTetherPrefs.writePreferredShareModeSync(application, mode)
+                HotspotTileService.requestSync(application)
+                true
             }
 
             "isVpnReadyForTether" -> reply(result) {
