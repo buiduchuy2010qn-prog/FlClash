@@ -314,7 +314,9 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 if (path == null) {
                     result.error("INVALID_ARGUMENT", "installPackage needs a path", null)
                 } else {
-                    installer.install(File(path)) { status -> result.success(status) }
+                    installer.install(File(path)) { status ->
+                        onMainThread { result.success(status) }
+                    }
                 }
             }
 

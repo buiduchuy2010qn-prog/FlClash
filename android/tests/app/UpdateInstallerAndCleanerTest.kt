@@ -190,4 +190,46 @@ class UpdateInstallerAndCleanerTest {
             ),
         )
     }
+
+    @Test
+    fun resolveAbandonedOnResumeRunsClearAndResolveOnMainThreadOnly() {
+        val events = mutableListOf<String>()
+        val mainQueue = mutableListOf<() -> Unit>()
+
+        // Session still exists -> nothing dispatched.
+        AppPackageInstaller.resolveAbandonedOnResume(
+            sessionExists = true,
+            onMainThread = { mainQueue += it },
+            isStillMatching = { true },
+            onClearState = { events += "clear" },
+            onResolve = { events += "resolve" },
+        )
+        assertTrue(mainQueue.isEmpty())
+        assertTrue(events.isEmpty())
+
+        // Session vanished -> callback MUST wait for onMainThread, never fire on IO thread.
+        AppPackageInstaller.resolveAbandonedOnResume(
+            sessionExists = false,
+            onMainThread = { mainQueue += it },
+            isStillMatching = { true },
+            onClearState = { events += "clear" },
+            onResolve = { events += "resolve" },
+        )
+        assertEquals(1, mainQueue.size)
+        assertTrue("Must not resolve before main thread runs", events.isEmpty())
+        mainQueue.removeAt(0).invoke()
+        assertEquals(listOf("clear", "resolve"), events)
+
+        // If session changed before main thread ran -> skip clear/resolve cleanly.
+        events.clear()
+        AppPackageInstaller.resolveAbandonedOnResume(
+            sessionExists = false,
+            onMainThread = { mainQueue += it },
+            isStillMatching = { false },
+            onClearState = { events += "clear" },
+            onResolve = { events += "resolve" },
+        )
+        mainQueue.removeAt(0).invoke()
+        assertTrue(events.isEmpty())
+    }
 }

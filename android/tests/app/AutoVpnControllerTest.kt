@@ -287,4 +287,70 @@ class AutoVpnControllerTest {
             ),
         )
     }
+
+    @Test
+    fun untrustedWifiEvaluatesBeforeOffWifiWhenTrustedWifiOnlyIsFalse() {
+        assertEquals(
+            AutoVpnAction.START,
+            decideAutoVpnAction(
+                onCellular = false,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = false,
+                isRunRequested = false,
+                trustedWifiOnly = false,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "Cafe_Public",
+                onUntrustedWifi = true,
+            ),
+        )
+        assertEquals(
+            AutoVpnAction.STOP,
+            decideAutoVpnAction(
+                onCellular = false,
+                offWifi = true,
+                hasValidatedWifi = true,
+                hasCellular = false,
+                isRunRequested = true,
+                trustedWifiOnly = false,
+                trustedSsids = setOf("Home_5G"),
+                currentWifiSsid = "Home_5G",
+                onUntrustedWifi = true,
+            ),
+        )
+    }
+
+    @Test
+    fun manualCooldownAndProxyConsentAndNonStickyRegisterHelpers() {
+        assertEquals(0L, remainingManualCooldownMs(lastManualElapsedMs = 0L, nowElapsedMs = 10_000L))
+        assertEquals(30_000L, remainingManualCooldownMs(lastManualElapsedMs = 10_000L, nowElapsedMs = 25_000L))
+        assertEquals(0L, remainingManualCooldownMs(lastManualElapsedMs = 10_000L, nowElapsedMs = 55_000L))
+
+        assertFalse(isVpnConsentRequired(vpnEnabled = false, vpnPrepareNeeded = true))
+        assertFalse(isVpnConsentRequired(vpnEnabled = true, vpnPrepareNeeded = false))
+        assertTrue(isVpnConsentRequired(vpnEnabled = true, vpnPrepareNeeded = true))
+
+        var unregisteredWifi = false
+        var loggedFailure: Throwable? = null
+        assertFalse(
+            registerAutoVpnCallbacksSafely(
+                registerWifi = {},
+                registerCellular = { throw SecurityException("no callback slots") },
+                unregisterWifi = { unregisteredWifi = true },
+                onFailure = { loggedFailure = it },
+            ),
+        )
+        assertTrue(unregisteredWifi)
+        assertTrue(loggedFailure is SecurityException)
+
+        unregisteredWifi = false
+        assertTrue(
+            registerAutoVpnCallbacksSafely(
+                registerWifi = {},
+                registerCellular = {},
+                unregisterWifi = { unregisteredWifi = true },
+            ),
+        )
+        assertFalse(unregisteredWifi)
+    }
 }

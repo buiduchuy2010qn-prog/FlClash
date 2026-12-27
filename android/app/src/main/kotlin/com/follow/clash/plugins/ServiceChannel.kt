@@ -37,6 +37,7 @@ internal class ServiceChannel(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "getRunTime" -> getRunTime(result)
+            "isStandbyActive" -> result.success(machine.isVpnInStandby)
             "syncState" -> syncState(call, result)
             "start" -> run(call, result, machine::requestStart)
             "restart" -> run(call, result, machine::requestRestart)
@@ -128,6 +129,12 @@ internal class ServiceChannel(
 
     private fun recordCommand(revision: Int?) {
         commandRevision = revision ?: commandRevision
+    }
+
+    internal fun notifyStandbyChanged(active: Boolean) {
+        scope.launch(Dispatchers.Main) {
+            channel.invokeMethod("standbyChanged", active)
+        }
     }
 
     internal fun notifyStopped(failure: StartFailure?, stillCurrent: () -> Boolean) {

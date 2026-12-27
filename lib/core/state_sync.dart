@@ -80,11 +80,14 @@ class CoreStateSync {
   }
 
   /// A pick the app has and the Core lacks is kept: it may name a node of a
-  /// provider that has not loaded yet.
+  /// provider that has not loaded yet. When [preserveMode] is true (for example
+  /// during Android `LOCKDOWN_DIRECT` standby), the Core's temporary mode is
+  /// omitted so it cannot overwrite the user's persisted mode.
   List<StateWrite> settle(
     int generation,
     GeneralStateDto state, {
     bool fellBack = false,
+    bool preserveMode = false,
   }) {
     if (generation != _generation) {
       return const [];
@@ -105,7 +108,11 @@ class CoreStateSync {
         }
       }
       if (_patchDone >= _patchWanted && _ownPatch <= state.seq) {
-        writes.add(GeneralWrite(state.general));
+        writes.add(
+          GeneralWrite(
+            preserveMode ? _withoutMode(state.general) : state.general,
+          ),
+        );
       }
     }
     final held = List.of(_held);
@@ -115,6 +122,15 @@ class CoreStateSync {
     }
     return writes;
   }
+
+  GeneralChange _withoutMode(GeneralChange change) => GeneralChange(
+    logLevel: change.logLevel,
+    allowLan: change.allowLan,
+    ipv6: change.ipv6,
+    mixedPort: change.mixedPort,
+    tcpConcurrent: change.tcpConcurrent,
+    findProcessMode: change.findProcessMode,
+  );
 
   List<StateWrite> take(StateChangedEvent event) {
     final seen = _seen;

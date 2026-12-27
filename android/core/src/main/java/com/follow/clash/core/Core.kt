@@ -97,6 +97,22 @@ object Core {
         }
     }
 
+    fun pauseTun() {
+        stopTetherTun()
+        synchronized(tunLock) {
+            try {
+                client.call("tun.pause")
+            } catch (error: CoreCallException) {
+                if (error.kind != CoreCallException.NOT_RUNNING && error.kind != "conflict") {
+                    Log.w(TAG, "tun.pause failed: ${error.message}")
+                }
+            } catch (error: Exception) {
+                if (error is InterruptedException) Thread.currentThread().interrupt()
+                Log.w(TAG, "tun.pause failed: ${error.message}")
+            }
+        }
+    }
+
     fun stopTun() {
         stopTetherTun()
         synchronized(tunLock) {

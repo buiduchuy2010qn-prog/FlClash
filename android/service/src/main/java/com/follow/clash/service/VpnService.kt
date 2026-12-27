@@ -105,6 +105,7 @@ internal class VpnStandbyController {
         detachUnderlyingNetworks: () -> Unit,
         stopTun: () -> Unit,
         establishZeroRoute: () -> Boolean,
+        onZeroRouteFailed: () -> Unit = {},
     ): Boolean = synchronized(lock) {
         if (!isRunActive) return false
         if (kind != StandbyKind.NONE) return true
@@ -120,11 +121,13 @@ internal class VpnStandbyController {
             kind = StandbyKind.LOCKDOWN_DIRECT
             return true
         }
-        // Detach and stop Core TUN BEFORE Builder.establish() replaces the kernel TUN fd,
-        // preventing Rust TunSlot from emitting a fatal TUN fault that tears down VpnService.
+        // Detach and pause Core TUN BEFORE Builder.establish() replaces the kernel TUN fd,
+        // preventing Rust TunSlot from emitting a fatal TUN fault that tears down VpnService
+        // while keeping the Concord Engine and proxy listeners alive.
         detachUnderlyingNetworks()
         stopTun()
         if (!establishZeroRoute()) {
+            onZeroRouteFailed()
             return false
         }
         preStandbyMode = null
@@ -208,6 +211,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         restoreMode: Boolean,
         asyncModeRestore: Boolean = false,
     ) {
+        val wasInStandby = standby.isInStandby
         standby.clear(
             restoreMode = restoreMode,
             setMode = { mode ->
@@ -222,19 +226,23 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
             },
             closeStandbyFd = ::closeStandbyFd,
         )
+        if (wasInStandby) {
+            ServiceRuntimeHooks.notifyStandbyChanged(false)
+        }
     }
 
     /**
      * Enters Standby for Trusted Wi-Fi without tearing down the VpnService session:
      * - Under Always-On Lockdown: keeps active TUN routes intact and switches Concord to `"direct"`
      *   (remembering the prior mode) so traffic flows direct instead of blackholing.
-     * - Non-Lockdown: stops Core TUN cleanly BEFORE establishing a local-only zero-route TUN fd
-     *   so Rust TunSlot never raises a fatal TUN fault when Android swaps the kernel interface.
+     * - Non-Lockdown: pauses Core TUN cleanly BEFORE establishing a local-only zero-route TUN fd
+     *   so Rust TunSlot never raises a fatal TUN fault and Concord Engine stays alive.
      */
     fun enterStandby(): Boolean {
         val lockdown = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             runCatching { isLockdownEnabled }.getOrDefault(false)) ||
             isAlwaysOnLockdown(this)
+        var zeroRouteEstablishFailed = false
         val entered = standby.enter(
             isRunActive = runs.isActive,
             isLockdown = lockdown,
@@ -244,7 +252,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                 NetworkObserver.setUnderlyingNetworkListener(null)
                 runCatching { setUnderlyingNetworks(null) }
             },
-            stopTun = { runCatching { Core.stopTun() } },
+            stopTun = { runCatching { Core.pauseTun() } },
             establishZeroRoute = {
                 val pfd = runCatching {
                     with(Builder()) {
@@ -266,7 +274,20 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                     false
                 }
             },
+            onZeroRouteFailed = { zeroRouteEstablishFailed = true },
         )
+        if (zeroRouteEstablishFailed) {
+            GlobalState.log("VpnService zero-route establish failed after tun.pause; ending broken run")
+            val ended = try {
+                runs.end()
+            } finally {
+                clearForegroundPlaceholder()
+                stopSelf()
+            }
+            ServiceRuntimeHooks.notifyVpnStopped(this)
+            ended?.let(::notifyVpnRevoked)
+            return false
+        }
         if (entered) {
             GlobalState.log(
                 if (standby.kind == StandbyKind.LOCKDOWN_DIRECT) {
@@ -275,6 +296,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                     "VpnService entered Zero-Route Standby"
                 },
             )
+            ServiceRuntimeHooks.notifyStandbyChanged(true)
         }
         return entered
     }
@@ -286,6 +308,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         )
         if (result == StandbyExitResult.RESUMED_IN_PLACE) {
             GlobalState.log("VpnService exited Lockdown-Direct Standby in place")
+            ServiceRuntimeHooks.notifyStandbyChanged(false)
         }
         return result
     }

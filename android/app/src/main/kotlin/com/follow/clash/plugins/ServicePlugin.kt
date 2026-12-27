@@ -5,6 +5,7 @@ import com.follow.clash.ServiceState
 import com.follow.clash.StartFailure
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
+import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.core.Core
 import com.follow.clash.core.NativeCore
 import com.follow.clash.service.NetworkObserver
@@ -24,6 +25,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var serviceChannel: ServiceChannel
     private lateinit var coreChannel: MethodChannel
     private lateinit var scope: CoroutineScope
+    private var standbyListener: ((Boolean) -> Unit)? = null
 
     @Volatile
     private var dartSession = 0L
@@ -37,6 +39,11 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
         messenger = binding.binaryMessenger
         serviceChannel = ServiceChannel(messenger, ServiceState.machine, scope, onPluginCall = this)
+        val onStandby: (Boolean) -> Unit = { active ->
+            serviceChannel.notifyStandbyChanged(active)
+        }
+        standbyListener = onStandby
+        ServiceRuntimeHooks.onStandbyChanged = onStandby
         // Serial: watchRoute keeps the latest intent by the order calls reach the Core.
         coreChannel = MethodChannel(
             messenger,
@@ -48,6 +55,10 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        if (ServiceRuntimeHooks.onStandbyChanged === standbyListener) {
+            ServiceRuntimeHooks.onStandbyChanged = null
+        }
+        standbyListener = null
         serviceChannel.detach()
         coreChannel.setMethodCallHandler(null)
         scope.cancel()

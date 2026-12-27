@@ -648,6 +648,24 @@ class BackgroundSmartFailoverLogicTest {
                 hotspotActive = true,
             ),
         )
+        assertEquals(
+            BackgroundFailoverAction.SKIP,
+            resolveBackgroundFailoverAction(
+                autoFailoverEnabled = true,
+                flutterUiVisible = false,
+                hotspotActive = false,
+                singleDeviceGuardEnabled = true,
+            ),
+        )
+        assertEquals(
+            BackgroundFailoverAction.SKIP,
+            resolveBackgroundFailoverAction(
+                autoFailoverEnabled = true,
+                flutterUiVisible = false,
+                hotspotActive = false,
+                standbyActive = true,
+            ),
+        )
     }
 
     @Test

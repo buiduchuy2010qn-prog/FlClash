@@ -68,6 +68,12 @@ class FlClashApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ServiceRuntimeHooks.isBankPrivacyActiveProvider = {
+            DeveloperPrivacyManager.isBankPrivacyActive(this)
+        }
+        ServiceRuntimeHooks.hasSuBinaryProvider = {
+            RootHotspotManager.hasSuBinary()
+        }
         ServiceRuntimeHooks.tetherListener = object : TetherLifecycleListener {
             override fun onVpnStarted(context: Context) {
                 val appCtx = context.applicationContext

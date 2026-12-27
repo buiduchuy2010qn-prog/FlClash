@@ -27,6 +27,15 @@ object ServiceRuntimeHooks {
     @Volatile
     var onAutoFailoverChanged: ((Boolean) -> Unit)? = null
 
+    @Volatile
+    var onStandbyChanged: ((Boolean) -> Unit)? = null
+
+    @Volatile
+    var isBankPrivacyActiveProvider: (() -> Boolean)? = null
+
+    @Volatile
+    var hasSuBinaryProvider: (() -> Boolean)? = null
+
     private val cachedAutoFailover = AtomicBoolean(false)
     private val flutterUiVisible = AtomicBoolean(false)
 
@@ -78,6 +87,16 @@ object ServiceRuntimeHooks {
         }
         onAutoFailoverChanged?.invoke(enabled)
     }
+
+    fun notifyStandbyChanged(active: Boolean) {
+        runCatching { onStandbyChanged?.invoke(active) }
+    }
+
+    fun isBankPrivacyActive(): Boolean =
+        runCatching { isBankPrivacyActiveProvider?.invoke() == true }.getOrDefault(false)
+
+    fun hasSuBinary(): Boolean? =
+        runCatching { hasSuBinaryProvider?.invoke() }.getOrNull()
 
     fun notifyVpnStarted(context: Context) {
         runCatching { tetherListener?.onVpnStarted(context) }

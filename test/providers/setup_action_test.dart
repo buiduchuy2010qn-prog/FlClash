@@ -250,6 +250,7 @@ class _StubLifecycleCoreAction extends CoreAction {
   int lifecycleRestarts = 0;
   Completer<void>? startGate;
   Completer<void>? restartGate;
+  Completer<void>? restartEntered;
   Completer<void>? initGate;
   CoreLifecycleOutcome outcome = CoreLifecycleOutcome.applied;
   Error? restartError;
@@ -273,6 +274,10 @@ class _StubLifecycleCoreAction extends CoreAction {
   Future<CoreLifecycleResult> restartLifecycle() async {
     lifecycleRestarts++;
     final issued = submit();
+    final entered = restartEntered;
+    if (entered != null && !entered.isCompleted) {
+      entered.complete();
+    }
     final gate = restartGate;
     restartGate = null;
     await gate?.future;
@@ -4370,12 +4375,13 @@ void main() {
           () async => AuthorizeCode.success,
         ]);
         final coreAction = _StubLifecycleCoreAction();
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         when(() => _applied(api)).thenAnswer((_) async => const []);
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         setTun(scoped, enable: true);
         restartGate.complete();
 
@@ -4490,16 +4496,25 @@ void main() {
         ]);
         final coreAction = _StubLifecycleCoreAction()
           ..outcome = CoreLifecycleOutcome.superseded;
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
+        final grantJoined = Completer<void>();
+        scoped.listen(authorizedTunEnableProvider, (_, next) {
+          if (next == TunAuthorizationState.authorized &&
+              !grantJoined.isCompleted) {
+            grantJoined.complete();
+          }
+        });
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         setTun(scoped, enable: true);
 
         var settled = false;
         final applied = setupAction
             .applyProfile(force: true)
             .whenComplete(() => settled = true);
+        await grantJoined.future;
         await pumpEventQueue();
         expect(settled, isFalse);
         restartGate.complete();
@@ -4526,6 +4541,7 @@ void main() {
         ]);
         final coreAction = _StubLifecycleCoreAction()
           ..onRestart = () => session = _session(revision);
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         when(() => _applied(api)).thenAnswer((_) async => const []);
@@ -4534,7 +4550,7 @@ void main() {
         setTun(scoped, enable: true);
 
         final granted = setupAction.updateConfig();
-        await pumpEventQueue();
+        await restartEntered.future;
         await setupAction.updateConfig();
         restartGate.complete();
         await granted;
@@ -4661,6 +4677,7 @@ void main() {
           () async => AuthorizeCode.none,
         ])..helperGrants = true;
         final coreAction = _StubLifecycleCoreAction();
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         coreAction.onRestart = () => session = _session(
@@ -4673,7 +4690,7 @@ void main() {
         when(() => _applied(api)).thenAnswer((_) async => const []);
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         setTun(scoped, enable: true);
         restartGate.complete();
 
@@ -4719,13 +4736,14 @@ void main() {
         ])..helperGrants = true;
         final coreAction = _StubLifecycleCoreAction()
           ..outcome = CoreLifecycleOutcome.superseded;
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         session = _session(1, owner: CoreProcessOwner.helper);
         setTun(scoped, enable: true);
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         scoped.read(authorizedTunEnableProvider.notifier).value =
             TunAuthorizationState.none;
         expect(await setupAction.requestAdmin(true), isNotNull);
@@ -4742,6 +4760,7 @@ void main() {
           () async => AuthorizeCode.none,
         ])..helperGrants = true;
         final coreAction = _StubLifecycleCoreAction();
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         coreAction.onRestart = () =>
@@ -4749,7 +4768,7 @@ void main() {
         when(() => _applied(api)).thenThrow(StateError('rejected'));
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         setTun(scoped, enable: true);
         restartGate.complete();
 
@@ -4766,6 +4785,7 @@ void main() {
         final setupAction = _ScriptedGrantSetupAction([() => granted.future]);
         final coreAction = _StubLifecycleCoreAction()
           ..restartError = StateError('launch failed');
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final restartGate = coreAction.restartGate = Completer<void>();
         final scoped = scopedWith(setupAction, coreAction: coreAction);
         session = _session(1);
@@ -4777,7 +4797,7 @@ void main() {
         });
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         setTun(scoped, enable: true);
         final patch = setupAction.updateConfig();
         await pumpEventQueue();
@@ -4860,10 +4880,11 @@ void main() {
         when(() => api.resetTraffic()).thenAnswer((_) async {});
         expect(await setupAction.setRunning(true, initialize: true), isTrue);
         coreAction.onRestart = () => session = _session(2);
+        final restartEntered = coreAction.restartEntered = Completer<void>();
         final launch = coreAction.restartGate = Completer<void>();
 
         final restart = scoped.read(coreActionProvider.notifier).restartCore();
-        await pumpEventQueue();
+        await restartEntered.future;
         await setupAction.setRunning(false);
         launch.complete();
 

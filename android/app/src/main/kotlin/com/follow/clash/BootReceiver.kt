@@ -1,9 +1,11 @@
 package com.follow.clash
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.UserManager
@@ -36,16 +38,17 @@ class BootReceiver : BroadcastReceiver() {
                 if (!com.follow.clash.tether.ShizukuTetherManager.isActive()) {
                     runCatching { com.follow.clash.tether.TetherSoftApHelper.restoreOrphanedTimeoutIfNeeded(ctx) }
                 }
-                if (action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+                val canAutoStart = {
                     AutoVpnController.shouldStartOnBoot(ctx) &&
-                    VpnService.prepare(ctx) == null
-                ) {
+                        !isVpnConsentRequired(
+                            vpnEnabled = AutoVpnController.isVpnModeEnabled(ctx),
+                            vpnPrepareNeeded = VpnService.prepare(ctx) != null,
+                        )
+                }
+                if (action != Intent.ACTION_MY_PACKAGE_REPLACED && canAutoStart()) {
                     delay(BOOT_START_DELAY_MS)
-                    if (AutoVpnController.shouldStartOnBoot(ctx) &&
-                        VpnService.prepare(ctx) == null &&
-                        !ServiceState.isRunRequested
-                    ) {
-                        ServiceState.handleStartAction()
+                    if (canAutoStart() && !ServiceState.isRunRequested) {
+                        startServiceAfterBoot(ctx)
                     }
                 }
             } catch (error: Exception) {
@@ -57,7 +60,28 @@ class BootReceiver : BroadcastReceiver() {
         }
     }
 
+    private suspend fun startServiceAfterBoot(ctx: Context) {
+        try {
+            ServiceState.handleStartAction()
+        } catch (error: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                error is ForegroundServiceStartNotAllowedException
+            ) {
+                GlobalState.log(
+                    "BootReceiver FGS start blocked on API ${Build.VERSION.SDK_INT}: ${error.message}",
+                )
+                return
+            }
+            if (Build.VERSION.SDK_INT >= ANDROID_15_API_LEVEL) {
+                GlobalState.log("BootReceiver start failed on Android 15+: $error")
+                return
+            }
+            throw error
+        }
+    }
+
     private companion object {
+        const val ANDROID_15_API_LEVEL = 35
         const val BOOT_START_DELAY_MS = 3_000L
         const val BROADCAST_TIMEOUT_MILLIS = 8_500L
         val mainHandler = Handler(Looper.getMainLooper())

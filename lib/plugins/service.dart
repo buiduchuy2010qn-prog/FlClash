@@ -48,6 +48,8 @@ abstract mixin class ServiceListener {
     ServiceStartFailure? failure,
     String? failureMessage,
   ]) {}
+
+  void onStandbyChanged(bool active) {}
 }
 
 class Service {
@@ -108,6 +110,13 @@ class Service {
             'stop report',
             (listener) =>
                 listener.onServiceStopped(revision, failure, failureMessage),
+          );
+          break;
+        case 'standbyChanged':
+          final active = call.arguments as bool? ?? false;
+          _dispatch(
+            'standby change',
+            (listener) => listener.onStandbyChanged(active),
           );
           break;
         default:
@@ -212,6 +221,16 @@ class Service {
       return null;
     }
     return DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<bool> isStandbyActive() async {
+    try {
+      return await methodChannel.invokeMethod<bool>('isStandbyActive') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
   }
 
   bool get hasListeners {

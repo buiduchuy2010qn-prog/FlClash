@@ -827,6 +827,43 @@ void main() {
     expect(container.read(proxyStateProvider).isStart, isFalse);
   });
 
+  test('suspend delegates Trusted Wi-Fi to Android and normalizes SSIDs on desktop', () {
+    expect(
+      shouldSuspendForSsid(
+        isAndroid: true,
+        currentSsid: 'Office',
+        excludeSsids: const ['Office'],
+      ),
+      isFalse,
+    );
+    expect(
+      shouldSuspendForSsid(
+        isAndroid: false,
+        currentSsid: '  "office_5g"  ',
+        excludeSsids: const ['Office_5G'],
+      ),
+      isTrue,
+    );
+    expect(
+      shouldSuspendForSsid(
+        isAndroid: false,
+        currentSsid: '<unknown ssid>',
+        excludeSsids: const ['<unknown ssid>', 'Home'],
+      ),
+      isFalse,
+    );
+    expect(
+      shouldSuspendForSsid(
+        isAndroid: false,
+        currentSsid: '0x',
+        excludeSsids: const ['0x'],
+      ),
+      isFalse,
+    );
+    expect(normalizeSsidName('  "Home Wi-Fi" '), 'home wi-fi');
+    expect(isSsidExcluded('Home Wi-Fi', const ['  "home wi-fi"  ']), isTrue);
+  });
+
   test('safe mode keeps every host integration off', () async {
     loadAppLocalizations(const Locale('en'));
     final scoped = ProviderContainer(

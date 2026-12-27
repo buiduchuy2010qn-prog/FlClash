@@ -12,6 +12,7 @@ import com.follow.clash.common.LiveTelemetry
 import com.follow.clash.common.ServiceRuntimeHooks
 import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.core.Core
+import com.follow.clash.service.VpnService
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,8 +34,10 @@ internal fun resolveBackgroundFailoverAction(
     autoFailoverEnabled: Boolean,
     flutterUiVisible: Boolean,
     hotspotActive: Boolean,
+    singleDeviceGuardEnabled: Boolean = false,
+    standbyActive: Boolean = false,
 ): BackgroundFailoverAction {
-    if (flutterUiVisible || !autoFailoverEnabled) {
+    if (flutterUiVisible || !autoFailoverEnabled || singleDeviceGuardEnabled || standbyActive) {
         return BackgroundFailoverAction.SKIP
     }
     return if (hotspotActive) {
@@ -64,7 +67,7 @@ internal class BackgroundSmartFailoverModule(
     private val switchFastestReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != Components.ACTION_SWITCH_FASTEST) return
-            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return
+            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible() || VpnService.isStandbyActive) return
             scope.launch {
                 runCatching { engine.switchFastest() }
             }
@@ -106,7 +109,9 @@ internal class BackgroundSmartFailoverModule(
             }
 
             override fun isAutoFailoverEnabled(): Boolean =
-                ServiceRuntimeHooks.isAutoFailoverEnabled()
+                !isSingleDeviceGuardEnabled() &&
+                    !VpnService.isStandbyActive &&
+                    ServiceRuntimeHooks.isAutoFailoverEnabled()
 
             override fun isGlobalMode(parsedMode: String?): Boolean =
                 readActiveMode(parsedMode).equals("global", ignoreCase = true)
@@ -137,6 +142,8 @@ internal class BackgroundSmartFailoverModule(
                 autoFailoverEnabled = enabled,
                 flutterUiVisible = ServiceRuntimeHooks.isFlutterUiVisible(),
                 hotspotActive = isHotspotActive(),
+                singleDeviceGuardEnabled = isSingleDeviceGuardEnabled(),
+                standbyActive = VpnService.isStandbyActive,
             )
             if (running.get() && action != BackgroundFailoverAction.SKIP) {
                 scope.launch {
@@ -166,11 +173,7 @@ internal class BackgroundSmartFailoverModule(
             while (isActive && running.get()) {
                 delay(SMART_FAILOVER_TICK_INTERVAL_MS)
                 if (!running.get()) continue
-                val action = resolveBackgroundFailoverAction(
-                    autoFailoverEnabled = ServiceRuntimeHooks.isAutoFailoverEnabled(),
-                    flutterUiVisible = ServiceRuntimeHooks.isFlutterUiVisible(),
-                    hotspotActive = isHotspotActive(),
-                )
+                val action = currentFailoverAction()
                 if (action == BackgroundFailoverAction.SKIP) continue
                 runCatching {
                     engine.runCheck(
@@ -209,30 +212,61 @@ internal class BackgroundSmartFailoverModule(
         LiveTelemetry.hotspotActive.value ||
             runCatching { ServiceRuntimeHooks.tetherListener?.isHotspotActive() == true }.getOrDefault(false)
 
+    private fun isSingleDeviceGuardEnabled(): Boolean = runCatching {
+        appContext
+            .getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(ServiceRuntimeHooks.KEY_SINGLE_DEVICE_GUARD, false)
+    }.getOrDefault(false)
+
+    private fun currentFailoverAction(): BackgroundFailoverAction =
+        resolveBackgroundFailoverAction(
+            autoFailoverEnabled = ServiceRuntimeHooks.readAutoFailoverEnabled(appContext),
+            flutterUiVisible = ServiceRuntimeHooks.isFlutterUiVisible(),
+            hotspotActive = isHotspotActive(),
+            singleDeviceGuardEnabled = isSingleDeviceGuardEnabled(),
+            standbyActive = VpnService.isStandbyActive,
+        )
+
     private fun scheduleStartupCheck(delayMs: Long) {
         startupJob?.cancel()
         startupJob = scope.launch {
             delay(delayMs.coerceAtLeast(0L))
-            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return@launch
-            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled() || isHotspotActive()
-            runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
+            if (!running.get()) return@launch
+            val action = currentFailoverAction()
+            if (action == BackgroundFailoverAction.SKIP) return@launch
+            runCatching {
+                engine.runCheck(
+                    deadOnly = action == BackgroundFailoverAction.DEAD_ONLY,
+                    forceProbe = true,
+                )
+            }
         }
     }
 
     private fun scheduleWakeCheckInternal(delayMs: Long) {
-        if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return
+        if (!running.get()) return
         wakeJob?.cancel()
         wakeJob = scope.launch {
             delay(delayMs.coerceAtLeast(0L))
-            if (!running.get() || ServiceRuntimeHooks.isFlutterUiVisible()) return@launch
-            val deadOnly = !ServiceRuntimeHooks.isAutoFailoverEnabled() || isHotspotActive()
-            runCatching { engine.runCheck(deadOnly = deadOnly, forceProbe = true) }
+            if (!running.get()) return@launch
+            val action = currentFailoverAction()
+            if (action == BackgroundFailoverAction.SKIP) return@launch
+            runCatching {
+                engine.runCheck(
+                    deadOnly = action == BackgroundFailoverAction.DEAD_ONLY,
+                    forceProbe = true,
+                )
+            }
         }
     }
 
     private fun readActiveMode(parsedMode: String?): String {
         if (!parsedMode.isNullOrBlank()) {
             return parsedMode.trim()
+        }
+        val liveMode = runCatching { Core.getMode() }.getOrNull()?.trim()
+        if (!liveMode.isNullOrEmpty()) {
+            return liveMode
         }
         return runCatching {
             val raw = appContext

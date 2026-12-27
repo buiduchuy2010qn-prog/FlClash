@@ -112,6 +112,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     val isVpnRunning: Boolean
         get() = liveRuntime()?.let { ServiceMode.of(it.options) == ServiceMode.VPN } == true
 
+    val isVpnInStandby: Boolean
+        get() = host.isVpnInStandby()
+
     suspend fun handleToggleAction() {
         if (isRunRequested) {
             handleStopAction()

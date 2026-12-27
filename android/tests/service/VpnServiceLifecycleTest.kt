@@ -549,7 +549,9 @@ class VpnServiceLifecycleTest {
         assertFalse(modePatchedOnClear)
         assertTrue(fdClosed)
 
-        // Failed establish leaves controller inactive.
+        // Failed establish leaves controller inactive and notifies failure hook so caller cleans up dead TUN.
+        var zeroRouteFailedCalled = false
+        var pausedTunCalled = false
         assertFalse(
             controller.enter(
                 isRunActive = true,
@@ -557,10 +559,13 @@ class VpnServiceLifecycleTest {
                 readCurrentMode = { "rule" },
                 setMode = { true },
                 detachUnderlyingNetworks = {},
-                stopTun = {},
+                stopTun = { pausedTunCalled = true },
                 establishZeroRoute = { false },
+                onZeroRouteFailed = { zeroRouteFailedCalled = true },
             ),
         )
+        assertTrue(pausedTunCalled)
+        assertTrue(zeroRouteFailedCalled)
         assertFalse(controller.isInStandby)
     }
 }

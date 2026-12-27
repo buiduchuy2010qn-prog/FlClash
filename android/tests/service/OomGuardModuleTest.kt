@@ -63,4 +63,55 @@ class OomGuardModuleTest {
             buildOomScoreWriteCommand(4242),
         )
     }
+
+    @Test
+    fun resolveOomGuardStepRespectsBankPrivacyMissingSuAndRepeatedDenial() {
+        assertEquals(
+            OomGuardStep.SKIP,
+            resolveOomGuardStep(
+                enabled = true,
+                screenInteractive = true,
+                bankPrivacyActive = true,
+                hasSuBinary = true,
+                consecutiveFailures = 0,
+                currentScoreAdj = 0,
+            ),
+        )
+        assertEquals(
+            OomGuardStep.STOP,
+            resolveOomGuardStep(
+                enabled = true,
+                screenInteractive = true,
+                bankPrivacyActive = false,
+                hasSuBinary = false,
+                consecutiveFailures = 0,
+                currentScoreAdj = 0,
+            ),
+        )
+        assertEquals(
+            OomGuardStep.STOP,
+            resolveOomGuardStep(
+                enabled = true,
+                screenInteractive = true,
+                bankPrivacyActive = false,
+                hasSuBinary = true,
+                consecutiveFailures = MAX_CONSECUTIVE_SU_FAILURES,
+                currentScoreAdj = 0,
+            ),
+        )
+        assertEquals(
+            OomGuardStep.WRITE,
+            resolveOomGuardStep(
+                enabled = true,
+                screenInteractive = true,
+                bankPrivacyActive = false,
+                hasSuBinary = true,
+                consecutiveFailures = MAX_CONSECUTIVE_SU_FAILURES - 1,
+                currentScoreAdj = 0,
+            ),
+        )
+        assertEquals(60_000L, computeOomFailureBackoffMs(1))
+        assertEquals(120_000L, computeOomFailureBackoffMs(2))
+        assertEquals(OOM_GUARD_STOP_POLLING_MS, computeOomFailureBackoffMs(MAX_CONSECUTIVE_SU_FAILURES))
+    }
 }

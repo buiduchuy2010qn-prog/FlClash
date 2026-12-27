@@ -1,6 +1,7 @@
 package com.follow.clash
 
 import android.Manifest
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -72,6 +73,40 @@ internal fun shouldPostAutoVpnBlockedAlert(
     nowElapsedMs: Long,
     cooldownMs: Long = 60_000L,
 ): Boolean = lastAlertElapsedMs <= 0L || nowElapsedMs - lastAlertElapsedMs >= cooldownMs
+
+internal fun remainingManualCooldownMs(
+    lastManualElapsedMs: Long,
+    nowElapsedMs: Long,
+    cooldownMs: Long = 45_000L,
+): Long {
+    if (lastManualElapsedMs <= 0L) return 0L
+    val elapsed = nowElapsedMs - lastManualElapsedMs
+    return if (elapsed < cooldownMs) cooldownMs - elapsed else 0L
+}
+
+internal fun isVpnConsentRequired(vpnEnabled: Boolean, vpnPrepareNeeded: Boolean): Boolean =
+    vpnEnabled && vpnPrepareNeeded
+
+internal fun registerAutoVpnCallbacksSafely(
+    registerWifi: () -> Unit,
+    registerCellular: () -> Unit,
+    unregisterWifi: () -> Unit,
+    onFailure: (Throwable) -> Unit = {},
+): Boolean {
+    var wifiRegistered = false
+    return try {
+        registerWifi()
+        wifiRegistered = true
+        registerCellular()
+        true
+    } catch (error: Throwable) {
+        if (wifiRegistered) {
+            runCatching { unregisterWifi() }
+        }
+        onFailure(error)
+        false
+    }
+}
 
 internal fun encodeTrustedSsids(ssids: List<String>): String {
     val array = JsonArray()
@@ -148,10 +183,13 @@ internal fun decideAutoVpnAction(
             }
             return AutoVpnAction.NONE
         }
+        if (onUntrustedWifi && knownSsid && !trusted) {
+            return startOrResumeAction()
+        }
         if (offWifi) {
             return pauseOrStopAction()
         }
-        if ((onUntrustedWifi && knownSsid && !trusted) || isStandbyActive) {
+        if (isStandbyActive) {
             return startOrResumeAction()
         }
         return AutoVpnAction.NONE
@@ -195,7 +233,13 @@ object AutoVpnController {
     private var started = false
 
     @Volatile
+    private var starting = false
+
+    @Volatile
     private var lastManualActionElapsedMs = 0L
+
+    @Volatile
+    private var pendingNetworkTransition = false
 
     @Volatile
     private var lastBlockedAlertElapsedMs = 0L
@@ -208,10 +252,14 @@ object AutoVpnController {
         val ctx = context.applicationContext
         appContext = ctx
         synchronized(lock) {
-            if (started) return
-            started = true
+            if (started || starting) return
+            starting = true
         }
-        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        if (cm == null) {
+            synchronized(lock) { starting = false }
+            return
+        }
         val wifiRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
@@ -225,19 +273,30 @@ object AutoVpnController {
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
             .build()
 
-        runCatching {
-            val wifiCb = createWifiCallback()
-            cm.registerNetworkCallback(wifiRequest, wifiCb)
-            cm.registerNetworkCallback(cellularRequest, networkCallback(isWifi = false))
-            if (seedInitialNetworks(cm) &&
-                (readBool(ctx, KEY_ON_CELLULAR) ||
-                    readBool(ctx, KEY_OFF_WIFI) ||
-                    readBool(ctx, KEY_ON_UNTRUSTED_WIFI))
-            ) {
-                scheduleEvaluate()
-            }
-        }.onFailure { error ->
-            GlobalState.log("AutoVpnController register failed: $error")
+        var wifiCb: ConnectivityManager.NetworkCallback? = null
+        val cellCb = networkCallback(isWifi = false)
+        val registered = registerAutoVpnCallbacksSafely(
+            registerWifi = {
+                val cb = createWifiCallback()
+                cm.registerNetworkCallback(wifiRequest, cb)
+                wifiCb = cb
+            },
+            registerCellular = { cm.registerNetworkCallback(cellularRequest, cellCb) },
+            unregisterWifi = { wifiCb?.let { cb -> runCatching { cm.unregisterNetworkCallback(cb) } } },
+            onFailure = { error -> GlobalState.log("AutoVpnController register failed: $error") },
+        )
+
+        synchronized(lock) {
+            starting = false
+            started = registered
+        }
+        if (registered &&
+            seedInitialNetworks(cm) &&
+            (readBool(ctx, KEY_ON_CELLULAR) ||
+                readBool(ctx, KEY_OFF_WIFI) ||
+                readBool(ctx, KEY_ON_UNTRUSTED_WIFI))
+        ) {
+            scheduleEvaluate()
         }
     }
 
@@ -324,10 +383,30 @@ object AutoVpnController {
 
     fun notifyManualAction() {
         lastManualActionElapsedMs = SystemClock.elapsedRealtime()
+        pendingNetworkTransition = false
+        mainHandler.removeCallbacks(evaluateRunnable)
     }
 
     fun shouldStartOnBoot(context: Context): Boolean =
         readBool(context.applicationContext, KEY_START_ON_BOOT)
+
+    fun isVpnModeEnabled(context: Context): Boolean {
+        val app = context.applicationContext as? Application
+        val fromShared = app?.sharedState?.vpnOptions?.enable
+        if (fromShared != null) return fromShared
+        return runCatching {
+            val raw = context.applicationContext
+                .getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE)
+                .getString("flutter.config", null)
+                ?: return@runCatching true
+            val root = JsonParser.parseString(raw).asJsonObject
+            root.getAsJsonObject("vpnProps")
+                ?.get("enable")
+                ?.takeUnless { it.isJsonNull }
+                ?.asBoolean
+                ?: true
+        }.getOrDefault(true)
+    }
 
     private fun readBool(context: Context, key: String): Boolean {
         val nativePrefs = context.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
@@ -389,6 +468,7 @@ object AutoVpnController {
             }
         }
         appContext?.let { com.follow.clash.tether.AdbTetherLauncher.ensureDaemonWarmAsync(it) }
+        pendingNetworkTransition = true
         scheduleEvaluate()
     }
 
@@ -405,6 +485,7 @@ object AutoVpnController {
             previousValid != valid || (ssid != null && ssid != previousSsid)
         }
         if (changed) {
+            pendingNetworkTransition = true
             scheduleEvaluate()
         }
     }
@@ -414,6 +495,7 @@ object AutoVpnController {
             wifiValidStates.remove(network)
             wifiSsids.remove(network)
         }
+        pendingNetworkTransition = true
         scheduleEvaluate()
     }
 
@@ -426,6 +508,7 @@ object AutoVpnController {
             synchronized(lock) {
                 cellularNetworks.add(network)
             }
+            pendingNetworkTransition = true
             scheduleEvaluate()
         }
 
@@ -446,13 +529,14 @@ object AutoVpnController {
             synchronized(lock) {
                 cellularNetworks.remove(network)
             }
+            pendingNetworkTransition = true
             scheduleEvaluate()
         }
     }
 
-    private fun scheduleEvaluate() {
+    private fun scheduleEvaluate(delayMs: Long = DEBOUNCE_MS) {
         mainHandler.removeCallbacks(evaluateRunnable)
-        mainHandler.postDelayed(evaluateRunnable, DEBOUNCE_MS)
+        mainHandler.postDelayed(evaluateRunnable, delayMs.coerceAtLeast(DEBOUNCE_MS))
     }
 
     private fun evaluateTransition() {
@@ -462,12 +546,23 @@ object AutoVpnController {
         val trustedWifiOnly = readBool(ctx, KEY_TRUSTED_WIFI_ONLY)
         val onUntrustedWifi = readBool(ctx, KEY_ON_UNTRUSTED_WIFI)
         val isStandbyActive = com.follow.clash.service.VpnService.isStandbyActive
-        if (!onCellular && !offWifi && !onUntrustedWifi && !isStandbyActive) return
-
-        val lastManual = lastManualActionElapsedMs
-        if (lastManual > 0L && SystemClock.elapsedRealtime() - lastManual < MANUAL_COOLDOWN_MS) {
+        if (!onCellular && !offWifi && !onUntrustedWifi && !isStandbyActive) {
+            pendingNetworkTransition = false
             return
         }
+
+        val remainingCooldown = remainingManualCooldownMs(
+            lastManualElapsedMs = lastManualActionElapsedMs,
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            cooldownMs = MANUAL_COOLDOWN_MS,
+        )
+        if (remainingCooldown > 0L) {
+            if (pendingNetworkTransition) {
+                scheduleEvaluate(delayMs = remainingCooldown)
+            }
+            return
+        }
+        pendingNetworkTransition = false
 
         val hasValidatedWifi: Boolean
         val hasCellular: Boolean
@@ -515,7 +610,11 @@ object AutoVpnController {
                             notifyBlockedBackgroundStart(ctx)
                         }
                     }
-                } else if (VpnService.prepare(ctx) == null) {
+                } else if (!isVpnConsentRequired(
+                        vpnEnabled = isVpnModeEnabled(ctx),
+                        vpnPrepareNeeded = VpnService.prepare(ctx) != null,
+                    )
+                ) {
                     GlobalState.launch {
                         val started = runCatching { ServiceState.handleStartActionWithResult() }
                             .onFailure { err ->

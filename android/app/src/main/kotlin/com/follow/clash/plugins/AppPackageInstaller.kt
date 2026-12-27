@@ -124,7 +124,11 @@ internal class AppPackageInstaller(
         if (shouldAbandon && sid != null) {
             runCatching { application.packageManager.packageInstaller.abandonSession(sid) }
         }
-        installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
+        resolveCallback(PackageInstaller.STATUS_FAILURE_ABORTED)
+    }
+
+    private fun resolveCallback(status: Int) = onMainThread {
+        installPackageCallback.resolve(status)
     }
 
     private fun clearActiveSessionState() {
@@ -161,7 +165,7 @@ internal class AppPackageInstaller(
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
             GlobalState.log("Package install ended with $status: $message")
         }
-        installPackageCallback.resolve(status)
+        resolveCallback(status)
     }
 
     fun install(apk: File, callback: (Int) -> Unit) = onMainThread {
@@ -217,13 +221,13 @@ internal class AppPackageInstaller(
                 if (granted && apk != null && isValidApkFile(apk)) {
                     launchApkInstaller(apk)
                 } else {
-                    installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
+                    resolveCallback(PackageInstaller.STATUS_FAILURE_ABORTED)
                 }
                 true
             }
 
             INSTALL_APK_REQUEST_CODE -> {
-                installPackageCallback.resolve(mapActivityResultToInstallStatus(resultCode))
+                resolveCallback(mapActivityResultToInstallStatus(resultCode))
                 true
             }
 
@@ -269,12 +273,13 @@ internal class AppPackageInstaller(
             val info = runCatching {
                 application.packageManager.packageInstaller.getSessionInfo(sid)
             }.getOrNull()
-            if (shouldResolveAsAbandonedOnResume(sessionExists = info != null)) {
-                if (activeInstallSessionId == sid) {
-                    clearActiveSessionState()
-                }
-                installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
-            }
+            resolveAbandonedOnResume(
+                sessionExists = info != null,
+                onMainThread = onMainThread,
+                isStillMatching = { activeInstallSessionId == sid && awaitingConfirmation },
+                onClearState = ::clearActiveSessionState,
+                onResolve = { installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED) },
+            )
         }
     }
 
@@ -309,7 +314,7 @@ internal class AppPackageInstaller(
     private fun launchViaFileProviderOrFail(apk: File) {
         activeApk = null
         if (!launchViaFileProvider(apk)) {
-            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
+            resolveCallback(PackageInstaller.STATUS_FAILURE)
         }
     }
 
@@ -345,7 +350,7 @@ internal class AppPackageInstaller(
             }
             activity.startActivity(intent)
             activeApk = null
-            installPackageCallback.resolve(STATUS_HANDED_OFF)
+            resolveCallback(STATUS_HANDED_OFF)
             return true
         } catch (error: Exception) {
             GlobalState.log("FileProvider APK launch failed: $error")
@@ -441,7 +446,7 @@ internal class AppPackageInstaller(
             if (apk != null && launchViaFileProvider(apk)) {
                 return@onMainThread
             }
-            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
+            resolveCallback(PackageInstaller.STATUS_FAILURE)
             return@onMainThread
         }
         confirmation.flags = confirmation.flags and URI_GRANT_FLAGS.inv()
@@ -475,7 +480,7 @@ internal class AppPackageInstaller(
             if (apk != null && launchViaFileProvider(apk)) {
                 return
             }
-            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE_ABORTED)
+            resolveCallback(PackageInstaller.STATUS_FAILURE_ABORTED)
         }
     }
 
@@ -516,6 +521,24 @@ internal class AppPackageInstaller(
 
         internal fun shouldResolveAsAbandonedOnResume(sessionExists: Boolean): Boolean =
             !sessionExists
+
+        internal fun resolveAbandonedOnResume(
+            sessionExists: Boolean,
+            onMainThread: (() -> Unit) -> Unit,
+            isStillMatching: () -> Boolean,
+            onClearState: () -> Unit,
+            onResolve: () -> Unit,
+        ) {
+            if (!shouldResolveAsAbandonedOnResume(sessionExists)) {
+                return
+            }
+            onMainThread {
+                if (isStillMatching()) {
+                    onClearState()
+                    onResolve()
+                }
+            }
+        }
 
         internal fun canLaunchConfirmationImmediately(
             hasLiveActivity: Boolean,

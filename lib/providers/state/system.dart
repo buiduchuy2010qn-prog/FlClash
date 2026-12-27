@@ -380,11 +380,51 @@ class AccessControlState extends _$AccessControlState
       ref.read(vpnSettingProvider.select((state) => state.accessControlProps));
 }
 
+String? normalizeSsidName(String? raw) {
+  final clean = raw?.trim() ?? '';
+  final unquoted =
+      clean.length >= 2 && clean.startsWith('"') && clean.endsWith('"')
+      ? clean.substring(1, clean.length - 1).trim()
+      : clean;
+  if (unquoted.isEmpty ||
+      unquoted.toLowerCase() == '<unknown ssid>' ||
+      unquoted == '0x') {
+    return null;
+  }
+  return unquoted.toLowerCase();
+}
+
+bool isSsidExcluded(String? currentSsid, Iterable<String> excludeSsids) {
+  final current = normalizeSsidName(currentSsid);
+  if (current == null) {
+    return false;
+  }
+  return excludeSsids.any((item) => normalizeSsidName(item) == current);
+}
+
+@visibleForTesting
+bool shouldSuspendForSsid({
+  required bool isAndroid,
+  required String? currentSsid,
+  required Iterable<String> excludeSsids,
+}) {
+  // On Android, AutoVpnController.kt owns Trusted Wi-Fi (offWifi,
+  // trustedWifiOnly, standbyOnWifi, active Hotspot protection, manual cooldown).
+  if (isAndroid) {
+    return false;
+  }
+  return isSsidExcluded(currentSsid, excludeSsids);
+}
+
 @riverpod
 bool suspend(Ref ref) {
   final currentSSID = ref.watch(currentSSIDProvider);
   final excludeSSIDs = ref.watch(excludeSSIDsProvider);
-  return excludeSSIDs.contains(currentSSID);
+  return shouldSuspendForSsid(
+    isAndroid: system.isAndroid,
+    currentSsid: currentSSID,
+    excludeSsids: excludeSSIDs,
+  );
 }
 
 /// Keeps a start on screen for [minimumStart] so a fast restart does not flash.

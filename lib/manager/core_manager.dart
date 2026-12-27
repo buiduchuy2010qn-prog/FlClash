@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/app_traffic.dart';
@@ -25,7 +26,8 @@ class CoreManager extends ConsumerStatefulWidget {
   ConsumerState<CoreManager> createState() => _CoreContainerState();
 }
 
-class _CoreContainerState extends ConsumerState<CoreManager> {
+class _CoreContainerState extends ConsumerState<CoreManager>
+    with ServiceListener {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   late final CounterDemand _demand = ref.read(connectionBookProvider).demand;
@@ -33,6 +35,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
   final _feeds = <String, StreamSubscription<Object?>>{};
   StreamSubscription<String>? _crashes;
   bool _away = false;
+  bool _standbyActive = false;
   var _shownSince = 0;
   Timer? _usageTimer;
 
@@ -45,6 +48,7 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     super.initState();
     _demand.addListener(_syncConnectionCounters);
     _crashes = _core.crashes.listen(_onCrash);
+    service?.addListener(this);
     ref.read(updatingActionProvider.notifier);
     // A rejected profile stays selected on purpose: silently reverting to
     // the previous one hides the error and looks like the switch was lost.
@@ -308,11 +312,24 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
 
   @override
   void dispose() {
+    service?.removeListener(this);
     _demand.removeListener(_syncConnectionCounters);
     unawaited(_crashes?.cancel());
     _closeFeeds();
     _usageTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void onStandbyChanged(bool active) {
+    final wasActive = _standbyActive;
+    _standbyActive = active;
+    if (wasActive &&
+        !active &&
+        mounted &&
+        ref.read(coreStatusProvider) == CoreStatus.connected) {
+      unawaited(_resyncState());
+    }
   }
 
   void _onEvent(CoreEventDto event) {
@@ -379,11 +396,23 @@ class _CoreContainerState extends ConsumerState<CoreManager> {
     if (!mounted) {
       return;
     }
+    final standbyBefore = system.isAndroid
+        ? (await service?.isStandbyActive() ?? _standbyActive)
+        : false;
+    if (!mounted) {
+      return;
+    }
+    _standbyActive = standbyBefore;
     try {
       final state = await _core.api.general();
       if (mounted) {
         _writeState(
-          _sync.settle(generation, state, fellBack: mark.isEmptyFallback),
+          _sync.settle(
+            generation,
+            state,
+            fellBack: mark.isEmptyFallback,
+            preserveMode: standbyBefore || _standbyActive,
+          ),
         );
       }
     } catch (error) {
