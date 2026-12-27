@@ -143,12 +143,13 @@ class TetherAdbPairingSection extends StatelessWidget {
                 !status.adbPaired &&
                 !status.effectiveAdbConnected)
         ? (l.tetherBackendRoot, colors.success)
-        : status.adbDaemonAlive
-        ? (l.adbDaemonReadyBadge, colors.success)
-        : status.adbTcpActivePort > 0
-        ? (l.adbTcpActiveBadge(status.adbTcpActivePort), colors.success)
         : status.effectiveAdbConnected
-        ? (l.adbDaemonReadyBadge, colors.success)
+        ? (
+            status.adbTcpActivePort > 0 && !status.adbDaemonAlive
+                ? l.adbTcpActiveBadge(status.adbTcpActivePort)
+                : l.adbDaemonReadyBadge,
+            colors.success,
+          )
         : (status.adbPaired || pairingStatus.paired)
         ? (l.adbPairedReconnectStatus, colors.warning)
         : (l.adbNotPairedStatus, colors.warning);

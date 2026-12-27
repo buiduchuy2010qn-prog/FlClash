@@ -604,7 +604,7 @@ void main() {
   );
 
   testWidgets(
-    'AdbSetupSheet shows Root privilege tier, collapses ADB setup, and invokes hasRootAccess',
+    'AdbSetupSheet shows Root privilege tier, collapses ADB setup, and invokes requestTetherRootAccess',
     (tester) async {
       final mockApp = _MockApp();
       const rootStatus = ShizukuTetherStatus(
@@ -627,7 +627,9 @@ void main() {
       when(
         () => mockApp.getBankPrivacyStatus(),
       ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
-      when(() => mockApp.hasRootAccess()).thenAnswer((_) async => true);
+      when(
+        () => mockApp.requestTetherRootAccess(),
+      ).thenAnswer((_) async => true);
 
       tester.view
         ..physicalSize = const Size(390, 844)
@@ -663,7 +665,7 @@ void main() {
 
       await tester.tap(find.text(l10n.privilegeCheckRootTitle));
       await tester.pumpAndSettle();
-      verify(() => mockApp.hasRootAccess()).called(1);
+      verify(() => mockApp.requestTetherRootAccess()).called(1);
 
       final collapsedFinder = find.text(l10n.privilegeAdbCollapsedTitle);
       await tester.scrollUntilVisible(

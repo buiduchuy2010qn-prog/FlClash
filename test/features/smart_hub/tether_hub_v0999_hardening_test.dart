@@ -301,9 +301,52 @@ void main() {
         onVpnReady: (_) {},
         persistProxyLanPreference: () {},
         disarmConflictingModes: () async {},
+        vpnReadyTimeout: const Duration(milliseconds: 20),
+        vpnReadyPollInterval: const Duration(milliseconds: 10),
+        delay: (_) async {},
       );
       expect(ready, isFalse);
       expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+
+      // Verify waitForVpnReadyForTether succeeds once native flips to true.
+      var polls = 0;
+      when(() => mockApp.isVpnReadyForTether()).thenAnswer((_) async {
+        polls++;
+        return polls >= 2;
+      });
+      final becameReady = await waitForVpnReadyForTether(
+        plugin: mockApp,
+        isVpnStarted: () => true,
+        isCancelled: () => false,
+        timeout: const Duration(milliseconds: 50),
+        pollInterval: const Duration(milliseconds: 10),
+        delay: (_) async {},
+      );
+      expect(becameReady, isTrue);
+      expect(polls, 2);
+
+      // Verify explicit status.vpnReady == false overrides runningVpnEnable == true.
+      final vpnData = buildTetherAndroidHubData(
+        status: status,
+        hasRootBase: false,
+        liveRootActive: false,
+        savedRoot: false,
+        preferredRaw: TetherShareMode.proxyLan.name,
+        selectedShareMode: TetherShareMode.proxyLan,
+        lanGatewayIp: '192.168.43.1',
+        localIp: null,
+        addresses: const ['192.168.43.1'],
+        selectedAddress: null,
+        allowLan: true,
+        isVpnRunning: true,
+        isAndroidWithPlugin: true,
+        vpnReadyConfirmed: null,
+        runningVpnEnable: true,
+        mixedPort: 7890,
+        hideIp: false,
+        lanPermissionDenied: false,
+      );
+      expect(vpnData.isVpnRunning, isFalse);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 6));
@@ -403,7 +446,29 @@ void main() {
       expect(rootCalls, 0);
       expect(container.read(patchClashConfigProvider).allowLan, isFalse);
 
-      // Now verify sdkInt == 0 and API 37 denied Local Network fail closed.
+      // First verify sdkInt == 0 fails closed (no Root start, no allowLan).
+      when(() => mockApp.getShizukuTetherStatus()).thenAnswer(
+        (_) async => const ShizukuTetherStatus(
+          state: ShizukuState.notInstalled,
+          active: false,
+          wifiHotspotActive: false,
+          autoShareOnVpn: true,
+          includeUsb: false,
+          lastError: '',
+          rootGranted: true,
+          sdkInt: 0,
+        ),
+      );
+      container.read(tetherPreferredShareModeProvider.notifier).value =
+          'rootIptables';
+      container.read(runTimeProvider.notifier).value = null;
+      await tester.pump();
+      container.read(runTimeProvider.notifier).value = 2;
+      await tester.pumpAndSettle();
+      expect(rootCalls, 0);
+      expect(container.read(patchClashConfigProvider).allowLan, isFalse);
+
+      // Next verify API 37 denied Local Network permission fails closed.
       when(() => mockApp.getShizukuTetherStatus()).thenAnswer(
         (_) async => const ShizukuTetherStatus(
           state: ShizukuState.notInstalled,
@@ -415,9 +480,11 @@ void main() {
           sdkInt: 37,
         ),
       );
+      container.read(tetherPreferredShareModeProvider.notifier).value =
+          'proxyLan';
       container.read(runTimeProvider.notifier).value = null;
       await tester.pump();
-      container.read(runTimeProvider.notifier).value = 2;
+      container.read(runTimeProvider.notifier).value = 3;
       await tester.pumpAndSettle();
       expect(container.read(patchClashConfigProvider).allowLan, isFalse);
     },
@@ -466,6 +533,89 @@ void main() {
       expect(order, ['preferred', 'wait']);
       expect(outcome?.armedOk, isFalse);
       expect(outcome?.errorMessage, l.tetherWaitHotspotArmFailedTip);
+    },
+  );
+
+  testWidgets(
+    'A09: switching armed ADB Wait Mode to Proxy LAN disarms & persists across reopen',
+    (tester) async {
+      final mockApp = _MockApp();
+      const armedAdb = ShizukuTetherStatus(
+        state: ShizukuState.ready,
+        active: false,
+        wifiHotspotActive: false,
+        autoShareOnVpn: true,
+        includeUsb: false,
+        lastError: '',
+        privilegeMode: 'adb',
+        adbDaemonAlive: true,
+        adbTcpActivePort: 5555,
+        sdkInt: 34,
+        waitHotspotArmed: true,
+        waitHotspotMode: 'auto_testtun',
+        waitHotspotState: 'waiting',
+      );
+      const disarmed = ShizukuTetherStatus(
+        state: ShizukuState.ready,
+        active: false,
+        wifiHotspotActive: false,
+        autoShareOnVpn: false,
+        includeUsb: false,
+        lastError: '',
+        privilegeMode: 'adb',
+        adbDaemonAlive: true,
+        adbTcpActivePort: 5555,
+        sdkInt: 34,
+      );
+      _stubCommonApp(mockApp, status: armedAdb, gatewayIp: '192.168.43.1');
+      when(
+        () => mockApp.setWaitHotspotMode(enabled: false, mode: ''),
+      ).thenAnswer((_) async => disarmed);
+      final (container, l) = await _pumpHub(
+        tester,
+        mockApp: mockApp,
+        vpnRunning: true,
+        addresses: () => const ['192.168.43.1'],
+      );
+
+      await tester.tap(find.text(l.tetherModeProxyTitle));
+      await tester.pumpAndSettle();
+      verify(
+        () => mockApp.setWaitHotspotMode(enabled: false, mode: ''),
+      ).called(1);
+      verify(
+        () => mockApp.setPreferredShareMode(TetherShareMode.proxyLan.name),
+      ).called(1);
+      expect(
+        container.read(tetherPreferredShareModeProvider),
+        TetherShareMode.proxyLan.name,
+      );
+
+      // Reopen sheet -> Proxy LAN stays selected from persisted preference.
+      when(
+        () => mockApp.getShizukuTetherStatus(),
+      ).thenAnswer((_) async => disarmed);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('en'),
+            child: SheetProvider(
+              type: SheetType.bottomSheet,
+              child: TetherHubSheet(
+                showAndroidControls: true,
+                loadLanAddresses: () async => const ['192.168.43.1'],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l.tetherProxyToggleTitle), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
     },
   );
 

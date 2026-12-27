@@ -154,15 +154,19 @@ Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
 }
 
 /// Polls native Android VPN readiness until the tunnel is live (not starting
-/// or in Standby). Fails closed if the bridge throws or times out.
+/// or in Standby). Fails closed if the bridge throws or times out. Uses an
+/// elapsed step budget instead of wall-clock `DateTime.now()` so FakeAsync
+/// widget tests terminate deterministically.
 Future<bool> waitForVpnReadyForTether({
   required App plugin,
   required bool Function() isVpnStarted,
   required bool Function() isCancelled,
   Duration timeout = const Duration(seconds: 8),
   Duration pollInterval = const Duration(milliseconds: 250),
+  Future<void> Function(Duration)? delay,
 }) async {
-  final deadline = DateTime.now().add(timeout);
+  final wait = delay ?? Future<void>.delayed;
+  var elapsed = Duration.zero;
   while (true) {
     if (isCancelled()) return false;
     if (isVpnStarted()) {
@@ -174,8 +178,11 @@ Future<bool> waitForVpnReadyForTether({
         return false;
       }
     }
-    if (!DateTime.now().isBefore(deadline)) return false;
-    await Future<void>.delayed(pollInterval);
+    if (elapsed >= timeout) return false;
+    final remaining = timeout - elapsed;
+    final step = pollInterval <= remaining ? pollInterval : remaining;
+    await wait(step);
+    elapsed += step;
   }
 }
 
@@ -216,6 +223,9 @@ Future<bool> prepareAndroidProxyLanToggle({
   required void Function(bool ready) onVpnReady,
   required void Function() persistProxyLanPreference,
   required Future<void> Function() disarmConflictingModes,
+  Duration vpnReadyTimeout = const Duration(seconds: 8),
+  Duration vpnReadyPollInterval = const Duration(milliseconds: 250),
+  Future<void> Function(Duration)? delay,
 }) async {
   if (lanPermissionDenied) {
     await onFixLocalNetwork();
@@ -234,6 +244,9 @@ Future<bool> prepareAndroidProxyLanToggle({
     plugin: plugin,
     isVpnStarted: isVpnStarted,
     isCancelled: isCancelled,
+    timeout: vpnReadyTimeout,
+    pollInterval: vpnReadyPollInterval,
+    delay: delay,
   );
   if (!ready) {
     if (!isCancelled()) {
@@ -473,8 +486,7 @@ TetherAndroidHubViewData buildTetherAndroidHubData({
   final effectiveVpnReady =
       isVpnRunning &&
       (!isAndroidWithPlugin ||
-          (vpnReadyConfirmed ??
-              (runningVpnEnable || status.vpnReady != false)));
+          (vpnReadyConfirmed ?? (status.vpnReady ?? runningVpnEnable)));
   return resolveTetherAndroidHubViewData(
     status: status,
     hasRootBase: hasRootBase,

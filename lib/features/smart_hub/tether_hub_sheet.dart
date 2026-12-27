@@ -78,6 +78,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   late var _loadingAndroid = _cachedAndroidStatus == null;
   var _loadingAddresses = true;
   var _refreshingAndroid = false;
+  var _queuedRefresh = false;
   var _toggling = false;
   ({TetherShareMode mode, bool active})? _pendingToggle;
   var _applyingLan = false;
@@ -216,10 +217,14 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
 
   Future<void> _refreshAndroidStatus() async {
     final plugin = ref.read(mobileAppPluginProvider);
-    if (plugin == null || _refreshingAndroid) {
+    if (plugin == null) {
       if (mounted && _loadingAndroid) {
         setState(() => _loadingAndroid = false);
       }
+      return;
+    }
+    if (_refreshingAndroid) {
+      _queuedRefresh = true;
       return;
     }
     _refreshingAndroid = true;
@@ -256,6 +261,10 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       }
     } finally {
       _refreshingAndroid = false;
+      if (_queuedRefresh && mounted) {
+        _queuedRefresh = false;
+        unawaited(_refreshAndroidStatus());
+      }
     }
   }
 
@@ -535,14 +544,19 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
     unawaited(
       syncPreferredShareMode(ref.read(mobileAppPluginProvider), next.name),
     );
-    if (next == TetherShareMode.proxyLan) {
-      unawaited(_disarmConflictingHotspotModesForProxy());
-    } else if (_status.waitHotspotArmed &&
-        _status.waitHotspotMode != expectedNativeWaitMode(next)) {
+    final isProxy = next == TetherShareMode.proxyLan;
+    final needsDisarm =
+        isProxy ||
+        (_status.waitHotspotArmed &&
+            _status.waitHotspotMode != expectedNativeWaitMode(next)) ||
+        _status.waitHotspotPausedByBank ||
+        (next == TetherShareMode.rootIptables && _status.active) ||
+        (next == TetherShareMode.autoTesttun && _liveRootActive == true);
+    if (needsDisarm) {
       unawaited(
         _disarmConflictingHotspotModesForProxy(
-          showTip: false,
-          clearAutoShare: false,
+          showTip: isProxy,
+          clearAutoShare: isProxy,
         ),
       );
     }

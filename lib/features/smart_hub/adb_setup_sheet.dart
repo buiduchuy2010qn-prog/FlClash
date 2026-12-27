@@ -194,7 +194,7 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     final l = context.appLocalizations;
     setState(() => _checkingRoot = true);
     try {
-      final granted = await plugin.hasRootAccess();
+      final granted = await plugin.requestTetherRootAccess();
       if (!mounted) return;
       setState(() => _rootConfirmed = granted);
       dialogs.showBanner(

@@ -28,6 +28,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
   ShizukuTetherStatus? _tetherStatus;
   BankPrivacyStatus? _bankPrivacy;
   var _refreshing = false;
+  var _testtunStoppedExternally = false;
 
   bool get _isAndroidMode =>
       system.isAndroid || ref.read(mobileAppPluginProvider) != null;
@@ -77,6 +78,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
       setState(() {
         _tetherStatus = tether;
         _bankPrivacy = bank;
+        _testtunStoppedExternally = false;
       });
     } catch (_) {
     } finally {
@@ -182,7 +184,8 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
       );
     }
     final status = _tetherStatus;
-    if (testtunLiveActive || (status != null && status.active)) {
+    if (testtunLiveActive ||
+        (status != null && status.active && !_testtunStoppedExternally)) {
       return (
         status != null && status.connectedClients.isNotEmpty
             ? '${l.running} · ${status.connectedClients.length}'
@@ -389,8 +392,21 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
     });
     ref.listen<bool>(isStartProvider, (prev, next) {
       if (prev != next && isAndroid) {
+        if (prev == true && !next && mounted) {
+          setState(() => _testtunStoppedExternally = true);
+        }
         unawaited(_refreshAndroidStatus());
       }
+    });
+    ref.listen<TetherHotspotLiveState>(tetherHotspotLiveStateProvider, (
+      prev,
+      next,
+    ) {
+      if (!isAndroid || prev == next) return;
+      if (prev?.testtunActive == true && !next.testtunActive && mounted) {
+        setState(() => _testtunStoppedExternally = true);
+      }
+      unawaited(_refreshAndroidStatus());
     });
     final density = DashboardDensityScope.of(context);
     final dense = isAndroid && density.isDesktop;
