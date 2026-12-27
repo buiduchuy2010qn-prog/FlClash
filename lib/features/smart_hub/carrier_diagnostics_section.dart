@@ -212,44 +212,51 @@ class _CarrierDiagnosticsSectionState
     }
   }
 
-  Future<void> _applyCustomSni(String host) async {
+  Future<void> _updateSniOverride(String next, String successTip) async {
     if (_applyingSni) return;
+    final l = context.appLocalizations;
+    final sni = ref.read(customSniOverrideProvider.notifier);
+    final previous = ref.read(customSniOverrideProvider);
+    setState(() => _applyingSni = true);
+    try {
+      sni.value = next;
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
+      if (!applied) {
+        try {
+          sni.value = previous;
+        } on StateError {
+          // Container disposed while tunnel sync was in flight.
+        }
+        if (mounted) {
+          dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        }
+        return;
+      }
+      if (mounted) dialogs.showBanner(successTip, level: BannerLevel.success);
+    } finally {
+      if (mounted) setState(() => _applyingSni = false);
+    }
+  }
+
+  Future<void> _applyCustomSni(String host) async {
     final clean = sanitizeSniOverrideHost(host);
     if (clean.isEmpty) return;
-    final l = context.appLocalizations;
-    setState(() => _applyingSni = true);
-    try {
-      ref.read(customSniOverrideProvider.notifier).value = clean;
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      dialogs.showBanner(
-        l.carrierCustomHostAppliedTip(clean),
-        level: BannerLevel.success,
-      );
-    } finally {
-      if (mounted) setState(() => _applyingSni = false);
-    }
+    await _updateSniOverride(
+      clean,
+      context.appLocalizations.carrierCustomHostAppliedTip(clean),
+    );
   }
 
-  Future<void> _clearSniOverride() async {
-    if (_applyingSni) return;
-    final l = context.appLocalizations;
-    setState(() => _applyingSni = true);
-    try {
-      ref.read(customSniOverrideProvider.notifier).value = '';
-      await ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      dialogs.showBanner(
-        l.carrierCustomHostRevertedTip,
-        level: BannerLevel.success,
-      );
-    } finally {
-      if (mounted) setState(() => _applyingSni = false);
-    }
-  }
+  Future<void> _clearSniOverride() => _updateSniOverride(
+    '',
+    context.appLocalizations.carrierCustomHostRevertedTip,
+  );
 
   Future<void> _enableSmoothZeroRated() async {
-    await applyNetworkModeChoice(
+    final l = context.appLocalizations;
+    final applied = await applyNetworkModeChoice(
       ref,
       NetworkModeChoice.optimize4g,
       syncTunnel: () =>
@@ -257,8 +264,8 @@ class _CarrierDiagnosticsSectionState
     );
     if (!mounted) return;
     dialogs.showBanner(
-      context.appLocalizations.optimize4gAppliedTip,
-      level: BannerLevel.success,
+      applied ? l.optimize4gAppliedTip : l.configApplyFailedTip,
+      level: applied ? BannerLevel.success : BannerLevel.error,
     );
   }
 
@@ -287,6 +294,7 @@ class _CarrierDiagnosticsSectionState
   }
 
   Future<void> _selectNodeAndConnect(String proxyName) async {
+    if (_matching) return;
     final l = context.appLocalizations;
     final primary = _resolvePrimaryGroup();
     final targetGroup =

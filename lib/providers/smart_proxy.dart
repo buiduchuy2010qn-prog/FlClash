@@ -9,6 +9,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/banner.dart';
+import 'package:yaml/yaml.dart' as yaml_pkg;
 
 import 'action.dart';
 import 'app.dart';
@@ -126,6 +127,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
 
   final Map<String, String> _savedWifiSelectionByGroup = {};
   var _transitionSeq = 0;
+  var _activeSwitchCount = 0;
   Timer? _debounceTimer;
 
   bool get _isAndroid => _isAndroidOverride ?? system.isAndroid;
@@ -134,6 +136,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
   SmartProxyState build() {
     _savedWifiSelectionByGroup.clear();
     _transitionSeq = 0;
+    _activeSwitchCount = 0;
     ref.onDispose(() {
       _debounceTimer?.cancel();
       _debounceTimer = null;
@@ -149,7 +152,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
   void scheduleNetworkTransition({required bool isWifi}) {
     final seq = ++_transitionSeq;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(_networkTransitionDebounce, () {
+    _debounceTimer = Timer(_debounceDelay, () {
       _debounceTimer = null;
       if (!ref.mounted || seq != _transitionSeq) return;
       unawaited(handleNetworkTransition(isWifi: isWifi, skipDebounce: true));
@@ -199,18 +202,25 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     }
 
     final profileId = profile.id;
+    _activeSwitchCount++;
     state = state.copyWith(isSwitching: true, lastNetworkWifi: isWifi);
     try {
-      final rawYaml = await _loadProfileYaml(profile);
+      final rawYaml = await _loadProfileYaml(profile, primary: primary);
       if (!_isTransitionValid(seq, profileId)) return null;
-      final summary = await compute(classifyProfileCarrierNodesTask, rawYaml);
+      var summary = await compute(classifyProfileCarrierNodesTask, rawYaml);
       if (!_isTransitionValid(seq, profileId)) return null;
+      if (summary.nodes.isEmpty && primary.all.isNotEmpty) {
+        final fallbackYaml = _encodeGroupProxiesYaml(primary);
+        summary = await compute(classifyProfileCarrierNodesTask, fallbackYaml);
+        if (!_isTransitionValid(seq, profileId)) return null;
+      }
       if (summary.carrierPlanCount == 0) return null;
       return isWifi
           ? await _switchForWifi(seq, profileId, primary, summary)
           : await _switchForCellular(seq, profileId, primary, summary);
     } finally {
-      if (ref.mounted && seq == _transitionSeq && state.isSwitching) {
+      _activeSwitchCount = (_activeSwitchCount - 1).clamp(0, 1 << 30);
+      if (ref.mounted && _activeSwitchCount == 0 && state.isSwitching) {
         state = state.copyWith(isSwitching: false);
       }
     }
@@ -261,6 +271,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       activeCarrier: probe.effectiveCarrierFamily,
       http80Open: probe.http80Open,
       allowTimedOutFallback: false,
+      testedOnly: true,
     );
     if (best == null &&
         candidates.primary.isNotEmpty &&
@@ -280,6 +291,7 @@ class SmartProxyController extends Notifier<SmartProxyState> {
           activeCarrier: probe.effectiveCarrierFamily,
           http80Open: probe.http80Open,
           allowTimedOutFallback: false,
+          testedOnly: true,
         );
       }
     }
@@ -337,33 +349,50 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       _savedWifiSelectionByGroup.remove(primary.name);
       await _selectFastest(primary.name, automatic: true);
       if (!ref.mounted || seq != _transitionSeq) return null;
-      final updated = ref.read(groupsProvider).getGroup(primary.name);
-      final afterName = updated == null ? '' : _currentSelectedName(updated);
-      return afterName.isNotEmpty && afterName != currentName
-          ? afterName
-          : null;
+      return _recordWifiFastestSwitch(primary.name, currentName);
     }
     if (carrierPlanNames.contains(currentName)) {
       await _selectFastest(primary.name, automatic: true);
       if (!ref.mounted || seq != _transitionSeq) return null;
-      final updated = ref.read(groupsProvider).getGroup(primary.name);
-      final afterName = updated == null ? '' : _currentSelectedName(updated);
-      if (afterName.isNotEmpty && afterName != currentName) {
-        return afterName;
+      final fastest = _recordWifiFastestSwitch(primary.name, currentName);
+      if (fastest != null) {
+        return fastest;
       }
       final standard = summary.byCategory[CarrierPlanCategory.standard]
           ?.firstWhereOrNull((node) => available.contains(node.proxyName));
       if (standard != null && standard.proxyName != currentName) {
-        return _commitSwitch(
+        final picked = await _commitSwitch(
           seq,
           profileId,
           primary.name,
           standard.proxyName,
           isWifi: true,
         );
+        if (picked != null) {
+          final delayMs = _delaysForGroup(primary)[picked];
+          _showSwitchBanner(isWifi: true, node: picked, delayMs: delayMs);
+        }
+        return picked;
       }
     }
     return null;
+  }
+
+  String? _recordWifiFastestSwitch(String groupName, String currentName) {
+    final updated = ref.read(groupsProvider).getGroup(groupName);
+    final afterName = updated == null ? '' : _currentSelectedName(updated);
+    if (updated == null || afterName.isEmpty || afterName == currentName) {
+      return null;
+    }
+    final delayMs = _delaysForGroup(updated)[afterName];
+    state = state.copyWith(
+      lastNetworkWifi: true,
+      lastSwitchedGroup: groupName,
+      lastSwitchedProxy: afterName,
+      switchCount: state.switchCount + 1,
+    );
+    _showSwitchBanner(isWifi: true, node: afterName, delayMs: delayMs);
+    return afterName;
   }
 
   void _showSwitchBanner({
@@ -397,7 +426,6 @@ class SmartProxyController extends Notifier<SmartProxyState> {
       return null;
     }
     state = state.copyWith(
-      isSwitching: false,
       lastNetworkWifi: isWifi,
       lastSwitchedGroup: groupName,
       lastSwitchedProxy: proxyName,
@@ -446,9 +474,46 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     return result;
   }
 
-  Future<String> _loadProfileYaml(Profile profile) async {
+  String _encodeGroupProxiesYaml(Group group) => yaml.encode({
+    'proxies': [
+      for (final p in group.all)
+        if (p.name.isNotEmpty && p.type.isNotEmpty)
+          {'name': p.name, 'type': p.type},
+    ],
+  });
+
+  String _mergeProviderGroupProxiesYaml(String rawText, Group? primary) {
+    if (primary == null || primary.all.isEmpty) return rawText;
+    if (rawText.trim().isEmpty) return _encodeGroupProxiesYaml(primary);
+    if (!rawText.contains('proxy-providers')) return rawText;
+    try {
+      final parsed = yaml_pkg.loadYaml(rawText);
+      if (parsed is! Map) return _encodeGroupProxiesYaml(primary);
+      final rawProxies = parsed['proxies'];
+      final existing = <Object?>[if (rawProxies is List) ...rawProxies];
+      final seen = <String>{
+        for (final item in existing)
+          if (item is Map && item['name'] != null)
+            item['name'].toString().trim(),
+      };
+      var added = false;
+      for (final p in primary.all) {
+        if (p.name.isNotEmpty && p.type.isNotEmpty && seen.add(p.name)) {
+          existing.add({'name': p.name, 'type': p.type});
+          added = true;
+        }
+      }
+      if (!added) return rawText;
+      return yaml.encode({'proxies': existing});
+    } catch (_) {
+      return rawText;
+    }
+  }
+
+  Future<String> _loadProfileYaml(Profile profile, {Group? primary}) async {
     if (_yamlLoader case final custom?) {
-      return custom(profile);
+      final loaded = await custom(profile);
+      return _mergeProviderGroupProxiesYaml(loaded, primary);
     }
     if (profile.type == ProfileType.custom) {
       final (proxies, rules) = await (
@@ -462,21 +527,28 @@ class SmartProxyController extends Notifier<SmartProxyState> {
     }
     final path = await appPath.getProfilePath(profile.id.toString());
     final file = File(path);
-    if (!await file.exists()) return '';
-    if (await file.length() > 4 * 1024 * 1024) return '';
-    final text = await file.readAsString();
-    if (profile.ageSecretKey.isNotEmpty &&
-        text.startsWith('age-encryption.org/')) {
-      try {
-        final decoded = await ref
-            .read(coreHandlerProvider)
-            .readConfig(profile.id);
-        return yaml.encode(decoded);
-      } catch (_) {
-        return '';
-      }
+    if (!await file.exists()) {
+      return primary == null ? '' : _encodeGroupProxiesYaml(primary);
     }
-    return text;
+    if (await file.length() > 4 * 1024 * 1024) {
+      return primary == null ? '' : _encodeGroupProxiesYaml(primary);
+    }
+    final text = await file.readAsString();
+    final effective =
+        (profile.ageSecretKey.isNotEmpty &&
+            text.startsWith('age-encryption.org/'))
+        ? await _decodeAgeProfileYaml(profile.id)
+        : text;
+    return _mergeProviderGroupProxiesYaml(effective, primary);
+  }
+
+  Future<String> _decodeAgeProfileYaml(int profileId) async {
+    try {
+      final decoded = await ref.read(coreHandlerProvider).readConfig(profileId);
+      return yaml.encode(decoded);
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<CarrierPlanProbeResult> _probeCarrierPlans() {

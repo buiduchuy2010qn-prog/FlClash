@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.min
 
 internal object CellularIpHunter {
@@ -18,6 +19,7 @@ internal object CellularIpHunter {
     const val MAX_BACKOFF_MS = 300_000L
     private const val RADIO_RECOVERY_WAIT_MS = 12_000L
     private const val CANCEL_SLICE_MS = 200L
+    private const val STOP_JOIN_WAIT_MS = 250L
     private val UID_1001_REGEX = Regex("""^Uid:\s+1001\b""", RegexOption.MULTILINE)
     private val NON_RETRYABLE_ERRORS = setOf(
         "mobile_data_disabled",
@@ -58,12 +60,25 @@ internal object CellularIpHunter {
 
     private val running = AtomicBoolean(false)
     private val cancelRequested = AtomicBoolean(false)
+    private val runGeneration = AtomicLong(0L)
+    private val stateLock = Any()
+
+    @Volatile
+    private var workerThread: Thread? = null
 
     @Volatile
     private var lastSnapshot = Snapshot()
 
     @Volatile
     private var lastRootCheckResult: Boolean? = null
+
+    private fun updateSnapshotIfCurrent(gen: Long, transform: (Snapshot) -> Snapshot) {
+        synchronized(stateLock) {
+            if (runGeneration.get() == gen) {
+                lastSnapshot = transform(lastSnapshot)
+            }
+        }
+    }
 
     internal fun isNonRetryableError(error: String): Boolean =
         error.trim() in NON_RETRYABLE_ERRORS
@@ -152,23 +167,41 @@ internal object CellularIpHunter {
 
     fun stop(context: Context? = null): Map<String, Any?> {
         cancelRequested.set(true)
+        val thread = workerThread
         val liveIp = context?.let { TetherCellularReset.readCellularIp(it) }.orEmpty()
-        val snap = lastSnapshot.copy(
-            cancelled = true,
-            nextWaitSec = 0,
-            currentIp = liveIp.ifEmpty { lastSnapshot.currentIp },
-            rootAvailable = cachedRootAvailable(),
-        )
-        lastSnapshot = snap
+        if (thread != null && thread.isAlive) {
+            thread.interrupt()
+            if (Thread.currentThread() !== thread) {
+                runCatching { thread.join(STOP_JOIN_WAIT_MS) }
+            }
+        }
+        val stillAlive = workerThread?.isAlive == true
+        val snap = synchronized(stateLock) {
+            if (!stillAlive) {
+                workerThread = null
+                running.set(false)
+            }
+            val updated = lastSnapshot.copy(
+                running = stillAlive && running.get(),
+                cancelled = true,
+                nextWaitSec = 0,
+                currentIp = liveIp.ifEmpty { lastSnapshot.currentIp },
+                rootAvailable = cachedRootAvailable(),
+            )
+            lastSnapshot = updated
+            updated
+        }
         return snap.toMap()
     }
 
-    fun start(
-        context: Context,
+    internal fun startWithIpReader(
+        readIp: () -> String,
         prefixesRaw: String,
         maxRounds: Int = DEFAULT_MAX_ROUNDS,
         useRootRadioRestart: Boolean = false,
+        rootReadyOverride: Boolean? = null,
         airplaneMode: Boolean = false,
+        radioRestartAction: (() -> RotateOutcome)? = null,
         fallbackReset: (airplane: Boolean, holdMs: Int) -> Map<String, Any?>,
     ): Map<String, Any?> {
         val prefixes = parsePrefixes(prefixesRaw)
@@ -177,23 +210,33 @@ internal object CellularIpHunter {
             val errSnap = Snapshot(
                 running = false,
                 maxRounds = clampedRounds,
-                currentIp = TetherCellularReset.readCellularIp(context),
-                rootAvailable = cachedRootAvailable(),
+                currentIp = readIp(),
+                rootAvailable = rootReadyOverride ?: cachedRootAvailable(),
                 error = "empty_prefixes",
             )
-            lastSnapshot = errSnap
+            synchronized(stateLock) {
+                lastSnapshot = errSnap
+            }
             return errSnap.toMap()
         }
         if (!running.compareAndSet(false, true)) {
-            return status(context)
+            return synchronized(stateLock) {
+                val current = lastSnapshot
+                val liveIp = if (current.running) current.currentIp else readIp()
+                current.copy(
+                    currentIp = liveIp.ifEmpty { current.currentIp },
+                    rootAvailable = rootReadyOverride ?: cachedRootAvailable(),
+                ).toMap()
+            }
         }
-        val rootReady = if (useRootRadioRestart) {
+        val myGen = runGeneration.incrementAndGet()
+        val rootReady = rootReadyOverride ?: if (useRootRadioRestart) {
             RootTetherLauncher.canUseRoot().also { lastRootCheckResult = it }
         } else {
             cachedRootAvailable()
         }
         cancelRequested.set(false)
-        val initialIp = TetherCellularReset.readCellularIp(context)
+        val initialIp = readIp()
         val initialMatch = matchesPrefix(initialIp, prefixes)
         if (initialMatch != null) {
             val done = Snapshot(
@@ -206,8 +249,12 @@ internal object CellularIpHunter {
                 mode = "already_matched",
                 rootAvailable = rootReady,
             )
-            lastSnapshot = done
-            running.set(false)
+            synchronized(stateLock) {
+                if (runGeneration.get() == myGen) {
+                    lastSnapshot = done
+                }
+                running.set(false)
+            }
             return done.toMap()
         }
 
@@ -226,42 +273,69 @@ internal object CellularIpHunter {
             mode = initialMode,
             rootAvailable = rootReady,
         )
-        lastSnapshot = started
-
-        val appCtx = context.applicationContext
-        Thread(
+        val thread = Thread(
             {
                 runHuntLoop(
-                    context = appCtx,
+                    gen = myGen,
+                    readIp = readIp,
                     prefixes = prefixes,
                     maxRounds = clampedRounds,
                     useRootRadioRestart = useRootRadioRestart,
                     rootReady = rootReady,
                     airplaneMode = airplaneMode,
+                    radioRestartAction = radioRestartAction,
                     fallbackReset = fallbackReset,
                 )
             },
             "flclash-ip-hunter",
         ).apply {
             isDaemon = true
-            start()
         }
+        synchronized(stateLock) {
+            lastSnapshot = started
+            workerThread = thread
+        }
+        thread.start()
         return started.toMap()
     }
 
-    private fun runHuntLoop(
+    fun start(
         context: Context,
+        prefixesRaw: String,
+        maxRounds: Int = DEFAULT_MAX_ROUNDS,
+        useRootRadioRestart: Boolean = false,
+        airplaneMode: Boolean = false,
+        fallbackReset: (airplane: Boolean, holdMs: Int) -> Map<String, Any?>,
+    ): Map<String, Any?> {
+        val appCtx = context.applicationContext
+        return startWithIpReader(
+            readIp = { TetherCellularReset.readCellularIp(appCtx) },
+            prefixesRaw = prefixesRaw,
+            maxRounds = maxRounds,
+            useRootRadioRestart = useRootRadioRestart,
+            airplaneMode = airplaneMode,
+            radioRestartAction = { restartPhoneRadioViaRoot(appCtx) },
+            fallbackReset = fallbackReset,
+        )
+    }
+
+    private fun runHuntLoop(
+        gen: Long,
+        readIp: () -> String,
         prefixes: List<String>,
         maxRounds: Int,
         useRootRadioRestart: Boolean,
         rootReady: Boolean,
         airplaneMode: Boolean,
+        radioRestartAction: (() -> RotateOutcome)?,
         fallbackReset: (airplane: Boolean, holdMs: Int) -> Map<String, Any?>,
     ) {
         try {
             for (round in 1..maxRounds) {
-                if (cancelRequested.get()) {
-                    lastSnapshot = lastSnapshot.copy(running = false, cancelled = true, nextWaitSec = 0)
+                if (cancelRequested.get() || Thread.currentThread().isInterrupted) {
+                    updateSnapshotIfCurrent(gen) {
+                        it.copy(running = false, cancelled = true, nextWaitSec = 0)
+                    }
                     return
                 }
                 val activeMode = if (useRootRadioRestart && rootReady) {
@@ -271,100 +345,132 @@ internal object CellularIpHunter {
                 } else {
                     "cellular_data"
                 }
-                lastSnapshot = lastSnapshot.copy(
-                    running = true,
-                    round = round,
-                    maxRounds = maxRounds,
-                    mode = activeMode,
-                    nextWaitSec = 0,
-                    error = "",
-                )
+                updateSnapshotIfCurrent(gen) {
+                    it.copy(
+                        running = true,
+                        round = round,
+                        maxRounds = maxRounds,
+                        mode = activeMode,
+                        nextWaitSec = 0,
+                        error = "",
+                    )
+                }
 
-                val rotateResult = if (useRootRadioRestart && rootReady) {
-                    restartPhoneRadioViaRoot(context)
+                val rotateResult = if (useRootRadioRestart && rootReady && radioRestartAction != null) {
+                    radioRestartAction()
                 } else {
-                    rotateViaReset(context, airplaneMode, fallbackReset)
+                    rotateViaReset(readIp, airplaneMode, fallbackReset)
+                }
+
+                if (cancelRequested.get() || Thread.currentThread().isInterrupted) {
+                    updateSnapshotIfCurrent(gen) {
+                        it.copy(
+                            running = false,
+                            round = round,
+                            currentIp = rotateResult.ip.ifEmpty { it.currentIp },
+                            cancelled = true,
+                            nextWaitSec = 0,
+                        )
+                    }
+                    return
                 }
 
                 if (rotateResult.needPrivilege) {
-                    lastSnapshot = lastSnapshot.copy(
-                        running = false,
-                        currentIp = rotateResult.ip.ifEmpty { lastSnapshot.currentIp },
-                        needPrivilege = true,
-                        error = rotateResult.error.ifEmpty { "need_privilege" },
-                        nextWaitSec = 0,
-                    )
+                    updateSnapshotIfCurrent(gen) {
+                        it.copy(
+                            running = false,
+                            currentIp = rotateResult.ip.ifEmpty { it.currentIp },
+                            needPrivilege = true,
+                            error = rotateResult.error.ifEmpty { "need_privilege" },
+                            nextWaitSec = 0,
+                        )
+                    }
                     return
                 }
 
                 if (isNonRetryableError(rotateResult.error)) {
-                    lastSnapshot = lastSnapshot.copy(
-                        running = false,
-                        round = round,
-                        currentIp = rotateResult.ip.ifEmpty { lastSnapshot.currentIp },
-                        error = rotateResult.error,
-                        nextWaitSec = 0,
-                    )
+                    updateSnapshotIfCurrent(gen) {
+                        it.copy(
+                            running = false,
+                            round = round,
+                            currentIp = rotateResult.ip.ifEmpty { it.currentIp },
+                            error = rotateResult.error,
+                            nextWaitSec = 0,
+                        )
+                    }
                     return
                 }
 
-                val ip = rotateResult.ip.ifEmpty { TetherCellularReset.readCellularIp(context) }
+                val ip = rotateResult.ip.ifEmpty { readIp() }
                 val matchedPrefix = matchesPrefix(ip, prefixes)
                 if (matchedPrefix != null) {
-                    lastSnapshot = lastSnapshot.copy(
-                        running = false,
-                        round = round,
-                        currentIp = ip,
-                        matched = true,
-                        matchedPrefix = matchedPrefix,
-                        error = "",
-                        nextWaitSec = 0,
-                    )
+                    updateSnapshotIfCurrent(gen) {
+                        it.copy(
+                            running = false,
+                            round = round,
+                            currentIp = ip,
+                            matched = true,
+                            matchedPrefix = matchedPrefix,
+                            error = "",
+                            nextWaitSec = 0,
+                        )
+                    }
                     return
                 }
 
-                lastSnapshot = lastSnapshot.copy(
-                    currentIp = ip,
-                    error = rotateResult.error,
-                )
+                updateSnapshotIfCurrent(gen) {
+                    it.copy(
+                        currentIp = ip,
+                        error = rotateResult.error,
+                    )
+                }
 
-                if (round >= maxRounds || cancelRequested.get()) {
+                if (round >= maxRounds || cancelRequested.get() || Thread.currentThread().isInterrupted) {
                     break
                 }
                 val waitMs = backoffDelayMs(round)
-                if (!sleepInterruptible(waitMs)) {
-                    lastSnapshot = lastSnapshot.copy(running = false, cancelled = true, nextWaitSec = 0)
+                if (!sleepInterruptible(gen, waitMs)) {
+                    updateSnapshotIfCurrent(gen) {
+                        it.copy(running = false, cancelled = true, nextWaitSec = 0)
+                    }
                     return
                 }
             }
-            lastSnapshot = lastSnapshot.copy(
-                running = false,
-                cancelled = cancelRequested.get(),
-                nextWaitSec = 0,
-            )
+            updateSnapshotIfCurrent(gen) {
+                it.copy(
+                    running = false,
+                    cancelled = cancelRequested.get() || Thread.currentThread().isInterrupted,
+                    nextWaitSec = 0,
+                )
+            }
         } finally {
-            running.set(false)
+            synchronized(stateLock) {
+                if (runGeneration.get() == gen) {
+                    workerThread = null
+                    running.set(false)
+                }
+            }
         }
     }
 
-    private data class RotateOutcome(
+    internal data class RotateOutcome(
         val ip: String,
         val needPrivilege: Boolean = false,
         val error: String = "",
     )
 
     private fun rotateViaReset(
-        context: Context,
+        readIp: () -> String,
         airplaneMode: Boolean,
         fallbackReset: (airplane: Boolean, holdMs: Int) -> Map<String, Any?>,
     ): RotateOutcome {
         val map = runCatching { fallbackReset(airplaneMode, 3200) }.getOrNull()
-            ?: return RotateOutcome(ip = TetherCellularReset.readCellularIp(context), error = "reset_failed")
+            ?: return RotateOutcome(ip = readIp(), error = "reset_failed")
         val afterIp = map["afterIp"]?.toString().orEmpty()
         val needPriv = map["needPrivilege"] == true
         val err = map["error"]?.toString().orEmpty()
         return RotateOutcome(
-            ip = afterIp.ifEmpty { TetherCellularReset.readCellularIp(context) },
+            ip = afterIp.ifEmpty { readIp() },
             needPrivilege = needPriv,
             error = err,
         )
@@ -394,29 +500,42 @@ internal object CellularIpHunter {
     private fun waitForNewCellularIp(context: Context, beforeIp: String): String {
         val deadline = SystemClock.elapsedRealtime() + RADIO_RECOVERY_WAIT_MS
         var sawDrop = false
-        while (SystemClock.elapsedRealtime() < deadline && !cancelRequested.get()) {
+        while (SystemClock.elapsedRealtime() < deadline &&
+            !cancelRequested.get() &&
+            !Thread.currentThread().isInterrupted
+        ) {
             val current = TetherCellularReset.readCellularIp(context)
             if (current.isEmpty()) {
                 sawDrop = true
             } else if (current != beforeIp || sawDrop) {
                 return current
             }
-            runCatching { Thread.sleep(CANCEL_SLICE_MS) }
+            try {
+                Thread.sleep(CANCEL_SLICE_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
         }
         return TetherCellularReset.readCellularIp(context)
     }
 
-    private fun sleepInterruptible(totalMs: Long): Boolean {
+    private fun sleepInterruptible(gen: Long, totalMs: Long): Boolean {
         val end = SystemClock.elapsedRealtime() + totalMs
         while (true) {
-            if (cancelRequested.get()) return false
+            if (cancelRequested.get() || Thread.currentThread().isInterrupted) return false
             val rem = end - SystemClock.elapsedRealtime()
             if (rem <= 0L) return true
             val remSec = ((rem + 999L) / 1000L).toInt()
-            if (lastSnapshot.nextWaitSec != remSec) {
-                lastSnapshot = lastSnapshot.copy(nextWaitSec = remSec)
+            updateSnapshotIfCurrent(gen) { current ->
+                if (current.nextWaitSec == remSec) current else current.copy(nextWaitSec = remSec)
             }
-            runCatching { Thread.sleep(min(CANCEL_SLICE_MS, rem)) }
+            try {
+                Thread.sleep(min(CANCEL_SLICE_MS, rem))
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
         }
     }
 }

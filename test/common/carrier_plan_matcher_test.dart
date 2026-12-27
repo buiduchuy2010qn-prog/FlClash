@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -238,7 +240,19 @@ WARNING: harmless banner
                   ),
                 ],
               ),
-              delayTester: (_, _) async {},
+              delayTester: (proxies, url) async {
+                final resolvedUrl = container.read(realTestUrlProvider(url));
+                final delays = container.read(delayDataSourceProvider.notifier);
+                for (final proxy in proxies) {
+                  delays.setDelay(
+                    Delay(
+                      name: proxy.name,
+                      url: resolvedUrl,
+                      value: proxy.name == 'VN Viettel TikTok Fast' ? 35 : -1,
+                    ),
+                  );
+                }
+              },
               proxySwitcher: (group, proxy) async {
                 switches.add((group, proxy));
                 selected = proxy;
@@ -376,5 +390,286 @@ WARNING: harmless banner
       expect(switches, isEmpty);
       expect(container.read(smartProxyControllerProvider).switchCount, 0);
     });
+
+    test('tests fallback batch when all tested primary nodes fail instead of '
+        'picking untested primary #11+ or untested fallback', () async {
+      final primaryNames = [
+        for (var i = 1; i <= 11; i++) 'VN Viettel TikTok $i',
+      ];
+      const fallbackName = 'VN Vina TikTok Fallback';
+      final yamlBuffer = StringBuffer('proxies:\n')
+        ..writeln(
+          '  - {name: "SG Standard", type: vless, server: sg.example.net, port: 443, tls: true, servername: sg.example.net}',
+        );
+      for (final name in primaryNames) {
+        yamlBuffer.writeln(
+          '  - {name: "$name", type: vmess, server: edge.example.net, port: 443, tls: true, servername: m.tiktok.com}',
+        );
+      }
+      yamlBuffer.writeln(
+        '  - {name: "$fallbackName", type: vmess, server: fb.example.net, port: 443, tls: true, servername: m.tiktok.com}',
+      );
+      final testedBatches = <List<String>>[];
+      final switches = <(String, String)>[];
+      const profile = Profile(
+        id: 9,
+        label: 'Fallback Test',
+        autoUpdateDuration: Duration.zero,
+      );
+      final allProxies = [
+        const Proxy(name: 'SG Standard', type: 'vless'),
+        for (final name in primaryNames) Proxy(name: name, type: 'vmess'),
+        const Proxy(name: fallbackName, type: 'vmess'),
+      ];
+      late ProviderContainer container;
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          smartProxyControllerProvider.overrideWith(
+            () => SmartProxyController(
+              isAndroidOverride: true,
+              yamlLoader: (_) async => yamlBuffer.toString(),
+              carrierProber: () async => const CarrierPlanProbeResult(
+                ok: true,
+                state: 'plan_hosts_reachable',
+                carrier: 'Viettel',
+                hasGeneralData: false,
+                cellularValidated: false,
+                detectedPlans: [
+                  DetectedCarrierPlan(
+                    id: 'tiktok',
+                    host: 'm.tiktok.com',
+                    reachable: true,
+                    latencyMs: 30,
+                    protocol: 'TLS',
+                  ),
+                ],
+              ),
+              delayTester: (proxies, url) async {
+                testedBatches.add([for (final p in proxies) p.name]);
+                final resolvedUrl = container.read(realTestUrlProvider(url));
+                final delays = container.read(delayDataSourceProvider.notifier);
+                for (final proxy in proxies) {
+                  delays.setDelay(
+                    Delay(
+                      name: proxy.name,
+                      url: resolvedUrl,
+                      value: proxy.name == fallbackName
+                          ? 42
+                          : delayTimedOutValue,
+                    ),
+                  );
+                }
+              },
+              proxySwitcher: (g, p) async {
+                switches.add((g, p));
+                container.read(groupsProvider.notifier).value = [
+                  Group(
+                    type: GroupType.Selector,
+                    name: 'Proxy',
+                    now: p,
+                    all: allProxies,
+                  ),
+                ];
+              },
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(runTimeProvider.notifier).value = 1;
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+      container.read(groupsProvider.notifier).value = [
+        Group(
+          type: GroupType.Selector,
+          name: 'Proxy',
+          now: 'SG Standard',
+          all: allProxies,
+        ),
+      ];
+
+      final picked = await container
+          .read(smartProxyControllerProvider.notifier)
+          .handleNetworkTransition(isWifi: false);
+      expect(testedBatches, hasLength(2));
+      expect(testedBatches.first, hasLength(10));
+      expect(testedBatches.first, isNot(contains('VN Viettel TikTok 11')));
+      expect(testedBatches.last, [fallbackName]);
+      expect(picked, fallbackName);
+      expect(switches, [('Proxy', fallbackName)]);
+    });
+
+    test(
+      'resets isSwitching on superseded transition, honors custom debounce, '
+      'updates Wi-Fi fastest state, and reads provider-backed group nodes',
+      () async {
+        const providerYaml = '''
+proxy-providers:
+  sub:
+    type: http
+    url: https://example.com/sub
+proxies: []
+''';
+        const profile = Profile(
+          id: 10,
+          label: 'Provider Sub',
+          autoUpdateDuration: Duration.zero,
+        );
+        const allProxies = [
+          Proxy(name: 'SG Standard', type: 'vless'),
+          Proxy(name: 'VN Viettel TikTok', type: 'vmess'),
+        ];
+        var yamlCalls = 0;
+        final firstLoadStarted = Completer<void>();
+        final releaseFirstLoad = Completer<void>();
+        late ProviderContainer container;
+        container = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            smartProxyControllerProvider.overrideWith(
+              () => SmartProxyController(
+                isAndroidOverride: true,
+                debounceDelay: const Duration(milliseconds: 20),
+                yamlLoader: (_) async {
+                  yamlCalls++;
+                  if (yamlCalls == 1) {
+                    firstLoadStarted.complete();
+                    await releaseFirstLoad.future;
+                  }
+                  return providerYaml;
+                },
+                carrierProber: () async => const CarrierPlanProbeResult(
+                  ok: true,
+                  state: 'plan_hosts_reachable',
+                  carrier: 'Viettel',
+                  hasGeneralData: false,
+                  cellularValidated: false,
+                  detectedPlans: [
+                    DetectedCarrierPlan(
+                      id: 'tiktok',
+                      host: 'm.tiktok.com',
+                      reachable: true,
+                      latencyMs: 30,
+                      protocol: 'TLS',
+                    ),
+                  ],
+                ),
+                delayTester: (proxies, url) async {
+                  final resolvedUrl = container.read(realTestUrlProvider(url));
+                  final delays = container.read(
+                    delayDataSourceProvider.notifier,
+                  );
+                  for (final p in proxies) {
+                    delays.setDelay(
+                      Delay(name: p.name, url: resolvedUrl, value: 40),
+                    );
+                  }
+                },
+                proxySwitcher: (g, p) async {
+                  container.read(groupsProvider.notifier).value = [
+                    Group(
+                      type: GroupType.Selector,
+                      name: 'Proxy',
+                      now: p,
+                      all: allProxies,
+                    ),
+                  ];
+                },
+                fastestSelector: (g, {automatic = true}) async {
+                  container.read(groupsProvider.notifier).value = const [
+                    Group(
+                      type: GroupType.Selector,
+                      name: 'Proxy',
+                      now: 'SG Standard',
+                      all: allProxies,
+                    ),
+                  ];
+                },
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(runTimeProvider.notifier).value = 1;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+        container.read(groupsProvider.notifier).value = const [
+          Group(
+            type: GroupType.Selector,
+            name: 'Proxy',
+            now: 'SG Standard',
+            all: allProxies,
+          ),
+        ];
+
+        final controller = container.read(
+          smartProxyControllerProvider.notifier,
+        );
+        // Superseded transition returns early -> isSwitching MUST NOT stick true.
+        final first = controller.handleNetworkTransition(
+          isWifi: false,
+          skipDebounce: true,
+        );
+        await firstLoadStarted.future.timeout(const Duration(seconds: 2));
+        expect(
+          container.read(smartProxyControllerProvider).isSwitching,
+          isTrue,
+        );
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.disconnected;
+        final second = await controller.handleNetworkTransition(
+          isWifi: true,
+          skipDebounce: true,
+        );
+        releaseFirstLoad.complete();
+        expect(second, isNull);
+        expect(await first, isNull);
+        expect(
+          container.read(smartProxyControllerProvider).isSwitching,
+          isFalse,
+        );
+
+        // Reconnect and verify scheduleNetworkTransition uses 20ms _debounceDelay.
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        controller.scheduleNetworkTransition(isWifi: false);
+        final deadline = DateTime.now().add(const Duration(seconds: 2));
+        while (container.read(smartProxyControllerProvider).switchCount == 0 &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(
+          container.read(smartProxyControllerProvider).lastSwitchedProxy,
+          'VN Viettel TikTok',
+        );
+        expect(container.read(smartProxyControllerProvider).switchCount, 1);
+
+        // Reset saved map via direct Wi-Fi switch using _selectFastest fallback.
+        container.invalidate(smartProxyControllerProvider);
+        container.read(autoSwitchNodeByNetworkProvider.notifier).value = true;
+        container.read(groupsProvider.notifier).value = const [
+          Group(
+            type: GroupType.Selector,
+            name: 'Proxy',
+            now: 'VN Viettel TikTok',
+            all: allProxies,
+          ),
+        ];
+        final wifiPick = await container
+            .read(smartProxyControllerProvider.notifier)
+            .handleNetworkTransition(isWifi: true, skipDebounce: true);
+        expect(wifiPick, 'SG Standard');
+        final wifiState = container.read(smartProxyControllerProvider);
+        expect(wifiState.lastNetworkWifi, isTrue);
+        expect(wifiState.lastSwitchedProxy, 'SG Standard');
+        expect(wifiState.switchCount, 1);
+      },
+    );
   });
 }

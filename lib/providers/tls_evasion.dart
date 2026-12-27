@@ -219,8 +219,16 @@ class DecoyMethodNotifier extends Notifier<String> {
 
   set value(String next) {
     final pendingHydration = !(_hydratedCompleter?.isCompleted ?? true);
-    _overridden = true;
     final clean = sanitizeDecoyMethod(next);
+    if (clean == 'hex') {
+      final hex = sanitizeDecoyHex(
+        ref.read(dpiAdvancedConfigProvider).decoyHex,
+      );
+      if (hex.length < 12) {
+        return;
+      }
+    }
+    _overridden = true;
     final changed = state != clean;
     if (changed) {
       state = clean;

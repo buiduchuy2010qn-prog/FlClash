@@ -7,6 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class CellularIpHunterTest {
 
@@ -134,5 +137,75 @@ class CellularIpHunterTest {
                 suBinaryPresent = false,
             ),
         )
+    }
+
+    @Test
+    fun stopInterruptsSleepingHuntAndAllowsImmediateRestart() {
+        val roundStarted = CountDownLatch(1)
+        val firstRunCalls = AtomicInteger(0)
+        val started = CellularIpHunter.startWithIpReader(
+            readIp = { "116.107.109.10" },
+            prefixesRaw = "10.;100.64.",
+            maxRounds = 5,
+            rootReadyOverride = false,
+            fallbackReset = { _, _ ->
+                firstRunCalls.incrementAndGet()
+                roundStarted.countDown()
+                mapOf("afterIp" to "116.107.109.11")
+            },
+        )
+        assertEquals(true, started["running"])
+        assertTrue(roundStarted.await(2, TimeUnit.SECONDS))
+        // Let the worker enter sleepInterruptible(backoffDelayMs(1) = 3000ms).
+        Thread.sleep(80L)
+
+        val stopped = CellularIpHunter.stop(null)
+        assertEquals(true, stopped["cancelled"])
+        assertFalse(stopped["running"] == true)
+        assertEquals(1, firstRunCalls.get())
+
+        val restarted = CellularIpHunter.startWithIpReader(
+            readIp = { "10.22.33.44" },
+            prefixesRaw = "10.",
+            maxRounds = 5,
+            rootReadyOverride = false,
+            fallbackReset = { _, _ -> mapOf("afterIp" to "10.22.33.44") },
+        )
+        assertEquals(true, restarted["matched"])
+        assertEquals("10.", restarted["matchedPrefix"])
+        assertFalse(restarted["running"] == true)
+    }
+
+    @Test
+    fun stopDuringInFlightRoundPreventsMatchedOverwrite() {
+        val enteredReset = CountDownLatch(1)
+        val releaseReset = CountDownLatch(1)
+        val started = CellularIpHunter.startWithIpReader(
+            readIp = { "116.107.109.10" },
+            prefixesRaw = "10.",
+            maxRounds = 3,
+            rootReadyOverride = false,
+            fallbackReset = { _, _ ->
+                enteredReset.countDown()
+                try {
+                    releaseReset.await(2, TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                    // Simulate a non-interruptible reset that still returns a matching IP.
+                }
+                mapOf("afterIp" to "10.99.88.77")
+            },
+        )
+        assertEquals(true, started["running"])
+        assertTrue(enteredReset.await(2, TimeUnit.SECONDS))
+
+        val midStop = CellularIpHunter.stop(null)
+        assertEquals(true, midStop["cancelled"])
+        releaseReset.countDown()
+        Thread.sleep(120L)
+
+        val afterStop = CellularIpHunter.stop(null)
+        assertFalse(afterStop["running"] == true)
+        assertFalse(afterStop["matched"] == true)
+        assertEquals(true, afterStop["cancelled"])
     }
 }

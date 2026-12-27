@@ -45,18 +45,27 @@ class _CarrierSniOverrideSectionState
       dialogs.showBanner(l.customSniInvalidTip, level: BannerLevel.warning);
       return;
     }
+    final sniNotifier = ref.read(customSniOverrideProvider.notifier);
+    final previous = ref.read(customSniOverrideProvider);
     setState(() => _applying = true);
     try {
-      ref.read(customSniOverrideProvider.notifier).value = clean;
+      sniNotifier.value = clean;
       _controller.text = clean;
       final applied = await ref
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
-      if (!mounted) return;
       if (!applied) {
+        try {
+          sniNotifier.value = previous;
+        } on StateError {
+          // Container disposed while tunnel sync was in flight.
+        }
+        if (!mounted) return;
+        _controller.text = previous;
         dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
         return;
       }
+      if (!mounted) return;
       dialogs.showBanner(
         clean.isEmpty ? l.customSniClearedTip : l.customSniAppliedTip(clean),
         level: BannerLevel.success,
@@ -69,18 +78,27 @@ class _CarrierSniOverrideSectionState
   Future<void> _clearSni() async {
     if (_applying) return;
     final l = context.appLocalizations;
+    final sniNotifier = ref.read(customSniOverrideProvider.notifier);
+    final previous = ref.read(customSniOverrideProvider);
     setState(() => _applying = true);
     try {
       _controller.clear();
-      ref.read(customSniOverrideProvider.notifier).value = '';
+      sniNotifier.value = '';
       final applied = await ref
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
-      if (!mounted) return;
       if (!applied) {
+        try {
+          sniNotifier.value = previous;
+        } on StateError {
+          // Container disposed while tunnel sync was in flight.
+        }
+        if (!mounted) return;
+        _controller.text = previous;
         dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
         return;
       }
+      if (!mounted) return;
       dialogs.showBanner(l.customSniClearedTip);
     } finally {
       if (mounted) setState(() => _applying = false);

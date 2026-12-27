@@ -26,6 +26,9 @@ class _CarrierIpHunterSectionState
   late final TextEditingController _prefixController;
   CellularIpHunterStatus _status = const CellularIpHunterStatus();
   Timer? _pollTimer;
+  var _pollSeq = 0;
+  var _polling = false;
+  var _stopping = false;
   var _useRootRadio = false;
   var _rootPreferenceInitialized = false;
   var _useAirplaneFallback = false;
@@ -42,7 +45,9 @@ class _CarrierIpHunterSectionState
 
   @override
   void dispose() {
+    _pollSeq++;
     _pollTimer?.cancel();
+    _pollTimer = null;
     _prefixController.dispose();
     super.dispose();
   }
@@ -60,38 +65,51 @@ class _CarrierIpHunterSectionState
   }
 
   Future<void> _refreshStatus() async {
+    if (_polling) return;
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null) return;
-    final next = await plugin.getIpHunterStatus();
-    if (!mounted) return;
-    final wasRunning = _status.running;
-    setState(() {
-      _status = next;
-      if (!_rootPreferenceInitialized) {
-        _rootPreferenceInitialized = true;
-        if (next.rootAvailable) {
-          _useRootRadio = true;
+    final seq = ++_pollSeq;
+    _polling = true;
+    try {
+      final next = await plugin.getIpHunterStatus();
+      if (!mounted || seq != _pollSeq) return;
+      final wasRunning = _status.running;
+      final wasStopping = _stopping;
+      if (!next.running) {
+        _stopping = false;
+      }
+      setState(() {
+        _status = next;
+        if (!_rootPreferenceInitialized) {
+          _rootPreferenceInitialized = true;
+          if (next.rootAvailable) {
+            _useRootRadio = true;
+          }
+        }
+      });
+      _syncPolling(next.running || _stopping);
+      if (wasRunning && !next.running && !wasStopping) {
+        final l = context.appLocalizations;
+        if (next.matched) {
+          dialogs.showBanner(
+            l.ipHunterMatchedTip(next.currentIp, next.matchedPrefix),
+            level: BannerLevel.success,
+          );
+        } else if (next.needPrivilege) {
+          dialogs.showBanner(
+            l.ipHunterNeedPrivilegeTip,
+            level: BannerLevel.warning,
+          );
+        } else if (!next.cancelled && next.round >= next.maxRounds) {
+          dialogs.showBanner(
+            l.ipHunterExhaustedTip(next.maxRounds),
+            level: BannerLevel.warning,
+          );
         }
       }
-    });
-    _syncPolling(next.running);
-    if (wasRunning && !next.running) {
-      final l = context.appLocalizations;
-      if (next.matched) {
-        dialogs.showBanner(
-          l.ipHunterMatchedTip(next.currentIp, next.matchedPrefix),
-          level: BannerLevel.success,
-        );
-      } else if (next.needPrivilege) {
-        dialogs.showBanner(
-          l.ipHunterNeedPrivilegeTip,
-          level: BannerLevel.warning,
-        );
-      } else if (!next.cancelled && next.round >= next.maxRounds) {
-        dialogs.showBanner(
-          l.ipHunterExhaustedTip(next.maxRounds),
-          level: BannerLevel.warning,
-        );
+    } finally {
+      if (seq == _pollSeq) {
+        _polling = false;
       }
     }
   }
@@ -109,6 +127,10 @@ class _CarrierIpHunterSectionState
       );
       return;
     }
+    final seq = ++_pollSeq;
+    _polling = false;
+    _stopping = false;
+    _syncPolling(false);
     setState(() => _busy = true);
     try {
       final next = await plugin.startIpHunter(
@@ -117,7 +139,7 @@ class _CarrierIpHunterSectionState
         useRootRadioRestart: _useRootRadio && _status.rootAvailable,
         airplaneMode: _useAirplaneFallback,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _pollSeq) return;
       setState(() => _status = next);
       _syncPolling(next.running);
       if (next.matched) {
@@ -140,12 +162,18 @@ class _CarrierIpHunterSectionState
     if (_busy) return;
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null) return;
+    final seq = ++_pollSeq;
+    _polling = false;
+    _stopping = true;
+    _syncPolling(false);
     setState(() => _busy = true);
     try {
       final next = await plugin.stopIpHunter();
-      if (!mounted) return;
-      _syncPolling(false);
+      if (!mounted || seq != _pollSeq) return;
+      _stopping = next.running;
       setState(() => _status = next);
+      // Keep polling briefly while native unwinds an in-flight round so Stop never strands.
+      _syncPolling(next.running);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

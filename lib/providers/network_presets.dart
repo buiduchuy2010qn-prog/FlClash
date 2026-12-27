@@ -276,6 +276,17 @@ abstract class _SerializedPresetNotifier extends PersistedBoolNotifier {
       ref.read(singleDeviceGuardProvider.notifier).reapplyLockdown();
     }
   });
+
+  Future<void> restoreState({
+    required bool enabled,
+    required String? snapshot,
+  }) => _runSerialized(() async {
+    await ensureHydrated();
+    if (isDisposed) return;
+    value = enabled;
+    await writeValue(enabled);
+    await writeOwnSnapshot(snapshot);
+  });
 }
 
 class Optimize4gPresetNotifier extends _SerializedPresetNotifier {
@@ -653,30 +664,57 @@ Future<bool> applyNetworkModeChoice(
 }) async {
   final opt4g = ref.read(optimize4gPresetProvider.notifier);
   final speed = ref.read(speedBoostPresetProvider.notifier);
+  final clashNotifier = ref.read(patchClashConfigProvider.notifier);
+  final vpnNotifier = ref.read(vpnSettingProvider.notifier);
+  final networkNotifier = ref.read(networkSettingProvider.notifier);
+
+  await opt4g.ensureHydrated();
+  await speed.ensureHydrated();
+  final prevOpt4g = opt4g.value;
+  final prevSpeed = speed.value;
+  final prevOpt4gSnapshot = await preferences.getOptimize4gSnapshot();
+  final prevSpeedSnapshot = await preferences.getSpeedBoostSnapshot();
+  final prevClash = clashNotifier.value;
+  final prevVpn = vpnNotifier.value;
+  final prevNetwork = networkNotifier.value;
+
+  Future<void> rollback() async {
+    await opt4g.restoreState(enabled: prevOpt4g, snapshot: prevOpt4gSnapshot);
+    await speed.restoreState(enabled: prevSpeed, snapshot: prevSpeedSnapshot);
+    try {
+      clashNotifier.value = prevClash;
+      vpnNotifier.value = prevVpn;
+      networkNotifier.value = prevNetwork;
+    } on StateError {
+      // Container disposed while tunnel sync was in flight.
+    }
+  }
+
   switch (choice) {
     case NetworkModeChoice.standard:
-      if (ref.read(optimize4gPresetProvider)) {
-        await opt4g.disablePresetAndRestore();
-      }
-      if (ref.read(speedBoostPresetProvider)) {
-        await speed.disablePresetAndRestore();
-      }
+      if (opt4g.value) await opt4g.disablePresetAndRestore();
+      if (speed.value) await speed.disablePresetAndRestore();
     case NetworkModeChoice.optimize4g:
       await opt4g.enablePreset();
-      if (ref.read(speedBoostPresetProvider)) {
-        await speed.disablePresetAndRestore();
-      }
-      if (ensureBatteryExemption != null) {
-        unawaited(ensureBatteryExemption());
-      }
+      if (speed.value) await speed.disablePresetAndRestore();
     case NetworkModeChoice.speedBoost:
       await speed.enablePreset();
-      if (ref.read(optimize4gPresetProvider)) {
-        await opt4g.disablePresetAndRestore();
-      }
-      if (ensureBatteryExemption != null) {
-        unawaited(ensureBatteryExemption());
-      }
+      if (opt4g.value) await opt4g.disablePresetAndRestore();
   }
-  return syncTunnel();
+
+  final bool applied;
+  try {
+    applied = await syncTunnel();
+  } catch (_) {
+    await rollback();
+    rethrow;
+  }
+  if (!applied) {
+    await rollback();
+    return false;
+  }
+  if (choice != NetworkModeChoice.standard && ensureBatteryExemption != null) {
+    unawaited(ensureBatteryExemption());
+  }
+  return true;
 }

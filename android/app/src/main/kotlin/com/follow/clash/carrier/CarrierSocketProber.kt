@@ -33,6 +33,8 @@ import javax.net.ssl.SSLSocketFactory
  * active VPN routing.
  */
 internal object CarrierSocketProber {
+    internal const val MAX_RESPONSE_HEADERS = 64
+
     fun readApnProxy(lp: LinkProperties?): String = runCatching {
         val proxy = lp?.httpProxy
         val host = proxy?.host?.trim().orEmpty()
@@ -243,9 +245,13 @@ internal object CarrierSocketProber {
             val reader = BufferedReader(InputStreamReader(raw.inputStream, StandardCharsets.US_ASCII))
             val statusLine = reader.readLine().orEmpty()
             val headers = readResponseHeaders(reader)
-            val bodyBuf = CharArray(256)
-            val bodyLen = runCatching { reader.read(bodyBuf, 0, bodyBuf.size) }.getOrDefault(-1)
-            val bodyPreview = if (bodyLen > 0) String(bodyBuf, 0, bodyLen) else ""
+            val bodyPreview = if (shouldReadHttpBody(statusLine, headers)) {
+                val bodyBuf = CharArray(256)
+                val bodyLen = runCatching { reader.read(bodyBuf, 0, bodyBuf.size) }.getOrDefault(-1)
+                if (bodyLen > 0) String(bodyBuf, 0, bodyLen) else ""
+            } else {
+                ""
+            }
 
             if (!CarrierIdentityResolver.isGenuineHttp80PlanResponse(
                     requestedHost = host,
@@ -299,9 +305,20 @@ internal object CarrierSocketProber {
         return null
     }
 
-    private fun readResponseHeaders(reader: BufferedReader): List<String> {
+    internal fun shouldReadHttpBody(statusLine: String, headers: List<String>): Boolean {
+        val code = statusLine.trim().split(Regex("\\s+")).getOrNull(1)?.toIntOrNull() ?: return true
+        if (code in 100..199 || code == 204 || code == 304) {
+            return false
+        }
+        val contentLength = headers.firstOrNull {
+            it.trimStart().lowercase(Locale.ROOT).startsWith("content-length:")
+        }?.substringAfter(':')?.trim()?.toLongOrNull()
+        return contentLength != 0L
+    }
+
+    internal fun readResponseHeaders(reader: BufferedReader): List<String> {
         val headers = mutableListOf<String>()
-        for (i in 0 until 16) {
+        for (i in 0 until MAX_RESPONSE_HEADERS) {
             val line = runCatching { reader.readLine() }.getOrNull() ?: break
             if (line.isEmpty()) break
             headers.add(line)

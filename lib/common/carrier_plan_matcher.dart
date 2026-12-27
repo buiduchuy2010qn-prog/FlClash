@@ -571,6 +571,7 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   String activeCarrier = '',
   bool http80Open = false,
   bool allowTimedOutFallback = true,
+  bool testedOnly = false,
 }) {
   final candidates = listCandidateCarrierNodes(
     summary: summary,
@@ -581,11 +582,13 @@ ClassifiedCarrierNode? pickBestMatchingCarrierNode({
   );
   if (candidates.primary.isEmpty && candidates.fallback.isEmpty) return null;
 
-  final best =
-      _pickFastestAlive(candidates.primary, delaysByProxyName) ??
-      _pickFirstUntested(candidates.primary, delaysByProxyName) ??
-      _pickFastestAlive(candidates.fallback, delaysByProxyName) ??
-      _pickFirstUntested(candidates.fallback, delaysByProxyName);
+  final best = testedOnly
+      ? (_pickFastestAlive(candidates.primary, delaysByProxyName) ??
+            _pickFastestAlive(candidates.fallback, delaysByProxyName))
+      : (_pickFastestAlive(candidates.primary, delaysByProxyName) ??
+            _pickFirstUntested(candidates.primary, delaysByProxyName) ??
+            _pickFastestAlive(candidates.fallback, delaysByProxyName) ??
+            _pickFirstUntested(candidates.fallback, delaysByProxyName));
   if (best != null || !allowTimedOutFallback) return best;
   return candidates.primary.isNotEmpty
       ? candidates.primary.first

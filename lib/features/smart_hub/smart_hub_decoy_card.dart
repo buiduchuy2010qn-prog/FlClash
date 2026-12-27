@@ -132,31 +132,51 @@ class _SmartHubDecoySniSectionState
     }
   }
 
-  Future<void> _syncAndRefresh(String tip, BannerLevel level) async {
+  void _safeRestore(void Function() restore) {
+    try {
+      restore();
+    } on StateError {
+      // Container disposed while tunnel sync was in flight.
+    }
+  }
+
+  Future<void> _syncAndRefresh(
+    String tip,
+    BannerLevel level, {
+    VoidCallback? onRollback,
+  }) async {
     final applied = await ref
         .read(setupActionProvider.notifier)
         .applyPresetAndSyncTunnel();
-    if (!mounted) return;
-    unawaited(_refreshReadout());
+    if (!mounted) {
+      if (!applied) onRollback?.call();
+      return;
+    }
     if (!applied) {
+      onRollback?.call();
+      unawaited(_refreshReadout());
       dialogs.showBanner(
         context.appLocalizations.configApplyFailedTip,
         level: BannerLevel.error,
       );
       return;
     }
+    unawaited(_refreshReadout());
     dialogs.showBanner(tip, level: level);
   }
 
   Future<void> _toggleAutoDecoy(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final notifier = ref.read(autoDecoySniProvider.notifier);
+    final prev = notifier.value;
     setState(() => _busy = true);
     try {
-      ref.read(autoDecoySniProvider.notifier).value = enable;
+      notifier.value = enable;
       await _syncAndRefresh(
         enable ? l.autoDecoySniEnabledTip : l.autoDecoySniDisabledTip,
         enable ? BannerLevel.success : BannerLevel.info,
+        onRollback: () => _safeRestore(() => notifier.value = prev),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -166,12 +186,15 @@ class _SmartHubDecoySniSectionState
   Future<void> _toggleTlsFragment(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final notifier = ref.read(tlsFragmentProvider.notifier);
+    final prev = notifier.value;
     setState(() => _busy = true);
     try {
-      ref.read(tlsFragmentProvider.notifier).value = enable;
+      notifier.value = enable;
       await _syncAndRefresh(
         enable ? l.tlsFragmentEnabledTip : l.tlsFragmentDisabledTip,
         enable ? BannerLevel.success : BannerLevel.info,
+        onRollback: () => _safeRestore(() => notifier.value = prev),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -181,15 +204,31 @@ class _SmartHubDecoySniSectionState
   Future<void> _applyFragmentPreset(DpiFragmentPreset preset) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final advNotifier = ref.read(dpiAdvancedConfigProvider.notifier);
+    final fragNotifier = ref.read(tlsFragmentProvider.notifier);
+    final prevAdv = advNotifier.value;
+    final prevFrag = fragNotifier.value;
     setState(() => _busy = true);
     try {
-      final current = ref.read(dpiAdvancedConfigProvider);
-      final next = DpiAdvancedConfig.fromPreset(preset, base: current);
-      ref.read(dpiAdvancedConfigProvider.notifier).value = next;
-      ref.read(tlsFragmentProvider.notifier).value = true;
+      final next = DpiAdvancedConfig.fromPreset(preset, base: prevAdv);
+      advNotifier.value = next;
+      fragNotifier.value = true;
       _fragLenController.text = next.fragmentLength;
       _fragIntController.text = next.fragmentInterval;
-      await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
+      await _syncAndRefresh(
+        l.decoyManualAppliedTip,
+        BannerLevel.success,
+        onRollback: () {
+          _safeRestore(() {
+            advNotifier.value = prevAdv;
+            fragNotifier.value = prevFrag;
+          });
+          if (mounted) {
+            _fragLenController.text = prevAdv.fragmentLength;
+            _fragIntController.text = prevAdv.fragmentInterval;
+          }
+        },
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -198,15 +237,15 @@ class _SmartHubDecoySniSectionState
   Future<void> _toggleRawTcpSplit(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final advNotifier = ref.read(dpiAdvancedConfigProvider.notifier);
+    final prevAdv = advNotifier.value;
     setState(() => _busy = true);
     try {
-      final current = ref.read(dpiAdvancedConfigProvider);
-      ref.read(dpiAdvancedConfigProvider.notifier).value = current.copyWith(
-        rawTcpSplit: enable,
-      );
+      advNotifier.value = prevAdv.copyWith(rawTcpSplit: enable);
       await _syncAndRefresh(
         enable ? l.decoyManualAppliedTip : l.tlsFragmentDisabledTip,
         enable ? BannerLevel.success : BannerLevel.info,
+        onRollback: () => _safeRestore(() => advNotifier.value = prevAdv),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -247,18 +286,22 @@ class _SmartHubDecoySniSectionState
       _fragIntController.text,
       defaultFragmentInterval,
     );
+    final sniNotifier = ref.read(customDecoySniProvider.notifier);
+    final ttlNotifier = ref.read(decoyTtlProvider.notifier);
+    final advNotifier = ref.read(dpiAdvancedConfigProvider.notifier);
+    final prevSni = sniNotifier.value;
+    final prevTtl = ttlNotifier.value;
+    final prevAdv = advNotifier.value;
     setState(() => _busy = true);
     try {
-      ref.read(customDecoySniProvider.notifier).value = cleanSni;
-      ref.read(decoyTtlProvider.notifier).value = ttl;
-      final adv = ref
-          .read(dpiAdvancedConfigProvider)
-          .copyWith(
-            decoyHex: cleanHex,
-            fragmentLength: cleanLen,
-            fragmentInterval: cleanInt,
-          );
-      ref.read(dpiAdvancedConfigProvider.notifier).value = adv;
+      sniNotifier.value = cleanSni;
+      ttlNotifier.value = ttl;
+      final adv = prevAdv.copyWith(
+        decoyHex: cleanHex,
+        fragmentLength: cleanLen,
+        fragmentInterval: cleanInt,
+      );
+      advNotifier.value = adv;
       _sniController.text = cleanSni;
       _ttlController.text = ttl > 0 ? '$ttl' : '';
       _hexController.text = cleanHex;
@@ -267,12 +310,24 @@ class _SmartHubDecoySniSectionState
       final applied = await ref
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
-      if (!mounted) return;
-      unawaited(_refreshReadout());
       if (!applied) {
+        _safeRestore(() {
+          sniNotifier.value = prevSni;
+          ttlNotifier.value = prevTtl;
+          advNotifier.value = prevAdv;
+        });
+        if (!mounted) return;
+        _sniController.text = prevSni;
+        _ttlController.text = prevTtl > 0 ? '$prevTtl' : '';
+        _hexController.text = prevAdv.decoyHex;
+        _fragLenController.text = prevAdv.fragmentLength;
+        _fragIntController.text = prevAdv.fragmentInterval;
+        unawaited(_refreshReadout());
         dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
         return;
       }
+      if (!mounted) return;
+      unawaited(_refreshReadout());
       if (cleanSni.isEmpty && ttl == 0 && adv.isDefault) {
         dialogs.showBanner(l.decoyManualClearedTip);
       } else if (method != 'hex' &&
@@ -292,22 +347,40 @@ class _SmartHubDecoySniSectionState
     if (_busy) return;
     final l = context.appLocalizations;
     final cleanMethod = sanitizeDecoyMethod(method);
+    final methodNotifier = ref.read(decoyMethodProvider.notifier);
+    final advNotifier = ref.read(dpiAdvancedConfigProvider.notifier);
+    final prevMethod = methodNotifier.value;
+    final prevAdv = advNotifier.value;
+    var nextAdv = prevAdv;
     if (cleanMethod == 'hex') {
       final existingHex = sanitizeDecoyHex(
         _hexController.text.trim().isNotEmpty
             ? _hexController.text
-            : ref.read(dpiAdvancedConfigProvider).decoyHex,
+            : prevAdv.decoyHex,
       );
       if (existingHex.length < 12) {
-        ref.read(decoyMethodProvider.notifier).value = cleanMethod;
-        dialogs.showBanner(l.dpiHexInvalidTip, level: BannerLevel.info);
+        dialogs.showBanner(l.dpiHexInvalidTip, level: BannerLevel.warning);
         return;
       }
+      nextAdv = prevAdv.copyWith(decoyHex: existingHex);
     }
     setState(() => _busy = true);
     try {
-      ref.read(decoyMethodProvider.notifier).value = cleanMethod;
-      await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
+      if (nextAdv != prevAdv) advNotifier.value = nextAdv;
+      methodNotifier.value = cleanMethod;
+      await _syncAndRefresh(
+        l.decoyManualAppliedTip,
+        BannerLevel.success,
+        onRollback: () {
+          _safeRestore(() {
+            methodNotifier.value = prevMethod;
+            if (nextAdv != prevAdv) advNotifier.value = prevAdv;
+          });
+          if (nextAdv != prevAdv && mounted) {
+            _hexController.text = prevAdv.decoyHex;
+          }
+        },
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -316,13 +389,16 @@ class _SmartHubDecoySniSectionState
   Future<void> _selectDropMode(String dropMode) async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final advNotifier = ref.read(dpiAdvancedConfigProvider.notifier);
+    final prevAdv = advNotifier.value;
     setState(() => _busy = true);
     try {
-      final current = ref.read(dpiAdvancedConfigProvider);
-      ref.read(dpiAdvancedConfigProvider.notifier).value = current.copyWith(
-        decoyDropMode: dropMode,
+      advNotifier.value = prevAdv.copyWith(decoyDropMode: dropMode);
+      await _syncAndRefresh(
+        l.decoyManualAppliedTip,
+        BannerLevel.success,
+        onRollback: () => _safeRestore(() => advNotifier.value = prevAdv),
       );
-      await _syncAndRefresh(l.decoyManualAppliedTip, BannerLevel.success);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -349,6 +425,14 @@ class _SmartHubDecoySniSectionState
   Future<void> _resetManual() async {
     if (_busy) return;
     final l = context.appLocalizations;
+    final sniNotifier = ref.read(customDecoySniProvider.notifier);
+    final methodNotifier = ref.read(decoyMethodProvider.notifier);
+    final ttlNotifier = ref.read(decoyTtlProvider.notifier);
+    final advNotifier = ref.read(dpiAdvancedConfigProvider.notifier);
+    final prevSni = sniNotifier.value;
+    final prevMethod = methodNotifier.value;
+    final prevTtl = ttlNotifier.value;
+    final prevAdv = advNotifier.value;
     setState(() => _busy = true);
     try {
       _sniController.clear();
@@ -356,12 +440,29 @@ class _SmartHubDecoySniSectionState
       _hexController.clear();
       _fragLenController.text = defaultFragmentLength;
       _fragIntController.text = defaultFragmentInterval;
-      ref.read(customDecoySniProvider.notifier).value = '';
-      ref.read(decoyMethodProvider.notifier).value = defaultDecoyMethod;
-      ref.read(decoyTtlProvider.notifier).value = 0;
-      ref.read(dpiAdvancedConfigProvider.notifier).value =
-          const DpiAdvancedConfig();
-      await _syncAndRefresh(l.decoyManualClearedTip, BannerLevel.info);
+      sniNotifier.value = '';
+      methodNotifier.value = defaultDecoyMethod;
+      ttlNotifier.value = 0;
+      advNotifier.value = const DpiAdvancedConfig();
+      await _syncAndRefresh(
+        l.decoyManualClearedTip,
+        BannerLevel.info,
+        onRollback: () {
+          _safeRestore(() {
+            sniNotifier.value = prevSni;
+            advNotifier.value = prevAdv;
+            methodNotifier.value = prevMethod;
+            ttlNotifier.value = prevTtl;
+          });
+          if (mounted) {
+            _sniController.text = prevSni;
+            _ttlController.text = prevTtl > 0 ? '$prevTtl' : '';
+            _hexController.text = prevAdv.decoyHex;
+            _fragLenController.text = prevAdv.fragmentLength;
+            _fragIntController.text = prevAdv.fragmentInterval;
+          }
+        },
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

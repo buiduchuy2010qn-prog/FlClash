@@ -44,4 +44,29 @@ void main() {
     expect(transform.hasAny, isFalse);
     expect(transform.toCoreJson(), isEmpty);
   });
+
+  test('CoreProfileTransform matches Concord decoy-hex sanitization', () {
+    const invalidHex = CoreProfileTransform(
+      tlsEvasion: TlsEvasionSettings(
+        decoyMethod: 'hex',
+        decoyHex: 'aabb',
+        tlsFragment: true,
+      ),
+    );
+    final invalidEvasion =
+        invalidHex.toCoreJson()['tls-evasion'] as Map<String, dynamic>;
+    expect(invalidEvasion['decoy-method'], 'hex');
+    expect(invalidEvasion.containsKey('decoy-hex'), isFalse);
+    expect(invalidEvasion['tls-fragment'], isTrue);
+
+    const validHex = CoreProfileTransform(
+      tlsEvasion: TlsEvasionSettings(
+        decoyMethod: 'hex',
+        decoyHex: '0x0102 0304 0506',
+      ),
+    );
+    final validEvasion =
+        validHex.toCoreJson()['tls-evasion'] as Map<String, dynamic>;
+    expect(validEvasion['decoy-hex'], '010203040506');
+  });
 }
