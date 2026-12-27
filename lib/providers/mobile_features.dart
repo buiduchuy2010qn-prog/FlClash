@@ -31,6 +31,8 @@ export 'network_presets.dart';
 export 'subscription_insights.dart';
 export 'tls_evasion.dart';
 
+typedef MobileAppPlugin = App;
+
 final mobileAppPluginProvider = Provider<App?>((_) => app);
 
 final androidSmartDefaultsProvider = Provider<bool>((_) => system.isAndroid);

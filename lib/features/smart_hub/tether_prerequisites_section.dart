@@ -282,11 +282,15 @@ class TetherPrerequisitesSection extends StatelessWidget {
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        item.actionLabel!,
-                        style: AppTextStyle.caption1
-                            .of(context, emphasized: true)
-                            .copyWith(color: colors.primary),
+                      Flexible(
+                        child: Text(
+                          item.actionLabel!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.caption1
+                              .of(context, emphasized: true)
+                              .copyWith(color: colors.primary),
+                        ),
                       ),
                       const SizedBox(width: 4),
                       const GlyphIcon(AppGlyphs.chevronForward),

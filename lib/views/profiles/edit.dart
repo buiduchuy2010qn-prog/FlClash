@@ -250,10 +250,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
             try {
               await profilesAction.updateProfile(profile);
             } catch (_) {
-              final currentProfiles = mounted
-                  ? ref.read(profilesProvider)
-                  : globalState.container.read(profilesProvider);
-              final stored = currentProfiles.getProfile(profile.id);
+              final stored = profilesAction.getProfile(profile.id);
               if (stored?.url != profile.url ||
                   stored?.ageSecretKey != profile.ageSecretKey) {
                 await _rollbackCertPin(certPinsNotifier, certPinRollback);

@@ -52,7 +52,7 @@ Future<AppLocalizations> _pumpBankPrivacySheet(
   _MockApp mockApp,
 ) async {
   tester.view
-    ..physicalSize = const Size(420, 2600)
+    ..physicalSize = const Size(420, 4200)
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
@@ -62,7 +62,7 @@ Future<AppLocalizations> _pumpBankPrivacySheet(
   container.listen(configProvider, (_, _) {});
   addTearDown(container.dispose);
   globalState.container = container;
-  container.read(viewSizeProvider.notifier).value = const Size(420, 2600);
+  container.read(viewSizeProvider.notifier).value = const Size(420, 4200);
   container.read(packagesProvider.notifier).value = const [
     Package(
       packageName: 'com.VCB',
@@ -111,11 +111,17 @@ void main() {
     ).thenAnswer((_) async => _modePrefResult('keep_hotspot'));
 
     final l = await _pumpBankPrivacySheet(tester, mockApp);
-    await tester.tap(find.text(l.bankAdvancedFlagsSection).last);
+    final advSection = find.text(l.bankAdvancedFlagsSection).last;
+    await tester.ensureVisible(advSection);
+    await tester.tap(advSection);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l.bankPrivacyModeFullTitle));
+    final fullMode = find.text(l.bankPrivacyModeFullTitle);
+    await tester.ensureVisible(fullMode);
+    await tester.tap(fullMode);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l.bankPrivacyModeKeepHotspotTitle));
+    final keepHotspotMode = find.text(l.bankPrivacyModeKeepHotspotTitle);
+    await tester.ensureVisible(keepHotspotMode);
+    await tester.tap(keepHotspotMode);
     await tester.pumpAndSettle();
 
     verify(() => mockApp.setBankStealthModePreference('full')).called(1);

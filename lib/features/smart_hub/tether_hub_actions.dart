@@ -4,7 +4,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -103,7 +102,10 @@ String expectedNativeWaitMode(TetherShareMode mode) => switch (mode) {
   TetherShareMode.proxyLan => '',
 };
 
-Future<void> syncPreferredShareMode(App? plugin, String mode) async {
+Future<void> syncPreferredShareMode(
+  MobileAppPlugin? plugin,
+  String mode,
+) async {
   if (plugin == null) return;
   try {
     await plugin.setPreferredShareMode(mode);
@@ -111,7 +113,7 @@ Future<void> syncPreferredShareMode(App? plugin, String mode) async {
 }
 
 Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
-  required App plugin,
+  required MobileAppPlugin plugin,
   required SystemAction actions,
   required AdbPairingStatus fallbackPairing,
   required bool isVpnStarted,
@@ -158,7 +160,7 @@ Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
 /// elapsed step budget instead of wall-clock `DateTime.now()` so FakeAsync
 /// widget tests terminate deterministically.
 Future<bool> waitForVpnReadyForTether({
-  required App plugin,
+  required MobileAppPlugin plugin,
   required bool Function() isVpnStarted,
   required bool Function() isCancelled,
   Duration timeout = const Duration(seconds: 8),
@@ -187,7 +189,7 @@ Future<bool> waitForVpnReadyForTether({
 }
 
 Future<bool> handleLocalNetworkFix({
-  required App? plugin,
+  required MobileAppPlugin? plugin,
   required AppLocalizations l,
   required bool Function() isMounted,
 }) async {
@@ -211,7 +213,7 @@ Future<bool> handleLocalNetworkFix({
 }
 
 Future<bool> prepareAndroidProxyLanToggle({
-  required App plugin,
+  required MobileAppPlugin plugin,
   required AppLocalizations l,
   required int sdkInt,
   required bool lanPermissionDenied,
@@ -270,7 +272,7 @@ typedef WaitToggleOutcome = ({
 });
 
 Future<WaitToggleOutcome?> executeWaitHotspotModeToggle({
-  required App plugin,
+  required MobileAppPlugin plugin,
   required SystemAction actions,
   required AppLocalizations l,
   required TetherShareMode mode,
@@ -307,7 +309,7 @@ Future<WaitToggleOutcome?> executeWaitHotspotModeToggle({
 }
 
 Future<ShizukuTetherStatus?> disarmConflictingHotspotModes({
-  required App? plugin,
+  required MobileAppPlugin? plugin,
   required bool isAndroidMode,
   required bool hasConflictingHook,
   required bool clearAutoShare,
@@ -387,7 +389,7 @@ Future<void> executeAllowLanToggle({
 }
 
 Future<void> executeStartSystemHotspotNow({
-  required App plugin,
+  required MobileAppPlugin plugin,
   required Future<bool> Function() ensureVpnStarted,
   required bool Function() isMounted,
   required void Function(ShizukuTetherStatus next) onStatus,
@@ -404,7 +406,7 @@ Future<void> executeStartSystemHotspotNow({
 }
 
 Future<void> executeRootAccessCheck({
-  required App plugin,
+  required MobileAppPlugin plugin,
   required AppLocalizations l,
   required bool Function() isMounted,
   required void Function(bool granted) onResult,
@@ -441,7 +443,7 @@ Future<void> executeHideDebugNow({
 }
 
 Future<void> executeShizukuPermissionRequest({
-  required App? plugin,
+  required MobileAppPlugin? plugin,
   required AppLocalizations l,
   required Future<void> Function() refreshStatus,
   required bool Function() isMounted,
@@ -533,7 +535,7 @@ void dispatchTetherRequirementFix({
   required TetherRequirementId id,
   required TetherShareMode mode,
   required bool lanPermissionDenied,
-  required App? plugin,
+  required MobileAppPlugin? plugin,
   required void Function({bool requiresAndroid11}) onFocusGuide,
   required VoidCallback onCheckRoot,
   required VoidCallback onOpenBankPrivacy,

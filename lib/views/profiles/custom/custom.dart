@@ -100,6 +100,15 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
     _initialProfile = ref.read(profileProvider(widget.profileId));
   }
 
+  bool get _hasNoDialers {
+    final profileId = widget.profileId;
+    final data = ref.read(customProfileDataProvider(profileId));
+    if (data != null) {
+      return data.dialers.isEmpty;
+    }
+    return ref.read(proxyDialersProvider(profileId)).value?.isEmpty == true;
+  }
+
   bool get _isUntouched {
     if (!_loaded) {
       return true;
@@ -112,7 +121,7 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
         profile.exitTargets.isEmpty &&
         ref.read(proxyGroupsProvider(profileId)).value?.isEmpty == true &&
         ref.read(profileRulesProvider(profileId)).value?.isEmpty == true &&
-        ref.read(proxyDialersProvider(profileId)).value?.isEmpty == true;
+        _hasNoDialers;
   }
 
   List<Object?> get _inputs {
@@ -131,7 +140,7 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
         profile?.exitTargets.isEmpty == true &&
         ref.read(proxyGroupsProvider(profileId)).value?.isEmpty == true &&
         ref.read(profileRulesProvider(profileId)).value?.isEmpty == true &&
-        ref.read(proxyDialersProvider(profileId)).value?.isEmpty == true;
+        _hasNoDialers;
   }
 
   Future<void> _handleImportFromUrl() async {

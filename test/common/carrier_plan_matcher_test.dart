@@ -248,7 +248,11 @@ WARNING: harmless banner
                     Delay(
                       name: proxy.name,
                       url: resolvedUrl,
-                      value: proxy.name == 'VN Viettel TikTok Fast' ? 35 : -1,
+                      value: switch (proxy.name) {
+                        'VN Viettel TikTok Fast' => 35,
+                        'SG Standard' => 45,
+                        _ => -1,
+                      },
                     ),
                   );
                 }

@@ -3158,9 +3158,17 @@ void main() {
       await leaveEditor();
       verifyNever(() => mocks.api.inspectProfile(any()));
 
+      final rebuildInspected = Completer<void>();
+      when(() => mocks.api.inspectProfile(any())).thenAnswer((_) async {
+        if (!rebuildInspected.isCompleted) {
+          rebuildInspected.complete();
+        }
+        return _inspected();
+      });
       setupState = setupState.copyWith(exitTargets: {'MATCH': 'DIRECT'});
       scoped.invalidate(setupStateProvider);
       await leaveEditor();
+      await rebuildInspected.future.timeout(const Duration(seconds: 5));
       verify(() => mocks.api.inspectProfile(any())).called(1);
       // Queued behind the rebuild: one that outlasts the pump would compare
       // against the md5 tearDown resets and push into a disposed container.

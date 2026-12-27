@@ -73,7 +73,7 @@ void main() {
       addTearDown(container.dispose);
 
       final notifier = container.read(wallpaperProvider.notifier);
-      await pumpEventQueue();
+      await notifier.ensureHydrated();
       expect(container.read(wallpaperProvider).hasWallpaper, isFalse);
 
       final sampleBytes = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
@@ -89,8 +89,7 @@ void main() {
 
       final reloaded = ProviderContainer();
       addTearDown(reloaded.dispose);
-      reloaded.read(wallpaperProvider);
-      await pumpEventQueue();
+      await reloaded.read(wallpaperProvider.notifier).ensureHydrated();
 
       final hydrated = reloaded.read(wallpaperProvider);
       expect(hydrated.hasWallpaper, isTrue);
@@ -109,8 +108,7 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      container.read(wallpaperProvider);
-      await pumpEventQueue();
+      await container.read(wallpaperProvider.notifier).ensureHydrated();
 
       expect(container.read(wallpaperProvider).hasWallpaper, isFalse);
       expect(await preferences.getWallpaperPath(), isNull);

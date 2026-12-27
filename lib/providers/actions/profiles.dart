@@ -286,6 +286,8 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
+  Profile? getProfile(int id) => ref.read(profilesProvider).getProfile(id);
+
   void putProfile(Profile profile) {
     ref.read(profilesProvider.notifier).put(profile);
     if (ref.read(currentProfileIdProvider) != null) return;

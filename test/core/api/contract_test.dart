@@ -15,6 +15,7 @@ import 'schema_core.dart';
 const _notCalledByDart = {
   'core.setPressure',
   'tun.start',
+  'tun.pause',
   'tun.stop',
   'tun.startTether',
   'tun.stopTether',

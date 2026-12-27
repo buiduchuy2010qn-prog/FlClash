@@ -127,11 +127,25 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   var _testedCount = 0;
   var _totalCount = 0;
   var _userSwitched = false;
+  var _profileSwitched = false;
   var _testGeneration = 0;
   String? _targetGroupName;
   Completer<void>? _activeCancelCompleter;
   ActiveSpeedtestResult? _singleResult;
   List<NodeSpeedtestResult> _results = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(currentProfileIdProvider, (prev, next) {
+      if (prev != next) {
+        _profileSwitched = true;
+        _cancelled = true;
+        _testGeneration++;
+        _completeActiveCancel();
+      }
+    });
+  }
 
   void _completeActiveCancel() {
     final c = _activeCancelCompleter;
@@ -289,14 +303,15 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   bool _isTestCurrent(int gen, int? targetProfileId) =>
       mounted &&
       !_cancelled &&
+      !_profileSwitched &&
       gen == _testGeneration &&
       ref.read(currentProfileIdProvider) == targetProfileId;
 
   bool _canRestoreSelection(int gen, int? targetProfileId) =>
-      mounted &&
       !_userSwitched &&
+      !_profileSwitched &&
       gen == _testGeneration &&
-      ref.read(currentProfileIdProvider) == targetProfileId;
+      (!mounted || ref.read(currentProfileIdProvider) == targetProfileId);
 
   Future<void> _runMultiNodeTest({
     required Group group,
@@ -305,6 +320,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     required int mixedPort,
   }) async {
     final gen = ++_testGeneration;
+    _profileSwitched = false;
     final targetProfileId = ref.read(currentProfileIdProvider);
     final proxiesActions = ref.read(proxiesActionProvider.notifier);
     final selectedMap = ref.read(selectedMapProvider);

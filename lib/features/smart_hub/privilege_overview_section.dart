@@ -289,11 +289,15 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            badgeText,
-            style: AppTextStyle.caption1
-                .of(context, emphasized: true)
-                .copyWith(color: badgeColor),
+          Flexible(
+            child: Text(
+              badgeText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1
+                  .of(context, emphasized: true)
+                  .copyWith(color: badgeColor),
+            ),
           ),
           if (onTap != null) ...[
             const SizedBox(width: 4),

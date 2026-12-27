@@ -77,6 +77,7 @@ void main() {
       );
       addTearDown(container.dispose);
       globalState.container = container;
+      container.listen(currentProfileIdProvider, (_, _) {});
       container.read(runTimeProvider.notifier).value = 1;
       container.read(currentProfileIdProvider.notifier).value = 1;
       container.read(patchClashConfigProvider.notifier).value =
@@ -145,6 +146,7 @@ void main() {
       );
       addTearDown(container.dispose);
       globalState.container = container;
+      container.listen(currentProfileIdProvider, (_, _) {});
       container.read(runTimeProvider.notifier).value = 1;
       container.read(currentProfileIdProvider.notifier).value = 1;
       container.read(patchClashConfigProvider.notifier).value =
