@@ -355,6 +355,8 @@ class ShizukuTetherStatus {
     this.adbPaired = false,
     this.adbHelperRunning = false,
     this.adbDaemonAlive = false,
+    this.adbConnected,
+    this.vpnReady,
     this.adbTcpMode = true,
     this.adbTcpPort = 5555,
     this.adbTcpActivePort = 0,
@@ -395,6 +397,8 @@ class ShizukuTetherStatus {
       adbPaired = false,
       adbHelperRunning = false,
       adbDaemonAlive = false,
+      adbConnected = null,
+      vpnReady = null,
       adbTcpMode = true,
       adbTcpPort = 5555,
       adbTcpActivePort = 0,
@@ -449,6 +453,10 @@ class ShizukuTetherStatus {
       adbPaired: raw['adbPaired'] == true,
       adbHelperRunning: raw['adbHelperRunning'] == true,
       adbDaemonAlive: raw['adbDaemonAlive'] == true,
+      adbConnected: raw.containsKey('adbConnected')
+          ? raw['adbConnected'] == true
+          : null,
+      vpnReady: raw.containsKey('vpnReady') ? raw['vpnReady'] == true : null,
       adbTcpMode: raw['adbTcpMode'] != false,
       adbTcpPort: (raw['adbTcpPort'] as num?)?.toInt() ?? 5555,
       adbTcpActivePort: (raw['adbTcpActivePort'] as num?)?.toInt() ?? 0,
@@ -500,7 +508,12 @@ class ShizukuTetherStatus {
   bool get effectiveRootGranted => rootGranted ?? rootAvailable;
   final bool adbHelperRunning;
   final bool adbDaemonAlive;
+  final bool? adbConnected;
+  final bool? vpnReady;
   final bool adbTcpMode;
+
+  bool get effectiveAdbConnected =>
+      adbConnected ?? (adbDaemonAlive || adbTcpActivePort > 0);
   final int adbTcpPort;
   final int adbTcpActivePort;
   final bool usbDebuggingEnabled;

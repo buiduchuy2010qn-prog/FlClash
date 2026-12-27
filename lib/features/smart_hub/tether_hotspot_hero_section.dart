@@ -39,6 +39,8 @@ class TetherHotspotHeroSection extends StatelessWidget {
     required this.onOpenHotspotQr,
     required this.onOpenSystemTethering,
     required this.onOpenAutomation,
+    this.hasDetectedProxyAddress = true,
+    this.lanPermissionDenied = false,
   });
 
   final ShizukuTetherStatus status;
@@ -48,6 +50,8 @@ class TetherHotspotHeroSection extends StatelessWidget {
   final bool rootIptablesActive;
   final bool allowLan;
   final bool isVpnRunning;
+  final bool hasDetectedProxyAddress;
+  final bool lanPermissionDenied;
   final String proxyHost;
   final int mixedPort;
   final bool hideIp;
@@ -87,7 +91,11 @@ class TetherHotspotHeroSection extends StatelessWidget {
   bool get _isActivelySharingForMode => switch (shareMode) {
     TetherShareMode.autoTesttun => status.active,
     TetherShareMode.rootIptables => rootIptablesActive && isVpnRunning,
-    TetherShareMode.proxyLan => allowLan && isVpnRunning,
+    TetherShareMode.proxyLan =>
+      allowLan &&
+          isVpnRunning &&
+          hasDetectedProxyAddress &&
+          !lanPermissionDenied,
   };
 
   bool get _isSelectedModeActive => switch (shareMode) {
@@ -161,9 +169,21 @@ class TetherHotspotHeroSection extends StatelessWidget {
       );
     }
     if (shareMode == TetherShareMode.proxyLan) {
+      if (allowLan && lanPermissionDenied) {
+        return Text(
+          l.tetherBadgeNeedLocalNet,
+          style: TextStyle(color: colors.warning),
+        );
+      }
       if (allowLan && !isVpnRunning) {
         return Text(
           l.tetherProxyVpnOffSubtitle(mixedPort),
+          style: TextStyle(color: colors.warning),
+        );
+      }
+      if (allowLan && isVpnRunning && !hasDetectedProxyAddress) {
+        return Text(
+          l.tetherStatusWaitingLanIp,
           style: TextStyle(color: colors.warning),
         );
       }
@@ -206,8 +226,8 @@ class TetherHotspotHeroSection extends StatelessWidget {
     final softApUnlocked =
         hasAndroid11 &&
         (hasRoot ||
-            status.adbDaemonAlive ||
-            status.adbTcpActivePort > 0 ||
+            status.effectiveAdbConnected ||
+            status.privilegeMode == 'adb' ||
             status.state == ShizukuState.ready ||
             status.state == ShizukuState.active);
     final lockedSoftApDesc = hasAndroid11
@@ -367,6 +387,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
           ),
         if (_isWaitArmedForMode &&
             !_isActivelySharingForMode &&
+            (status.sdkInt == 0 || status.sdkInt >= 30) &&
             status.waitHotspotState == 'waiting' &&
             !status.wifiHotspotActive &&
             onStartSystemHotspotNow != null)
@@ -399,7 +420,11 @@ class TetherHotspotHeroSection extends StatelessWidget {
     final l = context.appLocalizations;
     final effectiveActive = pendingActive ?? _isSelectedModeActive;
     final isLiveActive = switch (shareMode) {
-      TetherShareMode.proxyLan => effectiveActive && isVpnRunning,
+      TetherShareMode.proxyLan =>
+        effectiveActive &&
+            isVpnRunning &&
+            hasDetectedProxyAddress &&
+            !lanPermissionDenied,
       TetherShareMode.rootIptables =>
         (rootIptablesActive && isVpnRunning) ||
             (_isWaitArmedForMode &&

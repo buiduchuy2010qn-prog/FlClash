@@ -8432,7 +8432,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'System-level Wi-Fi VPN sharing via Root (su)';
 
   @override
-  String get tetherModeProxyTitle => 'LAN Proxy Share (No permission needed)';
+  String get tetherModeProxyTitle => 'LAN Proxy Share (No Root/ADB needed)';
 
   @override
   String get tetherModeProxyDesc =>
@@ -8765,7 +8765,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tetherReqLanUnmet =>
-      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+      'Turn on standard Android Hotspot (no Root/ADB needed) or join the same Wi-Fi';
 
   @override
   String get tetherReqActionFix => 'Set up';
@@ -8801,4 +8801,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Setup required';
+
+  @override
+  String get tetherStatusWaitingLanIp => 'Waiting for LAN address';
+
+  @override
+  String get tetherBadgeNeedLocalNet => 'Needs Local Network permission';
+
+  @override
+  String get tetherReqLocalNetTitle => 'Local Network permission';
+
+  @override
+  String get tetherReqLocalNetMet =>
+      'Allowed to reach devices on your LAN / Hotspot';
+
+  @override
+  String get tetherReqLocalNetUnmet =>
+      'Android 17 blocks LAN proxy traffic until this permission is granted';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      'Local Network permission is blocked. Enable it in App Info -> Permissions -> Local Network.';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<hotspot/Wi-Fi IP>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip =>
+      'Could not enable hotspot waiting mode. Check privileges and try again.';
+
+  @override
+  String get tetherVpnNotReadyTip =>
+      'VPN is still starting or in Standby. Please finish connecting VPN before enabling Proxy LAN.';
+
+  @override
+  String get adbPairedReconnectStatus => 'Paired · Ready to reconnect';
+
+  @override
+  String get tetherGuideAdbPairedDesc =>
+      'ADB is paired and will reconnect automatically when you turn on hotspot sharing or tap to manage.';
 }

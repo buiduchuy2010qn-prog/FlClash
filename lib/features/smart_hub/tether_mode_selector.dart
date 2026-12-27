@@ -21,6 +21,8 @@ class TetherModeSelectorSection extends StatelessWidget {
     required this.allowLan,
     required this.isVpnRunning,
     required this.onSelectMode,
+    this.hasDetectedProxyAddress = true,
+    this.lanPermissionDenied = false,
   });
 
   final ShizukuTetherStatus status;
@@ -29,12 +31,18 @@ class TetherModeSelectorSection extends StatelessWidget {
   final bool rootIptablesActive;
   final bool allowLan;
   final bool isVpnRunning;
+  final bool hasDetectedProxyAddress;
+  final bool lanPermissionDenied;
   final ValueChanged<TetherShareMode> onSelectMode;
 
   bool _isModeActive(TetherShareMode mode) => switch (mode) {
     TetherShareMode.autoTesttun => status.active,
     TetherShareMode.rootIptables => rootIptablesActive && isVpnRunning,
-    TetherShareMode.proxyLan => allowLan && isVpnRunning,
+    TetherShareMode.proxyLan =>
+      allowLan &&
+          isVpnRunning &&
+          hasDetectedProxyAddress &&
+          !lanPermissionDenied,
   };
 
   (String title, String desc, Glyph glyph) _modeCopy(
@@ -91,8 +99,16 @@ class TetherModeSelectorSection extends StatelessWidget {
         return (l.tetherBadgeWaiting, colors.primary);
       }
     }
-    if (mode == TetherShareMode.proxyLan && allowLan && !isVpnRunning) {
-      return (l.tetherProxyNeedsVpnBadge, colors.warning);
+    if (mode == TetherShareMode.proxyLan) {
+      if (lanPermissionDenied) {
+        return (l.tetherBadgeNeedLocalNet, colors.warning);
+      }
+      if (allowLan && !isVpnRunning) {
+        return (l.tetherProxyNeedsVpnBadge, colors.warning);
+      }
+      if (allowLan && isVpnRunning && !hasDetectedProxyAddress) {
+        return (l.tetherStatusWaitingLanIp, colors.warning);
+      }
     }
     return switch (access.readiness) {
       TetherModeReadiness.unsupportedSdk => (
@@ -102,7 +118,7 @@ class TetherModeSelectorSection extends StatelessWidget {
       TetherModeReadiness.needsPermission => switch (mode) {
         TetherShareMode.rootIptables => (l.tetherBadgeNeedRoot, colors.warning),
         TetherShareMode.autoTesttun => (l.tetherBadgeNeedAdb, colors.warning),
-        TetherShareMode.proxyLan => (l.tetherBadgeAlwaysReady, colors.success),
+        TetherShareMode.proxyLan => (l.tetherBadgeNeedLocalNet, colors.warning),
       },
       TetherModeReadiness.ready => switch (mode) {
         TetherShareMode.proxyLan => (l.tetherBadgeAlwaysReady, colors.success),
@@ -123,12 +139,17 @@ class TetherModeSelectorSection extends StatelessWidget {
       mode,
       status: status,
       hasRoot: hasRoot,
+      lanPermissionDenied: lanPermissionDenied,
     );
     final isSelected = mode == selectedMode;
     final isActive = _isModeActive(mode);
     final (title, desc, glyph) = _modeCopy(l, mode);
     final (badgeLabel, badgeColor) = _statusBadge(context, mode, access);
     final dimOpacity = access.isReady ? 1.0 : (isSelected ? 0.85 : 0.58);
+    final proxyNeedsAttention =
+        mode == TetherShareMode.proxyLan &&
+        (lanPermissionDenied ||
+            (allowLan && (!isVpnRunning || !hasDetectedProxyAddress)));
 
     return Opacity(
       opacity: dimOpacity,
@@ -137,7 +158,7 @@ class TetherModeSelectorSection extends StatelessWidget {
           glyph,
           color: isActive
               ? colors.success
-              : (mode == TetherShareMode.proxyLan && allowLan && !isVpnRunning)
+              : proxyNeedsAttention
               ? colors.warning
               : isSelected
               ? (access.isReady ? colors.primary : colors.warning)

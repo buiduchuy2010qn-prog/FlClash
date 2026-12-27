@@ -93,9 +93,11 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
         _bankStatus = results[2] as BankPrivacyStatus;
         _canInstallOta = canInstall;
         _hasLocationPermission = hasLocation;
-        if (_tetherStatus.rootAvailable ||
+        if (_tetherStatus.effectiveRootGranted ||
             _tetherStatus.privilegeMode == 'root') {
           _rootConfirmed = true;
+        } else if (_tetherStatus.rootGranted == false) {
+          _rootConfirmed = false;
         }
         _loading = false;
       });
@@ -339,7 +341,7 @@ class _AdbSetupSheetState extends ConsumerState<AdbSetupSheet> {
     final plugin = ref.read(mobileAppPluginProvider);
     final hasRoot =
         _rootConfirmed ||
-        _tetherStatus.rootAvailable ||
+        _tetherStatus.effectiveRootGranted ||
         _tetherStatus.privilegeMode == 'root';
     return Scaffold(
       title: l.adbSetupTitle,

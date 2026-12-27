@@ -8445,7 +8445,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Phát Wi-Fi chuẩn hệ thống bằng quyền Root, siêu ổn định';
 
   @override
-  String get tetherModeProxyTitle => 'Phát Proxy LAN (Không cần quyền)';
+  String get tetherModeProxyTitle => 'Phát Proxy LAN (Không cần Root/ADB)';
 
   @override
   String get tetherModeProxyDesc =>
@@ -8781,7 +8781,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tetherReqLanUnmet =>
-      'Bật Điểm phát sóng thường trên máy (không cần ADB) hoặc nối chung Wi-Fi';
+      'Bật Điểm phát sóng thường trên máy (không cần Root/ADB) hoặc nối chung Wi-Fi';
 
   @override
   String get tetherReqActionFix => 'Thiết lập';
@@ -8817,4 +8817,43 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Cần thiết lập quyền';
+
+  @override
+  String get tetherStatusWaitingLanIp => 'Đang chờ địa chỉ LAN';
+
+  @override
+  String get tetherBadgeNeedLocalNet => 'Cần quyền Mạng cục bộ';
+
+  @override
+  String get tetherReqLocalNetTitle => 'Quyền Mạng cục bộ';
+
+  @override
+  String get tetherReqLocalNetMet =>
+      'Đã cho phép kết nối thiết bị trong LAN / Điểm phát sóng';
+
+  @override
+  String get tetherReqLocalNetUnmet =>
+      'Android 17 chặn lưu lượng proxy LAN cho tới khi cấp quyền này';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      'Quyền Mạng cục bộ đang bị chặn. Hãy bật trong Thông tin ứng dụng -> Quyền -> Mạng cục bộ.';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<IP điểm phát sóng/Wi-Fi>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip =>
+      'Không thể bật chế độ chờ điểm phát sóng. Hãy kiểm tra quyền và thử lại.';
+
+  @override
+  String get tetherVpnNotReadyTip =>
+      'VPN đang khởi động hoặc ở chế độ Chờ. Vui lòng kết nối VPN xong trước khi bật Proxy LAN.';
+
+  @override
+  String get adbPairedReconnectStatus => 'Đã ghép nối · Sẵn sàng kết nối lại';
+
+  @override
+  String get tetherGuideAdbPairedDesc =>
+      'ADB đã ghép nối và sẽ tự kết nối lại khi bạn bật chia sẻ điểm phát sóng hoặc chạm để quản lý.';
 }

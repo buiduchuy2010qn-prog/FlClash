@@ -228,7 +228,10 @@ class TetherProxyConfigSection extends ConsumerWidget {
           else
             const AuthenticationPasswordItem(),
         ],
-        if (allowLan && isVpnRunning)
+        if (allowLan &&
+            isVpnRunning &&
+            hasDetectedAddress &&
+            activeHost.trim().isNotEmpty)
           ..._buildEndpointItems(
             context,
             authEnabled: auth.enable,

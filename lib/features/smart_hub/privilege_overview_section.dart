@@ -43,19 +43,20 @@ TetherModeAccess resolveTetherModeAccess(
   TetherShareMode mode, {
   required ShizukuTetherStatus status,
   required bool hasRoot,
+  bool lanPermissionDenied = false,
 }) {
   final isLegacyAndroid10 = status.sdkInt > 0 && status.sdkInt < 30;
   final adbReady =
-      status.adbDaemonAlive ||
-      status.adbTcpActivePort > 0 ||
-      status.privilegeMode == 'adb';
+      status.effectiveAdbConnected || status.privilegeMode == 'adb';
   final shizukuReady =
       status.state == ShizukuState.ready ||
       status.state == ShizukuState.active ||
       status.privilegeMode == 'shizuku';
   return switch (mode) {
-    TetherShareMode.proxyLan => const TetherModeAccess(
-      readiness: TetherModeReadiness.ready,
+    TetherShareMode.proxyLan => TetherModeAccess(
+      readiness: lanPermissionDenied
+          ? TetherModeReadiness.needsPermission
+          : TetherModeReadiness.ready,
     ),
     TetherShareMode.rootIptables => TetherModeAccess(
       readiness: hasRoot
@@ -156,7 +157,9 @@ ActivePrivilegeTier resolveActivePrivilegeTier(
   ShizukuTetherStatus status, {
   bool rootConfirmed = false,
 }) {
-  if (rootConfirmed || status.rootAvailable || status.privilegeMode == 'root') {
+  if (rootConfirmed ||
+      status.effectiveRootGranted ||
+      status.privilegeMode == 'root') {
     return ActivePrivilegeTier.root;
   }
   if (status.privilegeMode == 'adb' ||

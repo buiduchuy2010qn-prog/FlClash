@@ -8416,7 +8416,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'System-level Wi-Fi VPN sharing via Root (su)';
 
   @override
-  String get tetherModeProxyTitle => 'LAN Proxy Share (No permission needed)';
+  String get tetherModeProxyTitle => 'Раздача LAN-прокси (Без Root/ADB)';
 
   @override
   String get tetherModeProxyDesc =>
@@ -8752,7 +8752,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tetherReqLanUnmet =>
-      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+      'Включите обычную точку доступа Android (без Root/ADB) или подключитесь к той же Wi-Fi';
 
   @override
   String get tetherReqActionFix => 'Set up';
@@ -8788,4 +8788,43 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Setup required';
+
+  @override
+  String get tetherStatusWaitingLanIp => 'Ожидание адреса LAN';
+
+  @override
+  String get tetherBadgeNeedLocalNet => 'Нужно разрешение локальной сети';
+
+  @override
+  String get tetherReqLocalNetTitle => 'Разрешение локальной сети';
+
+  @override
+  String get tetherReqLocalNetMet =>
+      'Доступ к устройствам в LAN / точке доступа разрешён';
+
+  @override
+  String get tetherReqLocalNetUnmet =>
+      'Android 17 блокирует трафик LAN-прокси, пока это разрешение не выдано';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      'Разрешение локальной сети заблокировано. Включите его в О приложении -> Разрешения -> Локальная сеть.';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<IP точки доступа/Wi-Fi>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip =>
+      'Не удалось включить режим ожидания точки доступа. Проверьте права и повторите.';
+
+  @override
+  String get tetherVpnNotReadyTip =>
+      'VPN ещё запускается или в режиме ожидания. Завершите подключение перед включением Proxy LAN.';
+
+  @override
+  String get adbPairedReconnectStatus => 'Сопряжено · Готово к переподключению';
+
+  @override
+  String get tetherGuideAdbPairedDesc =>
+      'ADB сопряжён и автоматически переподключится при включении раздачи или нажмите для управления.';
 }

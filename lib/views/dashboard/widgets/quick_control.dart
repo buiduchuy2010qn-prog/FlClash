@@ -23,7 +23,8 @@ class QuickControlCard extends ConsumerStatefulWidget {
   ConsumerState<QuickControlCard> createState() => _QuickControlCardState();
 }
 
-class _QuickControlCardState extends ConsumerState<QuickControlCard> {
+class _QuickControlCardState extends ConsumerState<QuickControlCard>
+    with WidgetsBindingObserver {
   ShizukuTetherStatus? _tetherStatus;
   BankPrivacyStatus? _bankPrivacy;
   var _refreshing = false;
@@ -34,11 +35,25 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isAndroidMode) {
         unawaited(_refreshAndroidStatus());
       }
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _isAndroidMode) {
+      unawaited(_refreshAndroidStatus());
+    }
   }
 
   Future<void> _refreshAndroidStatus() async {
@@ -154,6 +169,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     required bool isVpnRunning,
     required bool allowLan,
     required int mixedPort,
+    required bool testtunLiveActive,
     required bool rootHotspot,
     required TetherShareMode? preferredMode,
   }) {
@@ -166,9 +182,9 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
       );
     }
     final status = _tetherStatus;
-    if (status != null && status.active) {
+    if (testtunLiveActive || (status != null && status.active)) {
       return (
-        status.connectedClients.isNotEmpty
+        status != null && status.connectedClients.isNotEmpty
             ? '${l.running} · ${status.connectedClients.length}'
             : l.running,
         colors.success,
@@ -351,9 +367,9 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
     final autoDecoy = ref.watch(autoDecoySniProvider);
     final customDecoy = ref.watch(customDecoySniProvider);
     final tlsFragment = ref.watch(tlsFragmentProvider);
-    final rootHotspot = ref.watch(
-      tetherHotspotLiveStateProvider.select((s) => s.rootActive == true),
-    );
+    final liveTether = ref.watch(tetherHotspotLiveStateProvider);
+    final testtunLiveActive = liveTether.testtunActive;
+    final rootHotspot = liveTether.rootActive == true;
     final isVpnRunning = ref.watch(isStartProvider);
     final preferredMode = parseTetherShareMode(
       ref.watch(tetherPreferredShareModeProvider),
@@ -390,6 +406,7 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard> {
       isVpnRunning: isVpnRunning,
       allowLan: allowLan,
       mixedPort: mixedPort,
+      testtunLiveActive: testtunLiveActive,
       rootHotspot: rootHotspot,
       preferredMode: preferredMode,
     );

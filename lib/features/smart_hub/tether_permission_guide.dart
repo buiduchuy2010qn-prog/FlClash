@@ -380,6 +380,10 @@ class _TetherContextualGuideCardState
     }
 
     if (access.isReady) {
+      final isAdbDisconnectedButPaired =
+          status.privilegeMode == 'adb' &&
+          !status.effectiveAdbConnected &&
+          status.adbPaired;
       final backend = resolveActiveTetherBackendLabel(
         l,
         status: status,
@@ -389,9 +393,24 @@ class _TetherContextualGuideCardState
         title: l.tetherGuideReadyTitle,
         items: [
           ListItem(
-            leading: GlyphIcon(AppGlyphs.checkCircle, color: colors.success),
-            title: Text(l.tetherGuideAdbReadyBadge(backend)),
-            subtitle: Text(l.tetherGuideAdbManage),
+            leading: GlyphIcon(
+              isAdbDisconnectedButPaired
+                  ? AppGlyphs.info
+                  : AppGlyphs.checkCircle,
+              color: isAdbDisconnectedButPaired
+                  ? colors.warning
+                  : colors.success,
+            ),
+            title: Text(
+              isAdbDisconnectedButPaired
+                  ? l.adbPairedReconnectStatus
+                  : l.tetherGuideAdbReadyBadge(backend),
+            ),
+            subtitle: Text(
+              isAdbDisconnectedButPaired
+                  ? l.tetherGuideAdbPairedDesc
+                  : l.tetherGuideAdbManage,
+            ),
             trailing: const GlyphIcon(AppGlyphs.chevronForward),
             onTap: widget.onOpenFullPermissions,
           ),
@@ -493,29 +512,35 @@ class _TetherContextualGuideCardState
       networkSettingProvider.select((state) => state.authentication),
     );
     final rawHost = widget.proxyHost.trim();
+    final hasHost = rawHost.isNotEmpty;
+    final guideHost = hasHost ? rawHost : l.tetherProxyWaitIpGuideHint;
     final shownHost = widget.hideIp
         ? maskedSensitiveValue
-        : (rawHost.contains(':') && !rawHost.startsWith('[')
+        : (hasHost && rawHost.contains(':') && !rawHost.startsWith('[')
               ? '[$rawHost]'
-              : rawHost);
-    final httpUrl = formatProxyLanUrl(
-      scheme: 'http',
-      host: rawHost,
-      port: widget.mixedPort,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: widget.hideIp,
-    );
-    final socksUrl = formatProxyLanUrl(
-      scheme: 'socks5',
-      host: rawHost,
-      port: widget.mixedPort,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: widget.hideIp,
-    );
+              : guideHost);
+    final httpUrl = hasHost
+        ? formatProxyLanUrl(
+            scheme: 'http',
+            host: rawHost,
+            port: widget.mixedPort,
+            authEnabled: auth.enable,
+            username: auth.username,
+            password: auth.password,
+            masked: widget.hideIp,
+          )
+        : 'http://$shownHost:${widget.mixedPort}';
+    final socksUrl = hasHost
+        ? formatProxyLanUrl(
+            scheme: 'socks5',
+            host: rawHost,
+            port: widget.mixedPort,
+            authEnabled: auth.enable,
+            username: auth.username,
+            password: auth.password,
+            masked: widget.hideIp,
+          )
+        : 'socks5://$shownHost:${widget.mixedPort}';
     final stepText = switch (_proxyPlatform) {
       _ProxyClientPlatform.ios => l.tetherProxyStepsIos(
         shownHost,

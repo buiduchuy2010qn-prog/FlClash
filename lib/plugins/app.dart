@@ -134,10 +134,11 @@ class App extends AppIconSource {
   Future<bool> hasLocalNetworkPermission() =>
       _invokeBoolSafe('hasLocalNetworkPermission');
 
-  /// Android 17 drops traffic between the app and the local network until the
-  /// user grants this; earlier versions answer true.
-  Future<bool> requestLocalNetworkPermission() =>
-      _invokeBoolSafe('requestLocalNetworkPermission');
+  /// Android 17 blocks local-network traffic until granted; older versions return true.
+  Future<bool> requestLocalNetworkPermission({bool userInitiated = false}) =>
+      _invokeBoolSafe('requestLocalNetworkPermission', {
+        'userInitiated': userInitiated,
+      });
 
   Future<List<String>> getChinaPackageNames() async {
     final packageNamesString = await methodChannel.invokeMethod<String>(
@@ -646,6 +647,9 @@ class App extends AppIconSource {
 
   Future<bool> requestTetherRootAccess() =>
       _invokeBoolSafe('requestTetherRootAccess');
+
+  Future<bool> setPreferredShareMode(String mode) =>
+      _invokeBoolSafe('setPreferredShareMode', {'mode': mode});
 
   Future<bool> isVpnReadyForTether() => _invokeBoolSafe('isVpnReadyForTether');
 

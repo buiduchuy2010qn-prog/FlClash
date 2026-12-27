@@ -37,9 +37,9 @@ class IntranetIpCard extends ConsumerWidget {
   void _changeLan(BuildContext context, WidgetRef ref, bool enable) {
     if (enable &&
         (system.isAndroid || ref.read(mobileAppPluginProvider) != null)) {
-      ref.read(tetherPreferredShareModeProvider.notifier).value =
-          TetherShareMode.proxyLan.name;
-      unawaited(showTetherHubSheet(context));
+      unawaited(
+        showTetherHubSheet(context, initialMode: TetherShareMode.proxyLan),
+      );
       return;
     }
     ref

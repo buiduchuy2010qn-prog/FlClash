@@ -44,6 +44,16 @@ void main() {
     ).thenAnswer((_) async => const {'supported': true, 'paired': false});
     when(() => mockApp.hasRootAccess()).thenAnswer((_) async => false);
     when(
+      () => mockApp.requestTetherRootAccess(),
+    ).thenAnswer((_) async => false);
+    when(
+      () => mockApp.setPreferredShareMode(any()),
+    ).thenAnswer((_) async => true);
+    when(() => mockApp.isVpnReadyForTether()).thenAnswer((_) async => true);
+    when(
+      () => mockApp.hasLocalNetworkPermission(),
+    ).thenAnswer((_) async => true);
+    when(
       () => mockApp.syncAutoShareOnVpn(
         autoShareOnVpn: any(named: 'autoShareOnVpn'),
         includeUsb: any(named: 'includeUsb'),
@@ -122,7 +132,7 @@ void main() {
 
       await tester.tap(find.text(l.tetherGuideRootRequestBtn));
       await tester.pumpAndSettle();
-      verify(() => mockApp.hasRootAccess()).called(1);
+      verify(() => mockApp.requestTetherRootAccess()).called(1);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 6));
@@ -224,6 +234,16 @@ void main() {
         () => mockApp.getAdbPairingStatus(),
       ).thenAnswer((_) async => const {'supported': true, 'paired': false});
       when(() => mockApp.hasRootAccess()).thenAnswer((_) async => false);
+      when(
+        () => mockApp.requestTetherRootAccess(),
+      ).thenAnswer((_) async => false);
+      when(
+        () => mockApp.setPreferredShareMode(any()),
+      ).thenAnswer((_) async => true);
+      when(() => mockApp.isVpnReadyForTether()).thenAnswer((_) async => true);
+      when(
+        () => mockApp.hasLocalNetworkPermission(),
+      ).thenAnswer((_) async => true);
       when(
         () => mockApp.syncAutoShareOnVpn(
           autoShareOnVpn: any(named: 'autoShareOnVpn'),

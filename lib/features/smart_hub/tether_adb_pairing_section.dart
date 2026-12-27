@@ -139,17 +139,18 @@ class TetherAdbPairingSection extends StatelessWidget {
 
     final (adbLabel, adbColor) =
         status.privilegeMode == 'root' ||
-            (status.rootAvailable &&
+            (status.effectiveRootGranted &&
                 !status.adbPaired &&
-                !status.adbDaemonAlive &&
-                status.adbTcpActivePort <= 0)
+                !status.effectiveAdbConnected)
         ? (l.tetherBackendRoot, colors.success)
         : status.adbDaemonAlive
         ? (l.adbDaemonReadyBadge, colors.success)
         : status.adbTcpActivePort > 0
         ? (l.adbTcpActiveBadge(status.adbTcpActivePort), colors.success)
+        : status.effectiveAdbConnected
+        ? (l.adbDaemonReadyBadge, colors.success)
         : (status.adbPaired || pairingStatus.paired)
-        ? (l.adbPairedStatus, colors.warning)
+        ? (l.adbPairedReconnectStatus, colors.warning)
         : (l.adbNotPairedStatus, colors.warning);
     final runningNotif = pairingStatus.pairingServiceRunning;
 
@@ -210,7 +211,7 @@ class TetherAdbPairingSection extends StatelessWidget {
           value: status.adbTcpMode,
           onChanged: onToggleTcpMode,
         ),
-        if (!status.rootAvailable &&
+        if (!status.effectiveRootGranted &&
             status.adbTcpMode &&
             !status.usbDebuggingEnabled)
           ListItem(

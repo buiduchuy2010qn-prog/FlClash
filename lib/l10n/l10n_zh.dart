@@ -7900,7 +7900,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tetherModeWifiRootDesc => '通过 Root (su) 进行系统级热点 VPN 共享';
 
   @override
-  String get tetherModeProxyTitle => '局域网代理共享 (免权限)';
+  String get tetherModeProxyTitle => '局域网代理共享 (无需 Root/ADB)';
 
   @override
   String get tetherModeProxyDesc => '通过普通 Wi-Fi 或热点共享 HTTP/SOCKS5 代理';
@@ -8215,8 +8215,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get tetherReqLanUnmet =>
-      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+  String get tetherReqLanUnmet => '开启系统普通热点（无需 Root/ADB）或加入同一 Wi-Fi';
 
   @override
   String get tetherReqActionFix => 'Set up';
@@ -8252,4 +8251,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Setup required';
+
+  @override
+  String get tetherStatusWaitingLanIp => '正在等待局域网地址';
+
+  @override
+  String get tetherBadgeNeedLocalNet => '需要本地网络权限';
+
+  @override
+  String get tetherReqLocalNetTitle => '本地网络权限';
+
+  @override
+  String get tetherReqLocalNetMet => '已允许访问局域网/热点中的设备';
+
+  @override
+  String get tetherReqLocalNetUnmet => 'Android 17 在授予此权限前会阻止局域网代理流量';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      '本地网络权限已被阻止，请在“应用信息 -> 权限 -> 本地网络”中开启。';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<热点/Wi-Fi IP>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip => '无法开启热点等待模式，请检查权限后重试。';
+
+  @override
+  String get tetherVpnNotReadyTip => 'VPN 仍在启动或处于待机状态，请完成连接后再启用局域网代理。';
+
+  @override
+  String get adbPairedReconnectStatus => '已配对 · 可随时重连';
+
+  @override
+  String get tetherGuideAdbPairedDesc => 'ADB 已配对，开启热点共享时将自动重连，或点击管理。';
 }

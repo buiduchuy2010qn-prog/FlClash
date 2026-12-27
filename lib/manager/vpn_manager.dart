@@ -34,12 +34,20 @@ class VpnManager extends ConsumerStatefulWidget {
 }
 
 class _VpnContainerState extends ConsumerState<VpnManager> {
+  var _autoShareSeq = 0;
+  var _autoShareInFlight = false;
+
   @override
   void initState() {
     super.initState();
     ref.listenManual(_vpnRestartTargetProvider, (prev, next) {
       if (next != null && prev != next) {
         _showRestartTip();
+      }
+    });
+    ref.listenManual(isStartProvider, (prev, next) {
+      if (prev == true && !next) {
+        _autoShareSeq++;
       }
     });
     ref.listenManual(runningVpnOptionsProvider, (prev, next) {
@@ -55,6 +63,17 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
   }
 
   Future<void> _applyAutoShareOnVpn() async {
+    if (_autoShareInFlight) return;
+    final seq = ++_autoShareSeq;
+    _autoShareInFlight = true;
+    try {
+      await _runAutoShareOnVpn(seq);
+    } finally {
+      _autoShareInFlight = false;
+    }
+  }
+
+  Future<void> _runAutoShareOnVpn(int seq) async {
     final autoShare = await ref
         .read(autoShareOnVpnProvider.notifier)
         .ensureHydrated();
@@ -63,6 +82,7 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
         .read(tetherPreferredShareModeProvider.notifier)
         .ensureHydrated();
     bool stillWanted() =>
+        seq == _autoShareSeq &&
         mounted &&
         ref.read(isStartProvider) &&
         ref.read(autoShareOnVpnProvider) &&
@@ -72,17 +92,37 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
     final isAndroid = system.isAndroid || plugin != null;
     if (plugin != null) {
       if (preferredMode == 'autoTesttun') return;
-      final tetherStatus = await plugin.getShizukuTetherStatus();
-      if (!stillWanted()) return;
+      final ShizukuTetherStatus tetherStatus;
+      try {
+        tetherStatus = await plugin.getShizukuTetherStatus();
+      } catch (_) {
+        return;
+      }
+      if (!stillWanted() || tetherStatus.sdkInt == 0) return;
       if (tetherStatus.waitHotspotArmed ||
           tetherStatus.waitHotspotPausedByBank) {
         return;
       }
-      if (tetherStatus.sdkInt > 0 && preferredMode != 'proxyLan') {
+      if (preferredMode == 'proxyLan') {
+        try {
+          if (!await plugin.isVpnReadyForTether() || !stillWanted()) return;
+          if (tetherStatus.sdkInt >= 37 &&
+              !await plugin.hasLocalNetworkPermission()) {
+            return;
+          }
+          if (!stillWanted()) return;
+        } catch (_) {
+          return;
+        }
+      } else if (preferredMode == 'rootIptables') {
         if (!tetherStatus.effectiveRootGranted) return;
         try {
           if (!await plugin.isVpnReadyForTether() || !stillWanted()) return;
-        } catch (_) {}
+        } catch (_) {
+          return;
+        }
+      } else {
+        return;
       }
     }
     final wantsProxyLan = !isAndroid || preferredMode == 'proxyLan';
@@ -91,7 +131,7 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
           .read(patchClashConfigProvider.notifier)
           .update((state) => state.copyWith(allowLan: true));
     }
-    if (preferredMode == 'rootIptables' || preferredMode == null) {
+    if (preferredMode == 'rootIptables') {
       final rootShare = await ref
           .read(rootHotspotShareProvider.notifier)
           .ensureHydrated();

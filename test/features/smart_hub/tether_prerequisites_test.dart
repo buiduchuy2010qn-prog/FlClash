@@ -71,6 +71,13 @@ void main() {
     ).thenAnswer((_) async => const {'supported': true, 'paired': false});
     when(() => mockApp.hasRootAccess()).thenAnswer((_) async => false);
     when(
+      () => mockApp.setPreferredShareMode(any()),
+    ).thenAnswer((_) async => true);
+    when(() => mockApp.isVpnReadyForTether()).thenAnswer((_) async => true);
+    when(
+      () => mockApp.hasLocalNetworkPermission(),
+    ).thenAnswer((_) async => true);
+    when(
       () => mockApp.syncAutoShareOnVpn(
         autoShareOnVpn: any(named: 'autoShareOnVpn'),
         includeUsb: any(named: 'includeUsb'),

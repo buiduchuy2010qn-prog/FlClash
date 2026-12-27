@@ -13,6 +13,7 @@ enum TetherRequirementId {
   rootAccess,
   bankPrivacy,
   vpnRunning,
+  localNetwork,
   lanOrHotspot,
 }
 
@@ -181,9 +182,8 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
         ],
       );
     case TetherShareMode.proxyLan:
-      final lanOk =
-          !lanPermissionDenied &&
-          (status.wifiHotspotActive || hasDetectedProxyAddress);
+      final lanOk = hasDetectedProxyAddress;
+      final showLocalNetItem = status.sdkInt >= 37 || lanPermissionDenied;
       return TetherModePrerequisites(
         items: [
           TetherRequirementItem(
@@ -194,6 +194,17 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
             blocking: false,
             actionLabel: isVpnRunning ? null : l.tetherReqActionStartVpn,
           ),
+          if (showLocalNetItem)
+            TetherRequirementItem(
+              id: TetherRequirementId.localNetwork,
+              title: l.tetherReqLocalNetTitle,
+              subtitle: lanPermissionDenied
+                  ? l.tetherReqLocalNetUnmet
+                  : l.tetherReqLocalNetMet,
+              met: !lanPermissionDenied,
+              blocking: true,
+              actionLabel: lanPermissionDenied ? l.tetherReqActionFix : null,
+            ),
           TetherRequirementItem(
             id: TetherRequirementId.lanOrHotspot,
             title: l.tetherReqLanTitle,
@@ -201,12 +212,8 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
                 ? l.tetherReqLanMet(proxyEndpoint)
                 : l.tetherReqLanUnmet,
             met: lanOk,
-            blocking: lanPermissionDenied,
-            actionLabel: lanOk
-                ? null
-                : (lanPermissionDenied
-                      ? l.tetherReqActionFix
-                      : l.tetherReqActionOpenHotspot),
+            blocking: false,
+            actionLabel: lanOk ? null : l.tetherReqActionOpenHotspot,
           ),
         ],
       );

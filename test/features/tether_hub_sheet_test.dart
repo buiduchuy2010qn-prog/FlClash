@@ -478,6 +478,13 @@ void main() {
     ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
     when(() => mockApp.getHotspotLanGatewayIp()).thenAnswer((_) async => '');
     when(() => mockApp.isRootHotspotActive()).thenAnswer((_) async => false);
+    when(() => mockApp.isVpnReadyForTether()).thenAnswer((_) async => false);
+    when(
+      () => mockApp.setPreferredShareMode(any()),
+    ).thenAnswer((_) async => true);
+    when(
+      () => mockApp.hasLocalNetworkPermission(),
+    ).thenAnswer((_) async => true);
     when(
       () => mockApp.syncAutoShareOnVpn(
         autoShareOnVpn: any(named: 'autoShareOnVpn'),

@@ -8480,7 +8480,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'System-level Wi-Fi VPN sharing via Root (su)';
 
   @override
-  String get tetherModeProxyTitle => 'LAN Proxy Share (No permission needed)';
+  String get tetherModeProxyTitle => 'Partage proxy LAN (Sans Root/ADB)';
 
   @override
   String get tetherModeProxyDesc =>
@@ -8816,7 +8816,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tetherReqLanUnmet =>
-      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+      'Activez le point d’accès Android standard (sans Root/ADB) ou rejoignez le même Wi-Fi';
 
   @override
   String get tetherReqActionFix => 'Set up';
@@ -8852,4 +8852,43 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Setup required';
+
+  @override
+  String get tetherStatusWaitingLanIp => 'En attente d’adresse LAN';
+
+  @override
+  String get tetherBadgeNeedLocalNet => 'Autorisation Réseau local requise';
+
+  @override
+  String get tetherReqLocalNetTitle => 'Autorisation Réseau local';
+
+  @override
+  String get tetherReqLocalNetMet =>
+      'Accès autorisé aux appareils du LAN / point d’accès';
+
+  @override
+  String get tetherReqLocalNetUnmet =>
+      'Android 17 bloque le trafic proxy LAN tant que cette autorisation n’est pas accordée';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      'L’autorisation Réseau local est bloquée. Activez-la dans Infos appli -> Autorisations -> Réseau local.';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<IP hotspot/Wi-Fi>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip =>
+      'Impossible d’activer le mode attente du hotspot. Vérifiez les droits et réessayez.';
+
+  @override
+  String get tetherVpnNotReadyTip =>
+      'Le VPN démarre encore ou est en veille. Terminez la connexion avant d’activer Proxy LAN.';
+
+  @override
+  String get adbPairedReconnectStatus => 'Associé · Prêt à se reconnecter';
+
+  @override
+  String get tetherGuideAdbPairedDesc =>
+      'ADB est associé et se reconnectera automatiquement au partage du hotspot ou touchez pour gérer.';
 }

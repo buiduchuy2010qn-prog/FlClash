@@ -430,6 +430,7 @@ class TetherAndroidHubContent extends StatelessWidget {
     required this.onStatusUpdated,
     required this.onOpenDeveloperOptions,
     required this.onOpenOemBackgroundSettings,
+    this.lanPermissionDenied = false,
   });
 
   final GlobalKey guideKey;
@@ -470,6 +471,7 @@ class TetherAndroidHubContent extends StatelessWidget {
   final ValueChanged<ShizukuTetherStatus> onStatusUpdated;
   final VoidCallback onOpenDeveloperOptions;
   final Future<void> Function() onOpenOemBackgroundSettings;
+  final bool lanPermissionDenied;
 
   @override
   Widget build(BuildContext context) {
@@ -483,6 +485,8 @@ class TetherAndroidHubContent extends StatelessWidget {
           rootIptablesActive: data.rootShare,
           allowLan: data.allowLan,
           isVpnRunning: data.isVpnRunning,
+          hasDetectedProxyAddress: data.hasDetectedProxyAddress,
+          lanPermissionDenied: lanPermissionDenied,
           onSelectMode: onSelectMode,
         ),
         const SizedBox(height: infoSectionSpacing),
@@ -521,6 +525,8 @@ class TetherAndroidHubContent extends StatelessWidget {
           rootIptablesActive: data.rootShare,
           allowLan: data.allowLan,
           isVpnRunning: data.isVpnRunning,
+          hasDetectedProxyAddress: data.hasDetectedProxyAddress,
+          lanPermissionDenied: lanPermissionDenied,
           proxyHost: data.host,
           mixedPort: data.mixedPort,
           hideIp: data.hideIp,

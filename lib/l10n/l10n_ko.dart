@@ -8117,7 +8117,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'System-level Wi-Fi VPN sharing via Root (su)';
 
   @override
-  String get tetherModeProxyTitle => 'LAN Proxy Share (No permission needed)';
+  String get tetherModeProxyTitle => 'LAN 프록시 공유 (Root/ADB 불필요)';
 
   @override
   String get tetherModeProxyDesc =>
@@ -8447,7 +8447,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tetherReqLanUnmet =>
-      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+      '기본 Android 핫스팟(Root/ADB 불필요)을 켜거나 같은 Wi-Fi에 연결하세요';
 
   @override
   String get tetherReqActionFix => 'Set up';
@@ -8483,4 +8483,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Setup required';
+
+  @override
+  String get tetherStatusWaitingLanIp => 'LAN 주소 대기 중';
+
+  @override
+  String get tetherBadgeNeedLocalNet => '로컬 네트워크 권한 필요';
+
+  @override
+  String get tetherReqLocalNetTitle => '로컬 네트워크 권한';
+
+  @override
+  String get tetherReqLocalNetMet => 'LAN / 핫스팟 기기 연결이 허용됨';
+
+  @override
+  String get tetherReqLocalNetUnmet =>
+      'Android 17은 이 권한을 허용할 때까지 LAN 프록시 트래픽을 차단합니다';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      '로컬 네트워크 권한이 차단되었습니다. 앱 정보 -> 권한 -> 로컬 네트워크에서 허용하세요.';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<핫스팟/Wi-Fi IP>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip =>
+      '핫스팟 대기 모드를 활성화할 수 없습니다. 권한을 확인하고 다시 시도하세요.';
+
+  @override
+  String get tetherVpnNotReadyTip =>
+      'VPN이 아직 시작 중이거나 대기 모드입니다. Proxy LAN을 켜기 전에 VPN 연결을 완료하세요.';
+
+  @override
+  String get adbPairedReconnectStatus => '페어링됨 · 다시 연결 준비됨';
+
+  @override
+  String get tetherGuideAdbPairedDesc =>
+      'ADB가 페어링되어 있으며 핫스팟 공유를 켜면 자동으로 다시 연결됩니다.';
 }

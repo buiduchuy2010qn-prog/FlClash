@@ -14522,7 +14522,7 @@ abstract class AppLocalizations {
   /// No description provided for @tetherModeProxyTitle.
   ///
   /// In en, this message translates to:
-  /// **'LAN Proxy Share (No permission needed)'**
+  /// **'LAN Proxy Share (No Root/ADB needed)'**
   String get tetherModeProxyTitle;
 
   /// No description provided for @tetherModeProxyDesc.
@@ -15080,7 +15080,7 @@ abstract class AppLocalizations {
   /// No description provided for @tetherReqLanUnmet.
   ///
   /// In en, this message translates to:
-  /// **'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi'**
+  /// **'Turn on standard Android Hotspot (no Root/ADB needed) or join the same Wi-Fi'**
   String get tetherReqLanUnmet;
 
   /// No description provided for @tetherReqActionFix.
@@ -15142,6 +15142,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Setup required'**
   String get quickControlHotspotNeedSetup;
+
+  /// No description provided for @tetherStatusWaitingLanIp.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for LAN address'**
+  String get tetherStatusWaitingLanIp;
+
+  /// No description provided for @tetherBadgeNeedLocalNet.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Local Network permission'**
+  String get tetherBadgeNeedLocalNet;
+
+  /// No description provided for @tetherReqLocalNetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Network permission'**
+  String get tetherReqLocalNetTitle;
+
+  /// No description provided for @tetherReqLocalNetMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed to reach devices on your LAN / Hotspot'**
+  String get tetherReqLocalNetMet;
+
+  /// No description provided for @tetherReqLocalNetUnmet.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 17 blocks LAN proxy traffic until this permission is granted'**
+  String get tetherReqLocalNetUnmet;
+
+  /// No description provided for @tetherLocalNetOpenSettingsTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Network permission is blocked. Enable it in App Info -> Permissions -> Local Network.'**
+  String get tetherLocalNetOpenSettingsTip;
+
+  /// No description provided for @tetherProxyWaitIpGuideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'<hotspot/Wi-Fi IP>'**
+  String get tetherProxyWaitIpGuideHint;
+
+  /// No description provided for @tetherWaitHotspotArmFailedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not enable hotspot waiting mode. Check privileges and try again.'**
+  String get tetherWaitHotspotArmFailedTip;
+
+  /// No description provided for @tetherVpnNotReadyTip.
+  ///
+  /// In en, this message translates to:
+  /// **'VPN is still starting or in Standby. Please finish connecting VPN before enabling Proxy LAN.'**
+  String get tetherVpnNotReadyTip;
+
+  /// No description provided for @adbPairedReconnectStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired · Ready to reconnect'**
+  String get adbPairedReconnectStatus;
+
+  /// No description provided for @tetherGuideAdbPairedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB is paired and will reconnect automatically when you turn on hotspot sharing or tap to manage.'**
+  String get tetherGuideAdbPairedDesc;
 }
 
 class _AppLocalizationsDelegate

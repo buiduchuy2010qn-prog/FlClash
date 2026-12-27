@@ -106,13 +106,15 @@ void main() {
     await tester.tap(find.byType(DashboardSwitch));
     await tester.pumpAndSettle();
     expect(find.byType(TetherHubSheet), findsOneWidget);
-    expect(container.read(tetherPreferredShareModeProvider), 'proxyLan');
+    expect(container.read(tetherPreferredShareModeProvider), isNull);
     expect(container.read(patchClashConfigProvider).allowLan, isFalse);
     expect(calls, isNot(contains('setWaitHotspotMode')));
     expect(calls, isNot(contains('startSystemHotspotNow')));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(TetherHubSheet), findsNothing);
+    expect(container.read(tetherPreferredShareModeProvider), isNull);
+    expect(container.read(patchClashConfigProvider).allowLan, isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 6));
   });

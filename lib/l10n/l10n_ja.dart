@@ -8031,7 +8031,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'System-level Wi-Fi VPN sharing via Root (su)';
 
   @override
-  String get tetherModeProxyTitle => 'LAN Proxy Share (No permission needed)';
+  String get tetherModeProxyTitle => 'LAN プロキシ共有 (Root/ADB 不要)';
 
   @override
   String get tetherModeProxyDesc =>
@@ -8362,7 +8362,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tetherReqLanUnmet =>
-      'Turn on standard Android Hotspot (no ADB needed) or join the same Wi-Fi';
+      '標準の Android テザリング (Root/ADB 不要) をオンにするか、同じ Wi-Fi に接続してください';
 
   @override
   String get tetherReqActionFix => 'Set up';
@@ -8398,4 +8398,42 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get quickControlHotspotNeedSetup => 'Setup required';
+
+  @override
+  String get tetherStatusWaitingLanIp => 'LAN アドレスを待機中';
+
+  @override
+  String get tetherBadgeNeedLocalNet => 'ローカルネットワーク権限が必要';
+
+  @override
+  String get tetherReqLocalNetTitle => 'ローカルネットワーク権限';
+
+  @override
+  String get tetherReqLocalNetMet => 'LAN / ホットスポット上のデバイスへの接続が許可されています';
+
+  @override
+  String get tetherReqLocalNetUnmet =>
+      'Android 17 ではこの権限が許可されるまで LAN プロキシ通信がブロックされます';
+
+  @override
+  String get tetherLocalNetOpenSettingsTip =>
+      'ローカルネットワーク権限が拒否されています。アプリ情報 -> 権限 -> ローカルネットワーク で有効にしてください。';
+
+  @override
+  String get tetherProxyWaitIpGuideHint => '<ホットスポット/Wi-Fi IP>';
+
+  @override
+  String get tetherWaitHotspotArmFailedTip =>
+      'ホットスポット待機モードを有効にできませんでした。権限を確認して再試行してください。';
+
+  @override
+  String get tetherVpnNotReadyTip =>
+      'VPN はまだ起動中またはスタンバイです。Proxy LAN を有効にする前に接続を完了してください。';
+
+  @override
+  String get adbPairedReconnectStatus => 'ペアリング済み · 再接続可能';
+
+  @override
+  String get tetherGuideAdbPairedDesc =>
+      'ADB はペアリング済みです。ホットスポット共有をオンにすると自動で再接続します。';
 }

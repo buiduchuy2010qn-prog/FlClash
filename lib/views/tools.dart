@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/adb_setup_sheet.dart';
@@ -41,20 +43,54 @@ class ToolsView extends ConsumerStatefulWidget {
   ConsumerState<ToolsView> createState() => _ToolViewState();
 }
 
-class _ToolViewState extends ConsumerState<ToolsView> {
+class _ToolViewState extends ConsumerState<ToolsView>
+    with WidgetsBindingObserver {
   late final ScrollController _controller;
   String _query = '';
+  var _refreshingTether = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = sheetScrollController(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refreshTetherLiveState());
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshTetherLiveState());
+    }
+  }
+
+  Future<void> _refreshTetherLiveState() async {
+    final plugin = ref.read(mobileAppPluginProvider);
+    if (plugin == null || _refreshingTether) return;
+    _refreshingTether = true;
+    try {
+      final actions = ref.read(systemActionProvider.notifier);
+      final (tether, rootActive) = await (
+        plugin.getShizukuTetherStatus(),
+        actions.isRootHotspotActive(),
+      ).wait;
+      if (!mounted) return;
+      ref
+          .read(tetherHotspotLiveStateProvider.notifier)
+          .update(testtunActive: tether.active, rootActive: rootActive);
+    } catch (_) {
+    } finally {
+      _refreshingTether = false;
+    }
   }
 
   List<_HubEntry> _buildNetworkEntries(AppLocalizations l) {
@@ -124,14 +160,18 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         subtitle: shareSubtitle,
         keywords: 'wifi hotspot tether lan proxy qr usb adb shizuku root',
         expert: false,
-        item: ListItem.open(
+        item: ListItem(
           leading: GlyphIcon(
             AppGlyphs.wifi,
             color: anyActive ? context.colorScheme.success : null,
           ),
           title: Text(l.tetherHubTitle),
           subtitle: Text(shareSubtitle),
-          widget: const TetherHubSheet(),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => unawaited(() async {
+            await showTetherHubSheet(context);
+            if (mounted) unawaited(_refreshTetherLiveState());
+          }()),
         ),
       ),
       if (system.isAndroid)

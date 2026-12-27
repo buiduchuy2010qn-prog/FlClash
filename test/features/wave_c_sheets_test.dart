@@ -422,6 +422,14 @@ void main() {
               rootShareCalls++;
               return true;
             }
+            if (call.method == 'getShizukuTetherStatus') {
+              return {'sdkInt': 34, 'rootGranted': true};
+            }
+            if (call.method == 'isVpnReadyForTether' ||
+                call.method == 'hasLocalNetworkPermission' ||
+                call.method == 'setPreferredShareMode') {
+              return true;
+            }
             return null;
           });
 
@@ -461,13 +469,13 @@ void main() {
       expect(container.read(patchClashConfigProvider).allowLan, isTrue);
       expect(rootShareCalls, 1);
 
-      // Legacy null preferred mode + rootHotspotShare: preserves root auto-share on upgrade.
+      // Legacy null preferred mode must NOT auto-enable root or allowLan (#12).
       container.read(runTimeProvider.notifier).value = null;
       await tester.pump();
       container.read(tetherPreferredShareModeProvider.notifier).value = null;
       container.read(runTimeProvider.notifier).value = 4;
       await tester.pumpAndSettle();
-      expect(rootShareCalls, 2);
+      expect(rootShareCalls, 1);
     },
   );
 }
