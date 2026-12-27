@@ -143,6 +143,12 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
         _cancelled = true;
         _testGeneration++;
         _completeActiveCancel();
+        if (mounted && _running) {
+          setState(() {
+            _running = false;
+            _cancelled = false;
+          });
+        }
       }
     });
   }
