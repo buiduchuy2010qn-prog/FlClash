@@ -40,7 +40,10 @@ internal object DeveloperPrivacyAutoRestore {
         DeveloperPrivacyManager.prefs(app).edit()
             .putInt(DeveloperPrivacyManager.KEY_AUTO_RESTORE_MINUTES, normalized)
             .apply()
-        if (DeveloperPrivacyManager.isFullStealthHidden(app)) {
+        val effectiveMode = DeveloperPrivacyManager.resolveEffectiveStealthMode(app)
+        if (effectiveMode != DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT &&
+            DeveloperPrivacyManager.isBankPrivacyActive(app)
+        ) {
             val deadlineMs = if (normalized > 0) {
                 scheduleAutoRestore(app, normalized)
             } else {
@@ -49,7 +52,7 @@ internal object DeveloperPrivacyAutoRestore {
             }
             showStealthRestoreNotification(
                 context = app,
-                mode = DeveloperPrivacyManager.resolveEffectiveStealthMode(app),
+                mode = effectiveMode,
                 deadlineMs = deadlineMs,
             )
         }
