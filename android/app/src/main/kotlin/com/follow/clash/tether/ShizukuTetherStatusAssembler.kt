@@ -311,7 +311,7 @@ internal class ShizukuTetherStatusAssembler {
             hasPrivilege = {
                 ShizukuTetherManager.isShizukuUsable() ||
                     ShizukuTetherManager.isAdbReady(app) ||
-                    RootTetherLauncher.checkRootAccess(app, prompt = false)
+                    RootTetherLauncher.checkRootAccessIfGrantedBefore(app)
             },
             resolvePrivilegeError = {
                 val (_, state) = ShizukuTetherStatusAndDiag.resolvePrivilegeAndState(app, isRunning = false)
@@ -443,7 +443,13 @@ internal class ShizukuTetherStatusAssembler {
             disarm = { if (HotspotAutoHookController.isArmed(app)) HotspotAutoHookController.disarm(app) },
             preferredMode = preferredMode,
             sdkInt = Build.VERSION.SDK_INT,
-            canUseRoot = { RootTetherLauncher.checkRootAccess(app, prompt = false) },
+            canUseRoot = {
+                if (preferredMode == ShizukuTetherPrefs.MODE_ROOT_IPTABLES) {
+                    RootTetherLauncher.checkRootAccess(app, prompt = false)
+                } else {
+                    RootTetherLauncher.checkRootAccessIfGrantedBefore(app)
+                }
+            },
             hasAdbOrShizukuPrivilege = { privMode != "none" || RootTetherLauncher.isRootConfirmed },
             isBankPrivacyActive = { com.follow.clash.DeveloperPrivacyManager.isBankPrivacyActive(app) },
             vpnReady = {
@@ -573,7 +579,7 @@ internal class ShizukuTetherStatusAssembler {
             if (shizukuActive || rootActive) disarm()
             return ShizukuTetherManager.TileToggleResult.STOPPED
         }
-        if (isWaitModeArmed() && !isSystemHotspotActive() && startWaitModeHotspotNow != null) {
+        if (isWaitModeArmed() && startWaitModeHotspotNow != null) {
             val res = startWaitModeHotspotNow()
             if (res["ok"] != true) {
                 val msg = res["lastError"]?.toString().orEmpty()
@@ -631,10 +637,10 @@ internal class ShizukuTetherStatusAssembler {
         }
     }
 
-    internal fun isAdbConnected(daemonAlive: Boolean, activeTcpPortThisBoot: Int): Boolean =
-        daemonAlive || activeTcpPortThisBoot > 0
+    internal companion object {
+        private const val STATUS_IPC_CACHE_MS = 1_500L
 
-    private companion object {
-        const val STATUS_IPC_CACHE_MS = 1_500L
+        internal fun isAdbConnected(daemonAlive: Boolean, activeTcpPortThisBoot: Int): Boolean =
+            daemonAlive || activeTcpPortThisBoot > 0
     }
 }

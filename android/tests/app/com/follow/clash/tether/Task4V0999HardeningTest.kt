@@ -229,7 +229,29 @@ class Task4V0999HardeningTest {
         assertTrue(persisted)
         assertEquals(2, probes)
 
-        // Revocation -> resets both isRootConfirmed and root_granted_once to false.
+        // Timeout (probeRoot returns null) clears in-memory confirmation WITHOUT wiping root_granted_once.
+        val reGranted = RootTetherLauncher.checkRootAccessWith(
+            hasSu = true,
+            probeRoot = { true },
+            persistGrantedOnce = { persisted = it },
+        )
+        assertTrue(reGranted)
+        assertTrue(persisted)
+        var timeoutPersistCalls = 0
+        val timedOut = RootTetherLauncher.checkRootAccessWith(
+            hasSu = true,
+            probeRoot = { null },
+            persistGrantedOnce = {
+                timeoutPersistCalls++
+                persisted = it
+            },
+        )
+        assertFalse(timedOut)
+        assertFalse(RootTetherLauncher.isRootConfirmed)
+        assertTrue(persisted)
+        assertEquals(0, timeoutPersistCalls)
+
+        // Revocation (explicit false) -> resets both isRootConfirmed and root_granted_once to false.
         val revoked = RootTetherLauncher.checkRootAccessWith(
             hasSu = true,
             probeRoot = {
@@ -242,6 +264,10 @@ class Task4V0999HardeningTest {
         assertFalse(RootTetherLauncher.isRootConfirmed)
         assertFalse(persisted)
         assertEquals(3, probes)
+
+        // checkRootAccessIfGrantedBefore returns false without probing when never granted.
+        val store = InMemoryPrefsStore()
+        assertFalse(RootTetherLauncher.checkRootAccessIfGrantedBefore(store.context()))
 
         // Absent su binary skips probe completely.
         val noSu = RootTetherLauncher.checkRootAccessWith(
@@ -451,6 +477,29 @@ class Task4V0999HardeningTest {
         assertEquals(ShizukuTetherManager.TileToggleResult.OPEN_GUIDE, failRes)
         assertEquals("No helper", guidedMsg)
         assertEquals(0, directStarts)
+
+        // Wait Mode tile toggle routes through startWaitModeHotspotNow even when system hotspot is already ON.
+        var waitActiveStarts = 0
+        val activeApRes = assembler.toggleFromTileWith(
+            isShizukuActive = { false },
+            isRootActive = { false },
+            stopShizuku = {},
+            disableRoot = {},
+            startWithAutoVpn = {
+                directStarts++
+                mapOf("ok" to true)
+            },
+            postFailureAlert = {},
+            isWaitModeArmed = { true },
+            isSystemHotspotActive = { true },
+            startWaitModeHotspotNow = {
+                waitActiveStarts++
+                mapOf("ok" to true)
+            },
+        )
+        assertEquals(ShizukuTetherManager.TileToggleResult.STARTED, activeApRes)
+        assertEquals(1, waitActiveStarts)
+        assertEquals(0, directStarts)
     }
 
     @Test
@@ -653,6 +702,24 @@ class Task4V0999HardeningTest {
         assertFalse(
             store.prefs("flclash_shizuku_tether")
                 .getBoolean(RootHotspotManager.KEY_ROOT_HOTSPOT_ACTIVE, true),
+        )
+        assertFalse(
+            RootHotspotManager.shouldClearHotspotOwnerOnDisable(
+                stopSystemHotspot = false,
+                preserveHotspotOwner = true,
+            ),
+        )
+        assertTrue(
+            RootHotspotManager.shouldClearHotspotOwnerOnDisable(
+                stopSystemHotspot = false,
+                preserveHotspotOwner = false,
+            ),
+        )
+        assertTrue(
+            RootHotspotManager.shouldClearHotspotOwnerOnDisable(
+                stopSystemHotspot = true,
+                preserveHotspotOwner = true,
+            ),
         )
     }
 

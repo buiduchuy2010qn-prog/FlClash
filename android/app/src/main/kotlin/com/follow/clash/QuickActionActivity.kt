@@ -86,29 +86,40 @@ class QuickActionActivity : Activity() {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             )
             GlobalState.launch(Dispatchers.IO) {
-                val outcome = try {
-                    ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = false)
-                } finally {
-                    GlobalState.launch(Dispatchers.IO) {
-                        VpnWidgetController.refreshNow(appCtx)
+                try {
+                    val outcome = try {
+                        ShizukuTetherManager.toggleFromTile(appCtx, stopOnly = false)
+                    } finally {
+                        GlobalState.launch(Dispatchers.IO) {
+                            VpnWidgetController.refreshNow(appCtx)
+                        }
                     }
-                }
-                withContext(Dispatchers.Main.immediate) {
-                    try {
-                        if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE &&
-                            !isDestroyed && !isFinishing
-                        ) {
-                            val msg = ShizukuTetherManager.getLastError(appCtx)
-                            if (msg.isNotBlank()) GlobalState.application.showToast(msg)
-                            runCatching {
-                                startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("flclash://sharing"))
-                                        .setComponent(Components.mainActivity)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                                )
+                    if (outcome == ShizukuTetherManager.TileToggleResult.OPEN_GUIDE) {
+                        val msg = ShizukuTetherManager.getLastError(appCtx)
+                        withContext(Dispatchers.Main.immediate) {
+                            var launched = false
+                            if (!isDestroyed && !isFinishing) {
+                                launched = runCatching {
+                                    startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("flclash://sharing"))
+                                            .setComponent(Components.mainActivity)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                                    )
+                                }.onFailure { err ->
+                                    GlobalState.log("QuickActionActivity failed to open sharing guide: $err")
+                                }.isSuccess
+                            }
+                            if (msg.isNotBlank()) {
+                                GlobalState.application.showToast(msg)
+                            } else if (!launched) {
+                                GlobalState.log("QuickActionActivity OPEN_GUIDE had no message and could not launch UI")
                             }
                         }
-                    } finally {
+                    }
+                } catch (err: Throwable) {
+                    GlobalState.log("QuickActionActivity toggleFromTile failed: $err")
+                } finally {
+                    withContext(Dispatchers.Main.immediate) {
                         if (!isDestroyed && !isFinishing) finish()
                     }
                 }

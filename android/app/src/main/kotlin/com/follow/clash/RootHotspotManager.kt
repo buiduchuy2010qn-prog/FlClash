@@ -58,7 +58,7 @@ object RootHotspotManager {
     private val WHITESPACE_REGEX get() = RootHotspotScripts.WHITESPACE_REGEX
     private val scriptLock = Any()
 
-    // Long-lived daemon executor â€” never shut down (safe for ConnectivityManager callbacks).
+    // Long-lived daemon executor — never shut down (safe for ConnectivityManager callbacks).
     private val reapplyExecutor = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "flclash-root-hotspot-reapply").apply { isDaemon = true }
     }
@@ -376,10 +376,15 @@ object RootHotspotManager {
         disableLocked(context, stopSystemHotspot = stopSystemHotspot)
     }
 
+    internal fun shouldClearHotspotOwnerOnDisable(
+        stopSystemHotspot: Boolean,
+        preserveHotspotOwner: Boolean,
+    ): Boolean = stopSystemHotspot || !preserveHotspotOwner
+
     fun disableKeepPendingRestore(context: Context? = null): Boolean = synchronized(scriptLock) {
         val app = resolveContext(context)
         if (!shouldCleanupOnDisableIfActive(isActive, isPersistedActive(app))) return true
-        disableLocked(app, stopSystemHotspot = false)
+        disableLocked(app, stopSystemHotspot = false, preserveHotspotOwner = true)
     }
 
     internal fun disableKeepPendingRestoreWith(
@@ -389,12 +394,19 @@ object RootHotspotManager {
     ): Boolean = synchronized(scriptLock) {
         val app = resolveContext(context)
         if (!shouldCleanupOnDisableIfActive(isActive, isPersistedActive(app))) return true
-        disableLocked(app, stopSystemHotspot = false, hasSuOverride = hasSu, runDisableOverride = runDisable)
+        disableLocked(
+            app,
+            stopSystemHotspot = false,
+            preserveHotspotOwner = true,
+            hasSuOverride = hasSu,
+            runDisableOverride = runDisable,
+        )
     }
 
     private fun disableLocked(
         context: Context?,
         stopSystemHotspot: Boolean = true,
+        preserveHotspotOwner: Boolean = false,
         hasSuOverride: Boolean? = null,
         runDisableOverride: (() -> Boolean)? = null,
     ): Boolean {
@@ -418,7 +430,7 @@ object RootHotspotManager {
         if (stopSystemHotspot && startedSystemHotspotByRoot) {
             startedSystemHotspotByRoot = false
             runCatching { AdbHelperRegistry.live()?.stopSystemWifiHotspot() }
-        } else if (!stopSystemHotspot) {
+        } else if (shouldClearHotspotOwnerOnDisable(stopSystemHotspot, preserveHotspotOwner)) {
             startedSystemHotspotByRoot = false
         }
         mutableActiveState.value = false

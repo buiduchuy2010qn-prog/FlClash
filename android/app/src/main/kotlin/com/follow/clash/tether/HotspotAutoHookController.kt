@@ -127,7 +127,10 @@ object HotspotAutoHookController {
             )
         },
         hasAdbOrShizuku = { ShizukuTetherManager.isShizukuUsable() || ShizukuTetherManager.isAdbReady(context) },
-        hasRoot = { RootTetherLauncher.checkRootAccess(context, prompt = false) },
+        hasRoot = {
+            if (mode == MODE_ROOT_IPTABLES) RootTetherLauncher.checkRootAccess(context, prompt = false)
+            else RootTetherLauncher.checkRootAccessIfGrantedBefore(context)
+        },
     )
 
     internal fun startBlockReasonFor(

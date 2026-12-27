@@ -79,6 +79,9 @@ object RootTetherLauncher {
 
     fun canUseRoot(): Boolean = isRootConfirmed || checkRootAccess()
 
+    fun checkRootAccessIfGrantedBefore(context: Context): Boolean =
+        isRootConfirmed || (wasRootGrantedOnce(context) && checkRootAccess(context, prompt = false))
+
     fun checkRootAccess(prompt: Boolean = false): Boolean = checkRootAccess(context = null, prompt = prompt)
 
     fun checkRootAccess(context: Context?, prompt: Boolean = false): Boolean = checkRootAccessWith(
@@ -88,7 +91,7 @@ object RootTetherLauncher {
             val finished = proc.waitFor(if (prompt) 15_000L else 2500L, TimeUnit.MILLISECONDS)
             if (!finished) {
                 proc.destroyForcibly()
-                return@probeRoot false
+                return@probeRoot null
             }
             val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
             proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
@@ -98,12 +101,20 @@ object RootTetherLauncher {
 
     internal fun checkRootAccessWith(
         hasSu: Boolean,
-        probeRoot: () -> Boolean,
+        probeRoot: () -> Boolean?,
         persistGrantedOnce: (Boolean) -> Unit,
     ): Boolean {
-        val granted = hasSu && runCatching(probeRoot).getOrDefault(false)
+        if (!hasSu) {
+            isRootConfirmed = false
+            persistGrantedOnce(false)
+            return false
+        }
+        val probeResult = runCatching(probeRoot).getOrDefault(false)
+        val granted = probeResult == true
         isRootConfirmed = granted
-        persistGrantedOnce(granted)
+        if (probeResult != null) {
+            persistGrantedOnce(granted)
+        }
         return granted
     }
 
