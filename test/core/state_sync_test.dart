@@ -411,41 +411,34 @@ void main() {
     },
   );
 
-  test(
-    'settle with preserveMode strips temporary standby mode while keeping '
-    'other fields',
-    () {
-      final sync = CoreStateSync();
-      final generation = sync.resync()!;
-      final writes = sync.settle(
-        generation,
-        const GeneralStateDto(
-          seq: 5,
-          general: GeneralChange(
-            mode: 'direct',
-            mixedPort: 7891,
-            allowLan: true,
-          ),
-          selections: {'G': 'HK'},
-        ),
-        preserveMode: true,
-      );
-      expect(_picks(writes), const [SelectionWrite('G', 'HK')]);
-      final generalWrite = writes.whereType<GeneralWrite>().single;
-      expect(generalWrite.change.mode, isNull);
-      expect(generalWrite.change.mixedPort, 7891);
-      expect(generalWrite.change.allowLan, isTrue);
+  test('settle with preserveMode strips temporary standby mode while keeping '
+      'other fields', () {
+    final sync = CoreStateSync();
+    final generation = sync.resync()!;
+    final writes = sync.settle(
+      generation,
+      const GeneralStateDto(
+        seq: 5,
+        general: GeneralChange(mode: 'direct', mixedPort: 7891, allowLan: true),
+        selections: {'G': 'HK'},
+      ),
+      preserveMode: true,
+    );
+    expect(_picks(writes), const [SelectionWrite('G', 'HK')]);
+    final generalWrite = writes.whereType<GeneralWrite>().single;
+    expect(generalWrite.change.mode, isNull);
+    expect(generalWrite.change.mixedPort, 7891);
+    expect(generalWrite.change.allowLan, isTrue);
 
-      // Host origin mode events emitted during LOCKDOWN_DIRECT standby and
-      // exit are ignored.
-      expect(sync.take(_mode(6, 'direct', origin: ChangeOrigin.host)), isEmpty);
-      expect(sync.take(_mode(7, 'rule', origin: ChangeOrigin.host)), isEmpty);
+    // Host origin mode events emitted during LOCKDOWN_DIRECT standby and
+    // exit are ignored.
+    expect(sync.take(_mode(6, 'direct', origin: ChangeOrigin.host)), isEmpty);
+    expect(sync.take(_mode(7, 'rule', origin: ChangeOrigin.host)), isEmpty);
 
-      // Once standby exits and resync runs without preserveMode, the restored
-      // mode is adopted.
-      final postExit = sync.resync()!;
-      final restoredWrites = sync.settle(postExit, _state(8, mode: 'global'));
-      expect(_modes(restoredWrites), ['global']);
-    },
-  );
+    // Once standby exits and resync runs without preserveMode, the restored
+    // mode is adopted.
+    final postExit = sync.resync()!;
+    final restoredWrites = sync.settle(postExit, _state(8, mode: 'global'));
+    expect(_modes(restoredWrites), ['global']);
+  });
 }
