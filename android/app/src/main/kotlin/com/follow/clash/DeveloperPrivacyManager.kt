@@ -19,6 +19,15 @@ internal enum class BootRecoveryAction {
     REPOST_NOTIFICATION,
 }
 
+internal data class BankTileState(
+    val hasWriteSecureSettings: Boolean,
+    val isBankSafe: Boolean,
+    val debugOnlyHidden: Boolean,
+    val hotspotSafeHidden: Boolean,
+    val isActiveForCurrentMode: Boolean,
+    val exposedCount: Int,
+)
+
 internal interface BankPrivacyHost {
     val packageName: String
     val sdkInt: Int
@@ -155,6 +164,29 @@ object DeveloperPrivacyManager {
         wifi: Boolean,
         waitForDebugger: Boolean = false,
     ): Boolean = !dev && !wifi && !waitForDebugger && usb
+
+    internal fun isHiddenForMode(
+        mode: String,
+        dev: Boolean,
+        usb: Boolean,
+        wifi: Boolean,
+        waitForDebugger: Boolean = false,
+    ): Boolean = when (mode) {
+        STEALTH_MODE_FULL -> !dev && !usb && !wifi && !waitForDebugger
+        STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi && !waitForDebugger
+        else -> !usb && !wifi && !waitForDebugger
+    }
+
+    internal fun isHiddenForToggle(
+        savedMode: String,
+        effectiveMode: String,
+        dev: Boolean,
+        usb: Boolean,
+        wifi: Boolean,
+        waitForDebugger: Boolean = false,
+    ): Boolean =
+        isHiddenForMode(effectiveMode, dev, usb, wifi, waitForDebugger) ||
+            isHiddenForMode(savedMode, dev, usb, wifi, waitForDebugger)
 
     internal fun normalizeAutoRestoreMinutes(minutes: Int): Int =
         if (minutes == 5 || minutes == 10 || minutes == 15) minutes else 0
@@ -326,12 +358,16 @@ object DeveloperPrivacyManager {
         return resolveStealthMode(host)
     }
 
-    fun isFullStealthHidden(context: Context): Boolean {
-        val app = context.applicationContext
-        if (!prefs(app).getBoolean(KEY_STEALTH_ACTIVE, false)) return false
-        val usb = readGlobalBool(app, SETTING_ADB_USB)
-        val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) readGlobalBool(app, SETTING_ADB_WIFI) else false
-        return !usb && !wifi
+    fun isFullStealthHidden(context: Context): Boolean =
+        isFullStealthHidden(AndroidBankPrivacyHost(context.applicationContext))
+
+    internal fun isFullStealthHidden(host: BankPrivacyHost): Boolean {
+        if (!host.getBooleanPref(KEY_STEALTH_ACTIVE, false)) return false
+        val dev = readBoolSafe(host, SETTING_DEV_OPTIONS)
+        val usb = readBoolSafe(host, SETTING_ADB_USB)
+        val wifi = readWifiDebugSafe(host)
+        val waitDbg = readBoolSafe(host, SETTING_WAIT_DEBUGGER)
+        return isHiddenForMode(STEALTH_MODE_FULL, dev, usb, wifi, waitDbg)
     }
 
     fun isStealthHidden(context: Context): Boolean = isFullStealthHidden(context)
@@ -341,14 +377,40 @@ object DeveloperPrivacyManager {
 
     internal fun isBankPrivacyActive(host: BankPrivacyHost): Boolean {
         if (!host.getBooleanPref(KEY_STEALTH_ACTIVE, false)) return false
+        val dev = readBoolSafe(host, SETTING_DEV_OPTIONS)
         val usb = readBoolSafe(host, SETTING_ADB_USB)
         val wifi = readWifiDebugSafe(host)
+        val waitDbg = readBoolSafe(host, SETTING_WAIT_DEBUGGER)
+        return isHiddenForMode(resolveEffectiveStealthMode(host), dev, usb, wifi, waitDbg)
+    }
+
+    internal fun readTileState(context: Context): BankTileState =
+        readTileState(AndroidBankPrivacyHost(context.applicationContext))
+
+    internal fun readTileState(host: BankPrivacyHost): BankTileState {
+        val hasPerm = host.hasWriteSecureSettings()
         val dev = readBoolSafe(host, SETTING_DEV_OPTIONS)
-        return when (resolveEffectiveStealthMode(host)) {
-            STEALTH_MODE_FULL -> !dev && !usb && !wifi
-            STEALTH_MODE_KEEP_HOTSPOT -> !dev && !wifi
-            else -> !usb && !wifi
-        }
+        val usb = readBoolSafe(host, SETTING_ADB_USB)
+        val wifi = readWifiDebugSafe(host)
+        val waitDbg = readBoolSafe(host, SETTING_WAIT_DEBUGGER)
+        val exposedCount = computeExposedCount(dev, usb, wifi, waitDbg)
+        val savedMode = resolveStealthMode(host)
+        val effectiveMode = resolveEffectiveStealthMode(host)
+        return BankTileState(
+            hasWriteSecureSettings = hasPerm,
+            isBankSafe = exposedCount == 0,
+            debugOnlyHidden = isDebugOnlyHidden(usb, wifi, waitDbg),
+            hotspotSafeHidden = isHotspotSafeHidden(dev, usb, wifi, waitDbg),
+            isActiveForCurrentMode = isHiddenForToggle(
+                savedMode = savedMode,
+                effectiveMode = effectiveMode,
+                dev = dev,
+                usb = usb,
+                wifi = wifi,
+                waitForDebugger = waitDbg,
+            ),
+            exposedCount = exposedCount,
+        )
     }
 
     internal fun readWidgetBankState(context: Context): Pair<Boolean, Boolean> {
@@ -358,12 +420,7 @@ object DeveloperPrivacyManager {
         val usb = readGlobalBool(app, SETTING_ADB_USB)
         val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) readGlobalBool(app, SETTING_ADB_WIFI) else false
         val waitDbg = readGlobalBool(app, SETTING_WAIT_DEBUGGER)
-        val isBankSafe = computeExposedCount(dev, usb, wifi, waitDbg) == 0
-        val hidden = when (resolveEffectiveStealthMode(app)) {
-            STEALTH_MODE_KEEP_HOTSPOT -> isBankSafe || isHotspotSafeHidden(dev, usb, wifi, waitDbg)
-            STEALTH_MODE_DEBUG_ONLY -> isDebugOnlyHidden(usb, wifi, waitDbg)
-            else -> isBankSafe
-        }
+        val hidden = isHiddenForMode(resolveEffectiveStealthMode(app), dev, usb, wifi, waitDbg)
         return true to hidden
     }
 
@@ -405,12 +462,7 @@ object DeveloperPrivacyManager {
         val hotspotSafeHidden = isHotspotSafeHidden(dev, usb, wifi, waitDbg)
         val stealthMode = resolveStealthMode(host)
         val activeMode = resolveEffectiveStealthMode(host)
-        fun isHiddenFor(mode: String): Boolean = when (mode) {
-            STEALTH_MODE_KEEP_HOTSPOT -> isBankSafe || hotspotSafeHidden
-            STEALTH_MODE_DEBUG_ONLY -> debugOnlyHidden
-            else -> isBankSafe
-        }
-        val hiddenForActiveMode = isHiddenFor(activeMode)
+        val hiddenForActiveMode = isHiddenForMode(activeMode, dev, usb, wifi, waitDbg)
         if (host.getBooleanPref(KEY_STEALTH_ACTIVE, false) && !hiddenForActiveMode) {
             host.putBooleanPref(KEY_STEALTH_ACTIVE, false)
             host.putStringPref(KEY_ACTIVE_STEALTH_MODE, "")

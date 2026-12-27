@@ -164,9 +164,10 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null || _busy) return;
     final currentlyHidden =
-        _status.isBankSafe ||
-        _status.debugOnlyHidden ||
-        _status.hotspotSafeHidden;
+        _status.stealthActive &&
+        (_status.isBankSafe ||
+            _status.debugOnlyHidden ||
+            _status.hotspotSafeHidden);
     if (_status.stealthMode == mode &&
         (!currentlyHidden || _status.isHiddenForCurrentMode)) {
       return;

@@ -3,6 +3,7 @@ package com.follow.clash
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -433,7 +434,19 @@ class BankGuardService : Service() {
         GlobalState.log("BankGuardService startForeground denied: $error")
         false
     } catch (error: IllegalStateException) {
-        GlobalState.log("BankGuardService startForeground disallowed: $error")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            error is ForegroundServiceStartNotAllowedException
+        ) {
+            GlobalState.log(
+                "BankGuardService startForeground deferred on API ${Build.VERSION.SDK_INT}: ${error.message}",
+            )
+        } else if (Build.VERSION.SDK_INT >= ANDROID_15_API_LEVEL) {
+            GlobalState.log(
+                "BankGuardService startForeground disallowed on Android 15+: ${error.message}",
+            )
+        } else {
+            GlobalState.log("BankGuardService startForeground disallowed: $error")
+        }
         false
     }
 
@@ -468,6 +481,7 @@ class BankGuardService : Service() {
         private const val SETTINGS_DEBOUNCE_MS = 180L
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         private const val ACTION_STOP = "com.follow.clash.bankguard.STOP"
+        private const val ANDROID_15_API_LEVEL = 35
 
         fun hasNotificationPermission(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -477,8 +491,27 @@ class BankGuardService : Service() {
             ) == PackageManager.PERMISSION_GRANTED
         }
 
+        internal fun isDebuggingExposed(
+            effectiveMode: String,
+            stealthActive: Boolean,
+            dev: Boolean,
+            usb: Boolean,
+            wifi: Boolean,
+            waitForDebugger: Boolean,
+        ): Boolean {
+            if (stealthActive &&
+                effectiveMode == DeveloperPrivacyManager.STEALTH_MODE_KEEP_HOTSPOT &&
+                !dev && !wifi && !waitForDebugger
+            ) {
+                return false
+            }
+            val devExposed = effectiveMode == DeveloperPrivacyManager.STEALTH_MODE_FULL && dev
+            return usb || wifi || waitForDebugger || devExposed
+        }
+
         internal fun isDebuggingExposedNow(context: Context): Boolean {
             val app = context.applicationContext
+            val dev = DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_DEV_OPTIONS)
             val usb = DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_ADB_USB)
             val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_ADB_WIFI)
@@ -486,9 +519,16 @@ class BankGuardService : Service() {
                 false
             }
             val waitDbg = DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER)
-            val devExposed = DeveloperPrivacyManager.resolveStealthMode(app) == DeveloperPrivacyManager.STEALTH_MODE_FULL &&
-                DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_DEV_OPTIONS)
-            return usb || wifi || waitDbg || devExposed
+            val stealthActive = DeveloperPrivacyManager.prefs(app)
+                .getBoolean(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+            return isDebuggingExposed(
+                effectiveMode = DeveloperPrivacyManager.resolveEffectiveStealthMode(app),
+                stealthActive = stealthActive,
+                dev = dev,
+                usb = usb,
+                wifi = wifi,
+                waitForDebugger = waitDbg,
+            )
         }
 
         fun ensureChannel(context: Context) = ensureChannels(context)
@@ -669,7 +709,22 @@ class BankGuardService : Service() {
             override fun ensureChannel() = BankGuardService.ensureChannels(app)
 
             override fun startForegroundService() {
-                ContextCompat.startForegroundService(app, Intent(app, BankGuardService::class.java))
+                try {
+                    ContextCompat.startForegroundService(app, Intent(app, BankGuardService::class.java))
+                } catch (error: IllegalStateException) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        error is ForegroundServiceStartNotAllowedException
+                    ) {
+                        GlobalState.log(
+                            "BankGuardService FGS start deferred on API ${Build.VERSION.SDK_INT}: ${error.message}",
+                        )
+                    } else if (Build.VERSION.SDK_INT >= ANDROID_15_API_LEVEL) {
+                        GlobalState.log(
+                            "BankGuardService startForegroundService failed on Android 15+: ${error.message}",
+                        )
+                    }
+                    throw error
+                }
             }
 
             override fun stopService() {

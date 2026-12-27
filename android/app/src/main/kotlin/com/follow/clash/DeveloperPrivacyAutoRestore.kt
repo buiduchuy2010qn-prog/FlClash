@@ -60,6 +60,12 @@ internal object DeveloperPrivacyAutoRestore {
         )
     }
 
+    internal fun shouldShowRestoreNotificationAfterBankLaunch(
+        didHideNow: Boolean,
+        stealthActive: Boolean,
+        hasSnapshot: Boolean,
+    ): Boolean = didHideNow || (stealthActive && hasSnapshot)
+
     fun launchBankAppWithStealth(
         context: Context,
         packageName: String,
@@ -94,11 +100,9 @@ internal object DeveloperPrivacyAutoRestore {
         } else {
             false
         }
-        val alreadyHidden = if (targetMode == DeveloperPrivacyManager.STEALTH_MODE_FULL) {
-            !dev && !usb && !wifi
-        } else {
-            !usb && !wifi
-        }
+        val waitDbg = DeveloperPrivacyManager.readGlobalBool(app, DeveloperPrivacyManager.SETTING_WAIT_DEBUGGER)
+        val alreadyHidden = DeveloperPrivacyManager.isHiddenForMode(targetMode, dev, usb, wifi, waitDbg)
+        var didHide = false
         if (!alreadyHidden) {
             if (!DeveloperPrivacyManager.hasWriteSecureSettings(app)) {
                 runCatching { ShizukuTetherManager.grantSecureSettingsViaPrivilegedBackend(app) }
@@ -110,15 +114,24 @@ internal object DeveloperPrivacyAutoRestore {
                 persistMode = false,
             )
             if (res["ok"] != true) return res
+            didHide = true
         }
         BankGuardService.cancelBankAlert(app)
-        val deadlineMs = DeveloperPrivacyManager.readAutoRestoreDeadlineMs(app)
-        showStealthRestoreNotification(
-            context = app,
-            mode = targetMode,
-            bankLabel = bankLabel.trim(),
-            deadlineMs = deadlineMs,
-        )
+        val prefs = DeveloperPrivacyManager.prefs(app)
+        if (shouldShowRestoreNotificationAfterBankLaunch(
+                didHideNow = didHide,
+                stealthActive = prefs.getBoolean(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false),
+                hasSnapshot = prefs.getBoolean(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false),
+            )
+        ) {
+            val deadlineMs = DeveloperPrivacyManager.readAutoRestoreDeadlineMs(app)
+            showStealthRestoreNotification(
+                context = app,
+                mode = targetMode,
+                bankLabel = bankLabel.trim(),
+                deadlineMs = deadlineMs,
+            )
+        }
         val launched = runCatching {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(launchIntent)

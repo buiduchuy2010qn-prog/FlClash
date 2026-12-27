@@ -12,15 +12,27 @@ import com.follow.clash.common.GlobalState
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.intent
 import com.follow.clash.common.localizedString
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class BankModeTileService : android.service.quicksettings.TileService() {
+    private var scope: CoroutineScope? = null
 
     override fun onStartListening() {
         super.onStartListening()
+        scope?.cancel()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         refreshTileState()
+    }
+
+    override fun onStopListening() {
+        scope?.cancel()
+        scope = null
+        super.onStopListening()
     }
 
     override fun onClick() {
@@ -40,13 +52,14 @@ class BankModeTileService : android.service.quicksettings.TileService() {
             return
         }
         GlobalState.launch {
-            val result = withContext(Dispatchers.IO) {
-                DeveloperPrivacyManager.toggleBankStealth(appCtx)
+            val (result, tileState) = withContext(Dispatchers.IO) {
+                val toggleRes = DeveloperPrivacyManager.toggleBankStealth(appCtx)
+                toggleRes to DeveloperPrivacyManager.readTileState(appCtx)
             }
             val msg = (result["message"] as? String)?.takeIf { it.isNotBlank() }
                 ?: (result["error"] as? String).orEmpty()
             withContext(Dispatchers.Main.immediate) {
-                refreshTileState()
+                applyTileState(appCtx, tileState)
                 if (msg.isNotEmpty()) {
                     GlobalState.application.showToast(msg)
                 }
@@ -56,40 +69,51 @@ class BankModeTileService : android.service.quicksettings.TileService() {
 
     private fun refreshTileState() {
         val appCtx = applicationContext
-        val status = DeveloperPrivacyManager.getStatusMap(appCtx)
-        val hasPerm = status["hasWriteSecureSettings"] == true
-        val isBankSafe = status["isBankSafe"] == true
-        val debugOnlyHidden = status["debugOnlyHidden"] == true
-        val hotspotSafeHidden = status["hotspotSafeHidden"] == true
-        val exposedCount = (status["exposedCount"] as? Int) ?: 0
+        val targetScope = scope ?: GlobalState
+        targetScope.launch {
+            val tileState = withContext(Dispatchers.IO) {
+                DeveloperPrivacyManager.readTileState(appCtx)
+            }
+            withContext(Dispatchers.Main.immediate) {
+                applyTileState(appCtx, tileState)
+            }
+        }
+    }
+
+    private fun applyTileState(appCtx: Context, tileState: BankTileState) {
         qsTile?.apply {
-            state = if (hasPerm && (isBankSafe || debugOnlyHidden || hotspotSafeHidden)) {
+            state = if (tileState.hasWriteSecureSettings && tileState.isActiveForCurrentMode) {
                 Tile.STATE_ACTIVE
             } else {
                 Tile.STATE_INACTIVE
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 subtitle = when {
-                    !hasPerm -> appCtx.localizedString(
+                    !tileState.hasWriteSecureSettings -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_setup,
                         "Grant once in app",
                     )
-                    isBankSafe -> appCtx.localizedString(
+                    !tileState.isActiveForCurrentMode -> appCtx.localizedString(
+                        CommonR.string.bank_mode_tile_exposed,
+                        "Exposed · %1\$d on",
+                        tileState.exposedCount,
+                    )
+                    tileState.isBankSafe -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_safe,
                         "Hidden · Bank safe",
                     )
-                    debugOnlyHidden -> appCtx.localizedString(
+                    tileState.debugOnlyHidden -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_debug_only,
                         "Debugging hidden · Bank safe",
                     )
-                    hotspotSafeHidden -> appCtx.localizedString(
+                    tileState.hotspotSafeHidden -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_keep_hotspot,
                         "USB Debug kept · Hotspot",
                     )
                     else -> appCtx.localizedString(
                         CommonR.string.bank_mode_tile_exposed,
                         "Exposed · %1\$d on",
-                        exposedCount,
+                        tileState.exposedCount,
                     )
                 }
             }
