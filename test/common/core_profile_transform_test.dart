@@ -69,4 +69,33 @@ void main() {
         validHex.toCoreJson()['tls-evasion'] as Map<String, dynamic>;
     expect(validEvasion['decoy-hex'], '010203040506');
   });
+
+  test('CoreProfileTransform emits 4G node optimization flags cleanly', () {
+    const defaults = CoreProfileTransform(androidHygiene: true);
+    final defaultJson = defaults.toCoreJson();
+    expect(defaultJson.containsKey('optimize-4g-nodes'), isFalse);
+    expect(defaultJson.containsKey('optimize-4g-active'), isFalse);
+    expect(defaultJson.containsKey('allow-ipv6'), isFalse);
+
+    const nodesOnly = CoreProfileTransform(
+      optimize4gNodes: true,
+      allowIpv6: false,
+    );
+    expect(nodesOnly.hasAny, isTrue);
+    final nodesOnlyJson = nodesOnly.toCoreJson();
+    expect(nodesOnlyJson['optimize-4g-nodes'], isTrue);
+    expect(nodesOnlyJson['allow-ipv6'], isFalse);
+    expect(nodesOnlyJson.containsKey('optimize-4g-active'), isFalse);
+
+    const full4g = CoreProfileTransform(
+      androidHygiene: true,
+      optimize4gNodes: true,
+      optimize4gActive: true,
+      allowIpv6: true,
+    );
+    final full4gJson = full4g.toCoreJson();
+    expect(full4gJson['optimize-4g-nodes'], isTrue);
+    expect(full4gJson['optimize-4g-active'], isTrue);
+    expect(full4gJson['allow-ipv6'], isTrue);
+  });
 }

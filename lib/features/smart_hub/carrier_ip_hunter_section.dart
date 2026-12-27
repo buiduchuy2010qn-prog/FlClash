@@ -174,6 +174,9 @@ class _CarrierIpHunterSectionState
       setState(() => _status = next);
       // Keep polling briefly while native unwinds an in-flight round so Stop never strands.
       _syncPolling(next.running);
+    } catch (_) {
+      if (seq == _pollSeq) _stopping = false;
+      rethrow;
     } finally {
       if (mounted) setState(() => _busy = false);
     }

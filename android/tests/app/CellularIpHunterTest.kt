@@ -142,12 +142,15 @@ class CellularIpHunterTest {
     @Test
     fun stopInterruptsSleepingHuntAndAllowsImmediateRestart() {
         val roundStarted = CountDownLatch(1)
+        val firstFinished = CountDownLatch(1)
         val firstRunCalls = AtomicInteger(0)
         val started = CellularIpHunter.startWithIpReader(
             readIp = { "116.107.109.10" },
             prefixesRaw = "10.;100.64.",
             maxRounds = 5,
             rootReadyOverride = false,
+            clockMs = System::currentTimeMillis,
+            onFinished = { firstFinished.countDown() },
             fallbackReset = { _, _ ->
                 firstRunCalls.incrementAndGet()
                 roundStarted.countDown()
@@ -156,10 +159,21 @@ class CellularIpHunterTest {
         )
         assertEquals(true, started["running"])
         assertTrue(roundStarted.await(2, TimeUnit.SECONDS))
-        // Let the worker enter sleepInterruptible(backoffDelayMs(1) = 3000ms).
-        Thread.sleep(80L)
+        // Wait until worker enters sleepInterruptible(backoffDelayMs(1) = 3000ms).
+        val sleepDeadline = System.currentTimeMillis() + 1_000L
+        while (System.currentTimeMillis() < sleepDeadline) {
+            val snap = CellularIpHunter.currentSnapshot()
+            if (snap["running"] == true && (snap["nextWaitSec"] as? Int ?: 0) > 0) {
+                break
+            }
+            Thread.sleep(10L)
+        }
+        val sleepingSnap = CellularIpHunter.currentSnapshot()
+        assertEquals(true, sleepingSnap["running"])
+        assertTrue((sleepingSnap["nextWaitSec"] as Int) > 0)
 
         val stopped = CellularIpHunter.stop(null)
+        assertTrue(firstFinished.await(2, TimeUnit.SECONDS))
         assertEquals(true, stopped["cancelled"])
         assertFalse(stopped["running"] == true)
         assertEquals(1, firstRunCalls.get())
@@ -169,6 +183,7 @@ class CellularIpHunterTest {
             prefixesRaw = "10.",
             maxRounds = 5,
             rootReadyOverride = false,
+            clockMs = System::currentTimeMillis,
             fallbackReset = { _, _ -> mapOf("afterIp" to "10.22.33.44") },
         )
         assertEquals(true, restarted["matched"])
@@ -180,11 +195,14 @@ class CellularIpHunterTest {
     fun stopDuringInFlightRoundPreventsMatchedOverwrite() {
         val enteredReset = CountDownLatch(1)
         val releaseReset = CountDownLatch(1)
+        val finished = CountDownLatch(1)
         val started = CellularIpHunter.startWithIpReader(
             readIp = { "116.107.109.10" },
             prefixesRaw = "10.",
             maxRounds = 3,
             rootReadyOverride = false,
+            clockMs = System::currentTimeMillis,
+            onFinished = { finished.countDown() },
             fallbackReset = { _, _ ->
                 enteredReset.countDown()
                 try {
@@ -201,9 +219,9 @@ class CellularIpHunterTest {
         val midStop = CellularIpHunter.stop(null)
         assertEquals(true, midStop["cancelled"])
         releaseReset.countDown()
-        Thread.sleep(120L)
+        assertTrue(finished.await(2, TimeUnit.SECONDS))
 
-        val afterStop = CellularIpHunter.stop(null)
+        val afterStop = CellularIpHunter.currentSnapshot()
         assertFalse(afterStop["running"] == true)
         assertFalse(afterStop["matched"] == true)
         assertEquals(true, afterStop["cancelled"])

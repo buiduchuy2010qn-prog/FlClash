@@ -611,7 +611,7 @@ proxies: []
         final controller = container.read(
           smartProxyControllerProvider.notifier,
         );
-        // Superseded transition returns early -> isSwitching MUST NOT stick true.
+        // Superseded transition while still connected tests true seq != _transitionSeq.
         final first = controller.handleNetworkTransition(
           isWifi: false,
           skipDebounce: true,
@@ -621,8 +621,6 @@ proxies: []
           container.read(smartProxyControllerProvider).isSwitching,
           isTrue,
         );
-        container.read(coreStatusProvider.notifier).value =
-            CoreStatus.disconnected;
         final second = await controller.handleNetworkTransition(
           isWifi: true,
           skipDebounce: true,
@@ -635,9 +633,7 @@ proxies: []
           isFalse,
         );
 
-        // Reconnect and verify scheduleNetworkTransition uses 20ms _debounceDelay.
-        container.read(coreStatusProvider.notifier).value =
-            CoreStatus.connected;
+        // Verify scheduleNetworkTransition uses 20ms _debounceDelay.
         controller.scheduleNetworkTransition(isWifi: false);
         final deadline = DateTime.now().add(const Duration(seconds: 2));
         while (container.read(smartProxyControllerProvider).switchCount == 0 &&

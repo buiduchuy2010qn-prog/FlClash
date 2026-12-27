@@ -296,6 +296,9 @@ class _SetupProfileBuilder {
     if (effectiveUseCoreTransform) {
       final CoreProfileTransform coreTransform = CoreProfileTransform(
         androidHygiene: system.isAndroid,
+        optimize4gNodes: system.isAndroid,
+        optimize4gActive: system.isAndroid && optimize4g,
+        allowIpv6: allowIpv6,
         smartGroupUpgrade: smartGroupUpgrade && !singleDeviceGuard,
         tlsEvasion: tlsEvasion.hasAny ? tlsEvasion : null,
         sniOverride: sniHost,

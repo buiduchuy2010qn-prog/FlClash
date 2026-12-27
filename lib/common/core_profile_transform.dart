@@ -12,12 +12,18 @@ const coreProfileTransformKey = 'x-flclash-transform';
 class CoreProfileTransform {
   const CoreProfileTransform({
     this.androidHygiene = false,
+    this.optimize4gNodes = false,
+    this.optimize4gActive = false,
+    this.allowIpv6 = false,
     this.smartGroupUpgrade = false,
     this.tlsEvasion,
     this.sniOverride = '',
   });
 
   final bool androidHygiene;
+  final bool optimize4gNodes;
+  final bool optimize4gActive;
+  final bool allowIpv6;
   final bool smartGroupUpgrade;
   final TlsEvasionSettings? tlsEvasion;
   final String sniOverride;
@@ -28,6 +34,8 @@ class CoreProfileTransform {
 
   bool get hasAny =>
       androidHygiene ||
+      optimize4gNodes ||
+      optimize4gActive ||
       smartGroupUpgrade ||
       _hasEvasion ||
       _cleanSni.isNotEmpty;
@@ -36,6 +44,13 @@ class CoreProfileTransform {
     final map = <String, dynamic>{};
     if (androidHygiene) {
       map['android-hygiene'] = true;
+    }
+    if (optimize4gNodes) {
+      map['optimize-4g-nodes'] = true;
+      map['allow-ipv6'] = allowIpv6;
+    }
+    if (optimize4gActive) {
+      map['optimize-4g-active'] = true;
     }
     if (smartGroupUpgrade) {
       map['smart-group-upgrade'] = true;
