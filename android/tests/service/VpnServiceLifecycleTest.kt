@@ -568,4 +568,81 @@ class VpnServiceLifecycleTest {
         assertTrue(zeroRouteFailedCalled)
         assertFalse(controller.isInStandby)
     }
+
+    @Test
+    fun `lockdown standby announces active before setMode and waits for async restore before clearing`() {
+        val controller = VpnStandbyController()
+        val events = mutableListOf<String>()
+
+        assertTrue(
+            controller.enter(
+                isRunActive = true,
+                isLockdown = true,
+                readCurrentMode = { "global" },
+                setMode = { mode ->
+                    assertTrue("isInStandby must be true during setMode(direct)", controller.isInStandby)
+                    events += "setMode:$mode"
+                    true
+                },
+                detachUnderlyingNetworks = {},
+                stopTun = {},
+                establishZeroRoute = { true },
+                onStandbyChanged = { active -> events += "standby:$active" },
+            ),
+        )
+        assertEquals(listOf("standby:true", "setMode:direct"), events)
+
+        // Failed setMode(direct) reverts enteringLockdown and announces standby:false.
+        val failedController = VpnStandbyController()
+        val failedEvents = mutableListOf<String>()
+        assertFalse(
+            failedController.enter(
+                isRunActive = true,
+                isLockdown = true,
+                readCurrentMode = { "rule" },
+                setMode = {
+                    failedEvents += "setMode:direct"
+                    false
+                },
+                detachUnderlyingNetworks = {},
+                stopTun = {},
+                establishZeroRoute = { true },
+                onStandbyChanged = { active -> failedEvents += "standby:$active" },
+            ),
+        )
+        assertFalse(failedController.isInStandby)
+        assertEquals(listOf("standby:true", "setMode:direct", "standby:false"), failedEvents)
+
+        // Async restore keeps isInStandby true until restore finishes, then announces standby:false.
+        events.clear()
+        var pendingRestore: (() -> Unit)? = null
+        controller.clear(
+            restoreMode = true,
+            setMode = { mode ->
+                events += "restore:$mode"
+                true
+            },
+            closeStandbyFd = { events += "closeFd" },
+            asyncModeRestore = true,
+            launchAsyncRestore = { block -> pendingRestore = block },
+            onStandbyChanged = { active -> events += "standby:$active" },
+        )
+        assertTrue(controller.isInStandby)
+        assertTrue(controller.isAsyncRestoreInFlight)
+        assertEquals(listOf("closeFd"), events)
+
+        // A second clear while async restore is in flight must not emit standby:false early.
+        controller.clear(
+            restoreMode = true,
+            setMode = { true },
+            closeStandbyFd = {},
+            onStandbyChanged = { active -> events += "early:$active" },
+        )
+        assertEquals(listOf("closeFd"), events)
+
+        pendingRestore!!.invoke()
+        assertFalse(controller.isInStandby)
+        assertFalse(controller.isAsyncRestoreInFlight)
+        assertEquals(listOf("closeFd", "restore:global", "standby:false"), events)
+    }
 }

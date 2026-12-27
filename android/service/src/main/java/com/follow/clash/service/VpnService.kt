@@ -94,8 +94,17 @@ internal class VpnStandbyController {
     var preStandbyMode: String? = null
         private set
 
+    @Volatile
+    private var enteringLockdown = false
+
+    @Volatile
+    private var asyncRestoreInFlight = false
+
+    val isAsyncRestoreInFlight: Boolean
+        get() = asyncRestoreInFlight
+
     val isInStandby: Boolean
-        get() = kind != StandbyKind.NONE
+        get() = kind != StandbyKind.NONE || enteringLockdown || asyncRestoreInFlight
 
     fun enter(
         isRunActive: Boolean,
@@ -106,33 +115,72 @@ internal class VpnStandbyController {
         stopTun: () -> Unit,
         establishZeroRoute: () -> Boolean,
         onZeroRouteFailed: () -> Unit = {},
-    ): Boolean = synchronized(lock) {
-        if (!isRunActive) return false
-        if (kind != StandbyKind.NONE) return true
+        onStandbyChanged: (Boolean) -> Unit = {},
+    ): Boolean {
+        val previousMode: String?
+        synchronized(lock) {
+            if (!isRunActive) return false
+            if (kind != StandbyKind.NONE) return true
+            if (enteringLockdown || asyncRestoreInFlight) return false
+            if (isLockdown) {
+                previousMode = readCurrentMode()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: DEFAULT_RESTORE_MODE
+                enteringLockdown = true
+            } else {
+                previousMode = null
+            }
+        }
         if (isLockdown) {
-            val previous = readCurrentMode()
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: DEFAULT_RESTORE_MODE
-            if (!setMode(STANDBY_DIRECT_MODE)) {
+            // Announce standby BEFORE switching Core to "direct" so a concurrent
+            // Flutter resync sees standby active and preserves the user's mode.
+            onStandbyChanged(true)
+            val ok = try {
+                setMode(STANDBY_DIRECT_MODE)
+            } catch (error: Throwable) {
+                synchronized(lock) { enteringLockdown = false }
+                onStandbyChanged(false)
+                throw error
+            }
+            if (!ok) {
+                synchronized(lock) { enteringLockdown = false }
+                onStandbyChanged(false)
                 return false
             }
-            preStandbyMode = previous
-            kind = StandbyKind.LOCKDOWN_DIRECT
+            val committed = synchronized(lock) {
+                if (!enteringLockdown) {
+                    false
+                } else {
+                    preStandbyMode = previousMode
+                    kind = StandbyKind.LOCKDOWN_DIRECT
+                    enteringLockdown = false
+                    true
+                }
+            }
+            if (!committed) {
+                setMode(previousMode ?: DEFAULT_RESTORE_MODE)
+                return false
+            }
             return true
         }
-        // Detach and pause Core TUN BEFORE Builder.establish() replaces the kernel TUN fd,
-        // preventing Rust TunSlot from emitting a fatal TUN fault that tears down VpnService
-        // while keeping the Concord Engine and proxy listeners alive.
-        detachUnderlyingNetworks()
-        stopTun()
-        if (!establishZeroRoute()) {
-            onZeroRouteFailed()
-            return false
+        synchronized(lock) {
+            if (!isRunActive) return false
+            if (kind != StandbyKind.NONE) return true
+            // Detach and pause Core TUN BEFORE Builder.establish() replaces the kernel TUN fd,
+            // preventing Rust TunSlot from emitting a fatal TUN fault that tears down VpnService
+            // while keeping the Concord Engine and proxy listeners alive.
+            detachUnderlyingNetworks()
+            stopTun()
+            if (!establishZeroRoute()) {
+                onZeroRouteFailed()
+                return false
+            }
+            preStandbyMode = null
+            kind = StandbyKind.ZERO_ROUTE
         }
-        preStandbyMode = null
-        kind = StandbyKind.ZERO_ROUTE
-        true
+        onStandbyChanged(true)
+        return true
     }
 
     fun exit(
@@ -166,15 +214,62 @@ internal class VpnStandbyController {
         restoreMode: Boolean,
         setMode: (String) -> Boolean,
         closeStandbyFd: () -> Unit,
-    ) = synchronized(lock) {
-        val previousKind = kind
-        val savedMode = preStandbyMode
-        kind = StandbyKind.NONE
-        preStandbyMode = null
-        if (restoreMode && previousKind == StandbyKind.LOCKDOWN_DIRECT && !savedMode.isNullOrBlank()) {
-            setMode(savedMode)
+        asyncModeRestore: Boolean = false,
+        launchAsyncRestore: (block: () -> Unit) -> Unit = { it() },
+        onStandbyChanged: (Boolean) -> Unit = {},
+    ) {
+        val wasStandbyActive: Boolean
+        val savedMode: String?
+        val shouldRestore: Boolean
+        val startAsyncRestore: Boolean
+        val restoreStillRunning: Boolean
+        synchronized(lock) {
+            wasStandbyActive = kind != StandbyKind.NONE || enteringLockdown
+            val previousKind = kind
+            savedMode = preStandbyMode
+            kind = StandbyKind.NONE
+            preStandbyMode = null
+            enteringLockdown = false
+            shouldRestore = restoreMode &&
+                previousKind == StandbyKind.LOCKDOWN_DIRECT &&
+                !savedMode.isNullOrBlank()
+            startAsyncRestore = shouldRestore && asyncModeRestore
+            if (startAsyncRestore) {
+                asyncRestoreInFlight = true
+            }
+            restoreStillRunning = asyncRestoreInFlight
+        }
+        if (startAsyncRestore) {
+            val modeToRestore = savedMode!!
+            try {
+                launchAsyncRestore {
+                    try {
+                        setMode(modeToRestore)
+                    } finally {
+                        synchronized(lock) {
+                            asyncRestoreInFlight = false
+                        }
+                        onStandbyChanged(false)
+                    }
+                }
+            } catch (error: Throwable) {
+                synchronized(lock) {
+                    asyncRestoreInFlight = false
+                }
+                closeStandbyFd()
+                onStandbyChanged(false)
+                throw error
+            }
+            closeStandbyFd()
+            return
+        }
+        if (shouldRestore) {
+            setMode(savedMode!!)
         }
         closeStandbyFd()
+        if (wasStandbyActive && !restoreStillRunning) {
+            onStandbyChanged(false)
+        }
     }
 
     companion object {
@@ -199,7 +294,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
     private var standbyFd: ParcelFileDescriptor? = null
 
     val isInStandby: Boolean
-        get() = runs.isActive && standby.isInStandby
+        get() = standby.isAsyncRestoreInFlight || (runs.isActive && standby.isInStandby)
 
     private fun closeStandbyFd() {
         val existing = standbyFd
@@ -211,24 +306,16 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
         restoreMode: Boolean,
         asyncModeRestore: Boolean = false,
     ) {
-        val wasInStandby = standby.isInStandby
         standby.clear(
             restoreMode = restoreMode,
-            setMode = { mode ->
-                if (asyncModeRestore) {
-                    GlobalState.launch(Dispatchers.IO) {
-                        runCatching { Core.setMode(mode) }
-                    }
-                    true
-                } else {
-                    runCatching { Core.setMode(mode) }.getOrDefault(false)
-                }
-            },
+            setMode = { mode -> runCatching { Core.setMode(mode) }.getOrDefault(false) },
             closeStandbyFd = ::closeStandbyFd,
+            asyncModeRestore = asyncModeRestore,
+            launchAsyncRestore = { block ->
+                GlobalState.launch(Dispatchers.IO) { block() }
+            },
+            onStandbyChanged = ServiceRuntimeHooks::notifyStandbyChanged,
         )
-        if (wasInStandby) {
-            ServiceRuntimeHooks.notifyStandbyChanged(false)
-        }
     }
 
     /**
@@ -275,6 +362,7 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                 }
             },
             onZeroRouteFailed = { zeroRouteEstablishFailed = true },
+            onStandbyChanged = ServiceRuntimeHooks::notifyStandbyChanged,
         )
         if (zeroRouteEstablishFailed) {
             GlobalState.log("VpnService zero-route establish failed after tun.pause; ending broken run")
@@ -296,7 +384,6 @@ class VpnService : SystemVpnService(), ManagedService, RunResources {
                     "VpnService entered Zero-Route Standby"
                 },
             )
-            ServiceRuntimeHooks.notifyStandbyChanged(true)
         }
         return entered
     }

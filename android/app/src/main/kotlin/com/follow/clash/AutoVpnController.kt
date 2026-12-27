@@ -457,6 +457,7 @@ object AutoVpnController {
     }
 
     private fun handleWifiAvailable(network: Network) {
+        if (!started) return
         val cm = appContext?.getSystemService(ConnectivityManager::class.java)
         val caps = cm?.getNetworkCapabilities(network)
         val valid = isValidatedWifiCapabilities(caps)
@@ -473,6 +474,7 @@ object AutoVpnController {
     }
 
     private fun handleWifiCapsChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+        if (!started) return
         val valid = isValidatedWifiCapabilities(networkCapabilities)
         val ssid = extractSsidFromCapabilities(networkCapabilities)
         val changed = synchronized(lock) {
@@ -491,6 +493,7 @@ object AutoVpnController {
     }
 
     private fun handleWifiLost(network: Network) {
+        if (!started) return
         synchronized(lock) {
             wifiValidStates.remove(network)
             wifiSsids.remove(network)
@@ -501,6 +504,7 @@ object AutoVpnController {
 
     private fun networkCallback(isWifi: Boolean) = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            if (!started) return
             if (isWifi) {
                 handleWifiAvailable(network)
                 return
@@ -516,12 +520,14 @@ object AutoVpnController {
             network: Network,
             networkCapabilities: NetworkCapabilities,
         ) {
+            if (!started) return
             if (isWifi) {
                 handleWifiCapsChanged(network, networkCapabilities)
             }
         }
 
         override fun onLost(network: Network) {
+            if (!started) return
             if (isWifi) {
                 handleWifiLost(network)
                 return
@@ -540,6 +546,7 @@ object AutoVpnController {
     }
 
     private fun evaluateTransition() {
+        if (!started) return
         val ctx = appContext ?: return
         val onCellular = readBool(ctx, KEY_ON_CELLULAR)
         val offWifi = readBool(ctx, KEY_OFF_WIFI)

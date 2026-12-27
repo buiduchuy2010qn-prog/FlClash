@@ -412,7 +412,8 @@ void main() {
   );
 
   test(
-    'settle with preserveMode strips temporary standby mode while keeping other fields',
+    'settle with preserveMode strips temporary standby mode while keeping '
+    'other fields',
     () {
       final sync = CoreStateSync();
       final generation = sync.resync()!;
@@ -420,7 +421,11 @@ void main() {
         generation,
         const GeneralStateDto(
           seq: 5,
-          general: GeneralChange(mode: 'direct', mixedPort: 7891, allowLan: true),
+          general: GeneralChange(
+            mode: 'direct',
+            mixedPort: 7891,
+            allowLan: true,
+          ),
           selections: {'G': 'HK'},
         ),
         preserveMode: true,
@@ -431,11 +436,13 @@ void main() {
       expect(generalWrite.change.mixedPort, 7891);
       expect(generalWrite.change.allowLan, isTrue);
 
-      // Host origin mode events emitted during LOCKDOWN_DIRECT standby and exit are ignored.
+      // Host origin mode events emitted during LOCKDOWN_DIRECT standby and
+      // exit are ignored.
       expect(sync.take(_mode(6, 'direct', origin: ChangeOrigin.host)), isEmpty);
       expect(sync.take(_mode(7, 'rule', origin: ChangeOrigin.host)), isEmpty);
 
-      // Once standby exits and resync runs without preserveMode, the restored mode is adopted.
+      // Once standby exits and resync runs without preserveMode, the restored
+      // mode is adopted.
       final postExit = sync.resync()!;
       final restoredWrites = sync.settle(postExit, _state(8, mode: 'global'));
       expect(_modes(restoredWrites), ['global']);

@@ -827,7 +827,8 @@ void main() {
     expect(container.read(proxyStateProvider).isStart, isFalse);
   });
 
-  test('suspend delegates Trusted Wi-Fi to Android and normalizes SSIDs on desktop', () {
+  test('suspend delegates Trusted Wi-Fi to Android and normalizes SSIDs on '
+      'desktop', () {
     expect(
       shouldSuspendForSsid(
         isAndroid: true,

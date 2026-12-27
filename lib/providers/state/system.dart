@@ -409,7 +409,7 @@ bool shouldSuspendForSsid({
   required Iterable<String> excludeSsids,
 }) {
   // On Android, AutoVpnController.kt owns Trusted Wi-Fi (offWifi,
-  // trustedWifiOnly, standbyOnWifi, active Hotspot protection, manual cooldown).
+  // trustedWifiOnly, standbyOnWifi, active Hotspot protection, and cooldown).
   if (isAndroid) {
     return false;
   }

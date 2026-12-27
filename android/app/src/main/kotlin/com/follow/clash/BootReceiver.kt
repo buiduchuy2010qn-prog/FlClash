@@ -48,7 +48,7 @@ class BootReceiver : BroadcastReceiver() {
                 if (action != Intent.ACTION_MY_PACKAGE_REPLACED && canAutoStart()) {
                     delay(BOOT_START_DELAY_MS)
                     if (canAutoStart() && !ServiceState.isRunRequested) {
-                        startServiceAfterBoot(ctx)
+                        startServiceAfterBoot()
                     }
                 }
             } catch (error: Exception) {
@@ -60,10 +60,12 @@ class BootReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun startServiceAfterBoot(ctx: Context) {
+    private suspend fun startServiceAfterBoot() {
         try {
             ServiceState.handleStartAction()
-        } catch (error: Exception) {
+        } catch (error: SecurityException) {
+            GlobalState.log("BootReceiver FGS start denied on API ${Build.VERSION.SDK_INT}: ${error.message}")
+        } catch (error: IllegalStateException) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 error is ForegroundServiceStartNotAllowedException
             ) {
@@ -73,7 +75,7 @@ class BootReceiver : BroadcastReceiver() {
                 return
             }
             if (Build.VERSION.SDK_INT >= ANDROID_15_API_LEVEL) {
-                GlobalState.log("BootReceiver start failed on Android 15+: $error")
+                GlobalState.log("BootReceiver start failed on Android 15+: ${error.message}")
                 return
             }
             throw error
