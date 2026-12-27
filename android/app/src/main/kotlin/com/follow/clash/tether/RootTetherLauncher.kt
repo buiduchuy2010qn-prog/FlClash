@@ -91,10 +91,11 @@ object RootTetherLauncher {
             val finished = proc.waitFor(if (prompt) 15_000L else 2500L, TimeUnit.MILLISECONDS)
             if (!finished) {
                 proc.destroyForcibly()
-                return@probeRoot null
+                null
+            } else {
+                val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+                proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
             }
-            val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
-            proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
         },
         persistGrantedOnce = { granted -> setRootGrantedOnce(context, granted) },
     )
