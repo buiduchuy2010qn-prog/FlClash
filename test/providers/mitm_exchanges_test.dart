@@ -48,7 +48,7 @@ void main() {
     );
     addTearDown(container.dispose);
     container.read(patchClashConfigProvider.notifier).value =
-        const PatchClashConfig(mitm: Mitm(capture: true));
+        const PatchClashConfig(mitm: Mitm(enable: true, capture: true));
     container.listen(mitmExchangesProvider(1), (_, _) {});
 
     for (var second = 0; second < 12; second++) {
@@ -73,7 +73,7 @@ void main() {
       );
       addTearDown(container.dispose);
       container.read(patchClashConfigProvider.notifier).value =
-          const PatchClashConfig(mitm: Mitm(capture: false));
+          const PatchClashConfig(mitm: Mitm(enable: true, capture: false));
       container.listen(mitmExchangesProvider(1), (_, _) {});
 
       await tester.pump();
@@ -85,10 +85,19 @@ void main() {
       expect(calls, 1);
 
       container.read(patchClashConfigProvider.notifier).value =
-          const PatchClashConfig(mitm: Mitm(capture: true));
+          const PatchClashConfig(mitm: Mitm(enable: false, capture: true));
+      await tester.pump();
+      final callsWhileDisabled = calls;
+      for (var second = 0; second < 6; second++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(calls, callsWhileDisabled);
+
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(mitm: Mitm(enable: true, capture: true));
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
-      expect(calls, greaterThanOrEqualTo(3));
+      expect(calls, greaterThanOrEqualTo(callsWhileDisabled + 2));
     },
   );
 }

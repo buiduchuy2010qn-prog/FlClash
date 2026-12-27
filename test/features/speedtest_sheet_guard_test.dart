@@ -57,6 +57,7 @@ Group _selectorGroup() => const Group(
   all: [
     Proxy(name: 'NodeA', type: 'Shadowsocks'),
     Proxy(name: 'NodeB', type: 'Shadowsocks'),
+    Proxy(name: 'NodeC', type: 'Shadowsocks'),
   ],
 );
 
@@ -65,6 +66,7 @@ void main() {
     'aborts multi-node speedtest and skips restore after profile switch',
     (tester) async {
       final measureGate = Completer<ActiveSpeedtestResult>();
+      var calls = 0;
       final action = _TestProxiesAction(selected: 'NodeA');
       final container = ProviderContainer(
         overrides: [
@@ -80,7 +82,7 @@ void main() {
       container.read(patchClashConfigProvider.notifier).value =
           const PatchClashConfig(mixedPort: 7890);
       container.read(delayDataSourceProvider.notifier).value = {
-        defaultTestUrl: {'NodeA': 50, 'NodeB': 80},
+        defaultTestUrl: {'NodeA': 40, 'NodeB': 60, 'NodeC': 80},
       };
 
       await tester.pumpWidget(
@@ -88,7 +90,18 @@ void main() {
           container: container,
           child: TestApp(
             child: SpeedtestSheet(
-              speedtestRunner: ({required mixedPort}) => measureGate.future,
+              speedtestRunner: ({required mixedPort}) async {
+                calls++;
+                if (calls == 1) {
+                  return const ActiveSpeedtestResult(
+                    bytesDownloaded: 1024 * 1024,
+                    mbps: 10,
+                    ttfbMs: 40,
+                    endpoint: 'https://speed.example/test',
+                  );
+                }
+                return measureGate.future;
+              },
             ),
           ),
         ),
@@ -99,19 +112,21 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      // Blocked on NodeB where activeNode != originalSelected (NodeA).
+      expect(action.changes, [('Proxy', 'NodeB')]);
       container.read(currentProfileIdProvider.notifier).value = 2;
       measureGate.complete(
         const ActiveSpeedtestResult(
           bytesDownloaded: 1024 * 1024,
-          mbps: 10,
+          mbps: 12,
           ttfbMs: 50,
           endpoint: 'https://speed.example/test',
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(action.changes.where((e) => e.$2 == 'NodeB'), isEmpty);
-      expect(action.selected, 'NodeA');
+      expect(action.changes, [('Proxy', 'NodeB')]);
+      expect(action.selected, 'NodeB');
     },
   );
 
@@ -135,7 +150,7 @@ void main() {
       container.read(patchClashConfigProvider.notifier).value =
           const PatchClashConfig(mixedPort: 7890);
       container.read(delayDataSourceProvider.notifier).value = {
-        defaultTestUrl: {'NodeA': 50, 'NodeB': 80},
+        defaultTestUrl: {'NodeA': 40, 'NodeB': 60, 'NodeC': 80},
       };
 
       await tester.pumpWidget(
@@ -148,8 +163,16 @@ void main() {
                 if (calls == 1) {
                   return const ActiveSpeedtestResult(
                     bytesDownloaded: 1024 * 1024,
-                    mbps: 25,
+                    mbps: 10,
                     ttfbMs: 40,
+                    endpoint: 'https://speed.example/test',
+                  );
+                }
+                if (calls == 2) {
+                  return const ActiveSpeedtestResult(
+                    bytesDownloaded: 1024 * 1024,
+                    mbps: 25,
+                    ttfbMs: 55,
                     endpoint: 'https://speed.example/test',
                   );
                 }
@@ -165,6 +188,8 @@ void main() {
       await tester.pump();
       await tester.pump();
 
+      // Blocked on NodeC; NodeB finished with ok=true and != currentSelected (NodeA).
+      expect(action.changes, [('Proxy', 'NodeB'), ('Proxy', 'NodeC')]);
       final switchBtn = find.text(
         currentAppLocalizations.speedtestSwitchAction,
       );
@@ -182,8 +207,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(action.changes.last, ('Proxy', 'NodeA'));
-      expect(action.selected, 'NodeA');
+      expect(action.changes.last, ('Proxy', 'NodeB'));
+      expect(action.selected, 'NodeB');
     },
   );
 }

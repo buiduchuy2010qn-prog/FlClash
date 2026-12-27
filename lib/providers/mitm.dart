@@ -195,7 +195,7 @@ class MitmTrustState extends _$MitmTrustState {
 @riverpod
 Future<MitmExchangeList> mitmExchanges(Ref ref, int connectionId) async {
   final capturing = ref.watch(
-    patchClashConfigProvider.select((state) => state.mitm.capture),
+    patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
   );
   final list = await ref
       .read(coreHandlerProvider)

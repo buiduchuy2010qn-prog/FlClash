@@ -499,11 +499,27 @@ abstract final class SmartHubBackupCodec {
     }
   }
 
+  static Map<String, DailyTrafficDay> _decodeDailyTrafficDays(String raw) {
+    final decoded = DailyTrafficLedger.decode(raw);
+    if (decoded.days.isNotEmpty) return decoded.days;
+    final rawMap = json.decode(raw) as Map;
+    if (rawMap['days'] is Map) return const {};
+    final legacy = <String, DailyTrafficDay>{};
+    for (final entry in rawMap.entries) {
+      final key = entry.key?.toString() ?? '';
+      final value = entry.value;
+      if (parseDailyTrafficDayKey(key) != null && value is num && value >= 0) {
+        legacy[key] = DailyTrafficDay(dayKey: key, up: 0, down: value.toInt());
+      }
+    }
+    return legacy;
+  }
+
   static String _mergeDailyTrafficHistory(String existing, String incoming) {
-    final local = DailyTrafficLedger.decode(existing);
-    final backup = DailyTrafficLedger.decode(incoming);
-    if (local.days.isNotEmpty || backup.days.isNotEmpty) {
-      return DailyTrafficLedger(days: {...backup.days, ...local.days}).encode();
+    final localDays = _decodeDailyTrafficDays(existing);
+    final backupDays = _decodeDailyTrafficDays(incoming);
+    if (localDays.isNotEmpty || backupDays.isNotEmpty) {
+      return DailyTrafficLedger(days: {...backupDays, ...localDays}).encode();
     }
     final localMap = Map<String, dynamic>.from(json.decode(existing) as Map);
     final backupMap = Map<String, dynamic>.from(json.decode(incoming) as Map);

@@ -21,20 +21,21 @@ void main() {
         final backupPinOnly = 'c' * 64;
         await preferences.setCertPins({'local.test': localPin});
 
-        const localDay = DailyTrafficLedger(
+        final today = DateTime.now();
+        final todayKey = dailyTrafficDayKey(today);
+        final yesterdayKey = dailyTrafficDayKey(
+          today.subtract(const Duration(days: 1)),
+        );
+        final localDay = DailyTrafficLedger(
           days: {
-            '2026-12-10': DailyTrafficDay(
-              dayKey: '2026-12-10',
-              up: 200,
-              down: 300,
-            ),
+            todayKey: DailyTrafficDay(dayKey: todayKey, up: 200, down: 300),
           },
         );
-        const backupDay = DailyTrafficLedger(
+        final backupDay = DailyTrafficLedger(
           days: {
-            '2026-12-10': DailyTrafficDay(dayKey: '2026-12-10', up: 1, down: 2),
-            '2026-12-09': DailyTrafficDay(
-              dayKey: '2026-12-09',
+            todayKey: DailyTrafficDay(dayKey: todayKey, up: 1, down: 2),
+            yesterdayKey: DailyTrafficDay(
+              dayKey: yesterdayKey,
               up: 400,
               down: 500,
             ),
@@ -134,8 +135,8 @@ void main() {
         final mergedTraffic = DailyTrafficLedger.decode(
           await preferences.getDailyTrafficHistory(),
         );
-        expect(mergedTraffic.days['2026-12-10']?.total, 500);
-        expect(mergedTraffic.days['2026-12-09']?.total, 900);
+        expect(mergedTraffic.days[todayKey]?.total, 500);
+        expect(mergedTraffic.days[yesterdayKey]?.total, 900);
 
         final mergedTrusted =
             json.decode((await preferences.getTrustedSecurityProfiles())!)
@@ -222,6 +223,35 @@ void main() {
         expect(await preferences.getTetherPreferredShareMode(), 'proxyLan');
         expect(importedHotspot, '{"clientLimit":5}');
         expect(importedBank, '{"enabled":true}');
+      },
+    );
+
+    test(
+      'preserves legacy flat dailyTrafficHistory map when merging v1 ledger',
+      () async {
+        final today = DateTime.now();
+        final todayKey = dailyTrafficDayKey(today);
+        final legacyKey = dailyTrafficDayKey(
+          today.subtract(const Duration(days: 2)),
+        );
+        await preferences.setDailyTrafficHistory(json.encode({legacyKey: 123}));
+
+        final incoming = DailyTrafficLedger(
+          days: {
+            todayKey: DailyTrafficDay(dayKey: todayKey, up: 100, down: 200),
+          },
+        ).encode();
+
+        await SmartHubBackupCodec.restoreExtras({
+          'v': SmartHubBackupCodec.schemaVersion,
+          'dailyTrafficHistory': incoming,
+        }, isOverride: false);
+
+        final merged = DailyTrafficLedger.decode(
+          await preferences.getDailyTrafficHistory(),
+        );
+        expect(merged.days[legacyKey]?.total, 123);
+        expect(merged.days[todayKey]?.total, 300);
       },
     );
 

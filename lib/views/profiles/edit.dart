@@ -208,7 +208,10 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
         profile,
         certPinsNotifier,
       );
-      if (!mounted) return;
+      if (!mounted) {
+        await _rollbackCertPin(certPinsNotifier, certPinRollback);
+        return;
+      }
       final hasUpdate =
           current.url != profile.url ||
           current.ageSecretKey != profile.ageSecretKey;
@@ -277,12 +280,18 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
 
   Future<void> _handleSaveEdit(BuildContext context, Uint8List data) async {
     final ageSecretKey = _ageSecretKeyController.text.trim();
-    final issue = await globalState.safeRun(
-      () => ref
-          .read(profilesActionProvider.notifier)
-          .validateConfigWithData(data, ageSecretKey: ageSecretKey),
+    final validation = await globalState.safeRun<(String?,)>(
+      () async => (
+        await ref
+            .read(profilesActionProvider.notifier)
+            .validateConfigWithData(data, ageSecretKey: ageSecretKey),
+      ),
       silence: false,
     );
+    if (validation == null) {
+      return;
+    }
+    final issue = validation.$1;
     if (issue != null) {
       unawaited(
         dialogs.showAlert(

@@ -168,10 +168,22 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     if (url == null || url == script.url || !mounted) {
       return;
     }
-    final updated = script.copyWith(url: url);
-    final succeeded = await _handleUpdate(updated);
-    if (!succeeded && mounted && _scripts.any((s) => s.id == updated.id)) {
-      _scriptsAction.putScript(updated);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final keepAlive = container.listen(scriptsProvider, (_, _) {});
+    try {
+      final updated = script.copyWith(url: url);
+      final succeeded = await _handleUpdate(updated);
+      if (!succeeded) {
+        final latest = container
+            .read(scriptsProvider)
+            .value
+            ?.firstWhereOrNull((s) => s.id == script.id);
+        if (latest != null) {
+          _scriptsAction.putScript(latest.copyWith(url: url));
+        }
+      }
+    } finally {
+      keepAlive.close();
     }
   }
 

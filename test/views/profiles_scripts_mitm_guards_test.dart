@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/connection/mitm_exchange_menu.dart';
 import 'package:fl_clash/models/models.dart';
@@ -124,6 +123,15 @@ void main() {
       addTearDown(container.dispose);
       var httpGone = 0;
       var dnsGone = 0;
+      HttpSegmentController? http;
+      DnsSegmentController? dns;
+      final query = DnsQuery(
+        id: 1,
+        time: DateTime.utc(2026),
+        domain: 'gone.example',
+        type: 'A',
+        rcode: 'NOERROR',
+      );
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -131,50 +139,39 @@ void main() {
           child: TestApp(
             child: Consumer(
               builder: (context, ref, _) {
-                final http = HttpSegmentController(
+                http ??= HttpSegmentController(
                   ref: ref,
                   httpQuery: null,
                   isMounted: () => true,
                   onSelectionGone: () => httpGone++,
                 );
-                final dns = DnsSegmentController(
+                dns ??= DnsSegmentController(
                   ref: ref,
                   isMounted: () => true,
                   isShowing: () => true,
                   updateWhenRouteSettled: (fn) => fn(),
                   onSelectionGone: () => dnsGone++,
                 );
-                addTearDown(http.dispose);
-                addTearDown(dns.dispose);
-
-                container
-                    .read(patchClashConfigProvider.notifier)
-                    .value = const PatchClashConfig(
-                  mitm: Mitm(enable: true, capture: true),
-                );
-                http.selected.value = 42;
-                container
-                    .read(patchClashConfigProvider.notifier)
-                    .value = const PatchClashConfig(
-                  mitm: Mitm(enable: true, capture: false),
-                );
-
-                final query = DnsQuery(
-                  id: 1,
-                  time: DateTime.utc(2026),
-                  domain: 'gone.example',
-                  type: 'A',
-                  rcode: 'NOERROR',
-                );
-                dns.selected.value = query;
-                container.read(dnsQueriesProvider.notifier).value =
-                    FixedList<DnsQuery>(10);
                 return const SizedBox.shrink();
               },
             ),
           ),
         ),
       );
+      await tester.pump();
+      addTearDown(http!.dispose);
+      addTearDown(dns!.dispose);
+
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(mitm: Mitm(enable: true, capture: true));
+      http!.selected.value = 42;
+      container.read(patchClashConfigProvider.notifier).value =
+          const PatchClashConfig(mitm: Mitm(enable: true, capture: false));
+
+      container.read(dnsQueriesProvider.notifier).addQueries([query]);
+      await tester.pump(const Duration(milliseconds: 500));
+      dns!.selected.value = query;
+      container.read(dnsQueriesProvider.notifier).startOver();
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(httpGone, 1);
