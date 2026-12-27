@@ -1,7 +1,14 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void showMitmLine(String title, String line, String? issue, Color? issueColor) {
   dialogs.showAlert(
@@ -75,6 +82,193 @@ class MitmUnreadHostsItem extends StatelessWidget {
         userFacingErrorMessage(error, appLocalizations),
         style: TextStyle(color: context.colorScheme.error),
       ),
+    );
+  }
+}
+
+class MitmHostnameItem extends ConsumerWidget {
+  const MitmHostnameItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final count = ref.watch(
+      patchClashConfigProvider.select((state) => state.mitm.hostname.length),
+    );
+    final invalid = ref.watch(mitmHostnameIssuesProvider).value?.length ?? 0;
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.target),
+      title: Text(appLocalizations.hostname),
+      subtitle: Text(switch ((count, invalid)) {
+        (0, _) => appLocalizations.none,
+        (_, 0) => appLocalizations.itemsCount(count),
+        _ => appLocalizations.invalidOfCount(invalid, count),
+      }),
+      widget: const _MitmHostnameView(),
+    );
+  }
+}
+
+class _MitmHostnameView extends ConsumerWidget {
+  const _MitmHostnameView();
+
+  List<String> _linesOf(WidgetRef ref) =>
+      ref.read(patchClashConfigProvider).mitm.hostname;
+
+  void _save(WidgetRef ref, List<String> lines) {
+    ref
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(mitm: state.mitm.copyWith(hostname: lines)),
+        );
+  }
+
+  /// Each enabled module's hosts, read whether or not MITM is on; null while
+  /// one of them is still being read.
+  List<Widget>? _moduleSections(
+    WidgetRef ref,
+    AppLocalizations appLocalizations,
+    SearchQuery query, {
+    required bool atTop,
+  }) {
+    final modules = [
+      for (final module
+          in ref.watch(mitmModulesProvider).value ?? const <MitmModule>[])
+        if (module.enabled)
+          (module, ref.watch(mitmModuleContentProvider(module.id))),
+    ];
+    if (modules.any((module) => module.$2.isLoading && !module.$2.hasValue)) {
+      return null;
+    }
+    final sections = <Widget>[];
+    for (final (module, content) in modules) {
+      final section = _moduleSection(
+        module,
+        content,
+        appLocalizations,
+        query,
+        atTop: atTop && sections.isEmpty,
+      );
+      if (section != null) {
+        sections.add(section);
+      }
+    }
+    return sections;
+  }
+
+  Widget? _moduleSection(
+    MitmModule module,
+    AsyncValue<MitmModuleDetails?> content,
+    AppLocalizations appLocalizations,
+    SearchQuery query, {
+    required bool atTop,
+  }) {
+    if (!content.hasValue) {
+      return switch (content.error) {
+        final error? when query.isEmpty => generateSliverSection(
+          title: module.name,
+          atTop: atTop,
+          items: [error],
+          itemBuilder: MitmUnreadHostsItem.new,
+        ),
+        _ => null,
+      };
+    }
+    final details = content.value;
+    final rows = details?.hostRows ?? const <MitmHostRow>[];
+    final List<MitmHostRow> matches;
+    if (query.isEmpty || details == null) {
+      matches = rows;
+    } else {
+      final texts = details.hostSearchTexts(appLocalizations.mitmExcluded);
+      matches = [
+        for (var i = 0; i < rows.length; i++)
+          if (query.matchesText(texts[i])) rows[i],
+      ];
+    }
+    return matches.isEmpty
+        ? null
+        : generateSliverSection(
+            title: module.name,
+            atTop: atTop,
+            items: matches,
+            addAutomaticKeepAlives: false,
+            itemBuilder: (row) => MemoBuilder(
+              inputs: [row, module.name],
+              builder: (_) => MitmHostRowItem(row, title: module.name),
+            ),
+          );
+  }
+
+  Future<void> _handleAddOrUpdate(
+    BuildContext context,
+    WidgetRef ref, [
+    String? line,
+  ]) async {
+    final res = await showListEntryDialog(
+      context,
+      entries: _linesOf(ref),
+      entry: line,
+      valueLabel: context.appLocalizations.hostname,
+    );
+    if (res == null || !context.mounted) {
+      return;
+    }
+    final current = _linesOf(ref);
+    _save(
+      ref,
+      line == null
+          ? [...current, res]
+          : [for (final item in current) item == line ? res : item],
+    );
+  }
+
+  Future<void> _handleQuickEdit(BuildContext context, WidgetRef ref) {
+    return showListQuickEdit(
+      context,
+      title: context.appLocalizations.hostname,
+      items: _linesOf(ref),
+      onChanged: (lines) => _save(ref, lines),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final title = context.appLocalizations.hostname;
+    final issues = ref.watch(mitmHostnameIssuesProvider).value ?? const {};
+    final errorStyle = TextStyle(color: context.colorScheme.error);
+    return ListEditorPage<String, String>(
+      title: title,
+      idOf: (line) => line,
+      itemsOf: (ref) => ref.watch(
+        patchClashConfigProvider.select((state) => state.mitm.hostname),
+      ),
+      itemBuilder:
+          (context, ref, line, index, isEditing, isSelected, onToggleSelected) {
+            final issue = issues[line];
+            return SelectedDecorationListItem(
+              title: Text(line, style: const TextStyle().toJetBrainsMono),
+              subtitle: issue == null ? null : Text(issue, style: errorStyle),
+              invalid: issue != null,
+              isEditing: isEditing,
+              isSelected: isSelected,
+              onSelected: onToggleSelected,
+              onPressed: () => _handleAddOrUpdate(context, ref, line),
+            );
+          },
+      onReorder: (oldIndex, newIndex) =>
+          _save(ref, _linesOf(ref).copyAndReorder(oldIndex, newIndex)),
+      onAdd: () => _handleAddOrUpdate(context, ref),
+      onQuickEdit: () => _handleQuickEdit(context, ref),
+      onDelete: (lines) => _save(ref, [
+        for (final line in _linesOf(ref))
+          if (!lines.contains(line)) line,
+      ]),
+      searchFieldsOf: (line) => [line],
+      itemsTitle: context.appLocalizations.custom,
+      sectionsOf: (ref, query, {required atTop}) =>
+          _moduleSections(ref, context.appLocalizations, query, atTop: atTop),
+      emptyLabel: context.appLocalizations.nullTip(title),
     );
   }
 }

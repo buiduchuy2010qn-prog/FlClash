@@ -72,12 +72,18 @@ class FlClashHttpOverrides extends HttpOverrides {
     int port,
   ) {
     final pinnedSha256 = read(certPinsProvider)[host.toLowerCase()];
-    if (pinnedSha256 != null &&
-        CertPinning.matchesPin(
-          derBytes: certificate.der,
-          expectedPin: pinnedSha256,
-        )) {
-      return true;
+    if (pinnedSha256 != null && pinnedSha256.isNotEmpty) {
+      final matched = CertPinning.matchesPin(
+        derBytes: certificate.der,
+        expectedPin: pinnedSha256,
+      );
+      if (!matched) {
+        commonPrint.log(
+          'certificate pin mismatch for $host:$port issued by ${certificate.issuer}',
+          logLevel: LogLevel.warning,
+        );
+      }
+      return matched;
     }
     final checkCertificate = read(
       appSettingProvider.select((state) => state.checkCertificate),

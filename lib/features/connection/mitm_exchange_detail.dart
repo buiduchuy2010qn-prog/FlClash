@@ -47,16 +47,18 @@ class MitmExchangeView extends StatelessWidget {
     final menu = exchange == null
         ? null
         : DetailMenuButton(
-            items: () => mitmExchangeMenuItems(
-              context,
-              ref,
-              url: exchange.url,
-              pending: exchange.pending,
-              status: exchange.status,
-              responseSize: exchange.responseSize,
-              modules: modules,
-              load: () async => exchange,
-            ),
+            items: () => context.mounted
+                ? mitmExchangeMenuItems(
+                    context,
+                    ref,
+                    url: exchange.url,
+                    pending: exchange.pending,
+                    status: exchange.status,
+                    responseSize: exchange.responseSize,
+                    modules: modules,
+                    load: () async => exchange,
+                  )
+                : const [],
           );
     final content = ListTextScope(
       scale: ListTextScale.compact,

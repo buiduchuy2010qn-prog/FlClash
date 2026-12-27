@@ -161,11 +161,21 @@ extension type CoreController._(CoreBackend _backend) implements CoreBackend {
     return api.decodeLinks(lines);
   }
 
-  Future<String?> validateConfigWithData(List<int> data) async {
+  Future<String?> validateConfigWithData(
+    List<int> data, {
+    String ageSecretKey = '',
+  }) async {
     final path = await appPath.coreTempFilePath;
     final file = File(path);
     try {
       await file.safeWriteAsBytes(data);
+      if (await file.isAgeEncrypted) {
+        if (ageSecretKey.isEmpty) {
+          throw const AgeSecretKeyRequiredException();
+        }
+        final plain = await api.decryptConfig(path, ageSecretKey);
+        await file.safeWriteAsString(plain.text ?? '');
+      }
       return await _firstIssue(path);
     } finally {
       await file.safeDelete();

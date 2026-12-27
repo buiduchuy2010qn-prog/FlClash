@@ -609,3 +609,23 @@ final appTrafficLedgerProvider =
     NotifierProvider<AppTrafficLedgerNotifier, int>(
       AppTrafficLedgerNotifier.new,
     );
+
+class LiveUsageForceFindProcessCountNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void acquire() => state++;
+
+  void release() {
+    if (state > 0) state--;
+  }
+}
+
+final liveUsageForceFindProcessCountProvider =
+    NotifierProvider<LiveUsageForceFindProcessCountNotifier, int>(
+      LiveUsageForceFindProcessCountNotifier.new,
+    );
+
+final liveUsageForceFindProcessProvider = Provider<bool>(
+  (ref) => ref.watch(liveUsageForceFindProcessCountProvider) > 0,
+);

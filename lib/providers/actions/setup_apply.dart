@@ -107,7 +107,8 @@ class _SetupConfigApplier {
     DesktopCoreSession? session,
   ) {
     final patchConfig = config.forTrafficStatistics(
-      _ref.read(appSettingProvider).trafficStatistics,
+      _ref.read(appSettingProvider).trafficStatistics ||
+          _ref.read(liveUsageForceFindProcessProvider),
     );
     if (_ref.read(safeModeProvider)) {
       return patchConfig.copyWith(

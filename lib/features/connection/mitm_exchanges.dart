@@ -123,8 +123,9 @@ class _MitmExchangeItem extends ConsumerWidget {
         status: exchange.status,
         responseSize: exchange.responseSize,
         modules: watchLocalMitmModules(ref),
-        load: () =>
-            ref.read(coreHandlerProvider).api.getMitmExchange(exchange.id),
+        load: () => context.mounted
+            ? ref.read(coreHandlerProvider).api.getMitmExchange(exchange.id)
+            : Future.value(),
       ),
       child: DecorationListItem(
         onPressed: () => _open(context),

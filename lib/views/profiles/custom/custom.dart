@@ -109,8 +109,10 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
     return profile != null &&
         profile.label == _initialProfile?.label &&
         profile.overrides == const ProfileOverrides() &&
+        profile.exitTargets.isEmpty &&
         ref.read(proxyGroupsProvider(profileId)).value?.isEmpty == true &&
-        ref.read(profileRulesProvider(profileId)).value?.isEmpty == true;
+        ref.read(profileRulesProvider(profileId)).value?.isEmpty == true &&
+        ref.read(proxyDialersProvider(profileId)).value?.isEmpty == true;
   }
 
   List<Object?> get _inputs {
@@ -124,8 +126,9 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
 
   bool get _isEmpty {
     final profileId = widget.profileId;
-    return ref.read(profileProvider(profileId))?.overrides ==
-            const ProfileOverrides() &&
+    final profile = ref.read(profileProvider(profileId));
+    return profile?.overrides == const ProfileOverrides() &&
+        profile?.exitTargets.isEmpty == true &&
         ref.read(proxyGroupsProvider(profileId)).value?.isEmpty == true &&
         ref.read(profileRulesProvider(profileId)).value?.isEmpty == true &&
         ref.read(proxyDialersProvider(profileId)).value?.isEmpty == true;

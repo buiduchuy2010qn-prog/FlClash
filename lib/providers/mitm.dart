@@ -194,13 +194,16 @@ class MitmTrustState extends _$MitmTrustState {
 /// requests is pending.
 @riverpod
 Future<MitmExchangeList> mitmExchanges(Ref ref, int connectionId) async {
+  final capturing = ref.watch(
+    patchClashConfigProvider.select((state) => state.mitm.capture),
+  );
   final list = await ref
       .read(coreHandlerProvider)
       .api
       .getMitmExchanges(connectionId);
   final settled =
       list.closed && !list.exchanges.any((exchange) => exchange.pending);
-  if (!settled && ref.mounted) {
+  if (capturing && !settled && ref.mounted) {
     final timer = Timer(_exchangesRefreshInterval, ref.invalidateSelf);
     ref.onDispose(timer.cancel);
   }

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -25,9 +24,8 @@ class _UsageLivePanelState extends ConsumerState<UsageLivePanel>
   late final ScrollController _controller;
   Timer? _timer;
   bool _sortBySpeed = true;
-  FindProcessMode? _previousProcessMode;
-  void Function(PatchClashConfig Function(PatchClashConfig))?
-  _updateClashConfig;
+  bool _acquiredForceFindProcess = false;
+  LiveUsageForceFindProcessCountNotifier? _forceFindProcessNotifier;
 
   @override
   void initState() {
@@ -50,14 +48,13 @@ class _UsageLivePanelState extends ConsumerState<UsageLivePanel>
 
   void _bootstrapAndroidMetadata() {
     if (!system.isAndroid) return;
-    final configNotifier = ref.read(patchClashConfigProvider.notifier);
-    final currentMode = ref.read(patchClashConfigProvider).findProcessMode;
-    if (currentMode != FindProcessMode.always) {
-      _previousProcessMode = currentMode;
-      _updateClashConfig = configNotifier.update;
-      configNotifier.update(
-        (state) => state.copyWith(findProcessMode: FindProcessMode.always),
+    if (!_acquiredForceFindProcess) {
+      _acquiredForceFindProcess = true;
+      final notifier = ref.read(
+        liveUsageForceFindProcessCountProvider.notifier,
       );
+      _forceFindProcessNotifier = notifier;
+      notifier.acquire();
     }
     if (ref.read(packagesProvider).isEmpty) {
       unawaited(ref.read(systemActionProvider.notifier).getPackages());
@@ -68,12 +65,12 @@ class _UsageLivePanelState extends ConsumerState<UsageLivePanel>
   void dispose() {
     _timer?.cancel();
     _controller.dispose();
-    final restoreMode = _previousProcessMode;
-    final updateFn = _updateClashConfig;
-    if (restoreMode != null && updateFn != null) {
+    final notifier = _forceFindProcessNotifier;
+    if (_acquiredForceFindProcess && notifier != null) {
+      _acquiredForceFindProcess = false;
       scheduleMicrotask(() {
         try {
-          updateFn((state) => state.copyWith(findProcessMode: restoreMode));
+          notifier.release();
         } catch (_) {}
       });
     }

@@ -65,6 +65,7 @@ class HttpSegmentController {
   final WidgetRef _ref;
   final MitmQuery? _httpQuery;
   final bool Function() _isMounted;
+  final VoidCallback? _onSelectionGone;
 
   final feed = HttpRequestFeed();
   final filters = httpFilters();
@@ -79,15 +80,17 @@ class HttpSegmentController {
     required WidgetRef ref,
     required MitmQuery? httpQuery,
     required bool Function() isMounted,
+    VoidCallback? onSelectionGone,
   }) : _ref = ref,
        _httpQuery = httpQuery,
-       _isMounted = isMounted {
+       _isMounted = isMounted,
+       _onSelectionGone = onSelectionGone {
     feed.addListener(_offer);
     _capturingSubscription = _ref.listenManual(
       patchClashConfigProvider.select(httpCapturing),
       (_, capturing) {
         if (!capturing) {
-          selected.value = null;
+          _dropSelection();
           feed.hovered = false;
         }
       },
@@ -98,9 +101,16 @@ class HttpSegmentController {
     ) {
       if (previous == CoreStatus.connected && next != CoreStatus.connected) {
         feed.reset();
-        selected.value = null;
+        _dropSelection();
       }
     });
+  }
+
+  void _dropSelection() {
+    if (selected.value != null) {
+      selected.value = null;
+      _onSelectionGone?.call();
+    }
   }
 
   CoreController get _core => _ref.read(coreHandlerProvider);
@@ -130,7 +140,7 @@ class HttpSegmentController {
     final current = selected.value;
     if (current != null &&
         (restarted || !feed.items.any((item) => item.id == current))) {
-      selected.value = null;
+      _dropSelection();
     }
   }
 

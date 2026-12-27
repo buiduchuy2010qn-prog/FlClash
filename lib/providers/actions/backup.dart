@@ -252,11 +252,13 @@ class BackupAction extends _$BackupAction {
       await SmartHubBackupCodec.restoreExtras(
         rawExtras,
         isOverride: isOverride,
+        exportHotspotState: plugin?.exportHotspotState,
         importHotspotState: plugin == null
             ? null
             : (rawJson) async {
                 await plugin.importHotspotState(rawJson);
               },
+        exportBankPrivacyState: plugin?.exportBankPrivacyState,
         importBankPrivacyState: plugin == null
             ? null
             : (rawJson) => plugin.importBankPrivacyState(rawJson),

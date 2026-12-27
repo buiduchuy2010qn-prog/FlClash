@@ -67,7 +67,7 @@ class CustomProxyDialersView extends ConsumerWidget {
         },
       ),
     );
-    if (res == null) {
+    if (res == null || !context.mounted) {
       return;
     }
     ref

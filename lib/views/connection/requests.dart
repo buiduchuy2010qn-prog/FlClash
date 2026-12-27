@@ -58,6 +58,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   final _scrollControllers = <RequestsSegment, ScrollController>{};
 
   BuildContext? _sheet;
+  RequestsSegment? _sheetSegment;
 
   /// Whether the detail stands beside the list rather than in a sheet.
   var _split = false;
@@ -76,7 +77,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       isShowing: () => isPageActive && _segment == RequestsSegment.connections,
       updateWhenRouteSettled: (update) =>
           updateWhenRouteSettled(update, key: RequestsSegment.connections),
-      onSelectionGone: _closeSheet,
+      onSelectionGone: () => _closeSheetFor(RequestsSegment.connections),
     );
     _dns = DnsSegmentController(
       ref: ref,
@@ -84,11 +85,13 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       isShowing: () => isPageActive && _segment == RequestsSegment.dns,
       updateWhenRouteSettled: (update) =>
           updateWhenRouteSettled(update, key: RequestsSegment.dns),
+      onSelectionGone: () => _closeSheetFor(RequestsSegment.dns),
     );
     _http = HttpSegmentController(
       ref: ref,
       httpQuery: widget.httpQuery,
       isMounted: () => mounted,
+      onSelectionGone: () => _closeSheetFor(RequestsSegment.http),
     );
     _httpVisibilitySubscription = ref.listenManual(
       patchClashConfigProvider.select(_showsHttp),
@@ -221,6 +224,11 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     final segment = _segment;
     final dnsQuery = _dns.selected.value;
     final httpId = _http.selected.value;
+    if ((segment == RequestsSegment.dns && dnsQuery == null) ||
+        (segment == RequestsSegment.http && httpId == null)) {
+      return;
+    }
+    _sheetSegment = segment;
     await showNestedSheet<void>(
       context,
       builder: (context) {
@@ -237,6 +245,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       },
     );
     _sheet = null;
+    _sheetSegment = null;
     if (mounted && !_split) {
       _dropSelectionsBut(null);
     }
@@ -259,6 +268,12 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     RequestsSegment.dns => _dns.selected.value != null,
     RequestsSegment.http => _http.selected.value != null,
   };
+
+  void _closeSheetFor(RequestsSegment segment) {
+    if (_sheetSegment == segment) {
+      _closeSheet();
+    }
+  }
 
   void _closeSheet() {
     final sheet = _sheet;

@@ -1,15 +1,31 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fl_clash/common/cert_pinning.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/http.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/mobile_features.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 
+class _FakeCertPins extends CertPinsNotifier {
+  final Map<String, String> initial;
+
+  _FakeCertPins(this.initial);
+
+  @override
+  Map<String, String> build() => initial;
+}
+
 class _FakeCertificate implements X509Certificate {
+  _FakeCertificate({Uint8List? der}) : _der = der ?? Uint8List(0);
+
+  final Uint8List _der;
+
   @override
   String get issuer => 'CN=Untrusted';
 
@@ -23,7 +39,7 @@ class _FakeCertificate implements X509Certificate {
   DateTime get endValidity => DateTime(2027);
 
   @override
-  Uint8List get der => Uint8List(0);
+  Uint8List get der => _der;
 
   @override
   String get pem => '';
@@ -41,11 +57,13 @@ void main() {
     List<String> excludeSSIDs = const [],
     int mixedPort = 7890,
     bool checkCertificate = true,
+    Map<String, String> certPins = const {},
   }) {
     final container = ProviderContainer(
       overrides: [
         excludeSSIDsProvider.overrideWithValue(excludeSSIDs),
         hostCredentialProvider.overrideWithValue('host:secret'),
+        certPinsProvider.overrideWith(() => _FakeCertPins(certPins)),
       ],
     );
     addTearDown(container.dispose);
@@ -158,6 +176,48 @@ void main() {
       FlClashHttpOverrides.allowBadCertificate(
         container,
         _FakeCertificate(),
+        'example.com',
+        443,
+      ),
+      isTrue,
+    );
+  });
+
+  test(
+    'pinned host with mismatched cert is rejected even when checkCertificate is false',
+    () {
+      final expectedDer = Uint8List.fromList(utf8.encode('expected-cert'));
+      final wrongDer = Uint8List.fromList(utf8.encode('wrong-cert'));
+      final pin = CertPinning.derSha256Hex(expectedDer);
+      final container = buildContainer(
+        checkCertificate: false,
+        certPins: {'example.com': pin},
+      );
+
+      expect(
+        FlClashHttpOverrides.allowBadCertificate(
+          container,
+          _FakeCertificate(der: wrongDer),
+          'EXAMPLE.COM',
+          443,
+        ),
+        isFalse,
+      );
+    },
+  );
+
+  test('pinned host with matching cert is accepted', () {
+    final expectedDer = Uint8List.fromList(utf8.encode('expected-cert'));
+    final pin = CertPinning.derSha256Hex(expectedDer);
+    final container = buildContainer(
+      checkCertificate: true,
+      certPins: {'example.com': pin},
+    );
+
+    expect(
+      FlClashHttpOverrides.allowBadCertificate(
+        container,
+        _FakeCertificate(der: expectedDer),
         'example.com',
         443,
       ),

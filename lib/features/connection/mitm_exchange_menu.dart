@@ -30,6 +30,22 @@ List<MitmModule> watchLocalMitmModules(WidgetRef ref) => ref.watch(
   ),
 );
 
+Future<void> _withMitmExchange(
+  BuildContext context,
+  Future<MitmExchange?> Function() load,
+  Future<void> Function(MitmExchange exchange) action,
+) async {
+  final exchange = await globalState.safeRun(load);
+  if (!context.mounted) {
+    return;
+  }
+  if (exchange == null) {
+    dialogs.showBanner(currentAppLocalizations.httpRequestCleared);
+    return;
+  }
+  await action(exchange);
+}
+
 /// Copies a request, exports it, or writes a rule for it into one of the
 /// [modules] the user wrote, or a new one. A list knows only a summary of each
 /// request, so [load] reads the rest when an item is picked.
@@ -46,14 +62,7 @@ List<PopupMenuItem> mitmExchangeMenuItems(
   final appLocalizations = context.appLocalizations;
   Future<void> withExchange(
     Future<void> Function(MitmExchange exchange) action,
-  ) async {
-    final exchange = await globalState.safeRun(load);
-    if (exchange == null) {
-      dialogs.showBanner(currentAppLocalizations.httpRequestCleared);
-      return;
-    }
-    await action(exchange);
-  }
+  ) => _withMitmExchange(context, load, action);
 
   List<PopupMenuItem> targets(
     Future<void> Function(MitmModule? module) addTo,
@@ -76,13 +85,15 @@ List<PopupMenuItem> mitmExchangeMenuItems(
     PopupMenuItem(
       glyph: AppGlyphs.code,
       label: appLocalizations.copyAsCurl,
-      onPressed: () => withExchange((exchange) => _copyCurl(ref, exchange)),
+      onPressed: () =>
+          withExchange((exchange) => _copyCurl(context, ref, exchange)),
     ),
     PopupMenuItem(
       glyph: AppGlyphs.copy,
       label: appLocalizations.copyRequest,
       onPressed: () => withExchange(
         (exchange) => _copyRaw(
+          context,
           ref,
           exchange,
           appLocalizations.copyRequest,
@@ -97,6 +108,7 @@ List<PopupMenuItem> mitmExchangeMenuItems(
         label: appLocalizations.copyResponse,
         onPressed: () => withExchange(
           (exchange) => _copyRaw(
+            context,
             ref,
             exchange,
             appLocalizations.copyResponse,
@@ -109,13 +121,15 @@ List<PopupMenuItem> mitmExchangeMenuItems(
       PopupMenuItem(
         glyph: AppGlyphs.copy,
         label: appLocalizations.copyResponseBody,
-        onPressed: () =>
-            withExchange((exchange) => _copyResponseBody(ref, exchange)),
+        onPressed: () => withExchange(
+          (exchange) => _copyResponseBody(context, ref, exchange),
+        ),
       ),
     PopupMenuItem(
       glyph: AppGlyphs.export,
       label: appLocalizations.exportHar,
-      onPressed: () => withExchange((exchange) => _exportHar(ref, exchange)),
+      onPressed: () =>
+          withExchange((exchange) => _exportHar(context, ref, exchange)),
     ),
     PopupMenuItem(
       glyph: AppGlyphs.block,
@@ -150,40 +164,47 @@ List<PopupMenuItem> mitmExchangeMenuItems(
   ];
 }
 
-Future<bool> _warned(WidgetRef ref, String action) async {
+Future<bool> _warned(BuildContext context, WidgetRef ref, String action) async {
+  if (!context.mounted) {
+    return false;
+  }
   if (ref.read(mitmExportWarnedProvider)) {
     return true;
   }
+  final accept = ref.read(mitmExportWarnedProvider.notifier).accept;
   final appLocalizations = currentAppLocalizations;
   final accepted = await dialogs.showMessage(
     title: appLocalizations.httpExportPrivateTitle,
     message: TextSpan(text: appLocalizations.httpExportPrivate),
     confirmText: action,
   );
-  if (accepted != true) {
+  if (accepted != true || !context.mounted) {
     return false;
   }
-  ref.read(mitmExportWarnedProvider.notifier).accept();
+  accept();
   return true;
 }
 
-Future<MitmBody?> _body(WidgetRef ref, MitmExchange exchange, bool response) {
+Future<MitmBody?> _body(CoreApi api, MitmExchange exchange, bool response) {
   final size = response ? exchange.responseSize : exchange.requestSize;
   if (size == 0 || exchange.pending) {
     return Future.value();
   }
-  return ref
-      .read(coreHandlerProvider)
-      .api
-      .getMitmBody(exchange.id, response: response);
+  return api.getMitmBody(exchange.id, response: response);
 }
 
-Future<void> _copyCurl(WidgetRef ref, MitmExchange exchange) async {
-  if (!await _warned(ref, currentAppLocalizations.copyAsCurl)) {
+Future<void> _copyCurl(
+  BuildContext context,
+  WidgetRef ref,
+  MitmExchange exchange,
+) async {
+  if (!context.mounted) return;
+  final api = ref.read(coreHandlerProvider).api;
+  if (!await _warned(context, ref, currentAppLocalizations.copyAsCurl)) {
     return;
   }
   await globalState.safeRun(() async {
-    final body = await _body(ref, exchange, false);
+    final body = await _body(api, exchange, false);
     await dialogs.copy(await compute(_curl, (exchange, body)));
   }, title: currentAppLocalizations.copyAsCurl);
 }
@@ -191,28 +212,37 @@ Future<void> _copyCurl(WidgetRef ref, MitmExchange exchange) async {
 String _curl((MitmExchange, MitmBody?) input) => mitmCurl(input.$1, input.$2);
 
 Future<void> _copyRaw(
+  BuildContext context,
   WidgetRef ref,
   MitmExchange exchange,
   String title, {
   required bool response,
   required String Function((MitmExchange, MitmBody?)) format,
 }) async {
-  if (!await _warned(ref, title)) {
+  if (!context.mounted) return;
+  final api = ref.read(coreHandlerProvider).api;
+  if (!await _warned(context, ref, title)) {
     return;
   }
   await globalState.safeRun(() async {
-    final body = await _body(ref, exchange, response);
+    final body = await _body(api, exchange, response);
     await dialogs.copy(await compute(format, (exchange, body)));
   }, title: title);
 }
 
-Future<void> _copyResponseBody(WidgetRef ref, MitmExchange exchange) async {
+Future<void> _copyResponseBody(
+  BuildContext context,
+  WidgetRef ref,
+  MitmExchange exchange,
+) async {
+  if (!context.mounted) return;
+  final api = ref.read(coreHandlerProvider).api;
   final title = currentAppLocalizations.copyResponseBody;
-  if (!await _warned(ref, title)) {
+  if (!await _warned(context, ref, title)) {
     return;
   }
   await globalState.safeRun(() async {
-    final body = await _body(ref, exchange, true);
+    final body = await _body(api, exchange, true);
     if (body == null) {
       return;
     }
@@ -220,15 +250,21 @@ Future<void> _copyResponseBody(WidgetRef ref, MitmExchange exchange) async {
   }, title: title);
 }
 
-Future<void> _exportHar(WidgetRef ref, MitmExchange exchange) async {
+Future<void> _exportHar(
+  BuildContext context,
+  WidgetRef ref,
+  MitmExchange exchange,
+) async {
+  if (!context.mounted) return;
+  final api = ref.read(coreHandlerProvider).api;
   final appLocalizations = currentAppLocalizations;
-  if (!await _warned(ref, appLocalizations.exportHar)) {
+  if (!await _warned(context, ref, appLocalizations.exportHar)) {
     return;
   }
   await globalState.safeRun(() async {
     final (request, response) = await (
-      _body(ref, exchange, false),
-      _body(ref, exchange, true),
+      _body(api, exchange, false),
+      _body(api, exchange, true),
     ).wait;
     final har = await compute(mitmHar, (
       exchange,
@@ -253,8 +289,10 @@ Future<void> _addMapLocal(
   MitmExchange exchange,
   MitmModule? module,
 ) async {
+  if (!context.mounted) return;
+  final api = ref.read(coreHandlerProvider).api;
   final body = await globalState.safeRun(
-    () => _body(ref, exchange, true),
+    () => _body(api, exchange, true),
     title: currentAppLocalizations.mitmAddMapLocalRule,
   );
   final bytes = body == null || body.truncated || body.encoding.isNotEmpty

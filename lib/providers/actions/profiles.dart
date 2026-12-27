@@ -261,8 +261,10 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<String?> validateConfigWithData(List<int> data) =>
-      _core.validateConfigWithData(data);
+  Future<String?> validateConfigWithData(
+    List<int> data, {
+    String ageSecretKey = '',
+  }) => _core.validateConfigWithData(data, ageSecretKey: ageSecretKey);
 
   Future<void> autoUpdateProfiles() async {
     for (final id in [

@@ -14,6 +14,7 @@ class DnsSegmentController {
   final bool Function() _isMounted;
   final bool Function() _isShowing;
   final void Function(VoidCallback) _updateWhenRouteSettled;
+  final VoidCallback? _onSelectionGone;
 
   final feed = DnsQueryFeed();
   final filters = dnsFilters();
@@ -29,10 +30,12 @@ class DnsSegmentController {
     required bool Function() isMounted,
     required bool Function() isShowing,
     required void Function(VoidCallback) updateWhenRouteSettled,
+    VoidCallback? onSelectionGone,
   }) : _ref = ref,
        _isMounted = isMounted,
        _isShowing = isShowing,
-       _updateWhenRouteSettled = updateWhenRouteSettled {
+       _updateWhenRouteSettled = updateWhenRouteSettled,
+       _onSelectionGone = onSelectionGone {
     feed.addListener(_offer);
     _setQueries(_ref.read(dnsQueriesProvider).list);
     _queriesSubscription = _ref.listenManual(
@@ -132,6 +135,7 @@ class DnsSegmentController {
     final current = selected.value;
     if (current != null && !shown.any((query) => identical(query, current))) {
       selected.value = null;
+      _onSelectionGone?.call();
     }
   }
 }

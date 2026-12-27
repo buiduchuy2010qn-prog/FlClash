@@ -153,6 +153,30 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     }
   }
 
+  Future<({String host, String prevPin})?> _commitCertPinIfNeeded(
+    Profile current,
+    Profile next,
+    CertPinsNotifier notifier,
+  ) async {
+    if (next.type != ProfileType.url) return null;
+    final host = CertPinning.hostOfUrl(next.url);
+    if (host == null) return null;
+    final nextPin = CertPinning.normalizeSha256Pin(_certPinController.text);
+    final hostChanged = CertPinning.hostOfUrl(current.url) != host;
+    if (!_certPinEdited && !(hostChanged && nextPin.isNotEmpty)) return null;
+    final prevPin = ref.read(certPinsProvider)[host] ?? '';
+    await notifier.setPinForHost(host, nextPin);
+    return (host: host, prevPin: prevPin);
+  }
+
+  Future<void> _rollbackCertPin(
+    CertPinsNotifier notifier,
+    ({String host, String prevPin})? rollback,
+  ) async {
+    if (rollback == null) return;
+    await notifier.setPinForHost(rollback.host, rollback.prevPin);
+  }
+
   Future<void> _handleConfirm() async {
     if (_saving) return;
     if (_issue(context.appLocalizations) != null) {
@@ -177,22 +201,14 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
             : current.autoUpdateDuration,
       );
       final profilesAction = ref.read(profilesActionProvider.notifier);
+      final certPinsNotifier = ref.read(certPinsProvider.notifier);
       final appLocalizations = context.appLocalizations;
-      if (profile.type == ProfileType.url) {
-        final host = CertPinning.hostOfUrl(profile.url);
-        if (host != null) {
-          final nextPin = CertPinning.normalizeSha256Pin(
-            _certPinController.text,
-          );
-          final hostChanged = CertPinning.hostOfUrl(current.url) != host;
-          if (_certPinEdited || (hostChanged && nextPin.isNotEmpty)) {
-            await ref
-                .read(certPinsProvider.notifier)
-                .setPinForHost(host, nextPin);
-            if (!mounted) return;
-          }
-        }
-      }
+      final certPinRollback = await _commitCertPinIfNeeded(
+        current,
+        profile,
+        certPinsNotifier,
+      );
+      if (!mounted) return;
       final hasUpdate =
           current.url != profile.url ||
           current.ageSecretKey != profile.ageSecretKey;
@@ -202,7 +218,10 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
             title: appLocalizations.tip,
             message: TextSpan(text: appLocalizations.profileHasUpdate),
           );
-          if (!mounted) return;
+          if (!mounted) {
+            await _rollbackCertPin(certPinsNotifier, certPinRollback);
+            return;
+          }
           if (res == true) {
             profile = profile.copyWith(autoUpdate: false);
           }
@@ -215,6 +234,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           ),
         );
         if (savedProfile == null) {
+          await _rollbackCertPin(certPinsNotifier, certPinRollback);
           return;
         }
         profilesAction.putProfile(savedProfile);
@@ -224,8 +244,18 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
         unawaited(
           globalState.safeRun(() async {
             await Future.delayed(commonDuration);
-            if (hasUpdate) {
+            try {
               await profilesAction.updateProfile(profile);
+            } catch (_) {
+              final currentProfiles = mounted
+                  ? ref.read(profilesProvider)
+                  : globalState.container.read(profilesProvider);
+              final stored = currentProfiles.getProfile(profile.id);
+              if (stored?.url != profile.url ||
+                  stored?.ageSecretKey != profile.ageSecretKey) {
+                await _rollbackCertPin(certPinsNotifier, certPinRollback);
+              }
+              rethrow;
             }
           }),
         );
@@ -246,10 +276,11 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   }
 
   Future<void> _handleSaveEdit(BuildContext context, Uint8List data) async {
+    final ageSecretKey = _ageSecretKeyController.text.trim();
     final issue = await globalState.safeRun(
       () => ref
           .read(profilesActionProvider.notifier)
-          .validateConfigWithData(data),
+          .validateConfigWithData(data, ageSecretKey: ageSecretKey),
       silence: false,
     );
     if (issue != null) {
@@ -321,6 +352,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       return;
     }
     setState(() {
+      _editedData = fileData;
       _fileData = fileData;
     });
     _fileInfoNotifier.value = _fileInfoNotifier.value?.copyWith(

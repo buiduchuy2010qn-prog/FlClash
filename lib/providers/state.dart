@@ -20,6 +20,7 @@ import 'package:freezed_annotation/freezed_annotation.dart'
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'app.dart';
+import 'app_traffic.dart';
 import 'config.dart';
 import 'core.dart';
 import 'database.dart';

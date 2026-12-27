@@ -11,11 +11,12 @@ ConfigPatch updateParams(Ref ref) {
   final trafficStatistics = ref.watch(
     appSettingProvider.select((state) => state.trafficStatistics),
   );
+  final liveUsageForce = ref.watch(liveUsageForceFindProcessProvider);
   return ref.watch(
     patchClashConfigProvider.select(
       (state) => configPatchOf(
         (tunDisabled ? state.copyWith.tun(enable: false) : state)
-            .forTrafficStatistics(trafficStatistics),
+            .forTrafficStatistics(trafficStatistics || liveUsageForce),
         authentication: authentication.credentials,
         hostCredential: hostCredential,
         options: options,

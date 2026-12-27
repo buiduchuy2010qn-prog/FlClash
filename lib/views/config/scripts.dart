@@ -165,17 +165,23 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       title: context.appLocalizations.url,
       value: script.url ?? '',
     );
-    if (url == null || url == script.url) {
+    if (url == null || url == script.url || !mounted) {
       return;
     }
-    await _handleUpdate(script.copyWith(url: url));
+    final updated = script.copyWith(url: url);
+    final succeeded = await _handleUpdate(updated);
+    if (!succeeded && mounted && _scripts.any((s) => s.id == updated.id)) {
+      _scriptsAction.putScript(updated);
+    }
   }
 
-  Future<void> _handleUpdate(Script script) async {
-    await globalState.safeRun(
-      () => _scriptsAction.updateScript(script),
-      title: script.label,
-    );
+  Future<bool> _handleUpdate(Script script) async {
+    var ok = false;
+    await globalState.safeRun(() async {
+      await _scriptsAction.updateScript(script);
+      ok = true;
+    }, title: script.label);
+    return ok;
   }
 
   List<Script> get _scripts => ref.read(scriptsProvider).value ?? [];
@@ -207,7 +213,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
   }
 
   Future<void> _handleEditorSave(
-    BuildContext _,
+    BuildContext editorContext,
     String title,
     EditorContent content, {
     Script? script,
@@ -216,10 +222,13 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     var label = title.trim();
     if (label.isEmpty) {
       final res = await _showNameDialog(script: script);
-      if (res == null) {
+      if (res == null || !mounted) {
         return;
       }
       label = res;
+    }
+    if (!mounted) {
+      return;
     }
     if (_scripts.hasLabel(label, except: script)) {
       unawaited(
@@ -231,17 +240,24 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       );
       return;
     }
-    final newScript =
-        await (script?.copyWith(label: label) ?? Script.create(label: label))
-            .save(await content.readText());
+    final newScript = await globalState.safeRun(
+      () async =>
+          (script?.copyWith(label: label) ?? Script.create(label: label)).save(
+            await content.readText(),
+          ),
+      title: label,
+    );
+    if (newScript == null) {
+      return;
+    }
     _scriptsAction.putScript(newScript);
-    if (mounted) {
-      Navigator.of(context).pop();
+    if (editorContext.mounted) {
+      Navigator.of(editorContext).pop();
     }
   }
 
   Future<bool> _handleEditorPop(
-    BuildContext _,
+    BuildContext editorContext,
     String title,
     EditorContent content, {
     Script? script,
@@ -250,8 +266,10 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     if (res == null) {
       return false;
     }
-    if (res && mounted) {
-      unawaited(_handleEditorSave(context, title, content, script: script));
+    if (res && editorContext.mounted) {
+      unawaited(
+        _handleEditorSave(editorContext, title, content, script: script),
+      );
     } else {
       return true;
     }
@@ -288,7 +306,13 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       fileName.fileStem,
       fallback: context.appLocalizations.script,
     );
-    final script = await Script.create(label: label, url: url).save(content);
+    final script = await globalState.safeRun(
+      () => Script.create(label: label, url: url).save(content),
+      title: label,
+    );
+    if (script == null) {
+      return;
+    }
     _scriptsAction.putScript(script);
   }
 

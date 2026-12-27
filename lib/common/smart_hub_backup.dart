@@ -130,7 +130,9 @@ abstract final class SmartHubBackupCodec {
   static Future<void> restoreExtras(
     Map<String, dynamic> raw, {
     bool isOverride = true,
+    Future<String?> Function()? exportHotspotState,
     Future<void> Function(String rawJson)? importHotspotState,
+    Future<String?> Function()? exportBankPrivacyState,
     Future<void> Function(String rawJson)? importBankPrivacyState,
     void Function(bool value)? setHideTimeoutProxies,
   }) async {
@@ -145,7 +147,9 @@ abstract final class SmartHubBackupCodec {
       raw,
       schemaV: schemaV,
       isOverride: isOverride,
+      exportHotspotState: exportHotspotState,
       importHotspotState: importHotspotState,
+      exportBankPrivacyState: exportBankPrivacyState,
       importBankPrivacyState: importBankPrivacyState,
     );
   }
@@ -235,13 +239,39 @@ abstract final class SmartHubBackupCodec {
     Map<String, dynamic> raw, {
     required int schemaV,
     required bool isOverride,
+    Future<String?> Function()? exportHotspotState,
     Future<void> Function(String rawJson)? importHotspotState,
+    Future<String?> Function()? exportBankPrivacyState,
     Future<void> Function(String rawJson)? importBankPrivacyState,
   }) async {
+    await _restoreMergeableJsonField(
+      raw,
+      key: 'dailyTrafficHistory',
+      schemaV: schemaV,
+      isOverride: isOverride,
+      read: preferences.getDailyTrafficHistory,
+      write: preferences.setDailyTrafficHistory,
+      merge: _mergeDailyTrafficHistory,
+    );
+    await _restoreMergeableJsonField(
+      raw,
+      key: 'trustedSecurityProfiles',
+      schemaV: schemaV,
+      isOverride: isOverride,
+      read: preferences.getTrustedSecurityProfiles,
+      write: preferences.setTrustedSecurityProfiles,
+      merge: _mergeTrustedSecurityProfiles,
+    );
+    await _restoreMergeableJsonField(
+      raw,
+      key: 'subscriptionInsights',
+      schemaV: schemaV,
+      isOverride: isOverride,
+      read: preferences.getSubscriptionInsights,
+      write: preferences.setSubscriptionInsights,
+      merge: _mergeSubscriptionInsights,
+    );
     final jsonWriters = <String, Future<void> Function(String?)>{
-      'dailyTrafficHistory': preferences.setDailyTrafficHistory,
-      'trustedSecurityProfiles': preferences.setTrustedSecurityProfiles,
-      'subscriptionInsights': preferences.setSubscriptionInsights,
       'optimize4gSnapshot': preferences.setOptimize4gSnapshot,
       'speedBoostSnapshot': preferences.setSpeedBoostSnapshot,
       'singleDeviceGuardSnapshot': preferences.setSingleDeviceGuardSnapshot,
@@ -268,17 +298,58 @@ abstract final class SmartHubBackupCodec {
       await preferences.setCustomDecoySni(null);
     }
     await _restoreWaveExtras(raw, schemaV: schemaV, isOverride: isOverride);
-    if (importHotspotState != null) {
-      if (raw['hotspotStateJson'] case final String hotspotJson
-          when _isValidJsonObject(hotspotJson)) {
-        await importHotspotState(hotspotJson);
-      }
+    await _restoreSingletonBlob(
+      raw['hotspotStateJson'],
+      isOverride: isOverride,
+      readLocal: exportHotspotState,
+      writeLocal: importHotspotState,
+    );
+    await _restoreSingletonBlob(
+      raw['bankPrivacyStateJson'],
+      isOverride: isOverride,
+      readLocal: exportBankPrivacyState,
+      writeLocal: importBankPrivacyState,
+    );
+  }
+
+  static Future<void> _restoreSingletonBlob(
+    Object? rawValue, {
+    required bool isOverride,
+    Future<String?> Function()? readLocal,
+    Future<void> Function(String rawJson)? writeLocal,
+  }) async {
+    if (writeLocal == null) return;
+    if (rawValue is! String || !_isValidJsonObject(rawValue)) return;
+    if (!isOverride) {
+      if (readLocal == null) return;
+      final existing = await readLocal();
+      if (!_isUnsetJsonObject(existing)) return;
     }
-    if (importBankPrivacyState != null) {
-      if (raw['bankPrivacyStateJson'] case final String bankJson
-          when _isValidJsonObject(bankJson)) {
-        await importBankPrivacyState(bankJson);
+    await writeLocal(rawValue);
+  }
+
+  static Future<void> _restoreMergeableJsonField(
+    Map<String, dynamic> raw, {
+    required String key,
+    required int schemaV,
+    required bool isOverride,
+    required Future<String?> Function() read,
+    required Future<void> Function(String?) write,
+    required String Function(String existing, String incoming) merge,
+  }) async {
+    if (raw[key] case final String value when _isValidJsonObject(value)) {
+      if (isOverride) {
+        await write(value);
+      } else {
+        final existing = await read();
+        if (existing == null || !_isValidJsonObject(existing)) {
+          await write(value);
+        } else {
+          await write(merge(existing, value));
+        }
       }
+    } else if (isOverride && schemaV >= 2) {
+      await write(null);
     }
   }
 
@@ -295,9 +366,11 @@ abstract final class SmartHubBackupCodec {
       dpiMap = Map<String, dynamic>.from(json.decode(rawDpi) as Map);
     }
     if (dpiMap != null) {
-      await preferences.setDpiAdvancedConfig(
-        DpiAdvancedConfig.fromJson(dpiMap),
-      );
+      if (isOverride || (await preferences.getDpiAdvancedConfig()).isDefault) {
+        await preferences.setDpiAdvancedConfig(
+          DpiAdvancedConfig.fromJson(dpiMap),
+        );
+      }
     } else if (isOverride && schemaV >= 3) {
       await preferences.setDpiAdvancedConfig(const DpiAdvancedConfig());
     }
@@ -308,13 +381,22 @@ abstract final class SmartHubBackupCodec {
         final pin = CertPinning.normalizeSha256Pin(e.value?.toString() ?? '');
         if (host.isNotEmpty && pin.isNotEmpty) cleanPins[host] = pin;
       }
-      await preferences.setCertPins(cleanPins);
+      if (isOverride) {
+        await preferences.setCertPins(cleanPins);
+      } else {
+        final existing = await preferences.getCertPins();
+        await preferences.setCertPins({...cleanPins, ...existing});
+      }
     } else if (isOverride && schemaV >= 3) {
       await preferences.setCertPins(const <String, String>{});
     }
     if (raw['tetherPreferredShareMode'] case final String mode
         when _validTetherShareModes.contains(mode.trim())) {
-      await preferences.setTetherPreferredShareMode(mode.trim());
+      final existing = (await preferences.getTetherPreferredShareMode())
+          ?.trim();
+      if (isOverride || existing == null || existing.isEmpty) {
+        await preferences.setTetherPreferredShareMode(mode.trim());
+      }
     } else if (isOverride && schemaV >= 3) {
       await preferences.setTetherPreferredShareMode(null);
     }
@@ -331,7 +413,16 @@ abstract final class SmartHubBackupCodec {
       _ => null,
     };
     if (restoredAccounts != null) {
-      await preferences.setPortalAccounts(restoredAccounts);
+      if (isOverride) {
+        await preferences.setPortalAccounts(restoredAccounts);
+      } else {
+        final existing = await preferences.getPortalAccounts();
+        await preferences.setPortalAccounts(
+          existing == null || !_isValidJsonObject(existing)
+              ? restoredAccounts
+              : _mergePortalAccounts(existing, restoredAccounts),
+        );
+      }
     } else if (isOverride && schemaV >= 2) {
       await preferences.setPortalAccounts(null);
     }
@@ -405,6 +496,70 @@ abstract final class SmartHubBackupCodec {
       return PortalAccountsLedger(entries: parsed).encode();
     } catch (_) {
       return null;
+    }
+  }
+
+  static String _mergeDailyTrafficHistory(String existing, String incoming) {
+    final local = DailyTrafficLedger.decode(existing);
+    final backup = DailyTrafficLedger.decode(incoming);
+    if (local.days.isNotEmpty || backup.days.isNotEmpty) {
+      return DailyTrafficLedger(days: {...backup.days, ...local.days}).encode();
+    }
+    final localMap = Map<String, dynamic>.from(json.decode(existing) as Map);
+    final backupMap = Map<String, dynamic>.from(json.decode(incoming) as Map);
+    return json.encode({...backupMap, ...localMap});
+  }
+
+  static String _mergeTrustedSecurityProfiles(
+    String existing,
+    String incoming,
+  ) {
+    final localMap = Map<String, dynamic>.from(json.decode(existing) as Map);
+    final backupMap = Map<String, dynamic>.from(json.decode(incoming) as Map);
+    final localEntries = localMap['entries'] is Map
+        ? Map<String, dynamic>.from(localMap['entries'] as Map)
+        : const <String, dynamic>{};
+    final backupEntries = backupMap['entries'] is Map
+        ? Map<String, dynamic>.from(backupMap['entries'] as Map)
+        : const <String, dynamic>{};
+    final hardened = <String>{
+      if (backupMap['hardened'] is List)
+        for (final item in backupMap['hardened'] as List) item.toString(),
+      if (localMap['hardened'] is List)
+        for (final item in localMap['hardened'] as List) item.toString(),
+    }.toList()..sort();
+    return json.encode({
+      'v': 1,
+      'entries': {...backupEntries, ...localEntries},
+      if (hardened.isNotEmpty) 'hardened': hardened,
+    });
+  }
+
+  static String _mergeSubscriptionInsights(String existing, String incoming) {
+    final local = SubscriptionInsightsLedger.decode(existing);
+    final backup = SubscriptionInsightsLedger.decode(incoming);
+    return SubscriptionInsightsLedger(
+      entries: Map.unmodifiable({...backup.entries, ...local.entries}),
+    ).encode();
+  }
+
+  static String _mergePortalAccounts(String existing, String incoming) {
+    final local = PortalAccountsLedger.decode(existing);
+    final backup = PortalAccountsLedger.decode(incoming);
+    return PortalAccountsLedger(
+      entries: Map.unmodifiable({...backup.entries, ...local.entries}),
+    ).encode();
+  }
+
+  static bool _isUnsetJsonObject(String? input) {
+    if (input == null) return true;
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return true;
+    try {
+      final decoded = json.decode(trimmed);
+      return decoded is Map && decoded.isEmpty;
+    } catch (_) {
+      return false;
     }
   }
 

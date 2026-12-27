@@ -127,6 +127,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   var _testedCount = 0;
   var _totalCount = 0;
   var _userSwitched = false;
+  var _testGeneration = 0;
   String? _targetGroupName;
   Completer<void>? _activeCancelCompleter;
   ActiveSpeedtestResult? _singleResult;
@@ -285,12 +286,26 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     );
   }
 
+  bool _isTestCurrent(int gen, int? targetProfileId) =>
+      mounted &&
+      !_cancelled &&
+      gen == _testGeneration &&
+      ref.read(currentProfileIdProvider) == targetProfileId;
+
+  bool _canRestoreSelection(int gen, int? targetProfileId) =>
+      mounted &&
+      !_userSwitched &&
+      gen == _testGeneration &&
+      ref.read(currentProfileIdProvider) == targetProfileId;
+
   Future<void> _runMultiNodeTest({
     required Group group,
     required List<Proxy> preCandidates,
     required SpeedtestRunner runner,
     required int mixedPort,
   }) async {
+    final gen = ++_testGeneration;
+    final targetProfileId = ref.read(currentProfileIdProvider);
     final proxiesActions = ref.read(proxiesActionProvider.notifier);
     final selectedMap = ref.read(selectedMapProvider);
     final originalSelected = group.getCurrentSelectedName(
@@ -323,25 +338,25 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
         try {
           await proxiesActions.delayTest(preCandidates, group.testUrl);
         } catch (_) {}
-        if (_cancelled || !mounted) return;
+        if (!_isTestCurrent(gen, targetProfileId)) return;
         final latestGroup =
             ref.read(groupsProvider).getGroup(group.name) ?? group;
         candidates = _pickCandidatesFor(latestGroup, limit: _multiNodeTopCount);
       }
-      if (_cancelled || !mounted) return;
+      if (!_isTestCurrent(gen, targetProfileId)) return;
       if (candidates.length != _totalCount) {
         setState(() => _totalCount = candidates.length);
       }
       final collected = <NodeSpeedtestResult>[];
       for (final proxy in candidates) {
-        if (_cancelled || !mounted) break;
+        if (!_isTestCurrent(gen, targetProfileId)) break;
         if (activeNode != proxy.name) {
           final switched = await proxiesActions.changeProxy(
             groupName: group.name,
             proxyName: proxy.name,
           );
           if (!switched) {
-            if (_cancelled || !mounted) break;
+            if (!_isTestCurrent(gen, targetProfileId)) break;
             collected.add(
               NodeSpeedtestResult(
                 name: proxy.name,
@@ -360,14 +375,14 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
             await Future<void>.delayed(const Duration(milliseconds: 150));
           }
         }
-        if (_cancelled || !mounted) break;
+        if (!_isTestCurrent(gen, targetProfileId)) break;
         final measured = await _measureCandidate(
           proxy: proxy,
           testUrl: testUrl,
           runner: runner,
           mixedPort: mixedPort,
         );
-        if (_cancelled || !mounted) break;
+        if (!_isTestCurrent(gen, targetProfileId)) break;
         collected.add(measured);
         collected.sort(NodeSpeedtestResult.compareByQuality);
         setState(() {
@@ -378,7 +393,7 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
     } finally {
       _completeActiveCancel();
       _activeCancelCompleter = null;
-      if (!_userSwitched &&
+      if (_canRestoreSelection(gen, targetProfileId) &&
           originalSelected.isNotEmpty &&
           activeNode != originalSelected &&
           proxiesActions.currentSelectedName(group.name) == activeNode) {
@@ -387,10 +402,12 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
             groupName: group.name,
             proxyName: originalSelected,
           );
-          proxiesActions.updateGroupsDebounce();
+          if (_canRestoreSelection(gen, targetProfileId)) {
+            proxiesActions.updateGroupsDebounce();
+          }
         } catch (_) {}
       }
-      if (mounted) {
+      if (mounted && gen == _testGeneration) {
         setState(() {
           _running = false;
           _cancelled = false;
@@ -435,18 +452,25 @@ class _SpeedtestSheetState extends ConsumerState<SpeedtestSheet> {
   Future<void> _switchTo(NodeSpeedtestResult result) async {
     final groupName = _targetGroupName ?? _resolveLeafSelectorGroup()?.name;
     if (groupName == null) return;
+    final targetProfileId = ref.read(currentProfileIdProvider);
+    _testGeneration++;
     _userSwitched = true;
     if (_running) {
       _cancelled = true;
       _completeActiveCancel();
+      setState(() => _running = false);
     }
     final l = context.appLocalizations;
     await ref
         .read(proxiesActionProvider.notifier)
         .changeProxy(groupName: groupName, proxyName: result.name);
-    if (!mounted) return;
+    if (!mounted || ref.read(currentProfileIdProvider) != targetProfileId) {
+      return;
+    }
     await ref.read(proxiesActionProvider.notifier).updateGroups();
-    if (!mounted) return;
+    if (!mounted || ref.read(currentProfileIdProvider) != targetProfileId) {
+      return;
+    }
     dialogs.showBanner(
       l.speedtestSwitchedTip(result.name, result.mbps.toStringAsFixed(1)),
       level: BannerLevel.success,
