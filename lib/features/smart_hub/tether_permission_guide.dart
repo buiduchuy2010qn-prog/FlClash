@@ -267,14 +267,27 @@ class _TetherContextualGuideCardState
     final actions = ref.read(systemActionProvider.notifier);
     final status = widget.status;
     final runningNotif = widget.pairingStatus.pairingServiceRunning;
+    final pairedReconnectable = isAdbPairedButDisconnected(
+      status,
+      hasRoot: widget.hasRoot,
+    );
     return generateSection(
       title: l.tetherGuideAdbTitle,
       items: [
-        ListItem(
-          leading: GlyphIcon(AppGlyphs.key, color: colors.warning),
-          title: Text(l.tetherGuideAdbLockedTitle),
-          subtitle: Text(l.tetherGuideAdbSteps),
-        ),
+        if (pairedReconnectable)
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.info, color: colors.warning),
+            title: Text(l.adbPairedReconnectStatus),
+            subtitle: Text(l.tetherGuideAdbPairedDesc),
+            trailing: const GlyphIcon(AppGlyphs.chevronForward),
+            onTap: widget.onOpenFullPermissions,
+          )
+        else
+          ListItem(
+            leading: GlyphIcon(AppGlyphs.key, color: colors.warning),
+            title: Text(l.tetherGuideAdbLockedTitle),
+            subtitle: Text(l.tetherGuideAdbSteps),
+          ),
         if (status.lastError.isNotEmpty)
           DetailRow(
             title: l.error,

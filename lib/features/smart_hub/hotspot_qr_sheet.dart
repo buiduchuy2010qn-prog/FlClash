@@ -2,52 +2,49 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/features/form/form.dart';
-import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'adb_diagnostic_sheet.dart';
+import 'lan_proxy_qr_view.dart';
+import 'tether_hub_actions.dart';
 import 'tether_hub_extras.dart';
 
 export 'adb_diagnostic_sheet.dart';
-
-enum LanProxyScheme { http, socks5 }
-
-String formatLanProxyEndpoint(
-  String host,
-  int port, {
-  LanProxyScheme scheme = LanProxyScheme.http,
-  bool authEnabled = false,
-  String username = '',
-  String password = '',
-  bool masked = false,
-  String mask = maskedSensitiveValue,
-}) => formatProxyLanUrl(
-  scheme: scheme == LanProxyScheme.socks5 ? 'socks5' : 'http',
-  host: host,
-  port: port,
-  authEnabled: authEnabled,
-  username: username,
-  password: password,
-  masked: masked,
-  mask: mask,
-);
+export 'lan_proxy_qr_view.dart'
+    show
+        LanProxyQrState,
+        LanProxyScheme,
+        buildAndroidLanQrState,
+        buildDesktopLanQrState,
+        formatLanProxyEndpoint,
+        scheduleLanQrStateSync;
 
 Future<void> showHotspotQrSheet(
   BuildContext context, {
   String? host,
   int? port,
   LanProxyScheme initialScheme = LanProxyScheme.http,
+  ValueListenable<LanProxyQrState>? liveLanState,
+  VoidCallback? onFixLocalNetwork,
+  Future<List<String>> Function()? loadLanAddresses,
 }) {
   return showNestedSheet<void>(
     context,
-    builder: (_) =>
-        HotspotQrSheet(host: host, port: port, initialScheme: initialScheme),
+    builder: (_) => HotspotQrSheet(
+      host: host,
+      port: port,
+      initialScheme: initialScheme,
+      liveLanState: liveLanState,
+      onFixLocalNetwork: onFixLocalNetwork,
+      loadLanAddresses: loadLanAddresses,
+    ),
   );
 }
 
@@ -56,13 +53,42 @@ Future<void> showLanProxyQrSheet(
   required String host,
   required int port,
   LanProxyScheme initialScheme = LanProxyScheme.http,
+  ValueListenable<LanProxyQrState>? liveLanState,
+  VoidCallback? onFixLocalNetwork,
+  Future<List<String>> Function()? loadLanAddresses,
 }) {
   return showHotspotQrSheet(
     context,
     host: host,
     port: port,
     initialScheme: initialScheme,
+    liveLanState: liveLanState,
+    onFixLocalNetwork: onFixLocalNetwork,
+    loadLanAddresses: loadLanAddresses,
   );
+}
+
+Future<void> openTrackedLanProxyQr(
+  BuildContext context, {
+  required ValueNotifier<LanProxyQrState> stateNotifier,
+  required LanProxyQrState initial,
+  required VoidCallback onOpen,
+  required VoidCallback onClose,
+  VoidCallback? onFixLocalNetwork,
+}) async {
+  stateNotifier.value = initial;
+  onOpen();
+  try {
+    await showLanProxyQrSheet(
+      context,
+      host: initial.host,
+      port: initial.port,
+      liveLanState: stateNotifier,
+      onFixLocalNetwork: onFixLocalNetwork,
+    );
+  } finally {
+    onClose();
+  }
 }
 
 Future<void> showAdbDiagnosticSheet(BuildContext context) {
@@ -78,13 +104,20 @@ class HotspotQrSheet extends ConsumerStatefulWidget {
     this.host,
     this.port,
     this.initialScheme = LanProxyScheme.http,
+    this.liveLanState,
+    this.onFixLocalNetwork,
+    this.loadLanAddresses,
   });
 
   final String? host;
   final int? port;
   final LanProxyScheme initialScheme;
+  final ValueListenable<LanProxyQrState>? liveLanState;
+  final VoidCallback? onFixLocalNetwork;
+  final Future<List<String>> Function()? loadLanAddresses;
 
-  bool get isLanProxyMode => host != null && port != null;
+  bool get isLanProxyMode =>
+      liveLanState != null || (host != null && port != null);
 
   @override
   ConsumerState<HotspotQrSheet> createState() => _HotspotQrSheetState();
@@ -106,6 +139,20 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
   var _hasPassphrase = false;
   String? _error;
 
+  late String _standaloneHost;
+  late bool _standaloneHasAddress;
+  var _standaloneSdkInt = 0;
+  bool? _standaloneLanGranted;
+  bool? _standaloneVpnReady;
+  var _refreshingStandaloneLan = false;
+  var _queuedStandaloneRefresh = false;
+  var _standaloneRefreshEpoch = 0;
+  Timer? _standaloneLanPollTimer;
+
+  bool get _hasStandaloneLiveSource =>
+      widget.loadLanAddresses != null ||
+      ref.read(mobileAppPluginProvider) != null;
+
   void _onPassphraseChanged() {
     final nextHas = _passphraseController.text.trim().isNotEmpty;
     if (nextHas != _hasPassphrase && mounted) {
@@ -119,14 +166,139 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
     _controller = sheetScrollController(context);
     _passphraseController.addListener(_onPassphraseChanged);
     _scheme = widget.initialScheme;
+    _standaloneHost = widget.host?.trim() ?? '';
+    _standaloneHasAddress = _standaloneHost.isNotEmpty;
     if (!widget.isLanProxyMode && ref.read(mobileAppPluginProvider) != null) {
       _loading = true;
       unawaited(_loadSoftAp());
+    } else if (widget.isLanProxyMode && widget.liveLanState == null) {
+      _initStandaloneLanTracking();
     }
+  }
+
+  void _initStandaloneLanTracking() {
+    final hasLiveSource = _hasStandaloneLiveSource;
+    if (!hasLiveSource || ref.read(mobileAppPluginProvider) == null) {
+      _standaloneLanGranted = true;
+      _standaloneVpnReady = true;
+    }
+    ref.listenManual(localIpProvider, (prev, next) {
+      if (!mounted || prev == next) return;
+      if (hasLiveSource) {
+        unawaited(_refreshStandaloneLanState());
+        return;
+      }
+      final trimmed = next?.trim() ?? '';
+      setState(() {
+        _standaloneHost = trimmed;
+        _standaloneHasAddress = trimmed.isNotEmpty;
+      });
+    });
+    if (!hasLiveSource) return;
+    ref.listenManual(isStartProvider, (prev, next) {
+      if (!mounted || prev == next) return;
+      _standaloneRefreshEpoch++;
+      if (!next) setState(() => _standaloneVpnReady = false);
+      unawaited(_refreshStandaloneLanState());
+    });
+    ref.listenManual(appVisibleProvider, (prev, next) {
+      if (prev == false && next && mounted) {
+        _standaloneRefreshEpoch++;
+        if (ref.read(mobileAppPluginProvider) != null &&
+            (_standaloneSdkInt == 0 || _standaloneSdkInt >= 37)) {
+          setState(() => _standaloneLanGranted = null);
+        }
+        unawaited(_refreshStandaloneLanState());
+      }
+    });
+    unawaited(_refreshStandaloneLanState());
+    _standaloneLanPollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted &&
+          !_refreshingStandaloneLan &&
+          ref.read(appVisibleProvider)) {
+        unawaited(_refreshStandaloneLanState());
+      }
+    });
+  }
+
+  Future<void> _refreshStandaloneLanState() async {
+    if (_refreshingStandaloneLan) {
+      _queuedStandaloneRefresh = true;
+      return;
+    }
+    _refreshingStandaloneLan = true;
+    final myEpoch = _standaloneRefreshEpoch;
+    try {
+      final plugin = ref.read(mobileAppPluginProvider);
+      final isStarted = ref.read(isStartProvider);
+      final shouldProbePerm =
+          plugin != null && (_standaloneSdkInt == 0 || _standaloneSdkInt >= 37);
+      final (statusOpt, gatewayOpt, vpnOpt, permEarly, addresses) = await (
+        plugin != null
+            ? probeBridgeBounded(plugin.getShizukuTetherStatus)
+            : Future<ShizukuTetherStatus?>.value(null),
+        plugin != null
+            ? probeBridgeBounded(plugin.getHotspotLanGatewayIp)
+            : Future<String?>.value(null),
+        plugin != null && isStarted
+            ? probeBridgeBounded(plugin.isVpnReadyForTether)
+            : Future<bool?>.value(plugin == null),
+        shouldProbePerm
+            ? probeBridgeBounded(plugin.hasLocalNetworkPermission)
+            : Future<bool?>.value(null),
+        loadNormalizedLanAddresses(
+          widget.loadLanAddresses ?? getLocalLanIpv4Addresses,
+        ),
+      ).wait;
+      final sdkInt = statusOpt?.sdkInt ?? 0;
+      bool? lanGranted;
+      if (plugin == null || (sdkInt > 0 && sdkInt < 37)) {
+        lanGranted = true;
+      } else {
+        final probed = shouldProbePerm
+            ? permEarly
+            : await probeBridgeBounded(plugin.hasLocalNetworkPermission);
+        lanGranted = probed ?? (_standaloneLanGranted == false ? false : null);
+      }
+      if (!mounted || myEpoch != _standaloneRefreshEpoch) return;
+      final merged = mergeAndroidProxyAddresses(
+        lanGatewayIp: (gatewayOpt ?? '').trim(),
+        localIp: ref.read(localIpProvider),
+        addresses: addresses,
+      );
+      final nextHost = merged.contains(_standaloneHost)
+          ? _standaloneHost
+          : (merged.firstOrNull ?? '');
+      setState(() {
+        _standaloneSdkInt = sdkInt;
+        _standaloneHost = nextHost;
+        _standaloneHasAddress = merged.isNotEmpty;
+        _standaloneLanGranted = lanGranted;
+        _standaloneVpnReady = isStarted ? (vpnOpt ?? false) : false;
+      });
+    } finally {
+      _refreshingStandaloneLan = false;
+      if (_queuedStandaloneRefresh && mounted) {
+        _queuedStandaloneRefresh = false;
+        unawaited(_refreshStandaloneLanState());
+      }
+    }
+  }
+
+  Future<void> _fixStandaloneLocalNetwork() async {
+    final granted = await handleLocalNetworkFix(
+      plugin: ref.read(mobileAppPluginProvider),
+      l: context.appLocalizations,
+      isMounted: () => mounted,
+    );
+    if (!mounted) return;
+    setState(() => _standaloneLanGranted = granted);
+    if (granted) unawaited(_refreshStandaloneLanState());
   }
 
   @override
   void dispose() {
+    _standaloneLanPollTimer?.cancel();
     _passphraseController.removeListener(_onPassphraseChanged);
     _controller.dispose();
     _ssidController.dispose();
@@ -462,155 +634,62 @@ class _HotspotQrSheetState extends ConsumerState<HotspotQrSheet> {
     );
   }
 
-  Widget _buildLanQrCard(
-    BuildContext context, {
-    required String endpoint,
-    required String displayEndpoint,
-  }) {
-    final l = context.appLocalizations;
-    final colors = context.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Card(
-        inert: true,
-        shape: AppShape.all(AppCorner.lg),
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-        child: Column(
-          children: [
-            Center(child: QrCodeView(data: endpoint, size: 220)),
-            const SizedBox(height: 12),
-            Text(
-              displayEndpoint,
-              textAlign: TextAlign.center,
-              style: AppTextStyle.headline
-                  .of(context, emphasized: true)
-                  .copyWith(color: colors.onSurface)
-                  .toTabular,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l.tetherQrScanHint,
-              textAlign: TextAlign.center,
-              style: AppTextStyle.caption1
-                  .of(context)
-                  .copyWith(color: colors.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildLanProxyScaffold(BuildContext context) {
     final l = context.appLocalizations;
-    final hideIp = ref.watch(
-      appSettingProvider.select((state) => state.hideIp),
-    );
-    final auth = ref.watch(
-      networkSettingProvider.select((state) => state.authentication),
-    );
-    final rawHost = widget.host!.trim();
-    final port = widget.port!;
-    final displayHost = hideIp ? IpQualityText.mask : rawHost;
-    final endpoint = formatLanProxyEndpoint(
-      rawHost,
-      port,
-      scheme: _scheme,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-    );
-    final displayEndpoint = formatLanProxyEndpoint(
-      rawHost,
-      port,
-      scheme: _scheme,
-      authEnabled: auth.enable,
-      username: auth.username,
-      password: auth.password,
-      masked: hideIp,
-      mask: IpQualityText.mask,
-    );
-
+    final live = widget.liveLanState;
+    final onFix =
+        widget.onFixLocalNetwork ??
+        () => unawaited(_fixStandaloneLocalNetwork());
     return Scaffold(
       title: l.tetherQrTitle,
       body: Builder(
-        builder: (context) => CustomScrollView(
-          controller: _controller,
-          slivers: [
-            SliverPadding(
-              padding: context.listInsets.page(
-                top: context.contentTopPadding,
-                bottom: 20 + context.bottomInset,
+        builder: (context) {
+          if (live != null) {
+            return ValueListenableBuilder<LanProxyQrState>(
+              valueListenable: live,
+              builder: (context, state, _) => LanProxyQrContent(
+                controller: _controller,
+                state: state,
+                scheme: _scheme,
+                onSchemeChanged: (next) => setState(() => _scheme = next),
+                onFixLocalNetwork: onFix,
               ),
-              sliver: SliverList.list(
-                children: [
-                  ConnectedButtonBar<LanProxyScheme>(
-                    segments: const [
-                      (LanProxyScheme.http, 'HTTP'),
-                      (LanProxyScheme.socks5, 'SOCKS5'),
-                    ],
-                    value: _scheme,
-                    onChanged: (next) => setState(() => _scheme = next),
-                  ),
-                  _buildLanQrCard(
-                    context,
-                    endpoint: endpoint,
-                    displayEndpoint: displayEndpoint,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: ButtonStyle.from(
-                          minimumSize: const Size(64, 44),
-                        ),
-                        onPressed: () => unawaited(dialogs.copy(endpoint)),
-                        icon: const GlyphIcon(AppGlyphs.copy, fill: 1),
-                        label: Text(
-                          l.tetherCopyEndpoint,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ),
-                  generateSection(
-                    title: l.tetherEndpointSection,
-                    items: [
-                      ListItem(
-                        title: Text(l.tetherHostIpLabel),
-                        subtitle: Text(displayHost),
-                        trailing: const GlyphIcon(AppGlyphs.copy),
-                        onTap: () => unawaited(dialogs.copy(rawHost)),
-                      ),
-                      DetailRow.text(
-                        title: l.tetherPortLabel,
-                        value: '$port',
-                        copyable: true,
-                      ),
-                    ],
-                  ),
-                  generateSection(
-                    title: l.tetherGuideSection,
-                    footer: l.tetherQrSameWifiNote,
-                    last: true,
-                    items: [
-                      DetailRow.stacked(
-                        title: l.tetherGuideMobileTitle,
-                        value: l.tetherGuideMobileSteps(displayHost, port),
-                      ),
-                      DetailRow.stacked(
-                        title: l.tetherGuideDesktopTitle,
-                        value: l.tetherGuideDesktopSteps(displayHost, port),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+            );
+          }
+          final plugin = ref.watch(mobileAppPluginProvider);
+          final hasLive = _hasStandaloneLiveSource;
+          final allowLan = hasLive
+              ? ref.watch(patchClashConfigProvider.select((s) => s.allowLan))
+              : true;
+          final isVpnRunning = hasLive
+              ? ref.watch(isStartProvider) &&
+                    (plugin == null || _standaloneVpnReady == true)
+              : true;
+          final lanVerified = isAndroidLanPermissionVerified(
+            isAndroidMode: plugin != null,
+            hasPlugin: plugin != null,
+            sdkInt: _standaloneSdkInt,
+            lanGranted: _standaloneLanGranted,
+          );
+          final standalone = LanProxyQrState(
+            host: _standaloneHost,
+            port:
+                widget.port ??
+                ref.watch(patchClashConfigProvider.select((s) => s.mixedPort)),
+            allowLan: allowLan,
+            isVpnRunning: isVpnRunning,
+            hasDetectedAddress: _standaloneHasAddress,
+            lanPermissionDenied: _standaloneLanGranted == false,
+            lanPermissionVerified: lanVerified,
+          );
+          return LanProxyQrContent(
+            controller: _controller,
+            state: standalone,
+            scheme: _scheme,
+            onSchemeChanged: (next) => setState(() => _scheme = next),
+            onFixLocalNetwork: onFix,
+          );
+        },
       ),
     );
   }

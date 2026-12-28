@@ -5,6 +5,7 @@ import 'package:fl_clash/features/smart_hub/bank_privacy_sheet.dart';
 import 'package:fl_clash/features/smart_hub/network_doctor_sheet.dart';
 import 'package:fl_clash/features/smart_hub/network_optimize_sheet.dart';
 import 'package:fl_clash/features/smart_hub/privilege_overview_section.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_actions.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -27,8 +28,13 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
     with WidgetsBindingObserver {
   ShizukuTetherStatus? _tetherStatus;
   BankPrivacyStatus? _bankPrivacy;
+  bool? _vpnReadyConfirmed;
+  bool? _lanPermissionGranted;
   var _refreshing = false;
+  var _queuedRefresh = false;
+  var _refreshEpoch = 0;
   var _testtunStoppedExternally = false;
+  Timer? _vpnPollTimer;
 
   bool get _isAndroidMode =>
       system.isAndroid || ref.read(mobileAppPluginProvider) != null;
@@ -42,10 +48,22 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
         unawaited(_refreshAndroidStatus());
       }
     });
+    _vpnPollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted &&
+          _isAndroidMode &&
+          !_refreshing &&
+          ref.read(appVisibleProvider) &&
+          ref.read(isStartProvider) &&
+          ref.read(patchClashConfigProvider).allowLan &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_refreshAndroidStatus());
+      }
+    });
   }
 
   @override
   void dispose() {
+    _vpnPollTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -53,36 +71,66 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _isAndroidMode) {
+      _refreshEpoch++;
       unawaited(_refreshAndroidStatus());
     }
   }
 
   Future<void> _refreshAndroidStatus() async {
     final plugin = ref.read(mobileAppPluginProvider);
-    if (plugin == null || _refreshing) return;
+    if (plugin == null) return;
+    if (_refreshing) {
+      _queuedRefresh = true;
+      return;
+    }
     _refreshing = true;
+    final myEpoch = _refreshEpoch;
     try {
       final actions = ref.read(systemActionProvider.notifier);
-      final (tether, bank) = await (
-        plugin.getShizukuTetherStatus(),
-        actions.getBankPrivacyStatus(),
+      final isStarted = ref.read(isStartProvider);
+      final prevSdk = _tetherStatus?.sdkInt ?? 0;
+      final shouldProbePermEarly = prevSdk == 0 || prevSdk >= 37;
+      final (tetherOpt, bankOpt, rootOpt, vpnOpt, permEarly) = await (
+        probeBridgeBounded(plugin.getShizukuTetherStatus),
+        probeBridgeBounded(actions.getBankPrivacyStatus),
+        probeBridgeBounded(actions.isRootHotspotActive),
+        isStarted
+            ? probeBridgeBounded(plugin.isVpnReadyForTether)
+            : Future<bool?>.value(false),
+        shouldProbePermEarly
+            ? probeBridgeBounded(plugin.hasLocalNetworkPermission)
+            : Future<bool?>.value(null),
       ).wait;
-      var rootActive = false;
-      try {
-        rootActive = await actions.isRootHotspotActive();
-      } catch (_) {}
-      if (!mounted) return;
+      final tether = tetherOpt ?? const ShizukuTetherStatus.unsupported();
+      final bank = bankOpt ?? const BankPrivacyStatus.unsupported();
+      final rootActive = rootOpt ?? false;
+      bool? lanGranted;
+      if (tether.sdkInt > 0 && tether.sdkInt < 37) {
+        lanGranted = true;
+      } else {
+        final probed = shouldProbePermEarly
+            ? permEarly
+            : await probeBridgeBounded(plugin.hasLocalNetworkPermission);
+        lanGranted = probed ?? (_lanPermissionGranted == false ? false : null);
+      }
+      if (!mounted || myEpoch != _refreshEpoch) return;
       ref
           .read(tetherHotspotLiveStateProvider.notifier)
           .update(testtunActive: tether.active, rootActive: rootActive);
       setState(() {
         _tetherStatus = tether;
         _bankPrivacy = bank;
+        _vpnReadyConfirmed = isStarted ? (vpnOpt ?? false) : false;
+        _lanPermissionGranted = lanGranted;
         _testtunStoppedExternally = false;
       });
     } catch (_) {
     } finally {
       _refreshing = false;
+      if (_queuedRefresh && mounted) {
+        _queuedRefresh = false;
+        unawaited(_refreshAndroidStatus());
+      }
     }
   }
 
@@ -209,30 +257,40 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
       return (l.quickControlHotspotWaiting(modeLabel), colors.primary);
     }
     if (preferredMode == TetherShareMode.proxyLan || allowLan) {
-      if (allowLan && isVpnRunning) {
+      if (allowLan) {
+        final lanDenied = _lanPermissionGranted == false;
+        final lanVerified = isAndroidLanPermissionVerified(
+          isAndroidMode: isAndroid,
+          hasPlugin: ref.read(mobileAppPluginProvider) != null,
+          sdkInt: status?.sdkInt ?? 0,
+          lanGranted: _lanPermissionGranted,
+        );
+        final vpnReady =
+            isVpnRunning && (_vpnReadyConfirmed ?? (status?.vpnReady ?? false));
+        if (lanDenied || !lanVerified) {
+          return (l.tetherBadgeNeedLocalNet, colors.warning);
+        }
+        if (!vpnReady) {
+          return (l.tetherProxyNeedsVpnBadge, colors.warning);
+        }
         return (l.quickControlHotspotProxyOn(mixedPort), colors.success);
-      }
-      if (allowLan && !isVpnRunning) {
-        return (l.tetherProxyNeedsVpnBadge, colors.warning);
       }
       return (l.quickControlHotspotProxyOff, null);
     }
     if (status != null) {
       final hasRoot =
           status.effectiveRootGranted || status.privilegeMode == 'root';
-      final hasPriv =
-          hasRoot ||
-          status.adbDaemonAlive ||
-          status.adbTcpActivePort > 0 ||
-          status.privilegeMode == 'adb' ||
-          status.privilegeMode == 'shizuku' ||
-          status.state == ShizukuState.ready ||
-          status.state == ShizukuState.active;
+      final hasPriv = isPrivilegedHotspotBackendReady(status, hasRoot: hasRoot);
       if (preferredMode == TetherShareMode.rootIptables && !hasRoot) {
         return (l.quickControlHotspotNeedSetup, colors.warning);
       }
       if (preferredMode != TetherShareMode.rootIptables && !hasPriv) {
-        return (l.quickControlHotspotNeedSetup, colors.warning);
+        return (
+          isAdbPairedButDisconnected(status, hasRoot: hasRoot)
+              ? l.adbPairedReconnectStatus
+              : l.quickControlHotspotNeedSetup,
+          colors.warning,
+        );
       }
     }
     return (l.tetherHotspotToggle, null);
@@ -387,13 +445,22 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
         system.isAndroid || ref.watch(mobileAppPluginProvider) != null;
     ref.listen<bool>(appVisibleProvider, (prev, next) {
       if (prev != true && next && isAndroid) {
+        _refreshEpoch++;
+        final sdkInt = _tetherStatus?.sdkInt ?? 0;
+        if (mounted && (sdkInt == 0 || sdkInt >= 37)) {
+          setState(() => _lanPermissionGranted = null);
+        }
         unawaited(_refreshAndroidStatus());
       }
     });
     ref.listen<bool>(isStartProvider, (prev, next) {
       if (prev != next && isAndroid) {
+        _refreshEpoch++;
         if (prev == true && !next && mounted) {
-          setState(() => _testtunStoppedExternally = true);
+          setState(() {
+            _testtunStoppedExternally = true;
+            _vpnReadyConfirmed = false;
+          });
         }
         unawaited(_refreshAndroidStatus());
       }

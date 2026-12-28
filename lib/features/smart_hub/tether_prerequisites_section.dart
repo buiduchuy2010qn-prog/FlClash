@@ -78,14 +78,11 @@ TetherModePrerequisites _evaluateAdbPrerequisites(
 }) {
   final sdkOk = status.sdkInt == 0 || status.sdkInt >= 30;
   final privOk =
-      hasRoot ||
-      status.active ||
+      isPrivilegedHotspotBackendReady(status, hasRoot: hasRoot) ||
       access.isAdbReady ||
-      access.isShizukuReady ||
-      status.adbDaemonAlive ||
-      status.adbTcpActivePort > 0 ||
-      status.state == ShizukuState.ready ||
-      status.state == ShizukuState.active;
+      access.isShizukuReady;
+  final adbPairedReconnectable =
+      !privOk && isAdbPairedButDisconnected(status, hasRoot: hasRoot);
   final backend = resolveActiveTetherBackendLabel(
     l,
     status: status,
@@ -113,9 +110,13 @@ TetherModePrerequisites _evaluateAdbPrerequisites(
       TetherRequirementItem(
         id: TetherRequirementId.privilege,
         title: l.tetherReqPrivTitle,
-        subtitle: privOk ? l.tetherReqPrivMet(backend) : l.tetherReqPrivUnmet,
+        subtitle: privOk
+            ? l.tetherReqPrivMet(backend)
+            : (adbPairedReconnectable
+                  ? l.adbPairedReconnectStatus
+                  : l.tetherReqPrivUnmet),
         met: privOk,
-        blocking: true,
+        blocking: !adbPairedReconnectable,
         actionLabel: privOk ? null : l.tetherReqActionFix,
       ),
       TetherRequirementItem(
@@ -149,6 +150,7 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
   String proxyEndpoint = '',
   bool hasDetectedProxyAddress = false,
   bool lanPermissionDenied = false,
+  bool lanPermissionVerified = true,
 }) {
   switch (mode) {
     case TetherShareMode.autoTesttun:
@@ -183,7 +185,9 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
       );
     case TetherShareMode.proxyLan:
       final lanOk = hasDetectedProxyAddress;
-      final showLocalNetItem = status.sdkInt >= 37 || lanPermissionDenied;
+      final showLocalNetItem =
+          status.sdkInt >= 37 || lanPermissionDenied || !lanPermissionVerified;
+      final localNetMet = !lanPermissionDenied && lanPermissionVerified;
       return TetherModePrerequisites(
         items: [
           TetherRequirementItem(
@@ -200,9 +204,11 @@ TetherModePrerequisites evaluateTetherModePrerequisites(
               title: l.tetherReqLocalNetTitle,
               subtitle: lanPermissionDenied
                   ? l.tetherReqLocalNetUnmet
-                  : l.tetherReqLocalNetMet,
-              met: !lanPermissionDenied,
-              blocking: true,
+                  : (lanPermissionVerified
+                        ? l.tetherReqLocalNetMet
+                        : l.tetherReqLocalNetTitle),
+              met: localNetMet,
+              blocking: lanPermissionDenied,
               actionLabel: lanPermissionDenied ? l.tetherReqActionFix : null,
             ),
           TetherRequirementItem(

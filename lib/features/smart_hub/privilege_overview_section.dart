@@ -39,6 +39,31 @@ List<TetherShareMode> availableTetherShareModes({
   TetherShareMode.proxyLan,
 ];
 
+bool isAdbBackendConnected(ShizukuTetherStatus status) =>
+    status.effectiveAdbConnected;
+
+bool isShizukuBackendReady(ShizukuTetherStatus status) =>
+    status.privilegeMode == 'shizuku' ||
+    (status.privilegeMode == 'none' &&
+        (status.state == ShizukuState.ready ||
+            status.state == ShizukuState.active));
+
+bool isPrivilegedHotspotBackendReady(
+  ShizukuTetherStatus status, {
+  required bool hasRoot,
+}) =>
+    hasRoot ||
+    status.active ||
+    isAdbBackendConnected(status) ||
+    isShizukuBackendReady(status);
+
+bool isAdbPairedButDisconnected(
+  ShizukuTetherStatus status, {
+  bool hasRoot = false,
+}) =>
+    status.adbPaired &&
+    !isPrivilegedHotspotBackendReady(status, hasRoot: hasRoot);
+
 TetherModeAccess resolveTetherModeAccess(
   TetherShareMode mode, {
   required ShizukuTetherStatus status,
@@ -46,12 +71,8 @@ TetherModeAccess resolveTetherModeAccess(
   bool lanPermissionDenied = false,
 }) {
   final isLegacyAndroid10 = status.sdkInt > 0 && status.sdkInt < 30;
-  final adbReady =
-      status.effectiveAdbConnected || status.privilegeMode == 'adb';
-  final shizukuReady =
-      status.state == ShizukuState.ready ||
-      status.state == ShizukuState.active ||
-      status.privilegeMode == 'shizuku';
+  final adbReady = isAdbBackendConnected(status);
+  final shizukuReady = isShizukuBackendReady(status);
   return switch (mode) {
     TetherShareMode.proxyLan => TetherModeAccess(
       readiness: lanPermissionDenied
@@ -70,7 +91,8 @@ TetherModeAccess resolveTetherModeAccess(
               readiness: TetherModeReadiness.unsupportedSdk,
             )
           : TetherModeAccess(
-              readiness: (hasRoot || status.active || adbReady || shizukuReady)
+              readiness:
+                  isPrivilegedHotspotBackendReady(status, hasRoot: hasRoot)
                   ? TetherModeReadiness.ready
                   : TetherModeReadiness.needsPermission,
               isAdbReady: adbReady,
@@ -162,15 +184,10 @@ ActivePrivilegeTier resolveActivePrivilegeTier(
       status.privilegeMode == 'root') {
     return ActivePrivilegeTier.root;
   }
-  if (status.privilegeMode == 'adb' ||
-      status.adbDaemonAlive ||
-      status.adbTcpActivePort > 0 ||
-      status.adbPaired) {
+  if (isAdbBackendConnected(status)) {
     return ActivePrivilegeTier.adb;
   }
-  if (status.privilegeMode == 'shizuku' ||
-      status.state == ShizukuState.ready ||
-      status.state == ShizukuState.active) {
+  if (isShizukuBackendReady(status)) {
     return ActivePrivilegeTier.shizuku;
   }
   return ActivePrivilegeTier.basic;

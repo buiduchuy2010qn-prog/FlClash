@@ -34,12 +34,16 @@ class TetherProxyConfigSection extends ConsumerWidget {
     required this.onOpenSystemTethering,
     required this.onHideDebugNow,
     this.hasDetectedAddress = true,
+    this.lanPermissionDenied = false,
+    this.lanPermissionVerified = true,
     this.onStartVpn,
   });
 
   final bool allowLan;
   final bool isVpnRunning;
   final bool hasDetectedAddress;
+  final bool lanPermissionDenied;
+  final bool lanPermissionVerified;
   final String? applyError;
   final List<String> addresses;
   final String activeHost;
@@ -228,7 +232,9 @@ class TetherProxyConfigSection extends ConsumerWidget {
           else
             const AuthenticationPasswordItem(),
         ],
-        if (allowLan &&
+        if (!lanPermissionDenied &&
+            lanPermissionVerified &&
+            allowLan &&
             isVpnRunning &&
             hasDetectedAddress &&
             activeHost.trim().isNotEmpty)

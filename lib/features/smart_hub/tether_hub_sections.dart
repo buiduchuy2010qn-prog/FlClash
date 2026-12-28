@@ -7,6 +7,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'adb_setup_sheet.dart';
 import 'bank_privacy_sheet.dart';
@@ -15,6 +16,7 @@ import 'hotspot_client_sheet.dart';
 import 'hotspot_qr_sheet.dart';
 import 'privilege_overview_section.dart';
 import 'tether_hotspot_hero_section.dart';
+import 'tether_hub_actions.dart';
 import 'tether_hub_extras.dart';
 import 'tether_mode_selector.dart';
 import 'tether_permission_guide.dart';
@@ -284,6 +286,8 @@ class TetherAndroidFooterSections extends StatelessWidget {
     required this.rootShare,
     required this.liveRootActive,
     required this.hasDetectedProxyAddress,
+    this.lanPermissionDenied = false,
+    this.lanPermissionVerified = true,
     required this.applyError,
     required this.proxyAddresses,
     required this.host,
@@ -293,6 +297,7 @@ class TetherAndroidFooterSections extends StatelessWidget {
     required this.liveExtraSeconds,
     required this.liveClientExtraSeconds,
     required this.onSelectAddress,
+    this.onOpenProxyQr,
     required this.onOpenSystemTethering,
     required this.onHideDebugNow,
     required this.onStartVpn,
@@ -309,6 +314,8 @@ class TetherAndroidFooterSections extends StatelessWidget {
   final bool rootShare;
   final bool liveRootActive;
   final bool hasDetectedProxyAddress;
+  final bool lanPermissionDenied;
+  final bool lanPermissionVerified;
   final String? applyError;
   final List<String> proxyAddresses;
   final String host;
@@ -319,6 +326,7 @@ class TetherAndroidFooterSections extends StatelessWidget {
   final int Function(TetherConnectedClient client, int extraSeconds)
   liveClientExtraSeconds;
   final ValueChanged<String> onSelectAddress;
+  final VoidCallback? onOpenProxyQr;
   final VoidCallback onOpenSystemTethering;
   final VoidCallback onHideDebugNow;
   final VoidCallback onStartVpn;
@@ -338,6 +346,8 @@ class TetherAndroidFooterSections extends StatelessWidget {
             allowLan: allowLan,
             isVpnRunning: isVpnRunning,
             hasDetectedAddress: hasDetectedProxyAddress,
+            lanPermissionDenied: lanPermissionDenied,
+            lanPermissionVerified: lanPermissionVerified,
             applyError: applyError,
             addresses: proxyAddresses,
             activeHost: host,
@@ -345,9 +355,11 @@ class TetherAndroidFooterSections extends StatelessWidget {
             hideIp: hideIp,
             bankPrivacy: bankPrivacy,
             onSelectAddress: onSelectAddress,
-            onOpenProxyQr: () => unawaited(
-              showLanProxyQrSheet(context, host: host, port: mixedPort),
-            ),
+            onOpenProxyQr:
+                onOpenProxyQr ??
+                () => unawaited(
+                  showLanProxyQrSheet(context, host: host, port: mixedPort),
+                ),
             onOpenSystemTethering: onOpenSystemTethering,
             onHideDebugNow: onHideDebugNow,
             onStartVpn: onStartVpn,
@@ -425,12 +437,14 @@ class TetherAndroidHubContent extends StatelessWidget {
     required this.onToggleIncludeUsb,
     required this.onToggleKillSwitch,
     required this.onSelectAddress,
+    this.onOpenProxyQr,
     required this.onHideDebugNow,
     required this.onStartVpn,
     required this.onStatusUpdated,
     required this.onOpenDeveloperOptions,
     required this.onOpenOemBackgroundSettings,
     this.lanPermissionDenied = false,
+    this.lanPermissionVerified = true,
   });
 
   final GlobalKey guideKey;
@@ -466,12 +480,14 @@ class TetherAndroidHubContent extends StatelessWidget {
   final ValueChanged<bool> onToggleIncludeUsb;
   final ValueChanged<bool> onToggleKillSwitch;
   final ValueChanged<String> onSelectAddress;
+  final VoidCallback? onOpenProxyQr;
   final VoidCallback onHideDebugNow;
   final VoidCallback onStartVpn;
   final ValueChanged<ShizukuTetherStatus> onStatusUpdated;
   final VoidCallback onOpenDeveloperOptions;
   final Future<void> Function() onOpenOemBackgroundSettings;
   final bool lanPermissionDenied;
+  final bool lanPermissionVerified;
 
   @override
   Widget build(BuildContext context) {
@@ -487,6 +503,7 @@ class TetherAndroidHubContent extends StatelessWidget {
           isVpnRunning: data.isVpnRunning,
           hasDetectedProxyAddress: data.hasDetectedProxyAddress,
           lanPermissionDenied: lanPermissionDenied,
+          lanPermissionVerified: lanPermissionVerified,
           onSelectMode: onSelectMode,
         ),
         const SizedBox(height: infoSectionSpacing),
@@ -527,6 +544,7 @@ class TetherAndroidHubContent extends StatelessWidget {
           isVpnRunning: data.isVpnRunning,
           hasDetectedProxyAddress: data.hasDetectedProxyAddress,
           lanPermissionDenied: lanPermissionDenied,
+          lanPermissionVerified: lanPermissionVerified,
           proxyHost: data.host,
           mixedPort: data.mixedPort,
           hideIp: data.hideIp,
@@ -563,6 +581,8 @@ class TetherAndroidHubContent extends StatelessWidget {
           rootShare: data.rootShare,
           liveRootActive: liveRootActive,
           hasDetectedProxyAddress: data.hasDetectedProxyAddress,
+          lanPermissionDenied: lanPermissionDenied,
+          lanPermissionVerified: lanPermissionVerified,
           applyError: applyError,
           proxyAddresses: data.proxyAddresses,
           host: data.host,
@@ -572,6 +592,7 @@ class TetherAndroidHubContent extends StatelessWidget {
           liveExtraSeconds: liveExtraSeconds,
           liveClientExtraSeconds: liveClientExtraSeconds,
           onSelectAddress: onSelectAddress,
+          onOpenProxyQr: onOpenProxyQr,
           onOpenSystemTethering: onOpenSystemTethering,
           onHideDebugNow: onHideDebugNow,
           onStartVpn: onStartVpn,
@@ -584,3 +605,175 @@ class TetherAndroidHubContent extends StatelessWidget {
     );
   }
 }
+
+Widget buildTetherHubScaffold({
+  required BuildContext context,
+  required ScrollController controller,
+  required bool androidMode,
+  required bool isLoading,
+  required VoidCallback onRefresh,
+  required List<Widget> children,
+}) {
+  final l = context.appLocalizations;
+  return Scaffold(
+    title: l.tetherHubTitle,
+    iconActions: [
+      IconButtonData(
+        glyph: AppGlyphs.refresh,
+        tooltip: androidMode ? l.appTrafficRefresh : l.tetherRefreshIp,
+        isLoading: isLoading,
+        onPressed: isLoading ? null : onRefresh,
+      ),
+    ],
+    body: Builder(
+      builder: (context) => CustomScrollView(
+        controller: controller,
+        slivers: [
+          SliverPadding(
+            padding: context.listInsets.page(
+              top: context.contentTopPadding,
+              bottom: 20 + context.bottomInset,
+            ),
+            sliver: SliverList.list(children: children),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+({
+  MobileAppPlugin? plugin,
+  TetherAndroidHubViewData data,
+  LanProxyQrState qrState,
+  TetherModePrerequisites prerequisites,
+})
+buildTetherAndroidHubBundle(
+  BuildContext context,
+  WidgetRef ref, {
+  required ShizukuTetherStatus status,
+  required BankPrivacyStatus? bankPrivacy,
+  required bool hasRootBase,
+  required bool? liveRootActive,
+  required TetherShareMode? selectedShareMode,
+  required String lanGatewayIp,
+  required List<String> addresses,
+  required String? selectedAddress,
+  required bool allowLan,
+  required bool isVpnRunning,
+  required bool isAndroidMode,
+  required bool? vpnReadyConfirmed,
+  required int mixedPort,
+  required bool hideIp,
+  required bool lanPermissionDenied,
+  required bool lanPermissionVerified,
+  bool applyingLan = false,
+}) {
+  final plugin = ref.watch(mobileAppPluginProvider);
+  final data = buildTetherAndroidHubData(
+    status: status,
+    hasRootBase: hasRootBase,
+    liveRootActive: liveRootActive,
+    savedRoot: ref.watch(rootHotspotShareProvider),
+    preferredRaw: ref.watch(tetherPreferredShareModeProvider),
+    selectedShareMode: selectedShareMode,
+    lanGatewayIp: lanGatewayIp,
+    localIp: ref.watch(localIpProvider),
+    addresses: addresses,
+    selectedAddress: selectedAddress,
+    allowLan: allowLan,
+    isVpnRunning: isVpnRunning,
+    isAndroidWithPlugin: isAndroidMode && plugin != null,
+    vpnReadyConfirmed: vpnReadyConfirmed,
+    runningVpnEnable: ref.watch(runningVpnOptionsProvider)?.enable == true,
+    mixedPort: mixedPort,
+    hideIp: hideIp,
+    lanPermissionDenied: lanPermissionDenied,
+    applyingLan: applyingLan,
+  );
+  final qrState = buildAndroidLanQrState(
+    data,
+    lanPermissionDenied: lanPermissionDenied,
+    lanPermissionVerified: lanPermissionVerified,
+  );
+  final prerequisites = buildTetherHubPrerequisites(
+    context.appLocalizations,
+    data: data,
+    status: status,
+    bankPrivacy: bankPrivacy,
+    lanPermissionDenied: lanPermissionDenied,
+    lanPermissionVerified: lanPermissionVerified,
+  );
+  return (
+    plugin: plugin,
+    data: data,
+    qrState: qrState,
+    prerequisites: prerequisites,
+  );
+}
+
+void focusTetherPermissionGuide({
+  required BuildContext context,
+  required GlobalKey guideKey,
+  required TetherShareMode mode,
+  required int sdkInt,
+  required bool hasRoot,
+  bool requiresAndroid11 = false,
+}) {
+  if (guideKey.currentContext case final guideCtx?) {
+    unawaited(
+      Scrollable.ensureVisible(
+        guideCtx,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+  dialogs.showBanner(
+    resolveTetherPermissionHint(
+      context.appLocalizations,
+      mode: mode,
+      sdkInt: sdkInt,
+      hasRoot: hasRoot,
+      requiresAndroid11: requiresAndroid11,
+    ),
+    level: BannerLevel.warning,
+  );
+}
+
+Future<void> disarmHubHotspotModes(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool isAndroidMode,
+  required ShizukuTetherStatus status,
+  required bool? liveRootActive,
+  required bool showTip,
+  required bool clearAutoShare,
+  required bool Function() isMounted,
+  required void Function(ShizukuTetherStatus next) onApplyDisarmed,
+}) => disarmConflictingHotspotModes(
+  plugin: ref.read(mobileAppPluginProvider),
+  isAndroidMode: isAndroidMode,
+  hasConflictingHook:
+      status.waitHotspotArmed ||
+      status.waitHotspotPausedByBank ||
+      status.active ||
+      liveRootActive == true,
+  clearAutoShare: clearAutoShare,
+  autoShareEnabled: ref.read(autoShareOnVpnProvider),
+  disableAutoShare: () =>
+      ref.read(autoShareOnVpnProvider.notifier).value = false,
+  disableRootShare: () {
+    if (isMounted()) ref.read(rootHotspotShareProvider.notifier).value = false;
+  },
+  onDisarmed: (next) {
+    if (!isMounted()) return;
+    onApplyDisarmed(next);
+    ref
+        .read(tetherHotspotLiveStateProvider.notifier)
+        .update(testtunActive: next.active, rootActive: false);
+  },
+  infoBanner: showTip && isMounted()
+      ? context.appLocalizations.tetherSwitchedToProxyDisarmedTip
+      : null,
+);

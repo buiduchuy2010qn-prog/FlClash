@@ -41,6 +41,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
     required this.onOpenAutomation,
     this.hasDetectedProxyAddress = true,
     this.lanPermissionDenied = false,
+    this.lanPermissionVerified = true,
   });
 
   final ShizukuTetherStatus status;
@@ -52,6 +53,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
   final bool isVpnRunning;
   final bool hasDetectedProxyAddress;
   final bool lanPermissionDenied;
+  final bool lanPermissionVerified;
   final String proxyHost;
   final int mixedPort;
   final bool hideIp;
@@ -95,7 +97,8 @@ class TetherHotspotHeroSection extends StatelessWidget {
       allowLan &&
           isVpnRunning &&
           hasDetectedProxyAddress &&
-          !lanPermissionDenied,
+          !lanPermissionDenied &&
+          lanPermissionVerified,
   };
 
   bool get _isSelectedModeActive => switch (shareMode) {
@@ -136,6 +139,13 @@ class TetherHotspotHeroSection extends StatelessWidget {
       );
     }
     if (!modeAccess.isReady && !_isSelectedModeActive) {
+      if (shareMode == TetherShareMode.autoTesttun &&
+          isAdbPairedButDisconnected(status, hasRoot: hasRoot)) {
+        return Text(
+          l.adbPairedReconnectStatus,
+          style: TextStyle(color: colors.warning),
+        );
+      }
       return Text(
         _lockedToggleHint(l),
         style: TextStyle(color: colors.warning),
@@ -151,6 +161,13 @@ class TetherHotspotHeroSection extends StatelessWidget {
       if (status.waitHotspotState == 'waiting_permission') {
         return Text(
           l.tetherWaitHotspotNeedPermDesc,
+          style: TextStyle(color: colors.warning),
+        );
+      }
+      if (shareMode == TetherShareMode.autoTesttun &&
+          isAdbPairedButDisconnected(status, hasRoot: hasRoot)) {
+        return Text(
+          l.adbPairedReconnectStatus,
           style: TextStyle(color: colors.warning),
         );
       }
@@ -172,6 +189,12 @@ class TetherHotspotHeroSection extends StatelessWidget {
       if (allowLan && lanPermissionDenied) {
         return Text(
           l.tetherBadgeNeedLocalNet,
+          style: TextStyle(color: colors.warning),
+        );
+      }
+      if (allowLan && !lanPermissionVerified) {
+        return Text(
+          l.tetherReqLocalNetTitle,
           style: TextStyle(color: colors.warning),
         );
       }
@@ -225,11 +248,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
     final hotspotUnlocked = modeAccess.isReady;
     final softApUnlocked =
         hasAndroid11 &&
-        (hasRoot ||
-            status.effectiveAdbConnected ||
-            status.privilegeMode == 'adb' ||
-            status.state == ShizukuState.ready ||
-            status.state == ShizukuState.active);
+        isPrivilegedHotspotBackendReady(status, hasRoot: hasRoot);
     final lockedSoftApDesc = hasAndroid11
         ? l.tetherLockedFeatureNeedPriv
         : l.tetherLockedFeatureNeedAndroid11;
@@ -387,6 +406,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
           ),
         if (_isWaitArmedForMode &&
             !_isActivelySharingForMode &&
+            modeAccess.isReady &&
             (status.sdkInt == 0 || status.sdkInt >= 30) &&
             status.waitHotspotState == 'waiting' &&
             !status.wifiHotspotActive &&
@@ -424,7 +444,8 @@ class TetherHotspotHeroSection extends StatelessWidget {
         effectiveActive &&
             isVpnRunning &&
             hasDetectedProxyAddress &&
-            !lanPermissionDenied,
+            !lanPermissionDenied &&
+            lanPermissionVerified,
       TetherShareMode.rootIptables =>
         (rootIptablesActive && isVpnRunning) ||
             (_isWaitArmedForMode &&
@@ -434,6 +455,7 @@ class TetherHotspotHeroSection extends StatelessWidget {
         status.active ||
             (_isWaitArmedForMode &&
                 isVpnRunning &&
+                modeAccess.isReady &&
                 status.waitHotspotState == 'waiting'),
     };
     final backendLabel = resolveActiveTetherBackendLabel(
@@ -441,7 +463,11 @@ class TetherHotspotHeroSection extends StatelessWidget {
       status: status,
       access: modeAccess,
     );
-    final canEnable = prerequisites?.canEnable ?? modeAccess.isReady;
+    final canEnable =
+        prerequisites?.canEnable ??
+        (modeAccess.isReady ||
+            (shareMode == TetherShareMode.autoTesttun &&
+                isAdbPairedButDisconnected(status, hasRoot: hasRoot)));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -820,7 +820,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l.tetherBadgeNeedLocalNet), findsOneWidget);
-      expect(find.text(l.adbPairedReconnectStatus), findsNWidgets(2));
+      expect(find.text(l.adbPairedReconnectStatus), findsNWidgets(3));
       expect(find.text(l.tetherStartSystemHotspotNowTitle), findsNothing);
       expect(find.text(l.tetherProxyHttpUrl), findsNothing);
       expect(find.text(l.tetherShowQrButton), findsNothing);

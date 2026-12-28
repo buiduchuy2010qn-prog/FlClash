@@ -384,6 +384,7 @@ void main() {
       when(
         () => mockApp.getBankPrivacyStatus(),
       ).thenAnswer((_) async => const BankPrivacyStatus.unsupported());
+      when(() => mockApp.isVpnReadyForTether()).thenAnswer((_) async => true);
       when(
         () => mockApp.syncAutoShareOnVpn(
           autoShareOnVpn: any(named: 'autoShareOnVpn'),

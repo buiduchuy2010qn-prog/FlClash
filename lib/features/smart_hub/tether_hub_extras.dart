@@ -473,6 +473,36 @@ class TetherDesktopLanSections extends ConsumerWidget {
   }
 }
 
+List<Widget> buildTetherDesktopSlivers({
+  required WindowsHotspotBackend? backend,
+  required bool loadingAddresses,
+  required bool allowLan,
+  required bool isVpnRunning,
+  required bool applyingLan,
+  required String? applyError,
+  required List<String> addresses,
+  required String? activeIp,
+  required int mixedPort,
+  required ValueChanged<bool> onToggleAllowLan,
+  required ValueChanged<String> onSelectAddress,
+  required void Function(String host, int port) onOpenQr,
+}) => [
+  TetherHubWindowsSection(backend: backend),
+  TetherDesktopLanSections(
+    loadingAddresses: loadingAddresses,
+    allowLan: allowLan,
+    isVpnRunning: isVpnRunning,
+    applyingLan: applyingLan,
+    applyError: applyError,
+    addresses: addresses,
+    activeIp: activeIp,
+    mixedPort: mixedPort,
+    onToggleAllowLan: onToggleAllowLan,
+    onSelectAddress: onSelectAddress,
+    onOpenQr: onOpenQr,
+  ),
+];
+
 class TetherOemCompatSection extends StatelessWidget {
   const TetherOemCompatSection({
     super.key,
@@ -671,14 +701,6 @@ List<String> mergeAndroidProxyAddresses({
   for (final ip in validAddresses) {
     addIp(ip);
   }
-  // Avoid polluting the list with tun0 (172.19.x) or rmnet (10.x/100.64.x)
-  // from generic localIpProvider; only fall back to localIp if no interface
-  // address was detected and it is a standard 192.168.x LAN address.
-  if (validAddresses.isEmpty &&
-      localIp != null &&
-      localIp.trim().startsWith('192.168.')) {
-    addIp(localIp);
-  }
   return result;
 }
 
@@ -691,4 +713,58 @@ List<String> normalizeLanAddressList(List<String> raw) {
     cleaned.add(ip);
   }
   return cleaned;
+}
+
+String? retainSelectedLanAddress({
+  required bool isAndroidMode,
+  required String? current,
+  required String lanGatewayIp,
+  required String? localIp,
+  required List<String> cleaned,
+}) {
+  if (current == null) return null;
+  final validPool = isAndroidMode
+      ? mergeAndroidProxyAddresses(
+          lanGatewayIp: lanGatewayIp,
+          localIp: localIp,
+          addresses: cleaned,
+        )
+      : cleaned;
+  return validPool.contains(current) ? current : null;
+}
+
+int _activeSharingSheetCount = 0;
+DateTime? _sharingSheetOpeningAt;
+
+@visibleForTesting
+int get activeSharingSheetCount => _activeSharingSheetCount;
+
+@visibleForTesting
+void resetSharingSheetMountStateForTest() {
+  _activeSharingSheetCount = 0;
+  _sharingSheetOpeningAt = null;
+}
+
+bool canOpenSharingSheet() {
+  if (_activeSharingSheetCount > 0) return false;
+  final openingAt = _sharingSheetOpeningAt;
+  if (openingAt != null &&
+      DateTime.now().difference(openingAt) <
+          const Duration(milliseconds: 400)) {
+    return false;
+  }
+  return true;
+}
+
+void markSharingSheetOpening() => _sharingSheetOpeningAt = DateTime.now();
+
+void finishSharingSheetOpenAttempt() => _sharingSheetOpeningAt = null;
+
+void beginSharingSheetMount() {
+  _activeSharingSheetCount++;
+  _sharingSheetOpeningAt = null;
+}
+
+void endSharingSheetMount() {
+  if (_activeSharingSheetCount > 0) _activeSharingSheetCount--;
 }

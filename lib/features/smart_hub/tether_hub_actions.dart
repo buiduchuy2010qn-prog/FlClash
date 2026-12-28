@@ -14,6 +14,16 @@ import 'privilege_overview_section.dart';
 import 'tether_hub_extras.dart';
 import 'tether_prerequisites_section.dart';
 
+export 'tether_hub_extras.dart'
+    show
+        activeSharingSheetCount,
+        beginSharingSheetMount,
+        canOpenSharingSheet,
+        endSharingSheetMount,
+        finishSharingSheetOpenAttempt,
+        markSharingSheetOpening,
+        resetSharingSheetMountStateForTest;
+
 typedef TetherAndroidHubViewData = ({
   TetherShareMode shareMode,
   TetherModeAccess modeAccess,
@@ -35,8 +45,32 @@ typedef AndroidTetherSnapshot = ({
   bool rootActive,
   AdbPairingStatus pairingStatus,
   bool? vpnReady,
-  bool lanDenied,
+  bool? lanGranted,
 });
+
+const periodicBridgeProbeTimeout = Duration(seconds: 2);
+
+Future<T?> probeBridgeBounded<T>(
+  Future<T> Function() call, {
+  Duration timeout = periodicBridgeProbeTimeout,
+}) async {
+  try {
+    return await call().timeout(timeout);
+  } catch (_) {
+    return null;
+  }
+}
+
+bool isAndroidLanPermissionVerified({
+  required bool isAndroidMode,
+  required bool hasPlugin,
+  required int sdkInt,
+  required bool? lanGranted,
+}) =>
+    !isAndroidMode ||
+    !hasPlugin ||
+    (sdkInt > 0 && sdkInt < 37) ||
+    lanGranted == true;
 
 TetherAndroidHubViewData resolveTetherAndroidHubViewData({
   required ShizukuTetherStatus status,
@@ -102,14 +136,20 @@ String expectedNativeWaitMode(TetherShareMode mode) => switch (mode) {
   TetherShareMode.proxyLan => '',
 };
 
-Future<void> syncPreferredShareMode(
+Future<bool> syncPreferredShareMode(
   MobileAppPlugin? plugin,
-  String mode,
-) async {
-  if (plugin == null) return;
+  String mode, {
+  Duration timeout = const Duration(seconds: 4),
+}) async {
+  if (plugin == null) return true;
   try {
-    await plugin.setPreferredShareMode(mode);
-  } catch (_) {}
+    await plugin.setPreferredShareMode(mode).timeout(timeout);
+    return true;
+  } on TimeoutException {
+    return false;
+  } catch (_) {
+    return true;
+  }
 }
 
 Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
@@ -117,32 +157,45 @@ Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
   required SystemAction actions,
   required AdbPairingStatus fallbackPairing,
   required bool isVpnStarted,
+  int previousSdkInt = 0,
+  bool? previousLanGranted,
 }) async {
-  final (next, bank, gatewayIp, rootActive) = await (
-    plugin.getShizukuTetherStatus(),
-    actions.getBankPrivacyStatus(),
-    plugin.getHotspotLanGatewayIp(),
-    actions.isRootHotspotActive(),
+  final shouldProbePermEarly = previousSdkInt == 0 || previousSdkInt >= 37;
+  final (
+    nextOpt,
+    bankOpt,
+    gatewayOpt,
+    rootOpt,
+    pairingOpt,
+    vpnOpt,
+    permEarly,
+  ) = await (
+    probeBridgeBounded(plugin.getShizukuTetherStatus),
+    probeBridgeBounded(actions.getBankPrivacyStatus),
+    probeBridgeBounded(plugin.getHotspotLanGatewayIp),
+    probeBridgeBounded(actions.isRootHotspotActive),
+    probeBridgeBounded(actions.getAdbPairingStatus),
+    isVpnStarted
+        ? probeBridgeBounded(plugin.isVpnReadyForTether)
+        : Future<bool?>.value(false),
+    shouldProbePermEarly
+        ? probeBridgeBounded(plugin.hasLocalNetworkPermission)
+        : Future<bool?>.value(null),
   ).wait;
-  AdbPairingStatus pairing = fallbackPairing;
-  try {
-    pairing = await actions.getAdbPairingStatus();
-  } catch (_) {}
-  bool? vpnReady = next.vpnReady;
-  if (isVpnStarted) {
-    try {
-      vpnReady = await plugin.isVpnReadyForTether();
-    } catch (_) {
-      vpnReady = next.vpnReady;
-    }
+  final next = nextOpt ?? const ShizukuTetherStatus.unsupported();
+  final bank = bankOpt ?? const BankPrivacyStatus.unsupported();
+  final gatewayIp = gatewayOpt ?? '';
+  final rootActive = rootOpt ?? false;
+  final pairing = pairingOpt ?? fallbackPairing;
+  final vpnReady = isVpnStarted ? (vpnOpt ?? false) : false;
+  bool? lanGranted;
+  if (next.sdkInt > 0 && next.sdkInt < 37) {
+    lanGranted = true;
   } else {
-    vpnReady = false;
-  }
-  var lanDenied = false;
-  if (next.sdkInt >= 37) {
-    try {
-      lanDenied = !await plugin.hasLocalNetworkPermission();
-    } catch (_) {}
+    final probed = shouldProbePermEarly
+        ? permEarly
+        : await probeBridgeBounded(plugin.hasLocalNetworkPermission);
+    lanGranted = probed ?? (previousLanGranted == false ? false : null);
   }
   return (
     status: next,
@@ -151,14 +204,12 @@ Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
     rootActive: rootActive,
     pairingStatus: pairing,
     vpnReady: vpnReady,
-    lanDenied: lanDenied,
+    lanGranted: lanGranted,
   );
 }
 
 /// Polls native Android VPN readiness until the tunnel is live (not starting
-/// or in Standby). Fails closed if the bridge throws or times out. Uses an
-/// elapsed step budget instead of wall-clock `DateTime.now()` so FakeAsync
-/// widget tests terminate deterministically.
+/// or in Standby). Fails closed if the bridge throws, times out, or VPN stops.
 Future<bool> waitForVpnReadyForTether({
   required MobileAppPlugin plugin,
   required bool Function() isVpnStarted,
@@ -166,41 +217,94 @@ Future<bool> waitForVpnReadyForTether({
   Duration timeout = const Duration(seconds: 8),
   Duration pollInterval = const Duration(milliseconds: 250),
   Future<void> Function(Duration)? delay,
+  DateTime Function()? now,
 }) async {
   final wait = delay ?? Future<void>.delayed;
+  final readNow = now ?? DateTime.now;
   var elapsed = Duration.zero;
   while (true) {
     if (isCancelled()) return false;
+    final remaining = timeout - elapsed;
     if (isVpnStarted()) {
+      if (remaining <= Duration.zero) return false;
+      final startedAt = readNow();
       try {
-        final ready = await plugin.isVpnReadyForTether();
-        if (isCancelled()) return false;
+        final ready = await plugin.isVpnReadyForTether().timeout(remaining);
+        final callElapsed = readNow().difference(startedAt);
+        if (callElapsed > Duration.zero) elapsed += callElapsed;
+        if (isCancelled() || !isVpnStarted() || elapsed > timeout) {
+          return false;
+        }
         if (ready) return true;
+      } on TimeoutException {
+        return false;
       } catch (_) {
         return false;
       }
     }
     if (elapsed >= timeout) return false;
-    final remaining = timeout - elapsed;
-    final step = pollInterval <= remaining ? pollInterval : remaining;
+    final left = timeout - elapsed;
+    final step = pollInterval <= left ? pollInterval : left;
+    final waitStart = readNow();
     await wait(step);
-    elapsed += step;
+    final waitElapsed = readNow().difference(waitStart);
+    elapsed += waitElapsed > step ? waitElapsed : step;
   }
+}
+
+Future<void> startVpnWithErrorBanner({
+  required WidgetRef ref,
+  required bool Function() isMounted,
+}) async {
+  try {
+    await ensureVpnStartedForHotspot(ref: ref, isMounted: isMounted);
+  } catch (e) {
+    if (isMounted()) {
+      dialogs.showBanner(compactError(e), level: BannerLevel.error);
+    }
+  }
+}
+
+bool shouldDisarmOnModeSelect(
+  TetherShareMode next, {
+  required ShizukuTetherStatus status,
+  required bool? liveRootActive,
+}) =>
+    next == TetherShareMode.proxyLan ||
+    (status.waitHotspotArmed &&
+        status.waitHotspotMode != expectedNativeWaitMode(next)) ||
+    status.waitHotspotPausedByBank ||
+    (next == TetherShareMode.rootIptables && status.active) ||
+    (next == TetherShareMode.autoTesttun && liveRootActive == true);
+
+int? nextLiveExtraSeconds({
+  required ShizukuTetherStatus status,
+  required bool isVpnStarted,
+  required bool? liveRootActive,
+  required DateTime syncedAt,
+  required int currentExtra,
+}) {
+  if (!status.active && (!isVpnStarted || liveRootActive != true)) return null;
+  final elapsed = DateTime.now().difference(syncedAt).inSeconds.clamp(0, 60);
+  return elapsed == currentExtra ? null : elapsed;
 }
 
 Future<bool> handleLocalNetworkFix({
   required MobileAppPlugin? plugin,
   required AppLocalizations l,
   required bool Function() isMounted,
+  bool Function()? isCancelled,
 }) async {
-  if (plugin == null) return false;
+  if (plugin == null || !isMounted() || isCancelled?.call() == true) {
+    return false;
+  }
   var granted = false;
   try {
     granted = await plugin.requestLocalNetworkPermission(userInitiated: true);
   } catch (_) {
     granted = false;
   }
-  if (!granted && isMounted()) {
+  if (!granted && isMounted() && isCancelled?.call() != true) {
     dialogs.showBanner(
       l.tetherLocalNetOpenSettingsTip,
       level: BannerLevel.warning,
@@ -225,23 +329,34 @@ Future<bool> prepareAndroidProxyLanToggle({
   required void Function(bool ready) onVpnReady,
   required void Function() persistProxyLanPreference,
   required Future<void> Function() disarmConflictingModes,
+  bool Function()? isLanDeniedNow,
+  bool Function()? needsLanReverify,
+  bool Function()? isVpnStillReady,
+  String? previousPreferredMode,
+  bool Function()? shouldRestorePreferredMode,
   Duration vpnReadyTimeout = const Duration(seconds: 8),
   Duration vpnReadyPollInterval = const Duration(milliseconds: 250),
+  Duration saveModeTimeout = const Duration(seconds: 4),
   Future<void> Function(Duration)? delay,
 }) async {
+  bool lanDenied() => isLanDeniedNow?.call() ?? false;
+  bool vpnReadyNow() => isVpnStillReady?.call() ?? true;
   if (lanPermissionDenied) {
-    await onFixLocalNetwork();
+    if (!isCancelled()) await onFixLocalNetwork();
     return false;
   }
-  if (sdkInt >= 37) {
-    final hasPerm = await plugin.hasLocalNetworkPermission();
-    if (!hasPerm) {
-      onMarkLanDenied();
-      await onFixLocalNetwork();
+  if (sdkInt == 0 || sdkInt >= 37) {
+    final hasPerm = await probeBridgeBounded(plugin.hasLocalNetworkPermission);
+    if (isCancelled()) return false;
+    if (hasPerm != true) {
+      if (hasPerm == false) onMarkLanDenied();
+      if (!isCancelled()) await onFixLocalNetwork();
       return false;
     }
   }
+  if (isCancelled()) return false;
   if (!await ensureVpnStarted()) return false;
+  if (isCancelled() || !isVpnStarted() || lanDenied()) return false;
   final ready = await waitForVpnReadyForTether(
     plugin: plugin,
     isVpnStarted: isVpnStarted,
@@ -250,18 +365,57 @@ Future<bool> prepareAndroidProxyLanToggle({
     pollInterval: vpnReadyPollInterval,
     delay: delay,
   );
-  if (!ready) {
-    if (!isCancelled()) {
+  if (!ready || isCancelled() || !isVpnStarted() || lanDenied()) {
+    if (!ready && !isCancelled()) {
       onVpnReady(false);
       dialogs.showBanner(l.tetherVpnNotReadyTip, level: BannerLevel.warning);
     }
     return false;
   }
   onVpnReady(true);
-  persistProxyLanPreference();
-  await syncPreferredShareMode(plugin, TetherShareMode.proxyLan.name);
+  void restoreNativeMode() {
+    final prev = previousPreferredMode;
+    if (prev != null &&
+        prev != TetherShareMode.proxyLan.name &&
+        (shouldRestorePreferredMode?.call() ?? true)) {
+      unawaited(syncPreferredShareMode(plugin, prev));
+    }
+  }
+
+  final synced = await syncPreferredShareMode(
+    plugin,
+    TetherShareMode.proxyLan.name,
+    timeout: saveModeTimeout,
+  );
+  if (!synced ||
+      isCancelled() ||
+      !isVpnStarted() ||
+      !vpnReadyNow() ||
+      lanDenied()) {
+    restoreNativeMode();
+    return false;
+  }
+  if ((sdkInt == 0 || sdkInt >= 37) && (needsLanReverify?.call() ?? false)) {
+    final rechecked = await probeBridgeBounded(
+      plugin.hasLocalNetworkPermission,
+    );
+    if (rechecked != true) {
+      if (rechecked == false) onMarkLanDenied();
+      restoreNativeMode();
+      return false;
+    }
+    if (isCancelled() || !isVpnStarted() || !vpnReadyNow()) {
+      restoreNativeMode();
+      return false;
+    }
+  }
   await disarmConflictingModes();
-  return !isCancelled();
+  if (isCancelled() || !isVpnStarted() || !vpnReadyNow() || lanDenied()) {
+    restoreNativeMode();
+    return false;
+  }
+  persistProxyLanPreference();
+  return true;
 }
 
 typedef WaitToggleOutcome = ({
@@ -395,14 +549,20 @@ Future<void> executeStartSystemHotspotNow({
   required void Function(ShizukuTetherStatus next) onStatus,
   required VoidCallback onRefresh,
 }) async {
-  if (!await ensureVpnStarted()) return;
-  final next = await plugin.startSystemHotspotNow();
-  if (!isMounted()) return;
-  onStatus(next);
-  if (!next.wifiHotspotActive && next.lastError.isNotEmpty) {
-    dialogs.showBanner(next.lastError, level: BannerLevel.error);
+  try {
+    if (!await ensureVpnStarted()) return;
+    final next = await plugin.startSystemHotspotNow();
+    if (!isMounted()) return;
+    onStatus(next);
+    if (!next.wifiHotspotActive && next.lastError.isNotEmpty) {
+      dialogs.showBanner(next.lastError, level: BannerLevel.error);
+    }
+    onRefresh();
+  } catch (e) {
+    if (isMounted()) {
+      dialogs.showBanner(compactError(e), level: BannerLevel.error);
+    }
   }
-  onRefresh();
 }
 
 Future<void> executeRootAccessCheck({
@@ -484,11 +644,10 @@ TetherAndroidHubViewData buildTetherAndroidHubData({
   required int mixedPort,
   required bool hideIp,
   required bool lanPermissionDenied,
+  bool applyingLan = false,
 }) {
   final effectiveVpnReady =
-      isVpnRunning &&
-      (!isAndroidWithPlugin ||
-          (vpnReadyConfirmed ?? (status.vpnReady ?? runningVpnEnable)));
+      isVpnRunning && (!isAndroidWithPlugin || vpnReadyConfirmed == true);
   return resolveTetherAndroidHubViewData(
     status: status,
     hasRootBase: hasRootBase,
@@ -500,7 +659,7 @@ TetherAndroidHubViewData buildTetherAndroidHubData({
     localIp: localIp,
     addresses: addresses,
     selectedAddress: selectedAddress,
-    allowLan: allowLan,
+    allowLan: allowLan && !applyingLan,
     isVpnRunning: effectiveVpnReady,
     mixedPort: mixedPort,
     hideIp: hideIp,
@@ -514,6 +673,7 @@ TetherModePrerequisites buildTetherHubPrerequisites(
   required ShizukuTetherStatus status,
   required BankPrivacyStatus? bankPrivacy,
   required bool lanPermissionDenied,
+  bool lanPermissionVerified = true,
 }) => evaluateTetherModePrerequisites(
   l,
   mode: data.shareMode,
@@ -529,6 +689,7 @@ TetherModePrerequisites buildTetherHubPrerequisites(
   ),
   hasDetectedProxyAddress: data.hasDetectedProxyAddress,
   lanPermissionDenied: lanPermissionDenied,
+  lanPermissionVerified: lanPermissionVerified,
 );
 
 void dispatchTetherRequirementFix({
@@ -583,7 +744,10 @@ void showWaitHotspotToggleBanner(
 Future<bool> ensureVpnStartedForHotspot({
   required WidgetRef ref,
   required bool Function() isMounted,
+  bool Function()? isCancelled,
 }) async {
+  bool aborted() => !isMounted() || isCancelled?.call() == true;
+  if (aborted()) return false;
   final wasVpnEnabled = ref.read(vpnSettingProvider).enable;
   if (!wasVpnEnabled) {
     ref
@@ -592,84 +756,15 @@ Future<bool> ensureVpnStartedForHotspot({
     final shared = ref.read(sharedStateProvider);
     await preferences.saveShareState(shared);
     await service?.syncState(shared.needSyncSharedState);
-    if (!isMounted()) return false;
+    if (aborted()) return false;
   }
   if (!ref.read(isStartProvider) ||
       ref.read(coreStatusProvider) != CoreStatus.connected) {
+    if (aborted()) return false;
     await ref.read(setupActionProvider.notifier).setRunning(true);
   } else if (!wasVpnEnabled) {
+    if (aborted()) return false;
     await ref.read(setupActionProvider.notifier).restartVpn();
   }
-  return isMounted();
-}
-
-void focusTetherPermissionGuide({
-  required BuildContext context,
-  required GlobalKey guideKey,
-  required TetherShareMode mode,
-  required int sdkInt,
-  required bool hasRoot,
-  bool requiresAndroid11 = false,
-}) {
-  if (guideKey.currentContext case final guideCtx?) {
-    unawaited(
-      Scrollable.ensureVisible(
-        guideCtx,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      ),
-    );
-  }
-  dialogs.showBanner(
-    resolveTetherPermissionHint(
-      context.appLocalizations,
-      mode: mode,
-      sdkInt: sdkInt,
-      hasRoot: hasRoot,
-      requiresAndroid11: requiresAndroid11,
-    ),
-    level: BannerLevel.warning,
-  );
-}
-
-int _activeSharingSheetCount = 0;
-DateTime? _sharingSheetOpeningAt;
-
-@visibleForTesting
-int get activeSharingSheetCount => _activeSharingSheetCount;
-
-@visibleForTesting
-void resetSharingSheetMountStateForTest() {
-  _activeSharingSheetCount = 0;
-  _sharingSheetOpeningAt = null;
-}
-
-bool canOpenSharingSheet() {
-  if (_activeSharingSheetCount > 0) return false;
-  final openingAt = _sharingSheetOpeningAt;
-  if (openingAt != null &&
-      DateTime.now().difference(openingAt) <
-          const Duration(milliseconds: 400)) {
-    return false;
-  }
-  return true;
-}
-
-void markSharingSheetOpening() {
-  _sharingSheetOpeningAt = DateTime.now();
-}
-
-void finishSharingSheetOpenAttempt() {
-  _sharingSheetOpeningAt = null;
-}
-
-void beginSharingSheetMount() {
-  _activeSharingSheetCount++;
-  _sharingSheetOpeningAt = null;
-}
-
-void endSharingSheetMount() {
-  if (_activeSharingSheetCount > 0) {
-    _activeSharingSheetCount--;
-  }
+  return !aborted();
 }
