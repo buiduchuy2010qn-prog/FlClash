@@ -130,26 +130,82 @@ TetherAndroidHubViewData resolveTetherAndroidHubViewData({
   );
 }
 
-String expectedNativeWaitMode(TetherShareMode mode) => switch (mode) {
-  TetherShareMode.autoTesttun => 'auto_testtun',
-  TetherShareMode.rootIptables => 'root_iptables',
-  TetherShareMode.proxyLan => '',
-};
+int _preferredShareModeVersion = 0;
+String? _latestConfirmedPreferredShareMode;
+bool _hasConfirmedPreferredShareMode = false;
+
+void recordConfirmedPreferredShareMode(String? mode) {
+  _preferredShareModeVersion++;
+  _latestConfirmedPreferredShareMode = mode;
+  _hasConfirmedPreferredShareMode = true;
+}
+
+Future<({bool ok, bool timedOut})> _syncPreferredShareModeDetailed(
+  MobileAppPlugin? plugin,
+  String mode, {
+  Duration timeout = const Duration(seconds: 4),
+  void Function()? onLateCompletion,
+}) async {
+  if (plugin == null) return (ok: true, timedOut: false);
+  var timedOut = false;
+  try {
+    final call = plugin.setPreferredShareMode(mode);
+    if (onLateCompletion != null) {
+      unawaited(
+        call.then(
+          (_) {
+            if (timedOut) onLateCompletion();
+          },
+          onError: (_) {
+            if (timedOut) onLateCompletion();
+          },
+        ),
+      );
+    }
+    final ok = await call.timeout(timeout);
+    return (ok: ok, timedOut: false);
+  } on TimeoutException {
+    timedOut = true;
+    return (ok: false, timedOut: true);
+  } catch (_) {
+    return (ok: false, timedOut: false);
+  }
+}
 
 Future<bool> syncPreferredShareMode(
   MobileAppPlugin? plugin,
   String mode, {
   Duration timeout = const Duration(seconds: 4),
 }) async {
-  if (plugin == null) return true;
-  try {
-    await plugin.setPreferredShareMode(mode).timeout(timeout);
-    return true;
-  } on TimeoutException {
-    return false;
-  } catch (_) {
-    return true;
+  final outcome = await _syncPreferredShareModeDetailed(
+    plugin,
+    mode,
+    timeout: timeout,
+  );
+  return outcome.ok;
+}
+
+Future<void> _restorePreferredShareMode({
+  required MobileAppPlugin plugin,
+  required int startVersion,
+  required String? previousMode,
+  required bool isLateWrite,
+}) async {
+  final hasNewerChoice = _preferredShareModeVersion != startVersion;
+  if (hasNewerChoice && !isLateWrite) return;
+  final target = hasNewerChoice && _hasConfirmedPreferredShareMode
+      ? _latestConfirmedPreferredShareMode
+      : previousMode;
+  final clean = (target != null && target.trim().isNotEmpty)
+      ? target.trim()
+      : null;
+  if (clean == null) {
+    await preferences.setTetherPreferredShareMode(null);
+    return;
   }
+  if (clean == TetherShareMode.proxyLan.name && !hasNewerChoice) return;
+  await preferences.setTetherPreferredShareMode(clean);
+  await syncPreferredShareMode(plugin, clean);
 }
 
 Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
@@ -265,30 +321,6 @@ Future<void> startVpnWithErrorBanner({
   }
 }
 
-bool shouldDisarmOnModeSelect(
-  TetherShareMode next, {
-  required ShizukuTetherStatus status,
-  required bool? liveRootActive,
-}) =>
-    next == TetherShareMode.proxyLan ||
-    (status.waitHotspotArmed &&
-        status.waitHotspotMode != expectedNativeWaitMode(next)) ||
-    status.waitHotspotPausedByBank ||
-    (next == TetherShareMode.rootIptables && status.active) ||
-    (next == TetherShareMode.autoTesttun && liveRootActive == true);
-
-int? nextLiveExtraSeconds({
-  required ShizukuTetherStatus status,
-  required bool isVpnStarted,
-  required bool? liveRootActive,
-  required DateTime syncedAt,
-  required int currentExtra,
-}) {
-  if (!status.active && (!isVpnStarted || liveRootActive != true)) return null;
-  final elapsed = DateTime.now().difference(syncedAt).inSeconds.clamp(0, 60);
-  return elapsed == currentExtra ? null : elapsed;
-}
-
 Future<bool> handleLocalNetworkFix({
   required MobileAppPlugin? plugin,
   required AppLocalizations l,
@@ -333,7 +365,6 @@ Future<bool> prepareAndroidProxyLanToggle({
   bool Function()? needsLanReverify,
   bool Function()? isVpnStillReady,
   String? previousPreferredMode,
-  bool Function()? shouldRestorePreferredMode,
   Duration vpnReadyTimeout = const Duration(seconds: 8),
   Duration vpnReadyPollInterval = const Duration(milliseconds: 250),
   Duration saveModeTimeout = const Duration(seconds: 4),
@@ -373,26 +404,32 @@ Future<bool> prepareAndroidProxyLanToggle({
     return false;
   }
   onVpnReady(true);
-  void restoreNativeMode() {
-    final prev = previousPreferredMode;
-    if (prev != null &&
-        prev != TetherShareMode.proxyLan.name &&
-        (shouldRestorePreferredMode?.call() ?? true)) {
-      unawaited(syncPreferredShareMode(plugin, prev));
-    }
-  }
+  final startVersion = _preferredShareModeVersion;
+  var aborted = false;
+  Future<void> restore({required bool isLateWrite}) =>
+      _restorePreferredShareMode(
+        plugin: plugin,
+        startVersion: startVersion,
+        previousMode: previousPreferredMode,
+        isLateWrite: isLateWrite,
+      );
 
-  final synced = await syncPreferredShareMode(
+  final syncOutcome = await _syncPreferredShareModeDetailed(
     plugin,
     TetherShareMode.proxyLan.name,
     timeout: saveModeTimeout,
+    onLateCompletion: () {
+      if (aborted) unawaited(restore(isLateWrite: true));
+    },
   );
-  if (!synced ||
-      isCancelled() ||
-      !isVpnStarted() ||
-      !vpnReadyNow() ||
-      lanDenied()) {
-    restoreNativeMode();
+  if (!syncOutcome.ok) {
+    aborted = true;
+    if (syncOutcome.timedOut) await restore(isLateWrite: false);
+    return false;
+  }
+  if (isCancelled() || !isVpnStarted() || !vpnReadyNow() || lanDenied()) {
+    aborted = true;
+    await restore(isLateWrite: false);
     return false;
   }
   if ((sdkInt == 0 || sdkInt >= 37) && (needsLanReverify?.call() ?? false)) {
@@ -401,19 +438,23 @@ Future<bool> prepareAndroidProxyLanToggle({
     );
     if (rechecked != true) {
       if (rechecked == false) onMarkLanDenied();
-      restoreNativeMode();
+      aborted = true;
+      await restore(isLateWrite: false);
       return false;
     }
     if (isCancelled() || !isVpnStarted() || !vpnReadyNow()) {
-      restoreNativeMode();
+      aborted = true;
+      await restore(isLateWrite: false);
       return false;
     }
   }
   await disarmConflictingModes();
   if (isCancelled() || !isVpnStarted() || !vpnReadyNow() || lanDenied()) {
-    restoreNativeMode();
+    aborted = true;
+    await restore(isLateWrite: false);
     return false;
   }
+  recordConfirmedPreferredShareMode(TetherShareMode.proxyLan.name);
   persistProxyLanPreference();
   return true;
 }
@@ -436,9 +477,21 @@ Future<WaitToggleOutcome?> executeWaitHotspotModeToggle({
 }) async {
   final isRoot = mode == TetherShareMode.rootIptables;
   if (enable) {
-    persistPreferredMode();
-    await syncPreferredShareMode(plugin, mode.name);
+    final synced = await syncPreferredShareMode(plugin, mode.name);
     if (!isMounted()) return null;
+    if (!synced) {
+      final current =
+          await probeBridgeBounded(plugin.getShizukuTetherStatus) ??
+          const ShizukuTetherStatus.unsupported();
+      return (
+        status: current,
+        armedOk: false,
+        liveRoot: false,
+        errorMessage: l.tetherWaitHotspotArmFailedTip,
+      );
+    }
+    recordConfirmedPreferredShareMode(mode.name);
+    persistPreferredMode();
   }
   final nativeMode = expectedNativeWaitMode(mode);
   final next = await plugin.setWaitHotspotMode(
@@ -691,55 +744,6 @@ TetherModePrerequisites buildTetherHubPrerequisites(
   lanPermissionDenied: lanPermissionDenied,
   lanPermissionVerified: lanPermissionVerified,
 );
-
-void dispatchTetherRequirementFix({
-  required TetherRequirementId id,
-  required TetherShareMode mode,
-  required bool lanPermissionDenied,
-  required MobileAppPlugin? plugin,
-  required void Function({bool requiresAndroid11}) onFocusGuide,
-  required VoidCallback onCheckRoot,
-  required VoidCallback onOpenBankPrivacy,
-  required VoidCallback onStartVpn,
-  required VoidCallback onFixLocalNetwork,
-}) {
-  switch (id) {
-    case TetherRequirementId.sdk11:
-      onFocusGuide(requiresAndroid11: true);
-    case TetherRequirementId.privilege:
-      onFocusGuide();
-    case TetherRequirementId.rootAccess:
-      onFocusGuide();
-      onCheckRoot();
-    case TetherRequirementId.bankPrivacy:
-      onOpenBankPrivacy();
-    case TetherRequirementId.vpnRunning:
-      onStartVpn();
-    case TetherRequirementId.localNetwork:
-      onFixLocalNetwork();
-    case TetherRequirementId.lanOrHotspot:
-      if (lanPermissionDenied) {
-        onFixLocalNetwork();
-      } else {
-        unawaited(plugin?.openTetheringSettings());
-      }
-  }
-}
-
-void showWaitHotspotToggleBanner(
-  AppLocalizations l, {
-  required bool enable,
-  required bool isSharingNow,
-}) {
-  dialogs.showBanner(
-    !enable
-        ? l.tetherWaitHotspotDisabledTip
-        : (isSharingNow
-              ? l.tetherWaitHotspotSharingTip
-              : l.tetherWaitHotspotArmedTip),
-    level: enable ? BannerLevel.success : BannerLevel.info,
-  );
-}
 
 Future<bool> ensureVpnStartedForHotspot({
   required WidgetRef ref,

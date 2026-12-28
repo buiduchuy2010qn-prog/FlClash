@@ -79,9 +79,11 @@ internal class AppTetherChannel(
 
             "setPreferredShareMode" -> reply(result) {
                 val mode = call.argument<String>("mode").orEmpty()
-                ShizukuTetherPrefs.writePreferredShareModeSync(application, mode)
-                HotspotTileService.requestSync(application)
-                true
+                val committed = ShizukuTetherPrefs.writePreferredShareModeSync(application, mode)
+                if (committed) {
+                    HotspotTileService.requestSync(application)
+                }
+                committed
             }
 
             "isVpnReadyForTether" -> reply(result) {

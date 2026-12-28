@@ -41,7 +41,7 @@ class Task4V0999HardeningTest {
         )
     }
 
-    private class InMemoryPrefsStore {
+    private class InMemoryPrefsStore(var commitResult: Boolean = true) {
         private val buckets = mutableMapOf<String, MutableMap<String, Any?>>()
         var lastCommitCount = 0
 
@@ -95,9 +95,13 @@ class Task4V0999HardeningTest {
                         null
                     }
                     "commit" -> {
-                        flush(target, staged)
+                        if (commitResult) {
+                            flush(target, staged)
+                        } else {
+                            staged.clear()
+                        }
                         lastCommitCount++
-                        true
+                        commitResult
                     }
                     else -> proxyRef
                 }
@@ -732,5 +736,36 @@ class Task4V0999HardeningTest {
         assertTrue(RootHotspotManager.buildDisableScript().contains("FLCLASH_HOTSPOT_OK"))
         assertTrue(RootHotspotManager.buildReadClientsScript().contains("===NEIGH==="))
         assertNull(RootHotspotManager.parseTunRouteTable("default via 10.0.0.1 dev wlan0", "tun0"))
+    }
+
+    @Test
+    fun setPreferredShareModePropagatesCommitFailureAndClearsOnEmpty() {
+        val store = InMemoryPrefsStore(commitResult = true)
+        val ctx = store.context()
+        val channel = AppTetherChannel(
+            application = ctx,
+            systemActions = AppSystemActions(ctx) { null },
+            reply = { result, block ->
+                val value = runBlocking { block() }
+                result.success(value)
+            },
+            onMainThread = { it() },
+        )
+
+        val saveOk = CapturingResult()
+        assertTrue(channel.handle(MethodCall("setPreferredShareMode", mapOf("mode" to "proxyLan")), saveOk))
+        assertEquals(true, saveOk.successValue)
+        assertEquals(ShizukuTetherPrefs.MODE_PROXY_LAN, ShizukuTetherPrefs.readExplicitPreferredShareMode(ctx))
+
+        val clearOk = CapturingResult()
+        assertTrue(channel.handle(MethodCall("setPreferredShareMode", mapOf("mode" to "")), clearOk))
+        assertEquals(true, clearOk.successValue)
+        assertNull(ShizukuTetherPrefs.readExplicitPreferredShareMode(ctx))
+
+        store.commitResult = false
+        val saveFail = CapturingResult()
+        assertTrue(channel.handle(MethodCall("setPreferredShareMode", mapOf("mode" to "proxyLan")), saveFail))
+        assertEquals(false, saveFail.successValue)
+        assertNull(ShizukuTetherPrefs.readExplicitPreferredShareMode(ctx))
     }
 }

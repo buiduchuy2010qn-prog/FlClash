@@ -544,3 +544,48 @@ class SystemPrivilegeOverviewSection extends StatelessWidget {
     );
   }
 }
+
+String expectedNativeWaitMode(TetherShareMode mode) => switch (mode) {
+  TetherShareMode.autoTesttun => 'auto_testtun',
+  TetherShareMode.rootIptables => 'root_iptables',
+  TetherShareMode.proxyLan => '',
+};
+
+bool shouldDisarmOnModeSelect(
+  TetherShareMode next, {
+  required ShizukuTetherStatus status,
+  required bool? liveRootActive,
+}) =>
+    next == TetherShareMode.proxyLan ||
+    (status.waitHotspotArmed &&
+        status.waitHotspotMode != expectedNativeWaitMode(next)) ||
+    status.waitHotspotPausedByBank ||
+    (next == TetherShareMode.rootIptables && status.active) ||
+    (next == TetherShareMode.autoTesttun && liveRootActive == true);
+
+int? nextLiveExtraSeconds({
+  required ShizukuTetherStatus status,
+  required bool isVpnStarted,
+  required bool? liveRootActive,
+  required DateTime syncedAt,
+  required int currentExtra,
+}) {
+  if (!status.active && (!isVpnStarted || liveRootActive != true)) return null;
+  final elapsed = DateTime.now().difference(syncedAt).inSeconds.clamp(0, 60);
+  return elapsed == currentExtra ? null : elapsed;
+}
+
+void showWaitHotspotToggleBanner(
+  AppLocalizations l, {
+  required bool enable,
+  required bool isSharingNow,
+}) {
+  dialogs.showBanner(
+    !enable
+        ? l.tetherWaitHotspotDisabledTip
+        : (isSharingNow
+              ? l.tetherWaitHotspotSharingTip
+              : l.tetherWaitHotspotArmedTip),
+    level: enable ? BannerLevel.success : BannerLevel.info,
+  );
+}

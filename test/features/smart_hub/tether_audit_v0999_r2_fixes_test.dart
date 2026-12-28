@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/smart_hub/privilege_overview_section.dart';
+import 'package:fl_clash/features/smart_hub/tether_hub_actions.dart';
 import 'package:fl_clash/features/smart_hub/tether_hub_sheet.dart';
+import 'package:fl_clash/features/smart_hub/tether_mode_selector.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/vpn_manager.dart';
 import 'package:fl_clash/plugins/app.dart';
@@ -11,11 +13,13 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/widgets/quick_control.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../../helpers/test_app.dart';
 
@@ -583,6 +587,183 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.tetherHotspotStarting), findsNothing);
       hungSave.complete(true);
+      await _close(tester);
+    },
+  );
+
+  testWidgets(
+    'v0.9.100 audit (R59-R61, R69-R70): failed or timed-out native mode save aborts Proxy LAN and Wait Hotspot arming',
+    (tester) async {
+      final app = _MockApp();
+      final setup = _RecordingSetup();
+      _stubBase(
+        app,
+        getStatus: () => _status(),
+        getGateway: () => '192.168.42.1',
+        getPerm: () => true,
+        getVpnReady: () => true,
+      );
+      when(
+        () => app.setPreferredShareMode(any()),
+      ).thenAnswer((_) async => false);
+      expect(await syncPreferredShareMode(app, 'proxyLan'), isFalse);
+
+      when(
+        () => app.setPreferredShareMode(any()),
+      ).thenThrow(PlatformException(code: 'PLATFORM_ERROR'));
+      expect(await syncPreferredShareMode(app, 'proxyLan'), isFalse);
+
+      when(
+        () => app.setPreferredShareMode(any()),
+      ).thenThrow(MissingPluginException());
+      expect(await syncPreferredShareMode(app, 'proxyLan'), isFalse);
+
+      final c = _createContainer(app, setup);
+      addTearDown(c.dispose);
+      c.read(tetherPreferredShareModeProvider.notifier).value = 'autoTesttun';
+      await _mount(
+        tester,
+        c,
+        TetherHubSheet(
+          showAndroidControls: true,
+          initialMode: TetherShareMode.proxyLan,
+          loadLanAddresses: () async => const ['192.168.42.1'],
+        ),
+      );
+      final l = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l.tetherProxyToggleTitle));
+      await tester.pumpAndSettle();
+      expect(c.read(patchClashConfigProvider).allowLan, isFalse);
+      expect(setup.applies, 0);
+
+      // R69/R70: executeWaitHotspotModeToggle must not arm on save failure.
+      var armCalls = 0;
+      when(
+        () => app.setWaitHotspotMode(
+          enabled: any(named: 'enabled'),
+          mode: any(named: 'mode'),
+        ),
+      ).thenAnswer((_) async {
+        armCalls++;
+        return _status();
+      });
+      var persisted = 0;
+      final out = await executeWaitHotspotModeToggle(
+        plugin: app,
+        actions: c.read(systemActionProvider.notifier),
+        l: l,
+        mode: TetherShareMode.autoTesttun,
+        enable: true,
+        persistPreferredMode: () => persisted++,
+        isMounted: () => true,
+      );
+      expect(out?.armedOk, isFalse);
+      expect(armCalls, 0);
+      expect(persisted, 0);
+      await _close(tester);
+    },
+  );
+
+  testWidgets(
+    'v0.9.100 audit (R63/R65/R72/R74): reconciles late write after timeout, clears null initial mode, and never clobbers reopened Hub choice',
+    (tester) async {
+      const storeKey = 'flutter.tether_preferred_share_mode_v1';
+      final store = SharedPreferencesStorePlatform.instance;
+      final app = _MockApp();
+      final setup = _RecordingSetup();
+      _stubBase(
+        app,
+        getStatus: () => _status(),
+        getGateway: () => '192.168.42.1',
+        getPerm: () => true,
+        getVpnReady: () => true,
+      );
+
+      // R74: null initial preference -> cancel removes proxyLan from store.
+      final gateNull = Completer<bool>();
+      when(() => app.setPreferredShareMode(any())).thenAnswer((inv) async {
+        final mode = inv.positionalArguments.single as String;
+        await store.setValue('String', storeKey, mode);
+        if (mode == 'proxyLan' && !gateNull.isCompleted) return gateNull.future;
+        return true;
+      });
+      final c1 = _createContainer(app, setup);
+      addTearDown(c1.dispose);
+      final showHub = ValueNotifier(true);
+      addTearDown(showHub.dispose);
+      await _mount(
+        tester,
+        c1,
+        ValueListenableBuilder<bool>(
+          valueListenable: showHub,
+          builder: (_, visible, _) => visible
+              ? TetherHubSheet(
+                  showAndroidControls: true,
+                  initialMode: TetherShareMode.proxyLan,
+                  loadLanAddresses: () async => const ['192.168.42.1'],
+                )
+              : const SizedBox.shrink(),
+        ),
+      );
+      final l = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l.tetherProxyToggleTitle));
+      await tester.pump();
+      showHub.value = false;
+      await tester.pumpAndSettle();
+      gateNull.complete(true);
+      await tester.pumpAndSettle();
+      expect((await store.getAll())[storeKey], isNull);
+
+      // R63/R65: late write after 4s timeout is reconciled back to autoTesttun.
+      await preferences.setTetherPreferredShareMode('autoTesttun');
+      c1.read(tetherPreferredShareModeProvider.notifier).value = 'autoTesttun';
+      final lateGate = Completer<void>();
+      var firstProxy = true;
+      when(() => app.setPreferredShareMode(any())).thenAnswer((inv) async {
+        final mode = inv.positionalArguments.single as String;
+        if (mode == 'proxyLan' && firstProxy) {
+          firstProxy = false;
+          await lateGate.future;
+        }
+        await store.setValue('String', storeKey, mode);
+        return true;
+      });
+      showHub.value = true;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.tetherProxyToggleTitle));
+      await tester.pump(const Duration(milliseconds: 4100));
+      lateGate.complete();
+      await tester.pumpAndSettle();
+      expect((await store.getAll())[storeKey], 'autoTesttun');
+
+      // R72: reopened Hub picks Root -> cancelled Proxy save must not revert to Auto.
+      final reopenGate = Completer<void>();
+      var heldReopen = false;
+      when(() => app.setPreferredShareMode(any())).thenAnswer((inv) async {
+        final mode = inv.positionalArguments.single as String;
+        await store.setValue('String', storeKey, mode);
+        if (mode == 'proxyLan' && !heldReopen) {
+          heldReopen = true;
+          await reopenGate.future;
+        }
+        return true;
+      });
+      await tester.tap(find.text(l.tetherProxyToggleTitle));
+      await tester.pump();
+      showHub.value = false;
+      await tester.pumpAndSettle();
+      showHub.value = true;
+      await tester.pumpAndSettle();
+      final rootRow = find.descendant(
+        of: find.byType(TetherModeSelectorSection),
+        matching: find.text(l.tetherModeWifiRootTitle),
+      );
+      await tester.ensureVisible(rootRow);
+      await tester.tap(rootRow);
+      await tester.pumpAndSettle();
+      reopenGate.complete();
+      await tester.pumpAndSettle();
+      expect((await store.getAll())[storeKey], 'rootIptables');
       await _close(tester);
     },
   );

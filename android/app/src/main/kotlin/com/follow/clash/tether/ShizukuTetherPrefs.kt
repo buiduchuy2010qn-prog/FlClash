@@ -45,16 +45,22 @@ internal object ShizukuTetherPrefs {
     fun readPreferredShareMode(context: Context): String =
         readExplicitPreferredShareMode(context) ?: MODE_AUTO_TESTTUN
 
-    fun writePreferredShareModeSync(context: Context, rawMode: String): String {
-        val normalized = normalizePreferredShareMode(rawMode)
-        runCatching {
-            context.applicationContext
+    fun writePreferredShareModeSync(context: Context, rawMode: String): Boolean {
+        val trimmed = rawMode.trim()
+        return runCatching {
+            val editor = context.applicationContext
                 .getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putString(KEY_FLUTTER_PREFERRED_SHARE_MODE, normalized)
-                .commit()
-        }
-        return normalized
+            if (trimmed.isEmpty()) {
+                editor.remove(KEY_FLUTTER_PREFERRED_SHARE_MODE)
+            } else {
+                editor.putString(
+                    KEY_FLUTTER_PREFERRED_SHARE_MODE,
+                    normalizePreferredShareMode(trimmed),
+                )
+            }
+            editor.commit()
+        }.getOrDefault(false)
     }
 
     fun isAutoShareOnVpn(context: Context): Boolean =

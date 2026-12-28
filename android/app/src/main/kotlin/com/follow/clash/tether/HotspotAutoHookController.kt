@@ -312,10 +312,9 @@ object HotspotAutoHookController {
             return ShizukuTetherManager.getStatus(app)
         }
         if (mode == MODE_AUTO_TESTTUN || mode == MODE_ROOT_IPTABLES) {
-            startBlockReason(app, mode, allowStandby = true, enforcePreferredMatch = false)?.let {
-                return blockedStatus(app, it)
-            }
-            ShizukuTetherPrefs.writePreferredShareModeSync(app, mode)
+            startBlockReason(app, mode, allowStandby = true, enforcePreferredMatch = false)
+                ?.let { return blockedStatus(app, it) }
+            if (!ShizukuTetherPrefs.writePreferredShareModeSync(app, mode)) return blockedStatus(app, "Failed to persist preferred hotspot mode")
         } else {
             startBlockReason(app, mode, allowStandby = true)?.let { return blockedStatus(app, it) }
         }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -307,5 +309,39 @@ class TetherPrerequisitesSection extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+void dispatchTetherRequirementFix({
+  required TetherRequirementId id,
+  required TetherShareMode mode,
+  required bool lanPermissionDenied,
+  required MobileAppPlugin? plugin,
+  required void Function({bool requiresAndroid11}) onFocusGuide,
+  required VoidCallback onCheckRoot,
+  required VoidCallback onOpenBankPrivacy,
+  required VoidCallback onStartVpn,
+  required VoidCallback onFixLocalNetwork,
+}) {
+  switch (id) {
+    case TetherRequirementId.sdk11:
+      onFocusGuide(requiresAndroid11: true);
+    case TetherRequirementId.privilege:
+      onFocusGuide();
+    case TetherRequirementId.rootAccess:
+      onFocusGuide();
+      onCheckRoot();
+    case TetherRequirementId.bankPrivacy:
+      onOpenBankPrivacy();
+    case TetherRequirementId.vpnRunning:
+      onStartVpn();
+    case TetherRequirementId.localNetwork:
+      onFixLocalNetwork();
+    case TetherRequirementId.lanOrHotspot:
+      if (lanPermissionDenied) {
+        onFixLocalNetwork();
+      } else {
+        unawaited(plugin?.openTetheringSettings());
+      }
   }
 }

@@ -478,9 +478,6 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
       needsLanReverify: () => _lanPermissionGranted != true,
       isVpnStillReady: () => _vpnReadyConfirmed != false,
       previousPreferredMode: prevPreferred,
-      shouldRestorePreferredMode: () =>
-          !mounted ||
-          ref.read(tetherPreferredShareModeProvider) == prevPreferred,
       onVpnReady: (ready) {
         if (mounted) setState(() => _vpnReadyConfirmed = ready);
       },
@@ -558,6 +555,7 @@ class _TetherHubSheetState extends ConsumerState<TetherHubSheet> {
   void _selectShareMode(TetherShareMode next) {
     if (next != TetherShareMode.proxyLan) _lanToggleSeq++;
     setState(() => _selectedShareMode = next);
+    recordConfirmedPreferredShareMode(next.name);
     ref.read(tetherPreferredShareModeProvider.notifier).value = next.name;
     unawaited(
       syncPreferredShareMode(ref.read(mobileAppPluginProvider), next.name),
