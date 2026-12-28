@@ -314,7 +314,8 @@ object HotspotAutoHookController {
         if (mode == MODE_AUTO_TESTTUN || mode == MODE_ROOT_IPTABLES) {
             startBlockReason(app, mode, allowStandby = true, enforcePreferredMatch = false)
                 ?.let { return blockedStatus(app, it) }
-            if (!ShizukuTetherPrefs.writePreferredShareModeSync(app, mode)) return blockedStatus(app, "Failed to persist preferred hotspot mode")
+            if (!ShizukuTetherPrefs.writePreferredShareModeSync(app, mode))
+                return blockedStatus(app, CommonR.string.tether_notif_hotspot_failed)
         } else {
             startBlockReason(app, mode, allowStandby = true)?.let { return blockedStatus(app, it) }
         }
