@@ -17,29 +17,36 @@ cp "$root/snapshots/preview.png" "$root/snapshots/preview-dark.png" "$out/"
 cp "$root/assets_source/images/icon/glyph.svg" "$out/favicon.svg"
 
 if stars="$(gh api "repos/$repo" --jq '.stargazers_count' 2>/dev/null)" &&
-  release="$(gh api "repos/$repo/releases/latest" --jq ".tag_name, ({
-  tag: .tag_name,
-  publishedAt: .published_at,
-  assets: [.assets[] | {name, size, digest}],
-  stars: $stars
-} | tojson)" 2>/dev/null)"; then
-  { read -r tag && read -r json; } <<<"$release"
-  printf '%s\n' "$json" >"$out/release.json"
+  releases_json="$(gh api "repos/$repo/releases?per_page=40" 2>/dev/null)" &&
+  latest_json="$(gh api "repos/$repo/releases/latest" 2>/dev/null)"; then
+  jq -n \
+    --argjson stars "$stars" \
+    --argjson latest "$latest_json" \
+    --argjson list "$releases_json" '
+      def shape:
+        {
+          tag: .tag_name,
+          publishedAt: .published_at,
+          assets: [.assets[] | {name, size, digest}]
+        };
+      def stable:
+        [.[] | select(.draft == false and .prerelease == false)];
+      def newest_with($suffix):
+        (stable | map(select(.assets | any(.name | endswith($suffix)))) | first);
+      ($latest | shape) + {
+        stars: $stars,
+        platforms: (
+          {}
+          + (newest_with("-android-arm64.apk") | if . then {android: shape} else {} end)
+          + (newest_with("-windows-amd64-setup.exe") | if . then {windows: shape} else {} end)
+        )
+      }
+    ' >"$out/release.json"
 else
   echo "warning: no release metadata from $repo; the page falls back to CHANGELOG.md" >&2
-  tag=""
 fi
 
-# The changelog comes from the released tag so the notes never run ahead of the
-# downloads; the working tree copy is only a fallback for local previews.
-if [[ -n "$tag" ]] && ! git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-  git -C "$root" fetch -q --depth=1 origin "refs/tags/$tag:refs/tags/$tag" 2>/dev/null || true
-fi
-if [[ -n "$tag" ]] && git -C "$root" show "$tag:CHANGELOG.md" >"$out/CHANGELOG.md" 2>/dev/null; then
-  :
-else
-  cp "$root/CHANGELOG.md" "$out/CHANGELOG.md"
-fi
+cp "$root/CHANGELOG.md" "$out/CHANGELOG.md"
 
 node "$root/tool/render_site.mjs" "$out" "${SITE_URL:-https://buiduchuy2010qn-prog.github.io/FlClash}"
 

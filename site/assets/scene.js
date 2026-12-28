@@ -212,6 +212,7 @@
       dx: pageLeft(spot) + spot.offsetWidth / 2 - (emblem.offsetLeft + size / 2),
       dy: pageTop(spot) + spot.offsetHeight / 2 - (dockTop + emblem.offsetTop + size / 2),
       scale: spot.offsetWidth / size,
+      features: pageTop($('#features')),
       changelog: pageTop($('#changelog')),
       lastScroll: Math.max(0, scrollY),
       part: -1,
@@ -258,7 +259,12 @@
 
     // style.css keys the docked titles, the emblem's number and the downloads' reveal off data-part.
     let part = 0;
-    if (scene.wide && docking > 0.9) part = scroll + vh * 0.55 >= scene.changelog ? 2 : 1;
+    if (scene.wide && docking > 0.9) {
+      const marker = scroll + vh * 0.55;
+      if (marker >= scene.changelog) part = 3;
+      else if (scene.features && marker >= scene.features) part = 2;
+      else part = 1;
+    }
     if (part !== scene.part) {
       scene.part = part;
       root.dataset.part = String(part);

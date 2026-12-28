@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>FlClash – Clash proxy client for Android, Windows, macOS and Linux</title>
-  <meta name="description" content="FlClash is a free, open-source Clash proxy client for Android, Windows, macOS and Linux, built on the Concord core, with rule routing, TUN mode and subscription import. No ads.">
+  <title>FlClash (Vietnamese Fork) – Concord Rust proxy client for Android &amp; Windows</title>
+  <meta name="description" content="FlClash Vietnamese Fork: open-source Concord Rust proxy client with anti-DPI, 3-mode VPN Wi-Fi Hotspot, Bank Privacy Guard, Smart Hub 4G tools, and SHA-256 verified OTA.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6ece9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#171211" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="FlClash">
-  <meta property="og:description" content="A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.">
+  <meta property="og:title" content="FlClash (Vietnamese Fork)">
+  <meta property="og:description" content="Vietnamese Fork powered by the Concord Rust core — with anti-DPI, 3-mode VPN Wi-Fi Hotspot, Bank Privacy Guard, and verified OTA.">
   <meta property="og:image" content="https://buiduchuy2010qn-prog.github.io/FlClash/preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -25,19 +25,20 @@
       try {
         lang = localStorage.getItem('flclash.lang');
       } catch (e) {}
-      if (page === 'zh') return;
-      if (lang !== 'zh' && lang !== 'en') {
+      if (page === 'vi' || page === 'zh') return;
+      if (lang !== 'vi' && lang !== 'zh' && lang !== 'en') {
         var prefs = navigator.languages || [navigator.language || ''];
-        lang = prefs.some(function (l) { return /^zh/i.test(l); }) ? 'zh' : 'en';
+        if (prefs.some(function (l) { return /^vi/i.test(l); })) lang = 'vi';
+        else if (prefs.some(function (l) { return /^zh/i.test(l); })) lang = 'zh';
+        else lang = 'en';
       }
-      // The built English page is also the x-default URL, so it hands Chinese readers to the zh/ page.
       if (page === 'en') {
-        if (lang === 'zh' && !/[?&]lang=en(&|$)/.test(location.search)) {
-          location.replace('zh/' + location.search + location.hash);
+        if ((lang === 'vi' || lang === 'zh') && !/[?&]lang=en(&|$)/.test(location.search)) {
+          location.replace(lang + '/' + location.search + location.hash);
         }
         return;
       }
-      root.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      root.lang = lang === 'zh' ? 'zh-CN' : lang === 'vi' ? 'vi' : 'en';
     })();
   </script>
 </head>
@@ -48,7 +49,7 @@
     <a class="brand" href="#top" aria-label="FlClash"><svg class="glyph" viewBox="0 0 240 240" aria-hidden="true"><g stroke="currentColor" stroke-width="46.32" stroke-linecap="round"><line x1="59.68" y1="100.95" x2="180.02" y2="31.47"/><line x1="90.56" y1="154.43" x2="150.74" y2="119.69"/></g><circle cx="121.44" cy="207.92" r="23.16" fill="currentColor"/></svg><span>FlClash</span></a>
     <div class="links">
       <div class="segs"><a class="seg" href="https://github.com/buiduchuy2010qn-prog/FlClash" id="gh-link" aria-label="GitHub"><span class="seg-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-1.96c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg></span><span class="gh-name">GitHub</span><span id="stars" class="stars" hidden></span></a></div>
-      <div class="segs" id="langs" role="group" aria-label="Language"><button class="seg" type="button" data-lang="zh" lang="zh-CN">中文</button><button class="seg" type="button" data-lang="en" lang="en">EN</button></div>
+      <div class="segs" id="langs" role="group" aria-label="Language"><button class="seg" type="button" data-lang="vi" lang="vi">VI</button><button class="seg" type="button" data-lang="en" lang="en">EN</button><button class="seg" type="button" data-lang="zh" lang="zh-CN">中文</button></div>
     </div>
   </header>
 
@@ -59,11 +60,12 @@
           <div class="emblem-press">
             <svg class="emblem-shape" viewBox="0 0 1 1"><path id="emblem-path" d="M1 .5A.5 .5 0 1 1 0 .5A.5 .5 0 1 1 1 .5Z"/></svg>
             <svg class="emblem-glyph" viewBox="0 0 24 24"><path id="emblem-glyph" d="M8.3 5.6 18.8 12 8.3 18.4Z"/></svg>
-            <span class="emblem-count" id="emblem-count"><span>01</span><span>02</span></span>
+            <span class="emblem-count" id="emblem-count"><span>01</span><span>02</span><span>03</span></span>
           </div>
         </div>
         <div class="dock-title">
           <div class="dock-part"><p class="dock-name" data-i18n="dlTitle">Download</p><p class="dock-sub" id="dock-dl-meta"></p></div>
+          <div class="dock-part"><p class="dock-name" data-i18n="featTitle">Highlights</p><p class="dock-sub" data-i18n="featSub">Built on Concord Rust · 6 core upgrades over stock</p></div>
           <div class="dock-part"><p class="dock-name" data-i18n="clTitle">Changelog</p><p class="dock-sub" id="dock-cl-meta"></p></div>
         </div>
       </div>
@@ -77,7 +79,12 @@
           <span class="title-word">FlClash</span>
           <span class="title-for"><span data-i18n="heroFor">for</span> <span id="hero-platform">Android</span></span>
         </h1>
-        <p class="lede" data-i18n="heroLede">A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.</p>
+        <p class="lede" data-i18n="heroLede">Vietnamese Fork powered by the Concord Rust core — with anti-DPI, 3-mode VPN Wi-Fi Hotspot, Bank Privacy Guard, and verified OTA.</p>
+        <div class="hero-pills" aria-label="Core specs">
+          <span class="hero-pill" data-i18n="heroPillCore">Concord Rust Core</span>
+          <span class="hero-pill" data-i18n="heroPill16k">16 KB ELF Aligned</span>
+          <span class="hero-pill" data-i18n="heroPillOta">SHA-256 Verified OTA</span>
+        </div>
         <div class="cta-block">
           <a class="cta" id="cta" href="#download"><span class="cta-icon"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M10 3.5v11m0 0-4.5-4.5m4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="cta-title" data-i18n="ctaChoose">Choose a download</span></a>
           <p class="cta-sub" id="cta-sub" hidden></p>
@@ -85,14 +92,14 @@
         </div>
       </div>
 
-      <p class="scroll-hint" id="scroll-hint" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 2.5v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="scrollHint">Scroll for downloads and the changelog</span></p>
+      <p class="scroll-hint" id="scroll-hint" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 2.5v11m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="scrollHint">Scroll for downloads, highlights and changelog</span></p>
     </section>
 
     <div class="flow">
       <section class="part" id="download" aria-labelledby="download-title">
         <div class="part-head">
           <h2 class="headline" id="download-title" data-i18n="dlTitle">Download</h2>
-          <p class="lead" data-i18n="dlLead">The build for this device is already selected. Each file says which devices it is for.</p>
+          <p class="lead" data-i18n="dlLead">Each platform resolves to its latest verified stable release with direct SHA-256 checksums and persistent V2 release signing.</p>
           <p class="meta" id="dl-meta"></p>
         </div>
         <div class="segs tabs" id="platform-seg" role="tablist" aria-label="Platform">
@@ -109,13 +116,64 @@
               <button class="seg" type="button" role="tab" id="arch-arm64" data-value="arm64">ARM64</button>
             </div>
           </div>
+          <p class="platform-meta" id="platform-meta" hidden></p>
           <ul class="files" id="files"></ul>
           <p class="dl-error" id="dl-error" hidden></p>
+          <div class="cert-strip" id="cert-strip">
+            <div class="cert-main">
+              <p class="cert-label" data-i18n="certLabel">Android V2 Signing Cert (SHA-256)</p>
+              <code class="cert-hash" id="cert-hash">598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce</code>
+              <p class="cert-hint" data-i18n="certHint">Constant across every fork release so in-app OTA upgrades cleanly in place.</p>
+            </div>
+            <button class="sha cert-copy" id="cert-copy" type="button" data-i18n="copy">Copy</button>
+          </div>
           <div class="extras" id="extras"></div>
           <p class="dl-links">
             <a id="sums-link" href="https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest">SHA256SUMS</a>
+            <a id="manifest-link" href="https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest">manifest.json</a>
+            <a href="https://raw.githubusercontent.com/buiduchuy2010qn-prog/FlClash/main/min_version.json" data-i18n="footMinVer">OTA JSON</a>
             <a href="https://github.com/buiduchuy2010qn-prog/FlClash/releases" data-i18n="dlAll">All releases on GitHub</a>
           </p>
+        </div>
+      </section>
+
+      <section class="part" id="features" aria-labelledby="features-title">
+        <div class="part-head">
+          <h2 class="headline" id="features-title" data-i18n="featTitle">Highlights</h2>
+          <p class="lead" data-i18n="featLead">Engineered for 4G/5G mobile networks, transparent VPN hotspot sharing, banking safety, and zero-friction OTA updates.</p>
+          <p class="section-sub" data-i18n="featSub">Built on Concord Rust · 6 core upgrades over stock</p>
+        </div>
+        <div class="features-grid">
+          <article class="feature-card">
+            <span class="feature-badge" data-i18n="f1Tag">CORE · ANTI-DPI</span>
+            <h3 class="feature-title" data-i18n="f1Title">Concord Rust &amp; Anti-DPI</h3>
+            <p class="feature-desc" data-i18n="f1Desc">Rootless Decoy SNI, TLS ClientHello fragmentation, TCP split, Smart proxy groups, large &gt;4 MiB profiles, and Tailscale mesh.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-badge" data-i18n="f2Tag">ANDROID · SHARING</span>
+            <h3 class="feature-title" data-i18n="f2Title">3-Mode VPN Hotspot &amp; Auto-Hook</h3>
+            <p class="feature-desc" data-i18n="f2Desc">Transparent ADB/Shizuku testtun, Root iptables, or Bank-safe Proxy LAN with auto-refreshing QR, Wait-for-Hotspot auto-hook, and Android 17 LAN permission.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-badge" data-i18n="f3Tag">PRIVACY · BANKING</span>
+            <h3 class="feature-title" data-i18n="f3Title">Bank Privacy &amp; 24/7 Guard</h3>
+            <p class="feature-desc" data-i18n="f3Desc">One-tap USB/Wireless Debugging stealth with AlarmManager auto-restore, Quick Settings tile, foreground banking alerts, and 48+ app VPN bypass.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-badge" data-i18n="f4Tag">SMART HUB · 4G/5G</span>
+            <h3 class="feature-title" data-i18n="f4Title">Smart Hub, WARP &amp; Failover</h3>
+            <p class="feature-desc" data-i18n="f4Desc">4G &amp; Speed Boost presets, Carrier Doctor, 4G IP Hunter, 1-tap Cloudflare WARP (WG/AmneziaWG/MASQUE), Zero-Route Standby, and 24/7 auto-failover.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-badge" data-i18n="f5Tag">SECURITY · INSIGHTS</span>
+            <h3 class="feature-title" data-i18n="f5Title">Profile Audit &amp; Traffic Usage</h3>
+            <p class="feature-desc" data-i18n="f5Desc">12-vector offline YAML security scanner, TLS SHA-256 certificate pinning, per-source IP purity scoring, daily/monthly traffic, and 2K/8K wallpapers.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-badge" data-i18n="f6Tag">RELEASE · INTEGRITY</span>
+            <h3 class="feature-title" data-i18n="f6Title">Verified OTA &amp; 16 KB ELF</h3>
+            <p class="feature-desc" data-i18n="f6Desc">Platform-scoped GitHub Releases + Atom fallback, SHA256SUMS &amp; manifest.json verification, fixed V2 keystore, and 12/12 16 KB aligned ARM64 libs.</p>
+          </article>
         </div>
       </section>
 
@@ -139,8 +197,8 @@
   <footer class="foot">
     <div class="foot-main">
       <p class="foot-name">FlClash</p>
-      <p class="foot-text"><span data-i18n="footLicense">Free and open source under GPL-3.0.</span> <span data-i18n="footUpdated">This page updates with every release.</span></p>
-      <p class="foot-text"><span data-i18n="footUi">Interface built with</span> <a href="https://github.com/chen08209/prism_ui">prism_ui</a></p>
+      <p class="foot-text"><span data-i18n="footLicense">Free and open source under GPL-3.0 (fork of concord-net/FlClash).</span> <span data-i18n="footUpdated">Updated automatically from GitHub Releases.</span></p>
+      <p class="foot-text"><span data-i18n="footUi">Interface built with</span> <a href="https://github.com/chen08209/prism_ui">prism_ui</a> · <a href="https://github.com/buiduchuy2010qn-prog/concord">concord</a></p>
     </div>
     <nav class="foot-links segs" aria-label="Links">
       <a class="seg" href="https://github.com/buiduchuy2010qn-prog/FlClash"><span class="seg-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-1.96c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg></span><span>GitHub</span></a>

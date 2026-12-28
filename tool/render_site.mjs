@@ -10,8 +10,9 @@ if (!out || !siteArg) {
 const siteUrl = new URL(siteArg.replace(/\/*$/, '/')).href;
 
 const PAGES = [
-  // The head script in index.html keeps the English root from redirecting to zh/ when it sees ?lang=en.
+  // The head script in index.html keeps the English root from redirecting when it sees ?lang=en.
   { lang: 'en', locale: 'en', ogLocale: 'en_US', path: '', toggle: '?lang=en' },
+  { lang: 'vi', locale: 'vi', ogLocale: 'vi_VN', path: 'vi/', toggle: 'vi/' },
   { lang: 'zh', locale: 'zh-CN', ogLocale: 'zh_CN', path: 'zh/', toggle: 'zh/' },
 ];
 
@@ -20,7 +21,7 @@ runInNewContext(readFileSync(join(out, 'assets/shared.js'), 'utf8'), sandbox);
 const { REPO, FIRST_PAGE, STRINGS, parseChangelog, changelogMeta, escapeHtml: escape, timelineHtml } =
   sandbox.FlClashSite;
 
-const template = readFileSync(join(out, 'index.html'), 'utf8');
+const template = readFileSync(join(out, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 const versions = parseChangelog(readFileSync(join(out, 'CHANGELOG.md'), 'utf8'));
 const releasePath = join(out, 'release.json');
 const release = existsSync(releasePath) ? JSON.parse(readFileSync(releasePath, 'utf8')) : null;
@@ -37,7 +38,7 @@ function structuredData(t, page) {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'FlClash',
+    name: 'FlClash (Vietnamese Fork)',
     url: siteUrl + page.path,
     description: t.pageDescription,
     inLanguage: page.locale,

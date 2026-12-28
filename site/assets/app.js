@@ -4,7 +4,7 @@
   const PLATFORMS = ['android', 'windows', 'macos', 'linux'];
   const PLATFORM_NAMES = { android: 'Android', windows: 'Windows', macos: 'macOS', linux: 'Linux' };
   const PAGE = 15;
-  const { REPO, FIRST_PAGE, parseChangelog, translate, formatDate, changelogMeta, timelineHtml } =
+  const { REPO, V2_CERT_SHA256, FIRST_PAGE, parseChangelog, translate, localeOf, formatDate, changelogMeta, timelineHtml } =
     globalThis.FlClashSite;
   const SITE = new URL('..', document.currentScript.src);
 
@@ -12,13 +12,16 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+  const initialLang = root.dataset.pageLang || (root.lang.startsWith('vi') ? 'vi' : root.lang.startsWith('zh') ? 'zh' : 'en');
+
   const state = {
-    lang: root.lang.startsWith('zh') ? 'zh' : 'en',
+    lang: initialLang,
     platform: 'android',
     arch: 'x64',
     detected: { platform: null, arch: 'x64', ios: false },
     platformChosen: false,
     release: null,
+    platformReleases: {},
     releaseFailed: false,
     versions: [],
     changelogFailed: false,
@@ -72,7 +75,7 @@
   }
 
   function locale() {
-    return state.lang === 'zh' ? 'zh-CN' : 'en';
+    return localeOf(state.lang);
   }
 
   function formatAgo(iso) {
@@ -132,10 +135,25 @@
     return `${REPO}/releases/download/${release.tag}/${name}`;
   }
 
+  function normalizeRelease(meta) {
+    if (!meta || !meta.tag) return null;
+    return {
+      tag: meta.tag,
+      version: meta.tag.replace(/^v/, ''),
+      date: (meta.publishedAt || '').slice(0, 10),
+      assets: meta.assets ? new Map(meta.assets.map((asset) => [asset.name, asset])) : null,
+      stars: typeof meta.stars === 'number' ? meta.stars : null,
+    };
+  }
+
+  function releaseFor(platform) {
+    return state.platformReleases[platform] || state.release;
+  }
+
   function resolveBuilds(platform, arch) {
-    const release = state.release;
+    const release = releaseFor(platform);
     if (!release) return [];
-    return buildsFor(platform, arch).map((build) => {
+    const list = buildsFor(platform, arch).map((build) => {
       const name = assetName(release, build.id);
       const asset = release.assets ? release.assets.get(name) : null;
       return {
@@ -145,8 +163,11 @@
         href: assetHref(release, name),
         size: asset ? asset.size : null,
         digest: asset && asset.digest ? asset.digest.replace(/^sha256:/, '') : null,
+        present: !release.assets || Boolean(asset),
       };
     });
+    const presentOnly = list.filter((item) => item.present);
+    return presentOnly.length ? presentOnly : list;
   }
 
   function isIos() {
@@ -198,14 +219,15 @@
     else state.changelogFailed = true;
 
     const meta = release.status === 'fulfilled' ? release.value : null;
-    if (meta && meta.tag) {
-      state.release = {
-        tag: meta.tag,
-        version: meta.tag.replace(/^v/, ''),
-        date: (meta.publishedAt || '').slice(0, 10),
-        assets: new Map((meta.assets || []).map((asset) => [asset.name, asset])),
-        stars: meta.stars,
-      };
+    const mainRelease = normalizeRelease(meta);
+    if (mainRelease) {
+      state.release = mainRelease;
+      if (meta.platforms && typeof meta.platforms === 'object') {
+        for (const [key, value] of Object.entries(meta.platforms)) {
+          const normalized = normalizeRelease(value);
+          if (normalized) state.platformReleases[key] = normalized;
+        }
+      }
     } else {
       const stable = state.versions.find((v) => !v.tag.includes('-'));
       if (stable) {
@@ -217,7 +239,7 @@
   }
 
   function applyStaticText() {
-    root.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    root.lang = state.lang === 'zh' ? 'zh-CN' : state.lang === 'vi' ? 'vi' : 'en';
     document.title = t('pageTitle');
     $('meta[name="description"]').content = t('pageDescription');
     for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
@@ -231,23 +253,34 @@
     }
     $('#platform-seg').setAttribute('aria-label', t('platformLabel'));
     $('#arch-seg').setAttribute('aria-label', t('archLabel'));
+    const certCopy = $('#cert-copy');
+    if (certCopy) certCopy.setAttribute('aria-label', t('copyCert'));
   }
 
   function renderReleaseMeta() {
-    const release = state.release;
-    if (release) {
-      $('#hero-release-text').textContent = t('heroRelease', release.tag, formatDate(release.date, state.lang));
-      $('#hero-release').href = `#${release.tag}`;
+    const main = state.release;
+    const release = releaseFor(state.platform);
+    if (main) {
+      $('#hero-release-text').textContent = t('heroRelease', main.tag, formatDate(main.date, state.lang));
+      $('#hero-release').href = `#${main.tag}`;
       $('#dl-meta').textContent = $('#dock-dl-meta').textContent = t(
         'dlMeta',
-        release.version,
-        formatDate(release.date, state.lang),
+        main.version,
+        formatDate(main.date, state.lang),
       );
-      $('#sums-link').href = assetHref(release, assetName(release, 'SHA256SUMS'));
     }
-    if (release && typeof release.stars === 'number') {
+    if (release) {
+      $('#sums-link').href = assetHref(release, assetName(release, 'SHA256SUMS'));
+      const manifestLink = $('#manifest-link');
+      if (manifestLink) {
+        manifestLink.href = release.assets && release.assets.has('manifest.json')
+          ? `${REPO}/releases/download/${release.tag}/manifest.json`
+          : `${REPO}/releases/tag/${release.tag}`;
+      }
+    }
+    if (main && typeof main.stars === 'number') {
       const compact = new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(
-        release.stars,
+        main.stars,
       );
       const stars = $('#stars');
       stars.textContent = compact;
@@ -271,8 +304,11 @@
       cta.href = '#download';
       return;
     }
+    const active = releaseFor(state.platform);
     $('#cta-title').textContent = t('ctaDownload', PLATFORM_NAMES[state.platform]);
-    const parts = [pick.short || pick.title];
+    const parts = [];
+    if (active) parts.push(active.tag);
+    parts.push(pick.short || pick.title);
     if (state.platform === 'windows' || state.platform === 'linux') parts.unshift(state.arch === 'arm64' ? 'ARM64' : 'x64');
     if (pick.size) parts.push(formatSize(pick.size));
     sub.textContent = parts.join(' · ');
@@ -367,6 +403,7 @@
     switch (platform) {
       case 'android':
         return [
+          tip('tipOtaTitle', 'tipOta'),
           tip(
             'tipIntentTitle',
             'tipIntent',
@@ -377,6 +414,8 @@
             ),
           ),
         ];
+      case 'windows':
+        return [tip('tipOtaTitle', 'tipOta')];
       case 'linux':
         return [tip('tipTrayTitle', 'tipTray')];
       default:
@@ -393,11 +432,34 @@
     archSeg.hidden = !(state.platform === 'windows' || state.platform === 'linux');
     if (!archSeg.hidden) selectTab(archSeg, state.arch);
 
+    const active = releaseFor(state.platform);
+    const platformMeta = $('#platform-meta');
+    if (platformMeta) {
+      if (active && (state.platform === 'android' || state.platform === 'windows')) {
+        platformMeta.textContent = t(
+          'dlMetaSplit',
+          PLATFORM_NAMES[state.platform],
+          active.tag,
+          formatDate(active.date, state.lang),
+        );
+        platformMeta.hidden = false;
+      } else if (state.platform === 'macos' || state.platform === 'linux') {
+        platformMeta.textContent = t('dlSourceNote');
+        platformMeta.hidden = false;
+      } else {
+        platformMeta.hidden = true;
+      }
+    }
+
+    const certStrip = $('#cert-strip');
+    if (certStrip) certStrip.hidden = state.platform !== 'android';
+
     const files = $('#files');
     files.replaceChildren(...resolveBuilds(state.platform, state.arch).map(fileRow));
     $('#dl-error').hidden = !state.releaseFailed;
     $('#dl-error').textContent = state.releaseFailed ? t('dlError') : '';
     $('#extras').replaceChildren(...extrasFor(state.platform));
+    renderReleaseMeta();
     if (withMotion) [...files.children, ...$('#extras').children].forEach(rise);
   }
 
@@ -590,7 +652,7 @@
   function anchorAtTop() {
     const line = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + 1;
     let anchor = '';
-    for (const node of document.querySelectorAll('#download, #changelog, .release')) {
+    for (const node of document.querySelectorAll('#download, #features, #changelog, .release')) {
       if (node.getBoundingClientRect().top > line) break;
       anchor = `#${node.id}`;
     }
@@ -633,6 +695,11 @@
   function wireEvents() {
     wireTabs($('#platform-seg'), setPlatform);
     wireTabs($('#arch-seg'), setArch);
+
+    const certCopy = $('#cert-copy');
+    if (certCopy) {
+      certCopy.addEventListener('click', (event) => copyText(V2_CERT_SHA256, event.currentTarget));
+    }
 
     $('#langs').addEventListener('click', (event) => {
       const link = event.target.closest('[data-lang]');
