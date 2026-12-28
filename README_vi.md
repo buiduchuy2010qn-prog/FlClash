@@ -12,7 +12,7 @@
 [![Android mới nhất](https://img.shields.io/github/v/release/buiduchuy2010qn-prog/FlClash?style=flat-square&label=Android&color=168039&logo=android&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
 [![Windows ổn định](https://img.shields.io/badge/Windows-v0.9.80-2d7d9a?style=flat-square&logo=windows&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.80)
 [![CI](https://img.shields.io/github/actions/workflow/status/buiduchuy2010qn-prog/FlClash/ci.yaml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/actions/workflows/ci.yaml)
-[![Lượt tải](https://img.shields.io/github/downloads/buiduchuy2010qn-prog/FlClash/total?style=flat-square&label=Lượt_tải&logo=github)](https://github.com/buiduchuy2010qn-prog/FlClash/releases)
+[![Lượt tải](https://img.shields.io/github/downloads/buiduchuy2010qn-prog/FlClash/total?style=flat-square&label=L%C6%B0%E1%BB%A3t%20t%E1%BA%A3i&logo=github)](https://github.com/buiduchuy2010qn-prog/FlClash/releases)
 [![16KB ELF](https://img.shields.io/badge/ARM64_ELF-16_KB_Aligned-00a741?style=flat-square)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
 [![Giấy phép](https://img.shields.io/github/license/buiduchuy2010qn-prog/FlClash?style=flat-square)](LICENSE)
 

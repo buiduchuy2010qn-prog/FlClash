@@ -135,6 +135,13 @@
     return `${REPO}/releases/download/${release.tag}/${name}`;
   }
 
+  function formatCount(count) {
+    if (count >= 10000) {
+      return new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(count);
+    }
+    return new Intl.NumberFormat(locale()).format(count);
+  }
+
   function normalizeRelease(meta) {
     if (!meta || !meta.tag) return null;
     return {
@@ -143,6 +150,7 @@
       date: (meta.publishedAt || '').slice(0, 10),
       assets: meta.assets ? new Map(meta.assets.map((asset) => [asset.name, asset])) : null,
       stars: typeof meta.stars === 'number' ? meta.stars : null,
+      downloads: typeof meta.downloads === 'number' ? meta.downloads : null,
     };
   }
 
@@ -162,6 +170,7 @@
         title: build.titleKey ? t(build.titleKey) : build.title,
         href: assetHref(release, name),
         size: asset ? asset.size : null,
+        downloads: asset && typeof asset.downloads === 'number' ? asset.downloads : null,
         digest: asset && asset.digest ? asset.digest.replace(/^sha256:/, '') : null,
         present: !release.assets || Boolean(asset),
       };
@@ -287,6 +296,11 @@
       stars.hidden = false;
       $('#gh-link').setAttribute('aria-label', `GitHub, ${t('stars', compact)}`);
     }
+    const heroDownloads = $('#hero-downloads');
+    if (heroDownloads && main && typeof main.downloads === 'number' && main.downloads > 0) {
+      heroDownloads.textContent = t('heroDownloads', formatCount(main.downloads));
+      heroDownloads.hidden = false;
+    }
   }
 
   function renderCta() {
@@ -374,6 +388,9 @@
           el('span', { class: 'note', text: t(build.note) }),
           el('span', { class: 'kind', text: build.kind === 'APPIMAGE' ? 'AppImage' : build.kind }),
           build.size ? el('span', { class: 'size', text: formatSize(build.size) }) : null,
+          typeof build.downloads === 'number'
+            ? el('span', { class: 'dls', text: t('fileDownloads', formatCount(build.downloads)) })
+            : null,
           sha,
         ),
       ),

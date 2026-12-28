@@ -99,6 +99,17 @@ function render(page) {
     );
   }
 
+  if (typeof release?.downloads === 'number' && release.downloads > 0) {
+    const fmt = release.downloads >= 10000
+      ? new Intl.NumberFormat(page.locale, { notation: 'compact', maximumFractionDigits: 1 })
+      : new Intl.NumberFormat(page.locale);
+    html = replaceOnce(
+      html,
+      /<span class="hero-pill hero-downloads" id="hero-downloads" hidden><\/span>/,
+      `<span class="hero-pill hero-downloads" id="hero-downloads" data-count="${release.downloads}">${escape(t.heroDownloads(fmt.format(release.downloads)))}</span>`,
+    );
+  }
+
   if (versions.length) {
     const meta = escape(changelogMeta(versions, page.lang));
     html = replaceOnce(html, /(<p class="section-sub" id="cl-meta">)(<\/p>)/, (_, open, close) => open + meta + close);

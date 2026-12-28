@@ -20,7 +20,8 @@ tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 if stars="$(gh api "repos/$repo" --jq '.stargazers_count' 2>/dev/null)" &&
-  gh api "repos/$repo/releases?per_page=40" >"$tmp_dir/releases.json" 2>/dev/null &&
+  gh api --paginate "repos/$repo/releases?per_page=100" >"$tmp_dir/releases_pages.json" 2>/dev/null &&
+  jq -s 'add' "$tmp_dir/releases_pages.json" >"$tmp_dir/releases.json" &&
   gh api "repos/$repo/releases/latest" >"$tmp_dir/latest.json" 2>/dev/null; then
   jq -n \
     --argjson stars "$stars" \
@@ -30,14 +31,19 @@ if stars="$(gh api "repos/$repo" --jq '.stargazers_count' 2>/dev/null)" &&
         {
           tag: .tag_name,
           publishedAt: .published_at,
-          assets: [.assets[] | {name, size, digest}]
+          assets: [.assets[] | {name, size, digest, downloads: (.download_count // 0)}]
         };
+      def is_installer:
+        test("\\.(apk|exe|zip|dmg|deb|rpm|AppImage)$"; "i");
       def stable:
         [$list[0][] | select(.draft == false and .prerelease == false)];
       def newest_with($suffix):
         (stable | map(select(.assets | any(.name | endswith($suffix)))) | first);
+      def installer_downloads:
+        ([$list[0][].assets[]? | select(.name | is_installer) | (.download_count // 0)] | add // 0);
       ($latest[0] | shape) + {
         stars: $stars,
+        downloads: installer_downloads,
         platforms: (
           {}
           + (newest_with("-android-arm64.apk") | if . then {android: shape} else {} end)
