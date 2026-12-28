@@ -6,15 +6,15 @@
 
 A multi-platform proxy client based on the Concord Rust core. Simple to use, open source and ad-free.
 
-> **License, Attribution & Acceptable Use:** This repository is an independent **GNU GPL-3.0** modified fork of [concord-net/FlClash](https://github.com/concord-net/FlClash) (originally [chen08209/FlClash](https://github.com/chen08209/FlClash)), built on the [concord-net/concord](https://github.com/concord-net/concord) Rust core, [chen08209/prism_ui](https://github.com/chen08209/prism_ui), and Flutter, and is **not affiliated with or endorsed by** the upstream authors. Provided **AS IS** under [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) solely as a general-purpose open-source network client for lawful user-configured endpoints; it includes no proxy servers, subscriptions, or credentials. See [CHANGELOG.md](CHANGELOG.md) for fork modifications and [SECURITY.md](SECURITY.md) for security or rights-holder inquiries.
+> **License, Attribution & Acceptable Use:** This repository is an independent **GNU GPL-3.0** modified fork of [concord-net/FlClash](https://github.com/concord-net/FlClash) (originally [chen08209/FlClash](https://github.com/chen08209/FlClash)), built on our modified [buiduchuy2010qn-prog/concord](https://github.com/buiduchuy2010qn-prog/concord) Rust core (forked from [concord-net/concord](https://github.com/concord-net/concord)), [chen08209/prism_ui](https://github.com/chen08209/prism_ui), and Flutter, and is **not affiliated with or endorsed by** the upstream authors. Provided **AS IS** under [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) solely as a general-purpose open-source network client for lawful user-configured endpoints; it includes no proxy servers, subscriptions, or credentials. See [CHANGELOG.md](CHANGELOG.md) for fork modifications and [SECURITY.md](SECURITY.md) for security or rights-holder inquiries.
 
 **English** · [简体中文](README_zh_CN.md)
 
-[![Release](https://img.shields.io/github/v/release/buiduchuy2010qn-prog/FlClash?include_prereleases&style=flat-square&label=release)](https://github.com/buiduchuy2010qn-prog/FlClash/releases)
+[![Release](https://img.shields.io/github/v/release/buiduchuy2010qn-prog/FlClash?style=flat-square&label=release)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/buiduchuy2010qn-prog/FlClash/total?style=flat-square&logo=github)](https://github.com/buiduchuy2010qn-prog/FlClash/releases)
 [![License](https://img.shields.io/github/license/buiduchuy2010qn-prog/FlClash?style=flat-square)](LICENSE)
 
-[Upstream](https://github.com/concord-net/FlClash) · [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source) · [Legal Notice](NOTICE.md)
+[Latest Release](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest) · [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source) · [Legal Notice](NOTICE.md) · [Upstream](https://github.com/concord-net/FlClash)
 
 </div>
 
@@ -25,43 +25,46 @@ A multi-platform proxy client based on the Concord Rust core. Simple to use, ope
   </picture>
 </p>
 
-## Fork Highlights (`v0.9.68-pre.1` — Concord Rust Phase 1 Pre-release)
+## Fork Highlights (`v0.9.101` Android Stable · `v0.9.80` Windows Stable)
 
-- **Concord Rust core migration**: Rebased onto upstream `concord-net/FlClash` (`v0.9.6-pre.2`) with the native Rust [concord](https://github.com/concord-net/concord) engine for lower memory overhead, improved connection stability, and native Tailscale mesh integration.
-- **Complete 8-language & Vietnamese UI**: 100% Vietnamese localization across all 1,353 UI strings (`vi`, `en`, `zh`, `ja`, `ko`, `ru`, `fr`, `es`), Vietnamese diacritic font preview (`Aa Ăă Đđ Ơơ Ưư — Tiếng Việt`), monospace fallback typography, and localized minimum-version gate messaging.
-- **Traffic Usage, IP Purity & Requests timeline**: Local on-device day/week/month traffic breakdowns by app, domain, and node; outbound IP purity scoring with per-source deduction details; and timeline-backed Requests, DNS, and MITM remote-resource views.
-- **Pre-release isolation & verified OTA**: Distributed exclusively on the pre-release update channel (`pre`) so stable `v0.9.67` users on `main` are unaffected. In-app OTA updates discover platform-scoped builds from GitHub Releases with Atom-feed fallback and verify packages against `SHA256SUMS` and `manifest.json`.
-- **Subscription compatibility**: Automatic response decompression and resilient fallback `User-Agent` handling for profile imports and updates.
+- **Concord Rust Core (`c3854c5a`)**: Native Rust [concord](https://github.com/buiduchuy2010qn-prog/concord) engine (forked from [concord-net/concord](https://github.com/concord-net/concord)) with dedicated secondary Tether TUN, mobile 4G/5G keep-alive & DNS/DoH/DoQ stability hardening, anti-DPI (Decoy SNI, TLS ClientHello fragmentation, TCP raw split), Smart proxy group auto-selection, and native Tailscale mesh integration.
+- **Unified VPN Network Sharing & Hotspot Hub**: Supports 3 Android sharing modes in one place — Transparent Wi-Fi VPN Hotspot (Wireless ADB / Shizuku `testtun`), Root Full-Control Hotspot (`iptables`), and Bank-Safe Proxy LAN (`HTTP`/`SOCKS5` + auth + auto-refreshing QR) — plus **Wait for System Wi-Fi Hotspot** auto-hook, prerequisite checklists, Android 17 Local Network Permission handling, fail-closed leak protection, and live client monitoring.
+- **Bank Privacy & Continuous Bank Guard**: One-tap hiding of USB/Wireless Debugging & Developer Options (`debug_only`, `keep_hotspot`, `full`), automatic restore via `AlarmManager`/boot recovery, Quick Settings tile, banking app VPN bypass, and foreground alert guard.
+- **Smart Hub, 4G/Zero-Rated Optimizer & 24/7 Smart Failover**: 4G/5G & Speed Boost presets, Carrier Doctor & 4G IP Hunter, 1-tap Cloudflare WARP (`WireGuard` / `AmneziaWG` / `MASQUE`), offline YAML profile security audit, TLS SHA-256 certificate pinning, Zero-Route Standby, per-app/domain/node traffic usage, IP purity inspection, and custom 2K/8K wallpapers.
+- **Complete 8-Language & Vietnamese UI**: 100% Vietnamese localization (`vi`, `en`, `zh`, `ja`, `ko`, `ru`, `fr`, `es`), Vietnamese diacritic font preview (`Aa Ăă Đđ Ơơ Ưư — Tiếng Việt`), and localized minimum-version gate messaging.
+- **Verified In-App OTA & 16 KB ELF Alignment**: Platform-scoped GitHub Releases discovery with Atom-feed fallback, `min_version.json` gate, `FlClash-<version>-SHA256SUMS` + `manifest.json` integrity verification, persistent V2 release signing key, and 12/12 16 KB ELF page-aligned ARM64 libraries.
 
-### Tóm tắt bản thử nghiệm nhánh Việt hóa (`v0.9.68-pre.1` — Giai đoạn 1 Concord Rust)
+### Tóm tắt nhánh Việt hóa (`v0.9.101` Android ổn định · `v0.9.80` Windows ổn định)
 
-- Chuyển đổi sang nhân **Concord Rust** thế hệ mới (kế thừa từ `concord-net/FlClash` `v0.9.6-pre.2`) giúp kết nối ổn định hơn, tiết kiệm bộ nhớ và hỗ trợ kết nối mạng lưới **Tailscale** trực tiếp.
-- Hoàn thiện 100% bản địa hóa **Tiếng Việt** trên toàn bộ 8 ngôn ngữ, bổ sung xem trước dấu Tiếng Việt khi chọn phông chữ, phông dự phòng cho mã/nhật ký và Việt hóa màn hình yêu cầu cập nhật.
-- Bổ sung thống kê lưu lượng theo ngày/tuần/tháng (tách theo ứng dụng, tên miền và nút — lưu hoàn toàn trên thiết bị), đánh giá **Độ sạch IP** chi tiết theo từng nguồn, và cách ly kênh cập nhật thử nghiệm `pre` có xác thực `SHA256SUMS` cùng nguồn dự phòng Atom Feed.
+- **Nhân Concord Rust tùy biến (`c3854c5a`)**: Tối ưu mạnh cho 4G/5G và gói nền 0đ, chống DPI trực tiếp trong lõi (Decoy SNI không cần Root, Phân mảnh TLS, tách gói TCP), tối ưu hồ sơ lớn vượt mốc 4 MiB, nhóm Smart thông minh và hỗ trợ Tailscale.
+- **Trung tâm Phát mạng & Chia sẻ VPN hợp nhất**: Đủ 3 chế độ (Wi-Fi Trong Suốt ADB/Shizuku, Wi-Fi Toàn Quyền Root `iptables`, Proxy LAN an toàn Ngân hàng kèm QR tự cập nhật), hỗ trợ **Chờ phát Wi-Fi hệ thống** tự gắn VPN khi kéo thanh trạng thái, bảng điều kiện rõ ràng, hỗ trợ quyền Mạng nội bộ Android 17 và chống rò IP 4G trực tiếp.
+- **Ẩn gỡ lỗi Ngân hàng & Bảo vệ liên tục**: Ẩn Gỡ lỗi USB/Không dây 1 chạm kèm tự khôi phục, cảnh báo khi mở app ngân hàng và danh sách miễn trừ ứng dụng ngân hàng.
+- **Trung tâm Thông minh & Tiện ích 4G**: Tối ưu 4G/Tăng tốc, Trợ lý SIM & Săn IP 4G, tạo Cloudflare WARP 1 chạm (WireGuard/AmneziaWG/MASQUE), Tự động đổi node 24/7, Chờ VPN không định tuyến (Zero-Route Standby), Kiểm toán bảo mật hồ sơ, Thống kê lưu lượng & Độ sạch IP.
+- **Cập nhật OTA trong ứng dụng an toàn**: Tự động kiểm tra bản mới nhất theo từng hệ điều hành, xác thực chữ ký V2 cố định và đối chiếu `SHA256SUMS` / `manifest.json` trước khi cài đặt, đạt chuẩn căn chỉnh ELF 16 KB cho Android ARM64.
 
 ## Features
 
-- **One app for Android, Windows, macOS and Linux**, with x64 and ARM64 builds on the desktop.
-- **Concord core** with rule routing, proxy groups, latency tests, system proxy, TUN mode and Tailscale mesh networking.
-- **Profiles** from a subscription link or a file, with a built-in editor, override scripts, and custom rules, proxies and proxy groups.
-- **Live views** of requests, traffic usage, DNS queries, MITM inspection and logs.
-- **Material You design with Apple-style interaction**: dynamic color, light and dark themes, continuous corners, sheets that snap between heights, and layouts that adapt from phones to desktops, built on [prism_ui](https://github.com/chen08209/prism_ui).
-- **Backup and restore** through WebDAV or a local file.
-- **Platform touches**: a Quick Settings tile, per-app proxy and Android TV support on Android; a tray menu and global hotkeys on the desktop.
+- **One app for Android, Windows, macOS and Linux**, with prebuilt releases for Android (`arm64` / `armv7`) and Windows (`amd64`).
+- **Concord Rust core** with rule routing, Smart/URL-test proxy groups, accurate delay tests, system proxy, TUN mode, anti-DPI, and Tailscale mesh networking.
+- **Profiles** from a subscription link or a file, with a built-in editor, override scripts, offline security audit, TLS certificate pinning, and custom rules/proxies/groups.
+- **Live views** of requests, daily/weekly/monthly traffic usage, IP purity, DNS queries, MITM inspection and logs.
+- **Material You design with Apple-style interaction**: dynamic color, light and dark themes, custom wallpapers, continuous corners, sheets that snap between heights, and layouts that adapt from phones to desktops, built on [prism_ui](https://github.com/chen08209/prism_ui).
+- **Backup and restore** through WebDAV or a local file (including Smart Hub schema v3 settings and wallpaper).
+- **Platform touches**: Home Screen Widget, Quick Settings tiles (VPN, Hotspot, Bank Privacy), per-app proxy, Android 17 Local Network Permission, and Android TV support on Android; tray menu, Helper service, and global hotkeys on desktop.
 - **Open source and ad-free**, licensed under GPL-3.0.
 
 ## Download
 
-Get fork releases and pre-releases from [Fork GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases) (in-app OTA verifies downloads against `FlClash-<version>-SHA256SUMS` and `manifest.json`):
+Get verified fork releases from [Fork GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest) (in-app OTA verifies every package against `FlClash-<version>-SHA256SUMS` and `manifest.json`):
 
-| Platform | Packages | Notes |
-| --- | --- | --- |
-| Android (`v0.9.68-pre.1`) | APK for `arm64` (`arm64-v8a`, 64-bit) and `armv7` (`armeabi-v7a`, 32-bit) | Modern phones use `arm64`; older 32-bit devices use `armv7`. Opt in via the `Pre-release` update channel in About. |
-| Windows 10 and later (`v0.9.68-pre.1`) | Installer (`.exe`) and portable `.zip` (`amd64`) | Built for Windows x64; see [GitHub Releases](https://github.com/buiduchuy2010qn-prog/FlClash/releases) for desktop assets. |
-| macOS / Linux | Build from source or use [Upstream Releases](https://github.com/concord-net/FlClash/releases) | Upstream maintains macOS `.dmg` and Linux `.deb`/`.rpm`/AppImage packages. |
+| Platform | Latest Stable | Direct Downloads | Notes |
+| --- | --- | --- | --- |
+| Android | [`v0.9.101`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.101) | [APK `arm64-v8a`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/FlClash-0.9.101-android-arm64.apk) · [APK `armeabi-v7a`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/FlClash-0.9.101-android-armv7.apk) · [`SHA256SUMS`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/FlClash-0.9.101-SHA256SUMS) | Most phones use `arm64` (16 KB ELF aligned); older 32-bit devices use `armv7`. |
+| Windows 10/11 | [`v0.9.80`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.80) | [Setup `x64` (`.exe`)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.80/FlClash-0.9.80-windows-amd64-setup.exe) · [Portable `x64` (`.zip`)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.80/FlClash-0.9.80-windows-amd64-portable.zip) · [`SHA256SUMS`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.80/FlClash-0.9.80-SHA256SUMS) | Windows x64 builds tracked independently via `min_version.json`. |
+| macOS / Linux | Source / Upstream | Build from source or use [Upstream Releases](https://github.com/concord-net/FlClash/releases) | Upstream maintains macOS `.dmg` and Linux `.deb`/`.rpm`/AppImage packages. |
 
 <p>
-  <a href="https://github.com/buiduchuy2010qn-prog/FlClash/releases"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
+  <a href="https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
 </p>
 
 **macOS first launch**
@@ -106,8 +109,8 @@ adb shell am start -a com.follow.clash.action.TOGGLE
 
 ## Build from source
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (CI builds use 3.50.2),
-[Rust](https://rustup.rs/) installed through rustup, and [Go](https://go.dev/dl/) 1.27 (for the Tailscale `tsnet` bridge). Each platform builds on its own
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (CI builds use `3.50.3`),
+[Rust](https://rustup.rs/) installed through rustup, and [Go](https://go.dev/dl/) `1.27.3` (for the Tailscale `tsnet` bridge). Each platform builds on its own
 host, except Android, which builds anywhere.
 
 ```bash

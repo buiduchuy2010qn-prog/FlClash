@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 使用交流 / Questions and discussion
-    url: https://t.me/+G-veVtwBOl4wODc1
-    about: 用法、订阅和节点的问题，在 Telegram 群里交流 / Usage, subscription and node questions go to the Telegram group
-  - name: 安全问题 / Security
-    url: https://github.com/concord-net/FlClash/security/advisories/new
-    about: 私下报告漏洞，不要在公开 issue 里写细节 / Report a vulnerability privately; keep its details out of public issues
+  - name: Bản phát hành & Nhật ký thay đổi / Releases & Changelog
+    url: https://github.com/buiduchuy2010qn-prog/FlClash/releases
+    about: Tải bản cài đặt mới nhất (APK/Windows) và xem ghi chú cập nhật / Download latest builds and view release notes
+  - name: Bảo mật / Security
+    url: https://github.com/buiduchuy2010qn-prog/FlClash/security/advisories/new
+    about: Báo cáo lỗ hổng bảo mật hoặc vấn đề bản quyền riêng tư / Report a vulnerability or license inquiry privately

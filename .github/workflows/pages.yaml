@@ -29,17 +29,30 @@ jobs:
   tag:
     # head_branch also names a branch push's branch, so only a tag at the built commit counts as a release.
     if: >-
-      github.repository == 'concord-net/FlClash' &&
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      startsWith(github.event.workflow_run.head_branch, 'v') &&
-      !contains(github.event.workflow_run.head_branch, '-')
+      github.repository == 'buiduchuy2010qn-prog/FlClash'
     runs-on: ubuntu-latest
     outputs:
       stable: ${{ steps.lookup.outputs.stable }}
+      pages_enabled: ${{ steps.pages.outputs.enabled }}
     steps:
+      - name: Check whether GitHub Pages is enabled
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Look up the tag
         id: lookup
+        if: >-
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          startsWith(github.event.workflow_run.head_branch, 'v') &&
+          !contains(github.event.workflow_run.head_branch, '-')
         env:
           NAME: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
@@ -52,8 +65,9 @@ jobs:
   deploy:
     needs: tag
     if: >-
-      github.repository == 'concord-net/FlClash' &&
+      github.repository == 'buiduchuy2010qn-prog/FlClash' &&
       !cancelled() &&
+      needs.tag.outputs.pages_enabled == 'true' &&
       (github.event_name != 'workflow_run' || needs.tag.outputs.stable == 'true')
     runs-on: ubuntu-latest
     environment:
@@ -66,6 +80,8 @@ jobs:
       - name: Assemble site
         env:
           GH_TOKEN: ${{ github.token }}
+          SITE_REPOSITORY: ${{ github.repository }}
+          SITE_URL: https://buiduchuy2010qn-prog.github.io/FlClash
         run: bash tool/build_site.sh _site
 
       - name: Configure Pages
