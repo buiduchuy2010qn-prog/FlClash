@@ -48,11 +48,11 @@ typedef AndroidTetherSnapshot = ({
   bool? lanGranted,
 });
 
-const periodicBridgeProbeTimeout = Duration(seconds: 2);
+const _periodicBridgeProbeTimeout = Duration(seconds: 2);
 
 Future<T?> probeBridgeBounded<T>(
   Future<T> Function() call, {
-  Duration timeout = periodicBridgeProbeTimeout,
+  Duration timeout = _periodicBridgeProbeTimeout,
 }) async {
   try {
     return await call().timeout(timeout);
