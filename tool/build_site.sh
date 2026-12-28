@@ -16,13 +16,16 @@ cp -R "$root/site/." "$out/"
 cp "$root/snapshots/preview.png" "$root/snapshots/preview-dark.png" "$out/"
 cp "$root/assets_source/images/icon/glyph.svg" "$out/favicon.svg"
 
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+
 if stars="$(gh api "repos/$repo" --jq '.stargazers_count' 2>/dev/null)" &&
-  releases_json="$(gh api "repos/$repo/releases?per_page=40" 2>/dev/null)" &&
-  latest_json="$(gh api "repos/$repo/releases/latest" 2>/dev/null)"; then
+  gh api "repos/$repo/releases?per_page=40" >"$tmp_dir/releases.json" 2>/dev/null &&
+  gh api "repos/$repo/releases/latest" >"$tmp_dir/latest.json" 2>/dev/null; then
   jq -n \
     --argjson stars "$stars" \
-    --argjson latest "$latest_json" \
-    --argjson list "$releases_json" '
+    --slurpfile latest "$tmp_dir/latest.json" \
+    --slurpfile list "$tmp_dir/releases.json" '
       def shape:
         {
           tag: .tag_name,
@@ -30,10 +33,10 @@ if stars="$(gh api "repos/$repo" --jq '.stargazers_count' 2>/dev/null)" &&
           assets: [.assets[] | {name, size, digest}]
         };
       def stable:
-        [.[] | select(.draft == false and .prerelease == false)];
+        [$list[0][] | select(.draft == false and .prerelease == false)];
       def newest_with($suffix):
         (stable | map(select(.assets | any(.name | endswith($suffix)))) | first);
-      ($latest | shape) + {
+      ($latest[0] | shape) + {
         stars: $stars,
         platforms: (
           {}
