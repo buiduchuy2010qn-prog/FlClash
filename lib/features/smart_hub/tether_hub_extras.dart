@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -94,6 +95,7 @@ class _TetherHubWindowsSectionState
     try {
       final next = await _backend.getStatus();
       if (mounted && seq == _seq) setState(() => _status = next);
+    } catch (_) {
     } finally {
       if (mounted && seq == _seq) setState(() => _loading = false);
     }
@@ -107,6 +109,22 @@ class _TetherHubWindowsSectionState
       _toggling = true;
       _loading = false;
     });
+    final setup = ref.read(setupActionProvider.notifier);
+    final prevTun = ref.read(patchClashConfigProvider).tun.enable;
+    final tunDisabled = ref.read(tunDisabledThisRunProvider);
+    final shouldApply =
+        ref.read(initProvider) ||
+        ref.read(coreStatusProvider) == CoreStatus.connected;
+    var enabledTunHere = false;
+    var tunApplied = false;
+    Future<void> rollback({bool reApply = false}) async {
+      if (!enabledTunHere) return;
+      try {
+        setup.setTun(false);
+        if (reApply) await setup.applyProfile(force: true, silence: true);
+      } catch (_) {}
+    }
+
     try {
       if (!enable) {
         final stopped = await _backend.stopHotspot();
@@ -117,26 +135,42 @@ class _TetherHubWindowsSectionState
         }
         return;
       }
-      if (!ref.read(patchClashConfigProvider).tun.enable) {
-        ref
-            .read(patchClashConfigProvider.notifier)
-            .update((state) => state.copyWith.tun(enable: true));
+      if (!prevTun || tunDisabled) {
+        setup.setTun(true);
+        enabledTunHere = !prevTun;
+        if (shouldApply) {
+          final ok = await setup.applyProfile(force: true, silence: true);
+          final failedAuth = ref.read(tunDisabledThisRunProvider);
+          if (!ok || failedAuth || !mounted || seq != _seq) {
+            await rollback(reApply: ok && !failedAuth);
+            if (mounted && seq == _seq && !failedAuth) {
+              dialogs.showBanner(
+                l.winHotspotFailedTip,
+                level: BannerLevel.error,
+              );
+            }
+            return;
+          }
+          tunApplied = true;
+        }
       }
       final started = await _backend.startHotspot();
+      if (!started.active) await rollback(reApply: tunApplied);
       if (!mounted || seq != _seq) return;
       setState(() => _status = started);
-      if (started.active) {
-        dialogs.showBanner(
-          l.winHotspotStartedTip(
-            started.ssid.isNotEmpty ? started.ssid : 'Windows Hotspot',
-          ),
-          level: BannerLevel.success,
-        );
-      } else {
-        dialogs.showBanner(
-          started.error.isNotEmpty ? started.error : l.winHotspotFailedTip,
-          level: BannerLevel.error,
-        );
+      final msg = started.active
+          ? l.winHotspotStartedTip(
+              started.ssid.isNotEmpty ? started.ssid : 'Windows Hotspot',
+            )
+          : (started.error.isNotEmpty ? started.error : l.winHotspotFailedTip);
+      dialogs.showBanner(
+        msg,
+        level: started.active ? BannerLevel.success : BannerLevel.error,
+      );
+    } catch (e) {
+      await rollback(reApply: tunApplied);
+      if (mounted && seq == _seq) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       if (mounted && seq == _seq) setState(() => _toggling = false);
@@ -190,7 +224,9 @@ class _TetherHubWindowsSectionState
             leading: const GlyphIcon(AppGlyphs.settings),
             title: Text(l.winHotspotOpenSettings),
             trailing: const GlyphIcon(AppGlyphs.openExternal),
-            onTap: () => unawaited(_backend.openSettings()),
+            onTap: () => unawaited(
+              _backend.openSettings().catchError((Object _) => false),
+            ),
           ),
         ],
       ),
@@ -326,6 +362,9 @@ class TetherDesktopLanSections extends ConsumerWidget {
     required String rawEndpoint,
   }) {
     final l = context.appLocalizations;
+    final style = ButtonStyle.from(minimumSize: const Size(64, 44));
+    Text label(String text) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Row(
@@ -333,26 +372,18 @@ class TetherDesktopLanSections extends ConsumerWidget {
         children: [
           Expanded(
             child: FilledButton.icon(
-              style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+              style: style,
               onPressed: () => onOpenQr(ip, mixedPort),
               icon: const GlyphIcon(AppGlyphs.qrCode, fill: 1),
-              label: Text(
-                l.tetherShowQrButton,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              label: label(l.tetherShowQrButton),
             ),
           ),
           Expanded(
             child: OutlinedButton.icon(
-              style: ButtonStyle.from(minimumSize: const Size(64, 44)),
+              style: style,
               onPressed: () => unawaited(dialogs.copy(rawEndpoint)),
               icon: const GlyphIcon(AppGlyphs.copy),
-              label: Text(
-                l.tetherCopyEndpoint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              label: label(l.tetherCopyEndpoint),
             ),
           ),
         ],
@@ -364,13 +395,11 @@ class TetherDesktopLanSections extends ConsumerWidget {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final auth = ref.watch(
-      networkSettingProvider.select((state) => state.authentication),
+      networkSettingProvider.select((s) => s.authentication),
     );
-    final hideIp = ref.watch(
-      appSettingProvider.select((state) => state.hideIp),
-    );
+    final hideIp = ref.watch(appSettingProvider.select((s) => s.hideIp));
     final ip = activeIp;
-    final rawEndpoint = ip == null
+    String? buildUrl({bool masked = false}) => ip == null
         ? null
         : formatProxyLanUrl(
             scheme: 'http',
@@ -379,18 +408,10 @@ class TetherDesktopLanSections extends ConsumerWidget {
             authEnabled: auth.enable,
             username: auth.username,
             password: auth.password,
+            masked: masked,
           );
-    final shownEndpoint = ip == null
-        ? null
-        : formatProxyLanUrl(
-            scheme: 'http',
-            host: ip,
-            port: mixedPort,
-            authEnabled: auth.enable,
-            username: auth.username,
-            password: auth.password,
-            masked: hideIp,
-          );
+    final rawEndpoint = buildUrl();
+    final shownEndpoint = buildUrl(masked: hideIp);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -521,29 +542,27 @@ class TetherOemCompatSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    const devOems = {'xiaomi', 'oppo', 'vivo', 'huawei'};
+    const bgOems = {...devOems, 'samsung', 'transsion', 'asus'};
     final needsOemDevGuide =
-        !status.effectiveRootGranted &&
-        (status.oem == 'xiaomi' ||
-            status.oem == 'oppo' ||
-            status.oem == 'vivo' ||
-            status.oem == 'huawei');
+        !status.effectiveRootGranted && devOems.contains(status.oem);
     final needsOemBgGuide =
         (status.oem == 'samsung' || status.oem == 'transsion') &&
         !status.batteryUnrestricted;
     final showBrandGuide = needsOemDevGuide || needsOemBgGuide;
     final showBgSettings =
-        !status.batteryUnrestricted ||
-        status.oem == 'xiaomi' ||
-        status.oem == 'oppo' ||
-        status.oem == 'vivo' ||
-        status.oem == 'samsung' ||
-        status.oem == 'huawei' ||
-        status.oem == 'transsion' ||
-        status.oem == 'asus';
+        !status.batteryUnrestricted || bgOems.contains(status.oem);
 
     if (!showBrandGuide && status.batteryUnrestricted && !showBgSettings) {
       return const SizedBox.shrink();
     }
+    final (guideTitle, guideDesc) = switch (status.oem) {
+      'xiaomi' => (l.oemXiaomiGuideTitle, l.oemXiaomiGuideDesc),
+      'huawei' => (l.oemHuaweiGuideTitle, l.oemHuaweiGuideDesc),
+      'samsung' => (l.oemSamsungGuideTitle, l.oemSamsungGuideDesc),
+      'transsion' => (l.oemTranssionGuideTitle, l.oemTranssionGuideDesc),
+      _ => (l.oemOppoVivoGuideTitle, l.oemOppoVivoGuideDesc),
+    };
     return Padding(
       padding: const EdgeInsets.only(top: infoSectionSpacing),
       child: generateSection(
@@ -552,20 +571,8 @@ class TetherOemCompatSection extends StatelessWidget {
           if (showBrandGuide)
             ListItem(
               leading: GlyphIcon(AppGlyphs.info, color: colors.primary),
-              title: Text(switch (status.oem) {
-                'xiaomi' => l.oemXiaomiGuideTitle,
-                'huawei' => l.oemHuaweiGuideTitle,
-                'samsung' => l.oemSamsungGuideTitle,
-                'transsion' => l.oemTranssionGuideTitle,
-                _ => l.oemOppoVivoGuideTitle,
-              }),
-              subtitle: Text(switch (status.oem) {
-                'xiaomi' => l.oemXiaomiGuideDesc,
-                'huawei' => l.oemHuaweiGuideDesc,
-                'samsung' => l.oemSamsungGuideDesc,
-                'transsion' => l.oemTranssionGuideDesc,
-                _ => l.oemOppoVivoGuideDesc,
-              }),
+              title: Text(guideTitle),
+              subtitle: Text(guideDesc),
             ),
           if (needsOemDevGuide)
             ListItem(
@@ -624,8 +631,7 @@ class TetherClientClockTracker {
     };
     _floorSec.removeWhere((key, floorSec) {
       final c = activeByKey[key];
-      if (c == null) return true;
-      return c.onlineSeconds + 5 < floorSec;
+      return c == null || c.onlineSeconds + 5 < floorSec;
     });
   }
 
@@ -651,34 +657,26 @@ bool isUsableAndroidLanAddress(String raw) {
   if (zoneIdx >= 0) ip = ip.substring(0, zoneIdx);
   final parsed = InternetAddress.tryParse(ip);
   if (parsed == null ||
+      parsed.type == InternetAddressType.IPv6 ||
       parsed.isLoopback ||
       parsed.isLinkLocal ||
       parsed.isMulticast) {
-    return false;
-  }
-  if (parsed.type == InternetAddressType.IPv6) {
     return false;
   }
   final octets = parsed.rawAddress;
   if (octets.length != 4) return false;
   final a = octets[0];
   final b = octets[1];
-  if (a == 0 || a == 127) return false;
-  if (a == 169 && b == 254) return false;
-  if (a == 198 && (b == 18 || b == 19)) return false;
-  if (a == 100 && b >= 64 && b <= 127) return false;
-  if (a == 192 && b == 168) return true;
-  if (a == 10) return true;
-  if (a == 172 && b >= 16 && b <= 31) return true;
-  return false;
+  return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
 }
 
-int _lanAddressRank(String ip) {
-  if (ip.startsWith('192.168.')) return 0;
-  if (ip.startsWith('172.')) return 1;
-  if (ip.startsWith('10.')) return 2;
-  return 3;
-}
+int _lanAddressRank(String ip) => ip.startsWith('192.168.')
+    ? 0
+    : ip.startsWith('172.')
+    ? 1
+    : ip.startsWith('10.')
+    ? 2
+    : 3;
 
 List<String> mergeAndroidProxyAddresses({
   required String lanGatewayIp,
@@ -733,6 +731,38 @@ String? retainSelectedLanAddress({
   return validPool.contains(current) ? current : null;
 }
 
+Future<T?> probeBridgeBounded<T>(
+  Future<T> Function() call, {
+  Duration timeout = const Duration(seconds: 2),
+}) async {
+  try {
+    return await call().timeout(timeout);
+  } catch (_) {
+    return null;
+  }
+}
+
+bool isAndroidLanPermissionVerified({
+  required bool isAndroidMode,
+  required bool hasPlugin,
+  required int sdkInt,
+  required bool? lanGranted,
+}) =>
+    !isAndroidMode ||
+    !hasPlugin ||
+    (sdkInt > 0 && sdkInt < 37) ||
+    lanGranted == true;
+
+Future<List<String>> loadNormalizedLanAddresses(
+  Future<List<String>> Function() loader,
+) async {
+  try {
+    return normalizeLanAddressList(await loader());
+  } catch (_) {
+    return const [];
+  }
+}
+
 int _activeSharingSheetCount = 0;
 DateTime? _sharingSheetOpeningAt;
 
@@ -748,12 +778,8 @@ void resetSharingSheetMountStateForTest() {
 bool canOpenSharingSheet() {
   if (_activeSharingSheetCount > 0) return false;
   final openingAt = _sharingSheetOpeningAt;
-  if (openingAt != null &&
-      DateTime.now().difference(openingAt) <
-          const Duration(milliseconds: 400)) {
-    return false;
-  }
-  return true;
+  return openingAt == null ||
+      DateTime.now().difference(openingAt) >= const Duration(milliseconds: 400);
 }
 
 void markSharingSheetOpening() => _sharingSheetOpeningAt = DateTime.now();

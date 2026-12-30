@@ -55,9 +55,12 @@ class Dialogs {
   // Focus sits in the route the user acts in, so an alert raised from a form
   // sheet, or a page pushed inside one, opens over it, beside the navigation
   // as the sheet sits.
-  BuildContext get _context {
+  BuildContext? get _context {
     var context = FocusManager.instance.primaryFocus?.context;
     while (context != null) {
+      if (!context.mounted) {
+        break;
+      }
       final route = ModalRoute.of(context);
       if (route is AlertHostRoute) {
         final host = route.navigator;
@@ -68,7 +71,8 @@ class Dialogs {
       }
       context = route?.navigator?.context;
     }
-    return rootNavigatorKey.currentContext!;
+    final root = rootNavigatorKey.currentContext;
+    return root != null && root.mounted ? root : null;
   }
 
   Future<T?> showCommonDialog<T>({
@@ -76,8 +80,12 @@ class Dialogs {
     BuildContext? context,
     bool? dismissible,
   }) async {
+    final targetContext = context ?? _context;
+    if (targetContext == null || !targetContext.mounted) {
+      return null;
+    }
     return showFloatingDialog<T>(
-      context: context ?? _context,
+      context: targetContext,
       child: child,
       dismissible: dismissible ?? true,
     );
@@ -172,8 +180,12 @@ class Dialogs {
   }
 
   Future<void> showFailureDetails(List<UpdatingMessage> failures) {
+    final targetContext = _context;
+    if (targetContext == null || !targetContext.mounted) {
+      return Future<void>.value();
+    }
     return showNestedSheet(
-      _context,
+      targetContext,
       builder: (_) => _FailureDetailsSheet(failures: failures),
     );
   }
@@ -273,7 +285,9 @@ class Dialogs {
     }
     commonPrint.log('banner: $text');
     final context = rootNavigatorKey.currentContext;
-    final host = context == null ? null : BannerHost.maybeOf(context);
+    final host = context == null || !context.mounted
+        ? null
+        : BannerHost.maybeOf(context);
     if (host == null) {
       return;
     }

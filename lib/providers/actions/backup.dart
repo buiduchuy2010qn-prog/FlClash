@@ -287,6 +287,7 @@ class BackupAction extends _$BackupAction {
     ref.invalidate(customSniOverrideProvider);
     ref.invalidate(expiryAlertsEnabledProvider);
     ref.invalidate(trustedSecurityProfilesProvider);
+    ref.invalidate(hardenedSecurityProfilesProvider);
     ref.invalidate(autoVpnOnCellularProvider);
     ref.invalidate(autoVpnOffWifiProvider);
     ref.invalidate(autoStartOnBootProvider);

@@ -262,6 +262,7 @@
     }
     $('#platform-seg').setAttribute('aria-label', t('platformLabel'));
     $('#arch-seg').setAttribute('aria-label', t('archLabel'));
+    for (const button of document.querySelectorAll('.sha, .copy')) resetCopyButton(button);
     const certCopy = $('#cert-copy');
     if (certCopy) certCopy.setAttribute('aria-label', t('copyCert'));
   }
@@ -469,15 +470,21 @@
     }
 
     const certStrip = $('#cert-strip');
-    if (certStrip) certStrip.hidden = state.platform !== 'android';
+    if (certStrip) {
+      certStrip.hidden = state.platform !== 'android';
+      if (certStrip.hidden) resetCopyButton($('#cert-copy'));
+    }
 
     const files = $('#files');
+    for (const button of files.querySelectorAll('.sha')) resetCopyButton(button);
     files.replaceChildren(...resolveBuilds(state.platform, state.arch).map(fileRow));
     $('#dl-error').hidden = !state.releaseFailed;
     $('#dl-error').textContent = state.releaseFailed ? t('dlError') : '';
-    $('#extras').replaceChildren(...extrasFor(state.platform));
+    const extras = $('#extras');
+    for (const button of extras.querySelectorAll('.copy, .sha')) resetCopyButton(button);
+    extras.replaceChildren(...extrasFor(state.platform));
     renderReleaseMeta();
-    if (withMotion) [...files.children, ...$('#extras').children].forEach(rise);
+    if (withMotion) [...files.children, ...extras.children].forEach(rise);
   }
 
   function setPlatform(platform) {
@@ -634,6 +641,18 @@
     requestAnimationFrame(() => document.getElementById(tag)?.scrollIntoView());
   }
 
+  function resetCopyButton(button) {
+    if (!button) return;
+    clearTimeout(button._reset);
+    button._reset = null;
+    button.classList.remove('done');
+    if (button.classList.contains('sha')) {
+      if (button.dataset.i18n) button.textContent = t(button.dataset.i18n);
+      else if (button.dataset.origLabel) button.textContent = button.dataset.origLabel;
+    }
+    delete button.dataset.origLabel;
+  }
+
   async function copyText(text, button) {
     let ok = false;
     try {
@@ -649,15 +668,14 @@
       } catch {}
       area.remove();
     }
-    if (!ok) return;
+    if (!ok || button.isConnected === false) return;
     button.classList.add('done');
-    const label = button.classList.contains('sha') ? button.textContent : null;
-    if (label) button.textContent = t('copied');
+    if (button.classList.contains('sha')) {
+      button.dataset.origLabel ||= button.dataset.i18n ? t(button.dataset.i18n) : button.textContent;
+      button.textContent = t('copied');
+    }
     clearTimeout(button._reset);
-    button._reset = setTimeout(() => {
-      button.classList.remove('done');
-      if (label) button.textContent = label;
-    }, 1600);
+    button._reset = setTimeout(() => resetCopyButton(button), 1600);
   }
 
   function rememberLang(lang) {

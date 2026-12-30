@@ -107,9 +107,10 @@ pub fn client_pid(
 ) -> Option<u32> {
     connections
         .iter()
-        .find(|connection| connection.local == client && connection.remote == server)
+        .find(|connection| {
+            connection.pid != 0 && connection.local == client && connection.remote == server
+        })
         .map(|connection| connection.pid)
-        .filter(|pid| *pid != 0)
 }
 
 #[cfg(test)]
@@ -303,5 +304,25 @@ mod tests {
         assert_eq!(client_pid(&helper_end_only, client, server), None);
         assert_eq!(client_pid(&unowned, client, server), None);
         assert_eq!(client_pid(&[], client, server), None);
+    }
+
+    #[test]
+    fn skips_unowned_rows_before_an_active_connection_for_the_same_tuple() {
+        let server = address(47890);
+        let client = address(50123);
+        let connections = [
+            TcpConnection {
+                local: client,
+                remote: server,
+                pid: 0,
+            },
+            TcpConnection {
+                local: client,
+                remote: server,
+                pid: 4242,
+            },
+        ];
+
+        assert_eq!(client_pid(&connections, client, server), Some(4242));
     }
 }

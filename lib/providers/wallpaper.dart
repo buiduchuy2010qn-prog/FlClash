@@ -75,7 +75,7 @@ void evictWallpaperImageCache(String path) {
 class WallpaperNotifier extends Notifier<WallpaperState> {
   static const _wallpaperFileName = 'custom_wallpaper.img';
   var _disposed = false;
-  var _epoch = 0;
+  var _pathSeq = 0;
   Completer<WallpaperState>? _hydratedCompleter;
 
   Future<WallpaperState> ensureHydrated() async {
@@ -89,7 +89,7 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
   @override
   WallpaperState build() {
     _disposed = false;
-    _epoch = 0;
+    _pathSeq = 0;
     final completer = Completer<WallpaperState>();
     _hydratedCompleter = completer;
     ref.onDispose(() {
@@ -98,36 +98,28 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
         completer.complete(const WallpaperState());
       }
     });
-    unawaited(_hydrate(_epoch, completer));
+    unawaited(_hydrate(completer));
     return const WallpaperState();
   }
 
-  void _completeHydration(WallpaperState value) {
-    if (_hydratedCompleter case final completer? when !completer.isCompleted) {
-      completer.complete(value);
-    }
-  }
-
-  Future<void> _hydrate(
-    int expectedEpoch,
-    Completer<WallpaperState> completer,
-  ) async {
+  Future<void> _hydrate(Completer<WallpaperState> completer) async {
     var result = const WallpaperState();
     try {
       final storedPath = await preferences.getWallpaperPath();
       final qualityKey = await preferences.getWallpaperQuality();
       final scrim = await preferences.getWallpaperScrimOpacity();
-      if (_disposed || _epoch != expectedEpoch) return;
+      if (_disposed) return;
 
       var resolvedPath = storedPath;
       if (resolvedPath != null && resolvedPath.isNotEmpty) {
         final exists = await File(resolvedPath).exists();
+        if (_disposed) return;
         if (!exists) {
           resolvedPath = null;
           await preferences.setWallpaperPath(null);
+          if (_disposed) return;
         }
       }
-      if (_disposed || _epoch != expectedEpoch) return;
       result = WallpaperState(
         path: resolvedPath,
         quality: WallpaperQuality.fromKey(qualityKey),
@@ -144,45 +136,50 @@ class WallpaperNotifier extends Notifier<WallpaperState> {
   }
 
   Future<void> setWallpaperBytes(Uint8List bytes) async {
-    _epoch++;
+    await ensureHydrated();
+    if (_disposed) return;
+    final seq = ++_pathSeq;
     final homeDir = await appPath.homeDirPath;
+    if (_disposed || seq != _pathSeq) return;
     final targetPath = p.join(homeDir, _wallpaperFileName);
     await File(targetPath).safeWriteAsBytes(bytes);
+    if (_disposed || seq != _pathSeq) return;
     evictWallpaperImageCache(targetPath);
     await preferences.setWallpaperPath(targetPath);
-    if (_disposed) return;
+    if (_disposed || seq != _pathSeq) return;
     state = state.copyWith(path: targetPath, revision: state.revision + 1);
-    _completeHydration(state);
   }
 
   Future<void> setQuality(WallpaperQuality quality) async {
-    _epoch++;
+    await ensureHydrated();
+    if (_disposed) return;
     await preferences.setWallpaperQuality(quality.key);
     if (_disposed) return;
     state = state.copyWith(quality: quality, revision: state.revision + 1);
-    _completeHydration(state);
   }
 
   Future<void> setScrimOpacity(double value) async {
-    _epoch++;
+    await ensureHydrated();
+    if (_disposed) return;
     final clamped = clampWallpaperScrim(value);
     await preferences.setWallpaperScrimOpacity(clamped);
     if (_disposed) return;
     state = state.copyWith(scrimOpacity: clamped);
-    _completeHydration(state);
   }
 
   Future<void> clearWallpaper() async {
-    _epoch++;
-    final currentPath = state.path;
+    await ensureHydrated();
+    if (_disposed) return;
+    final seq = ++_pathSeq;
+    final currentPath = state.path ?? await preferences.getWallpaperPath();
+    if (_disposed || seq != _pathSeq) return;
     await preferences.setWallpaperPath(null);
     if (currentPath != null && currentPath.isNotEmpty) {
       await File(currentPath).safeDelete();
       evictWallpaperImageCache(currentPath);
     }
-    if (_disposed) return;
+    if (_disposed || seq != _pathSeq) return;
     state = state.copyWith(clearPath: true, revision: state.revision + 1);
-    _completeHydration(state);
   }
 }
 

@@ -88,18 +88,46 @@ object HotspotAutoHookController {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    internal fun normalizeMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
-        MODE_AUTO_TESTTUN, "autotesttun" -> MODE_AUTO_TESTTUN
-        MODE_ROOT_IPTABLES, "rootiptables" -> MODE_ROOT_IPTABLES
-        MODE_PROXY_LAN, "proxylan" -> MODE_PROXY_LAN
-        else -> MODE_NONE
-    }
+    internal fun normalizeMode(raw: String?): String = HotspotAutoHookPolicy.normalizeMode(raw)
 
     internal fun isVpnReadyForWaitMode(
         vpnRunning: Boolean,
         standbyActive: Boolean,
         allowStandby: Boolean,
-    ): Boolean = if (allowStandby) vpnRunning else (vpnRunning && !standbyActive)
+    ): Boolean = HotspotAutoHookPolicy.isVpnReadyForWaitMode(vpnRunning, standbyActive, allowStandby)
+
+    internal fun isBankBlockedForMode(
+        mode: String,
+        pausedByBank: Boolean,
+        bankPrivacyActive: Boolean,
+        hasRoot: Boolean = false,
+    ): Boolean = HotspotAutoHookPolicy.isBankBlockedForMode(mode, pausedByBank, bankPrivacyActive, hasRoot)
+
+    private fun hasRootForBankBypass(
+        app: Context,
+        mode: String,
+        bankActive: Boolean,
+        allowRootProbe: Boolean,
+    ): Boolean {
+        if (mode == MODE_ROOT_IPTABLES || !bankActive) return false
+        return if (allowRootProbe) {
+            RootTetherLauncher.checkRootAccessIfGrantedBefore(app)
+        } else {
+            RootTetherLauncher.isRootConfirmed || RootTetherLauncher.wasRootGrantedOnce(app)
+        }
+    }
+
+    private fun isBankBlockedNow(
+        app: Context,
+        mode: String,
+        checkPausedFlag: Boolean,
+        allowRootProbe: Boolean,
+    ): Boolean {
+        val pausedByBank = checkPausedFlag && isPausedByBankPrivacy(app)
+        val bankBlocking = DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)
+        val hasRoot = hasRootForBankBypass(app, mode, pausedByBank || bankBlocking, allowRootProbe)
+        return isBankBlockedForMode(mode, pausedByBank, bankBlocking, hasRoot)
+    }
 
     internal fun startBlockReason(
         context: Context,
@@ -118,7 +146,7 @@ object HotspotAutoHookController {
         sdk = Build.VERSION.SDK_INT,
         startWifi = startWifi,
         bankPaused = mode != MODE_ROOT_IPTABLES &&
-            (isPausedByBankPrivacy(context) || DeveloperPrivacyManager.isBankPrivacyActive(context)),
+            (isPausedByBankPrivacy(context) || DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(context)),
         vpnReady = {
             !requireVpn || isVpnReadyForWaitMode(
                 vpnRunning = ServiceState.isVpnRunning,
@@ -142,17 +170,9 @@ object HotspotAutoHookController {
         vpnReady: () -> Boolean,
         hasAdbOrShizuku: () -> Boolean,
         hasRoot: () -> Boolean,
-    ): Int? = when {
-        (mode != MODE_AUTO_TESTTUN && mode != MODE_ROOT_IPTABLES) ||
-            (preferred != null && preferred != mode) -> CommonR.string.tether_open_sharing
-        bankPaused && (mode == MODE_AUTO_TESTTUN && !hasRoot()) -> CommonR.string.hotspot_tile_toast_bank_paused
-        sdk in 1 until Build.VERSION_CODES.R && (startWifi || mode == MODE_AUTO_TESTTUN) ->
-            CommonR.string.tether_err_android11_required
-        mode == MODE_ROOT_IPTABLES && !hasRoot() -> CommonR.string.hotspot_tile_toast_need_root
-        mode == MODE_AUTO_TESTTUN && !hasAdbOrShizuku() && !hasRoot() -> CommonR.string.tether_err_need_privilege
-        !vpnReady() -> CommonR.string.tether_err_vpn_not_running
-        else -> null
-    }
+    ): Int? = HotspotAutoHookPolicy.startBlockReasonFor(
+        mode, preferred, sdk, startWifi, bankPaused, vpnReady, hasAdbOrShizuku, hasRoot,
+    )
 
     private fun blockedStatus(app: Context, reason: Int): Map<String, Any?> {
         val msg = app.localizedString(reason, "Complete hotspot prerequisites first.")
@@ -168,22 +188,9 @@ object HotspotAutoHookController {
         rootActive: Boolean,
         hasAdbOrShizuku: Boolean,
         hasRoot: Boolean,
-    ): String {
-        if (pausedByBank && mode != MODE_ROOT_IPTABLES) return STATE_PAUSED_BANK
-        if (!armed || mode == MODE_NONE) return STATE_OFF
-        val sharing = when (mode) {
-            MODE_AUTO_TESTTUN -> shizukuActive
-            MODE_ROOT_IPTABLES -> rootActive
-            else -> false
-        }
-        if (sharing) return STATE_SHARING
-        val hasPriv = when (mode) {
-            MODE_AUTO_TESTTUN -> hasAdbOrShizuku
-            MODE_ROOT_IPTABLES -> hasRoot
-            else -> false
-        }
-        return if (hasPriv) STATE_WAITING else STATE_WAITING_PERMISSION
-    }
+    ): String = HotspotAutoHookPolicy.resolveUiState(
+        armed, pausedByBank, mode, shizukuActive, rootActive, hasAdbOrShizuku, hasRoot,
+    )
 
     internal enum class ApEventAction { NONE, ATTACH, DETACH, DETACH_DEFERRED }
 
@@ -195,21 +202,10 @@ object HotspotAutoHookController {
         attachingNow: Boolean,
         elapsedSinceAttachMs: Long,
         mode: String = MODE_AUTO_TESTTUN,
-    ): ApEventAction {
-        val blockedByBank = mode != MODE_ROOT_IPTABLES && (pausedByBank || bankPrivacyActive)
-        if (!armed || blockedByBank) return ApEventAction.NONE
-        return when (apState) {
-            WIFI_AP_STATE_ENABLING, WIFI_AP_STATE_ENABLED -> ApEventAction.ATTACH
-            WIFI_AP_STATE_DISABLED -> {
-                if (attachingNow || elapsedSinceAttachMs in 0L until POST_ATTACH_GRACE_MS) {
-                    ApEventAction.DETACH_DEFERRED
-                } else {
-                    ApEventAction.DETACH
-                }
-            }
-            else -> ApEventAction.NONE
-        }
-    }
+        hasRoot: Boolean = false,
+    ): ApEventAction = HotspotAutoHookPolicy.decideApEventAction(
+        apState, armed, pausedByBank, bankPrivacyActive, attachingNow, elapsedSinceAttachMs, mode, hasRoot,
+    )
 
     internal fun shouldKeepAttachedAfterAsync(
         entryGeneration: Long,
@@ -219,14 +215,10 @@ object HotspotAutoHookController {
         bankPrivacyActive: Boolean,
         expectedMode: String,
         currentMode: String,
-    ): Boolean {
-        val blockedByBank = currentMode != MODE_ROOT_IPTABLES && (pausedByBank || bankPrivacyActive)
-        return entryGeneration == currentGeneration &&
-            armed &&
-            !blockedByBank &&
-            expectedMode == currentMode &&
-            currentMode != MODE_NONE
-    }
+        hasRoot: Boolean = false,
+    ): Boolean = HotspotAutoHookPolicy.shouldKeepAttachedAfterAsync(
+        entryGeneration, currentGeneration, armed, pausedByBank, bankPrivacyActive, expectedMode, currentMode, hasRoot,
+    )
 
     internal data class BankTransitionResult(
         val nextArmed: Boolean,
@@ -242,43 +234,9 @@ object HotspotAutoHookController {
         currentlyArmed: Boolean,
         currentlyPausedByBank: Boolean,
         mode: String,
-    ): BankTransitionResult {
-        if (hidingForBank) {
-            if (keepHotspotMode || mode == MODE_ROOT_IPTABLES) {
-                return BankTransitionResult(
-                    nextArmed = currentlyArmed,
-                    nextPausedByBank = if (mode == MODE_ROOT_IPTABLES) false else currentlyPausedByBank,
-                    shouldStopActiveSession = false,
-                    shouldRegisterReceiver = currentlyArmed,
-                    shouldWarmAdb = false,
-                )
-            }
-            val shouldPause = currentlyArmed || currentlyPausedByBank
-            return BankTransitionResult(
-                nextArmed = false,
-                nextPausedByBank = shouldPause && mode != MODE_NONE,
-                shouldStopActiveSession = true,
-                shouldRegisterReceiver = false,
-                shouldWarmAdb = false,
-            )
-        }
-        if (!currentlyPausedByBank || mode == MODE_NONE) {
-            return BankTransitionResult(
-                nextArmed = currentlyArmed,
-                nextPausedByBank = false,
-                shouldStopActiveSession = false,
-                shouldRegisterReceiver = currentlyArmed,
-                shouldWarmAdb = false,
-            )
-        }
-        return BankTransitionResult(
-            nextArmed = true,
-            nextPausedByBank = false,
-            shouldStopActiveSession = false,
-            shouldRegisterReceiver = true,
-            shouldWarmAdb = mode == MODE_AUTO_TESTTUN,
-        )
-    }
+    ): BankTransitionResult = HotspotAutoHookPolicy.computeBankPrivacyTransition(
+        hidingForBank, keepHotspotMode, currentlyArmed, currentlyPausedByBank, mode,
+    )
 
     fun isArmed(context: Context): Boolean = prefs(context).getBoolean(KEY_ARMED, false)
 
@@ -346,11 +304,11 @@ object HotspotAutoHookController {
         if (mode == MODE_AUTO_TESTTUN &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             AdbPairClient.isPaired(app) &&
-            !DeveloperPrivacyManager.isBankPrivacyActive(app)
+            !DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)
         ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(app)
         }
-        val bankBlocked = mode != MODE_ROOT_IPTABLES && DeveloperPrivacyManager.isBankPrivacyActive(app)
+        val bankBlocked = isBankBlockedNow(app, mode, checkPausedFlag = false, allowRootProbe = true)
         if (isSystemHotspotCurrentlyActive(app) && !bankBlocked) {
             scheduleAttach(app, delayMs = 0L)
         }
@@ -380,7 +338,7 @@ object HotspotAutoHookController {
         val app = context.applicationContext
         val mode = getMode(app)
         if (isPausedByBankPrivacy(app) &&
-            (mode == MODE_ROOT_IPTABLES || !DeveloperPrivacyManager.isBankPrivacyActive(app))
+            (mode == MODE_ROOT_IPTABLES || !DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app))
         ) {
             onBankPrivacyDisabled(app)
             return
@@ -400,9 +358,7 @@ object HotspotAutoHookController {
     fun onVpnStarted(context: Context) {
         val app = context.applicationContext
         val mode = getMode(app)
-        val bankBlocked = mode != MODE_ROOT_IPTABLES &&
-            (isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app))
-        if (!isArmed(app) || bankBlocked) {
+        if (!isArmed(app) || isBankBlockedNow(app, mode, checkPausedFlag = true, allowRootProbe = true)) {
             return
         }
         ensureReceiverRegistered(app)
@@ -615,8 +571,7 @@ object HotspotAutoHookController {
                                 Long.MAX_VALUE
                             }
                             val mode = getMode(app)
-                            val bankBlocked = mode != MODE_ROOT_IPTABLES &&
-                                (isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app))
+                            val bankBlocked = isBankBlockedNow(app, mode, checkPausedFlag = true, allowRootProbe = false)
                             if (failAge >= ATTACH_FAILURE_COOLDOWN_MS &&
                                 isArmed(app) &&
                                 !bankBlocked &&
@@ -658,15 +613,20 @@ object HotspotAutoHookController {
         } else {
             Long.MAX_VALUE
         }
+        val mode = getMode(app)
+        val pausedByBank = isPausedByBankPrivacy(app)
+        val bankBlocking = DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)
+        val hasRoot = hasRootForBankBypass(app, mode, pausedByBank || bankBlocking, allowRootProbe = false)
         when (
             decideApEventAction(
                 apState = apState,
                 armed = isArmed(app),
-                pausedByBank = isPausedByBankPrivacy(app),
-                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+                pausedByBank = pausedByBank,
+                bankPrivacyActive = bankBlocking,
                 attachingNow = attaching,
                 elapsedSinceAttachMs = elapsed,
-                mode = getMode(app),
+                mode = mode,
+                hasRoot = hasRoot,
             )
         ) {
             ApEventAction.ATTACH -> {
@@ -716,9 +676,7 @@ object HotspotAutoHookController {
     private fun performAttach(app: Context) {
         val entryGen = armGeneration.get()
         val mode = getMode(app)
-        val bankBlocked = mode != MODE_ROOT_IPTABLES &&
-            (isPausedByBankPrivacy(app) || DeveloperPrivacyManager.isBankPrivacyActive(app))
-        if (!isArmed(app) || bankBlocked) {
+        if (!isArmed(app) || isBankBlockedNow(app, mode, checkPausedFlag = true, allowRootProbe = true)) {
             return
         }
         startBlockReason(app, mode, requireVpn = false)?.let { reason ->
@@ -766,14 +724,18 @@ object HotspotAutoHookController {
                 }
             }
             val effectiveMode = ShizukuTetherPrefs.readExplicitPreferredShareMode(app)?.let(::normalizeMode) ?: getMode(app)
+            val postPaused = isPausedByBankPrivacy(app)
+            val postBankBlocking = DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)
+            val postHasRoot = hasRootForBankBypass(app, effectiveMode, postPaused || postBankBlocking, allowRootProbe = true)
             val keepAttached = shouldKeepAttachedAfterAsync(
                 entryGeneration = entryGen,
                 currentGeneration = armGeneration.get(),
                 armed = isArmed(app),
-                pausedByBank = isPausedByBankPrivacy(app),
-                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+                pausedByBank = postPaused,
+                bankPrivacyActive = postBankBlocking,
                 expectedMode = mode,
                 currentMode = effectiveMode,
+                hasRoot = postHasRoot,
             )
             if (!keepAttached) {
                 detachActiveTunnelKeepArmed(app)

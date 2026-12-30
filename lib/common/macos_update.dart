@@ -1,3 +1,4 @@
+import 'dart:convert' show LineSplitter;
 import 'dart:ffi';
 import 'dart:io';
 
@@ -42,6 +43,12 @@ class MacosUpdateException implements Exception {
 }
 
 typedef MacosInstallFailure = ({String tag, String reason});
+
+typedef _CodeSignInfo = ({
+  String? identifier,
+  String? teamIdentifier,
+  bool isAdHoc,
+});
 
 /// Copies the staged app beside the bundle so both renames stay on one
 /// volume, where a rename cannot leave half an app.
@@ -154,14 +161,103 @@ class MacosAppUpdate {
       await _runProcess('hdiutil', ['detach', mount, '-force']);
     }
     await File(dmg).delete();
+    await verifyStagedApp(staged);
+    await _run('xattr', ['-dr', 'com.apple.quarantine', staged]);
+    return staged;
+  }
+
+  Future<void> verifyStagedApp(String staged) async {
     final want = await _bundleId(bundle);
     final got = await _bundleId(staged);
     if (got != want) {
       throw MacosUpdateException('the update is $got, not $want');
     }
     await _run('codesign', ['--verify', '--deep', '--strict', staged]);
-    await _run('xattr', ['-dr', 'com.apple.quarantine', staged]);
-    return staged;
+    await _verifySigningContinuity(staged);
+  }
+
+  Future<void> _verifySigningContinuity(String staged) async {
+    final currentInfo = await _codeSignInfo(bundle);
+    final designated = await _designatedRequirement(bundle);
+    final hasPinnedDesignated =
+        currentInfo?.isAdHoc != true &&
+        designated != null &&
+        designated.isNotEmpty &&
+        !designated.contains('cdhash');
+    if (hasPinnedDesignated) {
+      await _run('codesign', [
+        '--verify',
+        '--deep',
+        '--strict',
+        '-R',
+        '=$designated',
+        staged,
+      ]);
+    }
+    if (currentInfo == null ||
+        (currentInfo.identifier == null &&
+            currentInfo.teamIdentifier == null)) {
+      return;
+    }
+    final stagedInfo = await _codeSignInfo(staged);
+    if (currentInfo.identifier != null &&
+        stagedInfo?.identifier != currentInfo.identifier) {
+      throw MacosUpdateException(
+        'signing identifier mismatch: ${stagedInfo?.identifier ?? 'missing'}, '
+        'expected ${currentInfo.identifier}',
+      );
+    }
+    if (currentInfo.teamIdentifier != null &&
+        stagedInfo?.teamIdentifier != currentInfo.teamIdentifier) {
+      throw MacosUpdateException(
+        'signing team mismatch: ${stagedInfo?.teamIdentifier ?? 'missing'}, '
+        'expected ${currentInfo.teamIdentifier}',
+      );
+    }
+  }
+
+  Future<_CodeSignInfo?> _codeSignInfo(String app) async {
+    final result = await _runProcess('codesign', ['-dv', app]);
+    if (result.exitCode != 0) return null;
+    final combined = '${result.stderr}\n${result.stdout}';
+    String? identifier;
+    String? teamIdentifier;
+    var isAdHoc = false;
+    for (final rawLine in LineSplitter.split(combined)) {
+      final line = rawLine.trim();
+      if (line.startsWith('Identifier=')) {
+        final value = line.substring('Identifier='.length).trim();
+        if (value.isNotEmpty) identifier = value;
+      } else if (line.startsWith('TeamIdentifier=')) {
+        final value = line.substring('TeamIdentifier='.length).trim();
+        if (value.isNotEmpty && value.toLowerCase() != 'not set') {
+          teamIdentifier = value;
+        }
+      } else if (line.startsWith('Signature=')) {
+        final value = line.substring('Signature='.length).trim().toLowerCase();
+        if (value == 'adhoc') isAdHoc = true;
+      }
+    }
+    return (
+      identifier: identifier,
+      teamIdentifier: teamIdentifier,
+      isAdHoc: isAdHoc,
+    );
+  }
+
+  Future<String?> _designatedRequirement(String app) async {
+    final result = await _runProcess('codesign', ['-d', '-r-', app]);
+    if (result.exitCode != 0) return null;
+    final combined = '${result.stdout}\n${result.stderr}';
+    const prefix = 'designated =>';
+    for (final rawLine in LineSplitter.split(combined)) {
+      final line = rawLine.trim();
+      if (line.startsWith(prefix)) {
+        final requirement = line.substring(prefix.length).trim();
+        if (requirement.isNotEmpty) return requirement;
+      }
+    }
+    return null;
   }
 
   /// Shows a refusal `access(2)` misses, such as App Management, before the

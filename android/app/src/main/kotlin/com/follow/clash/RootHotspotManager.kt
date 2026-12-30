@@ -253,11 +253,17 @@ object RootHotspotManager {
         false
     }.getOrDefault(false)
 
-    private fun ensureSystemHotspotStartedLocked(app: Context): Boolean {
+    private fun ensureSystemHotspotStartedLocked(app: Context, enforcePreferredMatch: Boolean = false): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val helper = runCatching { RootTetherLauncher.launchOrAttach(app) }.getOrNull() ?: return false
         if (runCatching { helper.isWifiHotspotActive }.getOrDefault(false)) return false
-        if (HotspotAutoHookController.startBlockReason(app, HotspotAutoHookController.MODE_ROOT_IPTABLES, startWifi = true) != null) {
+        if (HotspotAutoHookController.startBlockReason(
+                app,
+                HotspotAutoHookController.MODE_ROOT_IPTABLES,
+                startWifi = true,
+                enforcePreferredMatch = enforcePreferredMatch,
+            ) != null
+        ) {
             return false
         }
         val started = runCatching { helper.startSystemWifiHotspot() }.getOrDefault(false)
@@ -296,11 +302,20 @@ object RootHotspotManager {
         }
     }
 
+    internal fun shouldEnforcePreferredModeOnEnable(isAutomaticRestore: Boolean): Boolean =
+        isAutomaticRestore
+
     fun restoreAfterVpnRestartIfNeeded(context: Context) {
         restoreAfterVpnRestartIfNeededWith(
             isVpnRunning = { ServiceState.isVpnRunning },
             isStandbyActive = { VpnService.isStandbyActive },
-            enableAction = { enableLocked(context, autoStartSystemHotspot = false) },
+            enableAction = {
+                enableLocked(
+                    context,
+                    autoStartSystemHotspot = false,
+                    enforcePreferredMatch = shouldEnforcePreferredModeOnEnable(isAutomaticRestore = true),
+                )
+            },
         )
     }
 
@@ -324,12 +339,25 @@ object RootHotspotManager {
 
     fun enable(context: Context, autoStartSystemHotspot: Boolean = true): Boolean = synchronized(scriptLock) {
         restoreAfterVpnRestart = false
-        enableLocked(context, autoStartSystemHotspot = autoStartSystemHotspot)
+        enableLocked(
+            context,
+            autoStartSystemHotspot = autoStartSystemHotspot,
+            enforcePreferredMatch = shouldEnforcePreferredModeOnEnable(isAutomaticRestore = false),
+        )
     }
 
-    private fun enableLocked(context: Context, autoStartSystemHotspot: Boolean = true): Boolean {
+    private fun enableLocked(
+        context: Context,
+        autoStartSystemHotspot: Boolean = true,
+        enforcePreferredMatch: Boolean = false,
+    ): Boolean {
         val app = context.applicationContext
-        if (HotspotAutoHookController.startBlockReason(app, HotspotAutoHookController.MODE_ROOT_IPTABLES) != null) {
+        if (HotspotAutoHookController.startBlockReason(
+                app,
+                HotspotAutoHookController.MODE_ROOT_IPTABLES,
+                enforcePreferredMatch = enforcePreferredMatch,
+            ) != null
+        ) {
             return false
         }
         if (!shouldEnableHotspot(hasSuBinary = hasSuBinary(), isStandbyActive = VpnService.isStandbyActive)) {
@@ -343,7 +371,11 @@ object RootHotspotManager {
             HotspotTileService.requestSync(app)
             return false
         }
-        val startedHotspotNow = if (autoStartSystemHotspot) ensureSystemHotspotStartedLocked(app) else false
+        val startedHotspotNow = if (autoStartSystemHotspot) {
+            ensureSystemHotspotStartedLocked(app, enforcePreferredMatch = enforcePreferredMatch)
+        } else {
+            false
+        }
         if (startedHotspotNow) {
             startedSystemHotspotByRoot = true
         }

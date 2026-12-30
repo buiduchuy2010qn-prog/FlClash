@@ -7,12 +7,13 @@ const _trafficLapse = Duration(milliseconds: 1500);
 const _closestBeats = Duration(milliseconds: 500);
 
 int _nextRunTime(int? shown, Duration elapsed) {
-  final rounded = (elapsed.inMilliseconds / 1000).round() * 1000;
+  final safeMs = elapsed.isNegative ? 0 : elapsed.inMilliseconds;
+  final rounded = (safeMs / 1000).round() * 1000;
   if (shown == null) {
     return rounded;
   }
   final next = shown + 1000;
-  return (next - elapsed.inMilliseconds).abs() > 1000 ? rounded : next;
+  return (next - safeMs).abs() > 1000 ? rounded : next;
 }
 
 class SetupRuntimeTicker {
@@ -86,7 +87,7 @@ class SetupRuntimeTicker {
   }
 
   void _updateRunTime() {
-    final started = _startTime;
+    var started = _startTime;
     if (started == null) {
       _movedAt = null;
       writeRunTime(null);
@@ -94,12 +95,31 @@ class SetupRuntimeTicker {
     }
     final now = clock.now();
     final movedAt = _movedAt;
-    // A sample landing just after the ticker's own beat is the same second.
-    if (movedAt != null && now.difference(movedAt) < _closestBeats) {
-      return;
+    if (movedAt != null) {
+      final sinceMove = now.difference(movedAt);
+      if (sinceMove.isNegative) {
+        final shown = readRunTime();
+        final baseMs = shown != null && shown > 0 ? shown : 0;
+        _startTime = now.subtract(Duration(milliseconds: baseMs));
+        _movedAt = now;
+        writeRunTime(baseMs);
+        return;
+      }
+      // A sample landing just after the ticker's own beat is the same second.
+      if (sinceMove < _closestBeats) {
+        return;
+      }
+    }
+    var elapsed = now.difference(started);
+    if (elapsed.isNegative) {
+      final shown = readRunTime();
+      final baseMs = shown != null && shown > 0 ? shown : 0;
+      started = now.subtract(Duration(milliseconds: baseMs));
+      _startTime = started;
+      elapsed = Duration(milliseconds: baseMs);
     }
     _movedAt = now;
     final shown = movedAt == null ? null : readRunTime();
-    writeRunTime(_nextRunTime(shown, now.difference(started)));
+    writeRunTime(_nextRunTime(shown, elapsed));
   }
 }

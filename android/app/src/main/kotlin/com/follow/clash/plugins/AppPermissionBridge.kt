@@ -29,37 +29,67 @@ internal class AppPermissionBridge(
 
     private var isRequestingNotificationPermission = false
 
+    private var notificationRequestUserInitiated = false
+
     private var isRequestingLocalNetworkPermission = false
 
     private var skipNotificationPermissionRequest = false
 
     private var skipLocalNetworkPermissionRequest = false
 
-    fun requestNotificationPermission(callback: (Boolean) -> Unit) = onMainThread {
+    fun requestNotificationPermission(
+        userInitiated: Boolean = false,
+        callback: (Boolean) -> Unit,
+    ) = onMainThread {
         requestNotificationCallback.replace(callback, supersededValue = false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val permission = ContextCompat.checkSelfPermission(
-                application,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-            if (permission == PackageManager.PERMISSION_GRANTED || skipNotificationPermissionRequest) {
-                resolveNotification(true)
-                return@onMainThread
-            }
-            if (isRequestingNotificationPermission) {
-                return@onMainThread
-            }
-            isRequestingNotificationPermission = true
-            currentActivity()?.let {
-                ActivityCompat.requestPermissions(
-                    it,
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    NOTIFICATION_PERMISSION_REQUEST_CODE,
-                )
-            } ?: resolveNotification(true)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            resolveNotification(true)
             return@onMainThread
         }
-        resolveNotification(true)
+        val permission = ContextCompat.checkSelfPermission(
+            application,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+        if (permission == PackageManager.PERMISSION_GRANTED) {
+            resolveNotification(true)
+            return@onMainThread
+        }
+        if (!userInitiated && skipNotificationPermissionRequest) {
+            resolveNotification(true)
+            return@onMainThread
+        }
+        if (isRequestingNotificationPermission) {
+            notificationRequestUserInitiated = userInitiated
+            return@onMainThread
+        }
+        val activity = currentActivity()
+        if (activity == null) {
+            resolveNotification(!userInitiated)
+            return@onMainThread
+        }
+        val shouldRequest = shouldRequestNotificationPermission(
+            userInitiated = userInitiated,
+            skipPreviouslyRequested = skipNotificationPermissionRequest,
+            shouldShowRationale = if (userInitiated) {
+                ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            } else {
+                false
+            },
+        )
+        if (!shouldRequest) {
+            resolveNotification(resolveNotificationPermissionOutcome(userInitiated, granted = false))
+            return@onMainThread
+        }
+        isRequestingNotificationPermission = true
+        notificationRequestUserInitiated = userInitiated
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST_CODE,
+        )
     }
 
     fun requestLocalNetworkPermission(
@@ -154,7 +184,11 @@ internal class AppPermissionBridge(
     ): Boolean = when (requestCode) {
         NOTIFICATION_PERMISSION_REQUEST_CODE -> {
             skipNotificationPermissionRequest = true
-            resolveNotification(true)
+            val outcome = resolveNotificationPermissionOutcome(
+                userInitiated = notificationRequestUserInitiated,
+                granted = isPermissionGranted(grantResults),
+            )
+            resolveNotification(outcome)
             true
         }
 
@@ -178,9 +212,10 @@ internal class AppPermissionBridge(
             Manifest.permission.ACCESS_LOCAL_NETWORK,
         ) == PackageManager.PERMISSION_GRANTED
 
-    private fun resolveNotification(shouldStart: Boolean) {
+    private fun resolveNotification(result: Boolean) {
         isRequestingNotificationPermission = false
-        requestNotificationCallback.resolve(shouldStart)
+        notificationRequestUserInitiated = false
+        requestNotificationCallback.resolve(result)
     }
 
     private fun resolveLocalNetwork(granted: Boolean) {
@@ -202,6 +237,21 @@ internal class AppPermissionBridge(
 
         fun isPermissionGranted(grantResults: IntArray): Boolean =
             grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+
+        fun shouldRequestNotificationPermission(
+            userInitiated: Boolean,
+            skipPreviouslyRequested: Boolean,
+            shouldShowRationale: Boolean,
+        ): Boolean = shouldRequestLocalNetworkPermission(
+            userInitiated = userInitiated,
+            skipPreviouslyRequested = skipPreviouslyRequested,
+            shouldShowRationale = shouldShowRationale,
+        )
+
+        fun resolveNotificationPermissionOutcome(
+            userInitiated: Boolean,
+            granted: Boolean,
+        ): Boolean = if (userInitiated) granted else true
 
         fun shouldRequestLocalNetworkPermission(
             userInitiated: Boolean,

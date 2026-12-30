@@ -16,6 +16,7 @@ internal object TetherSoftApHelper {
     internal const val SOFT_AP_TIMEOUT_ENABLED_KEY = "soft_ap_timeout_enabled"
     private const val TIMEOUT_PREFS_NAME = "flclash_shizuku_tether"
     internal const val KEY_SAVED_SOFT_AP_TIMEOUT = "saved_soft_ap_timeout_enabled"
+    internal const val KEY_SAVED_SOFT_AP_AUTO_SHUTDOWN = "saved_soft_ap_auto_shutdown"
     internal const val BAND_2GHZ = 1
     internal const val BAND_5GHZ = 2
     internal const val BAND_DUAL = 3
@@ -24,7 +25,6 @@ internal object TetherSoftApHelper {
     internal const val SECURITY_WPA2 = 1
     internal const val SECURITY_WPA2_WPA3 = 2
     internal const val SECURITY_WPA3 = 3
-    private const val WIFI_STANDARD_11AX = 6
 
     internal interface TimeoutStorage {
         fun readGlobalTimeout(): Int?
@@ -32,6 +32,11 @@ internal object TetherSoftApHelper {
         fun readPersistedTimeout(): Int?
         fun writePersistedTimeout(value: Int)
         fun clearPersistedTimeout()
+        fun readPersistedAutoShutdown(): Boolean? = null
+        fun writePersistedAutoShutdown(value: Boolean) = Unit
+        fun clearPersistedAutoShutdown() = Unit
+        fun readSoftApAutoShutdown(): Boolean? = null
+        fun writeSoftApAutoShutdown(enabled: Boolean): Boolean = false
     }
 
     private fun androidTimeoutStorage(context: Context): TimeoutStorage = object : TimeoutStorage {
@@ -70,6 +75,39 @@ internal object TetherSoftApHelper {
                     .apply()
             }
         }
+
+        override fun readPersistedAutoShutdown(): Boolean? = runCatching {
+            val prefs = context.getSharedPreferences(TIMEOUT_PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.contains(KEY_SAVED_SOFT_AP_AUTO_SHUTDOWN)) {
+                prefs.getBoolean(KEY_SAVED_SOFT_AP_AUTO_SHUTDOWN, false)
+            } else {
+                null
+            }
+        }.getOrNull()
+
+        override fun writePersistedAutoShutdown(value: Boolean) {
+            runCatching {
+                context.getSharedPreferences(TIMEOUT_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_SAVED_SOFT_AP_AUTO_SHUTDOWN, value)
+                    .apply()
+            }
+        }
+
+        override fun clearPersistedAutoShutdown() {
+            runCatching {
+                context.getSharedPreferences(TIMEOUT_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(KEY_SAVED_SOFT_AP_AUTO_SHUTDOWN)
+                    .apply()
+            }
+        }
+
+        override fun readSoftApAutoShutdown(): Boolean? =
+            TetherSoftApConfigHelper.readSoftApAutoShutdownFlag(context)
+
+        override fun writeSoftApAutoShutdown(enabled: Boolean): Boolean =
+            TetherSoftApConfigHelper.writeSoftApAutoShutdownFlag(context, enabled)
     }
 
     fun recordAppSideTimeoutSnapshot(context: Context?) {
@@ -86,16 +124,28 @@ internal object TetherSoftApHelper {
     }
 
     internal fun restoreOrphanedTimeoutIfNeeded(storage: TimeoutStorage): Boolean {
-        val orphaned = storage.readPersistedTimeout() ?: return false
-        if (storage.readGlobalTimeout() == orphaned) {
-            storage.clearPersistedTimeout()
-            return true
+        var restoredAny = false
+        val orphaned = storage.readPersistedTimeout()
+        if (orphaned != null) {
+            if (storage.readGlobalTimeout() == orphaned) {
+                storage.clearPersistedTimeout()
+                restoredAny = true
+            } else if (storage.writeGlobalTimeout(orphaned)) {
+                storage.clearPersistedTimeout()
+                restoredAny = true
+            }
         }
-        val wrote = storage.writeGlobalTimeout(orphaned)
-        if (wrote) {
-            storage.clearPersistedTimeout()
+        val orphanedAutoShutdown = storage.readPersistedAutoShutdown()
+        if (orphanedAutoShutdown != null) {
+            if (storage.readSoftApAutoShutdown() == orphanedAutoShutdown) {
+                storage.clearPersistedAutoShutdown()
+                restoredAny = true
+            } else if (storage.writeSoftApAutoShutdown(orphanedAutoShutdown)) {
+                storage.clearPersistedAutoShutdown()
+                restoredAny = true
+            }
         }
-        return wrote
+        return restoredAny
     }
 
     @SuppressLint("PrivateApi")
@@ -161,20 +211,6 @@ internal object TetherSoftApHelper {
         }.getOrDefault(-1)
     }
 
-    @SuppressLint("PrivateApi")
-    private fun readSoftApConfiguration(context: Context): Any? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        for (mgr in resolveSoftApManagers(context)) {
-            val getCfg = mgr.javaClass.methods.firstOrNull {
-                (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
-                    it.parameterTypes.isEmpty()
-            } ?: continue
-            val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
-            return current
-        }
-        return null
-    }
-
     internal fun normalizeSoftApBand(bands: IntArray?, singleBand: Int): Int {
         if (bands != null && bands.isNotEmpty()) {
             val has2 = bands.any { (it and BAND_2GHZ) != 0 }
@@ -223,102 +259,9 @@ internal object TetherSoftApHelper {
         }
     }
 
-    @SuppressLint("PrivateApi")
-    private fun detectSoftApHardwareCaps(context: Context): Map<String, Boolean> {
-        val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        val supports5Ghz = runCatching { wm?.is5GHzBandSupported == true }.getOrDefault(false)
-        val supports6Ghz = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && runCatching {
-            val m = wm?.javaClass?.methods?.firstOrNull {
-                it.name == "is6GHzBandSupported" && it.parameterTypes.isEmpty()
-            }
-            (m?.invoke(wm) as? Boolean) == true
-        }.getOrDefault(false)
-        val supportsDualBand = supports5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-        val supportsBridgedDualBand = supports5Ghz && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
-            val m = wm?.javaClass?.methods?.firstOrNull {
-                it.name == "isBridgedApConcurrencySupported" && it.parameterTypes.isEmpty()
-            }
-            (m?.invoke(wm) as? Boolean) == true
-        }.getOrDefault(false)
-        val supportsWpa3 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            runCatching { wm?.isWpa3SaeSupported == true }.getOrDefault(false)
-        val supportsWifi6 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
-            val stdOk = wm?.isWifiStandardSupported(WIFI_STANDARD_11AX) == true
-            if (!stdOk) return@runCatching false
-            val builderCls = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-            builderCls.methods.any {
-                it.name == "setIeee80211axEnabled" &&
-                    it.parameterTypes.size == 1 &&
-                    it.parameterTypes[0] == Boolean::class.javaPrimitiveType
-            }
-        }.getOrDefault(false)
-        return mapOf(
-            "supports5Ghz" to supports5Ghz,
-            "supports6Ghz" to supports6Ghz,
-            "supportsDualBand" to supportsDualBand,
-            "supportsBridgedDualBand" to supportsBridgedDualBand,
-            "supportsWpa3" to supportsWpa3,
-            "supportsWifi6" to supportsWifi6,
-        )
-    }
+    fun getSoftApConfigJson(context: Context): String =
+        TetherSoftApConfigHelper.getSoftApConfigJson(context)
 
-    @SuppressLint("PrivateApi")
-    fun getSoftApConfigJson(context: Context): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            return "{\"supported\":false}"
-        }
-        return runCatching {
-            val cfg = readSoftApConfiguration(context) ?: return@runCatching "{\"supported\":false}"
-            val caps = detectSoftApHardwareCaps(context)
-            val wifiSsidStr = runCatching {
-                cfg.javaClass.getMethod("getWifiSsid").invoke(cfg)?.toString()
-            }.getOrNull()
-            @Suppress("DEPRECATION")
-            val legacySsid = runCatching {
-                cfg.javaClass.getMethod("getSsid").invoke(cfg) as? String
-            }.getOrNull()
-            val ssid = (wifiSsidStr ?: legacySsid).orEmpty().trim().removeSurrounding("\"")
-            val passphrase = runCatching {
-                cfg.javaClass.getMethod("getPassphrase").invoke(cfg) as? String
-            }.getOrNull().orEmpty()
-            val hidden = runCatching {
-                cfg.javaClass.getMethod("isHiddenSsid").invoke(cfg) as? Boolean
-            }.getOrNull() ?: false
-            val securityType = runCatching {
-                cfg.javaClass.getMethod("getSecurityType").invoke(cfg) as? Int
-            }.getOrNull() ?: if (passphrase.isEmpty()) SECURITY_OPEN else SECURITY_WPA2
-            val rawBands = runCatching {
-                cfg.javaClass.getMethod("getBands").invoke(cfg) as? IntArray
-            }.getOrNull()
-            @Suppress("DEPRECATION")
-            val singleBand = runCatching {
-                cfg.javaClass.getMethod("getBand").invoke(cfg) as? Int
-            }.getOrNull() ?: BAND_2GHZ
-            val band = normalizeSoftApBand(rawBands, singleBand)
-            val wifi6Enabled = runCatching {
-                cfg.javaClass.getMethod("isIeee80211axEnabled").invoke(cfg) as? Boolean
-            }.getOrNull() ?: false
-            val qrPayload = TetherClientDiscovery.formatWifiQrPayload(ssid, passphrase, hidden)
-            val sb = StringBuilder()
-            sb.append("{\"supported\":true")
-            sb.append(",\"ssid\":\"").append(TetherClientDiscovery.escapeJson(ssid)).append('"')
-            sb.append(",\"passphrase\":\"").append(TetherClientDiscovery.escapeJson(passphrase)).append('"')
-            sb.append(",\"hidden\":").append(hidden)
-            sb.append(",\"securityType\":").append(securityType)
-            sb.append(",\"band\":").append(band)
-            sb.append(",\"wifi6Enabled\":").append(wifi6Enabled)
-            sb.append(",\"supports5Ghz\":").append(caps["supports5Ghz"] == true)
-            sb.append(",\"supports6Ghz\":").append(caps["supports6Ghz"] == true)
-            sb.append(",\"supportsDualBand\":").append(caps["supportsDualBand"] == true)
-            sb.append(",\"supportsWifi6\":").append(caps["supportsWifi6"] == true)
-            sb.append(",\"supportsWpa3\":").append(caps["supportsWpa3"] == true)
-            sb.append(",\"qrPayload\":\"").append(TetherClientDiscovery.escapeJson(qrPayload)).append('"')
-            sb.append('}')
-            sb.toString()
-        }.getOrDefault("{\"supported\":false}")
-    }
-
-    @SuppressLint("PrivateApi")
     fun updateSoftApConfig(
         context: Context,
         ssid: String?,
@@ -327,125 +270,9 @@ internal object TetherSoftApHelper {
         band: Int = -1,
         securityType: Int = -1,
         wifi6Mode: Int = -1,
-    ): Pair<Boolean, String> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            return false to "Requires Android 11+"
-        }
-        val cleanSsid = ssid?.trim().orEmpty()
-        val ssidBytes = cleanSsid.toByteArray(Charsets.UTF_8)
-        if (cleanSsid.isEmpty() || ssidBytes.size > 32) {
-            return false to "Wi-Fi SSID must be 1 to 32 bytes"
-        }
-        val cleanPass = passphrase?.trim().orEmpty()
-        if (cleanPass.isNotEmpty() && (cleanPass.length < 8 || cleanPass.length > 63)) {
-            return false to "Wi-Fi password must be empty or 8 to 63 characters"
-        }
-        val caps = detectSoftApHardwareCaps(context)
-        val targetBand = resolveTargetBand(
-            requestedBand = band,
-            supports5Ghz = caps["supports5Ghz"] == true,
-            supportsDualBand = caps["supportsDualBand"] == true,
-            supports6Ghz = caps["supports6Ghz"] == true,
-        )
-        return runCatching {
-            val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-            for (mgr in resolveSoftApManagers(context)) {
-                val getCfg = mgr.javaClass.methods.firstOrNull {
-                    (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
-                        it.parameterTypes.isEmpty()
-                } ?: continue
-                val setCfg = mgr.javaClass.methods.firstOrNull {
-                    (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
-                        it.parameterTypes.size == 1
-                } ?: continue
-                val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
-                val currentSec = runCatching {
-                    current.javaClass.getMethod("getSecurityType").invoke(current) as? Int
-                }.getOrNull() ?: SECURITY_WPA2
-                val effectiveRequestedSec = if (securityType >= 0) securityType else currentSec
-                val secType = resolveTargetSecurityType(
-                    passphrase = cleanPass,
-                    requestedSecurityType = effectiveRequestedSec,
-                    supportsWpa3 = caps["supportsWpa3"] == true,
-                )
-                val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
-                val setWifiSsidOk = runCatching {
-                    val wifiSsidClass = Class.forName("android.net.wifi.WifiSsid")
-                    val fromBytes = wifiSsidClass.getMethod("fromBytes", ByteArray::class.java)
-                    val wifiSsidObj = fromBytes.invoke(null, ssidBytes)
-                    builderClass.getMethod("setWifiSsid", wifiSsidClass).invoke(builder, wifiSsidObj)
-                    true
-                }.getOrDefault(false)
-                if (!setWifiSsidOk) {
-                    runCatching {
-                        builderClass.getMethod("setSsid", String::class.java).invoke(builder, cleanSsid)
-                    }
-                }
-                runCatching {
-                    builderClass.getMethod(
-                        "setPassphrase",
-                        String::class.java,
-                        Int::class.javaPrimitiveType,
-                    ).invoke(builder, if (cleanPass.isEmpty()) null else cleanPass, secType)
-                }
-                runCatching {
-                    builderClass.getMethod(
-                        "setHiddenSsid",
-                        Boolean::class.javaPrimitiveType,
-                    ).invoke(builder, hidden)
-                }
-                if (targetBand in BAND_2GHZ..BAND_6GHZ) {
-                    applyTargetBandToBuilder(
-                        builderClass = builderClass,
-                        builder = builder,
-                        targetBand = targetBand,
-                        supportsBridgedDualBand = caps["supportsBridgedDualBand"] == true,
-                    )
-                }
-                if (wifi6Mode in 0..1 && caps["supportsWifi6"] == true) {
-                    runCatching {
-                        builderClass.getMethod(
-                            "setIeee80211axEnabled",
-                            Boolean::class.javaPrimitiveType,
-                        ).invoke(builder, wifi6Mode == 1)
-                    }
-                }
-                val updated = builderClass.getMethod("build").invoke(builder)
-                val ok = setCfg.invoke(mgr, updated) as? Boolean ?: true
-                if (ok) return@runCatching true to ""
-            }
-            false to "Failed to update SoftAP configuration"
-        }.getOrElse { err ->
-            false to TetherClientDiscovery.unwrapThrowableMessage(err)
-        }
-    }
-
-    private fun applyTargetBandToBuilder(
-        builderClass: Class<*>,
-        builder: Any,
-        targetBand: Int,
-        supportsBridgedDualBand: Boolean,
-    ) {
-        if (targetBand == BAND_DUAL && supportsBridgedDualBand && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val bridgedOk = runCatching {
-                builderClass.getMethod("setBands", IntArray::class.java)
-                    .invoke(builder, intArrayOf(BAND_2GHZ, BAND_5GHZ))
-                true
-            }.getOrDefault(false)
-            if (bridgedOk) return
-        }
-        val setBandOk = runCatching {
-            builderClass.getMethod("setBand", Int::class.javaPrimitiveType)
-                .invoke(builder, targetBand)
-            true
-        }.getOrDefault(false)
-        if (!setBandOk && targetBand == BAND_5GHZ) {
-            runCatching {
-                builderClass.getMethod("setBand", Int::class.javaPrimitiveType)
-                    .invoke(builder, BAND_DUAL)
-            }
-        }
-    }
+    ): Pair<Boolean, String> = TetherSoftApConfigHelper.updateSoftApConfig(
+        context, ssid, passphrase, hidden, band, securityType, wifi6Mode,
+    )
 
     internal fun shouldApplySoftApBlockedMacs(
         currentBlockedMacs: Set<String>?,
@@ -626,6 +453,7 @@ internal object TetherSoftApHelper {
     }
 
     internal class KeepAwakeAndTimeoutController {
+        private val lockGuard = Any()
         private var shellWakeLock: PowerManager.WakeLock? = null
         private var shellWifiLock: WifiManager.WifiLock? = null
         private var savedSoftApTimeoutEnabled: Int? = null
@@ -634,7 +462,7 @@ internal object TetherSoftApHelper {
         private var lastWakeLockAcquireMonoMs: Long = 0L
 
         @Suppress("DEPRECATION")
-        fun acquireLocks(context: Context) {
+        fun acquireLocks(context: Context) = synchronized(lockGuard) {
             runCatching {
                 val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 if (shellWakeLock == null && pm != null) {
@@ -663,8 +491,8 @@ internal object TetherSoftApHelper {
             }
         }
 
-        fun refreshWakeLockIfNeeded(nowMonoMs: Long = SystemClock.elapsedRealtime()) {
-            val lock = shellWakeLock ?: return
+        fun refreshWakeLockIfNeeded(nowMonoMs: Long = SystemClock.elapsedRealtime()) = synchronized(lockGuard) {
+            val lock = shellWakeLock ?: return@synchronized
             if (!lock.isHeld ||
                 nowMonoMs < lastWakeLockAcquireMonoMs ||
                 nowMonoMs - lastWakeLockAcquireMonoMs >= WAKE_LOCK_REFRESH_INTERVAL_MS
@@ -676,7 +504,7 @@ internal object TetherSoftApHelper {
             }
         }
 
-        fun releaseLocks() {
+        fun releaseLocks() = synchronized(lockGuard) {
             runCatching {
                 if (shellWakeLock?.isHeld == true) shellWakeLock?.release()
             }
@@ -694,40 +522,13 @@ internal object TetherSoftApHelper {
         }
 
         fun disableIdleTimeout(context: Context, allowSoftApConfigWrite: Boolean = true) {
-            disableIdleTimeoutWithStorage(androidTimeoutStorage(context))
-            if (allowSoftApConfigWrite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching {
-                    val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-                    for (mgr in resolveSoftApManagers(context)) {
-                        val getCfg = mgr.javaClass.methods.firstOrNull {
-                            (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
-                                it.parameterTypes.isEmpty()
-                        } ?: continue
-                        val setCfg = mgr.javaClass.methods.firstOrNull {
-                            (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
-                                it.parameterTypes.size == 1
-                        } ?: continue
-                        val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
-                        val isAutoMethod = current.javaClass.methods.firstOrNull {
-                            it.name == "isAutoShutdownEnabled" && it.parameterTypes.isEmpty()
-                        } ?: continue
-                        val currentAuto = runCatching { isAutoMethod.invoke(current) as? Boolean }.getOrNull() ?: continue
-                        if (!currentAuto) continue
-                        if (savedSoftApAutoShutdown == null) savedSoftApAutoShutdown = true
-                        val wrote = runCatching {
-                            val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
-                            builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
-                                .invoke(builder, false)
-                            val updated = builderClass.getMethod("build").invoke(builder)
-                            setCfg.invoke(mgr, updated) as? Boolean ?: true
-                        }.getOrDefault(false)
-                        if (wrote) return@runCatching
-                    }
-                }
-            }
+            disableIdleTimeoutWithStorage(androidTimeoutStorage(context), allowSoftApConfigWrite)
         }
 
-        internal fun disableIdleTimeoutWithStorage(storage: TimeoutStorage) {
+        internal fun disableIdleTimeoutWithStorage(
+            storage: TimeoutStorage,
+            allowSoftApConfigWrite: Boolean = true,
+        ) {
             val persisted = storage.readPersistedTimeout()
             if (savedSoftApTimeoutEnabled == null) {
                 if (persisted != null) {
@@ -743,6 +544,23 @@ internal object TetherSoftApHelper {
                 storage.writePersistedTimeout(savedSoftApTimeoutEnabled!!)
             }
             storage.writeGlobalTimeout(0)
+
+            if (allowSoftApConfigWrite) {
+                val persistedAuto = storage.readPersistedAutoShutdown()
+                if (savedSoftApAutoShutdown == null) {
+                    if (persistedAuto != null) {
+                        savedSoftApAutoShutdown = persistedAuto
+                    } else if (storage.readSoftApAutoShutdown() == true) {
+                        savedSoftApAutoShutdown = true
+                        storage.writePersistedAutoShutdown(true)
+                    }
+                } else if (persistedAuto == null && savedSoftApAutoShutdown == true) {
+                    storage.writePersistedAutoShutdown(true)
+                }
+                if (savedSoftApAutoShutdown == true) {
+                    storage.writeSoftApAutoShutdown(false)
+                }
+            }
         }
 
         fun restoreIdleTimeout(context: Context?) {
@@ -750,32 +568,7 @@ internal object TetherSoftApHelper {
                 restoreIdleTimeoutWithStorage(androidTimeoutStorage(context))
             } else {
                 savedSoftApTimeoutEnabled = null
-            }
-            val prevAutoShutdown = savedSoftApAutoShutdown
-            savedSoftApAutoShutdown = null
-            if (prevAutoShutdown == true && context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching {
-                    val builderClass = Class.forName("android.net.wifi.SoftApConfiguration\$Builder")
-                    for (mgr in resolveSoftApManagers(context)) {
-                        val getCfg = mgr.javaClass.methods.firstOrNull {
-                            (it.name == "getSoftApConfiguration" || it.name == "semGetSoftApConfiguration") &&
-                                it.parameterTypes.isEmpty()
-                        } ?: continue
-                        val setCfg = mgr.javaClass.methods.firstOrNull {
-                            (it.name == "setSoftApConfiguration" || it.name == "semSetSoftApConfiguration") &&
-                                it.parameterTypes.size == 1
-                        } ?: continue
-                        val current = runCatching { getCfg.invoke(mgr) }.getOrNull() ?: continue
-                        val wrote = runCatching {
-                            val builder = builderClass.getConstructor(current.javaClass).newInstance(current)
-                            builderClass.getMethod("setAutoShutdownEnabled", Boolean::class.javaPrimitiveType)
-                                .invoke(builder, true)
-                            val updated = builderClass.getMethod("build").invoke(builder)
-                            setCfg.invoke(mgr, updated) as? Boolean ?: true
-                        }.getOrDefault(false)
-                        if (wrote) return@runCatching
-                    }
-                }
+                savedSoftApAutoShutdown = null
             }
         }
 
@@ -788,6 +581,15 @@ internal object TetherSoftApHelper {
                 }
             } else {
                 storage.clearPersistedTimeout()
+            }
+            val prevAuto = savedSoftApAutoShutdown ?: storage.readPersistedAutoShutdown()
+            savedSoftApAutoShutdown = null
+            if (prevAuto == true) {
+                if (storage.readSoftApAutoShutdown() == true || storage.writeSoftApAutoShutdown(true)) {
+                    storage.clearPersistedAutoShutdown()
+                }
+            } else if (prevAuto != null) {
+                storage.clearPersistedAutoShutdown()
             }
         }
     }

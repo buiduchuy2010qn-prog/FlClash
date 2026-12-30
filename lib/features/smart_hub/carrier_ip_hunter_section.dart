@@ -64,7 +64,7 @@ class _CarrierIpHunterSectionState
     }
   }
 
-  Future<void> _refreshStatus() async {
+  Future<void> _refreshStatus({bool showError = false}) async {
     if (_polling) return;
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null) return;
@@ -106,6 +106,10 @@ class _CarrierIpHunterSectionState
             level: BannerLevel.warning,
           );
         }
+      }
+    } catch (e) {
+      if (showError && mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       if (seq == _pollSeq) {
@@ -153,6 +157,10 @@ class _CarrierIpHunterSectionState
           level: BannerLevel.warning,
         );
       }
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -172,11 +180,15 @@ class _CarrierIpHunterSectionState
       if (!mounted || seq != _pollSeq) return;
       _stopping = next.running;
       setState(() => _status = next);
-      // Keep polling briefly while native unwinds an in-flight round so Stop never strands.
       _syncPolling(next.running);
-    } catch (_) {
-      if (seq == _pollSeq) _stopping = false;
-      rethrow;
+    } catch (e) {
+      if (seq == _pollSeq) {
+        _stopping = false;
+        _syncPolling(_status.running);
+      }
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -292,7 +304,9 @@ class _CarrierIpHunterSectionState
               ),
               OutlinedButton(
                 style: ButtonStyle.from(minimumSize: const Size(48, 44)),
-                onPressed: _busy ? null : () => unawaited(_refreshStatus()),
+                onPressed: _busy
+                    ? null
+                    : () => unawaited(_refreshStatus(showError: true)),
                 child: const GlyphIcon(AppGlyphs.refresh),
               ),
             ],

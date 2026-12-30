@@ -215,6 +215,10 @@ class _HotspotClientLimitSheetState
       widget.onStatusUpdated(status);
       dialogs.showBanner(l.tetherClientSavedTip, level: BannerLevel.success);
       Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -238,6 +242,10 @@ class _HotspotClientLimitSheetState
       widget.onStatusUpdated(status);
       if (!blocked && resetTodayQuota) {
         Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       if (mounted) setState(() => _saving = false);

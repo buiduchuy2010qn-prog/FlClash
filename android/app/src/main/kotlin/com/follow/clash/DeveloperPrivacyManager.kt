@@ -384,6 +384,20 @@ object DeveloperPrivacyManager {
         return isHiddenForMode(resolveEffectiveStealthMode(host), dev, usb, wifi, waitDbg)
     }
 
+    fun isBankPrivacyBlockingHotspot(context: Context): Boolean =
+        isBankPrivacyBlockingHotspot(AndroidBankPrivacyHost(context.applicationContext))
+
+    internal fun isBankPrivacyBlockingHotspot(host: BankPrivacyHost): Boolean {
+        if (!host.getBooleanPref(KEY_STEALTH_ACTIVE, false)) return false
+        val mode = resolveEffectiveStealthMode(host)
+        if (mode == STEALTH_MODE_KEEP_HOTSPOT) return false
+        val dev = readBoolSafe(host, SETTING_DEV_OPTIONS)
+        val usb = readBoolSafe(host, SETTING_ADB_USB)
+        val wifi = readWifiDebugSafe(host)
+        val waitDbg = readBoolSafe(host, SETTING_WAIT_DEBUGGER)
+        return isHiddenForMode(mode, dev, usb, wifi, waitDbg)
+    }
+
     internal fun readTileState(context: Context): BankTileState =
         readTileState(AndroidBankPrivacyHost(context.applicationContext))
 

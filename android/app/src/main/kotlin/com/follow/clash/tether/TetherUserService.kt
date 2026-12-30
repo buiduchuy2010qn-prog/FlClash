@@ -436,10 +436,11 @@ class TetherUserService() : ITetherService.Stub() {
         exitProcess(0)
     }
 
-    override fun respawnFromApk(apkPath: String?, libPath: String?, packageName: String?, secret: String?): Boolean {
-        runCatching { cleanupForProcessExit() }
-        return TetherMain.respawnFromApk(apkPath, libPath, packageName, secret)
-    }
+    override fun respawnFromApk(apkPath: String?, libPath: String?, packageName: String?, secret: String?): Boolean =
+        TetherMain.respawnFromApk(apkPath, libPath, packageName, secret) {
+            runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
+            runCatching { cleanupForProcessExit() }
+        }
 
     override fun getConnectedClientsJson(): String {
         val context = runCatching { resolveShellContext() }.getOrNull()
@@ -466,10 +467,13 @@ class TetherUserService() : ITetherService.Stub() {
         )
     }
 
-    override fun setBlockedClientMacs(macs: Array<String>?): Boolean {
+    override fun setBlockedClientMacs(macs: Array<String>?): Boolean = synchronized(lock) {
         val normalized = linkedSetOf<String>()
         if (macs != null) {
             for (raw in macs) normalizeMac(raw)?.let(normalized::add)
+        }
+        if (normalized.isNotEmpty() && !ownsTetherSession && !standaloneHotspotStarted) {
+            return@synchronized false
         }
         blockedClientMacs = normalized
         val softApOk = runCatching {
@@ -480,7 +484,7 @@ class TetherUserService() : ITetherService.Stub() {
         } else {
             false
         }
-        return softApOk || iptablesOk
+        softApOk || iptablesOk
     }
 
     override fun getBlockedClientMacsJson(): String {

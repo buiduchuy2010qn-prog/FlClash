@@ -63,6 +63,7 @@ class _HotspotAutomationSheetState
 
   late final ScrollController _controller;
   late HotspotAutomationConfig _config;
+  late HotspotAutomationConfig _committedConfig;
   var _saving = false;
   HotspotAutomationConfig? _pendingConfig;
 
@@ -71,6 +72,7 @@ class _HotspotAutomationSheetState
     super.initState();
     _controller = sheetScrollController(context);
     _config = widget.initialConfig;
+    _committedConfig = widget.initialConfig;
   }
 
   @override
@@ -96,6 +98,7 @@ class _HotspotAutomationSheetState
       while (true) {
         _pendingConfig = null;
         lastStatus = await plugin.setHotspotAutomationConfig(current);
+        _committedConfig = current;
         if (!mounted) return;
         final queued = _pendingConfig;
         if (queued == null) break;
@@ -106,6 +109,11 @@ class _HotspotAutomationSheetState
         context.appLocalizations.hotspotAutoSavedTip,
         level: BannerLevel.success,
       );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _config = _committedConfig);
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) {
         _pendingConfig = null;
@@ -333,6 +341,12 @@ class _HotspotClientHistorySheetState
     super.dispose();
   }
 
+  void _showError(Object error) {
+    if (mounted) {
+      dialogs.showBanner(compactError(error), level: BannerLevel.error);
+    }
+  }
+
   Future<void> _refresh() async {
     final plugin = ref.read(mobileAppPluginProvider);
     if (_busy || plugin == null) return;
@@ -342,6 +356,8 @@ class _HotspotClientHistorySheetState
       if (!mounted) return;
       setState(() => _status = next);
       widget.onStatusUpdated(next);
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -358,6 +374,8 @@ class _HotspotClientHistorySheetState
       setState(() => _status = next);
       widget.onStatusUpdated(next);
       dialogs.showBanner(l.tetherClientHistoryCleared);
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -384,6 +402,8 @@ class _HotspotClientHistorySheetState
         l.tetherHistoryExportCopied,
         level: BannerLevel.success,
       );
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -424,6 +444,8 @@ class _HotspotClientHistorySheetState
           level: BannerLevel.warning,
         );
       }
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

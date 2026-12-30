@@ -22,19 +22,11 @@ pub struct SecurityDescriptor {
     pub aces: Option<Vec<AllowAce>>,
 }
 
-pub fn check_install_security(
-    descriptor: &SecurityDescriptor,
-    owner_sid: &str,
-) -> Result<(), String> {
+pub fn check_install_security(descriptor: &SecurityDescriptor) -> Result<(), String> {
     let trusted = |sid: &str| {
-        [
-            SYSTEM_SID,
-            ADMINISTRATORS_SID,
-            TRUSTED_INSTALLER_SID,
-            owner_sid,
-        ]
-        .iter()
-        .any(|trusted| same_sid(sid, trusted))
+        [SYSTEM_SID, ADMINISTRATORS_SID, TRUSTED_INSTALLER_SID]
+            .iter()
+            .any(|trusted| same_sid(sid, trusted))
     };
     let (Some(owner), Some(aces)) = (&descriptor.owner, &descriptor.aces) else {
         return Err("no owner or DACL".to_string());
@@ -90,11 +82,24 @@ mod tests {
                 (CREATOR_OWNER_SID, GENERIC_ALL, INHERIT_ONLY_ACE),
             ],
         );
-        assert_eq!(check_install_security(&program_files, USER_SID), Ok(()));
+        assert_eq!(check_install_security(&program_files), Ok(()));
     }
 
     #[test]
-    fn allows_portable_copy_in_the_user_profile() {
+    fn allows_administrators_owned_install_dir() {
+        let installed = sd(
+            &ADMINISTRATORS_SID.to_ascii_lowercase(),
+            &[
+                (SYSTEM_SID, FULL_CONTROL, 0),
+                (ADMINISTRATORS_SID, FULL_CONTROL, 0),
+                (USERS_SID, READ_AND_EXECUTE, 0),
+            ],
+        );
+        assert_eq!(check_install_security(&installed), Ok(()));
+    }
+
+    #[test]
+    fn rejects_directory_owned_by_non_admin_user() {
         let downloads = sd(
             &USER_SID.to_ascii_lowercase(),
             &[
@@ -103,20 +108,41 @@ mod tests {
                 (USER_SID, FULL_CONTROL, 0),
             ],
         );
-        assert_eq!(check_install_security(&downloads, USER_SID), Ok(()));
+        assert_eq!(
+            check_install_security(&downloads),
+            Err(format!("owned by {}", USER_SID.to_ascii_lowercase()))
+        );
+    }
+
+    #[test]
+    fn rejects_directory_writable_by_non_admin_user() {
+        let shared = sd(
+            ADMINISTRATORS_SID,
+            &[
+                (SYSTEM_SID, FULL_CONTROL, 0),
+                (ADMINISTRATORS_SID, FULL_CONTROL, 0),
+                (USER_SID, FULL_CONTROL, 0),
+            ],
+        );
+        assert_eq!(
+            check_install_security(&shared),
+            Err(format!(
+                "writable by {USER_SID} (mask 0x{FULL_CONTROL:08x})"
+            ))
+        );
     }
 
     #[test]
     fn rejects_directory_inheriting_authenticated_users_modify() {
         let tools = sd(
-            USER_SID,
+            ADMINISTRATORS_SID,
             &[
-                (USER_SID, FULL_CONTROL, 0),
+                (ADMINISTRATORS_SID, FULL_CONTROL, 0),
                 (AUTHENTICATED_USERS_SID, MODIFY, 0),
             ],
         );
         assert_eq!(
-            check_install_security(&tools, USER_SID),
+            check_install_security(&tools),
             Err(format!(
                 "writable by {AUTHENTICATED_USERS_SID} (mask 0x{MODIFY:08x})"
             ))
@@ -129,6 +155,6 @@ mod tests {
             owner: None,
             aces: None,
         };
-        assert!(check_install_security(&fat32, USER_SID).is_err());
+        assert!(check_install_security(&fat32).is_err());
     }
 }

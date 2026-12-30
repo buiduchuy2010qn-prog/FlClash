@@ -57,7 +57,7 @@ object AdbTetherLauncher {
                 req,
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
-                        if (!AdbPairClient.isPaired(app) || DeveloperPrivacyManager.isBankPrivacyActive(app)) {
+                        if (!AdbPairClient.isPaired(app) || DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)) {
                             return
                         }
                         if (ShizukuTetherManager.isActive()) return
@@ -65,7 +65,7 @@ object AdbTetherLauncher {
                         thread(name = "flclash-adb-wifi-rearm", isDaemon = true) {
                             runCatching { Thread.sleep(1500L) }
                             if (!ShizukuTetherManager.isActive() &&
-                                !DeveloperPrivacyManager.isBankPrivacyActive(app)
+                                !DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)
                             ) {
                                 ensureDaemonWarmAsync(app)
                             }
@@ -103,7 +103,7 @@ object AdbTetherLauncher {
                 preferredMode = ShizukuTetherPrefs.readPreferredShareMode(app),
                 sdkInt = Build.VERSION.SDK_INT,
                 paired = AdbPairClient.isPaired(app),
-                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyActive(app),
+                bankPrivacyActive = DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app),
             )
         ) {
             return
@@ -114,7 +114,7 @@ object AdbTetherLauncher {
         if (!warming.compareAndSet(false, true)) return
         thread(name = "flclash-adb-warm", isDaemon = true) {
             try {
-                if (DeveloperPrivacyManager.isBankPrivacyActive(app)) return@thread
+                if (DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app)) return@thread
                 val configuredTcp = AdbPairClient.getTcpPort(app)
                 val hasWifi = hasWifiTransport(app)
                 val tcpListening = AdbPorts.isPortListening(configuredTcp, 150)

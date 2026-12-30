@@ -98,7 +98,7 @@ private val CARRIER_PLAN_TAG_RULES = listOf(
 )
 
 private val DUMMY_PROXY_NAME_REGEX = Regex(
-    "(剩余流量|套餐到期|距离下次重置|官网|群组|频道|traffic\\s*[:：]|expire\\s*[:：]|dung\\s*lượng\\s*[:：]|hạn\\s*dùng\\s*[:：])",
+    "(剩余流量|套餐到期|距离下次重置|官网|群组|频道|traffic\\s*[:：]|expire\\s*[:：]|dung\\s*lượng\\s*[:：]|hạn\\s*(?:sử\\s*)?d[uùụ]ng\\s*[:：])",
     RegexOption.IGNORE_CASE,
 )
 

@@ -226,10 +226,9 @@ class _QuickControlCardState extends ConsumerState<QuickControlCard>
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     if (!isAndroid) {
-      return (
-        allowLan ? l.allowLan : l.tetherStatusLanOff,
-        allowLan ? colors.success : null,
-      );
+      if (!allowLan) return (l.tetherStatusLanOff, null);
+      if (!isVpnRunning) return (l.tetherProxyNeedsVpnBadge, colors.warning);
+      return (l.allowLan, colors.success);
     }
     final status = _tetherStatus;
     if (testtunLiveActive ||

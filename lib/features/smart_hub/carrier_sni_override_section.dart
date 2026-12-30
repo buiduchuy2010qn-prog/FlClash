@@ -36,8 +36,48 @@ class _CarrierSniOverrideSectionState
     super.dispose();
   }
 
-  Future<void> _applySni() async {
+  Future<void> _saveSni(
+    String clean, {
+    required String successTip,
+    BannerLevel level = BannerLevel.info,
+  }) async {
     if (_applying) return;
+    final l = context.appLocalizations;
+    final sniNotifier = ref.read(customSniOverrideProvider.notifier);
+    final previous = ref.read(customSniOverrideProvider);
+    void rollback() {
+      try {
+        sniNotifier.value = previous;
+      } on StateError catch (_) {}
+      if (mounted) _controller.text = previous;
+    }
+
+    setState(() => _applying = true);
+    try {
+      _controller.text = clean;
+      sniNotifier.value = clean;
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
+      if (!applied) {
+        rollback();
+        if (mounted) {
+          dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        }
+        return;
+      }
+      if (mounted) dialogs.showBanner(successTip, level: level);
+    } catch (e) {
+      rollback();
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
+    } finally {
+      if (mounted) setState(() => _applying = false);
+    }
+  }
+
+  Future<void> _applySni() async {
     final l = context.appLocalizations;
     final raw = _controller.text.trim();
     final clean = sanitizeSniOverrideHost(raw);
@@ -45,65 +85,17 @@ class _CarrierSniOverrideSectionState
       dialogs.showBanner(l.customSniInvalidTip, level: BannerLevel.warning);
       return;
     }
-    final sniNotifier = ref.read(customSniOverrideProvider.notifier);
-    final previous = ref.read(customSniOverrideProvider);
-    setState(() => _applying = true);
-    try {
-      sniNotifier.value = clean;
-      _controller.text = clean;
-      final applied = await ref
-          .read(setupActionProvider.notifier)
-          .applyPresetAndSyncTunnel();
-      if (!applied) {
-        try {
-          sniNotifier.value = previous;
-        } on StateError {
-          // Container disposed while tunnel sync was in flight.
-        }
-        if (!mounted) return;
-        _controller.text = previous;
-        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
-        return;
-      }
-      if (!mounted) return;
-      dialogs.showBanner(
-        clean.isEmpty ? l.customSniClearedTip : l.customSniAppliedTip(clean),
-        level: BannerLevel.success,
-      );
-    } finally {
-      if (mounted) setState(() => _applying = false);
-    }
+    await _saveSni(
+      clean,
+      successTip: clean.isEmpty
+          ? l.customSniClearedTip
+          : l.customSniAppliedTip(clean),
+      level: BannerLevel.success,
+    );
   }
 
-  Future<void> _clearSni() async {
-    if (_applying) return;
-    final l = context.appLocalizations;
-    final sniNotifier = ref.read(customSniOverrideProvider.notifier);
-    final previous = ref.read(customSniOverrideProvider);
-    setState(() => _applying = true);
-    try {
-      _controller.clear();
-      sniNotifier.value = '';
-      final applied = await ref
-          .read(setupActionProvider.notifier)
-          .applyPresetAndSyncTunnel();
-      if (!applied) {
-        try {
-          sniNotifier.value = previous;
-        } on StateError {
-          // Container disposed while tunnel sync was in flight.
-        }
-        if (!mounted) return;
-        _controller.text = previous;
-        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
-        return;
-      }
-      if (!mounted) return;
-      dialogs.showBanner(l.customSniClearedTip);
-    } finally {
-      if (mounted) setState(() => _applying = false);
-    }
-  }
+  Future<void> _clearSni() =>
+      _saveSni('', successTip: context.appLocalizations.customSniClearedTip);
 
   @override
   Widget build(BuildContext context) {

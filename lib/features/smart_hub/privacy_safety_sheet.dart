@@ -41,51 +41,55 @@ class _PrivacySafetySheetState extends ConsumerState<PrivacySafetySheet> {
   Future<void> _toggleSingleDeviceGuard(bool enable) async {
     if (_busyGuard) return;
     final l = context.appLocalizations;
+    final notifier = ref.read(singleDeviceGuardProvider.notifier);
+    var mutated = false;
+    Future<void> rollback() async {
+      if (!mutated) return;
+      try {
+        if (enable) {
+          await notifier.disableGuard();
+        } else {
+          await notifier.enableGuard();
+        }
+      } catch (_) {}
+    }
+
     setState(() => _busyGuard = true);
     try {
-      final notifier = ref.read(singleDeviceGuardProvider.notifier);
       if (enable) {
         await notifier.enableGuard();
-        final applied = await ref
-            .read(setupActionProvider.notifier)
-            .applyPresetAndSyncTunnel();
-        if (!applied) {
-          await notifier.disableGuard();
-          if (mounted) {
-            dialogs.showBanner(
-              l.configApplyFailedTip,
-              level: BannerLevel.error,
-            );
-          }
-          return;
-        }
-        if (ref.read(coreStatusProvider) == CoreStatus.connected) {
-          await ref.read(coreActionProvider.notifier).closeConnections();
-        }
-        if (mounted) {
-          dialogs.showBanner(
-            l.smartModeSingleDeviceApplied,
-            level: BannerLevel.success,
-          );
-        }
       } else {
         await notifier.disableGuard();
-        final applied = await ref
-            .read(setupActionProvider.notifier)
-            .applyPresetAndSyncTunnel();
-        if (!applied) {
-          await notifier.enableGuard();
-          if (mounted) {
-            dialogs.showBanner(
-              l.configApplyFailedTip,
-              level: BannerLevel.error,
-            );
-          }
-          return;
-        }
+      }
+      mutated = true;
+      final applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
+      if (!applied) {
+        await rollback();
         if (mounted) {
-          dialogs.showBanner(l.singleDeviceGuardDisabledTip);
+          dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
         }
+        return;
+      }
+      mutated = false;
+      if (enable && ref.read(coreStatusProvider) == CoreStatus.connected) {
+        try {
+          await ref.read(coreActionProvider.notifier).closeConnections();
+        } catch (_) {}
+      }
+      if (mounted) {
+        dialogs.showBanner(
+          enable
+              ? l.smartModeSingleDeviceApplied
+              : l.singleDeviceGuardDisabledTip,
+          level: enable ? BannerLevel.success : BannerLevel.info,
+        );
+      }
+    } catch (e) {
+      await rollback();
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       if (mounted) setState(() => _busyGuard = false);

@@ -68,7 +68,7 @@ internal class ShizukuTetherStatusAssembler {
             ShizukuTetherPrefs.readPreferredShareMode(context) == ShizukuTetherPrefs.MODE_AUTO_TESTTUN &&
             AdbPairClient.isPaired(context) &&
             (AdbHelperRegistry.live() == null || AdbPairClient.isTcpMode(context)) &&
-            !DeveloperPrivacyManager.isBankPrivacyActive(context)
+            !DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(context)
         ) {
             AdbTetherLauncher.ensureDaemonWarmAsync(context)
         }
@@ -451,7 +451,7 @@ internal class ShizukuTetherStatusAssembler {
                 }
             },
             hasAdbOrShizukuPrivilege = { privMode != "none" || RootTetherLauncher.isRootConfirmed },
-            isBankPrivacyActive = { com.follow.clash.DeveloperPrivacyManager.isBankPrivacyActive(app) },
+            isBankPrivacyActive = { com.follow.clash.DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(app) },
             vpnReady = {
                 ServiceState.isVpnRunning &&
                     android.net.VpnService.prepare(app) == null

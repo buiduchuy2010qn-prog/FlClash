@@ -39,13 +39,18 @@ class _AdbDiagnosticSheetState extends ConsumerState<AdbDiagnosticSheet> {
   Future<void> _run() async {
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null) return;
-    setState(() => _running = true);
-    final res = await plugin.runAdbDiagnostic();
-    if (!mounted) return;
-    setState(() {
-      _diag = res;
-      _running = false;
-    });
+    if (!_running) setState(() => _running = true);
+    try {
+      final res = await plugin.runAdbDiagnostic();
+      if (!mounted) return;
+      setState(() => _diag = res);
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
   }
 
   String _recommendationText(AppLocalizations l) {

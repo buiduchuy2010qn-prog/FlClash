@@ -137,16 +137,39 @@ abstract final class SmartHubBackupCodec {
     void Function(bool value)? setHideTimeoutProxies,
   }) async {
     final schemaV = raw['v'] is num ? (raw['v'] as num).toInt() : 0;
-    await _restoreBoolFlags(raw, setHideTimeoutProxies: setHideTimeoutProxies);
+    final keepLocalDpi =
+        !isOverride && !(await preferences.getDpiAdvancedConfig()).isDefault;
+    final localTetherMode =
+        (await preferences.getTetherPreferredShareMode())?.trim() ?? '';
+    final keepLocalTether = !isOverride && localTetherMode.isNotEmpty;
+    final keepLocalPreset =
+        !isOverride &&
+        (await preferences.getOptimize4gPreset() ||
+            await preferences.getSpeedBoostPreset());
+    final keepLocalGuard =
+        !isOverride && await preferences.getSingleDeviceGuard();
+    await _restoreWaveExtras(raw, schemaV: schemaV, isOverride: isOverride);
+    await _restoreBoolFlags(
+      raw,
+      keepLocalDpi: keepLocalDpi,
+      keepLocalTether: keepLocalTether,
+      keepLocalPreset: keepLocalPreset,
+      keepLocalGuard: keepLocalGuard,
+      setHideTimeoutProxies: setHideTimeoutProxies,
+    );
     await _restoreNumericAndTheme(
       raw,
       schemaV: schemaV,
       isOverride: isOverride,
+      keepLocalDpi: keepLocalDpi,
     );
     await _restoreStructuredFields(
       raw,
       schemaV: schemaV,
       isOverride: isOverride,
+      keepLocalDpi: keepLocalDpi,
+      keepLocalPreset: keepLocalPreset,
+      keepLocalGuard: keepLocalGuard,
       exportHotspotState: exportHotspotState,
       importHotspotState: importHotspotState,
       exportBankPrivacyState: exportBankPrivacyState,
@@ -156,8 +179,26 @@ abstract final class SmartHubBackupCodec {
 
   static Future<void> _restoreBoolFlags(
     Map<String, dynamic> raw, {
+    required bool keepLocalDpi,
+    required bool keepLocalTether,
+    required bool keepLocalPreset,
+    required bool keepLocalGuard,
     void Function(bool value)? setHideTimeoutProxies,
   }) async {
+    final skipped = <String>{
+      if (keepLocalDpi) ...const ['autoDecoySni', 'tlsFragment'],
+      if (keepLocalTether) ...const [
+        'rootHotspotShare',
+        'autoShareOnVpn',
+        'tetherIncludeUsb',
+      ],
+      if (keepLocalPreset) ...const ['optimize4gPreset', 'speedBoostPreset'],
+      if (keepLocalGuard) ...const [
+        'singleDeviceGuard',
+        'autoFailover',
+        'smartGroupUpgrade',
+      ],
+    };
     final boolWriters = <String, Future<void> Function(bool)>{
       'adBlockShield': preferences.setAdBlockShield,
       'autoDecoySni': preferences.setAutoDecoySni,
@@ -186,15 +227,17 @@ abstract final class SmartHubBackupCodec {
       'singleDeviceGuard': preferences.setSingleDeviceGuard,
       'portalRememberLogin': preferences.setPortalRememberLogin,
     };
-    if (raw['optimize4gPreset'] is bool) {
+    if (!keepLocalPreset && raw['optimize4gPreset'] is bool) {
       await preferences.setBetltone0dSyncV0936(true);
     }
     for (final entry in boolWriters.entries) {
+      if (skipped.contains(entry.key)) continue;
       if (raw[entry.key] case final bool value) {
         await entry.value(value);
       }
     }
-    if (raw['optimize4gPreset'] == true && raw['speedBoostPreset'] == true) {
+    if (await preferences.getOptimize4gPreset() &&
+        await preferences.getSpeedBoostPreset()) {
       await preferences.setSpeedBoostPreset(false);
     }
     if (setHideTimeoutProxies != null) {
@@ -208,20 +251,29 @@ abstract final class SmartHubBackupCodec {
     Map<String, dynamic> raw, {
     required int schemaV,
     required bool isOverride,
+    required bool keepLocalDpi,
   }) async {
     if (raw['mobileDelayTestConcurrency'] case final num value
         when value.isFinite) {
       await preferences.setMobileDelayTestConcurrency(value.toInt());
     }
-    if (raw['decoyMethod'] case final String value) {
-      await preferences.setDecoyMethod(value);
-    } else if (isOverride && schemaV >= 2) {
-      await preferences.setDecoyMethod(defaultDecoyMethod);
-    }
-    if (raw['decoyTtl'] case final num value when value.isFinite) {
-      await preferences.setDecoyTtl(value.toInt());
-    } else if (isOverride && schemaV >= 2) {
-      await preferences.setDecoyTtl(0);
+    if (!keepLocalDpi) {
+      final effectiveDpi = await preferences.getDpiAdvancedConfig();
+      if (raw['decoyMethod'] case final String value) {
+        final cleanMethod = sanitizeDecoyMethod(value);
+        if (cleanMethod != 'hex' || effectiveDpi.decoyHex.length >= 12) {
+          await preferences.setDecoyMethod(cleanMethod);
+        } else if (isOverride) {
+          await preferences.setDecoyMethod(defaultDecoyMethod);
+        }
+      } else if (isOverride && schemaV >= 2) {
+        await preferences.setDecoyMethod(defaultDecoyMethod);
+      }
+      if (raw['decoyTtl'] case final num value when value.isFinite) {
+        await preferences.setDecoyTtl(value.toInt());
+      } else if (isOverride && schemaV >= 2) {
+        await preferences.setDecoyTtl(0);
+      }
     }
     if (raw['wallpaperQuality'] case final String quality
         when _validWallpaperQualities.contains(quality.trim())) {
@@ -239,6 +291,9 @@ abstract final class SmartHubBackupCodec {
     Map<String, dynamic> raw, {
     required int schemaV,
     required bool isOverride,
+    required bool keepLocalDpi,
+    required bool keepLocalPreset,
+    required bool keepLocalGuard,
     Future<String?> Function()? exportHotspotState,
     Future<void> Function(String rawJson)? importHotspotState,
     Future<String?> Function()? exportBankPrivacyState,
@@ -272,9 +327,12 @@ abstract final class SmartHubBackupCodec {
       merge: _mergeSubscriptionInsights,
     );
     final jsonWriters = <String, Future<void> Function(String?)>{
-      'optimize4gSnapshot': preferences.setOptimize4gSnapshot,
-      'speedBoostSnapshot': preferences.setSpeedBoostSnapshot,
-      'singleDeviceGuardSnapshot': preferences.setSingleDeviceGuardSnapshot,
+      if (!keepLocalPreset) ...{
+        'optimize4gSnapshot': preferences.setOptimize4gSnapshot,
+        'speedBoostSnapshot': preferences.setSpeedBoostSnapshot,
+      },
+      if (!keepLocalGuard)
+        'singleDeviceGuardSnapshot': preferences.setSingleDeviceGuardSnapshot,
     };
     for (final entry in jsonWriters.entries) {
       if (raw[entry.key] case final String value
@@ -286,18 +344,25 @@ abstract final class SmartHubBackupCodec {
     }
     await _restorePortalFields(raw, schemaV: schemaV, isOverride: isOverride);
     if (raw['customSniOverride'] case final String rawSni) {
-      final clean = sanitizeSniOverrideHost(rawSni);
-      await preferences.setCustomSniOverride(clean.isEmpty ? null : clean);
+      final existing = (await preferences.getCustomSniOverride())?.trim() ?? '';
+      if (isOverride || existing.isEmpty) {
+        final clean = sanitizeSniOverrideHost(rawSni);
+        await preferences.setCustomSniOverride(clean.isEmpty ? null : clean);
+      }
     } else if (isOverride && schemaV >= 2) {
       await preferences.setCustomSniOverride(null);
     }
-    if (raw['customDecoySni'] case final String rawDecoySni) {
-      final clean = sanitizeSniOverrideHost(rawDecoySni);
-      await preferences.setCustomDecoySni(clean.isEmpty ? null : clean);
-    } else if (isOverride && schemaV >= 2) {
-      await preferences.setCustomDecoySni(null);
+    if (!keepLocalDpi) {
+      if (raw['customDecoySni'] case final String rawDecoySni) {
+        final existing = (await preferences.getCustomDecoySni())?.trim() ?? '';
+        if (isOverride || existing.isEmpty) {
+          final clean = sanitizeSniOverrideHost(rawDecoySni);
+          await preferences.setCustomDecoySni(clean.isEmpty ? null : clean);
+        }
+      } else if (isOverride && schemaV >= 2) {
+        await preferences.setCustomDecoySni(null);
+      }
     }
-    await _restoreWaveExtras(raw, schemaV: schemaV, isOverride: isOverride);
     await _restoreSingletonBlob(
       raw['hotspotStateJson'],
       isOverride: isOverride,

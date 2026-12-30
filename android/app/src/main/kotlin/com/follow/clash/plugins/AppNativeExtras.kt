@@ -20,7 +20,7 @@ import kotlin.coroutines.resume
 internal class AppNativeExtras(
     private val application: Context,
     private val systemActions: AppSystemActions,
-    private val requestNotificationPermission: ((Boolean) -> Unit) -> Unit,
+    private val requestNotificationPermission: (Boolean, (Boolean) -> Unit) -> Unit,
     private val reply: (Result, suspend () -> Any?) -> Unit,
     private val onMainThread: (() -> Unit) -> Unit,
 ) {
@@ -66,7 +66,7 @@ internal class AppNativeExtras(
                     true
                 } else {
                     suspendCancellableCoroutine { cont ->
-                        requestNotificationPermission { ok ->
+                        requestNotificationPermission(true) { ok ->
                             if (cont.isActive) cont.resume(ok)
                         }
                     }

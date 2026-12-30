@@ -54,10 +54,13 @@ class HotspotClientTracker {
     ): PollEnforcementResult {
         expireStaleQuotaBlocksLocked(dayKey)
 
-        val rawElapsedMs = if (lastPollMs >= 0L && nowMs > lastPollMs) {
+        val rawElapsedMs = if (lastPollMs >= 0L && nowMs > lastPollMs && lastOnlineKeys.isNotEmpty()) {
             (nowMs - lastPollMs).coerceAtMost(60_000L)
         } else {
             0L
+        }
+        if (lastOnlineKeys.isEmpty()) {
+            pendingTimeMs = 0L
         }
         val totalMs = pendingTimeMs + rawElapsedMs
         val dtSec = totalMs / 1000L
@@ -175,13 +178,14 @@ class HotspotClientTracker {
                     sessionCount = 1,
                 )
             } else {
+                val addOnlineSec = if (client.key in lastOnlineKeys) dtSec else 0L
                 DailyClientRecord(
                     mac = client.key,
                     ip = client.ip.ifEmpty { existing.ip },
                     hostname = client.hostname.ifEmpty { existing.hostname },
                     firstSeenMs = if (existing.firstSeenMs > 0L) existing.firstSeenMs else nowMs,
                     lastSeenMs = maxOf(existing.lastSeenMs, nowMs),
-                    onlineSeconds = existing.onlineSeconds + dtSec,
+                    onlineSeconds = existing.onlineSeconds + addOnlineSec,
                     rxBytes = existing.rxBytes + addDown,
                     txBytes = existing.txBytes + addUp,
                     estimatedTraffic = estimated,
@@ -258,6 +262,13 @@ class HotspotClientTracker {
             else -> nextRule.copy(quotaBlockedDayKey = "", quotaBlockReason = "")
         }
 
+        if (safeMinutes <= 0 || todayRecord == null || todayRecord.onlineSeconds * 100L < safeMinutes * 60L * 80L) {
+            warnedTodayKeys.remove("$dayKey|$normMac|$REASON_TIME_LIMIT")
+        }
+        if (safeMb <= 0 || todayRecord == null || todayRecord.totalBytes * 100L < safeMb.toLong() * BYTES_PER_MB * 80L) {
+            warnedTodayKeys.remove("$dayKey|$normMac|$REASON_DATA_LIMIT")
+        }
+
         if (isRuleEmpty(nextRule)) {
             rules.remove(normMac)
         } else {
@@ -290,6 +301,7 @@ class HotspotClientTracker {
             if (prev != null) {
                 dayMap[normMac] = prev.copy(onlineSeconds = 0L, rxBytes = 0L, txBytes = 0L)
             }
+            warnedTodayKeys.removeAll { it.startsWith("$dayKey|$normMac|") }
         }
         if (isRuleEmpty(nextRule)) {
             rules.remove(normMac)
@@ -302,8 +314,11 @@ class HotspotClientTracker {
     fun clearHistory(dayKey: String? = null) {
         if (dayKey.isNullOrBlank()) {
             days.clear()
+            warnedTodayKeys.clear()
         } else {
-            days.remove(dayKey.trim())
+            val trimmed = dayKey.trim()
+            days.remove(trimmed)
+            warnedTodayKeys.removeAll { it.startsWith("$trimmed|") }
         }
     }
 
@@ -548,6 +563,7 @@ class HotspotClientTracker {
     }
 
     private fun expireStaleQuotaBlocksLocked(todayKey: String) {
+        warnedTodayKeys.retainAll { it.startsWith("$todayKey|") }
         val iterator = rules.entries.iterator()
         while (iterator.hasNext()) {
             val (mac, rule) = iterator.next()

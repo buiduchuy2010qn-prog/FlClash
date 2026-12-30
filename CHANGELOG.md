@@ -2,6 +2,13 @@
 
 Modified fork maintained by **Bùi Đức Huy (`@buiduchuy2010qn-prog`)** under GNU GPL-3.0 (see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
+## v0.9.102 (2026-12-30)
+
+- Khắc phục triệt để xung đột Ẩn gỡ lỗi Ngân hàng chế độ giữ điểm phát Wi-Fi với bộ phát Hotspot, chặn rò IP trên máy Root ở chế độ tự gắn testtun, bảo toàn trạng thái Ẩn gỡ lỗi khi khôi phục chưa xác minh xong, đồng thời sửa lỗi đua lệnh cài đặt OTA, khóa cặp khóa RSA khi ghép đôi ADB và độ chính xác bộ đếm thiết bị điểm phát sóng.
+- Hoàn thiện đồng bộ và hoàn tác trên Trung tâm thông minh và Chia sẻ VPN: xóa sạch chế độ chia sẻ ưa thích khi hủy, tự khôi phục lựa chọn khi áp dụng cấu hình Proxy LAN hoặc Chờ phát Wi-Fi thất bại, bắt lỗi đồng bộ trên toàn bộ bảng cấu hình, bảo toàn tính nhất quán khi khôi phục sao lưu chế độ gộp và chỉ báo xanh Proxy LAN máy tính khi VPN đang chạy.
+- Tăng cường bảo mật cập nhật OTA và lõi ứng dụng: khóa xác thực TLS cùng danh sách tên miền HTTPS chính chủ cho Cổng kiểm tra phiên bản, kiểm tra lại mã băm SHA-256 và chữ ký số ngay trước khi cài gói cập nhật, đồng bộ danh sách cách ly lỗi chuyển mạch và chuẩn hóa vòng đời hồ sơ bảo mật.
+- Gia cố lõi Concord và dịch vụ nền: chặn chèn tiêu đề CRLF trên HTTP proxy, chuyển đổi TUN hai pha có hoàn tác an toàn, đóng sạch phiên UDP SOCKS5 và ShadowQUIC tránh rò tài nguyên, không lưu đệm kết quả DNS lỗi tạm thời và siết chặt quyền sở hữu ACL cùng chống đua ghi tệp thực thi cho dịch vụ nền Windows.
+
 ## v0.9.101 (2026-12-28)
 
 - Siết chặt đồng bộ chế độ chia sẻ giữa giao diện và Android Native: phản hồi đúng kết quả ghi thực tế từ bộ nhớ, chặn bật Proxy LAN hoặc bật chế độ chờ Wi-Fi nếu bước lưu chế độ thất bại hoặc quá hạn.

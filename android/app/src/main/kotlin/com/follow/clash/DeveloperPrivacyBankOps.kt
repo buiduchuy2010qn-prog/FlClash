@@ -265,10 +265,12 @@ internal object DeveloperPrivacyBankOps {
             canWriteDirect = host.hasWriteSecureSettings()
         }
         if (!canWriteDirect && !host.hasPrivilegedAutoGrantBackend()) {
-            host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
-            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
-            host.onSyncGuard(false)
-            host.onCancelGuardNotification()
+            if (!DeveloperPrivacyManager.isBankPrivacyActive(host)) {
+                host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
+                host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
+                host.onSyncGuard(false)
+                host.onCancelGuardNotification()
+            }
             return permissionRequiredResult(host)
         }
 
@@ -341,10 +343,6 @@ internal object DeveloperPrivacyBankOps {
     fun disableBankPrivacy(host: BankPrivacyHost): Map<String, Any?> {
         val canWriteDirect = host.hasWriteSecureSettings()
         if (!canWriteDirect && !host.hasPrivilegedAutoGrantBackend()) {
-            host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
-            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
-            host.onSyncGuard(false)
-            host.onCancelGuardNotification()
             return permissionRequiredResult(host)
         }
         val curUsb = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_USB)
@@ -365,19 +363,18 @@ internal object DeveloperPrivacyBankOps {
             devEnabledNow = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_DEV_OPTIONS),
             usbEnabledNow = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_ADB_USB),
         )
+        if (!verified) {
+            host.onRefreshExternalUi()
+            return if (!canWriteDirect) permissionRequiredResult(host) else oemBlockedResult(host)
+        }
         host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
         host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
-        if (verified) {
-            host.putBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false)
-        }
+        host.putBooleanPref(DeveloperPrivacyManager.KEY_SNAPSHOT_SAVED, false)
         host.onCancelAutoRestore()
         host.onCancelStealthNotification()
         host.onSyncGuard(false)
         host.onCancelGuardNotification()
         host.onRefreshExternalUi()
-        if (!verified) {
-            return if (!canWriteDirect) permissionRequiredResult(host) else oemBlockedResult(host)
-        }
         if (host.isAdbPaired() && !host.isDaemonReachable()) {
             host.onRewarmAdbDaemonAsync()
         }
@@ -394,13 +391,6 @@ internal object DeveloperPrivacyBankOps {
     }
 
     fun toggleBankPrivacy(host: BankPrivacyHost): Map<String, Any?> {
-        if (!host.hasWriteSecureSettings() && !host.hasPrivilegedAutoGrantBackend()) {
-            host.putBooleanPref(DeveloperPrivacyManager.KEY_STEALTH_ACTIVE, false)
-            host.putStringPref(DeveloperPrivacyManager.KEY_ACTIVE_STEALTH_MODE, "")
-            host.onSyncGuard(false)
-            host.onCancelGuardNotification()
-            return permissionRequiredResult(host)
-        }
         val savedMode = DeveloperPrivacyManager.resolveStealthMode(host)
         val effectiveMode = DeveloperPrivacyManager.resolveEffectiveStealthMode(host)
         val dev = DeveloperPrivacyManager.readBoolSafe(host, DeveloperPrivacyManager.SETTING_DEV_OPTIONS)

@@ -377,6 +377,7 @@ class SystemAction extends _$SystemAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   SystemExitCoordinator? _exitCoordinator;
+  var _autoDecoyToggleSeq = 0;
 
   @override
   void build() {}
@@ -670,12 +671,33 @@ class SystemAction extends _$SystemAction {
         .update((state) => state.copyWith(autoLaunch: !state.autoLaunch));
   }
 
-  void toggleAutoDecoySni() {
-    final notifier = ref.read(autoDecoySniProvider.notifier);
-    notifier.value = !ref.read(autoDecoySniProvider);
-    unawaited(
-      ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel(),
-    );
+  Future<void> toggleAutoDecoySni() async {
+    final seq = ++_autoDecoyToggleSeq;
+    final previous = ref.read(autoDecoySniProvider);
+    ref.read(autoDecoySniProvider.notifier).value = !previous;
+    var applied = false;
+    Object? failure;
+    try {
+      applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
+    } catch (error) {
+      failure = error;
+    }
+    if (!ref.mounted || seq != _autoDecoyToggleSeq || applied) {
+      return;
+    }
+    ref.read(autoDecoySniProvider.notifier).value = previous;
+    if (failure != null) {
+      commonPrint.log(
+        'toggleAutoDecoySni failed: ${compactError(failure)}',
+        logLevel: LogLevel.warning,
+      );
+      dialogs.showBanner(
+        userFacingErrorMessage(failure, currentAppLocalizations),
+        level: BannerLevel.error,
+      );
+    }
   }
 
   void toggleAllowLan() {

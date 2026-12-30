@@ -9,16 +9,28 @@ fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+fn is_listed_file(names: &BTreeSet<&str>, candidate: &str, ignore_ascii_case: bool) -> bool {
+    if ignore_ascii_case {
+        names
+            .iter()
+            .any(|listed| listed.eq_ignore_ascii_case(candidate))
+    } else {
+        names.contains(candidate)
+    }
+}
+
 /// Makes `destination` hold `files` from `source`, leaving a file that already has the same
 /// bytes alone and removing what is not listed. The Core is hashed from the bytes that are
 /// written, and checked before anything is, so a swap between the check and the copy cannot
-/// reach `destination`.
+/// reach `destination`. Entries in `pinned` supply already-read bytes directly (such as the
+/// running Helper image) so they are never re-opened by path from `source`.
 pub fn sync_install_dir(
     source: &Path,
     destination: &Path,
     files: &[&str],
     core: &str,
     core_sha256: &str,
+    pinned: &[(&str, &[u8])],
 ) -> Result<(), Error> {
     if core_sha256.is_empty() {
         return Err(Error::other("expected Core SHA256 is empty"));
@@ -26,7 +38,15 @@ pub fn sync_install_dir(
     let names: BTreeSet<&str> = files.iter().copied().collect();
     let mut contents = Vec::with_capacity(names.len());
     for &name in &names {
-        let bytes = fs::read(source.join(name))?;
+        let bytes = match pinned.iter().find(|(pinned_name, _)| *pinned_name == name) {
+            Some((_, bytes)) => {
+                if bytes.is_empty() {
+                    return Err(Error::other(format!("pinned file {name} is empty")));
+                }
+                bytes.to_vec()
+            }
+            None => fs::read(source.join(name))?,
+        };
         if name == core && sha256_hex(&bytes) != core_sha256 {
             return Err(Error::other("Core executable SHA256 mismatch"));
         }
@@ -50,7 +70,7 @@ pub fn sync_install_dir(
         let listed = entry
             .file_name()
             .to_str()
-            .is_some_and(|name| names.contains(name));
+            .is_some_and(|name| is_listed_file(&names, name, cfg!(windows)));
         if !listed && entry.file_type()?.is_file() {
             fs::remove_file(entry.path())?;
         }
@@ -125,6 +145,7 @@ mod tests {
             &FILES,
             CORE,
             &core_sha256(),
+            &[],
         )
     }
 
@@ -187,8 +208,67 @@ mod tests {
     #[test]
     fn refuses_to_copy_without_an_embedded_core_hash() {
         let dirs = Dirs::new("no-hash");
-        assert!(sync_install_dir(&dirs.package(), &dirs.installed(), &FILES, CORE, "").is_err());
+        assert!(
+            sync_install_dir(&dirs.package(), &dirs.installed(), &FILES, CORE, "", &[]).is_err()
+        );
         assert!(!dirs.installed().exists());
+    }
+
+    #[test]
+    fn writes_pinned_bytes_without_reading_swapped_source_file() {
+        let dirs = Dirs::new("pinned");
+        fs::write(dirs.package().join(HELPER), b"swapped helper").unwrap();
+        sync_install_dir(
+            &dirs.package(),
+            &dirs.installed(),
+            &FILES,
+            CORE,
+            &core_sha256(),
+            &[(HELPER, b"pinned helper".as_slice())],
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(dirs.installed().join(HELPER)).unwrap(),
+            "pinned helper"
+        );
+    }
+
+    #[test]
+    fn refuses_empty_pinned_bytes() {
+        let dirs = Dirs::new("empty-pinned");
+        assert!(sync_install_dir(
+            &dirs.package(),
+            &dirs.installed(),
+            &FILES,
+            CORE,
+            &core_sha256(),
+            &[(HELPER, b"".as_slice())],
+        )
+        .is_err());
+        assert!(!dirs.installed().exists());
+    }
+
+    #[test]
+    fn matches_listed_files_case_insensitively_when_requested() {
+        let names: BTreeSet<&str> = FILES.into_iter().collect();
+        assert!(is_listed_file(&names, "helper.exe", true));
+        assert!(is_listed_file(&names, "CORE.EXE", true));
+        assert!(!is_listed_file(&names, "helper.exe", false));
+        assert!(!is_listed_file(&names, "stale.dll", true));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn preserves_case_differing_existing_files_on_windows() {
+        let dirs = Dirs::new("ntfs-case");
+        fs::create_dir_all(dirs.installed()).unwrap();
+        fs::write(dirs.installed().join("helper.exe"), b"helper v1").unwrap();
+        sync(&dirs).unwrap();
+        assert!(dirs.installed().join(HELPER).exists());
+        assert_eq!(
+            fs::read_to_string(dirs.installed().join(HELPER)).unwrap(),
+            "helper v1"
+        );
     }
 
     #[test]

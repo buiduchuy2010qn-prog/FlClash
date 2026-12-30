@@ -1,7 +1,9 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show HttpClient, Platform;
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 const versionGateManifestUrl =
     'https://raw.githubusercontent.com/buiduchuy2010qn-prog/FlClash/main/min_version.json';
@@ -39,15 +41,22 @@ class VersionGatePolicy {
     Map<dynamic, dynamic>? raw, {
     DateTime? fallbackFetchedAt,
     String? platform,
+    bool trustFetchedAt = false,
   }) {
     if (raw == null) return null;
-    final fetchedMs = (raw['fetchedAtMs'] as num?)?.toInt();
+    final fetchedMs = trustFetchedAt
+        ? (raw['fetchedAtMs'] as num?)?.toInt()
+        : null;
     final fetchedAt = fetchedMs != null
         ? DateTime.fromMillisecondsSinceEpoch(fetchedMs)
         : (fallbackFetchedAt ?? DateTime.now());
     final scoped = platform != null ? raw[platform] : null;
     if (scoped is Map) {
-      return fromJson(scoped, fallbackFetchedAt: fetchedAt);
+      return fromJson(
+        scoped,
+        fallbackFetchedAt: fetchedAt,
+        trustFetchedAt: false,
+      );
     }
     if (platform != null &&
         platform != 'android' &&
@@ -76,7 +85,7 @@ class VersionGatePolicy {
     try {
       final decoded = json.decode(raw);
       if (decoded is! Map) return null;
-      return fromJson(decoded);
+      return fromJson(decoded, trustFetchedAt: true);
     } catch (_) {
       return null;
     }
@@ -124,21 +133,35 @@ class VersionGateEvaluator {
     return currentVersionCode < policy.minVersionCode;
   }
 
+  @visibleForTesting
+  static HttpClient createVerifyingHttpClient() {
+    final client = HttpClient();
+    client.badCertificateCallback = (_, _, _) => false;
+    return client;
+  }
+
+  @visibleForTesting
+  Dio createDefaultClient() {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 6),
+        receiveTimeout: const Duration(seconds: 6),
+        responseType: ResponseType.plain,
+      ),
+    );
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: createVerifyingHttpClient,
+    );
+    return dio;
+  }
+
   Future<VersionGatePolicy?> fetchPolicy({
     Dio? client,
     String url = versionGateManifestUrl,
     DateTime? now,
     String? platform,
   }) async {
-    final dio =
-        client ??
-        Dio(
-          BaseOptions(
-            connectTimeout: const Duration(seconds: 6),
-            receiveTimeout: const Duration(seconds: 6),
-            responseType: ResponseType.plain,
-          ),
-        );
+    final dio = client ?? createDefaultClient();
     try {
       final response = await dio.get<String>(url);
       final body = response.data;

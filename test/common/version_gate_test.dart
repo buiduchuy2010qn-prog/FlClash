@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/version_gate.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -9,8 +11,55 @@ import 'package:fl_clash/providers/version_gate.dart';
 import 'package:fl_clash/widgets/version_gate_overlay.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_app.dart';
+
+class _FakeCertificate implements X509Certificate {
+  @override
+  String get issuer => 'CN=Untrusted';
+
+  @override
+  String get subject => 'CN=raw.githubusercontent.com';
+
+  @override
+  DateTime get startValidity => DateTime(2026);
+
+  @override
+  DateTime get endValidity => DateTime(2027);
+
+  @override
+  Uint8List get der => Uint8List(0);
+
+  @override
+  String get pem => '';
+
+  @override
+  Uint8List get sha1 => Uint8List(0);
+}
+
+class _RecordingHttpClient extends Mock implements HttpClient {
+  bool Function(X509Certificate, String, int)? badCertCallback;
+
+  @override
+  set badCertificateCallback(
+    bool Function(X509Certificate cert, String host, int port)? callback,
+  ) {
+    badCertCallback = callback;
+  }
+}
+
+class _PermissiveHttpOverrides extends HttpOverrides {
+  _RecordingHttpClient? lastClient;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = _RecordingHttpClient();
+    client.badCertificateCallback = (_, _, _) => true;
+    lastClient = client;
+    return client;
+  }
+}
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this.body);
@@ -187,6 +236,58 @@ void main() {
       expect(policy?.latestVersion, '0.9.68');
       expect(policy?.message, 'Please upgrade');
     });
+
+    test('ignores remote fetchedAtMs while decodeCache honors it', () async {
+      final fixedNow = DateTime(2026, 12, 30, 10, 0);
+      final poisonedMs = DateTime(2099, 1, 1).millisecondsSinceEpoch;
+      final payload = json.encode({
+        'fetchedAtMs': poisonedMs,
+        'android': {
+          'minVersionCode': 2026121001,
+          'latestVersion': '0.9.102',
+          'downloadUrl': 'https://github.com/buiduchuy2010qn-prog/FlClash',
+          'message': 'Upgrade',
+          'fetchedAtMs': poisonedMs,
+        },
+      });
+      final dio = Dio()..httpClientAdapter = _StubAdapter(payload);
+      addTearDown(dio.close);
+
+      final fetched = await const VersionGateEvaluator().fetchPolicy(
+        client: dio,
+        platform: 'android',
+        now: fixedNow,
+      );
+      expect(fetched?.fetchedAt, fixedNow);
+
+      final cachedAt = DateTime(2026, 12, 30, 8, 30);
+      final encoded = VersionGatePolicy(
+        minVersionCode: 2026121001,
+        latestVersion: '0.9.102',
+        downloadUrl: 'https://github.com/buiduchuy2010qn-prog/FlClash',
+        message: 'Upgrade',
+        fetchedAt: cachedAt,
+      ).encodeCache();
+      final decoded = VersionGatePolicy.decodeCache(encoded);
+      expect(decoded?.fetchedAt, cachedAt);
+    });
+
+    test('createDefaultClient enforces TLS under permissive overrides', () {
+      final overrides = _PermissiveHttpOverrides();
+      HttpOverrides.runWithHttpOverrides(() {
+        final dio = const VersionGateEvaluator().createDefaultClient();
+        addTearDown(dio.close);
+        final adapter = dio.httpClientAdapter as IOHttpClientAdapter;
+        expect(adapter.createHttpClient, isNotNull);
+        adapter.createHttpClient!();
+        final callback = overrides.lastClient?.badCertCallback;
+        expect(callback, isNotNull);
+        expect(
+          callback!(_FakeCertificate(), 'raw.githubusercontent.com', 443),
+          isFalse,
+        );
+      }, overrides);
+    });
   });
 
   group('VersionGateOverlay', () {
@@ -273,6 +374,76 @@ void main() {
       expect(find.text(vi.updateRequiredDesc), findsOneWidget);
       expect(find.text('Tải xuống'), findsOneWidget);
       expect(find.text('Kiểm tra lại'), findsOneWidget);
+    });
+
+    test('resolveTrustedDownloadUri allows only trusted HTTPS fork hosts', () {
+      const fallback =
+          'https://github.com/buiduchuy2010qn-prog/FlClash/releases';
+      const allowed = [
+        'https://github.com/buiduchuy2010qn-prog/FlClash',
+        'https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest',
+        'https://buiduchuy2010qn-prog.github.io/FlClash/',
+        'https://buiduchuy2010qn-prog.github.io/FlClash/download',
+      ];
+      for (final url in allowed) {
+        expect(
+          VersionGateOverlay.resolveTrustedDownloadUri(url).toString(),
+          url,
+        );
+      }
+
+      const rejected = [
+        '',
+        'http://github.com/buiduchuy2010qn-prog/FlClash/releases',
+        'https://evil.example/buiduchuy2010qn-prog/FlClash',
+        'https://github.com/buiduchuy2010qn-prog/FlClash-evil/releases',
+        'https://buiduchuy2010qn-prog.github.io/FlClash-evil',
+        'https://github.com/buiduchuy2010qn-prog/FlClash/../other/repo',
+        'https://user@github.com/buiduchuy2010qn-prog/FlClash/releases',
+        'https://github.com:8443/buiduchuy2010qn-prog/FlClash/releases',
+      ];
+      for (final url in rejected) {
+        expect(
+          VersionGateOverlay.resolveTrustedDownloadUri(url).toString(),
+          fallback,
+        );
+      }
+    });
+
+    testWidgets('download button falls back to trusted URL', (tester) async {
+      final launched = <Uri>[];
+      final previous = VersionGateOverlay.launchDownload;
+      VersionGateOverlay.launchDownload = (uri) async {
+        launched.add(uri);
+        return true;
+      };
+      addTearDown(() => VersionGateOverlay.launchDownload = previous);
+
+      final fake = _FixedVersionGateNotifier(
+        VersionGateState(
+          blocked: true,
+          policy: VersionGatePolicy(
+            minVersionCode: 2026121002,
+            latestVersion: '0.9.102',
+            downloadUrl: 'http://evil.example/fake.apk',
+            message: 'Required upgrade',
+            fetchedAt: DateTime(2026, 12, 30),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [versionGateProvider.overrideWith(() => fake)],
+          child: const VersionGateOverlay(child: Text('home-body')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Download'));
+      await tester.pump();
+      expect(launched, [
+        Uri.parse('https://github.com/buiduchuy2010qn-prog/FlClash/releases'),
+      ]);
     });
   });
 }

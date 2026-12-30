@@ -10,7 +10,6 @@ class ProxiesAction extends _$ProxiesAction {
   final Map<(int, String), String> _pendingSelectedRollback = {};
   final Map<(int, String), int> _latestSelectionSeq = {};
   var _selectionSeq = 0;
-  final Map<String, DateTime> _quarantinedUntil = {};
   final Map<int, DateTime> _lastAutoSubRefreshAt = {};
   Timer? _autoPingTimer;
   int _lastAutoPingEpoch = -1;
@@ -125,11 +124,9 @@ class ProxiesAction extends _$ProxiesAction {
     );
   }
 
-  bool _isQuarantined(String proxyName, DateTime now) {
-    _quarantinedUntil.removeWhere((_, until) => !now.isBefore(until));
-    final until = _quarantinedUntil[proxyName];
-    return until != null && now.isBefore(until);
-  }
+  bool _isQuarantined(String proxyName) => ref
+      .read(smartFailoverControllerProvider.notifier)
+      .isQuarantined(proxyName);
 
   Group? _resolvePrimaryLeafSelectorGroup() => resolvePrimarySelectorGroup(
     visible: ref.read(visibleGroupsStateProvider).value,
@@ -227,7 +224,6 @@ class ProxiesAction extends _$ProxiesAction {
     var recoverNeeded = false;
     try {
       final testUrl = ref.read(realTestUrlProvider(group.testUrl));
-      final now = DateTime.now();
       final probed = await probeFastestProxyCandidates(
         group: group,
         allGroups: allGroups,
@@ -237,7 +233,7 @@ class ProxiesAction extends _$ProxiesAction {
         manualHeal: manualHeal,
         autoFailoverEnabled: ref.read(autoFailoverProvider),
         isMounted: () => ref.mounted,
-        isQuarantined: (name) => _isQuarantined(name, now),
+        isQuarantined: _isQuarantined,
         delayTest: (batch) => delayTest(batch, group.testUrl),
         delayOf: (name) => _currentDelayOf(name, testUrl),
       );
@@ -245,11 +241,19 @@ class ProxiesAction extends _$ProxiesAction {
           ref.read(currentProfileIdProvider) != startedProfileId) {
         return;
       }
+      if (automatic || manualHeal) {
+        final failover = ref.read(smartFailoverControllerProvider.notifier);
+        for (final proxy in probed) {
+          if (_currentDelayOf(proxy.name, testUrl) <= 0) {
+            failover.quarantineNode(proxy.name);
+          }
+        }
+      }
       final picked = pickBestProbedProxy(
         probed: probed,
         delayOf: (name) => _currentDelayOf(name, testUrl),
         automatic: automatic,
-        isQuarantined: (name) => _isQuarantined(name, DateTime.now()),
+        isQuarantined: _isQuarantined,
       );
       if (picked == null) {
         recoverNeeded =

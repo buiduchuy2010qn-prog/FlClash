@@ -34,9 +34,19 @@ object HotspotClientStore {
         }
     }
 
-    private fun persistLocked(context: Context) {
+    internal fun shouldPersistPoll(
+        hasNewlyBlocked: Boolean,
+        lastPersistMs: Long,
+        nowMs: Long,
+        intervalMs: Long = PERSIST_INTERVAL_MS,
+    ): Boolean = hasNewlyBlocked ||
+        lastPersistMs <= 0L ||
+        nowMs < lastPersistMs ||
+        nowMs - lastPersistMs >= intervalMs
+
+    private fun persistLocked(context: Context, nowMs: Long = System.currentTimeMillis()) {
         prefs(context).edit().putString(KEY_STATE_JSON, tracker.encodeJson()).apply()
-        lastPersistMs = System.currentTimeMillis()
+        lastPersistMs = nowMs
         dirty = false
     }
 
@@ -71,8 +81,8 @@ object HotspotClientStore {
             ensureLoadedLocked(context)
             val result = tracker.onPoll(nowMs, dayKey, connectedClients, snapshot)
             dirty = true
-            if (result.newlyBlocked.isNotEmpty() || nowMs - lastPersistMs >= PERSIST_INTERVAL_MS) {
-                persistLocked(context)
+            if (shouldPersistPoll(result.newlyBlocked.isNotEmpty(), lastPersistMs, nowMs)) {
+                persistLocked(context, nowMs)
             }
             result
         }
@@ -90,7 +100,7 @@ object HotspotClientStore {
         return synchronized(lock) {
             ensureLoadedLocked(context)
             val blocked = tracker.setClientLimit(mac, timeLimitMinutes, dataLimitMb, nickname, dayKey)
-            persistLocked(context)
+            persistLocked(context, nowMs)
             blocked
         }
     }
@@ -106,7 +116,7 @@ object HotspotClientStore {
         return synchronized(lock) {
             ensureLoadedLocked(context)
             val updated = tracker.setClientBlocked(mac, blocked, resetTodayQuota, dayKey)
-            persistLocked(context)
+            persistLocked(context, nowMs)
             updated
         }
     }
@@ -135,7 +145,7 @@ object HotspotClientStore {
         return synchronized(lock) {
             ensureLoadedLocked(context)
             tracker.setAutomationConfig(config)
-            persistLocked(context)
+            persistLocked(context, nowMs)
             tracker.effectiveBlockedMacs(dayKey)
         }
     }
@@ -179,7 +189,7 @@ object HotspotClientStore {
                     ShizukuTetherPrefs.setStrictKillSwitch(context, strict)
                 }
             }
-            persistLocked(context)
+            persistLocked(context, nowMs)
             true
         }
     }

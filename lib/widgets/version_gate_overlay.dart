@@ -15,14 +15,54 @@ class VersionGateOverlay extends ConsumerWidget {
   final Widget child;
 
   static const _fallbackDownloadUrl = 'https://github.com/$repository/releases';
+  static final _fallbackDownloadUri = Uri.parse(_fallbackDownloadUrl);
+
+  @visibleForTesting
+  static Future<bool> Function(Uri uri) launchDownload = launchUrl;
+
+  @visibleForTesting
+  static Uri resolveTrustedDownloadUri(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443)) {
+      return _fallbackDownloadUri;
+    }
+    final segments = uri.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    final hasUnsafeSegment = segments.any(
+      (segment) =>
+          segment == '.' ||
+          segment == '..' ||
+          segment.contains('/') ||
+          segment.contains(r'\'),
+    );
+    if (hasUnsafeSegment) {
+      return _fallbackDownloadUri;
+    }
+    final host = uri.host.toLowerCase();
+    final repoParts = repository.toLowerCase().split('/');
+    final owner = repoParts.first;
+    final repo = repoParts.last;
+    final isTrustedGithub =
+        host == 'github.com' &&
+        segments.length >= 2 &&
+        segments[0].toLowerCase() == owner &&
+        segments[1].toLowerCase() == repo;
+    final isTrustedPages =
+        host == '$owner.github.io' &&
+        segments.isNotEmpty &&
+        segments[0].toLowerCase() == repo;
+    if (isTrustedGithub || isTrustedPages) {
+      return uri;
+    }
+    return _fallbackDownloadUri;
+  }
 
   Future<void> _openDownload(String rawUrl) async {
-    final trimmed = rawUrl.trim();
-    final target = trimmed.isNotEmpty ? trimmed : _fallbackDownloadUrl;
-    final uri = Uri.tryParse(target);
-    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
-      await launchUrl(uri);
-    }
+    await launchDownload(resolveTrustedDownloadUri(rawUrl));
   }
 
   Widget _buildCard(

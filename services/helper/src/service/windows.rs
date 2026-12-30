@@ -10,8 +10,11 @@ use crate::service::peer::{process_sid, serve_until, sid_to_string};
 use anyhow::{bail, Context, Result};
 use std::ffi::{c_void, OsStr, OsString};
 use std::fmt;
-use std::io::Error as IoError;
+use std::fs::OpenOptions;
+use std::io::{Error as IoError, Read};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -25,15 +28,21 @@ use tokio::sync::watch;
 
 use windows_sys::core::{GUID, PWSTR};
 use windows_sys::Win32::Foundation::{
-    LocalFree, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_NO_SECURITY_ON_OBJECT,
-    ERROR_SUCCESS,
+    LocalFree, ERROR_INSUFFICIENT_BUFFER, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED,
+    ERROR_NO_SECURITY_ON_OBJECT, ERROR_SUCCESS,
 };
 use windows_sys::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
 use windows_sys::Win32::Security::{
     GetAce, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION,
     OWNER_SECURITY_INFORMATION,
 };
+use windows_sys::Win32::Storage::FileSystem::{
+    GetFinalPathNameByHandleW, FILE_SHARE_READ, VOLUME_NAME_NT,
+};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, QueryFullProcessImageNameW, PROCESS_NAME_NATIVE, PROCESS_NAME_WIN32,
+};
 use windows_sys::Win32::UI::Shell::{
     FOLDERID_ProgramFiles, FOLDERID_System, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
 };
@@ -146,6 +155,35 @@ fn run_windows_service() -> Result<()> {
         ))
         .context("report helper service startup")?;
 
+    let current_exe = match current_exe_path() {
+        Ok(path) => path,
+        Err(error) => {
+            let _ = status_handle.set_service_status(service_status(
+                ServiceState::Stopped,
+                ServiceControlAccept::empty(),
+                0,
+                Duration::default(),
+                1,
+            ));
+            return Err(error).context("resolve helper executable path");
+        }
+    };
+    if let Err(error) = verify_install_dir(&current_exe) {
+        let exit_code = if error.downcast_ref::<InsecureInstallDirError>().is_some() {
+            u32::from(EXIT_CODE_INSECURE_INSTALL_DIR)
+        } else {
+            1
+        };
+        let _ = status_handle.set_service_status(service_status(
+            ServiceState::Stopped,
+            ServiceControlAccept::empty(),
+            0,
+            Duration::default(),
+            exit_code,
+        ));
+        return Err(error).context("verify helper installation directory");
+    }
+
     let runtime = match Runtime::new() {
         Ok(runtime) => runtime,
         Err(error) => {
@@ -214,8 +252,8 @@ fn install_service(owner_pid: u32) -> Result<()> {
     )
     .context("open Windows service manager")?;
     remove_existing_service(&manager)?;
-    let executable_path = install_copy_of_helper(&owner_sid)?;
-    verify_install_dir(&executable_path, &owner_sid)?;
+    let executable_path = install_copy_of_helper()?;
+    verify_install_dir(&executable_path)?;
     let core = executable_path.with_file_name(env!("CORE_NAME"));
     if let Err(error) = allow_core(&core, netsh) {
         eprintln!(
@@ -253,17 +291,109 @@ fn install_service(owner_pid: u32) -> Result<()> {
     wait_for_running(&service)
 }
 
-fn install_copy_of_helper(owner_sid: &str) -> Result<PathBuf> {
-    let source_exe = std::env::current_exe().context("resolve helper executable path")?;
+fn query_current_process_image_name(flags: u32) -> Result<Vec<u16>, IoError> {
+    let mut capacity = 260usize;
+    loop {
+        let mut buffer = vec![0u16; capacity];
+        let mut length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        // SAFETY: `GetCurrentProcess` returns a valid pseudo-handle and `buffer` holds `length`
+        // UTF-16 code units.
+        let ok = unsafe {
+            QueryFullProcessImageNameW(GetCurrentProcess(), flags, buffer.as_mut_ptr(), &mut length)
+        };
+        if ok != 0 {
+            buffer.truncate(length as usize);
+            return Ok(buffer);
+        }
+        let error = IoError::last_os_error();
+        if error.raw_os_error() == Some(ERROR_INSUFFICIENT_BUFFER as i32) && capacity < 32_768 {
+            capacity = (capacity * 2).min(32_768);
+            continue;
+        }
+        return Err(error);
+    }
+}
+
+fn current_exe_path() -> Result<PathBuf, IoError> {
+    let wide = query_current_process_image_name(PROCESS_NAME_WIN32)?;
+    Ok(PathBuf::from(OsString::from_wide(&wide)))
+}
+
+fn final_nt_path(file: &std::fs::File) -> Result<Vec<u16>, IoError> {
+    let mut capacity = 260usize;
+    for _ in 0..4 {
+        let mut buffer = vec![0u16; capacity];
+        // SAFETY: `file` is open and `buffer` is writable for `buffer.len()` UTF-16 code units.
+        let len = unsafe {
+            GetFinalPathNameByHandleW(
+                file.as_raw_handle(),
+                buffer.as_mut_ptr(),
+                u32::try_from(buffer.len()).unwrap_or(u32::MAX),
+                VOLUME_NAME_NT,
+            )
+        };
+        if len == 0 {
+            return Err(IoError::last_os_error());
+        }
+        let len = len as usize;
+        if len < buffer.len() {
+            buffer.truncate(len);
+            return Ok(buffer);
+        }
+        capacity = len.saturating_add(1);
+    }
+    Err(IoError::other(
+        "helper executable path kept growing while verifying handle",
+    ))
+}
+
+fn same_nt_path(left: &[u16], right: &[u16]) -> bool {
+    if left == right {
+        return true;
+    }
+    match (String::from_utf16(left), String::from_utf16(right)) {
+        (Ok(left), Ok(right)) => left.to_lowercase() == right.to_lowercase(),
+        _ => false,
+    }
+}
+
+/// Opens the running Helper executable without write/delete sharing and verifies through the
+/// kernel NT path that the handle still refers to this process's own image before reading it.
+fn read_current_exe_bytes() -> Result<Vec<u8>> {
+    let exe_path = current_exe_path().context("resolve running helper image path")?;
+    let mut file = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&exe_path)
+        .with_context(|| format!("open running helper image {}", exe_path.display()))?;
+    let handle_nt_path =
+        final_nt_path(&file).context("resolve NT path of opened helper executable handle")?;
+    let process_nt_path = query_current_process_image_name(PROCESS_NAME_NATIVE)
+        .context("query NT path of running helper process")?;
+    if !same_nt_path(&handle_nt_path, &process_nt_path) {
+        bail!("running helper executable changed while preparing installation copy");
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)
+        .with_context(|| format!("read running helper image {}", exe_path.display()))?;
+    if bytes.is_empty() {
+        bail!("running helper executable is empty");
+    }
+    Ok(bytes)
+}
+
+fn install_copy_of_helper() -> Result<PathBuf> {
+    let source_exe = current_exe_path().context("resolve helper executable path")?;
     let source = source_exe
         .parent()
         .context("resolve helper installation directory")?;
     let destination = installed_dir().context("locate Program Files")?;
     let helper = helper_file_name();
     if needs_copy(source, &destination) {
+        let helper_bytes = read_current_exe_bytes().context("read running helper executable")?;
         std::fs::create_dir_all(&destination)
             .with_context(|| format!("create {}", destination.display()))?;
-        verify_path(&destination, owner_sid)?;
+        verify_path(&destination)?;
         let files: Vec<&str> = [helper.as_str(), env!("CORE_NAME"), env!("CORE_LIBRARY")]
             .into_iter()
             .filter(|name| !name.is_empty())
@@ -274,6 +404,7 @@ fn install_copy_of_helper(owner_sid: &str) -> Result<PathBuf> {
             &files,
             env!("CORE_NAME"),
             EXPECTED_CORE_SHA256,
+            &[(helper.as_str(), helper_bytes.as_slice())],
         )
         .with_context(|| format!("copy the helper to {}", destination.display()))?;
     }
@@ -328,18 +459,18 @@ fn known_folder(id: &GUID) -> Result<PathBuf, IoError> {
     folder
 }
 
-fn verify_install_dir(executable_path: &Path, owner_sid: &str) -> Result<()> {
+fn verify_install_dir(executable_path: &Path) -> Result<()> {
     let install_dir = executable_path
         .parent()
         .context("resolve helper installation directory")?;
-    verify_path(install_dir, owner_sid)?;
-    verify_path(executable_path, owner_sid)
+    verify_path(install_dir)?;
+    verify_path(executable_path)
 }
 
-fn verify_path(path: &Path, owner_sid: &str) -> Result<()> {
+fn verify_path(path: &Path) -> Result<()> {
     let descriptor = read_security_descriptor(path)
         .with_context(|| format!("read security descriptor of {}", path.display()))?;
-    if let Err(reason) = check_install_security(&descriptor, owner_sid) {
+    if let Err(reason) = check_install_security(&descriptor) {
         let path = path.to_path_buf();
         return Err(InsecureInstallDirError { path, reason }.into());
     }
@@ -569,5 +700,29 @@ mod tests {
         assert!(program.is_absolute());
         assert_eq!(program, netsh_path().unwrap());
         assert!(program.is_file());
+    }
+
+    #[test]
+    fn reads_the_running_executable_through_a_verified_handle() {
+        let path = current_exe_path().unwrap();
+        let bytes = read_current_exe_bytes().unwrap();
+        assert!(!bytes.is_empty());
+        assert_eq!(bytes, std::fs::read(path).unwrap());
+    }
+
+    #[test]
+    fn compares_nt_paths_case_insensitively() {
+        let upper: Vec<u16> = r"\Device\HarddiskVolume3\Program Files\Helper.exe"
+            .encode_utf16()
+            .collect();
+        let lower: Vec<u16> = r"\device\harddiskvolume3\program files\helper.exe"
+            .encode_utf16()
+            .collect();
+        let other: Vec<u16> = r"\Device\HarddiskVolume3\Program Files\Other.exe"
+            .encode_utf16()
+            .collect();
+        assert!(same_nt_path(&upper, &upper));
+        assert!(same_nt_path(&upper, &lower));
+        assert!(!same_nt_path(&upper, &other));
     }
 }

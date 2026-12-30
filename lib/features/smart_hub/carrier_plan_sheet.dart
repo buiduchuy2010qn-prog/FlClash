@@ -222,6 +222,10 @@ class _CarrierPlanSheetState extends ConsumerState<CarrierPlanSheet> {
       await ref
           .read(profilesActionProvider.notifier)
           .refreshPortalStatus(profile, force: true);
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);

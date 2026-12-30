@@ -100,6 +100,7 @@ object TetherMain {
         libPath: String?,
         packageName: String?,
         secret: String?,
+        onSpawned: () -> Unit = {},
     ): Boolean {
         val apk = apkPath?.trim().orEmpty()
         val libs = libPath?.trim().orEmpty()
@@ -118,18 +119,35 @@ object TetherMain {
             secret = tok,
         ) ?: return false
 
-        val serverToClose = wakeServer
-        wakeServer = null
-        runCatching { serverToClose?.close() }
+        return executeRespawn(
+            spawn = { ProcessBuilder("sh", "-c", cmd).start() },
+            closeWakeServer = {
+                val serverToClose = wakeServer
+                wakeServer = null
+                runCatching { serverToClose?.close() }
+            },
+            onSpawned = onSpawned,
+            scheduleExit = {
+                thread(name = "flclash-tether-respawn-exit", isDaemon = true) {
+                    runCatching { Thread.sleep(600L) }
+                    exitProcess(0)
+                }
+            },
+        )
+    }
 
-        return runCatching {
-            ProcessBuilder("sh", "-c", cmd).start()
-            thread(name = "flclash-tether-respawn-exit", isDaemon = true) {
-                runCatching { Thread.sleep(600L) }
-                exitProcess(0)
-            }
-            true
-        }.getOrDefault(false)
+    internal fun executeRespawn(
+        spawn: () -> Unit,
+        closeWakeServer: () -> Unit,
+        onSpawned: () -> Unit,
+        scheduleExit: () -> Unit,
+    ): Boolean {
+        val spawned = runCatching { spawn() }.isSuccess
+        if (!spawned) return false
+        runCatching { closeWakeServer() }
+        runCatching { onSpawned() }
+        scheduleExit()
+        return true
     }
 
     private fun runWakeServer(service: TetherUserService, packageName: String, secret: String) {

@@ -82,7 +82,7 @@ class _CarrierDiagnosticsSectionState
     _probe = ref.read(lastCarrierProbeProvider);
     unawaited(_loadProfileNodes());
     if (_supportsProbe) {
-      unawaited(_runProbe());
+      unawaited(_runProbe(silent: true));
     }
   }
 
@@ -166,7 +166,17 @@ class _CarrierDiagnosticsSectionState
     }
   }
 
-  Future<void> _runProbe() async {
+  void _showError(Object error) {
+    if (mounted) {
+      dialogs.showBanner(compactError(error), level: BannerLevel.error);
+    }
+  }
+
+  void _showWarn(String message) {
+    dialogs.showBanner(message, level: BannerLevel.warning);
+  }
+
+  Future<void> _runProbe({bool silent = false}) async {
     if (_probing || !_supportsProbe) return;
     setState(() => _probing = true);
     try {
@@ -176,6 +186,8 @@ class _CarrierDiagnosticsSectionState
       if (!mounted) return;
       ref.read(lastCarrierProbeProvider.notifier).value = res;
       setState(() => _probe = res);
+    } catch (e) {
+      if (!silent) _showError(e);
     } finally {
       if (mounted) setState(() => _probing = false);
     }
@@ -186,10 +198,7 @@ class _CarrierDiagnosticsSectionState
     final l = context.appLocalizations;
     final raw = _customHostController.text.trim();
     if (raw.isEmpty) {
-      dialogs.showBanner(
-        l.carrierCustomHostInvalid,
-        level: BannerLevel.warning,
-      );
+      _showWarn(l.carrierCustomHostInvalid);
       return;
     }
     setState(() => _probingCustomHost = true);
@@ -200,13 +209,14 @@ class _CarrierDiagnosticsSectionState
       if (!mounted) return;
       setState(() => _customHostResult = res);
       if (!res.ok) {
-        dialogs.showBanner(
+        _showWarn(
           res.error == 'no_cellular'
               ? l.carrierCustomHostNoCellular
               : l.carrierCustomHostInvalid,
-          level: BannerLevel.warning,
         );
       }
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _probingCustomHost = false);
     }
@@ -217,6 +227,12 @@ class _CarrierDiagnosticsSectionState
     final l = context.appLocalizations;
     final sni = ref.read(customSniOverrideProvider.notifier);
     final previous = ref.read(customSniOverrideProvider);
+    void restore() {
+      try {
+        sni.value = previous;
+      } on StateError catch (_) {}
+    }
+
     setState(() => _applyingSni = true);
     try {
       sni.value = next;
@@ -224,17 +240,16 @@ class _CarrierDiagnosticsSectionState
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
       if (!applied) {
-        try {
-          sni.value = previous;
-        } on StateError {
-          // Container disposed while tunnel sync was in flight.
-        }
+        restore();
         if (mounted) {
           dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
         }
         return;
       }
       if (mounted) dialogs.showBanner(successTip, level: BannerLevel.success);
+    } catch (e) {
+      restore();
+      _showError(e);
     } finally {
       if (mounted) setState(() => _applyingSni = false);
     }
@@ -256,17 +271,21 @@ class _CarrierDiagnosticsSectionState
 
   Future<void> _enableSmoothZeroRated() async {
     final l = context.appLocalizations;
-    final applied = await applyNetworkModeChoice(
-      ref,
-      NetworkModeChoice.optimize4g,
-      syncTunnel: () =>
-          ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel(),
-    );
-    if (!mounted) return;
-    dialogs.showBanner(
-      applied ? l.optimize4gAppliedTip : l.configApplyFailedTip,
-      level: applied ? BannerLevel.success : BannerLevel.error,
-    );
+    try {
+      final applied = await applyNetworkModeChoice(
+        ref,
+        NetworkModeChoice.optimize4g,
+        syncTunnel: () =>
+            ref.read(setupActionProvider.notifier).applyPresetAndSyncTunnel(),
+      );
+      if (!mounted) return;
+      dialogs.showBanner(
+        applied ? l.optimize4gAppliedTip : l.configApplyFailedTip,
+        level: applied ? BannerLevel.success : BannerLevel.error,
+      );
+    } catch (e) {
+      _showError(e);
+    }
   }
 
   Group? _resolvePrimaryGroup() => resolvePrimarySelectorGroup(
@@ -308,10 +327,7 @@ class _CarrierDiagnosticsSectionState
                     g.all.any((p) => p.name == proxyName),
               );
     if (targetGroup == null) {
-      dialogs.showBanner(
-        l.carrierProbeNoMatchingNode,
-        level: BannerLevel.warning,
-      );
+      _showWarn(l.carrierProbeNoMatchingNode);
       return;
     }
     setState(() => _matching = true);
@@ -331,13 +347,16 @@ class _CarrierDiagnosticsSectionState
         unawaited(
           ref
               .read(proxiesActionProvider.notifier)
-              .proxyDelayTest(proxy, targetGroup.testUrl),
+              .proxyDelayTest(proxy, targetGroup.testUrl)
+              .catchError((Object _) {}),
         );
       }
       dialogs.showBanner(
         l.carrierProbeAutoMatchDone(proxyName),
         level: BannerLevel.success,
       );
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _matching = false);
     }
@@ -348,10 +367,7 @@ class _CarrierDiagnosticsSectionState
     final l = context.appLocalizations;
     final initialGroup = _resolvePrimaryGroup();
     if (initialGroup == null) {
-      dialogs.showBanner(
-        l.carrierProbeNoMatchingNode,
-        level: BannerLevel.warning,
-      );
+      _showWarn(l.carrierProbeNoMatchingNode);
       return;
     }
     final activeIds =
@@ -366,10 +382,7 @@ class _CarrierDiagnosticsSectionState
       http80Open: http80Open,
     );
     if (pre.primary.isEmpty && pre.fallback.isEmpty) {
-      dialogs.showBanner(
-        l.carrierProbeNoMatchingNode,
-        level: BannerLevel.warning,
-      );
+      _showWarn(l.carrierProbeNoMatchingNode);
       return;
     }
     setState(() => _matching = true);
@@ -425,10 +438,7 @@ class _CarrierDiagnosticsSectionState
         http80Open: http80Open,
       );
       if (best == null) {
-        dialogs.showBanner(
-          l.carrierProbeNoMatchingNode,
-          level: BannerLevel.warning,
-        );
+        _showWarn(l.carrierProbeNoMatchingNode);
         return;
       }
       await ref
@@ -439,6 +449,8 @@ class _CarrierDiagnosticsSectionState
         l.carrierProbeAutoMatchDone(best.proxyName),
         level: BannerLevel.success,
       );
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _matching = false);
     }

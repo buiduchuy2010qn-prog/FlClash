@@ -88,13 +88,18 @@ object RootTetherLauncher {
         hasSu = hasSuBinary(),
         probeRoot = {
             val proc = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
-            val finished = proc.waitFor(if (prompt) 15_000L else 2500L, TimeUnit.MILLISECONDS)
-            if (!finished) {
-                proc.destroyForcibly()
-                null
-            } else {
-                val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
-                proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
+            try {
+                val finished = proc.waitFor(if (prompt) 15_000L else 2500L, TimeUnit.MILLISECONDS)
+                if (!finished) {
+                    proc.destroyForcibly()
+                    null
+                } else {
+                    val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+                    proc.exitValue() == 0 && out.lines().any { it.trim() == "0" }
+                }
+            } finally {
+                runCatching { proc.inputStream.close() }
+                runCatching { proc.errorStream.close() }
             }
         },
         persistGrantedOnce = { granted -> setRootGrantedOnce(context, granted) },
@@ -154,11 +159,7 @@ object RootTetherLauncher {
         val binderFuture = AdbHelperRegistry.expectNew()
 
         val proc = ProcessBuilder("su").redirectErrorStream(true).start()
-        proc.outputStream.bufferedWriter().use { writer ->
-            writer.write(script)
-            writer.write("\n")
-        }
-        proc.waitFor(5000L, TimeUnit.MILLISECONDS)
+        finishLaunchProcess(proc, script)
 
         try {
             val binder = AdbHelperRegistry.waitForBinder(app, binderFuture, BINDER_TIMEOUT_SECONDS)
@@ -173,6 +174,25 @@ object RootTetherLauncher {
         } finally {
             AdbHelperRegistry.cancelWaiting(binderFuture)
         }
+    }
+
+    internal fun finishLaunchProcess(
+        proc: Process,
+        script: String,
+        timeoutMs: Long = 5_000L,
+    ): Boolean = try {
+        proc.outputStream.bufferedWriter().use { writer ->
+            writer.write(script)
+            writer.write("\n")
+        }
+        val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        if (!finished) {
+            proc.destroyForcibly()
+        }
+        finished
+    } finally {
+        runCatching { proc.inputStream.close() }
+        runCatching { proc.errorStream.close() }
     }
 
     private fun isCurrentContract(service: ITetherService): Boolean {

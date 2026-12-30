@@ -208,7 +208,7 @@ object ShizukuTetherManager {
             ShizukuTetherPrefs.MODE_PROXY_LAN -> false
             ShizukuTetherPrefs.MODE_ROOT_IPTABLES -> RootTetherLauncher.isRootConfirmed
             else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                (RootTetherLauncher.isRootConfirmed || !DeveloperPrivacyManager.isBankPrivacyActive(context)) &&
+                (RootTetherLauncher.isRootConfirmed || !DeveloperPrivacyManager.isBankPrivacyBlockingHotspot(context)) &&
                 (isShizukuUsable() || isAdbReady(context) || RootTetherLauncher.isRootConfirmed)
         }
     }

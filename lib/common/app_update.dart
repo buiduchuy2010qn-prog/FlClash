@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/macos_update.dart';
 import 'package:fl_clash/common/release_asset.dart';
@@ -49,9 +52,10 @@ final class UpdateInstalling extends UpdateDownload {
 }
 
 final class UpdateReady extends UpdateDownload {
-  const UpdateReady(super.tag, this.path);
+  const UpdateReady(super.tag, this.path, {this.sha256});
 
   final String path;
+  final String? sha256;
 }
 
 const int packageInstallHandedOffStatus = 100;
@@ -180,6 +184,140 @@ Future<String> fileSha256(String path) {
     final digest = await sha256.bind(File(path).openRead()).first;
     return digest.toString();
   });
+}
+
+final class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) {
+    value = data;
+  }
+
+  @override
+  void close() {}
+}
+
+Future<String> directorySha256(String dirPath) {
+  return Isolate.run(() async {
+    final root = Directory(dirPath);
+    final entries = await root
+        .list(recursive: true, followLinks: false)
+        .toList();
+    final keyed = <({String rel, FileSystemEntity entity})>[
+      for (final entity in entries)
+        (
+          rel: posix.joinAll(split(relative(entity.path, from: dirPath))),
+          entity: entity,
+        ),
+    ];
+    keyed.sort((a, b) => a.rel.compareTo(b.rel));
+    final digestSink = _DigestSink();
+    final input = sha256.startChunkedConversion(digestSink);
+    try {
+      for (final entry in keyed) {
+        final entity = entry.entity;
+        if (entity is File) {
+          final length = await entity.length();
+          input.add(utf8.encode('F:${entry.rel}\n$length\n'));
+          await for (final chunk in entity.openRead()) {
+            input.add(chunk);
+          }
+          input.add(const [10]);
+        } else if (entity is Link) {
+          final target = await entity.target();
+          input.add(utf8.encode('L:${entry.rel}->$target\n'));
+        } else if (entity is Directory) {
+          input.add(utf8.encode('D:${entry.rel}\n'));
+        }
+      }
+    } finally {
+      input.close();
+      digestSink.close();
+    }
+    return digestSink.value!.toString();
+  });
+}
+
+bool updateTargetExistsSync(String path) =>
+    FileSystemEntity.typeSync(path, followLinks: false) !=
+    FileSystemEntityType.notFound;
+
+Future<String> updateIntegritySha256(String path) async {
+  final type = await FileSystemEntity.type(path, followLinks: false);
+  if (type == FileSystemEntityType.file) {
+    return fileSha256(path);
+  }
+  if (type == FileSystemEntityType.directory) {
+    return directorySha256(path);
+  }
+  throw FileSystemException('Update target is missing', path);
+}
+
+final _sha256Hex = RegExp(r'^[0-9a-fA-F]{64}$');
+
+bool isValidSha256Hex(String? value) =>
+    value != null && _sha256Hex.hasMatch(value.trim());
+
+Future<String?> fetchReleaseAssetSha256(String tag, String assetName) async {
+  final dio = Dio(
+    BaseOptions(
+      headers: {'User-Agent': browserUa},
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
+      responseType: ResponseType.plain,
+    ),
+  );
+  dio.httpClientAdapter = IOHttpClientAdapter(
+    createHttpClient: () {
+      final client = HttpClient();
+      client.badCertificateCallback = (_, _, _) => false;
+      return client;
+    },
+  );
+  try {
+    final response = await dio.getUri<String>(
+      releaseAssetUri(tag, updateChecksumsName(tag)),
+    );
+    return releaseChecksum(response.data ?? '', assetName);
+  } catch (_) {
+    return null;
+  } finally {
+    dio.close();
+  }
+}
+
+typedef ReleaseSha256Lookup =
+    Future<String?> Function(String tag, String assetName);
+
+@visibleForTesting
+ReleaseSha256Lookup lookupReleaseAssetSha256 = fetchReleaseAssetSha256;
+
+Future<bool> verifyUpdateTargetIntegrity(UpdateReady download) async {
+  final type = await FileSystemEntity.type(download.path, followLinks: false);
+  if (type == FileSystemEntityType.notFound) {
+    return false;
+  }
+  var expected = download.sha256?.trim().toLowerCase();
+  if (expected == null) {
+    if (type != FileSystemEntityType.file) {
+      return false;
+    }
+    final lookedUp = await lookupReleaseAssetSha256(
+      download.tag,
+      basename(download.path),
+    );
+    expected = lookedUp?.trim().toLowerCase();
+  }
+  if (!isValidSha256Hex(expected)) {
+    return false;
+  }
+  try {
+    final actual = await updateIntegritySha256(download.path);
+    return actual.trim().toLowerCase() == expected;
+  } catch (_) {
+    return false;
+  }
 }
 
 final _updateAssetVersion = RegExp(

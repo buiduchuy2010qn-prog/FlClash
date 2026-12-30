@@ -52,11 +52,13 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       if (mounted && ref.read(packagesProvider).isEmpty) {
         setState(() => _loadingPackages = true);
         unawaited(
-          ref.read(systemActionProvider.notifier).getPackages().whenComplete(
-            () {
-              if (mounted) setState(() => _loadingPackages = false);
-            },
-          ),
+          ref
+              .read(systemActionProvider.notifier)
+              .getPackages()
+              .catchError((Object _) => const <Package>[])
+              .whenComplete(() {
+                if (mounted) setState(() => _loadingPackages = false);
+              }),
         );
       }
     });
@@ -114,14 +116,23 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     }
   }
 
+  void _showError(Object error) {
+    if (mounted) {
+      dialogs.showBanner(compactError(error), level: BannerLevel.error);
+    }
+  }
+
   Future<void> _refresh() async {
-    final actions = ref.read(systemActionProvider.notifier);
-    final next = await actions.getBankPrivacyStatus();
-    if (!mounted) return;
-    setState(() {
-      _applyStatus(next);
-      _loading = false;
-    });
+    try {
+      final actions = ref.read(systemActionProvider.notifier);
+      final next = await actions.getBankPrivacyStatus();
+      if (!mounted) return;
+      setState(() => _applyStatus(next));
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted && _loading) setState(() => _loading = false);
+    }
   }
 
   Future<void> _toggleBankPrivacy(bool enable) async {
@@ -155,6 +166,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       }
       if (!mounted) return;
       _showResultBanner(result);
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -195,6 +208,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       }
       if (!mounted) return;
       _showResultBanner(res);
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -232,6 +247,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       } else if (res.error.isNotEmpty) {
         dialogs.showBanner(res.error, level: BannerLevel.warning);
       }
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busyFlag = null);
     }
@@ -240,6 +257,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
   Future<void> _toggleBankingBypass(bool enable) async {
     if (_bypassingBanks) return;
     final l = context.appLocalizations;
+    final vpnNotifier = ref.read(vpnSettingProvider.notifier);
+    AccessControlProps? previousAccess;
     setState(() => _bypassingBanks = true);
     try {
       var packages = ref.read(packagesProvider);
@@ -269,18 +288,29 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
               );
             })();
       if (count > 0) {
-        ref
-            .read(vpnSettingProvider.notifier)
-            .update((state) => state.copyWith(accessControlProps: nextProps));
+        previousAccess = currentAccess;
+        vpnNotifier.update(
+          (state) => state.copyWith(accessControlProps: nextProps),
+        );
         if (ref.read(isStartProvider)) {
           await ref.read(setupActionProvider.notifier).restartVpn();
           if (!mounted) return;
         }
+        previousAccess = null;
       }
       dialogs.showBanner(
         msg,
         level: count > 0 ? BannerLevel.success : BannerLevel.info,
       );
+    } catch (e) {
+      if (previousAccess case final prev?) {
+        try {
+          vpnNotifier.update(
+            (state) => state.copyWith(accessControlProps: prev),
+          );
+        } on StateError catch (_) {}
+      }
+      _showError(e);
     } finally {
       if (mounted) setState(() => _bypassingBanks = false);
     }
@@ -316,6 +346,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       } else if (res.error.isNotEmpty) {
         dialogs.showBanner(res.error, level: BannerLevel.warning);
       }
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -336,6 +368,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       }
       if (!mounted) return;
       _showResultBanner(res);
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -362,6 +396,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
           level: res.ok ? BannerLevel.success : BannerLevel.info,
         );
       }
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -407,6 +443,8 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
       } else if (res.error.isNotEmpty) {
         dialogs.showBanner(res.error, level: BannerLevel.warning);
       }
+    } catch (e) {
+      _showError(e);
     } finally {
       if (mounted) setState(() => _launchingPackage = null);
     }
@@ -416,32 +454,40 @@ class _BankPrivacySheetState extends ConsumerState<BankPrivacySheet>
     final plugin = ref.read(mobileAppPluginProvider);
     if (plugin == null || _busy) return;
     unawaited(HapticFeedback.selectionClick());
-    final res = await plugin.pinSafeBankShortcut(
-      packageName: pkg.packageName,
-      label: pkg.label,
-    );
-    if (!mounted) return;
-    if (res.status case final updated?) {
-      setState(() => _applyStatus(updated));
+    try {
+      final res = await plugin.pinSafeBankShortcut(
+        packageName: pkg.packageName,
+        label: pkg.label,
+      );
+      if (!mounted) return;
+      if (res.status case final updated?) {
+        setState(() => _applyStatus(updated));
+      }
+      _showResultBanner(res);
+    } catch (e) {
+      _showError(e);
     }
-    _showResultBanner(res);
   }
 
   Future<void> _openCustomSafeAppsPicker() async {
-    if (ref.read(packagesProvider).isEmpty) {
-      await ref.read(systemActionProvider.notifier).getPackages();
-      if (!mounted) return;
+    try {
+      if (ref.read(packagesProvider).isEmpty) {
+        await ref.read(systemActionProvider.notifier).getPackages();
+        if (!mounted) return;
+      }
+      await showNestedSheet<void>(
+        context,
+        builder: (_) => BankCustomSafeAppsPickerSheet(
+          packages: ref.read(packagesProvider),
+          initialSelected: _status.customSafeApps.toSet(),
+          onStatusUpdated: (next) {
+            if (mounted) setState(() => _applyStatus(next));
+          },
+        ),
+      );
+    } catch (e) {
+      _showError(e);
     }
-    await showNestedSheet<void>(
-      context,
-      builder: (_) => BankCustomSafeAppsPickerSheet(
-        packages: ref.read(packagesProvider),
-        initialSelected: _status.customSafeApps.toSet(),
-        onStatusUpdated: (next) {
-          if (mounted) setState(() => _applyStatus(next));
-        },
-      ),
-    );
   }
 
   List<Widget> _buildSections(BuildContext context) {

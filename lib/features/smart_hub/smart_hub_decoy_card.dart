@@ -135,9 +135,7 @@ class _SmartHubDecoySniSectionState
   void _safeRestore(void Function() restore) {
     try {
       restore();
-    } on StateError {
-      // Container disposed while tunnel sync was in flight.
-    }
+    } on StateError catch (_) {}
   }
 
   Future<void> _syncAndRefresh(
@@ -145,9 +143,19 @@ class _SmartHubDecoySniSectionState
     BannerLevel level, {
     VoidCallback? onRollback,
   }) async {
-    final applied = await ref
-        .read(setupActionProvider.notifier)
-        .applyPresetAndSyncTunnel();
+    final bool applied;
+    try {
+      applied = await ref
+          .read(setupActionProvider.notifier)
+          .applyPresetAndSyncTunnel();
+    } catch (e) {
+      onRollback?.call();
+      if (mounted) {
+        unawaited(_refreshReadout());
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
+      return;
+    }
     if (!mounted) {
       if (!applied) onRollback?.call();
       return;
@@ -292,6 +300,21 @@ class _SmartHubDecoySniSectionState
     final prevSni = sniNotifier.value;
     final prevTtl = ttlNotifier.value;
     final prevAdv = advNotifier.value;
+    void rollback() {
+      _safeRestore(() {
+        sniNotifier.value = prevSni;
+        ttlNotifier.value = prevTtl;
+        advNotifier.value = prevAdv;
+      });
+      if (!mounted) return;
+      _sniController.text = prevSni;
+      _ttlController.text = prevTtl > 0 ? '$prevTtl' : '';
+      _hexController.text = prevAdv.decoyHex;
+      _fragLenController.text = prevAdv.fragmentLength;
+      _fragIntController.text = prevAdv.fragmentInterval;
+      unawaited(_refreshReadout());
+    }
+
     setState(() => _busy = true);
     try {
       sniNotifier.value = cleanSni;
@@ -311,19 +334,10 @@ class _SmartHubDecoySniSectionState
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
       if (!applied) {
-        _safeRestore(() {
-          sniNotifier.value = prevSni;
-          ttlNotifier.value = prevTtl;
-          advNotifier.value = prevAdv;
-        });
-        if (!mounted) return;
-        _sniController.text = prevSni;
-        _ttlController.text = prevTtl > 0 ? '$prevTtl' : '';
-        _hexController.text = prevAdv.decoyHex;
-        _fragLenController.text = prevAdv.fragmentLength;
-        _fragIntController.text = prevAdv.fragmentInterval;
-        unawaited(_refreshReadout());
-        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        rollback();
+        if (mounted) {
+          dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        }
         return;
       }
       if (!mounted) return;
@@ -337,6 +351,11 @@ class _SmartHubDecoySniSectionState
         dialogs.showBanner(l.decoyTtlNeedsSniTip, level: BannerLevel.warning);
       } else {
         dialogs.showBanner(l.decoyManualAppliedTip, level: BannerLevel.success);
+      }
+    } catch (e) {
+      rollback();
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

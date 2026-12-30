@@ -37,10 +37,9 @@ bool isProfileReportTrusted(
 class HardenedSecurityProfilesNotifier extends Notifier<Set<int>> {
   @override
   Set<int> build() {
-    unawaited(
-      ref.read(trustedSecurityProfilesProvider.notifier).ensureHydrated(),
-    );
-    return const {};
+    final trusted = ref.read(trustedSecurityProfilesProvider.notifier);
+    unawaited(trusted.ensureHydrated());
+    return trusted.hardenedProfileIds;
   }
 
   void replaceAll(Set<int> next) {
@@ -82,37 +81,43 @@ class TrustedProfileSecurityNotifier extends Notifier<Map<int, Set<String>>> {
   }
 
   Future<void> _hydrate(Completer<void> completer) async {
+    var nextHardened = const <int>{};
     try {
       final raw = await preferences.getTrustedSecurityProfiles();
-      if (_disposed || raw == null || raw.isEmpty) return;
-      final decoded = json.decode(raw);
-      if (decoded is! Map) return;
-      final rawEntries = decoded['entries'];
-      if (rawEntries is Map) {
-        final parsed = <int, Set<String>>{};
-        for (final entry in rawEntries.entries) {
-          final id = int.tryParse(entry.key.toString());
-          if (id == null) continue;
-          final codes = <String>{
-            if (entry.value is List)
-              for (final item in entry.value as List) item.toString(),
-          };
-          parsed[id] = Set.unmodifiable(codes);
+      if (_disposed) return;
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = json.decode(raw);
+        if (decoded is Map) {
+          final rawEntries = decoded['entries'];
+          if (rawEntries is Map) {
+            final parsed = <int, Set<String>>{};
+            for (final entry in rawEntries.entries) {
+              final id = int.tryParse(entry.key.toString());
+              if (id == null) continue;
+              final codes = <String>{
+                if (entry.value is List)
+                  for (final item in entry.value as List) item.toString(),
+              };
+              parsed[id] = Set.unmodifiable(codes);
+            }
+            state = Map.unmodifiable(parsed);
+          }
+          final rawHardened = decoded['hardened'];
+          if (rawHardened is List) {
+            nextHardened = Set<int>.unmodifiable({
+              for (final item in rawHardened) ?int.tryParse(item.toString()),
+            });
+          }
         }
-        state = Map.unmodifiable(parsed);
       }
-      final rawHardened = decoded['hardened'];
-      if (rawHardened is List) {
-        final parsedHardened = <int>{
-          for (final item in rawHardened) ?int.tryParse(item.toString()),
-        };
-        _hardenedIds = Set.unmodifiable(parsedHardened);
+    } catch (_) {
+    } finally {
+      if (!_disposed) {
+        _hardenedIds = nextHardened;
         ref
             .read(hardenedSecurityProfilesProvider.notifier)
             .replaceAll(_hardenedIds);
       }
-    } catch (_) {
-    } finally {
       if (!completer.isCompleted) {
         completer.complete();
       }

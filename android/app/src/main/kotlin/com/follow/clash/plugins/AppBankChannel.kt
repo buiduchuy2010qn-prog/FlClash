@@ -15,7 +15,7 @@ import kotlin.coroutines.resume
  */
 internal class AppBankChannel(
     private val application: Context,
-    private val requestNotificationPermission: ((Boolean) -> Unit) -> Unit,
+    private val requestNotificationPermission: (Boolean, (Boolean) -> Unit) -> Unit,
     private val reply: (Result, suspend () -> Any?) -> Unit,
     private val onMainThread: (() -> Unit) -> Unit,
 ) {
@@ -99,7 +99,7 @@ internal class AppBankChannel(
                 reply(result) {
                     if (enabled && !BankGuardService.hasNotificationPermission(application)) {
                         suspendCancellableCoroutine<Boolean> { cont ->
-                            requestNotificationPermission { ok ->
+                            requestNotificationPermission(true) { ok ->
                                 if (cont.isActive) cont.resume(ok)
                             }
                         }

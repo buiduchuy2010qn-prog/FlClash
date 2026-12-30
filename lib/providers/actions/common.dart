@@ -187,10 +187,9 @@ class CommonAction extends _$CommonAction {
     bool isUser = false,
   }) async {
     if (data != null) {
-      final context = globalState.navigatorKey.currentContext!;
       final tag = data['tag_name'] as String;
       var existing = ref.read(updateDownloadStateProvider);
-      if (existing is UpdateReady && !File(existing.path).existsSync()) {
+      if (existing is UpdateReady && !updateTargetExistsSync(existing.path)) {
         ref.read(updateDownloadStateProvider.notifier).value = null;
         existing = null;
       }
@@ -210,6 +209,8 @@ class CommonAction extends _$CommonAction {
         }
         return;
       }
+      final context = globalState.navigatorKey.currentContext;
+      if (context == null || !context.mounted) return;
       if (_isUpdateDialogOpen) return;
       _isUpdateDialogOpen = true;
       final bool? res;
@@ -296,7 +297,7 @@ class CommonAction extends _$CommonAction {
     if (existing != null) {
       if (existing is UpdateReady &&
           existing.tag == tag &&
-          File(existing.path).existsSync()) {
+          updateTargetExistsSync(existing.path)) {
         unawaited(installUpdate());
         return;
       }
@@ -364,11 +365,12 @@ class CommonAction extends _$CommonAction {
         final macos? => await macos.stage(path, directory),
         null => path,
       };
+      final verifiedSha256 = await updateIntegritySha256(ready);
       if (cancelToken.cancelError case final cancelled?) throw cancelled;
       if (!identical(_updateCancelToken, cancelToken)) {
         return;
       }
-      download.value = UpdateReady(tag, ready);
+      download.value = UpdateReady(tag, ready, sha256: verifiedSha256);
       final isResumed =
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
       if (system.isAndroid && app != null && isResumed) {
@@ -386,27 +388,31 @@ class CommonAction extends _$CommonAction {
       }
       download.value = null;
       await clearUpdateDownloads();
-      if (error is DioException && CancelToken.isCancel(error)) {
-        return;
-      }
-      if (error is ReleaseFileMissingException) {
-        _openReleasePage(tag);
-        dialogs.showBanner(currentAppLocalizations.updateFileMissing);
-        return;
-      }
-      commonPrint.log(
-        'Update download failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-      await _showUpdateFailure(
-        tag,
-        userFacingErrorMessage(error, currentAppLocalizations),
-      );
+      await _handleDownloadError(tag, error);
     } finally {
       if (identical(_updateCancelToken, cancelToken)) {
         _updateCancelToken = null;
       }
     }
+  }
+
+  Future<void> _handleDownloadError(String tag, Object error) async {
+    if (error is DioException && CancelToken.isCancel(error)) {
+      return;
+    }
+    if (error is ReleaseFileMissingException) {
+      _openReleasePage(tag);
+      dialogs.showBanner(currentAppLocalizations.updateFileMissing);
+      return;
+    }
+    commonPrint.log(
+      'Update download failed: ${compactError(error)}',
+      logLevel: LogLevel.warning,
+    );
+    await _showUpdateFailure(
+      tag,
+      userFacingErrorMessage(error, currentAppLocalizations),
+    );
   }
 
   void cancelUpdateDownload() {
@@ -419,6 +425,49 @@ class CommonAction extends _$CommonAction {
     await clearUpdateDownloads();
   }
 
+  Future<bool> _verifyReadyUpdate(
+    UpdateReady download, {
+    MacosAppUpdate? macos,
+  }) async {
+    ref.read(updateDownloadStateProvider.notifier).value = UpdateVerifying(
+      download.tag,
+    );
+    var verified = await verifyUpdateTargetIntegrity(download);
+    if (!ref.mounted) return false;
+    if (verified && macos != null) {
+      try {
+        await macos.verifyStagedApp(download.path);
+      } catch (error) {
+        commonPrint.log(
+          'Pre-install macOS codesign check failed: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+        verified = false;
+      }
+      if (!ref.mounted) return false;
+    }
+    if (verified) {
+      ref.read(updateDownloadStateProvider.notifier).value = UpdateInstalling(
+        download.tag,
+        download.path,
+      );
+      return true;
+    }
+    commonPrint.log(
+      'Pre-install update verification failed for ${download.tag}',
+      logLevel: LogLevel.warning,
+    );
+    ref.read(updateDownloadStateProvider.notifier).value = null;
+    await safeDeletePath(download.path);
+    await clearUpdateDownloads();
+    if (!ref.mounted) return false;
+    await _showUpdateFailure(
+      download.tag,
+      currentAppLocalizations.updateNotVerified,
+    );
+    return false;
+  }
+
   Future<void> installUpdate() async {
     final download = ref.read(updateDownloadStateProvider);
     if (download is! UpdateReady) return;
@@ -429,22 +478,19 @@ class CommonAction extends _$CommonAction {
     if (system.isAndroid) {
       final android = app;
       if (android != null && !await _mayInstallApk(android, download.tag)) {
-        ref
-            .read(updateDownloadStateProvider.notifier)
-            .value = File(download.path).existsSync()
-            ? UpdateReady(download.tag, download.path)
-            : null;
+        ref.read(updateDownloadStateProvider.notifier).value =
+            updateTargetExistsSync(download.path) ? download : null;
+        return;
+      }
+      if (!await _verifyReadyUpdate(download)) {
         return;
       }
       final status = await android?.installPackage(download.path);
       if (status == null ||
           packageInstallAborted(status) ||
           packageInstallHandedOff(status)) {
-        ref
-            .read(updateDownloadStateProvider.notifier)
-            .value = File(download.path).existsSync()
-            ? UpdateReady(download.tag, download.path)
-            : null;
+        ref.read(updateDownloadStateProvider.notifier).value =
+            updateTargetExistsSync(download.path) ? download : null;
         return;
       }
       if (packageInstallSucceeded(status)) {
@@ -453,7 +499,7 @@ class CommonAction extends _$CommonAction {
         return;
       }
       ref.read(updateDownloadStateProvider.notifier).value =
-          File(download.path).existsSync() ? download : null;
+          updateTargetExistsSync(download.path) ? download : null;
       await _showUpdateFailure(
         download.tag,
         currentAppLocalizations.updateInstallFailed,
@@ -465,6 +511,9 @@ class CommonAction extends _$CommonAction {
       return;
     }
     if (windows case final win?) {
+      if (!await _verifyReadyUpdate(download)) {
+        return;
+      }
       final exitCode = await win.runas(
         download.path,
         windowsUpdateArguments(pid),
@@ -473,15 +522,18 @@ class CommonAction extends _$CommonAction {
         await ref.read(systemActionProvider.notifier).handleExit();
       } else {
         ref.read(updateDownloadStateProvider.notifier).value =
-            File(download.path).existsSync() ? download : null;
+            updateTargetExistsSync(download.path) ? download : null;
         await _showUpdateFailure(
           download.tag,
           currentAppLocalizations.updateInstallFailed,
         );
       }
     } else {
+      if (!await _verifyReadyUpdate(download)) {
+        return;
+      }
       ref.read(updateDownloadStateProvider.notifier).value =
-          File(download.path).existsSync() ? download : null;
+          updateTargetExistsSync(download.path) ? download : null;
     }
   }
 
@@ -514,6 +566,9 @@ class CommonAction extends _$CommonAction {
     MacosAppUpdate macos,
     UpdateReady download,
   ) async {
+    if (!await _verifyReadyUpdate(download, macos: macos)) {
+      return;
+    }
     try {
       final started = await macos.install(
         staged: download.path,
@@ -522,7 +577,7 @@ class CommonAction extends _$CommonAction {
       );
       if (!started) {
         ref.read(updateDownloadStateProvider.notifier).value =
-            File(download.path).existsSync() ? download : null;
+            updateTargetExistsSync(download.path) ? download : null;
         return;
       }
     } catch (error) {
@@ -531,7 +586,7 @@ class CommonAction extends _$CommonAction {
         logLevel: LogLevel.warning,
       );
       ref.read(updateDownloadStateProvider.notifier).value =
-          File(download.path).existsSync() ? download : null;
+          updateTargetExistsSync(download.path) ? download : null;
       await _showUpdateFailure(
         download.tag,
         currentAppLocalizations.updateInstallFailed,

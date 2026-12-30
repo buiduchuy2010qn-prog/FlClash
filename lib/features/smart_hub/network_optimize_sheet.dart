@@ -53,6 +53,12 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
     } catch (_) {}
   }
 
+  void _safeRestore(VoidCallback restore) {
+    try {
+      restore();
+    } on StateError catch (_) {}
+  }
+
   Future<void> _selectMode(NetworkModeChoice choice) async {
     if (_busy) return;
     final l = context.appLocalizations;
@@ -76,6 +82,10 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
         NetworkModeChoice.speedBoost => l.speedBoostAppliedTip,
       };
       dialogs.showBanner(tip, level: BannerLevel.success);
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -84,23 +94,31 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
   Future<void> _toggleSmartGroupUpgrade(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
-    final previous = ref.read(smartGroupUpgradeProvider);
+    final notifier = ref.read(smartGroupUpgradeProvider.notifier);
+    final previous = notifier.value;
     setState(() => _busy = true);
     try {
-      ref.read(smartGroupUpgradeProvider.notifier).value = enable;
+      notifier.value = enable;
       final applied = await ref
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
-      if (!mounted) return;
       if (!applied) {
-        ref.read(smartGroupUpgradeProvider.notifier).value = previous;
-        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        _safeRestore(() => notifier.value = previous);
+        if (mounted) {
+          dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        }
         return;
       }
+      if (!mounted) return;
       dialogs.showBanner(
         enable ? l.smartGroupUpgradeEnabledTip : l.smartGroupUpgradeDisabledTip,
         level: enable ? BannerLevel.success : BannerLevel.info,
       );
+    } catch (e) {
+      _safeRestore(() => notifier.value = previous);
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -109,23 +127,31 @@ class _NetworkOptimizeSheetState extends ConsumerState<NetworkOptimizeSheet> {
   Future<void> _toggleAdBlock(bool enable) async {
     if (_busy) return;
     final l = context.appLocalizations;
-    final previous = ref.read(adBlockShieldProvider);
+    final notifier = ref.read(adBlockShieldProvider.notifier);
+    final previous = notifier.value;
     setState(() => _busy = true);
     try {
-      ref.read(adBlockShieldProvider.notifier).value = enable;
+      notifier.value = enable;
       final applied = await ref
           .read(setupActionProvider.notifier)
           .applyPresetAndSyncTunnel();
-      if (!mounted) return;
       if (!applied) {
-        ref.read(adBlockShieldProvider.notifier).value = previous;
-        dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        _safeRestore(() => notifier.value = previous);
+        if (mounted) {
+          dialogs.showBanner(l.configApplyFailedTip, level: BannerLevel.error);
+        }
         return;
       }
+      if (!mounted) return;
       dialogs.showBanner(
         enable ? l.adBlockShieldAppliedTip : l.adBlockShieldDisabledTip,
         level: enable ? BannerLevel.success : BannerLevel.info,
       );
+    } catch (e) {
+      _safeRestore(() => notifier.value = previous);
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

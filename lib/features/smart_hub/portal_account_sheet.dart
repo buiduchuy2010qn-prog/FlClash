@@ -96,53 +96,68 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
   }
 
   Future<void> _hydrateFormDefaults() async {
-    await preferences.clearLegacyPortalSavedPassword();
-    final remember = await preferences.getPortalRememberLogin();
-    final savedOrigin = await preferences.getPortalSavedOrigin();
-    final savedEmail = await preferences.getPortalSavedEmail();
-    if (!mounted) return;
-    final profiles = ref.read(profilesProvider);
-    final accounts = ref.read(portalAccountsProvider);
-    final currentId = ref.read(currentProfileIdProvider);
-    final target = _resolveTargetProfile(profiles, accounts, currentId);
-    final binding = target == null ? null : accounts[target.id];
-    final origin =
-        binding?.origin ??
-        (remember ? savedOrigin : null) ??
-        (target != null ? derivePortalOrigin(target.url) : null) ??
-        '';
-    final email = binding?.email ?? (remember ? savedEmail : null) ?? '';
-    setState(() {
-      _rememberLogin = remember;
-      if (_originController.text.isEmpty && origin.isNotEmpty) {
-        _originController.text = origin;
+    try {
+      await preferences.clearLegacyPortalSavedPassword();
+      final remember = await preferences.getPortalRememberLogin();
+      final savedOrigin = await preferences.getPortalSavedOrigin();
+      final savedEmail = await preferences.getPortalSavedEmail();
+      if (!mounted) return;
+      final profiles = ref.read(profilesProvider);
+      final accounts = ref.read(portalAccountsProvider);
+      final currentId = ref.read(currentProfileIdProvider);
+      final target = _resolveTargetProfile(profiles, accounts, currentId);
+      final binding = target == null ? null : accounts[target.id];
+      final origin =
+          binding?.origin ??
+          (remember ? savedOrigin : null) ??
+          (target != null ? derivePortalOrigin(target.url) : null) ??
+          '';
+      final email = binding?.email ?? (remember ? savedEmail : null) ?? '';
+      setState(() {
+        _rememberLogin = remember;
+        if (_originController.text.isEmpty && origin.isNotEmpty) {
+          _originController.text = origin;
+        }
+        if (_emailController.text.isEmpty && email.isNotEmpty) {
+          _emailController.text = email;
+        }
+        _passwordController.clear();
+      });
+      if (target != null && binding != null && !binding.authExpired) {
+        unawaited(_loadActiveSessions(target.id, binding));
       }
-      if (_emailController.text.isEmpty && email.isNotEmpty) {
-        _emailController.text = email;
-      }
-      _passwordController.clear();
-    });
-    if (target != null && binding != null && !binding.authExpired) {
-      unawaited(_loadActiveSessions(target.id, binding));
+    } catch (error) {
+      commonPrint.log(
+        'hydrateFormDefaults failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
     }
   }
 
   Future<void> _setRememberLogin(bool enabled) async {
+    final previous = _rememberLogin;
     setState(() => _rememberLogin = enabled);
-    if (!enabled) {
-      await _clearSavedCredentials();
-      return;
+    try {
+      if (!enabled) {
+        await _clearSavedCredentials();
+        return;
+      }
+      await preferences.setPortalRememberLogin(true);
+      final origin = derivePortalOrigin(_originController.text);
+      final email = _emailController.text.trim();
+      if (origin != null) {
+        await preferences.setPortalSavedOrigin(origin);
+      }
+      if (email.isNotEmpty) {
+        await preferences.setPortalSavedEmail(email);
+      }
+      await preferences.clearLegacyPortalSavedPassword();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _rememberLogin = previous);
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     }
-    await preferences.setPortalRememberLogin(true);
-    final origin = derivePortalOrigin(_originController.text);
-    final email = _emailController.text.trim();
-    if (origin != null) {
-      await preferences.setPortalSavedOrigin(origin);
-    }
-    if (email.isNotEmpty) {
-      await preferences.setPortalSavedEmail(email);
-    }
-    await preferences.clearLegacyPortalSavedPassword();
   }
 
   Future<void> _loadActiveSessions(
@@ -259,6 +274,10 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
       if (updated != null && !updated.authExpired) {
         await _loadActiveSessions(target.id, updated);
       }
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
@@ -268,20 +287,26 @@ class _PortalAccountSheetState extends ConsumerState<PortalAccountSheet> {
 
   Future<void> _disconnect(Profile target) async {
     final l = context.appLocalizations;
-    ref
-        .read(profilesActionProvider.notifier)
-        .disconnectPortalAccount(target.id);
-    await _clearSavedCredentials();
-    if (!mounted) return;
-    _originController.clear();
-    _emailController.clear();
-    _passwordController.clear();
-    setState(() {
-      _rememberLogin = false;
-      _sessions = const [];
-      _error = null;
-    });
-    dialogs.showBanner(l.portalDisconnectedTip);
+    try {
+      ref
+          .read(profilesActionProvider.notifier)
+          .disconnectPortalAccount(target.id);
+      await _clearSavedCredentials();
+      if (!mounted) return;
+      _originController.clear();
+      _emailController.clear();
+      _passwordController.clear();
+      setState(() {
+        _rememberLogin = false;
+        _sessions = const [];
+        _error = null;
+      });
+      dialogs.showBanner(l.portalDisconnectedTip);
+    } catch (e) {
+      if (mounted) {
+        dialogs.showBanner(compactError(e), level: BannerLevel.error);
+      }
+    }
   }
 
   Widget _buildOverviewSection(

@@ -38,6 +38,10 @@ internal class AppPackageInstaller(
 
     private val sessionLock = Any()
 
+    private var registered = false
+
+    private var installGeneration = 0L
+
     @Volatile
     private var activeInstallSessionId: Int? = null
 
@@ -93,6 +97,9 @@ internal class AppPackageInstaller(
     }
 
     fun register(context: Context) {
+        synchronized(sessionLock) {
+            registered = true
+        }
         activeInstaller = this
         runCatching {
             application.packageManager.packageInstaller.registerSessionCallback(
@@ -113,6 +120,8 @@ internal class AppPackageInstaller(
         val sid: Int?
         val shouldAbandon: Boolean
         synchronized(sessionLock) {
+            registered = false
+            installGeneration++
             sid = activeInstallSessionId
             shouldAbandon = shouldAbandonSessionOnUnregister(
                 sessionId = sid,
@@ -178,8 +187,12 @@ internal class AppPackageInstaller(
             callback,
             supersededValue = PackageInstaller.STATUS_FAILURE_ABORTED,
         )
-        val previousSid = activeInstallSessionId
-        clearActiveSessionState()
+        val previousSid: Int?
+        synchronized(sessionLock) {
+            installGeneration++
+            previousSid = activeInstallSessionId
+            clearActiveSessionStateLocked()
+        }
         if (previousSid != null) {
             runCatching { application.packageManager.packageInstaller.abandonSession(previousSid) }
         }
@@ -292,18 +305,32 @@ internal class AppPackageInstaller(
     }
 
     private fun launchApkInstaller(apk: File) {
-        activeApk = apk
-        awaitingConfirmation = false
-        confirmationLaunchedAtMs = 0L
-        pendingConfirmationSessionId = null
-        pendingConfirmationIntent = null
+        val generation = synchronized(sessionLock) {
+            if (!registered) {
+                null
+            } else {
+                val nextGen = ++installGeneration
+                activeApk = apk
+                awaitingConfirmation = false
+                confirmationLaunchedAtMs = 0L
+                pendingConfirmationSessionId = null
+                pendingConfirmationIntent = null
+                nextGen
+            }
+        } ?: run {
+            resolveCallback(PackageInstaller.STATUS_FAILURE_ABORTED)
+            return
+        }
         scope().launch(Dispatchers.IO) {
             try {
-                commitInstallSession(apk)
+                commitInstallSession(apk, generation)
             } catch (error: Exception) {
                 GlobalState.log("PackageInstaller session failed, falling back to FileProvider: $error")
                 onMainThread {
-                    if (activeApk == apk) {
+                    val stillCurrent = synchronized(sessionLock) {
+                        shouldAdoptInstallSession(generation, installGeneration, registered) && activeApk == apk
+                    }
+                    if (stillCurrent) {
                         launchViaFileProviderOrFail(apk)
                     }
                 }
@@ -368,7 +395,11 @@ internal class AppPackageInstaller(
         }
     }
 
-    private fun commitInstallSession(apk: File) {
+    private fun commitInstallSession(apk: File, generation: Long) {
+        val canStart = synchronized(sessionLock) {
+            shouldAdoptInstallSession(generation, installGeneration, registered)
+        }
+        if (!canStart) return
         val installer = application.packageManager.packageInstaller
         abandonStaleSessions(installer)
         val params = PackageInstaller.SessionParams(
@@ -384,9 +415,18 @@ internal class AppPackageInstaller(
             }
         }
         val sessionId = installer.createSession(params)
-        synchronized(sessionLock) {
-            activeInstallSessionId = sessionId
-            activeSessionCommitted = false
+        val adopted = synchronized(sessionLock) {
+            if (shouldAdoptInstallSession(generation, installGeneration, registered)) {
+                activeInstallSessionId = sessionId
+                activeSessionCommitted = false
+                true
+            } else {
+                false
+            }
+        }
+        if (!adopted) {
+            runCatching { installer.abandonSession(sessionId) }
+            return
         }
         try {
             installer.openSession(sessionId).use { session ->
@@ -396,22 +436,39 @@ internal class AppPackageInstaller(
                         session.fsync(output)
                     }
                 }
+                val stillCurrent = synchronized(sessionLock) {
+                    shouldAdoptInstallSession(generation, installGeneration, registered) &&
+                        activeInstallSessionId == sessionId
+                }
+                if (!stillCurrent) {
+                    runCatching { installer.abandonSession(sessionId) }
+                    return
+                }
                 session.commit(installStatusIntent(sessionId).intentSender)
-                synchronized(sessionLock) {
-                    if (activeInstallSessionId == sessionId) {
+                val committedOwned = synchronized(sessionLock) {
+                    if (shouldAdoptInstallSession(generation, installGeneration, registered) &&
+                        activeInstallSessionId == sessionId
+                    ) {
                         activeSessionCommitted = true
+                        true
+                    } else {
+                        false
                     }
+                }
+                if (!committedOwned) {
+                    runCatching { installer.abandonSession(sessionId) }
                 }
             }
         } catch (error: Exception) {
-            synchronized(sessionLock) {
+            val stillCurrent = synchronized(sessionLock) {
                 if (activeInstallSessionId == sessionId) {
                     activeInstallSessionId = null
                     activeSessionCommitted = false
                 }
+                shouldAdoptInstallSession(generation, installGeneration, registered)
             }
             runCatching { installer.abandonSession(sessionId) }
-            throw error
+            if (stillCurrent) throw error
         }
     }
 
@@ -512,6 +569,12 @@ internal class AppPackageInstaller(
             Intent(context, UpdateInstallStatusReceiver::class.java).apply {
                 action = INSTALL_STATUS_ACTION
             }
+
+        internal fun shouldAdoptInstallSession(
+            expectedGeneration: Long,
+            currentGeneration: Long,
+            isRegistered: Boolean,
+        ): Boolean = isRegistered && expectedGeneration == currentGeneration
 
         internal fun shouldAbandonSessionOnUnregister(
             sessionId: Int?,

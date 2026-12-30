@@ -236,7 +236,7 @@ class BankGuardService : Service() {
     private fun startWatcherLoop() {
         synchronized(watcherLock) {
             if (!screenInteractive || watcherJob?.isActive == true) return
-            lastQueryMs = (System.currentTimeMillis() - 3_000L).coerceAtLeast(0L)
+            lastQueryMs = (System.currentTimeMillis() - INITIAL_QUERY_LOOKBACK_MS).coerceAtLeast(0L)
             watcherJob = serviceScope.launch {
                 var consecutiveIdlePolls = 0
                 while (isActive) {
@@ -277,7 +277,7 @@ class BankGuardService : Service() {
             return false
         }
         val nowMonoMs = SystemClock.elapsedRealtime()
-        val exposed = if (shouldRecheckDebuggingExposure(lastExposureSyncMonoMs, nowMonoMs)) {
+        val exposed = if (shouldRecheckExposureForPoll(lastExposureSyncMonoMs, nowMonoMs, lastAlertPkg != null)) {
             val fresh = isDebuggingExposedNow(appCtx)
             cachedDebuggingExposed = fresh
             lastExposureSyncMonoMs = nowMonoMs
@@ -288,12 +288,13 @@ class BankGuardService : Service() {
         if (!exposed) {
             lastAlertPkg = null
             cancelBankAlert(appCtx)
+            postDirectNotification(appCtx)
             stopWatcherLoop()
             return false
         }
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return false
         val nowMs = System.currentTimeMillis()
-        val fromMs = (lastQueryMs - 500L).coerceAtLeast(0L)
+        val fromMs = computeUsageQueryStartMs(lastQueryMs, nowMs)
         val events = usm.queryEvents(fromMs, nowMs) ?: return false
         lastQueryMs = nowMs
 
@@ -326,10 +327,11 @@ class BankGuardService : Service() {
             ) {
                 lastAlertPkg = null
                 cancelBankAlert(appCtx)
-            } else if (resumedPkg != appCtx.packageName && resumedPkg != SYSTEM_UI_PACKAGE) {
-                lastAlertPkg = null
             }
             return true
+        }
+        if (lastAlertAtMs > nowMonoMs) {
+            lastAlertAtMs = 0L
         }
         if (shouldTriggerBankAlert(
                 foregroundPkg = resumedPkg,
@@ -337,11 +339,11 @@ class BankGuardService : Service() {
                 debuggingExposed = true,
                 lastAlertPkg = lastAlertPkg,
                 lastAlertAtMs = lastAlertAtMs,
-                nowMs = nowMs,
+                nowMs = nowMonoMs,
             )
         ) {
             lastAlertPkg = resumedPkg
-            lastAlertAtMs = nowMs
+            lastAlertAtMs = nowMonoMs
             postBankOpenAlert(resumedPkg)
         }
         return true
@@ -479,9 +481,23 @@ class BankGuardService : Service() {
         private const val REQ_ALERT_HIDE = 9353
         private const val REQ_ALERT_REOPEN = 9354
         private const val SETTINGS_DEBOUNCE_MS = 180L
-        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        private const val INITIAL_QUERY_LOOKBACK_MS = 3_000L
+        private const val QUERY_OVERLAP_MS = 500L
         private const val ACTION_STOP = "com.follow.clash.bankguard.STOP"
         private const val ANDROID_15_API_LEVEL = 35
+
+        internal fun computeUsageQueryStartMs(lastQueryMs: Long, nowMs: Long): Long {
+            if (lastQueryMs <= 0L || nowMs < lastQueryMs) {
+                return (nowMs - INITIAL_QUERY_LOOKBACK_MS).coerceAtLeast(0L)
+            }
+            return (lastQueryMs - QUERY_OVERLAP_MS).coerceAtLeast(0L)
+        }
+
+        internal fun shouldRecheckExposureForPoll(
+            lastSyncMonoMs: Long,
+            nowMonoMs: Long,
+            hasActiveAlert: Boolean,
+        ): Boolean = hasActiveAlert || shouldRecheckDebuggingExposure(lastSyncMonoMs, nowMonoMs)
 
         fun hasNotificationPermission(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true

@@ -15,7 +15,9 @@ use windows_sys::Win32::Foundation::{
     CloseHandle, LocalFree, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, NO_ERROR,
 };
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_ALL,
+    GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, MIB_TCP_STATE_CLOSE_WAIT, MIB_TCP_STATE_CLOSING,
+    MIB_TCP_STATE_ESTAB, MIB_TCP_STATE_FIN_WAIT1, MIB_TCP_STATE_FIN_WAIT2, MIB_TCP_STATE_LAST_ACK,
+    TCP_TABLE_OWNER_PID_ALL,
 };
 use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
@@ -128,6 +130,18 @@ fn tcp_connections() -> IoResult<Vec<TcpConnection>> {
     Err(Error::other("the TCP table kept growing"))
 }
 
+fn is_active_tcp_state(state: u32) -> bool {
+    matches!(
+        state as i32,
+        MIB_TCP_STATE_ESTAB
+            | MIB_TCP_STATE_FIN_WAIT1
+            | MIB_TCP_STATE_FIN_WAIT2
+            | MIB_TCP_STATE_CLOSE_WAIT
+            | MIB_TCP_STATE_CLOSING
+            | MIB_TCP_STATE_LAST_ACK
+    )
+}
+
 fn read_table(buffer: &[u32]) -> Vec<TcpConnection> {
     // SAFETY: a successful call left `dwNumEntries` rows in the buffer it was
     // sized for.
@@ -135,6 +149,7 @@ fn read_table(buffer: &[u32]) -> Vec<TcpConnection> {
         let table = &*(buffer.as_ptr() as *const MIB_TCPTABLE_OWNER_PID);
         std::slice::from_raw_parts(table.table.as_ptr(), table.dwNumEntries as usize)
             .iter()
+            .filter(|row| row.dwOwningPid != 0 && is_active_tcp_state(row.dwState))
             .map(|row| TcpConnection {
                 local: socket_address(row.dwLocalAddr, row.dwLocalPort),
                 remote: socket_address(row.dwRemoteAddr, row.dwRemotePort),
@@ -362,5 +377,49 @@ mod tests {
 
         assert!(is_owner_connection(&accepted, &owner));
         assert!(!is_owner_connection(&accepted, "S-1-5-21-1-2-3-1001"));
+    }
+
+    #[test]
+    fn read_table_filters_inactive_and_unowned_rows() {
+        use windows_sys::Win32::NetworkManagement::IpHelper::{
+            MIB_TCP_STATE_CLOSED, MIB_TCP_STATE_LISTEN, MIB_TCP_STATE_TIME_WAIT,
+        };
+
+        let loopback = u32::from(Ipv4Addr::LOCALHOST).to_be();
+        let client_port = u32::from(50123u16.to_be());
+        let server_port = u32::from(47890u16.to_be());
+        let buffer = [
+            4u32,
+            MIB_TCP_STATE_TIME_WAIT as u32,
+            loopback,
+            client_port,
+            loopback,
+            server_port,
+            0,
+            MIB_TCP_STATE_CLOSED as u32,
+            loopback,
+            client_port,
+            loopback,
+            server_port,
+            1111,
+            MIB_TCP_STATE_LISTEN as u32,
+            loopback,
+            server_port,
+            0,
+            0,
+            2222,
+            MIB_TCP_STATE_ESTAB as u32,
+            loopback,
+            client_port,
+            loopback,
+            server_port,
+            4242,
+        ];
+        let connections = read_table(&buffer);
+        let client = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 50123);
+        let server = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 47890);
+
+        assert_eq!(connections.len(), 1);
+        assert_eq!(client_pid(&connections, client, server), Some(4242));
     }
 }

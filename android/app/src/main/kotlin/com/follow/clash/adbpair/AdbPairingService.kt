@@ -35,6 +35,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AdbPairingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -58,8 +59,10 @@ class AdbPairingService : Service() {
     @Volatile
     private var detectedHost: String = "127.0.0.1"
 
-    @Volatile
-    private var isVerifying: Boolean = false
+    private val verifying = AtomicBoolean(false)
+
+    private val isVerifying: Boolean
+        get() = verifying.get()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -321,9 +324,10 @@ class AdbPairingService : Service() {
     }
 
     private fun handleSubmittedCode(code: String, host: String, port: Int) {
+        if (!tryBeginVerification(verifying)) return
         val parsed = AdbPorts.parsePairingInput(code)
         if (parsed == null) {
-            isVerifying = false
+            verifying.set(false)
             isVerifyingCode = false
             val errMsg = localizedString(
                 CommonR.string.adb_err_invalid_code_or_port,
@@ -343,62 +347,66 @@ class AdbPairingService : Service() {
         }
         val cleanCode = parsed.code
         val cleanHost = parsed.host ?: host
-        isVerifying = true
         isVerifyingCode = true
-        serviceScope.launch {
-            try {
-                val effectivePort = parsed.port ?: when {
-                    AdbPorts.isValidPort(detectedPort) -> detectedPort
-                    AdbPorts.isValidPort(port) -> port
-                    else -> AdbPairClient.latestDiscoveredPairingPort
-                }
-                val res = if (AdbPorts.isValidPort(effectivePort)) {
-                    val primaryHost = AdbPairClient.pickReachablePairHost(cleanHost, effectivePort)
-                    val firstTry = AdbPairClient.pair(applicationContext, primaryHost, effectivePort, cleanCode)
-                    val altHost = AdbPairClient.orderedPairHosts(cleanHost).firstOrNull { it != primaryHost }
-                    if (firstTry.ok || firstTry.rejected || altHost == null) {
-                        firstTry
-                    } else {
-                        AdbPairClient.pair(applicationContext, altHost, effectivePort, cleanCode)
+        runCatching {
+            serviceScope.launch {
+                try {
+                    val effectivePort = parsed.port ?: when {
+                        AdbPorts.isValidPort(detectedPort) -> detectedPort
+                        AdbPorts.isValidPort(port) -> port
+                        else -> AdbPairClient.latestDiscoveredPairingPort
                     }
-                } else {
-                    AdbPairClient.pairWithAutoDiscovery(applicationContext, cleanCode)
-                }
+                    val res = if (AdbPorts.isValidPort(effectivePort)) {
+                        val primaryHost = AdbPairClient.pickReachablePairHost(cleanHost, effectivePort)
+                        val firstTry = AdbPairClient.pair(applicationContext, primaryHost, effectivePort, cleanCode)
+                        val altHost = AdbPairClient.orderedPairHosts(cleanHost).firstOrNull { it != primaryHost }
+                        if (firstTry.ok || firstTry.rejected || altHost == null) {
+                            firstTry
+                        } else {
+                            AdbPairClient.pair(applicationContext, altHost, effectivePort, cleanCode)
+                        }
+                    } else {
+                        AdbPairClient.pairWithAutoDiscovery(applicationContext, cleanCode)
+                    }
 
-                if (res.ok) {
-                    isVerifying = false
-                    isVerifyingCode = false
-                    recordOutcome(ok = true, message = res.message)
-                    val grantRes = runCatching {
-                        AdbShellGrant.grantWriteSecureSettingsViaAdb(
-                            applicationContext,
-                            postPairDelayMs = 400L,
-                        )
-                    }.getOrNull()
-                    AdbTetherLauncher.resetWarmCooldown()
-                    AdbTetherLauncher.ensureDaemonWarmAsync(applicationContext)
-                    BankModeTileService.requestSync(applicationContext)
-                    VpnWidgetController.refreshNow(applicationContext)
-                    postSuccessNotification(permissionGranted = grantRes?.granted == true)
-                    mainHandler.post { stopAndDismiss() }
-                } else {
-                    isVerifying = false
-                    isVerifyingCode = false
-                    recordOutcome(ok = false, message = res.message)
-                    val retryPort = detectedPort.takeIf(AdbPorts::isValidPort)
-                        ?: effectivePort.takeIf(AdbPorts::isValidPort)
-                    val notif = if (retryPort != null) {
-                        buildFoundNotification(retryPort, cleanHost.ifBlank { detectedHost }, errorMessage = res.message, alert = true)
+                    if (res.ok) {
+                        verifying.set(false)
+                        isVerifyingCode = false
+                        recordOutcome(ok = true, message = res.message)
+                        val grantRes = runCatching {
+                            AdbShellGrant.grantWriteSecureSettingsViaAdb(
+                                applicationContext,
+                                postPairDelayMs = 400L,
+                            )
+                        }.getOrNull()
+                        AdbTetherLauncher.resetWarmCooldown()
+                        AdbTetherLauncher.ensureDaemonWarmAsync(applicationContext)
+                        BankModeTileService.requestSync(applicationContext)
+                        VpnWidgetController.refreshNow(applicationContext)
+                        postSuccessNotification(permissionGranted = grantRes?.granted == true)
+                        mainHandler.post { stopAndDismiss() }
                     } else {
-                        buildRetrySearchingNotification(res.message)
+                        verifying.set(false)
+                        isVerifyingCode = false
+                        recordOutcome(ok = false, message = res.message)
+                        val retryPort = detectedPort.takeIf(AdbPorts::isValidPort)
+                            ?: effectivePort.takeIf(AdbPorts::isValidPort)
+                        val notif = if (retryPort != null) {
+                            buildFoundNotification(retryPort, cleanHost.ifBlank { detectedHost }, errorMessage = res.message, alert = true)
+                        } else {
+                            buildRetrySearchingNotification(res.message)
+                        }
+                        notifyForeground(notif)
+                        scheduleAutoTimeout()
                     }
-                    notifyForeground(notif)
-                    scheduleAutoTimeout()
+                } finally {
+                    verifying.set(false)
+                    isVerifyingCode = false
                 }
-            } finally {
-                isVerifying = false
-                isVerifyingCode = false
             }
+        }.onFailure {
+            verifying.set(false)
+            isVerifyingCode = false
         }
     }
 
@@ -687,6 +695,9 @@ class AdbPairingService : Service() {
         @Volatile
         var lastError: String = ""
             private set
+
+        internal fun tryBeginVerification(flag: AtomicBoolean): Boolean =
+            flag.compareAndSet(false, true)
 
         internal fun recordOutcome(ok: Boolean, message: String) {
             if (ok) {

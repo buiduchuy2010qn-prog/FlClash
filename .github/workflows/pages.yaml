@@ -7,6 +7,7 @@ on:
     paths:
       - 'site/**'
       - 'CHANGELOG.md'
+      - 'min_version.json'
       - 'tool/build_site.sh'
       - 'tool/render_site.mjs'
       - '.github/workflows/pages.yaml'

@@ -79,6 +79,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   var _hydrated = false;
   var _dirty = false;
   var _suppressWrites = false;
+  var _generation = 0;
   int? _lastTotalUp;
   int? _lastTotalDown;
   int _pendingUpDelta = 0;
@@ -100,6 +101,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
     _hydrated = false;
     _dirty = false;
     _suppressWrites = false;
+    _generation = 0;
     final completer = Completer<DailyTrafficLedger>();
     _hydratedCompleter = completer;
     ref.onDispose(() {
@@ -118,15 +120,21 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
         clearSessionBaseline();
       }
     });
-    unawaited(_hydrate(completer));
+    unawaited(_hydrate(_generation, completer));
     return const DailyTrafficLedger();
   }
 
-  Future<void> _hydrate(Completer<DailyTrafficLedger> completer) async {
+  Future<void> _hydrate(
+    int expectedGeneration,
+    Completer<DailyTrafficLedger> completer,
+  ) async {
     var result = const DailyTrafficLedger();
     try {
       final raw = await preferences.getDailyTrafficHistory();
-      if (_disposed) return;
+      if (_disposed || _generation != expectedGeneration) {
+        result = state;
+        return;
+      }
       var ledger = DailyTrafficLedger.decode(raw);
       if (_pendingUpDelta > 0 || _pendingDownDelta > 0) {
         ledger = ledger.recordDelta(
@@ -140,7 +148,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
       _hydrated = true;
       state = ledger;
       result = ledger;
-      if (_dirty) {
+      if (_dirty && !_suppressWrites) {
         _scheduleSave();
       }
     } catch (_) {
@@ -223,6 +231,7 @@ class DailyTrafficNotifier extends Notifier<DailyTrafficLedger> {
   }
 
   void clearHistory() {
+    _generation++;
     _hydrated = true;
     _pendingUpDelta = 0;
     _pendingDownDelta = 0;

@@ -168,10 +168,8 @@ class SmartFailoverController extends Notifier<SmartFailoverState> {
   @visibleForTesting
   int get manualSelectionSeq => _manualSelectionSeq;
 
-  @visibleForTesting
   bool isQuarantined(String name) => _isQuarantined(name, _now());
 
-  @visibleForTesting
   void quarantineNode(String name) => _quarantine(name, _now());
 
   @override

@@ -9,6 +9,7 @@ import android.net.ssl.SSLSockets
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.localizedString
 import com.follow.clash.service.VpnService
@@ -16,10 +17,15 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.math.BigInteger
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -29,6 +35,7 @@ import java.security.SecureRandom
 import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.text.SimpleDateFormat
@@ -77,6 +84,7 @@ object AdbPairClient {
 
     private val CLIENT_NAME = "adb pair client\u0000".toByteArray(StandardCharsets.US_ASCII)
     private val SERVER_NAME = "adb pair server\u0000".toByteArray(StandardCharsets.US_ASCII)
+    private val identityLock = Any()
 
     @Volatile
     var latestDiscoveredPairingPort: Int = -1
@@ -605,6 +613,15 @@ object AdbPairClient {
 
     internal fun loadOrCreateIdentity(context: Context): Pair<PrivateKey, X509Certificate>? {
         val dir = File(context.applicationContext.filesDir, "adbpair")
+        return loadOrCreateIdentityInDir(dir) {
+            markPaired(context, false)
+        }
+    }
+
+    internal fun loadOrCreateIdentityInDir(
+        dir: File,
+        onIdentityRegenerated: () -> Unit = {},
+    ): Pair<PrivateKey, X509Certificate>? = synchronized(identityLock) {
         val keyFile = File(dir, "adbkey_pkcs8.der")
         val certFile = File(dir, "adbcert.der")
         if (keyFile.exists() && keyFile.length() > 0 && certFile.exists() && certFile.length() > 0) {
@@ -613,24 +630,89 @@ object AdbPairClient {
                 val priv = kf.generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
                 val cf = CertificateFactory.getInstance("X.509")
                 val cert = cf.generateCertificate(ByteArrayInputStream(certFile.readBytes())) as X509Certificate
-                priv to cert
+                if (!isMatchingRsaIdentity(priv, cert)) null else priv to cert
             }.getOrNull()
-            if (loaded != null) return loaded
+            if (loaded != null) return@synchronized loaded
         }
 
-        if (!dir.exists() && !dir.mkdirs()) return null
-        return runCatching {
+        if (!dir.exists() && !dir.mkdirs()) return@synchronized null
+        runCatching {
             val kpg = KeyPairGenerator.getInstance("RSA")
             kpg.initialize(2048)
             val keyPair = kpg.generateKeyPair()
             val certDer = buildSelfSignedX509Der(keyPair)
-            keyFile.writeBytes(keyPair.private.encoded)
-            certFile.writeBytes(certDer)
-            markPaired(context, false)
+            val keyTmp = writeTempFile(dir, "adbkey_pkcs8", keyPair.private.encoded)
+            val certTmp = try {
+                writeTempFile(dir, "adbcert", certDer)
+            } catch (err: Throwable) {
+                runCatching { keyTmp.delete() }
+                throw err
+            }
+            var keyMoved = false
+            try {
+                replaceAtomically(keyTmp, keyFile)
+                keyMoved = true
+                replaceAtomically(certTmp, certFile)
+            } catch (err: Throwable) {
+                runCatching { keyTmp.delete() }
+                runCatching { certTmp.delete() }
+                if (keyMoved) runCatching { keyFile.delete() }
+                throw err
+            }
+            onIdentityRegenerated()
             val cf = CertificateFactory.getInstance("X.509")
             val cert = cf.generateCertificate(ByteArrayInputStream(certDer)) as X509Certificate
             keyPair.private to cert
         }.getOrNull()
+    }
+
+    internal fun isMatchingRsaIdentity(privateKey: PrivateKey, certificate: X509Certificate): Boolean {
+        val rsaPriv = privateKey as? RSAPrivateKey ?: return false
+        val rsaPub = certificate.publicKey as? RSAPublicKey ?: return false
+        return rsaPriv.modulus == rsaPub.modulus
+    }
+
+    private fun writeTempFile(dir: File, prefix: String, data: ByteArray): File {
+        val tmp = File.createTempFile("$prefix.", ".tmp", dir)
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(data)
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+            return tmp
+        } catch (err: Throwable) {
+            runCatching { tmp.delete() }
+            throw err
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun moveAtomicallyApi26(tmp: File, target: File) {
+        try {
+            Files.move(
+                tmp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    private fun replaceAtomically(tmp: File, target: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            moveAtomicallyApi26(tmp, target)
+            return
+        }
+        if (tmp.renameTo(target)) return
+        if (target.exists() && !target.delete()) {
+            throw IOException("Failed to remove old identity file ${target.name}")
+        }
+        if (!tmp.renameTo(target)) {
+            throw IOException("Failed to rename ${tmp.name} to ${target.name}")
+        }
     }
 
     internal fun buildSelfSignedX509Der(keyPair: KeyPair): ByteArray {

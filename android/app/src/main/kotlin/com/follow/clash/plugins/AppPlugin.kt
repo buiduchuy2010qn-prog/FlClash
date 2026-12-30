@@ -102,7 +102,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         AppNativeExtras(
             application = GlobalState.application,
             systemActions = systemActions,
-            requestNotificationPermission = ::requestNotificationPermission,
+            requestNotificationPermission = { userInitiated, callback ->
+                permissions.requestNotificationPermission(
+                    userInitiated = userInitiated,
+                    callback = callback,
+                )
+            },
             reply = ::reply,
             onMainThread = ::onMainThread,
         )
@@ -422,7 +427,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     fun requestNotificationPermission(callback: (Boolean) -> Unit) =
-        permissions.requestNotificationPermission(callback)
+        permissions.requestNotificationPermission(userInitiated = false, callback = callback)
 
     fun requestLocalNetworkPermission(callback: (Boolean) -> Unit) =
         permissions.requestLocalNetworkPermission(userInitiated = false, callback = callback)

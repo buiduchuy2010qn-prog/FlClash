@@ -491,7 +491,7 @@ void main() {
   );
 
   test(
-    'A09/#15: executeWaitHotspotModeToggle syncs preferredMode first and rejects empty lastError',
+    'A09/#15: executeWaitHotspotModeToggle syncs preferredMode first, rolls back on !armed, and rejects empty lastError',
     () async {
       final mockApp = _MockApp();
       final order = <String>[];
@@ -505,8 +505,8 @@ void main() {
         sdkInt: 34,
         waitHotspotArmed: false,
       );
-      when(() => mockApp.setPreferredShareMode(any())).thenAnswer((_) async {
-        order.add('preferred');
+      when(() => mockApp.setPreferredShareMode(any())).thenAnswer((inv) async {
+        order.add('preferred:${inv.positionalArguments.single}');
         return true;
       });
       when(
@@ -521,16 +521,18 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final l = lookupAppLocalizations(const Locale('en'));
+      var persisted = 0;
       final outcome = await executeWaitHotspotModeToggle(
         plugin: mockApp,
         actions: container.read(systemActionProvider.notifier),
         l: l,
         mode: TetherShareMode.rootIptables,
         enable: true,
-        persistPreferredMode: () {},
+        persistPreferredMode: () => persisted++,
         isMounted: () => true,
       );
-      expect(order, ['preferred', 'wait']);
+      expect(order, ['preferred:rootIptables', 'wait', 'preferred:']);
+      expect(persisted, 0);
       expect(outcome?.armedOk, isFalse);
       expect(outcome?.errorMessage, l.tetherWaitHotspotArmFailedTip);
     },
