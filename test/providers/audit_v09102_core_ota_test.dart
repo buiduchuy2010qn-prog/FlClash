@@ -505,7 +505,11 @@ void main() {
         ticker.setRunning(true, feed: () => TrafficFeed.everySecond);
         expect(runTime, 0);
 
-        current = current.add(const Duration(seconds: 2));
+        current = current.add(const Duration(seconds: 1));
+        ticker.tickWithTraffic();
+        expect(runTime, 1000);
+
+        current = current.add(const Duration(seconds: 1));
         ticker.tickWithTraffic();
         expect(runTime, 2000);
 

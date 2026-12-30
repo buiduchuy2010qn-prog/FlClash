@@ -6,7 +6,6 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,7 +112,9 @@ TetherAndroidHubViewData resolveTetherAndroidHubViewData({
 int _preferredShareModeVersion = 0;
 String? _latestConfirmedPreferredShareMode;
 bool _hasConfirmedPreferredShareMode = false;
-Future<void> Function()? _pendingProxyLanPreferredRollback;
+int _deferProxyLanPersistDepth = 0;
+({Future<void> Function(bool) commit, Future<void> Function() rollback})?
+_pendingProxyLanTx;
 
 void recordConfirmedPreferredShareMode(String? mode) {
   _preferredShareModeVersion++;
@@ -121,13 +122,43 @@ void recordConfirmedPreferredShareMode(String? mode) {
   _hasConfirmedPreferredShareMode = true;
 }
 
-void _syncProviderPreferredShareMode(String? mode) {
-  try {
-    final notifier = globalState.container.read(
-      tetherPreferredShareModeProvider.notifier,
-    );
-    notifier.value = mode;
-  } catch (_) {}
+Future<void> _confirmPreferredMode(
+  String mode,
+  bool mounted,
+  void Function() persist,
+) async {
+  recordConfirmedPreferredShareMode(mode);
+  if (mounted) {
+    persist();
+  } else {
+    await preferences.setTetherPreferredShareMode(mode);
+  }
+}
+
+void _finalizeProxyLanMode(
+  MobileAppPlugin plugin,
+  int startVersion,
+  String? prevMode,
+  void Function() persist,
+) {
+  final proxy = TetherShareMode.proxyLan.name;
+  if (_deferProxyLanPersistDepth == 0) {
+    recordConfirmedPreferredShareMode(proxy);
+    persist();
+    return;
+  }
+  _pendingProxyLanTx = (
+    rollback: () => _restorePreferredShareMode(
+      plugin: plugin,
+      startVersion: startVersion,
+      previousMode: prevMode,
+      isLateWrite: false,
+    ),
+    commit: (mounted) async {
+      if (_preferredShareModeVersion != startVersion) return;
+      await _confirmPreferredMode(proxy, mounted, persist);
+    },
+  );
 }
 
 Future<({bool ok, bool timedOut})> _syncPreferredShareModeDetailed(
@@ -161,14 +192,8 @@ Future<bool> syncPreferredShareMode(
   MobileAppPlugin? plugin,
   String mode, {
   Duration timeout = const Duration(seconds: 4),
-}) async {
-  final outcome = await _syncPreferredShareModeDetailed(
-    plugin,
-    mode,
-    timeout: timeout,
-  );
-  return outcome.ok;
-}
+}) async =>
+    (await _syncPreferredShareModeDetailed(plugin, mode, timeout: timeout)).ok;
 
 Future<void> _restorePreferredShareMode({
   required MobileAppPlugin plugin,
@@ -176,21 +201,16 @@ Future<void> _restorePreferredShareMode({
   required String? previousMode,
   required bool isLateWrite,
   String writtenMode = 'proxyLan',
-  bool syncProvider = false,
 }) async {
   final hasNewerChoice = _preferredShareModeVersion != startVersion;
   if (hasNewerChoice && !isLateWrite) return;
   final target = hasNewerChoice && _hasConfirmedPreferredShareMode
       ? _latestConfirmedPreferredShareMode
       : previousMode;
-  final clean = (target != null && target.trim().isNotEmpty)
-      ? target.trim()
-      : null;
+  final trimmed = target?.trim();
+  final clean = (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
   if (clean == writtenMode && !hasNewerChoice) return;
-  if (!hasNewerChoice) {
-    _latestConfirmedPreferredShareMode = clean;
-    if (syncProvider) _syncProviderPreferredShareMode(clean);
-  }
+  if (!hasNewerChoice) _latestConfirmedPreferredShareMode = clean;
   if (clean == null) {
     await syncPreferredShareMode(plugin, '');
     await preferences.setTetherPreferredShareMode(null);
@@ -231,15 +251,12 @@ Future<AndroidTetherSnapshot> fetchAndroidTetherSnapshot({
         : Future<bool?>.value(null),
   ).wait;
   final next = nextOpt ?? const ShizukuTetherStatus.unsupported();
-  bool? lanGranted;
-  if (next.sdkInt > 0 && next.sdkInt < 37) {
-    lanGranted = true;
-  } else {
-    final probed = shouldProbePermEarly
-        ? permEarly
-        : await probeBridgeBounded(plugin.hasLocalNetworkPermission);
-    lanGranted = probed ?? (previousLanGranted == false ? false : null);
-  }
+  final lanGranted = (next.sdkInt > 0 && next.sdkInt < 37)
+      ? true
+      : ((shouldProbePermEarly
+                ? permEarly
+                : await probeBridgeBounded(plugin.hasLocalNetworkPermission)) ??
+            (previousLanGranted == false ? false : null));
   return (
     status: next,
     bankPrivacy: bankOpt ?? const BankPrivacyStatus.unsupported(),
@@ -275,9 +292,7 @@ Future<bool> waitForVpnReadyForTether({
         final ready = await plugin.isVpnReadyForTether().timeout(remaining);
         final callElapsed = readNow().difference(startedAt);
         if (callElapsed > Duration.zero) elapsed += callElapsed;
-        if (isCancelled() || !isVpnStarted() || elapsed > timeout) {
-          return false;
-        }
+        if (isCancelled() || !isVpnStarted() || elapsed > timeout) return false;
         if (ready) return true;
       } catch (_) {
         return false;
@@ -368,8 +383,7 @@ Future<bool> prepareAndroidProxyLanToggle({
       return false;
     }
   }
-  if (isCancelled()) return false;
-  if (!await ensureVpnStarted()) return false;
+  if (isCancelled() || !await ensureVpnStarted()) return false;
   if (isCancelled() || !isVpnStarted() || lanDenied()) return false;
   final ready = await waitForVpnReadyForTether(
     plugin: plugin,
@@ -389,13 +403,12 @@ Future<bool> prepareAndroidProxyLanToggle({
   onVpnReady(true);
   final startVersion = _preferredShareModeVersion;
   var aborted = false;
-  Future<void> restore({required bool isLateWrite}) =>
-      _restorePreferredShareMode(
-        plugin: plugin,
-        startVersion: startVersion,
-        previousMode: previousPreferredMode,
-        isLateWrite: isLateWrite,
-      );
+  Future<void> restore([bool late = false]) => _restorePreferredShareMode(
+    plugin: plugin,
+    startVersion: startVersion,
+    previousMode: previousPreferredMode,
+    isLateWrite: late,
+  );
 
   Future<bool> rollbackAndFail({bool checkLan = true}) async {
     if (!isCancelled() &&
@@ -405,7 +418,7 @@ Future<bool> prepareAndroidProxyLanToggle({
       return false;
     }
     aborted = true;
-    await restore(isLateWrite: false);
+    await restore();
     return true;
   }
 
@@ -414,39 +427,33 @@ Future<bool> prepareAndroidProxyLanToggle({
     TetherShareMode.proxyLan.name,
     timeout: saveModeTimeout,
     onLateCompletion: () {
-      if (aborted) unawaited(restore(isLateWrite: true));
+      if (aborted) unawaited(restore(true));
     },
   );
   if (!syncOutcome.ok) {
     aborted = true;
-    if (syncOutcome.timedOut) await restore(isLateWrite: false);
+    if (syncOutcome.timedOut) await restore();
     return false;
   }
   if (await rollbackAndFail()) return false;
   if ((sdkInt == 0 || sdkInt >= 37) && (needsLanReverify?.call() ?? false)) {
-    final rechecked = await probeBridgeBounded(
-      plugin.hasLocalNetworkPermission,
-    );
-    if (rechecked != true) {
-      if (rechecked == false) onMarkLanDenied();
+    final ok = await probeBridgeBounded(plugin.hasLocalNetworkPermission);
+    if (ok != true) {
+      if (ok == false) onMarkLanDenied();
       aborted = true;
-      await restore(isLateWrite: false);
+      await restore();
       return false;
     }
     if (await rollbackAndFail(checkLan: false)) return false;
   }
   await disarmConflictingModes();
   if (await rollbackAndFail()) return false;
-  recordConfirmedPreferredShareMode(TetherShareMode.proxyLan.name);
-  final confirmVersion = _preferredShareModeVersion;
-  _pendingProxyLanPreferredRollback = () => _restorePreferredShareMode(
-    plugin: plugin,
-    startVersion: confirmVersion,
-    previousMode: previousPreferredMode,
-    isLateWrite: false,
-    syncProvider: true,
+  _finalizeProxyLanMode(
+    plugin,
+    startVersion,
+    previousPreferredMode,
+    persistProxyLanPreference,
   );
-  persistProxyLanPreference();
   return true;
 }
 
@@ -470,37 +477,36 @@ Future<WaitToggleOutcome?> executeWaitHotspotModeToggle({
   required bool Function() isMounted,
   String? previousPreferredMode,
 }) async {
-  final isRoot = mode == TetherShareMode.rootIptables;
   final startVersion = _preferredShareModeVersion;
   final prevMode = enable
       ? (previousPreferredMode ??
             await preferences.getTetherPreferredShareMode())
       : null;
   var aborted = false;
-  Future<void> rollbackMode({bool isLateWrite = false}) =>
-      _restorePreferredShareMode(
-        plugin: plugin,
-        startVersion: startVersion,
-        previousMode: prevMode,
-        isLateWrite: isLateWrite,
-        writtenMode: mode.name,
-      );
+  Future<void> rollbackMode([bool late = false]) => _restorePreferredShareMode(
+    plugin: plugin,
+    startVersion: startVersion,
+    previousMode: prevMode,
+    isLateWrite: late,
+    writtenMode: mode.name,
+  );
   if (enable) {
     final sync = await _syncPreferredShareModeDetailed(
       plugin,
       mode.name,
       onLateCompletion: () {
-        if (aborted) unawaited(rollbackMode(isLateWrite: true));
+        if (aborted) unawaited(rollbackMode(true));
       },
     );
     if (!isMounted() || !sync.ok) {
       aborted = true;
       if (sync.ok || sync.timedOut) await rollbackMode();
       if (!isMounted()) return null;
-      final current =
-          await probeBridgeBounded(plugin.getShizukuTetherStatus) ??
-          const ShizukuTetherStatus.unsupported();
-      return _waitToggleFailed(current, l.tetherWaitHotspotArmFailedTip);
+      return _waitToggleFailed(
+        await probeBridgeBounded(plugin.getShizukuTetherStatus) ??
+            const ShizukuTetherStatus.unsupported(),
+        l.tetherWaitHotspotArmFailedTip,
+      );
     }
   }
   final nativeMode = expectedNativeWaitMode(mode);
@@ -526,14 +532,9 @@ Future<WaitToggleOutcome?> executeWaitHotspotModeToggle({
     );
   }
   if (enable) {
-    recordConfirmedPreferredShareMode(mode.name);
-    if (isMounted()) {
-      persistPreferredMode();
-    } else {
-      _syncProviderPreferredShareMode(mode.name);
-    }
+    await _confirmPreferredMode(mode.name, isMounted(), persistPreferredMode);
   }
-  final liveRoot = isRoot && enable
+  final liveRoot = mode == TetherShareMode.rootIptables && enable
       ? await actions.isRootHotspotActive()
       : false;
   return (status: next, armedOk: true, liveRoot: liveRoot, errorMessage: '');
@@ -583,22 +584,28 @@ Future<void> executeAllowLanToggle({
   required VoidCallback onRefreshAndroid,
   Future<void> Function()? onRollbackPreferredMode,
 }) async {
-  Future<void> Function()? preparedRollback;
+  ({Future<void> Function(bool) commit, Future<void> Function() rollback})? tx;
   var androidPrepared = false;
   Future<void> rollback() async {
     if (isConfigMounted()) setAllowLan(previousAllowLan);
     if (!androidPrepared) return;
-    final restore = onRollbackPreferredMode ?? preparedRollback;
-    if (restore != null) await restore();
+    await (onRollbackPreferredMode ?? tx?.rollback)?.call();
   }
 
   try {
     if (enable && isAndroidMode) {
-      _pendingProxyLanPreferredRollback = null;
-      if (!await prepareAndroid()) return;
+      _pendingProxyLanTx = null;
+      _deferProxyLanPersistDepth++;
+      final bool prepared;
+      try {
+        prepared = await prepareAndroid();
+      } finally {
+        _deferProxyLanPersistDepth--;
+        tx = _pendingProxyLanTx;
+        _pendingProxyLanTx = null;
+      }
+      if (!prepared) return;
       androidPrepared = true;
-      preparedRollback = _pendingProxyLanPreferredRollback;
-      _pendingProxyLanPreferredRollback = null;
     }
     setAllowLan(enable);
     if (!await applyProfile()) {
@@ -606,6 +613,7 @@ Future<void> executeAllowLanToggle({
       if (isMounted()) onApplyError(l.tetherAllowLanApplyError);
       return;
     }
+    await tx?.commit(isMounted());
     if (!isMounted()) return;
     if (enable && !isAndroidMode && !isVpnUpAfterApply()) {
       await startDesktopVpn();
@@ -771,9 +779,8 @@ Future<bool> ensureVpnStartedForHotspot({
   if (aborted()) return false;
   final wasVpnEnabled = ref.read(vpnSettingProvider).enable;
   if (!wasVpnEnabled) {
-    ref
-        .read(vpnSettingProvider.notifier)
-        .update((state) => state.copyWith(enable: true));
+    final vpn = ref.read(vpnSettingProvider.notifier);
+    vpn.update((s) => s.copyWith(enable: true));
     final shared = ref.read(sharedStateProvider);
     await preferences.saveShareState(shared);
     await service?.syncState(shared.needSyncSharedState);
@@ -781,10 +788,8 @@ Future<bool> ensureVpnStartedForHotspot({
   }
   if (!ref.read(isStartProvider) ||
       ref.read(coreStatusProvider) != CoreStatus.connected) {
-    if (aborted()) return false;
     await ref.read(setupActionProvider.notifier).setRunning(true);
   } else if (!wasVpnEnabled) {
-    if (aborted()) return false;
     await ref.read(setupActionProvider.notifier).restartVpn();
   }
   return !aborted();

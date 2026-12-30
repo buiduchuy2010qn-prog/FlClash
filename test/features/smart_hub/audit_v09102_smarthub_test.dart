@@ -191,7 +191,6 @@ void main() {
         });
         final container = ProviderContainer();
         addTearDown(container.dispose);
-        globalState.container = container;
         container.read(tetherPreferredShareModeProvider.notifier).value =
             'autoTesttun';
         await preferences.setTetherPreferredShareMode('autoTesttun');
@@ -259,6 +258,28 @@ void main() {
         expect(allowLan, isFalse);
         expect(synced, ['proxyLan', 'autoTesttun']);
         expect(container.read(tetherPreferredShareModeProvider), 'autoTesttun');
+
+        synced.clear();
+        await executeAllowLanToggle(
+          l: l,
+          enable: true,
+          isAndroidMode: true,
+          previousAllowLan: false,
+          prepareAndroid: prepare,
+          setAllowLan: (v) => allowLan = v,
+          isConfigMounted: () => true,
+          applyProfile: () async => true,
+          startDesktopVpn: () async {},
+          isVpnUpAfterApply: () => true,
+          mixedPort: () => 7890,
+          isMounted: () => true,
+          onApplyError: (_) {},
+          onRefreshAndroid: () {},
+        );
+
+        expect(allowLan, isTrue);
+        expect(synced, ['proxyLan']);
+        expect(container.read(tetherPreferredShareModeProvider), 'proxyLan');
       },
     );
 
@@ -465,11 +486,19 @@ void main() {
         );
         final l = lookupAppLocalizations(const Locale('en'));
 
+        expect(find.text(l.ipHunterStopButton), findsOneWidget);
         await tester.tap(find.text(l.ipHunterStopButton));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
-        expect(find.text(l.ipHunterStopButton), findsOneWidget);
+        expect(find.text(l.ipHunterStartButton), findsOneWidget);
+        final startBtn = tester.widget<FilledButton>(
+          find.ancestor(
+            of: find.text(l.ipHunterStartButton),
+            matching: find.byType(FilledButton),
+          ),
+        );
+        expect(startBtn.onPressed, isNotNull);
         await _unmountAndDrain(tester);
       },
     );
