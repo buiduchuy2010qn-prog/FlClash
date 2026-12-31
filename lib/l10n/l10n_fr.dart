@@ -8990,15 +8990,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get subQrBadge => 'ABONNEMENT';
 
   @override
-  String get subQrThemeLight => 'Clair';
-
-  @override
-  String get subQrThemeDark => 'Sombre';
-
-  @override
-  String get subQrThemeAccent => 'Accent';
-
-  @override
   String get subQrShowHost => 'Afficher l\'hôte';
 
   @override

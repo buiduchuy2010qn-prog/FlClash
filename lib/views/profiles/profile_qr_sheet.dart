@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -46,13 +48,12 @@ class ProfileQrSheet extends ConsumerStatefulWidget {
 
 class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
   final _posterKey = GlobalKey();
+  late final ScrollController _controller;
   late String _displayName;
   late bool _showHost;
   late bool _showPlanInfo;
   bool _embedName = false;
   bool _saving = false;
-  bool _themeInitialized = false;
-  ProfileQrCardTheme _theme = ProfileQrCardTheme.dark;
 
   String get _host => profileQrSafeHost(widget.profile.url);
 
@@ -74,20 +75,16 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
   @override
   void initState() {
     super.initState();
+    _controller = sheetScrollController(context);
     _displayName = widget.profile.realLabel;
     _showHost = _host.isNotEmpty;
     _showPlanInfo = _hasPlanInfo;
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_themeInitialized) {
-      _themeInitialized = true;
-      _theme = context.colorScheme.brightness == Brightness.dark
-          ? ProfileQrCardTheme.dark
-          : ProfileQrCardTheme.light;
-    }
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   Future<void> _handleEditName() async {
@@ -159,109 +156,112 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
     }
   }
 
-  Widget _buildThemeSelector(BuildContext context) {
-    final l = context.appLocalizations;
+  Widget _buildSecondaryAction(
+    BuildContext context, {
+    required bool glass,
+    required Glyph glyph,
+    required String label,
+    required VoidCallback? onPressed,
+  }) {
+    if (!glass) {
+      return TonalButton(
+        size: TonalButtonSize.section,
+        glyph: glyph,
+        label: label,
+        onPressed: onPressed,
+      );
+    }
     final colors = context.colorScheme;
-    final options = <(ProfileQrCardTheme, String, Glyph)>[
-      (ProfileQrCardTheme.light, l.subQrThemeLight, AppGlyphs.sun),
-      (ProfileQrCardTheme.dark, l.subQrThemeDark, AppGlyphs.pureBlack),
-      (ProfileQrCardTheme.accent, l.subQrThemeAccent, AppGlyphs.palette),
-    ];
-    return Row(
-      spacing: 8,
-      children: [
-        for (final (mode, label, glyph) in options)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: _theme == mode,
-              label: label,
-              child: Card(
-                radius: AppCorner.lg,
-                isSelected: _theme == mode,
-                fill: _theme == mode
-                    ? colors.primaryContainer
-                    : context.raisedSurfaceLevel.colorOf(colors),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 10,
-                ),
-                onPressed: () => setState(() => _theme = mode),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 6,
-                  children: [
-                    ExcludeSemantics(
-                      child: GlyphIcon(
-                        glyph,
-                        size: 16,
-                        color: _theme == mode
-                            ? colors.onPrimaryContainer
-                            : colors.onSurfaceVariant,
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.footnote
-                            .of(context, emphasized: _theme == mode)
-                            .copyWith(
-                              color: _theme == mode
-                                  ? colors.onPrimaryContainer
-                                  : colors.onSurface,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
+    final foreground = onPressed == null
+        ? colors.onSurface.withValues(alpha: 0.38)
+        : colors.onSurface;
+    return ElasticPress(
+      enabled: onPressed != null,
+      child: LiquidGlass(
+        style: LiquidGlassStyle.regular(colors),
+        child: PressSurface(
+          fill: Colors.transparent,
+          shape: AppShape.full,
+          minimum: const BoxConstraints(minHeight: 36),
+          tapTarget: Size.zero,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          onPressed: onPressed,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              ExcludeSemantics(
+                child: GlyphIcon(glyph, size: 16, fill: 1, color: foreground),
               ),
-            ),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: foreground),
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 
-  Widget _buildActions(BuildContext context) {
+  Widget _buildActions(BuildContext context, {required bool glass}) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
     final canSave = !_saving && QrCodeView.fits(_qrPayload);
+    final primaryStyle = ButtonStyle.from(
+      backgroundColor: glass ? Colors.transparent : colors.primary,
+      disabledBackgroundColor: glass ? Colors.transparent : null,
+      foregroundColor: colors.onPrimary,
+      disabledForegroundColor: colors.onSurface.withValues(alpha: 0.38),
+      backgroundBuilder: glass
+          ? LiquidGlass.buttonBackground(
+              (states) => states.contains(WidgetState.disabled)
+                  ? LiquidGlassStyle.regular(colors)
+                  : LiquidGlassStyle.tinted(colors, colors.primary),
+            )
+          : null,
+      minimumSize: const Size.fromHeight(46),
+      shape: AppShape.full,
+      pressLook: glass ? PressLook.none : PressLook.tint,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        FilledButton(
-          style: ButtonStyle.from(
-            backgroundColor: colors.primary,
-            foregroundColor: colors.onPrimary,
-            minimumSize: const Size.fromHeight(46),
-            shape: AppShape.full,
-          ),
-          onPressed: canSave
-              ? () => unawaited(_handleSave(forceFilePicker: false))
-              : null,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 8,
-            children: [
-              if (_saving)
-                ActivityIndicator(size: 18, color: colors.onPrimary)
-              else
-                GlyphIcon(
-                  AppGlyphs.cloudDownload,
-                  size: 18,
-                  fill: 1,
-                  color: colors.onPrimary,
+        ElasticPress(
+          enabled: canSave,
+          child: FilledButton(
+            style: primaryStyle,
+            onPressed: canSave
+                ? () => unawaited(_handleSave(forceFilePicker: false))
+                : null,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                if (_saving)
+                  ActivityIndicator(size: 18, color: colors.onPrimary)
+                else
+                  GlyphIcon(
+                    AppGlyphs.cloudDownload,
+                    size: 18,
+                    fill: 1,
+                    color: canSave
+                        ? colors.onPrimary
+                        : colors.onSurface.withValues(alpha: 0.38),
+                  ),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l.subQrSaveImage, maxLines: 1, softWrap: false),
+                  ),
                 ),
-              Flexible(
-                child: Text(
-                  l.subQrSaveImage,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         Wrap(
@@ -269,23 +269,26 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
           runSpacing: 8,
           alignment: WrapAlignment.center,
           children: [
-            TonalButton(
-              size: TonalButtonSize.section,
+            _buildSecondaryAction(
+              context,
+              glass: glass,
               glyph: AppGlyphs.edit,
               label: l.subQrEditName,
               onPressed: _saving ? null : () => unawaited(_handleEditName()),
             ),
             if (system.isAndroid)
-              TonalButton(
-                size: TonalButtonSize.section,
+              _buildSecondaryAction(
+                context,
+                glass: glass,
                 glyph: AppGlyphs.export,
                 label: l.subQrSaveFile,
                 onPressed: canSave
                     ? () => unawaited(_handleSave(forceFilePicker: true))
                     : null,
               ),
-            TonalButton(
-              size: TonalButtonSize.section,
+            _buildSecondaryAction(
+              context,
+              glass: glass,
               glyph: AppGlyphs.copy,
               label: l.copyLink,
               onPressed: () => unawaited(dialogs.copy(_qrPayload)),
@@ -320,7 +323,7 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
           title: Text(l.subQrEmbedName),
           subtitle: Text(
             l.subQrScanHintNamed,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           value: _embedName,
@@ -334,9 +337,18 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    return Scaffold(
+    final colors = context.colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final wallpaper = ref.watch(wallpaperProvider);
+    final glassMode = liquidGlassModeOf(context);
+    final glass = glassMode != LiquidGlassMode.none;
+    final ultra = glassMode == LiquidGlassMode.ultra;
+    final pageSurface = SurfaceLevel.page.colorOf(colors);
+    final scaffold = Scaffold(
+      backgroundColor: glass ? pageSurface.withValues(alpha: 0) : null,
       title: l.subQrTitle,
       body: ListView(
+        controller: _controller,
         padding: context.listInsets.page().copyWith(
           top: context.contentTopPadding,
           bottom: 28 + context.bottomInset,
@@ -349,26 +361,35 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
-                  Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: RepaintBoundary(
-                        key: _posterKey,
-                        child: ProfileQrPosterCard(
-                          displayName: _displayName,
-                          qrData: _qrPayload,
-                          host: _host,
-                          theme: _theme,
-                          showHost: _showHost,
-                          showPlanInfo: _showPlanInfo,
-                          embedName: _embedName && _clashUriFits,
-                          subscriptionInfo: widget.profile.subscriptionInfo,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cardWidth = math.max(
+                        280.0,
+                        math.min(
+                          ProfileQrPosterCard.cardWidth,
+                          constraints.maxWidth,
                         ),
-                      ),
-                    ),
+                      );
+                      return Center(
+                        child: RepaintBoundary(
+                          key: _posterKey,
+                          child: ProfileQrPosterCard(
+                            width: cardWidth,
+                            wallpaper: wallpaper,
+                            displayName: _displayName,
+                            qrData: _qrPayload,
+                            host: _host,
+                            glassMode: glassMode,
+                            showHost: _showHost,
+                            showPlanInfo: _showPlanInfo,
+                            embedName: _embedName && _clashUriFits,
+                            subscriptionInfo: widget.profile.subscriptionInfo,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  _buildThemeSelector(context),
-                  _buildActions(context),
+                  _buildActions(context, glass: glass),
                 ],
               ),
             ),
@@ -376,6 +397,18 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
           const SizedBox(height: 8),
           _buildOptionsSection(context),
         ],
+      ),
+    );
+    if (!glass) return scaffold;
+    final blurSigma = ultra ? 24.0 : 14.0;
+    final sheetAlpha = ultra ? (dark ? 0.72 : 0.78) : (dark ? 0.84 : 0.88);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        child: ColoredBox(
+          color: pageSurface.withValues(alpha: sheetAlpha),
+          child: scaffold,
+        ),
       ),
     );
   }

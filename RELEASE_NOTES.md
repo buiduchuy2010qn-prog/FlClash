@@ -1,3 +1,3 @@
-- Thêm tính năng Thẻ QR gói đăng ký kèm tên gói sub nổi bật, tên miền sạch không lộ khóa bí mật, dải dung lượng cùng hạn sử dụng và 3 giao diện thẻ chọn trực tiếp (Sáng, Tối, Chủ đề) với nền mã QR trắng chuẩn quét nhanh.
-- Hỗ trợ xuất ảnh thẻ QR PNG độ nét cao 3x với tên tệp tự đặt theo tên gói sub: lưu thẳng vào Thư viện ảnh Pictures/FlClash trên Android 10 trở lên không cần cấp quyền bộ nhớ (kèm tùy chọn lưu thành tệp), hoặc lưu trực tiếp trên Windows, macOS và Linux.
-- Cho phép tùy chỉnh tên in trên thẻ QR, bật tắt hiển thị tên miền, dung lượng, tùy chọn nhúng tên gói vào liên kết Clash URI và mở nhanh từ cả menu Hồ sơ lẫn màn hình Chi tiết gói đăng ký trên đủ 8 ngôn ngữ.
+- Đồng bộ hoàn toàn Thẻ QR gói đăng ký và màn hình Giới thiệu theo Cài đặt Giao diện của ứng dụng: tự động theo đủ 3 mức Hiệu ứng kính lỏng (Không có, Bình thường, Tối cao), màu chủ đề, chế độ Sáng, Tối, Đen thuần và hình nền tùy chỉnh.
+- Bỏ thanh chọn màu thủ công dư thừa trên Thẻ QR gói đăng ký, đồng thời thêm hiệu ứng kính mờ nền sheet, nút kính lỏng và đồng bộ cử chỉ cuộn mượt với bottom sheet.
+- Sửa triệt để các lỗi mất chữ và lệch kích thước trên màn hình điện thoại hẹp và cỡ chữ lớn: rút gọn nhãn GÓI SUB, tự co giãn dung lượng và hạn dùng trên Thẻ QR, căn lề thẳng hàng thẻ Giới thiệu, tự chia bố cục 2+1 cho dải trạng thái hệ thống và cân bằng chiều cao các nhãn thông tin.

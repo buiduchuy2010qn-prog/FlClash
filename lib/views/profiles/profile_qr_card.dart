@@ -1,15 +1,25 @@
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/wallpaper.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-enum ProfileQrCardTheme { light, dark, accent }
+LiquidGlassMode liquidGlassModeOf(BuildContext context) {
+  if (!LiquidGlassScope.of(context)) return LiquidGlassMode.none;
+  return switch (LiquidGlassScope.qualityOf(context)) {
+    LiquidGlassQuality.standard => LiquidGlassMode.standard,
+    LiquidGlassQuality.ultra => LiquidGlassMode.ultra,
+  };
+}
 
 final _forbiddenFileChars = RegExp(r'[\\/:*?"<>|\x00-\x1F]+');
 final _multiUnderscore = RegExp(r'_+');
@@ -81,8 +91,13 @@ Future<Uint8List?> captureRepaintBoundaryPng(
 
 @immutable
 class _QrPosterPalette {
+  final double blurSigma;
+  final double backdropBlurSigma;
   final Color backdropTop;
   final Color backdropBottom;
+  final Color glowPrimary;
+  final Color glowSecondary;
+  final Color wallpaperScrim;
   final Color cardFill;
   final Color cardBorder;
   final Color sheen;
@@ -90,6 +105,7 @@ class _QrPosterPalette {
   final Color subtitle;
   final Color divider;
   final Color tileFill;
+  final Color tileBorder;
   final Color pillFill;
   final Color pillForeground;
   final Color progressTrack;
@@ -97,9 +113,16 @@ class _QrPosterPalette {
   final Color qrStageBorder;
   final Color shadow;
 
+  bool get isGlass => blurSigma > 0;
+
   const _QrPosterPalette({
+    required this.blurSigma,
+    required this.backdropBlurSigma,
     required this.backdropTop,
     required this.backdropBottom,
+    required this.glowPrimary,
+    required this.glowSecondary,
+    required this.wallpaperScrim,
     required this.cardFill,
     required this.cardBorder,
     required this.sheen,
@@ -107,6 +130,7 @@ class _QrPosterPalette {
     required this.subtitle,
     required this.divider,
     required this.tileFill,
+    required this.tileBorder,
     required this.pillFill,
     required this.pillForeground,
     required this.progressTrack,
@@ -115,65 +139,113 @@ class _QrPosterPalette {
     required this.shadow,
   });
 
-  factory _QrPosterPalette.resolve(ProfileQrCardTheme theme, Color accent) {
-    final readableLightAccent = Color.lerp(
-      accent,
-      const Color(0xFF10131C),
-      0.18,
-    )!;
-    return switch (theme) {
-      ProfileQrCardTheme.light => _QrPosterPalette(
-        backdropTop: const Color(0xFFF3F5FA),
-        backdropBottom: const Color(0xFFE7ECF5),
-        cardFill: const Color(0xFFFFFFFF),
-        cardBorder: const Color(0xFFDDE3EF),
-        sheen: accent.withValues(alpha: 0.08),
-        title: const Color(0xFF10131C),
-        subtitle: const Color(0xFF5A6377),
-        divider: const Color(0xFFE7ECF4),
-        tileFill: const Color(0xFFF4F6FB),
-        pillFill: accent.withValues(alpha: 0.12),
-        pillForeground: readableLightAccent,
-        progressTrack: const Color(0xFFE4E9F2),
+  factory _QrPosterPalette.fromTheme(
+    ColorScheme colors,
+    LiquidGlassMode glassMode,
+  ) {
+    final dark = colors.brightness == Brightness.dark;
+    final accent = colors.primary;
+    final tertiary = colors.tertiary;
+    final pageColor = SurfaceLevel.page.colorOf(colors);
+    final cardColor = SurfaceLevel.card.colorOf(colors);
+    final blockColor = SurfaceLevel.block.colorOf(colors);
+
+    if (glassMode == LiquidGlassMode.none) {
+      return _QrPosterPalette(
+        blurSigma: 0,
+        backdropBlurSigma: 0,
+        backdropTop: Color.alphaBlend(
+          accent.withValues(alpha: dark ? 0.08 : 0.06),
+          pageColor,
+        ),
+        backdropBottom: pageColor,
+        glowPrimary: const Color(0x00000000),
+        glowSecondary: const Color(0x00000000),
+        wallpaperScrim: pageColor.withValues(alpha: dark ? 0.72 : 0.76),
+        cardFill: cardColor,
+        cardBorder: colors.outlineVariant.withValues(alpha: dark ? 0.55 : 0.75),
+        sheen: accent.withValues(alpha: dark ? 0.10 : 0.06),
+        title: colors.onSurface,
+        subtitle: colors.onSurfaceVariant,
+        divider: colors.outlineVariant.withValues(alpha: 0.45),
+        tileFill: blockColor,
+        tileBorder: colors.outlineVariant.withValues(alpha: 0.35),
+        pillFill: colors.primaryContainer,
+        pillForeground: colors.onPrimaryContainer,
+        progressTrack: colors.surfaceContainerHighest,
         progressFill: accent,
-        qrStageBorder: const Color(0xFFE2E7F0),
-        shadow: const Color(0x1610131C),
+        qrStageBorder: colors.outlineVariant.withValues(alpha: 0.55),
+        shadow: colors.shadow.withValues(alpha: dark ? 0.36 : 0.10),
+      );
+    }
+
+    final ultra = glassMode == LiquidGlassMode.ultra;
+    final blurSigma = ultra ? 24.0 : 14.0;
+    final backdropBlurSigma = ultra ? 18.0 : 12.0;
+
+    if (dark) {
+      return _QrPosterPalette(
+        blurSigma: blurSigma,
+        backdropBlurSigma: backdropBlurSigma,
+        backdropTop: Color.alphaBlend(
+          accent.withValues(alpha: ultra ? 0.28 : 0.16),
+          pageColor,
+        ),
+        backdropBottom: Color.alphaBlend(
+          tertiary.withValues(alpha: ultra ? 0.22 : 0.12),
+          pageColor,
+        ),
+        glowPrimary: accent.withValues(alpha: ultra ? 0.36 : 0.20),
+        glowSecondary: tertiary.withValues(alpha: ultra ? 0.26 : 0.14),
+        wallpaperScrim: pageColor.withValues(alpha: ultra ? 0.36 : 0.54),
+        cardFill: cardColor.withValues(alpha: ultra ? 0.48 : 0.72),
+        cardBorder: Colors.white.withValues(alpha: ultra ? 0.26 : 0.16),
+        sheen: Colors.white.withValues(alpha: ultra ? 0.15 : 0.08),
+        title: colors.onSurface,
+        subtitle: Color.lerp(colors.onSurfaceVariant, colors.onSurface, 0.22)!,
+        divider: Colors.white.withValues(alpha: ultra ? 0.15 : 0.11),
+        tileFill: Colors.white.withValues(alpha: ultra ? 0.10 : 0.07),
+        tileBorder: Colors.white.withValues(alpha: ultra ? 0.18 : 0.12),
+        pillFill: accent.withValues(alpha: ultra ? 0.34 : 0.26),
+        pillForeground: colors.onPrimary,
+        progressTrack: Colors.white.withValues(alpha: 0.18),
+        progressFill: ultra
+            ? Color.lerp(accent, const Color(0xFFFFFFFF), 0.24)!
+            : accent,
+        qrStageBorder: Colors.white.withValues(alpha: ultra ? 0.42 : 0.24),
+        shadow: colors.shadow.withValues(alpha: ultra ? 0.46 : 0.34),
+      );
+    }
+
+    return _QrPosterPalette(
+      blurSigma: blurSigma,
+      backdropBlurSigma: backdropBlurSigma,
+      backdropTop: Color.alphaBlend(
+        colors.primaryContainer.withValues(alpha: ultra ? 0.72 : 0.44),
+        pageColor,
       ),
-      ProfileQrCardTheme.dark => _QrPosterPalette(
-        backdropTop: const Color(0xFF0A0D14),
-        backdropBottom: const Color(0xFF141A27),
-        cardFill: const Color(0xFF171C28),
-        cardBorder: const Color(0x1FFFFFFF),
-        sheen: accent.withValues(alpha: 0.18),
-        title: const Color(0xFFF8FAFC),
-        subtitle: const Color(0xFF9EA8BC),
-        divider: const Color(0x18FFFFFF),
-        tileFill: const Color(0xFF202636),
-        pillFill: accent.withValues(alpha: 0.24),
-        pillForeground: const Color(0xFFFFFFFF),
-        progressTrack: const Color(0xFF2C3448),
-        progressFill: accent,
-        qrStageBorder: const Color(0x28FFFFFF),
-        shadow: const Color(0x55000000),
+      backdropBottom: Color.alphaBlend(
+        colors.tertiaryContainer.withValues(alpha: ultra ? 0.64 : 0.36),
+        pageColor,
       ),
-      ProfileQrCardTheme.accent => _QrPosterPalette(
-        backdropTop: Color.lerp(accent, const Color(0xFF0A0E18), 0.50)!,
-        backdropBottom: Color.lerp(accent, const Color(0xFF070A12), 0.78)!,
-        cardFill: Color.lerp(accent, const Color(0xFF111624), 0.62)!,
-        cardBorder: const Color(0x2EFFFFFF),
-        sheen: const Color(0x24FFFFFF),
-        title: const Color(0xFFFFFFFF),
-        subtitle: const Color(0xFFD6DEEE),
-        divider: const Color(0x24FFFFFF),
-        tileFill: const Color(0x22000000),
-        pillFill: const Color(0x29FFFFFF),
-        pillForeground: const Color(0xFFFFFFFF),
-        progressTrack: const Color(0x33FFFFFF),
-        progressFill: const Color(0xFFFFFFFF),
-        qrStageBorder: const Color(0x3DFFFFFF),
-        shadow: const Color(0x50000000),
-      ),
-    };
+      glowPrimary: accent.withValues(alpha: ultra ? 0.24 : 0.14),
+      glowSecondary: tertiary.withValues(alpha: ultra ? 0.20 : 0.12),
+      wallpaperScrim: Colors.white.withValues(alpha: ultra ? 0.36 : 0.54),
+      cardFill: cardColor.withValues(alpha: ultra ? 0.62 : 0.80),
+      cardBorder: Colors.white.withValues(alpha: ultra ? 0.86 : 0.72),
+      sheen: Colors.white.withValues(alpha: ultra ? 0.50 : 0.30),
+      title: colors.onSurface,
+      subtitle: colors.onSurfaceVariant,
+      divider: colors.onSurface.withValues(alpha: 0.11),
+      tileFill: Colors.white.withValues(alpha: ultra ? 0.58 : 0.68),
+      tileBorder: Colors.white.withValues(alpha: ultra ? 0.80 : 0.62),
+      pillFill: colors.primaryContainer.withValues(alpha: ultra ? 0.86 : 0.92),
+      pillForeground: colors.onPrimaryContainer,
+      progressTrack: colors.onSurface.withValues(alpha: 0.12),
+      progressFill: accent,
+      qrStageBorder: Colors.white.withValues(alpha: ultra ? 0.90 : 0.75),
+      shadow: colors.shadow.withValues(alpha: ultra ? 0.14 : 0.10),
+    );
   }
 }
 
@@ -181,26 +253,30 @@ class ProfileQrPosterCard extends StatelessWidget {
   final String displayName;
   final String qrData;
   final String host;
-  final ProfileQrCardTheme theme;
+  final LiquidGlassMode glassMode;
   final bool showHost;
   final bool showPlanInfo;
   final bool embedName;
   final SubscriptionInfo? subscriptionInfo;
   final String? versionLabel;
   final DateTime? createdAt;
+  final double width;
+  final WallpaperState? wallpaper;
 
   const ProfileQrPosterCard({
     super.key,
     required this.displayName,
     required this.qrData,
     required this.host,
-    required this.theme,
+    required this.glassMode,
     required this.showHost,
     required this.showPlanInfo,
     required this.embedName,
     this.subscriptionInfo,
     this.versionLabel,
     this.createdAt,
+    this.width = cardWidth,
+    this.wallpaper,
   });
 
   static const cardWidth = 360.0;
@@ -213,46 +289,130 @@ class ProfileQrPosterCard extends StatelessWidget {
           decoration: ShapeDecoration(
             color: p.tileFill,
             shape: AppShape.all(
-              AppCorner.fit(34),
-            ).copyWith(side: BorderSide(color: p.cardBorder)),
+              AppCorner.fit(32),
+            ).copyWith(side: BorderSide(color: p.tileBorder)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(5),
-            child: Image.asset('assets/images/icon.png', width: 24, height: 24),
+            child: Image.asset('assets/images/icon.png', width: 22, height: 22),
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            appName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.headline
-                .of(context, emphasized: true)
-                .copyWith(color: p.title, letterSpacing: -0.2),
-          ),
+        const SizedBox(width: 9),
+        Text(
+          appName,
+          maxLines: 1,
+          softWrap: false,
+          style: AppTextStyle.headline
+              .of(context, emphasized: true)
+              .copyWith(color: p.title, letterSpacing: -0.2),
         ),
         const SizedBox(width: 8),
-        Flexible(
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              color: p.pillFill,
-              shape: AppShape.full,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              child: Text(
-                l.subQrBadge,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyle.caption2
-                    .of(context, emphasized: true)
-                    .copyWith(color: p.pillForeground, letterSpacing: 0.5),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: p.pillFill,
+                shape: AppShape.full.copyWith(
+                  side: p.isGlass
+                      ? BorderSide(color: p.tileBorder)
+                      : BorderSide.none,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    l.subQrBadge,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyle.caption2
+                        .of(context, emphasized: true)
+                        .copyWith(color: p.pillForeground, letterSpacing: 0.4),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildPlanTile(
+    BuildContext context,
+    _QrPosterPalette p, {
+    required String label,
+    required String value,
+    double? usage,
+  }) {
+    const tabular = [FontFeature.tabularFigures()];
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: p.tileFill,
+        shape: AppShape.md.copyWith(side: BorderSide(color: p.tileBorder)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 4,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyle.caption2
+                    .of(context)
+                    .copyWith(color: p.subtitle),
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyle.caption1
+                    .of(context, emphasized: true)
+                    .copyWith(color: p.title, fontFeatures: tabular),
+              ),
+            ),
+            if (usage != null)
+              ClipPath.shape(
+                shape: AppShape.full,
+                child: SizedBox(
+                  height: 4,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: p.progressTrack,
+                      shape: AppShape.full,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: usage.clamp(0.03, 1.0),
+                        heightFactor: 1,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: p.progressFill,
+                            shape: AppShape.full,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -264,114 +424,43 @@ class ProfileQrPosterCard extends StatelessWidget {
     final l = context.appLocalizations;
     final used = info.upload + info.download;
     final hasTotal = info.total > 0;
-    final usage = info.usage;
     final expire = info.expireDate;
-    const tabular = [FontFeature.tabularFigures()];
-    return Row(
-      spacing: 8,
-      children: [
-        if (hasTotal)
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (hasTotal)
+            Expanded(
+              flex: 13,
+              child: _buildPlanTile(
+                context,
+                p,
+                label: l.subQrTrafficLabel,
+                value: '${used.traffic.show} / ${info.total.traffic.show}',
+                usage: info.usage,
+              ),
+            ),
           Expanded(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: p.tileFill,
-                shape: AppShape.md,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      l.subQrTrafficLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption2
-                          .of(context)
-                          .copyWith(color: p.subtitle),
-                    ),
-                    Text(
-                      '${used.traffic.show} / ${info.total.traffic.show}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyle.caption1
-                          .of(context, emphasized: true)
-                          .copyWith(color: p.title, fontFeatures: tabular),
-                    ),
-                    if (usage != null)
-                      ClipPath.shape(
-                        shape: AppShape.full,
-                        child: SizedBox(
-                          height: 4,
-                          child: DecoratedBox(
-                            decoration: ShapeDecoration(
-                              color: p.progressTrack,
-                              shape: AppShape.full,
-                            ),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: FractionallySizedBox(
-                                widthFactor: usage.clamp(0.03, 1.0),
-                                heightFactor: 1,
-                                child: DecoratedBox(
-                                  decoration: ShapeDecoration(
-                                    color: p.progressFill,
-                                    shape: AppShape.full,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+            flex: 10,
+            child: _buildPlanTile(
+              context,
+              p,
+              label: l.subQrExpireLabel,
+              value: expire != null
+                  ? formatProfileQrDate(expire)
+                  : l.subQrUnlimited,
             ),
           ),
-        Expanded(
-          child: DecoratedBox(
-            decoration: ShapeDecoration(color: p.tileFill, shape: AppShape.md),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(
-                    l.subQrExpireLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.caption2
-                        .of(context)
-                        .copyWith(color: p.subtitle),
-                  ),
-                  Text(
-                    expire != null
-                        ? formatProfileQrDate(expire)
-                        : l.subQrUnlimited,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.caption1
-                        .of(context, emphasized: true)
-                        .copyWith(color: p.title, fontFeatures: tabular),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildQrStage(BuildContext context, _QrPosterPalette p) {
     final l = context.appLocalizations;
     final fits = QrCodeView.fits(qrData);
+    final qrSize = math.min(220.0, math.max(168.0, width - 92.0));
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: Colors.white,
@@ -382,7 +471,7 @@ class ProfileQrPosterCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: fits
-            ? QrCodeView(data: qrData, size: 224)
+            ? QrCodeView(data: qrData, size: qrSize)
             : Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
@@ -400,7 +489,10 @@ class ProfileQrPosterCard extends StatelessWidget {
   Widget _buildHostPill(BuildContext context, _QrPosterPalette p) {
     return Center(
       child: DecoratedBox(
-        decoration: ShapeDecoration(color: p.tileFill, shape: AppShape.full),
+        decoration: ShapeDecoration(
+          color: p.tileFill,
+          shape: AppShape.full.copyWith(side: BorderSide(color: p.tileBorder)),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: Row(
@@ -436,19 +528,24 @@ class ProfileQrPosterCard extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            '$appName $ver',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.caption2
-                .of(context, emphasized: true)
-                .copyWith(color: p.subtitle),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '$appName $ver',
+              maxLines: 1,
+              softWrap: false,
+              style: AppTextStyle.caption2
+                  .of(context, emphasized: true)
+                  .copyWith(color: p.subtitle),
+            ),
           ),
         ),
         const SizedBox(width: 8),
         Text(
           dateText,
           maxLines: 1,
+          softWrap: false,
           style: AppTextStyle.caption2
               .of(context)
               .copyWith(
@@ -460,113 +557,190 @@ class ProfileQrPosterCard extends StatelessWidget {
     );
   }
 
+  Widget _buildBackdrop(_QrPosterPalette p) {
+    final gradient = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [p.backdropTop, p.backdropBottom],
+        ),
+      ),
+    );
+    final wp = wallpaper;
+    final wpPath = wp?.path;
+    final hasWallpaper = wp != null && wpPath != null && wpPath.isNotEmpty;
+    final baseLayer = p.isGlass
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              gradient,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.85, -0.85),
+                    radius: 1.05,
+                    colors: [p.glowPrimary, p.glowPrimary.withValues(alpha: 0)],
+                  ),
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.9, 0.9),
+                    radius: 1.0,
+                    colors: [
+                      p.glowSecondary,
+                      p.glowSecondary.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          )
+        : gradient;
+    if (!hasWallpaper) return baseLayer;
+    final image = Image.file(
+      File(wpPath),
+      key: ValueKey('qr_wp:$wpPath:${wp.revision}'),
+      cacheWidth: 720,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => baseLayer,
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (p.backdropBlurSigma > 0)
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: p.backdropBlurSigma,
+              sigmaY: p.backdropBlurSigma,
+            ),
+            child: image,
+          )
+        else
+          image,
+        ColoredBox(color: p.wallpaperScrim),
+      ],
+    );
+  }
+
+  Widget _buildInnerSurface(
+    _QrPosterPalette p,
+    RoundedSuperellipseBorder shape,
+    Widget content,
+  ) {
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [p.sheen, p.sheen.withValues(alpha: 0)],
+          stops: const [0.0, 0.52],
+        ),
+      ),
+      child: content,
+    );
+    final clipped = ClipPath.shape(
+      shape: shape,
+      child: p.isGlass
+          ? BackdropFilter(
+              filter: ui.ImageFilter.blur(
+                sigmaX: p.blurSigma,
+                sigmaY: p.blurSigma,
+              ),
+              child: surface,
+            )
+          : surface,
+    );
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: p.cardFill,
+        shape: shape.copyWith(side: BorderSide(color: p.cardBorder)),
+        shadows: [
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: clipped,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final p = _QrPosterPalette.resolve(theme, context.colorScheme.primary);
+    final p = _QrPosterPalette.fromTheme(context.colorScheme, glassMode);
     final info = subscriptionInfo;
     final hasPlan = info != null && (info.total > 0 || info.expire > 0);
     final dateText = formatProfileQrDate(createdAt ?? DateTime.now());
     final ver =
         versionLabel ?? installedVersionLabel(globalState.packageInfo.version);
     final cardShape = AppShape.all(AppCorner.xl);
+    final innerPadding = width < 330 ? 14.0 : 16.0;
+
+    final body = Padding(
+      padding: EdgeInsets.fromLTRB(innerPadding, 15, innerPadding, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeader(context, p),
+          const SizedBox(height: 12),
+          Text(
+            displayName.trim().isEmpty ? appName : displayName.trim(),
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.title3
+                .of(context, emphasized: true)
+                .copyWith(color: p.title, height: 1.22),
+          ),
+          if (showHost && host.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildHostPill(context, p),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(height: 1, child: ColoredBox(color: p.divider)),
+          const SizedBox(height: 14),
+          Center(child: _buildQrStage(context, p)),
+          const SizedBox(height: 10),
+          Text(
+            embedName ? l.subQrScanHintNamed : l.subQrScanHint,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.caption2
+                .of(context)
+                .copyWith(color: p.subtitle),
+          ),
+          if (showPlanInfo && hasPlan) ...[
+            const SizedBox(height: 12),
+            _buildPlanStrip(context, p, info),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(height: 1, child: ColoredBox(color: p.divider)),
+          const SizedBox(height: 10),
+          _buildFooter(context, p, ver: ver, dateText: dateText),
+        ],
+      ),
+    );
 
     return SizedBox(
-      width: cardWidth,
+      width: width,
       child: ClipPath.shape(
         shape: cardShape,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [p.backdropTop, p.backdropBottom],
+        child: Stack(
+          children: [
+            Positioned.fill(child: _buildBackdrop(p)),
+            Padding(
+              padding: EdgeInsets.all(width < 330 ? 12 : 14),
+              child: _buildInnerSurface(p, cardShape, body),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: p.cardFill,
-                shape: cardShape.copyWith(
-                  side: BorderSide(color: p.cardBorder),
-                ),
-                shadows: [
-                  BoxShadow(
-                    color: p.shadow,
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: ClipPath.shape(
-                shape: cardShape,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.center,
-                      colors: [p.sheen, p.sheen.withValues(alpha: 0)],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildHeader(context, p),
-                        const SizedBox(height: 14),
-                        Text(
-                          displayName.trim().isEmpty
-                              ? appName
-                              : displayName.trim(),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.title3
-                              .of(context, emphasized: true)
-                              .copyWith(color: p.title, height: 1.2),
-                        ),
-                        if (showHost && host.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          _buildHostPill(context, p),
-                        ],
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          height: 1,
-                          child: ColoredBox(color: p.divider),
-                        ),
-                        const SizedBox(height: 16),
-                        Center(child: _buildQrStage(context, p)),
-                        const SizedBox(height: 10),
-                        Text(
-                          embedName ? l.subQrScanHintNamed : l.subQrScanHint,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyle.caption2
-                              .of(context)
-                              .copyWith(color: p.subtitle),
-                        ),
-                        if (showPlanInfo && hasPlan) ...[
-                          const SizedBox(height: 12),
-                          _buildPlanStrip(context, p, info),
-                        ],
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 1,
-                          child: ColoredBox(color: p.divider),
-                        ),
-                        const SizedBox(height: 10),
-                        _buildFooter(context, p, ver: ver, dateText: dateText),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          ],
         ),
       ),
     );

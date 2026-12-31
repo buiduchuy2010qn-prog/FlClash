@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/release_asset.dart';
@@ -10,6 +11,8 @@ import 'package:fl_clash/views/about_details_section.dart';
 import 'package:fl_clash/views/about_update_card.dart';
 import 'package:fl_clash/views/developer.dart';
 import 'package:fl_clash/views/disclaimer.dart';
+import 'package:fl_clash/views/profiles/profile_qr_card.dart'
+    show liquidGlassModeOf;
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,6 +230,7 @@ class AboutView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
+    final colors = context.colorScheme;
     final isLoading = ref.watch(loadingProvider(LoadingTag.checkUpdate));
     final updateState = ref.watch(updateDownloadStateProvider);
     final updateChannel = ref.watch(
@@ -238,6 +242,8 @@ class AboutView extends ConsumerWidget {
     final coreStatus = ref.watch(coreStatusProvider);
     final separateCore = ref.watch(separateCoreProvider);
     final isSafeMode = ref.watch(safeModeProvider);
+    final wallpaper = ref.watch(wallpaperProvider);
+    final glassMode = liquidGlassModeOf(context);
     final commonAction = ref.read(commonActionProvider.notifier);
     final badgeRowHeight = AboutGlyphBadge.rowHeightOf(context);
 
@@ -270,7 +276,10 @@ class AboutView extends ConsumerWidget {
       safeMode: isSafeMode,
     );
 
-    return Scaffold(
+    final scaffold = Scaffold(
+      backgroundColor: wallpaper.hasWallpaper
+          ? SurfaceLevel.page.colorOf(colors).withValues(alpha: 0)
+          : null,
       isLoading: isLoading,
       title: l.about,
       body: ListView(
@@ -290,6 +299,7 @@ class AboutView extends ConsumerWidget {
             developerMode: developerMode,
             isCheckingUpdate: isLoading,
             updateState: updateState,
+            glassMode: glassMode,
             releaseTagUrl: aboutReleaseTagUrl(packageInfo.version),
             onCopyVersion: () => unawaited(
               dialogs.copy('$appName $versionLabel · #$buildNumber'),
@@ -330,6 +340,8 @@ class AboutView extends ConsumerWidget {
         ],
       ),
     );
+    if (!wallpaper.hasWallpaper) return scaffold;
+    return AboutWallpaperBackdrop(wallpaper: wallpaper, child: scaffold);
   }
 }
 
@@ -344,6 +356,7 @@ class _AboutHero extends StatelessWidget {
   final bool developerMode;
   final bool isCheckingUpdate;
   final UpdateDownload? updateState;
+  final LiquidGlassMode glassMode;
   final String releaseTagUrl;
   final VoidCallback onCopyVersion;
   final VoidCallback onCopyDiagnostics;
@@ -365,6 +378,7 @@ class _AboutHero extends StatelessWidget {
     required this.developerMode,
     required this.isCheckingUpdate,
     required this.updateState,
+    required this.glassMode,
     required this.releaseTagUrl,
     required this.onCopyVersion,
     required this.onCopyDiagnostics,
@@ -379,15 +393,32 @@ class _AboutHero extends StatelessWidget {
   static const _logoSize = 76.0;
   static const _logoInset = 11.0;
 
+  bool get _hasGlass => glassMode != LiquidGlassMode.none;
+  bool get _isUltra => glassMode == LiquidGlassMode.ultra;
+
   Widget _buildLogo(BuildContext context) {
     final colors = context.colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final fill = _hasGlass
+        ? (dark
+              ? Colors.white.withValues(alpha: _isUltra ? 0.11 : 0.07)
+              : Colors.white.withValues(alpha: _isUltra ? 0.76 : 0.84))
+        : context.raisedSurfaceLevel.colorOf(colors);
     return _DeveloperModeDetector(
       onEnterDeveloperMode: onEnterDeveloperMode,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: context.raisedSurfaceLevel.colorOf(colors),
+          color: fill,
           shape: AppShape.all(AppCorner.fit(_logoSize)).copyWith(
-            side: BorderSide(color: colors.primary.withValues(alpha: 0.24)),
+            side: BorderSide(
+              color: _hasGlass
+                  ? Colors.white.withValues(
+                      alpha: dark
+                          ? (_isUltra ? 0.22 : 0.14)
+                          : (_isUltra ? 0.86 : 0.70),
+                    )
+                  : colors.primary.withValues(alpha: 0.24),
+            ),
           ),
         ),
         child: Padding(
@@ -405,7 +436,12 @@ class _AboutHero extends StatelessWidget {
   Widget _buildPills(BuildContext context, {required WrapAlignment alignment}) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final mutedFill = context.raisedSurfaceLevel.colorOf(colors);
+    final dark = colors.brightness == Brightness.dark;
+    final mutedFill = _hasGlass
+        ? (dark
+              ? Colors.white.withValues(alpha: _isUltra ? 0.10 : 0.07)
+              : Colors.white.withValues(alpha: _isUltra ? 0.62 : 0.74))
+        : context.raisedSurfaceLevel.colorOf(colors);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -507,8 +543,54 @@ class _AboutHero extends StatelessWidget {
     );
   }
 
-  Widget _buildUpdateArea(BuildContext context) {
+  Widget _buildCheckUpdateButton(BuildContext context) {
     final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    if (!_hasGlass) {
+      return TonalButton(
+        key: const ValueKey('checkUpdateButton'),
+        size: TonalButtonSize.bar,
+        glyph: AppGlyphs.sync,
+        label: l.checkUpdate,
+        onPressed: isCheckingUpdate ? null : onCheckUpdate,
+      );
+    }
+    final enabled = !isCheckingUpdate;
+    final style = ButtonStyle.from(
+      backgroundColor: Colors.transparent,
+      disabledBackgroundColor: Colors.transparent,
+      foregroundColor: colors.onPrimary,
+      disabledForegroundColor: colors.onSurface.withValues(alpha: 0.38),
+      backgroundBuilder: LiquidGlass.buttonBackground(
+        (states) => states.contains(WidgetState.disabled)
+            ? LiquidGlassStyle.regular(colors)
+            : LiquidGlassStyle.tinted(colors, colors.primary),
+      ),
+      minimumSize: Size(140, TonalButtonSize.bar.button),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: AppShape.full,
+      pressLook: PressLook.none,
+    );
+    return ElasticPress(
+      enabled: enabled,
+      child: FilledButton.icon(
+        key: const ValueKey('checkUpdateButton'),
+        style: style,
+        onPressed: enabled ? onCheckUpdate : null,
+        icon: GlyphIcon(
+          AppGlyphs.sync,
+          size: 18,
+          fill: 1,
+          color: enabled
+              ? colors.onPrimary
+              : colors.onSurface.withValues(alpha: 0.38),
+        ),
+        label: Text(l.checkUpdate, maxLines: 1, softWrap: false),
+      ),
+    );
+  }
+
+  Widget _buildUpdateArea(BuildContext context) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
       child: switch (updateState) {
@@ -516,16 +598,11 @@ class _AboutHero extends StatelessWidget {
           key: const ValueKey('checkUpdateArea'),
           spacing: 10,
           children: [
-            TonalButton(
-              key: const ValueKey('checkUpdateButton'),
-              size: TonalButtonSize.bar,
-              glyph: AppGlyphs.sync,
-              label: l.checkUpdate,
-              onPressed: isCheckingUpdate ? null : onCheckUpdate,
-            ),
+            _buildCheckUpdateButton(context),
             AboutQuickActionsRow(
               releaseTagUrl: releaseTagUrl,
               onCopyDiagnostics: onCopyDiagnostics,
+              glassMode: glassMode,
             ),
           ],
         ),
@@ -533,6 +610,7 @@ class _AboutHero extends StatelessWidget {
           key: const ValueKey('updateProgressCard'),
           child: AboutUpdateProgressCard(
             updateState: state,
+            glassMode: glassMode,
             onCancel: onCancelUpdate,
             onInstall: onInstallUpdate,
             onDiscard: onDiscardUpdate,
@@ -545,70 +623,91 @@ class _AboutHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     final cardLevel = context.raisedSurfaceLevel;
     final cardShape = AppShape.all(AppCorner.xl);
-    return Padding(
-      padding: context.listInsets.page(top: 0),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: SurfaceScope(
-            level: cardLevel,
-            child: Builder(
-              builder: (context) {
-                return DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: cardLevel.colorOf(colors),
-                    shape: cardShape.copyWith(
-                      side: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: 0.55),
-                      ),
-                    ),
+    final baseCard = cardLevel.colorOf(colors);
+    final cardFill = _hasGlass
+        ? baseCard.withValues(
+            alpha: _isUltra ? (dark ? 0.54 : 0.64) : (dark ? 0.78 : 0.84),
+          )
+        : baseCard;
+    final borderColor = _hasGlass
+        ? Colors.white.withValues(
+            alpha: dark ? (_isUltra ? 0.22 : 0.14) : (_isUltra ? 0.84 : 0.68),
+          )
+        : colors.outlineVariant.withValues(alpha: 0.55);
+    final sheenColor = _hasGlass
+        ? Colors.white.withValues(
+            alpha: dark ? (_isUltra ? 0.10 : 0.05) : (_isUltra ? 0.42 : 0.24),
+          )
+        : colors.primary.withValues(alpha: 0.07);
+    final blurSigma = _isUltra ? 22.0 : 14.0;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: SurfaceScope(
+          level: cardLevel,
+          child: Builder(
+            builder: (context) {
+              final inner = DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [sheenColor, sheenColor.withValues(alpha: 0.0)],
+                    stops: const [0.0, 0.55],
                   ),
-                  child: ClipPath.shape(
-                    shape: cardShape,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            colors.primary.withValues(alpha: 0.07),
-                            colors.primary.withValues(alpha: 0.0),
-                          ],
-                          stops: const [0.0, 0.55],
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final horizontal = constraints.maxWidth >= 460;
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildIdentity(context, horizontal: horizontal),
-                                const SizedBox(height: 14),
-                                AboutRuntimeStrip(
-                                  coreStatus: coreStatus,
-                                  updateChannel: updateChannel,
-                                  buildNumber: buildNumber,
-                                  installModeLabel: installModeLabel,
-                                  isAndroid: isAndroid,
-                                  onCopyBuild: onCopyVersion,
-                                ),
-                                const SizedBox(height: 14),
-                                _buildUpdateArea(context),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final horizontal = constraints.maxWidth >= 460;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildIdentity(context, horizontal: horizontal),
+                          const SizedBox(height: 14),
+                          AboutRuntimeStrip(
+                            coreStatus: coreStatus,
+                            updateChannel: updateChannel,
+                            buildNumber: buildNumber,
+                            installModeLabel: installModeLabel,
+                            isAndroid: isAndroid,
+                            glassMode: glassMode,
+                            onCopyBuild: onCopyVersion,
+                          ),
+                          const SizedBox(height: 14),
+                          _buildUpdateArea(context),
+                        ],
+                      );
+                    },
                   ),
-                );
-              },
-            ),
+                ),
+              );
+              return DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: cardFill,
+                  shape: cardShape.copyWith(
+                    side: BorderSide(color: borderColor),
+                  ),
+                ),
+                child: ClipPath.shape(
+                  shape: cardShape,
+                  child: _hasGlass
+                      ? BackdropFilter(
+                          filter: ui.ImageFilter.blur(
+                            sigmaX: blurSigma,
+                            sigmaY: blurSigma,
+                          ),
+                          child: inner,
+                        )
+                      : inner,
+                ),
+              );
+            },
           ),
         ),
       ),

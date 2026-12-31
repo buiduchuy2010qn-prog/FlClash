@@ -8951,16 +8951,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subQrSubtitle => 'Lưu ảnh thẻ QR đẹp kèm tên gói sub';
 
   @override
-  String get subQrBadge => 'GÓI SUBSCRIPTION';
-
-  @override
-  String get subQrThemeLight => 'Sáng';
-
-  @override
-  String get subQrThemeDark => 'Tối';
-
-  @override
-  String get subQrThemeAccent => 'Chủ đề';
+  String get subQrBadge => 'GÓI SUB';
 
   @override
   String get subQrShowHost => 'Hiện tên miền';

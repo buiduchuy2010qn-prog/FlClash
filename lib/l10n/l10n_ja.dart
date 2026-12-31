@@ -8531,15 +8531,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get subQrBadge => 'サブスクリプション';
 
   @override
-  String get subQrThemeLight => 'ライト';
-
-  @override
-  String get subQrThemeDark => 'ダーク';
-
-  @override
-  String get subQrThemeAccent => 'アクセント';
-
-  @override
   String get subQrShowHost => 'ホストを表示';
 
   @override

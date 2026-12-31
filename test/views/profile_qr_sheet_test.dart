@@ -107,32 +107,73 @@ void main() {
     }
 
     testWidgets(
-      'renders subscription name, clean host, quota strip, and switches themes cleanly',
+      'syncs QR card with app theme and 3-tier LiquidGlassMode without extra theme selector',
       (tester) async {
-        final container = setupContainer(tester, size: const Size(375, 812));
+        for (final (quality, expectedMode) in const [
+          (null, LiquidGlassMode.none),
+          (LiquidGlassQuality.standard, LiquidGlassMode.standard),
+          (LiquidGlassQuality.ultra, LiquidGlassMode.ultra),
+        ]) {
+          final container = setupContainer(tester, size: const Size(375, 812));
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: TestApp(
+                themeMode: ThemeMode.dark,
+                liquidGlass: quality,
+                child: const ProfileQrSheet(profile: sampleProfile),
+              ),
+            ),
+          );
+          await tester.pump();
+          final l10n = currentAppLocalizations;
+
+          expect(find.byType(ProfileQrPosterCard), findsOneWidget);
+          expect(
+            tester
+                .widget<ProfileQrPosterCard>(find.byType(ProfileQrPosterCard))
+                .glassMode,
+            expectedMode,
+          );
+          expect(find.byType(ConnectedButtonGroup), findsNothing);
+          expect(find.text('Viettel VIP 4G'), findsOneWidget);
+          expect(find.text('sub.provider.vn'), findsAtLeastNWidgets(1));
+          expect(find.textContaining('secret999'), findsNothing);
+          expect(find.text(l10n.subQrTrafficLabel), findsOneWidget);
+          expect(find.text(l10n.subQrExpireLabel), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'renders Vietnamese ultra-glass QR sheet on 360dp phone at 1.3x text scale without clipping',
+      (tester) async {
+        final container = setupContainer(tester, size: const Size(360, 800));
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
-            child: const TestApp(
+            child: TestApp(
+              locale: const Locale('vi'),
               themeMode: ThemeMode.dark,
-              child: ProfileQrSheet(profile: sampleProfile),
+              liquidGlass: LiquidGlassQuality.ultra,
+              child: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: const TextScaler.linear(1.3)),
+                  child: const ProfileQrSheet(profile: sampleProfile),
+                ),
+              ),
             ),
           ),
         );
         await tester.pump();
-        final l10n = currentAppLocalizations;
 
-        expect(find.byType(ProfileQrPosterCard), findsOneWidget);
-        expect(find.text('Viettel VIP 4G'), findsOneWidget);
-        expect(find.text('sub.provider.vn'), findsAtLeastNWidgets(1));
-        expect(find.textContaining('secret999'), findsNothing);
-        expect(find.text(l10n.subQrTrafficLabel), findsOneWidget);
-        expect(find.text(l10n.subQrExpireLabel), findsOneWidget);
-
-        await tester.tap(find.text(l10n.subQrThemeLight));
-        await tester.pump();
-        await tester.tap(find.text(l10n.subQrThemeAccent));
-        await tester.pump();
+        expect(find.text('GÓI SUB'), findsOneWidget);
+        expect(find.text('Lưu ảnh QR'), findsOneWidget);
+        expect(find.text('Dung lượng'), findsOneWidget);
+        expect(find.text('Hạn dùng'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -28,6 +29,7 @@ class AboutPill extends StatelessWidget {
     final text = Text(
       label,
       maxLines: 1,
+      softWrap: false,
       overflow: TextOverflow.ellipsis,
       style: AppTextStyle.caption1
           .of(context, emphasized: true)
@@ -43,10 +45,12 @@ class AboutPill extends StatelessWidget {
             ExcludeSemantics(
               child: GlyphIcon(icon, size: 12, color: foregroundColor),
             ),
-            Flexible(child: text),
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: text),
+            ),
           ],
         ),
-        null => text,
+        null => FittedBox(fit: BoxFit.scaleDown, child: text),
       },
     );
     if (onTap == null) {
@@ -58,10 +62,11 @@ class AboutPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticsLabel ?? label,
-      child: Card(
-        shape: AppShape.full,
+      child: PressSurface(
         fill: color,
-        padding: EdgeInsets.zero,
+        shape: AppShape.full,
+        minimum: const BoxConstraints(),
+        tapTarget: Size.zero,
         onPressed: onTap,
         child: content,
       ),
@@ -75,6 +80,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
   final VoidCallback onInstall;
   final VoidCallback onDiscard;
   final String? currentVersion;
+  final LiquidGlassMode glassMode;
 
   const AboutUpdateProgressCard({
     super.key,
@@ -83,6 +89,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
     required this.onInstall,
     required this.onDiscard,
     this.currentVersion,
+    this.glassMode = LiquidGlassMode.none,
   });
 
   Widget _buildBadge(Color trackColor, Color iconColor, Color accent) {
@@ -200,7 +207,14 @@ class AboutUpdateProgressCard extends StatelessWidget {
                 shape: AppShape.full,
               ),
               onPressed: onInstall,
-              child: Text(appLocalizations.updateInstallNow),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  appLocalizations.updateInstallNow,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
             ),
           ),
           TonalButton(
@@ -218,6 +232,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    final dark = colorScheme.brightness == Brightness.dark;
     final appLocalizations = context.appLocalizations;
     final currentVer =
         currentVersion ?? installedVersionName(globalState.packageInfo.version);
@@ -231,9 +246,20 @@ class AboutUpdateProgressCard extends StatelessWidget {
     final iconColor = isSuccessTone
         ? colorScheme.onSuccessContainer
         : colorScheme.onPrimaryContainer;
+    final hasGlass = glassMode != LiquidGlassMode.none;
+    final ultra = glassMode == LiquidGlassMode.ultra;
     final borderColor = isSuccessTone
-        ? colorScheme.success.withValues(alpha: 0.35)
-        : colorScheme.outlineVariant;
+        ? colorScheme.success.withValues(alpha: 0.42)
+        : (hasGlass
+              ? Colors.white.withValues(
+                  alpha: dark ? (ultra ? 0.18 : 0.12) : (ultra ? 0.80 : 0.65),
+                )
+              : colorScheme.outlineVariant);
+    final cardFill = hasGlass
+        ? (dark
+              ? Colors.white.withValues(alpha: ultra ? 0.09 : 0.06)
+              : Colors.white.withValues(alpha: ultra ? 0.62 : 0.74))
+        : context.raisedSurfaceLevel.colorOf(colorScheme);
     final title = switch (updateState) {
       UpdateDownloading() => appLocalizations.downloadingUpdate,
       UpdateVerifying() => appLocalizations.updateVerifying,
@@ -253,7 +279,7 @@ class AboutUpdateProgressCard extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 420),
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: context.raisedSurfaceLevel.colorOf(colorScheme),
+          color: cardFill,
           shape: cardShape.copyWith(side: BorderSide(color: borderColor)),
         ),
         child: Padding(
@@ -263,21 +289,24 @@ class AboutUpdateProgressCard extends StatelessWidget {
             spacing: 12,
             children: [
               Row(
-                spacing: 12,
+                spacing: 10,
                 children: [
                   _buildBadge(trackColor, iconColor, accent),
                   Expanded(
                     child: Text(
                       title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.headline.of(context),
                     ),
                   ),
-                  AboutPill(
-                    label: '$currentVer → $targetVer',
-                    color: trackColor,
-                    foregroundColor: iconColor,
+                  Flexible(
+                    flex: 0,
+                    child: AboutPill(
+                      label: '$currentVer → $targetVer',
+                      color: trackColor,
+                      foregroundColor: iconColor,
+                    ),
                   ),
                 ],
               ),

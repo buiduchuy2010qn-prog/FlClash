@@ -8380,15 +8380,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subQrBadge => '订阅配置';
 
   @override
-  String get subQrThemeLight => '浅色';
-
-  @override
-  String get subQrThemeDark => '深色';
-
-  @override
-  String get subQrThemeAccent => '主题色';
-
-  @override
   String get subQrShowHost => '显示域名';
 
   @override

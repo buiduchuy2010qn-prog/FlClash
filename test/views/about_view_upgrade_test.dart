@@ -160,6 +160,57 @@ void main() {
       ),
     );
 
+    testWidgets(
+      'renders Vietnamese liquid glass AboutView on 360dp phone at 1.3x scale with aligned pills',
+      (tester) async {
+        final container = setupContainer(tester, size: const Size(360, 800));
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TestApp(
+              locale: const Locale('vi'),
+              themeMode: ThemeMode.dark,
+              liquidGlass: LiquidGlassQuality.ultra,
+              child: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: const TextScaler.linear(1.3)),
+                  child: const AboutView(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Bản Fork Việt'), findsOneWidget);
+        expect(find.text('Nhân xử lý'), findsAtLeastNWidgets(1));
+        expect(find.text('Đang chạy'), findsAtLeastNWidgets(1));
+        expect(find.text('OTA'), findsOneWidget);
+        expect(find.text('#2026123023'), findsOneWidget);
+        expect(find.text('Kiểm tra cập nhật'), findsOneWidget);
+        expect(find.text('Trang tải'), findsOneWidget);
+        expect(find.text('Nhật ký'), findsOneWidget);
+        expect(find.text('Sao chép'), findsOneWidget);
+
+        final versionPillHeight = tester
+            .getSize(find.widgetWithText(AboutPill, 'v0.9.102'))
+            .height;
+        final licensePillHeight = tester
+            .getSize(find.widgetWithText(AboutPill, 'GPL-3.0'))
+            .height;
+        expect(
+          (versionPillHeight - licensePillHeight).abs(),
+          lessThanOrEqualTo(1.5),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('copies diagnostics and unlocks Developer shortcut pill', (
       tester,
     ) async {

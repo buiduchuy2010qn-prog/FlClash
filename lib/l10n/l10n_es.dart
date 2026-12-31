@@ -8991,15 +8991,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get subQrBadge => 'SUSCRIPCIÓN';
 
   @override
-  String get subQrThemeLight => 'Claro';
-
-  @override
-  String get subQrThemeDark => 'Oscuro';
-
-  @override
-  String get subQrThemeAccent => 'Tema';
-
-  @override
   String get subQrShowHost => 'Mostrar dominio';
 
   @override

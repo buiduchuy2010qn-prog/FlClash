@@ -8616,15 +8616,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subQrBadge => '구독 프로필';
 
   @override
-  String get subQrThemeLight => '라이트';
-
-  @override
-  String get subQrThemeDark => '다크';
-
-  @override
-  String get subQrThemeAccent => '테마색';
-
-  @override
   String get subQrShowHost => '호스트 표시';
 
   @override

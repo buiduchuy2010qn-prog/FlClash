@@ -8925,15 +8925,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get subQrBadge => 'ПОДПИСКА';
 
   @override
-  String get subQrThemeLight => 'Светлая';
-
-  @override
-  String get subQrThemeDark => 'Тёмная';
-
-  @override
-  String get subQrThemeAccent => 'Акцент';
-
-  @override
   String get subQrShowHost => 'Показать домен';
 
   @override

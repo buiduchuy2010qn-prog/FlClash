@@ -6,6 +6,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/providers/wallpaper.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -156,6 +157,7 @@ class AboutRuntimeStrip extends StatelessWidget {
   final String buildNumber;
   final String installModeLabel;
   final bool isAndroid;
+  final LiquidGlassMode glassMode;
   final VoidCallback onCopyBuild;
 
   const AboutRuntimeStrip({
@@ -165,6 +167,7 @@ class AboutRuntimeStrip extends StatelessWidget {
     required this.buildNumber,
     required this.installModeLabel,
     required this.isAndroid,
+    this.glassMode = LiquidGlassMode.none,
     required this.onCopyBuild,
   });
 
@@ -177,41 +180,68 @@ class AboutRuntimeStrip extends StatelessWidget {
       CoreStatus.connecting => colors.warning,
       CoreStatus.disconnected => colors.onSurfaceVariant,
     };
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(
-          child: _RuntimeTile(
-            label: l.aboutCoreEngine,
-            value: aboutCoreStatusLabel(l, coreStatus),
-            leading: _StatusDot(color: statusColor),
-          ),
-        ),
-        Expanded(
-          child: _RuntimeTile(
-            label: 'OTA',
-            value: '${updateChannel.label} · SHA-256',
-            leading: GlyphIcon(
-              AppGlyphs.verified,
-              size: 13,
-              color: colors.primary,
+    final coreTile = _RuntimeTile(
+      label: l.aboutCoreEngine,
+      value: aboutCoreStatusLabel(l, coreStatus),
+      leading: _StatusDot(color: statusColor),
+      glassMode: glassMode,
+    );
+    final otaTile = _RuntimeTile(
+      label: 'OTA',
+      value: '${updateChannel.label} · SHA-256',
+      leading: GlyphIcon(AppGlyphs.verified, size: 13, color: colors.primary),
+      glassMode: glassMode,
+    );
+    final buildTile = _RuntimeTile(
+      label: installModeLabel,
+      value: '#$buildNumber',
+      leading: GlyphIcon(
+        isAndroid ? AppGlyphs.devices : AppGlyphs.computer,
+        size: 13,
+        color: colors.onSurfaceVariant,
+      ),
+      trailing: GlyphIcon(
+        AppGlyphs.copy,
+        size: 13,
+        color: colors.onSurfaceVariant,
+      ),
+      tabular: true,
+      glassMode: glassMode,
+      onTap: onCopyBuild,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 460) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Expanded(child: coreTile),
+                Expanded(child: otaTile),
+                Expanded(child: buildTile),
+              ],
             ),
-          ),
-        ),
-        Expanded(
-          child: _RuntimeTile(
-            label: installModeLabel,
-            value: '#$buildNumber',
-            leading: GlyphIcon(
-              isAndroid ? AppGlyphs.devices : AppGlyphs.computer,
-              size: 13,
-              color: colors.onSurfaceVariant,
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Expanded(child: coreTile),
+                  Expanded(child: otaTile),
+                ],
+              ),
             ),
-            tabular: true,
-            onTap: onCopyBuild,
-          ),
-        ),
-      ],
+            buildTile,
+          ],
+        );
+      },
     );
   }
 }
@@ -238,60 +268,93 @@ class _RuntimeTile extends StatelessWidget {
   final String label;
   final String value;
   final Widget leading;
+  final Widget? trailing;
   final bool tabular;
+  final LiquidGlassMode glassMode;
   final VoidCallback? onTap;
 
   const _RuntimeTile({
     required this.label,
     required this.value,
     required this.leading,
+    this.trailing,
     this.tabular = false,
+    this.glassMode = LiquidGlassMode.none,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final fill = context.raisedSurfaceLevel.colorOf(colors);
-    final shape = AppShape.md.copyWith(
-      side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.45)),
+    final dark = colors.brightness == Brightness.dark;
+    final hasGlass = glassMode != LiquidGlassMode.none;
+    final ultra = glassMode == LiquidGlassMode.ultra;
+    final fill = hasGlass
+        ? (dark
+              ? Colors.white.withValues(alpha: ultra ? 0.09 : 0.06)
+              : Colors.white.withValues(alpha: ultra ? 0.58 : 0.72))
+        : context.raisedSurfaceLevel.colorOf(colors);
+    final side = BorderSide(
+      color: hasGlass
+          ? Colors.white.withValues(
+              alpha: dark ? (ultra ? 0.18 : 0.12) : (ultra ? 0.80 : 0.65),
+            )
+          : colors.outlineVariant.withValues(alpha: 0.45),
     );
+    final shape = AppShape.md.copyWith(side: side);
     final body = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        spacing: 2,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      child: Row(
+        spacing: 8,
         children: [
-          Row(
-            spacing: 5,
-            children: [
-              leading,
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.caption2
-                      .of(context)
-                      .copyWith(color: colors.onSurfaceVariant),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 3,
+              children: [
+                Row(
+                  spacing: 5,
+                  children: [
+                    leading,
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTextStyle.caption2
+                              .of(context)
+                              .copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyle.footnote
-                .of(context, emphasized: true)
-                .copyWith(
-                  color: colors.onSurface,
-                  fontFeatures: tabular
-                      ? const [FontFeature.tabularFigures()]
-                      : null,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: colors.onSurface,
+                          fontFeatures: tabular
+                              ? const [FontFeature.tabularFigures()]
+                              : null,
+                        ),
+                  ),
                 ),
+              ],
+            ),
           ),
+          if (trailing case final end?) ExcludeSemantics(child: end),
         ],
       ),
     );
@@ -304,10 +367,12 @@ class _RuntimeTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '$label $value',
-      child: Card(
-        shape: shape,
+      child: PressSurface(
         fill: fill,
-        padding: EdgeInsets.zero,
+        shape: AppShape.md,
+        side: side,
+        minimum: const BoxConstraints(),
+        tapTarget: Size.zero,
         onPressed: onTap,
         child: body,
       ),
@@ -318,12 +383,66 @@ class _RuntimeTile extends StatelessWidget {
 class AboutQuickActionsRow extends StatelessWidget {
   final String releaseTagUrl;
   final VoidCallback onCopyDiagnostics;
+  final LiquidGlassMode glassMode;
 
   const AboutQuickActionsRow({
     super.key,
     required this.releaseTagUrl,
     required this.onCopyDiagnostics,
+    this.glassMode = LiquidGlassMode.none,
   });
+
+  Widget _buildAction(
+    BuildContext context, {
+    required Glyph glyph,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    if (glassMode == LiquidGlassMode.none) {
+      return TonalButton(
+        size: TonalButtonSize.section,
+        glyph: glyph,
+        label: label,
+        onPressed: onPressed,
+      );
+    }
+    final colors = context.colorScheme;
+    return ElasticPress(
+      child: LiquidGlass(
+        style: LiquidGlassStyle.regular(colors),
+        child: PressSurface(
+          fill: Colors.transparent,
+          shape: AppShape.full,
+          minimum: const BoxConstraints(minHeight: 36),
+          tapTarget: Size.zero,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          onPressed: onPressed,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              ExcludeSemantics(
+                child: GlyphIcon(
+                  glyph,
+                  size: 16,
+                  fill: 1,
+                  color: colors.onSurface,
+                ),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: colors.onSurface),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -333,20 +452,20 @@ class AboutQuickActionsRow extends StatelessWidget {
       runSpacing: 8,
       alignment: WrapAlignment.center,
       children: [
-        TonalButton(
-          size: TonalButtonSize.section,
+        _buildAction(
+          context,
           glyph: AppGlyphs.cloudDownload,
           label: l.aboutQuickPortal,
           onPressed: () => unawaited(dialogs.openUrl(aboutPortalUrl)),
         ),
-        TonalButton(
-          size: TonalButtonSize.section,
+        _buildAction(
+          context,
           glyph: AppGlyphs.logs,
           label: l.aboutQuickChangelog,
           onPressed: () => unawaited(dialogs.openUrl(releaseTagUrl)),
         ),
-        TonalButton(
-          size: TonalButtonSize.section,
+        _buildAction(
+          context,
           glyph: AppGlyphs.copy,
           label: l.aboutQuickCopy,
           onPressed: onCopyDiagnostics,
@@ -399,7 +518,7 @@ class AboutSystemSection extends StatelessWidget {
           title: Text(l.aboutVersionBuild),
           subtitle: Text(
             versionDetail,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const GlyphIcon(AppGlyphs.copy, size: 18),
@@ -412,7 +531,7 @@ class AboutSystemSection extends StatelessWidget {
           title: Text(l.aboutPlatformArch),
           subtitle: Text(
             platformDetail,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const GlyphIcon(AppGlyphs.copy, size: 18),
@@ -431,7 +550,7 @@ class AboutSystemSection extends StatelessWidget {
           title: Text(l.aboutCoreEngine),
           subtitle: Text(
             coreDetail,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const GlyphIcon(AppGlyphs.copy, size: 18),
@@ -446,7 +565,7 @@ class AboutSystemSection extends StatelessWidget {
           title: Text(l.aboutReleaseVerify),
           subtitle: Text(
             verifySubtitle,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           trailing: GlyphIcon(
@@ -464,7 +583,7 @@ class AboutSystemSection extends StatelessWidget {
           title: Text(l.aboutCopyDiagnostics),
           subtitle: Text(
             l.aboutTapToCopyHint,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const GlyphIcon(AppGlyphs.copy, size: 18),
@@ -505,6 +624,47 @@ class AboutFooter extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class AboutWallpaperBackdrop extends StatelessWidget {
+  final WallpaperState wallpaper;
+  final Widget child;
+
+  const AboutWallpaperBackdrop({
+    super.key,
+    required this.wallpaper,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final path = wallpaper.path;
+    if (path == null || path.isEmpty) return child;
+    final pageColor = SurfaceLevel.page.colorOf(context.colorScheme);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: Image.file(
+            File(path),
+            key: ValueKey(
+              'about_wp:$path:${wallpaper.revision}:${wallpaper.quality.maxPixels}',
+            ),
+            cacheWidth: wallpaper.quality.maxPixels,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => ColoredBox(color: pageColor),
+          ),
+        ),
+        Positioned.fill(
+          child: ColoredBox(
+            color: pageColor.withValues(alpha: wallpaper.scrimOpacity),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }

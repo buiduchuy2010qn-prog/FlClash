@@ -15395,24 +15395,6 @@ abstract class AppLocalizations {
   /// **'SUBSCRIPTION'**
   String get subQrBadge;
 
-  /// No description provided for @subQrThemeLight.
-  ///
-  /// In en, this message translates to:
-  /// **'Light'**
-  String get subQrThemeLight;
-
-  /// No description provided for @subQrThemeDark.
-  ///
-  /// In en, this message translates to:
-  /// **'Dark'**
-  String get subQrThemeDark;
-
-  /// No description provided for @subQrThemeAccent.
-  ///
-  /// In en, this message translates to:
-  /// **'Accent'**
-  String get subQrThemeAccent;
-
   /// No description provided for @subQrShowHost.
   ///
   /// In en, this message translates to:
