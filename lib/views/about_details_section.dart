@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/release_asset.dart';
@@ -287,7 +288,9 @@ class _RuntimeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final fill = SurfaceLevel.block.colorOf(colors);
+    final fill = glassMode != LiquidGlassMode.none
+        ? glassFillOf(colors)
+        : SurfaceLevel.block.colorOf(colors);
     final shape = AppShape.all(DashboardCorner.block);
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -393,44 +396,34 @@ class AboutQuickActionsRow extends StatelessWidget {
       );
     }
     final colors = context.colorScheme;
-    return ElasticPress(
-      child: LiquidGlass(
-        style: LiquidGlassStyle.regular(colors),
-        child: PressSurface(
-          fill: Colors.transparent,
-          shape: AppShape.full,
-          minimum: const BoxConstraints(minHeight: 36),
-          tapTarget: Size.zero,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          onPressed: onPressed,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              ExcludeSemantics(
-                child: GlyphIcon(
-                  glyph,
-                  size: 16,
-                  fill: 1,
-                  color: colors.onSurface,
-                ),
-              ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: AppTextStyle.footnote
-                        .of(context, emphasized: true)
-                        .copyWith(color: colors.onSurface),
-                  ),
-                ),
-              ),
-            ],
+    return PressSurface(
+      fill: glassFillOf(colors),
+      shape: AppShape.full,
+      minimum: const BoxConstraints(minHeight: 36),
+      tapTarget: Size.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      onPressed: onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          ExcludeSemantics(
+            child: GlyphIcon(glyph, size: 16, fill: 1, color: colors.onSurface),
           ),
-        ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyle.footnote
+                    .of(context, emphasized: true)
+                    .copyWith(color: colors.onSurface),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -658,4 +651,69 @@ class AboutWallpaperBackdrop extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Soft ambient primary glow placed behind the About page's [AlertGlassSurface]
+/// when Liquid Glass is active without a custom wallpaper, giving the real GPU
+/// shader subtle luminous depth to refract through the glass.
+class AboutGlassAura extends StatelessWidget {
+  final Color color;
+  final bool ultra;
+
+  const AboutGlassAura({super.key, required this.color, required this.ultra});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.colorScheme.brightness == Brightness.dark;
+    final topAlpha = ultra ? (dark ? 0.34 : 0.20) : (dark ? 0.24 : 0.14);
+    final bottomAlpha = ultra ? (dark ? 0.26 : 0.15) : (dark ? 0.18 : 0.10);
+    return CustomPaint(
+      painter: _AboutGlassAuraPainter(
+        color: color,
+        topAlpha: topAlpha,
+        bottomAlpha: bottomAlpha,
+      ),
+    );
+  }
+}
+
+class _AboutGlassAuraPainter extends CustomPainter {
+  final Color color;
+  final double topAlpha;
+  final double bottomAlpha;
+
+  const _AboutGlassAuraPainter({
+    required this.color,
+    required this.topAlpha,
+    required this.bottomAlpha,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final centerX = size.width / 2;
+    final heroHalfW = math.min(300.0, size.width * 0.45);
+    final topRadius = math.min(126.0, size.width * 0.28);
+    final bottomRadius = math.min(112.0, size.width * 0.24);
+    canvas.drawCircle(
+      Offset(centerX + heroHalfW * 0.54, 132),
+      topRadius,
+      Paint()
+        ..color = color.withValues(alpha: topAlpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 64),
+    );
+    canvas.drawCircle(
+      Offset(centerX - heroHalfW * 0.26, 308),
+      bottomRadius,
+      Paint()
+        ..color = color.withValues(alpha: bottomAlpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 58),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AboutGlassAuraPainter old) =>
+      old.color != color ||
+      old.topAlpha != topAlpha ||
+      old.bottomAlpha != bottomAlpha;
 }

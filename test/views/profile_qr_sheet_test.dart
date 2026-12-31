@@ -19,8 +19,8 @@ void main() {
     globalState.packageInfo = PackageInfo(
       appName: 'FlClash',
       packageName: 'com.follow.clash',
-      version: '0.9.103',
-      buildNumber: '2026123101',
+      version: '0.9.106',
+      buildNumber: '2027010101',
     );
   });
 
@@ -112,7 +112,7 @@ void main() {
     });
   });
 
-  group('ProfileQrSheet widget flows', () {
+  group('ProfileQrSheet floating AlertDialog glass flows', () {
     const sampleProfile = Profile(
       id: 42,
       type: ProfileType.url,
@@ -142,12 +142,12 @@ void main() {
     }
 
     testWidgets(
-      'syncs QR card with app theme and 3-tier LiquidGlassMode without extra theme selector',
+      'renders real Prism UI AlertDialog across all 3 LiquidGlass tiers without extra theme selector',
       (tester) async {
-        for (final (quality, expectedMode) in const [
-          (null, LiquidGlassMode.none),
-          (LiquidGlassQuality.standard, LiquidGlassMode.standard),
-          (LiquidGlassQuality.ultra, LiquidGlassMode.ultra),
+        for (final quality in const [
+          null,
+          LiquidGlassQuality.standard,
+          LiquidGlassQuality.ultra,
         ]) {
           final container = setupContainer(tester, size: const Size(375, 812));
           await tester.pumpWidget(
@@ -163,26 +163,54 @@ void main() {
           await tester.pump();
           final l10n = currentAppLocalizations;
 
-          expect(find.byType(ProfileQrPosterCard), findsOneWidget);
-          expect(
-            tester
-                .widget<ProfileQrPosterCard>(find.byType(ProfileQrPosterCard))
-                .glassMode,
-            expectedMode,
-          );
+          expect(find.byType(AlertDialog), findsOneWidget);
           expect(find.byType(ConnectedButtonGroup), findsNothing);
           expect(find.text('Viettel VIP 4G'), findsOneWidget);
           expect(find.text('sub.provider.vn'), findsAtLeastNWidgets(1));
           expect(find.textContaining('secret999'), findsNothing);
           expect(find.text(l10n.subQrTrafficLabel), findsOneWidget);
           expect(find.text(l10n.subQrExpireLabel), findsOneWidget);
+          expect(find.text(l10n.close), findsOneWidget);
+          expect(find.text(l10n.subQrSaveImage), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
       },
     );
 
     testWidgets(
-      'renders Vietnamese ultra-glass QR sheet on 360dp phone at 1.3x text scale without clipping',
+      'opens via showProfileQrSheet as a floating AlertDialog over the active screen',
+      (tester) async {
+        final container = setupContainer(tester, size: const Size(390, 844));
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TestApp(
+              themeMode: ThemeMode.dark,
+              liquidGlass: LiquidGlassQuality.ultra,
+              child: Builder(
+                builder: (context) => Center(
+                  child: TextButton(
+                    onPressed: () => showProfileQrSheet(context, sampleProfile),
+                    child: const Text('Open QR'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('Open QR'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.text('Viettel VIP 4G'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders Vietnamese ultra-glass AlertDialog on 360dp phone at 1.3x text scale without clipping',
       (tester) async {
         final container = setupContainer(tester, size: const Size(360, 800));
         await tester.pumpWidget(
@@ -205,7 +233,9 @@ void main() {
         );
         await tester.pump();
 
+        expect(find.byType(AlertDialog), findsOneWidget);
         expect(find.text('GÓI SUB'), findsOneWidget);
+        expect(find.text('Đóng'), findsOneWidget);
         expect(find.text('Lưu ảnh QR'), findsOneWidget);
         expect(find.text('Dung lượng'), findsOneWidget);
         expect(find.text('Hạn dùng'), findsOneWidget);
@@ -214,11 +244,53 @@ void main() {
     );
 
     testWidgets(
-      'saves PNG with sanitized subscription filename and copies active payload',
+      'renders ProfileQrPosterCard cleanly in all 3 glass modes for dark and light themes',
+      (tester) async {
+        for (final themeMode in const [ThemeMode.dark, ThemeMode.light]) {
+          for (final mode in LiquidGlassMode.values) {
+            final container = setupContainer(
+              tester,
+              size: const Size(420, 860),
+            );
+            await tester.pumpWidget(
+              UncontrolledProviderScope(
+                container: container,
+                child: TestApp(
+                  themeMode: themeMode,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: ProfileQrPosterCard(
+                        displayName: 'panel.automationgame.fun',
+                        qrData: 'https://panel.automationgame.fun/sub?t=1',
+                        host: 'panel.automationgame.fun',
+                        glassMode: mode,
+                        showHost: true,
+                        showPlanInfo: true,
+                        embedName: false,
+                        subscriptionInfo: sampleProfile.subscriptionInfo,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+
+            expect(find.byType(ProfileQrPosterCard), findsOneWidget);
+            expect(find.text('panel.automationgame.fun'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'saves PNG via export poster overlay with sanitized filename and copies active payload',
       (tester) async {
         String? savedFileName;
         Uint8List? savedBytes;
         String? copiedText;
+        LiquidGlassMode? capturedPosterMode;
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -241,9 +313,17 @@ void main() {
           UncontrolledProviderScope(
             container: container,
             child: TestApp(
+              themeMode: ThemeMode.dark,
+              liquidGlass: LiquidGlassQuality.ultra,
               child: ProfileQrSheet(
                 profile: sampleProfile,
-                captureOverride: (_) async => fakePng,
+                captureOverride: (key) async {
+                  final poster = tester.widget<ProfileQrPosterCard>(
+                    find.byType(ProfileQrPosterCard),
+                  );
+                  capturedPosterMode = poster.glassMode;
+                  return fakePng;
+                },
                 saveFileOverride: (name, bytes) async {
                   savedFileName = name;
                   savedBytes = bytes;
@@ -259,20 +339,17 @@ void main() {
         await tester.tap(find.text(l10n.subQrSaveImage));
         await tester.pumpAndSettle();
 
+        expect(capturedPosterMode, LiquidGlassMode.ultra);
         expect(savedFileName, 'FlClash_QR_Viettel_VIP_4G.png');
         expect(savedBytes, fakePng);
+        expect(find.byType(ProfileQrPosterCard), findsNothing);
         expect(find.text(l10n.subQrSavedFile), findsOneWidget);
 
         await tester.tap(find.text(l10n.copyLink));
         await tester.pump();
         expect(copiedText, sampleProfile.url);
 
-        final scrollable = find.byType(Scrollable).first;
-        await tester.drag(scrollable, const Offset(0, -300));
-        await tester.pump();
         await tester.tap(find.text(l10n.subQrEmbedName));
-        await tester.pump();
-        await tester.drag(scrollable, const Offset(0, 300));
         await tester.pump();
 
         await tester.tap(find.text(l10n.copyLink));

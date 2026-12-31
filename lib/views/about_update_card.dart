@@ -249,7 +249,9 @@ class AboutUpdateProgressCard extends StatelessWidget {
     final borderColor = isSuccessTone
         ? colorScheme.success.withValues(alpha: 0.35)
         : colorScheme.outlineVariant.withValues(alpha: dark ? 0.22 : 0.42);
-    final cardFill = SurfaceLevel.block.colorOf(colorScheme);
+    final cardFill = glassMode != LiquidGlassMode.none
+        ? glassFillOf(colorScheme)
+        : SurfaceLevel.block.colorOf(colorScheme);
     final title = switch (updateState) {
       UpdateDownloading() => appLocalizations.downloadingUpdate,
       UpdateVerifying() => appLocalizations.updateVerifying,

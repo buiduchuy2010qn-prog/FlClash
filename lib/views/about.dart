@@ -11,8 +11,6 @@ import 'package:fl_clash/views/about_update_card.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/developer.dart';
 import 'package:fl_clash/views/disclaimer.dart';
-import 'package:fl_clash/views/profiles/profile_qr_card.dart'
-    show liquidGlassModeOf;
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,6 +225,41 @@ class AboutView extends ConsumerWidget {
     );
   }
 
+  Widget _buildScaffoldBody(
+    BuildContext context, {
+    required Widget listBody,
+    required LiquidGlassMode glassMode,
+    required bool hasWallpaper,
+  }) {
+    if (hasWallpaper || glassMode == LiquidGlassMode.none) {
+      return listBody;
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AboutGlassAura(
+              color: context.colorScheme.primary,
+              ultra: glassMode == LiquidGlassMode.ultra,
+            ),
+          ),
+        ),
+        listBody,
+      ],
+    );
+  }
+
+  void _enableDeveloperMode(BuildContext context, WidgetRef ref) {
+    ref
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(developerMode: true));
+    dialogs.showBanner(
+      context.appLocalizations.developerModeEnableTip,
+      level: BannerLevel.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
@@ -260,84 +293,80 @@ class AboutView extends ConsumerWidget {
       os: releaseOs,
       asset: selfUpdateAsset,
     );
-    final coreModeLabel = separateCore
-        ? l.aboutCoreSeparate
-        : l.aboutCoreEmbedded;
     final diagnosticsText = buildAboutDiagnosticsText(
       versionLabel: versionLabel,
       buildNumber: buildNumber,
       platformLabel: platformLabel,
       installModeLabel: installModeLabel,
       coreStatusLabel: aboutCoreStatusLabel(l, coreStatus),
-      coreProcessLabel: coreModeLabel,
+      coreProcessLabel: separateCore
+          ? l.aboutCoreSeparate
+          : l.aboutCoreEmbedded,
       channelLabel: updateChannel.label,
       isAndroid: isAndroid,
       developerMode: developerMode,
       safeMode: isSafeMode,
     );
 
+    final listBody = ListView(
+      padding: context.listInsets.page().copyWith(
+        top: context.contentTopPadding,
+        bottom: 32 + context.bottomInset,
+      ),
+      children: [
+        _AboutHero(
+          versionLabel: versionLabel,
+          buildNumber: buildNumber,
+          platformLabel: platformLabel,
+          installModeLabel: installModeLabel,
+          isAndroid: isAndroid,
+          coreStatus: coreStatus,
+          updateChannel: updateChannel,
+          developerMode: developerMode,
+          isCheckingUpdate: isLoading,
+          updateState: updateState,
+          glassMode: glassMode,
+          releaseTagUrl: aboutReleaseTagUrl(packageInfo.version),
+          onCopyVersion: () =>
+              unawaited(dialogs.copy('$appName $versionLabel · #$buildNumber')),
+          onCopyDiagnostics: () => unawaited(dialogs.copy(diagnosticsText)),
+          onOpenDeveloperMode: () => unawaited(
+            BaseNavigator.push<void>(context, const DeveloperView()),
+          ),
+          onCheckUpdate: () => unawaited(_checkUpdate(context, ref)),
+          onCancelUpdate: commonAction.cancelUpdateDownload,
+          onInstallUpdate: () => unawaited(commonAction.installUpdate()),
+          onDiscardUpdate: () => unawaited(commonAction.discardUpdate()),
+          onEnterDeveloperMode: () => _enableDeveloperMode(context, ref),
+        ),
+        const SizedBox(height: 8),
+        _buildUpdateSection(context, badgeRowHeight),
+        _buildMoreSection(context),
+        AboutSystemSection(
+          versionLabel: versionLabel,
+          buildNumber: buildNumber,
+          platformLabel: platformLabel,
+          installModeLabel: installModeLabel,
+          coreStatus: coreStatus,
+          separateCore: separateCore,
+          isAndroid: isAndroid,
+          diagnosticsText: diagnosticsText,
+        ),
+        _buildContributorsSection(context),
+        const AboutFooter(),
+      ],
+    );
     final scaffold = Scaffold(
       backgroundColor: wallpaper.hasWallpaper
           ? SurfaceLevel.page.colorOf(colors).withValues(alpha: 0)
           : null,
       isLoading: isLoading,
       title: l.about,
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.contentTopPadding,
-          bottom: 32 + context.bottomInset,
-        ),
-        children: [
-          _AboutHero(
-            versionLabel: versionLabel,
-            buildNumber: buildNumber,
-            platformLabel: platformLabel,
-            installModeLabel: installModeLabel,
-            isAndroid: isAndroid,
-            coreStatus: coreStatus,
-            updateChannel: updateChannel,
-            developerMode: developerMode,
-            isCheckingUpdate: isLoading,
-            updateState: updateState,
-            glassMode: glassMode,
-            releaseTagUrl: aboutReleaseTagUrl(packageInfo.version),
-            onCopyVersion: () => unawaited(
-              dialogs.copy('$appName $versionLabel · #$buildNumber'),
-            ),
-            onCopyDiagnostics: () => unawaited(dialogs.copy(diagnosticsText)),
-            onOpenDeveloperMode: () => unawaited(
-              BaseNavigator.push<void>(context, const DeveloperView()),
-            ),
-            onCheckUpdate: () => unawaited(_checkUpdate(context, ref)),
-            onCancelUpdate: commonAction.cancelUpdateDownload,
-            onInstallUpdate: () => unawaited(commonAction.installUpdate()),
-            onDiscardUpdate: () => unawaited(commonAction.discardUpdate()),
-            onEnterDeveloperMode: () {
-              ref
-                  .read(appSettingProvider.notifier)
-                  .update((state) => state.copyWith(developerMode: true));
-              dialogs.showBanner(
-                l.developerModeEnableTip,
-                level: BannerLevel.success,
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-          _buildUpdateSection(context, badgeRowHeight),
-          _buildMoreSection(context),
-          AboutSystemSection(
-            versionLabel: versionLabel,
-            buildNumber: buildNumber,
-            platformLabel: platformLabel,
-            installModeLabel: installModeLabel,
-            coreStatus: coreStatus,
-            separateCore: separateCore,
-            isAndroid: isAndroid,
-            diagnosticsText: diagnosticsText,
-          ),
-          _buildContributorsSection(context),
-          const AboutFooter(),
-        ],
+      body: _buildScaffoldBody(
+        context,
+        listBody: listBody,
+        glassMode: glassMode,
+        hasWallpaper: wallpaper.hasWallpaper,
       ),
     );
     if (!wallpaper.hasWallpaper) return scaffold;
@@ -397,11 +426,14 @@ class _AboutHero extends StatelessWidget {
 
   Widget _buildLogo(BuildContext context) {
     final colors = context.colorScheme;
+    final fill = _hasGlass
+        ? glassFillOf(colors)
+        : SurfaceLevel.block.colorOf(colors);
     return _DeveloperModeDetector(
       onEnterDeveloperMode: onEnterDeveloperMode,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: SurfaceLevel.block.colorOf(colors),
+          color: fill,
           shape: AppShape.all(AppCorner.fit(_logoSize)),
         ),
         child: Padding(
@@ -419,7 +451,9 @@ class _AboutHero extends StatelessWidget {
   Widget _buildPills(BuildContext context, {required WrapAlignment alignment}) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final mutedFill = SurfaceLevel.block.colorOf(colors);
+    final mutedFill = _hasGlass
+        ? glassFillOf(colors)
+        : SurfaceLevel.block.colorOf(colors);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -535,19 +569,14 @@ class _AboutHero extends StatelessWidget {
     }
     final enabled = !isCheckingUpdate;
     final style = ButtonStyle.from(
-      backgroundColor: Colors.transparent,
-      disabledBackgroundColor: Colors.transparent,
+      backgroundColor: colors.primary,
+      disabledBackgroundColor: glassFillOf(colors),
       foregroundColor: colors.onPrimary,
       disabledForegroundColor: colors.onSurface.withValues(alpha: 0.38),
-      backgroundBuilder: LiquidGlass.buttonBackground(
-        (states) => states.contains(WidgetState.disabled)
-            ? LiquidGlassStyle.regular(colors)
-            : LiquidGlassStyle.tinted(colors, colors.primary),
-      ),
       minimumSize: Size(140, TonalButtonSize.bar.button),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       shape: AppShape.full,
-      pressLook: PressLook.none,
+      pressLook: PressLook.tint,
     );
     return ElasticPress(
       enabled: enabled,
@@ -603,16 +632,56 @@ class _AboutHero extends StatelessWidget {
     final colors = context.colorScheme;
     final dark = colors.brightness == Brightness.dark;
     const cardLevel = SurfaceLevel.card;
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final horizontal = constraints.maxWidth >= 460;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildIdentity(context, horizontal: horizontal),
+              const SizedBox(height: 14),
+              AboutRuntimeStrip(
+                coreStatus: coreStatus,
+                updateChannel: updateChannel,
+                buildNumber: buildNumber,
+                installModeLabel: installModeLabel,
+                isAndroid: isAndroid,
+                glassMode: glassMode,
+                onCopyBuild: onCopyVersion,
+              ),
+              const SizedBox(height: 14),
+              _buildUpdateArea(context),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (_hasGlass) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SurfaceScope(
+            level: SurfaceLevel.floatingOf(colors),
+            child: AlertGlassSurface(
+              style: LiquidGlassStyle.alert(colors),
+              rim: LiquidGlassRim.alert(colors),
+              shadows: menuShadows(colors),
+              radius: AppCorner.alert,
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
     final cardShape = AppShape.all(
       context.isMobileView
           ? DashboardCorner.mobileCard
           : DashboardCorner.desktopCard,
     );
-    final bloomAlpha = switch (glassMode) {
-      LiquidGlassMode.none => dark ? 0.08 : 0.05,
-      LiquidGlassMode.standard => dark ? 0.14 : 0.08,
-      LiquidGlassMode.ultra => dark ? 0.19 : 0.10,
-    };
     final hairline = colors.outlineVariant.withValues(
       alpha: dark ? 0.16 : 0.32,
     );
@@ -638,37 +707,12 @@ class _AboutHero extends StatelessWidget {
                         center: const Alignment(0.88, -0.82),
                         radius: 1.05,
                         colors: [
-                          colors.primary.withValues(alpha: bloomAlpha),
+                          colors.primary.withValues(alpha: dark ? 0.08 : 0.05),
                           colors.primary.withValues(alpha: 0.0),
                         ],
                       ),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final horizontal = constraints.maxWidth >= 460;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildIdentity(context, horizontal: horizontal),
-                              const SizedBox(height: 14),
-                              AboutRuntimeStrip(
-                                coreStatus: coreStatus,
-                                updateChannel: updateChannel,
-                                buildNumber: buildNumber,
-                                installModeLabel: installModeLabel,
-                                isAndroid: isAndroid,
-                                glassMode: glassMode,
-                                onCopyBuild: onCopyVersion,
-                              ),
-                              const SizedBox(height: 14),
-                              _buildUpdateArea(context),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
+                    child: content,
                   ),
                 ),
               );

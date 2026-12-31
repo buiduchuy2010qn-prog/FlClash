@@ -1,3 +1,3 @@
-- Thiết kế lại Thẻ QR gói đăng ký và màn hình Giới thiệu đồng bộ liền mạch 1:1 với ngôn ngữ thẻ DashboardCard của FlClash: bỏ khung gradient tím kép và viền trắng đục, dùng một khối thẻ superellipse bo 34px với ánh sáng màu chủ đề góc trên phải, ô thông số phẳng không viền và nút nổi Liquid Glass chuẩn ứng dụng.
-- Khắc phục triệt để lỗi hở 4 góc trắng trên ảnh PNG xuất ra và căn thẳng mép thẻ QR với các nút hành động cùng mục Tùy chọn trên sheet.
-- Tự động ẩn viên tên miền trùng lặp khi tên gói đăng ký giống tên miền, đồng thời cải thiện lưu ảnh vào Thư viện Android với thời gian chụp chuẩn và tên tệp thực tế từ MediaStore.
+- Thiết kế lại Thẻ QR gói đăng ký sang hộp thoại kính mờ nổi chuẩn Prism UI (AlertDialog), để giao diện thật phía sau xuyên mờ trực tiếp qua lớp kính với viền sáng 4 góc sắc nét và cặp nút hành động Đóng / Lưu ảnh QR đồng bộ hoàn toàn theo Cài đặt giao diện (Không có, Bình thường, Tối cao, Tối, Sáng và màu chủ đề).
+- Nâng cấp ảnh PNG xuất 3x khi lưu mã QR đồng nhất kiểu kính Alert Glass kèm ánh sáng màu chủ đề dịu sau kính, viền sáng 4 góc, khung mã QR nền trắng dễ quét và tự ẩn tên miền trùng lặp.
+- Đồng bộ thẻ thông tin đầu trang Giới thiệu sang đúng chất liệu kính Alert Glass với các ô thông số trong mờ gọn mượt, giữ nguyên chế độ phẳng sạch khi tắt hiệu ứng kính mờ.

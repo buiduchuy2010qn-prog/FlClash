@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
@@ -9,16 +8,9 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-
-LiquidGlassMode liquidGlassModeOf(BuildContext context) {
-  if (!LiquidGlassScope.of(context)) return LiquidGlassMode.none;
-  return switch (LiquidGlassScope.qualityOf(context)) {
-    LiquidGlassQuality.standard => LiquidGlassMode.standard,
-    LiquidGlassQuality.ultra => LiquidGlassMode.ultra,
-  };
-}
 
 final _forbiddenFileChars = RegExp(r'[\\/:*?"<>|\x00-\x1F]+');
 final _multiUnderscore = RegExp(r'_+');
@@ -102,10 +94,10 @@ Future<Uint8List?> captureRepaintBoundaryPng(
 
 @immutable
 class _QrCardPalette {
-  final Color page;
-  final Color card;
-  final Color block;
-  final Color primaryBloom;
+  final Color canvas;
+  final Color cardTint;
+  final Color tileFill;
+  final Color primary;
   final Color hairline;
   final Color title;
   final Color subtitle;
@@ -114,12 +106,16 @@ class _QrCardPalette {
   final Color badgeForeground;
   final Color progressTrack;
   final Color progressFill;
+  final double orbAlpha;
+  final double rimShine;
+  final bool dark;
+  final bool glass;
 
   const _QrCardPalette({
-    required this.page,
-    required this.card,
-    required this.block,
-    required this.primaryBloom,
+    required this.canvas,
+    required this.cardTint,
+    required this.tileFill,
+    required this.primary,
     required this.hairline,
     required this.title,
     required this.subtitle,
@@ -128,31 +124,179 @@ class _QrCardPalette {
     required this.badgeForeground,
     required this.progressTrack,
     required this.progressFill,
+    required this.orbAlpha,
+    required this.rimShine,
+    required this.dark,
+    required this.glass,
   });
 
   factory _QrCardPalette.of(BuildContext context, LiquidGlassMode glassMode) {
     final colors = context.colorScheme;
     final dark = colors.brightness == Brightness.dark;
-    final bloomAlpha = switch (glassMode) {
-      LiquidGlassMode.none => dark ? 0.08 : 0.05,
-      LiquidGlassMode.standard => dark ? 0.14 : 0.08,
-      LiquidGlassMode.ultra => dark ? 0.20 : 0.11,
+    final glass = glassMode != LiquidGlassMode.none;
+    final alertStyle = LiquidGlassStyle.alert(colors);
+    final alertRim = LiquidGlassRim.alert(colors);
+    final page = SurfaceLevel.page.colorOf(colors);
+    final canvas = glass
+        ? (dark
+              ? Color.lerp(page, Colors.black, 0.55)!
+              : Color.lerp(page, colors.surfaceContainerLow, 0.35)!)
+        : page;
+    final cardTint = glass
+        ? alertStyle.tint.withValues(alpha: dark ? 0.68 : 0.72)
+        : SurfaceLevel.floatingOf(colors).colorOf(colors);
+    final orbAlpha = switch (glassMode) {
+      LiquidGlassMode.none => 0.0,
+      LiquidGlassMode.standard => dark ? 0.34 : 0.20,
+      LiquidGlassMode.ultra => dark ? 0.48 : 0.28,
     };
     return _QrCardPalette(
-      page: SurfaceLevel.page.colorOf(colors),
-      card: SurfaceLevel.card.colorOf(colors),
-      block: SurfaceLevel.block.colorOf(colors),
-      primaryBloom: colors.primary.withValues(alpha: bloomAlpha),
-      hairline: colors.outlineVariant.withValues(alpha: dark ? 0.16 : 0.32),
+      canvas: canvas,
+      cardTint: cardTint,
+      tileFill: glass
+          ? glassFillOf(colors)
+          : SurfaceLevel.block.colorOf(colors),
+      primary: colors.primary,
+      hairline: colors.outlineVariant.withValues(alpha: dark ? 0.18 : 0.32),
       title: colors.onSurface,
       subtitle: colors.onSurfaceVariant,
-      divider: colors.outlineVariant.withValues(alpha: dark ? 0.22 : 0.38),
+      divider: (dark ? Colors.white : Colors.black).withValues(
+        alpha: glass ? 0.10 : (dark ? 0.09 : 0.12),
+      ),
       badgeFill: colors.primaryContainer,
       badgeForeground: colors.onPrimaryContainer,
-      progressTrack: colors.surfaceContainerHighest,
+      progressTrack: glass
+          ? (dark ? Colors.white : Colors.black).withValues(alpha: 0.12)
+          : colors.surfaceContainerHighest,
       progressFill: colors.primary,
+      orbAlpha: orbAlpha,
+      rimShine: glass
+          ? (glassMode == LiquidGlassMode.ultra
+                ? alertRim.shine * 1.35
+                : alertRim.shine)
+          : 0.0,
+      dark: dark,
+      glass: glass,
     );
   }
+}
+
+/// Paints the frosted bokeh orbs behind and through the exported Alert Glass
+/// card using [MaskFilter.blur], ensuring deterministic 3x PNG capture.
+class _AlertPosterBackdropPainter extends CustomPainter {
+  final Color primary;
+  final double orbAlpha;
+  final bool dark;
+
+  const _AlertPosterBackdropPainter({
+    required this.primary,
+    required this.orbAlpha,
+    required this.dark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (orbAlpha <= 0 || size.isEmpty) return;
+    final topOrb = Paint()
+      ..color = primary.withValues(alpha: orbAlpha)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 54);
+    final bottomOrb = Paint()
+      ..color = primary.withValues(alpha: orbAlpha * (dark ? 0.88 : 0.72))
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 50);
+    canvas.drawCircle(
+      Offset(size.width * 0.76, size.height * 0.11),
+      size.width * 0.28,
+      topOrb,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.44, size.height * 0.84),
+      size.width * 0.26,
+      bottomOrb,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AlertPosterBackdropPainter old) =>
+      old.primary != primary || old.orbAlpha != orbAlpha || old.dark != dark;
+}
+
+/// Paints Prism UI's alert hairline and luminous corner specular highlights on
+/// the exported PNG card so it matches live [_AlertGlass] dialogs.
+class _AlertPosterRimPainter extends CustomPainter {
+  final ColorScheme colors;
+  final double radius;
+  final double shine;
+
+  const _AlertPosterRimPainter({
+    required this.colors,
+    required this.radius,
+    required this.shine,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final rim = LiquidGlassRim.alert(colors);
+    rim.paintLine(canvas, rect, radius);
+    if (shine <= 0) return;
+
+    final shape = AppRadius.all(radius).toRSuperellipse(rect);
+    final bright = Colors.white.withValues(alpha: math.min(0.62, shine * 1.9));
+    final soft = Colors.white.withValues(alpha: math.min(0.24, shine * 0.7));
+    final clear = Colors.white.withValues(alpha: 0.03);
+    final sweep = SweepGradient(
+      colors: [
+        clear,
+        bright,
+        soft,
+        clear,
+        soft,
+        bright,
+        clear,
+        bright,
+        soft,
+        clear,
+        soft,
+        bright,
+        clear,
+      ],
+      stops: const [
+        0.00,
+        0.08,
+        0.16,
+        0.25,
+        0.34,
+        0.42,
+        0.50,
+        0.58,
+        0.66,
+        0.75,
+        0.84,
+        0.92,
+        1.00,
+      ],
+    ).createShader(rect);
+    canvas.drawRSuperellipse(
+      shape.deflate(0.75),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..shader = sweep,
+    );
+    canvas.drawRSuperellipse(
+      shape.deflate(2.0),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.8)
+        ..shader = sweep,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AlertPosterRimPainter old) =>
+      old.colors != colors || old.radius != radius || old.shine != shine;
 }
 
 class ProfileQrPosterCard extends StatelessWidget {
@@ -183,12 +327,12 @@ class ProfileQrPosterCard extends StatelessWidget {
     this.createdAt,
     this.width = cardWidth,
     this.outerPadding = const EdgeInsets.symmetric(
-      horizontal: 16,
-      vertical: 12,
+      horizontal: 18,
+      vertical: 18,
     ),
   });
 
-  static const cardWidth = 360.0;
+  static const cardWidth = 376.0;
 
   Widget _buildHeader(BuildContext context, _QrCardPalette p) {
     final l = context.appLocalizations;
@@ -196,7 +340,7 @@ class ProfileQrPosterCard extends StatelessWidget {
       children: [
         DecoratedBox(
           decoration: ShapeDecoration(
-            color: p.block,
+            color: p.tileFill,
             shape: AppShape.all(AppCorner.fit(34)),
           ),
           child: Padding(
@@ -256,7 +400,7 @@ class ProfileQrPosterCard extends StatelessWidget {
     const tabular = [FontFeature.tabularFigures()];
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: p.block,
+        color: p.tileFill,
         shape: AppShape.all(DashboardCorner.block),
       ),
       child: Padding(
@@ -363,15 +507,12 @@ class ProfileQrPosterCard extends StatelessWidget {
     );
   }
 
-  Widget _buildQrStage(BuildContext context, _QrCardPalette p, double cardW) {
+  Widget _buildQrStage(BuildContext context, double cardW) {
     final l = context.appLocalizations;
     final fits = QrCodeView.fits(qrData);
-    final qrSize = math.min(224.0, math.max(176.0, cardW - 64.0));
+    final qrSize = math.min(220.0, math.max(176.0, cardW - 68.0));
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: Colors.white,
-        shape: AppShape.all(DashboardCorner.mobileBlock),
-      ),
+      decoration: ShapeDecoration(color: Colors.white, shape: AppShape.all(20)),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: fits
@@ -393,7 +534,7 @@ class ProfileQrPosterCard extends StatelessWidget {
   Widget _buildHostPill(BuildContext context, _QrCardPalette p) {
     return Center(
       child: DecoratedBox(
-        decoration: ShapeDecoration(color: p.block, shape: AppShape.full),
+        decoration: ShapeDecoration(color: p.tileFill, shape: AppShape.full),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           child: Row(
@@ -461,6 +602,7 @@ class ProfileQrPosterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    final colors = context.colorScheme;
     final p = _QrCardPalette.of(context, glassMode);
     final info = subscriptionInfo;
     final hasPlan = info != null && (info.total > 0 || info.expire > 0);
@@ -472,85 +614,92 @@ class ProfileQrPosterCard extends StatelessWidget {
     final dateText = formatProfileQrDate(createdAt ?? DateTime.now());
     final ver =
         versionLabel ?? installedVersionLabel(globalState.packageInfo.version);
-    final cardShape = AppShape.all(DashboardCorner.mobileCard);
+    final cardShape = AppShape.all(AppCorner.alert);
     final cardW = math.max(260.0, width - outerPadding.horizontal);
+
+    final body = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeader(context, p),
+          const SizedBox(height: 14),
+          Text(
+            displayName.trim().isEmpty ? appName : displayName.trim(),
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.title3
+                .of(context, emphasized: true)
+                .copyWith(color: p.title, height: 1.22),
+          ),
+          if (showDistinctHost) ...[
+            const SizedBox(height: 8),
+            _buildHostPill(context, p),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(height: 1, child: ColoredBox(color: p.divider)),
+          const SizedBox(height: 16),
+          Center(child: _buildQrStage(context, cardW)),
+          const SizedBox(height: 12),
+          Text(
+            embedName ? l.subQrScanHintNamed : l.subQrScanHint,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.caption2
+                .of(context)
+                .copyWith(color: p.subtitle),
+          ),
+          if (showPlanInfo && hasPlan) ...[
+            const SizedBox(height: 14),
+            _buildPlanStrip(context, p, info),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(height: 1, child: ColoredBox(color: p.divider)),
+          const SizedBox(height: 10),
+          _buildFooter(context, p, ver: ver, dateText: dateText),
+        ],
+      ),
+    );
+
+    final card = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: p.glass ? Colors.transparent : p.cardTint,
+        shape: p.glass
+            ? cardShape
+            : cardShape.copyWith(side: BorderSide(color: p.hairline)),
+        shadows: menuShadows(colors),
+      ),
+      child: p.glass
+          ? CustomPaint(
+              foregroundPainter: _AlertPosterRimPainter(
+                colors: colors,
+                radius: AppCorner.alert,
+                shine: p.rimShine,
+              ),
+              child: ClipPath.shape(
+                shape: cardShape,
+                child: ColoredBox(color: p.cardTint, child: body),
+              ),
+            )
+          : ClipPath.shape(shape: cardShape, child: body),
+    );
 
     return SizedBox(
       width: width,
       child: ColoredBox(
-        color: p.page,
-        child: Padding(
-          padding: outerPadding,
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              color: p.card,
-              shape: cardShape.copyWith(side: BorderSide(color: p.hairline)),
-              shadows: DashboardShadows.e1(context),
-            ),
-            child: ClipPath.shape(
-              shape: cardShape,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.88, -0.82),
-                    radius: 1.05,
-                    colors: [
-                      p.primaryBloom,
-                      p.primaryBloom.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHeader(context, p),
-                      const SizedBox(height: 14),
-                      Text(
-                        displayName.trim().isEmpty
-                            ? appName
-                            : displayName.trim(),
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.title3
-                            .of(context, emphasized: true)
-                            .copyWith(color: p.title, height: 1.22),
-                      ),
-                      if (showDistinctHost) ...[
-                        const SizedBox(height: 8),
-                        _buildHostPill(context, p),
-                      ],
-                      const SizedBox(height: 14),
-                      SizedBox(height: 1, child: ColoredBox(color: p.divider)),
-                      const SizedBox(height: 16),
-                      Center(child: _buildQrStage(context, p, cardW)),
-                      const SizedBox(height: 12),
-                      Text(
-                        embedName ? l.subQrScanHintNamed : l.subQrScanHint,
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.caption2
-                            .of(context)
-                            .copyWith(color: p.subtitle),
-                      ),
-                      if (showPlanInfo && hasPlan) ...[
-                        const SizedBox(height: 14),
-                        _buildPlanStrip(context, p, info),
-                      ],
-                      const SizedBox(height: 14),
-                      SizedBox(height: 1, child: ColoredBox(color: p.divider)),
-                      const SizedBox(height: 10),
-                      _buildFooter(context, p, ver: ver, dateText: dateText),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+        color: p.canvas,
+        child: CustomPaint(
+          painter: p.glass
+              ? _AlertPosterBackdropPainter(
+                  primary: p.primary,
+                  orbAlpha: p.orbAlpha,
+                  dark: p.dark,
+                )
+              : null,
+          child: Padding(padding: outerPadding, child: card),
         ),
       ),
     );
