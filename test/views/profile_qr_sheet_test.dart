@@ -54,6 +54,41 @@ void main() {
       expect(profileQrSafeHost('not a url'), '');
     });
 
+    test('hides redundant host pill when display name equals host', () {
+      expect(
+        profileQrShouldShowHost(
+          displayName: 'panel.automationgame.fun',
+          host: 'panel.automationgame.fun',
+          showHost: true,
+        ),
+        isFalse,
+      );
+      expect(
+        profileQrShouldShowHost(
+          displayName: '  PANEL.AUTOMATIONGAME.FUN  ',
+          host: 'panel.automationgame.fun',
+          showHost: true,
+        ),
+        isFalse,
+      );
+      expect(
+        profileQrShouldShowHost(
+          displayName: 'Viettel VIP 4G',
+          host: 'panel.automationgame.fun',
+          showHost: true,
+        ),
+        isTrue,
+      );
+      expect(
+        profileQrShouldShowHost(
+          displayName: 'Viettel VIP 4G',
+          host: 'panel.automationgame.fun',
+          showHost: false,
+        ),
+        isFalse,
+      );
+    });
+
     test('builds raw URL or Clash install-config URI with name', () {
       const url = 'https://sub.example.com/clash?token=abc';
       expect(

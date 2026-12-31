@@ -1,3 +1,3 @@
-- Đồng bộ hoàn toàn Thẻ QR gói đăng ký và màn hình Giới thiệu theo Cài đặt Giao diện của ứng dụng: tự động theo đủ 3 mức Hiệu ứng kính lỏng (Không có, Bình thường, Tối cao), màu chủ đề, chế độ Sáng, Tối, Đen thuần và hình nền tùy chỉnh.
-- Bỏ thanh chọn màu thủ công dư thừa trên Thẻ QR gói đăng ký, đồng thời thêm hiệu ứng kính mờ nền sheet, nút kính lỏng và đồng bộ cử chỉ cuộn mượt với bottom sheet.
-- Sửa triệt để các lỗi mất chữ và lệch kích thước trên màn hình điện thoại hẹp và cỡ chữ lớn: rút gọn nhãn GÓI SUB, tự co giãn dung lượng và hạn dùng trên Thẻ QR, căn lề thẳng hàng thẻ Giới thiệu, tự chia bố cục 2+1 cho dải trạng thái hệ thống và cân bằng chiều cao các nhãn thông tin.
+- Thiết kế lại Thẻ QR gói đăng ký và màn hình Giới thiệu đồng bộ liền mạch 1:1 với ngôn ngữ thẻ DashboardCard của FlClash: bỏ khung gradient tím kép và viền trắng đục, dùng một khối thẻ superellipse bo 34px với ánh sáng màu chủ đề góc trên phải, ô thông số phẳng không viền và nút nổi Liquid Glass chuẩn ứng dụng.
+- Khắc phục triệt để lỗi hở 4 góc trắng trên ảnh PNG xuất ra và căn thẳng mép thẻ QR với các nút hành động cùng mục Tùy chọn trên sheet.
+- Tự động ẩn viên tên miền trùng lặp khi tên gói đăng ký giống tên miền, đồng thời cải thiện lưu ảnh vào Thư viện Android với thời gian chụp chuẩn và tên tệp thực tế từ MediaStore.

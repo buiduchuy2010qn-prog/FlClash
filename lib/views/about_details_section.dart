@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/wallpaper.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
@@ -286,24 +287,10 @@ class _RuntimeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final hasGlass = glassMode != LiquidGlassMode.none;
-    final ultra = glassMode == LiquidGlassMode.ultra;
-    final fill = hasGlass
-        ? (dark
-              ? Colors.white.withValues(alpha: ultra ? 0.09 : 0.06)
-              : Colors.white.withValues(alpha: ultra ? 0.58 : 0.72))
-        : context.raisedSurfaceLevel.colorOf(colors);
-    final side = BorderSide(
-      color: hasGlass
-          ? Colors.white.withValues(
-              alpha: dark ? (ultra ? 0.18 : 0.12) : (ultra ? 0.80 : 0.65),
-            )
-          : colors.outlineVariant.withValues(alpha: 0.45),
-    );
-    final shape = AppShape.md.copyWith(side: side);
+    final fill = SurfaceLevel.block.colorOf(colors);
+    final shape = AppShape.all(DashboardCorner.block);
     final body = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         spacing: 8,
         children: [
@@ -369,8 +356,7 @@ class _RuntimeTile extends StatelessWidget {
       label: '$label $value',
       child: PressSurface(
         fill: fill,
-        shape: AppShape.md,
-        side: side,
+        shape: shape,
         minimum: const BoxConstraints(),
         tapTarget: Size.zero,
         onPressed: onTap,

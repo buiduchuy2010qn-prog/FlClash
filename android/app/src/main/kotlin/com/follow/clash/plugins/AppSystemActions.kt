@@ -107,10 +107,12 @@ internal class AppSystemActions(
         val resolver = application.contentResolver
         val relativeDir = "${Environment.DIRECTORY_PICTURES}/FlClash"
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val nowMs = System.currentTimeMillis()
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(MediaStore.Images.Media.RELATIVE_PATH, relativeDir)
+            put(MediaStore.Images.Media.DATE_TAKEN, nowMs)
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values)
@@ -122,9 +124,20 @@ internal class AppSystemActions(
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
             resolver.update(uri, ready, null, null)
+            val resolvedName = runCatching {
+                resolver.query(
+                    uri,
+                    arrayOf(MediaStore.Images.Media.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: safeName
             return mapOf(
                 "saved" to true,
-                "location" to "$relativeDir/$safeName",
+                "location" to "$relativeDir/$resolvedName",
                 "uri" to uri.toString(),
             )
         } catch (error: Throwable) {

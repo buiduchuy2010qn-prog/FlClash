@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/release_asset.dart';
@@ -9,6 +8,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about_details_section.dart';
 import 'package:fl_clash/views/about_update_card.dart';
+import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/developer.dart';
 import 'package:fl_clash/views/disclaimer.dart';
 import 'package:fl_clash/views/profiles/profile_qr_card.dart'
@@ -394,32 +394,15 @@ class _AboutHero extends StatelessWidget {
   static const _logoInset = 11.0;
 
   bool get _hasGlass => glassMode != LiquidGlassMode.none;
-  bool get _isUltra => glassMode == LiquidGlassMode.ultra;
 
   Widget _buildLogo(BuildContext context) {
     final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final fill = _hasGlass
-        ? (dark
-              ? Colors.white.withValues(alpha: _isUltra ? 0.11 : 0.07)
-              : Colors.white.withValues(alpha: _isUltra ? 0.76 : 0.84))
-        : context.raisedSurfaceLevel.colorOf(colors);
     return _DeveloperModeDetector(
       onEnterDeveloperMode: onEnterDeveloperMode,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: fill,
-          shape: AppShape.all(AppCorner.fit(_logoSize)).copyWith(
-            side: BorderSide(
-              color: _hasGlass
-                  ? Colors.white.withValues(
-                      alpha: dark
-                          ? (_isUltra ? 0.22 : 0.14)
-                          : (_isUltra ? 0.86 : 0.70),
-                    )
-                  : colors.primary.withValues(alpha: 0.24),
-            ),
-          ),
+          color: SurfaceLevel.block.colorOf(colors),
+          shape: AppShape.all(AppCorner.fit(_logoSize)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(_logoInset),
@@ -436,12 +419,7 @@ class _AboutHero extends StatelessWidget {
   Widget _buildPills(BuildContext context, {required WrapAlignment alignment}) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final mutedFill = _hasGlass
-        ? (dark
-              ? Colors.white.withValues(alpha: _isUltra ? 0.10 : 0.07)
-              : Colors.white.withValues(alpha: _isUltra ? 0.62 : 0.74))
-        : context.raisedSurfaceLevel.colorOf(colors);
+    final mutedFill = SurfaceLevel.block.colorOf(colors);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -624,25 +602,20 @@ class _AboutHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
     final dark = colors.brightness == Brightness.dark;
-    final cardLevel = context.raisedSurfaceLevel;
-    final cardShape = AppShape.all(AppCorner.xl);
-    final baseCard = cardLevel.colorOf(colors);
-    final cardFill = _hasGlass
-        ? baseCard.withValues(
-            alpha: _isUltra ? (dark ? 0.54 : 0.64) : (dark ? 0.78 : 0.84),
-          )
-        : baseCard;
-    final borderColor = _hasGlass
-        ? Colors.white.withValues(
-            alpha: dark ? (_isUltra ? 0.22 : 0.14) : (_isUltra ? 0.84 : 0.68),
-          )
-        : colors.outlineVariant.withValues(alpha: 0.55);
-    final sheenColor = _hasGlass
-        ? Colors.white.withValues(
-            alpha: dark ? (_isUltra ? 0.10 : 0.05) : (_isUltra ? 0.42 : 0.24),
-          )
-        : colors.primary.withValues(alpha: 0.07);
-    final blurSigma = _isUltra ? 22.0 : 14.0;
+    const cardLevel = SurfaceLevel.card;
+    final cardShape = AppShape.all(
+      context.isMobileView
+          ? DashboardCorner.mobileCard
+          : DashboardCorner.desktopCard,
+    );
+    final bloomAlpha = switch (glassMode) {
+      LiquidGlassMode.none => dark ? 0.08 : 0.05,
+      LiquidGlassMode.standard => dark ? 0.14 : 0.08,
+      LiquidGlassMode.ultra => dark ? 0.19 : 0.10,
+    };
+    final hairline = colors.outlineVariant.withValues(
+      alpha: dark ? 0.16 : 0.32,
+    );
 
     return Center(
       child: ConstrainedBox(
@@ -651,60 +624,52 @@ class _AboutHero extends StatelessWidget {
           level: cardLevel,
           child: Builder(
             builder: (context) {
-              final inner = DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [sheenColor, sheenColor.withValues(alpha: 0.0)],
-                    stops: const [0.0, 0.55],
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final horizontal = constraints.maxWidth >= 460;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildIdentity(context, horizontal: horizontal),
-                          const SizedBox(height: 14),
-                          AboutRuntimeStrip(
-                            coreStatus: coreStatus,
-                            updateChannel: updateChannel,
-                            buildNumber: buildNumber,
-                            installModeLabel: installModeLabel,
-                            isAndroid: isAndroid,
-                            glassMode: glassMode,
-                            onCopyBuild: onCopyVersion,
-                          ),
-                          const SizedBox(height: 14),
-                          _buildUpdateArea(context),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              );
               return DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: cardFill,
-                  shape: cardShape.copyWith(
-                    side: BorderSide(color: borderColor),
-                  ),
+                  color: cardLevel.colorOf(colors),
+                  shape: cardShape.copyWith(side: BorderSide(color: hairline)),
+                  shadows: DashboardShadows.e1(context),
                 ),
                 child: ClipPath.shape(
                   shape: cardShape,
-                  child: _hasGlass
-                      ? BackdropFilter(
-                          filter: ui.ImageFilter.blur(
-                            sigmaX: blurSigma,
-                            sigmaY: blurSigma,
-                          ),
-                          child: inner,
-                        )
-                      : inner,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.88, -0.82),
+                        radius: 1.05,
+                        colors: [
+                          colors.primary.withValues(alpha: bloomAlpha),
+                          colors.primary.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final horizontal = constraints.maxWidth >= 460;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildIdentity(context, horizontal: horizontal),
+                              const SizedBox(height: 14),
+                              AboutRuntimeStrip(
+                                coreStatus: coreStatus,
+                                updateChannel: updateChannel,
+                                buildNumber: buildNumber,
+                                installModeLabel: installModeLabel,
+                                isAndroid: isAndroid,
+                                glassMode: glassMode,
+                                onCopyBuild: onCopyVersion,
+                              ),
+                              const SizedBox(height: 14),
+                              _buildUpdateArea(context),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
               );
             },

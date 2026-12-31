@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -116,7 +115,9 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
     final l = context.appLocalizations;
     setState(() => _saving = true);
     try {
+      WidgetsBinding.instance.scheduleFrame();
       await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       final capture = widget.captureOverride ?? captureRepaintBoundaryPng;
       final bytes = await capture(_posterKey);
       if (bytes == null || bytes.isEmpty) {
@@ -306,8 +307,13 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
 
   Widget _buildOptionsSection(BuildContext context) {
     final l = context.appLocalizations;
+    final hostDistinct = profileQrShouldShowHost(
+      displayName: _displayName,
+      host: _host,
+      showHost: true,
+    );
     final items = <Widget>[
-      if (_host.isNotEmpty)
+      if (hostDistinct)
         ListItem.toggle(
           leading: const GlyphIcon(AppGlyphs.link),
           title: Text(l.subQrShowHost),
@@ -342,78 +348,65 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final wallpaper = ref.watch(wallpaperProvider);
     final glassMode = liquidGlassModeOf(context);
     final glass = glassMode != LiquidGlassMode.none;
-    final ultra = glassMode == LiquidGlassMode.ultra;
-    final pageSurface = SurfaceLevel.page.colorOf(colors);
-    final scaffold = Scaffold(
-      backgroundColor: glass ? pageSurface.withValues(alpha: 0) : null,
+    final margin = context.listInsets.margin;
+    final horizontalInsets = EdgeInsets.symmetric(horizontal: margin);
+
+    return Scaffold(
       title: l.subQrTitle,
       body: ListView(
         controller: _controller,
-        padding: context.listInsets.page().copyWith(
-          top: context.contentTopPadding,
+        padding: EdgeInsets.only(
+          top: math.max(0, context.contentTopPadding - 12),
           bottom: 28 + context.bottomInset,
         ),
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cardWidth = math.max(
-                        280.0,
-                        math.min(
-                          ProfileQrPosterCard.cardWidth,
-                          constraints.maxWidth,
-                        ),
-                      );
-                      return Center(
-                        child: RepaintBoundary(
-                          key: _posterKey,
-                          child: ProfileQrPosterCard(
-                            width: cardWidth,
-                            wallpaper: wallpaper,
-                            displayName: _displayName,
-                            qrData: _qrPayload,
-                            host: _host,
-                            glassMode: glassMode,
-                            showHost: _showHost,
-                            showPlanInfo: _showPlanInfo,
-                            embedName: _embedName && _clashUriFits,
-                            subscriptionInfo: widget.profile.subscriptionInfo,
-                          ),
-                        ),
-                      );
-                    },
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final maxPosterWidth = math.min(
+                420.0 + margin * 2,
+                constraints.maxWidth,
+              );
+              final posterWidth = math.max(292.0, maxPosterWidth);
+              return Center(
+                child: RepaintBoundary(
+                  key: _posterKey,
+                  child: ProfileQrPosterCard(
+                    width: posterWidth,
+                    outerPadding: EdgeInsets.symmetric(
+                      horizontal: margin,
+                      vertical: 12,
+                    ),
+                    displayName: _displayName,
+                    qrData: _qrPayload,
+                    host: _host,
+                    glassMode: glassMode,
+                    showHost: _showHost,
+                    showPlanInfo: _showPlanInfo,
+                    embedName: _embedName && _clashUriFits,
+                    subscriptionInfo: widget.profile.subscriptionInfo,
                   ),
-                  _buildActions(context, glass: glass),
-                ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: horizontalInsets,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: _buildActions(context, glass: glass),
               ),
             ),
           ),
           const SizedBox(height: 8),
-          _buildOptionsSection(context),
+          Padding(
+            padding: horizontalInsets,
+            child: _buildOptionsSection(context),
+          ),
         ],
-      ),
-    );
-    if (!glass) return scaffold;
-    final blurSigma = ultra ? 24.0 : 14.0;
-    final sheetAlpha = ultra ? (dark ? 0.72 : 0.78) : (dark ? 0.84 : 0.88);
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: ColoredBox(
-          color: pageSurface.withValues(alpha: sheetAlpha),
-          child: scaffold,
-        ),
       ),
     );
   }
