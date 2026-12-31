@@ -2,6 +2,12 @@
 
 Modified fork maintained by **Bùi Đức Huy (`@buiduchuy2010qn-prog`)** under GNU GPL-3.0 (see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
+## v0.9.103 (2026-12-31)
+
+- Nâng cấp toàn diện màn hình Giới thiệu theo ngôn ngữ Prism UI: thẻ Hero nổi tự thích ứng 2 cột trên máy tính và 1 cột trên điện thoại, hiển thị trực tiếp phiên bản, nền tảng kiến trúc, nhân Concord Rust, giấy phép GPL-3.0 và nút mở nhanh Chế độ nhà phát triển.
+- Bổ sung thanh Bento trạng thái trực tiếp (trạng thái nhân Concord, kênh OTA xác thực SHA-256, mã bản dựng cùng dạng gói cài đặt) và cụm thao tác nhanh mở Cổng tải chính thức, Nhật ký thay đổi và Sao chép thông tin chẩn đoán chỉ với 1 chạm.
+- Thêm khu vực Bản dựng và Môi trường hỗ trợ chạm sao chép từng thông số, hiển thị dấu vân tay chữ ký Android V2 SHA-256 để đối chiếu tính toàn vẹn gói phát hành, đồng thời cập nhật đầy đủ liên kết dự án fork, trang tải, báo lỗi và ghi công minh bạch trên đủ 8 ngôn ngữ.
+
 ## v0.9.102 (2026-12-30)
 
 - Khắc phục triệt để xung đột Ẩn gỡ lỗi Ngân hàng chế độ giữ điểm phát Wi-Fi với bộ phát Hotspot, chặn rò IP trên máy Root ở chế độ tự gắn testtun, bảo toàn trạng thái Ẩn gỡ lỗi khi khôi phục chưa xác minh xong, đồng thời sửa lỗi đua lệnh cài đặt OTA, khóa cặp khóa RSA khi ghép đôi ADB và độ chính xác bộ đếm thiết bị điểm phát sóng.

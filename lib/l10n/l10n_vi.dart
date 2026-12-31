@@ -8856,4 +8856,91 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get tetherGuideAdbPairedDesc =>
       'ADB đã ghép nối và sẽ tự kết nối lại khi bạn bật chia sẻ điểm phát sóng hoặc chạm để quản lý.';
+
+  @override
+  String get aboutForkEdition => 'Bản Fork Việt';
+
+  @override
+  String get aboutPortalTitle => 'Cổng tải chính thức';
+
+  @override
+  String get aboutReleasesTitle => 'Phát hành & nhật ký';
+
+  @override
+  String get aboutReportIssueTitle => 'Báo lỗi & góp ý';
+
+  @override
+  String get aboutCopyDiagnostics => 'Sao chép thông tin chẩn đoán';
+
+  @override
+  String get aboutSystemSection => 'Bản dựng & môi trường';
+
+  @override
+  String get aboutVersionBuild => 'Phiên bản & mã dựng';
+
+  @override
+  String get aboutPlatformArch => 'Nền tảng & kiến trúc';
+
+  @override
+  String get aboutCoreEngine => 'Nhân xử lý';
+
+  @override
+  String get aboutReleaseVerify => 'Xác thực phát hành';
+
+  @override
+  String get aboutOtaIntegrity => 'Xác thực SHA-256 & TLS';
+
+  @override
+  String get aboutCoreConnected => 'Đang chạy';
+
+  @override
+  String get aboutCoreConnecting => 'Đang khởi chạy';
+
+  @override
+  String get aboutCoreIdle => 'Chờ kết nối';
+
+  @override
+  String get aboutCoreSeparate => 'Tiến trình riêng';
+
+  @override
+  String get aboutCoreEmbedded => 'Tích hợp JNI';
+
+  @override
+  String get aboutInstallSetup => 'Bản cài đặt';
+
+  @override
+  String get aboutInstallPortable => 'Bản chạy ngay';
+
+  @override
+  String get aboutInstallApk => 'Gói APK';
+
+  @override
+  String get aboutInstallBundle => 'Gói ứng dụng';
+
+  @override
+  String get aboutMaintainerRole =>
+      'Duy trì bản Fork, Smart Hub & phát hành đa nền tảng';
+
+  @override
+  String get aboutUpstreamRole =>
+      'Dự án FlClash gốc, nhân Concord & giao diện Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => 'Chạm để sao chép';
+
+  @override
+  String get aboutOpenDeveloperMode => 'Mở chế độ nhà phát triển';
+
+  @override
+  String get aboutFooterNote =>
+      'Mã nguồn mở GNU GPL-3.0 · Miễn phí & không quảng cáo';
+
+  @override
+  String get aboutQuickPortal => 'Trang tải';
+
+  @override
+  String get aboutQuickChangelog => 'Nhật ký';
+
+  @override
+  String get aboutQuickCopy => 'Sao chép';
 }

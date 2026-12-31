@@ -8436,4 +8436,88 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get tetherGuideAdbPairedDesc =>
       'ADB はペアリング済みです。ホットスポット共有をオンにすると自動で再接続します。';
+
+  @override
+  String get aboutForkEdition => 'ベトナム版フォーク';
+
+  @override
+  String get aboutPortalTitle => '公式ダウンロードポータル';
+
+  @override
+  String get aboutReleasesTitle => 'リリースと更新履歴';
+
+  @override
+  String get aboutReportIssueTitle => '問題を報告';
+
+  @override
+  String get aboutCopyDiagnostics => '診断情報をコピー';
+
+  @override
+  String get aboutSystemSection => 'ビルドと環境';
+
+  @override
+  String get aboutVersionBuild => 'バージョンとビルド';
+
+  @override
+  String get aboutPlatformArch => 'プラットフォームと構成';
+
+  @override
+  String get aboutCoreEngine => 'コアエンジン';
+
+  @override
+  String get aboutReleaseVerify => 'リリース検証';
+
+  @override
+  String get aboutOtaIntegrity => 'SHA-256・TLS 検証済み';
+
+  @override
+  String get aboutCoreConnected => '稼働中';
+
+  @override
+  String get aboutCoreConnecting => '起動中';
+
+  @override
+  String get aboutCoreIdle => '待機中';
+
+  @override
+  String get aboutCoreSeparate => '別プロセス';
+
+  @override
+  String get aboutCoreEmbedded => '内蔵 JNI';
+
+  @override
+  String get aboutInstallSetup => 'インストーラー';
+
+  @override
+  String get aboutInstallPortable => 'ポータブル';
+
+  @override
+  String get aboutInstallApk => 'Android APK';
+
+  @override
+  String get aboutInstallBundle => 'アプリバンドル';
+
+  @override
+  String get aboutMaintainerRole => 'フォーク管理・Smart Hub・マルチプラットフォーム公開';
+
+  @override
+  String get aboutUpstreamRole => 'オリジナル FlClash・Concord コア・Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => 'タップしてコピー';
+
+  @override
+  String get aboutOpenDeveloperMode => '開発者モードを開く';
+
+  @override
+  String get aboutFooterNote => 'GNU GPL-3.0 オープンソース · 無料・広告なし';
+
+  @override
+  String get aboutQuickPortal => 'ポータル';
+
+  @override
+  String get aboutQuickChangelog => '更新履歴';
+
+  @override
+  String get aboutQuickCopy => '情報をコピー';
 }

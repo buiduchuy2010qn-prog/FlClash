@@ -8840,4 +8840,91 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tetherGuideAdbPairedDesc =>
       'ADB is paired and will reconnect automatically when you turn on hotspot sharing or tap to manage.';
+
+  @override
+  String get aboutForkEdition => 'Vietnamese Fork';
+
+  @override
+  String get aboutPortalTitle => 'Download portal';
+
+  @override
+  String get aboutReleasesTitle => 'Releases & changelog';
+
+  @override
+  String get aboutReportIssueTitle => 'Report an issue';
+
+  @override
+  String get aboutCopyDiagnostics => 'Copy diagnostics';
+
+  @override
+  String get aboutSystemSection => 'Build & environment';
+
+  @override
+  String get aboutVersionBuild => 'Version & build';
+
+  @override
+  String get aboutPlatformArch => 'Platform & architecture';
+
+  @override
+  String get aboutCoreEngine => 'Core engine';
+
+  @override
+  String get aboutReleaseVerify => 'Release verification';
+
+  @override
+  String get aboutOtaIntegrity => 'SHA-256 & TLS verified';
+
+  @override
+  String get aboutCoreConnected => 'Running';
+
+  @override
+  String get aboutCoreConnecting => 'Starting';
+
+  @override
+  String get aboutCoreIdle => 'Idle';
+
+  @override
+  String get aboutCoreSeparate => 'Separate process';
+
+  @override
+  String get aboutCoreEmbedded => 'Embedded JNI';
+
+  @override
+  String get aboutInstallSetup => 'Installer';
+
+  @override
+  String get aboutInstallPortable => 'Portable';
+
+  @override
+  String get aboutInstallApk => 'Android APK';
+
+  @override
+  String get aboutInstallBundle => 'App bundle';
+
+  @override
+  String get aboutMaintainerRole =>
+      'Fork maintainer, Smart Hub & multi-platform releases';
+
+  @override
+  String get aboutUpstreamRole =>
+      'Original FlClash project, Concord core & Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => 'Tap to copy';
+
+  @override
+  String get aboutOpenDeveloperMode => 'Open Developer mode';
+
+  @override
+  String get aboutFooterNote =>
+      'Open-source under GNU GPL-3.0 · Free & ad-free';
+
+  @override
+  String get aboutQuickPortal => 'Portal';
+
+  @override
+  String get aboutQuickChangelog => 'Changelog';
+
+  @override
+  String get aboutQuickCopy => 'Copy info';
 }

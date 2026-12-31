@@ -8521,4 +8521,88 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tetherGuideAdbPairedDesc =>
       'ADB가 페어링되어 있으며 핫스팟 공유를 켜면 자동으로 다시 연결됩니다.';
+
+  @override
+  String get aboutForkEdition => '베트남 포크';
+
+  @override
+  String get aboutPortalTitle => '공식 다운로드 포털';
+
+  @override
+  String get aboutReleasesTitle => '릴리스 및 변경 내역';
+
+  @override
+  String get aboutReportIssueTitle => '문제 신고 및 제안';
+
+  @override
+  String get aboutCopyDiagnostics => '진단 정보 복사';
+
+  @override
+  String get aboutSystemSection => '빌드 및 환경';
+
+  @override
+  String get aboutVersionBuild => '버전 및 빌드';
+
+  @override
+  String get aboutPlatformArch => '플랫폼 및 아키텍처';
+
+  @override
+  String get aboutCoreEngine => '코어 엔진';
+
+  @override
+  String get aboutReleaseVerify => '릴리스 무결성 검증';
+
+  @override
+  String get aboutOtaIntegrity => 'SHA-256 및 TLS 검증됨';
+
+  @override
+  String get aboutCoreConnected => '실행 중';
+
+  @override
+  String get aboutCoreConnecting => '시작 중';
+
+  @override
+  String get aboutCoreIdle => '대기';
+
+  @override
+  String get aboutCoreSeparate => '별도 프로세스';
+
+  @override
+  String get aboutCoreEmbedded => '내장 JNI';
+
+  @override
+  String get aboutInstallSetup => '설치 버전';
+
+  @override
+  String get aboutInstallPortable => '포터블';
+
+  @override
+  String get aboutInstallApk => 'Android APK';
+
+  @override
+  String get aboutInstallBundle => '앱 번들';
+
+  @override
+  String get aboutMaintainerRole => '포크 관리, Smart Hub 및 멀티 플랫폼 릴리스';
+
+  @override
+  String get aboutUpstreamRole => '원본 FlClash 프로젝트, Concord 코어 및 Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => '탭하여 복사';
+
+  @override
+  String get aboutOpenDeveloperMode => '개발자 모드 열기';
+
+  @override
+  String get aboutFooterNote => 'GNU GPL-3.0 오픈소스 · 무료 및 광고 없음';
+
+  @override
+  String get aboutQuickPortal => '포털';
+
+  @override
+  String get aboutQuickChangelog => '변경 내역';
+
+  @override
+  String get aboutQuickCopy => '정보 복사';
 }

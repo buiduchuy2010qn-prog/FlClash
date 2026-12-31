@@ -15208,6 +15208,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ADB is paired and will reconnect automatically when you turn on hotspot sharing or tap to manage.'**
   String get tetherGuideAdbPairedDesc;
+
+  /// No description provided for @aboutForkEdition.
+  ///
+  /// In en, this message translates to:
+  /// **'Vietnamese Fork'**
+  String get aboutForkEdition;
+
+  /// No description provided for @aboutPortalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download portal'**
+  String get aboutPortalTitle;
+
+  /// No description provided for @aboutReleasesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Releases & changelog'**
+  String get aboutReleasesTitle;
+
+  /// No description provided for @aboutReportIssueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report an issue'**
+  String get aboutReportIssueTitle;
+
+  /// No description provided for @aboutCopyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy diagnostics'**
+  String get aboutCopyDiagnostics;
+
+  /// No description provided for @aboutSystemSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Build & environment'**
+  String get aboutSystemSection;
+
+  /// No description provided for @aboutVersionBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Version & build'**
+  String get aboutVersionBuild;
+
+  /// No description provided for @aboutPlatformArch.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform & architecture'**
+  String get aboutPlatformArch;
+
+  /// No description provided for @aboutCoreEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Core engine'**
+  String get aboutCoreEngine;
+
+  /// No description provided for @aboutReleaseVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Release verification'**
+  String get aboutReleaseVerify;
+
+  /// No description provided for @aboutOtaIntegrity.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA-256 & TLS verified'**
+  String get aboutOtaIntegrity;
+
+  /// No description provided for @aboutCoreConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get aboutCoreConnected;
+
+  /// No description provided for @aboutCoreConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting'**
+  String get aboutCoreConnecting;
+
+  /// No description provided for @aboutCoreIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get aboutCoreIdle;
+
+  /// No description provided for @aboutCoreSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate process'**
+  String get aboutCoreSeparate;
+
+  /// No description provided for @aboutCoreEmbedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded JNI'**
+  String get aboutCoreEmbedded;
+
+  /// No description provided for @aboutInstallSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Installer'**
+  String get aboutInstallSetup;
+
+  /// No description provided for @aboutInstallPortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Portable'**
+  String get aboutInstallPortable;
+
+  /// No description provided for @aboutInstallApk.
+  ///
+  /// In en, this message translates to:
+  /// **'Android APK'**
+  String get aboutInstallApk;
+
+  /// No description provided for @aboutInstallBundle.
+  ///
+  /// In en, this message translates to:
+  /// **'App bundle'**
+  String get aboutInstallBundle;
+
+  /// No description provided for @aboutMaintainerRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Fork maintainer, Smart Hub & multi-platform releases'**
+  String get aboutMaintainerRole;
+
+  /// No description provided for @aboutUpstreamRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Original FlClash project, Concord core & Prism UI'**
+  String get aboutUpstreamRole;
+
+  /// No description provided for @aboutTapToCopyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to copy'**
+  String get aboutTapToCopyHint;
+
+  /// No description provided for @aboutOpenDeveloperMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Developer mode'**
+  String get aboutOpenDeveloperMode;
+
+  /// No description provided for @aboutFooterNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source under GNU GPL-3.0 · Free & ad-free'**
+  String get aboutFooterNote;
+
+  /// No description provided for @aboutQuickPortal.
+  ///
+  /// In en, this message translates to:
+  /// **'Portal'**
+  String get aboutQuickPortal;
+
+  /// No description provided for @aboutQuickChangelog.
+  ///
+  /// In en, this message translates to:
+  /// **'Changelog'**
+  String get aboutQuickChangelog;
+
+  /// No description provided for @aboutQuickCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy info'**
+  String get aboutQuickCopy;
 }
 
 class _AppLocalizationsDelegate

@@ -8285,4 +8285,88 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tetherGuideAdbPairedDesc => 'ADB 已配对，开启热点共享时将自动重连，或点击管理。';
+
+  @override
+  String get aboutForkEdition => '越南修改版';
+
+  @override
+  String get aboutPortalTitle => '官方下载门户';
+
+  @override
+  String get aboutReleasesTitle => '发布版本与更新日志';
+
+  @override
+  String get aboutReportIssueTitle => '反馈问题与建议';
+
+  @override
+  String get aboutCopyDiagnostics => '复制诊断信息';
+
+  @override
+  String get aboutSystemSection => '构建与运行环境';
+
+  @override
+  String get aboutVersionBuild => '版本与构建号';
+
+  @override
+  String get aboutPlatformArch => '平台与架构';
+
+  @override
+  String get aboutCoreEngine => '核心引擎';
+
+  @override
+  String get aboutReleaseVerify => '发布校验';
+
+  @override
+  String get aboutOtaIntegrity => '已通过 SHA-256 与 TLS 校验';
+
+  @override
+  String get aboutCoreConnected => '运行中';
+
+  @override
+  String get aboutCoreConnecting => '启动中';
+
+  @override
+  String get aboutCoreIdle => '待机';
+
+  @override
+  String get aboutCoreSeparate => '独立进程';
+
+  @override
+  String get aboutCoreEmbedded => '内嵌 JNI';
+
+  @override
+  String get aboutInstallSetup => '安装版';
+
+  @override
+  String get aboutInstallPortable => '便携版';
+
+  @override
+  String get aboutInstallApk => 'Android APK';
+
+  @override
+  String get aboutInstallBundle => '应用包';
+
+  @override
+  String get aboutMaintainerRole => '分支维护、Smart Hub 与多平台发布';
+
+  @override
+  String get aboutUpstreamRole => '上游 FlClash 项目、Concord 核心与 Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => '点击复制';
+
+  @override
+  String get aboutOpenDeveloperMode => '打开开发者模式';
+
+  @override
+  String get aboutFooterNote => '基于 GNU GPL-3.0 开源 · 免费无广告';
+
+  @override
+  String get aboutQuickPortal => '下载页';
+
+  @override
+  String get aboutQuickChangelog => '更新日志';
+
+  @override
+  String get aboutQuickCopy => '复制信息';
 }

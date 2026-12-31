@@ -8827,4 +8827,91 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tetherGuideAdbPairedDesc =>
       'ADB сопряжён и автоматически переподключится при включении раздачи или нажмите для управления.';
+
+  @override
+  String get aboutForkEdition => 'Вьетнамский форк';
+
+  @override
+  String get aboutPortalTitle => 'Портал загрузок';
+
+  @override
+  String get aboutReleasesTitle => 'Релизы и изменения';
+
+  @override
+  String get aboutReportIssueTitle => 'Сообщить о проблеме';
+
+  @override
+  String get aboutCopyDiagnostics => 'Скопировать диагностику';
+
+  @override
+  String get aboutSystemSection => 'Сборка и окружение';
+
+  @override
+  String get aboutVersionBuild => 'Версия и сборка';
+
+  @override
+  String get aboutPlatformArch => 'Платформа и архитектура';
+
+  @override
+  String get aboutCoreEngine => 'Движок ядра';
+
+  @override
+  String get aboutReleaseVerify => 'Проверка релиза';
+
+  @override
+  String get aboutOtaIntegrity => 'Проверено SHA-256 и TLS';
+
+  @override
+  String get aboutCoreConnected => 'Работает';
+
+  @override
+  String get aboutCoreConnecting => 'Запуск';
+
+  @override
+  String get aboutCoreIdle => 'Ожидание';
+
+  @override
+  String get aboutCoreSeparate => 'Отдельный процесс';
+
+  @override
+  String get aboutCoreEmbedded => 'Встроенный JNI';
+
+  @override
+  String get aboutInstallSetup => 'Установщик';
+
+  @override
+  String get aboutInstallPortable => 'Портативная';
+
+  @override
+  String get aboutInstallApk => 'Android APK';
+
+  @override
+  String get aboutInstallBundle => 'Пакет приложения';
+
+  @override
+  String get aboutMaintainerRole =>
+      'Сопровождение форка, Smart Hub и сборки для платформ';
+
+  @override
+  String get aboutUpstreamRole =>
+      'Оригинальный FlClash, ядро Concord и Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => 'Нажмите, чтобы скопировать';
+
+  @override
+  String get aboutOpenDeveloperMode => 'Открыть режим разработчика';
+
+  @override
+  String get aboutFooterNote =>
+      'Открытый исходный код GNU GPL-3.0 · Бесплатно и без рекламы';
+
+  @override
+  String get aboutQuickPortal => 'Портал';
+
+  @override
+  String get aboutQuickChangelog => 'Изменения';
+
+  @override
+  String get aboutQuickCopy => 'Копировать';
 }

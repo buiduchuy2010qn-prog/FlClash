@@ -9,26 +9,61 @@ class AboutPill extends StatelessWidget {
   final String label;
   final Color color;
   final Color foregroundColor;
+  final Glyph? glyph;
+  final VoidCallback? onTap;
+  final String? semanticsLabel;
 
   const AboutPill({
     super.key,
     required this.label,
     required this.color,
     required this.foregroundColor,
+    this.glyph,
+    this.onTap,
+    this.semanticsLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: ShapeDecoration(color: color, shape: AppShape.full),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Text(
-          label,
-          style: AppTextStyle.caption1
-              .of(context, emphasized: true)
-              .copyWith(color: foregroundColor),
+    final text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyle.caption1
+          .of(context, emphasized: true)
+          .copyWith(color: foregroundColor),
+    );
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      child: switch (glyph) {
+        final icon? => Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            ExcludeSemantics(
+              child: GlyphIcon(icon, size: 12, color: foregroundColor),
+            ),
+            Flexible(child: text),
+          ],
         ),
+        null => text,
+      },
+    );
+    if (onTap == null) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(color: color, shape: AppShape.full),
+        child: content,
+      );
+    }
+    return Semantics(
+      button: true,
+      label: semanticsLabel ?? label,
+      child: Card(
+        shape: AppShape.full,
+        fill: color,
+        padding: EdgeInsets.zero,
+        onPressed: onTap,
+        child: content,
       ),
     );
   }

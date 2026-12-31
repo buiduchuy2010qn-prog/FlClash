@@ -8891,4 +8891,91 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tetherGuideAdbPairedDesc =>
       'ADB est associé et se reconnectera automatiquement au partage du hotspot ou touchez pour gérer.';
+
+  @override
+  String get aboutForkEdition => 'Fork Vietnamien';
+
+  @override
+  String get aboutPortalTitle => 'Portail de téléchargement';
+
+  @override
+  String get aboutReleasesTitle => 'Versions et journal';
+
+  @override
+  String get aboutReportIssueTitle => 'Signaler un problème';
+
+  @override
+  String get aboutCopyDiagnostics => 'Copier le diagnostic';
+
+  @override
+  String get aboutSystemSection => 'Build et environnement';
+
+  @override
+  String get aboutVersionBuild => 'Version et build';
+
+  @override
+  String get aboutPlatformArch => 'Plateforme et architecture';
+
+  @override
+  String get aboutCoreEngine => 'Moteur du noyau';
+
+  @override
+  String get aboutReleaseVerify => 'Vérification des versions';
+
+  @override
+  String get aboutOtaIntegrity => 'Vérifié par SHA-256 et TLS';
+
+  @override
+  String get aboutCoreConnected => 'Actif';
+
+  @override
+  String get aboutCoreConnecting => 'Démarrage';
+
+  @override
+  String get aboutCoreIdle => 'En veille';
+
+  @override
+  String get aboutCoreSeparate => 'Processus séparé';
+
+  @override
+  String get aboutCoreEmbedded => 'JNI intégré';
+
+  @override
+  String get aboutInstallSetup => 'Installateur';
+
+  @override
+  String get aboutInstallPortable => 'Portable';
+
+  @override
+  String get aboutInstallApk => 'APK Android';
+
+  @override
+  String get aboutInstallBundle => 'Paquet d\'application';
+
+  @override
+  String get aboutMaintainerRole =>
+      'Mainteneur du fork, Smart Hub et versions multiplateformes';
+
+  @override
+  String get aboutUpstreamRole =>
+      'Projet FlClash d\'origine, noyau Concord et Prism UI';
+
+  @override
+  String get aboutTapToCopyHint => 'Appuyer pour copier';
+
+  @override
+  String get aboutOpenDeveloperMode => 'Ouvrir le mode développeur';
+
+  @override
+  String get aboutFooterNote =>
+      'Open-source sous GNU GPL-3.0 · Gratuit et sans publicité';
+
+  @override
+  String get aboutQuickPortal => 'Portail';
+
+  @override
+  String get aboutQuickChangelog => 'Journal';
+
+  @override
+  String get aboutQuickCopy => 'Copier';
 }
