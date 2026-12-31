@@ -8605,4 +8605,69 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => '정보 복사';
+
+  @override
+  String get subQrTitle => '구독 QR 카드';
+
+  @override
+  String get subQrSubtitle => '구독 이름이 포함된 QR 카드 이미지 저장';
+
+  @override
+  String get subQrBadge => '구독 프로필';
+
+  @override
+  String get subQrThemeLight => '라이트';
+
+  @override
+  String get subQrThemeDark => '다크';
+
+  @override
+  String get subQrThemeAccent => '테마색';
+
+  @override
+  String get subQrShowHost => '호스트 표시';
+
+  @override
+  String get subQrShowPlan => '사용량 및 만료일 표시';
+
+  @override
+  String get subQrEmbedName => 'QR에 이름 포함';
+
+  @override
+  String get subQrEditName => '카드 이름 편집';
+
+  @override
+  String get subQrSaveImage => 'QR 이미지 저장';
+
+  @override
+  String get subQrSaveFile => '파일로 저장';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return '갤러리에 저장되었습니다 ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'QR 카드 이미지가 저장되었습니다';
+
+  @override
+  String get subQrSaveFailed => 'QR 이미지를 저장할 수 없습니다';
+
+  @override
+  String get subQrScanHint => 'FlClash 또는 Clash 앱으로 스캔하여 가져오기';
+
+  @override
+  String get subQrScanHintNamed => 'Clash URI · 구독 이름 포함';
+
+  @override
+  String get subQrTrafficLabel => '데이터';
+
+  @override
+  String get subQrExpireLabel => '만료일';
+
+  @override
+  String get subQrUnlimited => '무제한';
+
+  @override
+  String get subQrNameHint => '카드에 표시할 구독 이름';
 }

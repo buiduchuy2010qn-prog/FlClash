@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/preview.dart';
+import 'package:fl_clash/views/profiles/profile_qr_sheet.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/proxies/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -216,6 +217,55 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     return l.quotaAvgDaily(avg);
   }
 
+  List<Widget> _buildSubscriptionActionItems(
+    BuildContext context,
+    Profile profile, {
+    required String portalSubtitle,
+    required ProfileSecurityReport? securityReport,
+    required String? portalUrl,
+  }) {
+    final l = context.appLocalizations;
+    return [
+      if (profile.type == ProfileType.url)
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.qrCode),
+          title: Text(l.subQrTitle),
+          subtitle: Text(
+            l.subQrSubtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => showProfileQrSheet(context, profile),
+        ),
+      ListItem(
+        leading: const GlyphIcon(AppGlyphs.account),
+        title: Text(l.portalAccountSync),
+        subtitle: Text(
+          portalSubtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+        onTap: () =>
+            unawaited(showPortalAccountSheet(context, profile: profile)),
+      ),
+      buildProfileSecurityAuditItem(
+        context: context,
+        ref: ref,
+        profile: profile,
+        securityReport: securityReport,
+      ),
+      if (portalUrl != null)
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.openExternal),
+          title: Text(l.openPlanPortal),
+          trailing: const GlyphIcon(AppGlyphs.chevronForward),
+          onTap: () => unawaited(dialogs.openUrl(portalUrl)),
+        ),
+    ];
+  }
+
   Widget? _buildSubscriptionSection(
     BuildContext context,
     Profile profile, {
@@ -304,31 +354,13 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
             ref.read(expiryAlertsEnabledProvider.notifier).value = value;
           },
         ),
-        ListItem(
-          leading: const GlyphIcon(AppGlyphs.account),
-          title: Text(l.portalAccountSync),
-          subtitle: Text(
-            portalSubtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: const GlyphIcon(AppGlyphs.chevronForward),
-          onTap: () =>
-              unawaited(showPortalAccountSheet(context, profile: profile)),
-        ),
-        buildProfileSecurityAuditItem(
-          context: context,
-          ref: ref,
-          profile: profile,
+        ..._buildSubscriptionActionItems(
+          context,
+          profile,
+          portalSubtitle: portalSubtitle,
           securityReport: securityReport,
+          portalUrl: deviceMeta?.portalUrl,
         ),
-        if (deviceMeta?.portalUrl case final portalUrl?)
-          ListItem(
-            leading: const GlyphIcon(AppGlyphs.openExternal),
-            title: Text(l.openPlanPortal),
-            trailing: const GlyphIcon(AppGlyphs.chevronForward),
-            onTap: () => unawaited(dialogs.openUrl(portalUrl)),
-          ),
       ],
     );
   }
@@ -365,6 +397,12 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     return Scaffold(
       title: profile.realLabel,
       iconActions: [
+        if (profile.type == ProfileType.url)
+          IconButtonData(
+            glyph: AppGlyphs.qrCode,
+            tooltip: appLocalizations.subQrTitle,
+            onPressed: () => showProfileQrSheet(context, profile),
+          ),
         if (profile.type == ProfileType.url)
           IconButtonData(
             glyph: AppGlyphs.sync,

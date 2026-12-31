@@ -8943,4 +8943,70 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => 'Sao chép';
+
+  @override
+  String get subQrTitle => 'Thẻ QR gói đăng ký';
+
+  @override
+  String get subQrSubtitle => 'Lưu ảnh thẻ QR đẹp kèm tên gói sub';
+
+  @override
+  String get subQrBadge => 'GÓI SUBSCRIPTION';
+
+  @override
+  String get subQrThemeLight => 'Sáng';
+
+  @override
+  String get subQrThemeDark => 'Tối';
+
+  @override
+  String get subQrThemeAccent => 'Chủ đề';
+
+  @override
+  String get subQrShowHost => 'Hiện tên miền';
+
+  @override
+  String get subQrShowPlan => 'Hiện dung lượng & hạn';
+
+  @override
+  String get subQrEmbedName => 'Nhúng tên vào mã QR';
+
+  @override
+  String get subQrEditName => 'Sửa tên trên thẻ';
+
+  @override
+  String get subQrSaveImage => 'Lưu ảnh QR';
+
+  @override
+  String get subQrSaveFile => 'Lưu thành tệp';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return 'Đã lưu thẻ QR vào Thư viện ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'Đã lưu ảnh thẻ QR thành công';
+
+  @override
+  String get subQrSaveFailed => 'Không thể lưu ảnh thẻ QR';
+
+  @override
+  String get subQrScanHint =>
+      'Quét bằng FlClash hoặc ứng dụng Clash để nhập gói';
+
+  @override
+  String get subQrScanHintNamed => 'Liên kết Clash · Đính kèm tên gói';
+
+  @override
+  String get subQrTrafficLabel => 'Dung lượng';
+
+  @override
+  String get subQrExpireLabel => 'Hạn dùng';
+
+  @override
+  String get subQrUnlimited => 'Không giới hạn';
+
+  @override
+  String get subQrNameHint => 'Tên gói hiển thị trên thẻ QR';
 }

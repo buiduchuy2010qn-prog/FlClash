@@ -8914,4 +8914,69 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => 'Копировать';
+
+  @override
+  String get subQrTitle => 'QR-карта подписки';
+
+  @override
+  String get subQrSubtitle => 'Сохранить QR-карту с названием подписки';
+
+  @override
+  String get subQrBadge => 'ПОДПИСКА';
+
+  @override
+  String get subQrThemeLight => 'Светлая';
+
+  @override
+  String get subQrThemeDark => 'Тёмная';
+
+  @override
+  String get subQrThemeAccent => 'Акцент';
+
+  @override
+  String get subQrShowHost => 'Показать домен';
+
+  @override
+  String get subQrShowPlan => 'Трафик и срок';
+
+  @override
+  String get subQrEmbedName => 'Имя внутри QR';
+
+  @override
+  String get subQrEditName => 'Изменить имя';
+
+  @override
+  String get subQrSaveImage => 'Сохранить QR-фото';
+
+  @override
+  String get subQrSaveFile => 'Сохранить как файл';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return 'QR-карта сохранена в Галерею ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'Изображение QR-карты сохранено';
+
+  @override
+  String get subQrSaveFailed => 'Не удалось сохранить QR-изображение';
+
+  @override
+  String get subQrScanHint => 'Отсканируйте в FlClash или Clash для импорта';
+
+  @override
+  String get subQrScanHintNamed => 'Clash URI · С именем подписки';
+
+  @override
+  String get subQrTrafficLabel => 'Трафик';
+
+  @override
+  String get subQrExpireLabel => 'Истекает';
+
+  @override
+  String get subQrUnlimited => 'Безлимит';
+
+  @override
+  String get subQrNameHint => 'Название подписки на карте';
 }

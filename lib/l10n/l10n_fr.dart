@@ -8978,4 +8978,71 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => 'Copier';
+
+  @override
+  String get subQrTitle => 'Carte QR d\'abonnement';
+
+  @override
+  String get subQrSubtitle =>
+      'Enregistrer une carte QR avec le nom de l\'abonnement';
+
+  @override
+  String get subQrBadge => 'ABONNEMENT';
+
+  @override
+  String get subQrThemeLight => 'Clair';
+
+  @override
+  String get subQrThemeDark => 'Sombre';
+
+  @override
+  String get subQrThemeAccent => 'Accent';
+
+  @override
+  String get subQrShowHost => 'Afficher l\'hôte';
+
+  @override
+  String get subQrShowPlan => 'Afficher forfait et expiration';
+
+  @override
+  String get subQrEmbedName => 'Inclure le nom dans le QR';
+
+  @override
+  String get subQrEditName => 'Modifier le nom';
+
+  @override
+  String get subQrSaveImage => 'Enregistrer l\'image QR';
+
+  @override
+  String get subQrSaveFile => 'Enregistrer en fichier';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return 'Carte QR enregistrée dans la galerie ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'Image de la carte QR enregistrée';
+
+  @override
+  String get subQrSaveFailed => 'Impossible d\'enregistrer l\'image QR';
+
+  @override
+  String get subQrScanHint =>
+      'Scannez avec FlClash ou une app Clash pour importer';
+
+  @override
+  String get subQrScanHintNamed => 'URI Clash · Inclut le nom';
+
+  @override
+  String get subQrTrafficLabel => 'Données';
+
+  @override
+  String get subQrExpireLabel => 'Expiration';
+
+  @override
+  String get subQrUnlimited => 'Illimité';
+
+  @override
+  String get subQrNameHint => 'Nom affiché sur la carte';
 }

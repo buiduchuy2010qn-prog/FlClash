@@ -3620,5 +3620,33 @@
   "aboutFooterNote": "Open-source under GNU GPL-3.0 · Free & ad-free",
   "aboutQuickPortal": "Portal",
   "aboutQuickChangelog": "Changelog",
-  "aboutQuickCopy": "Copy info"
+  "aboutQuickCopy": "Copy info",
+  "subQrTitle": "Subscription QR card",
+  "subQrSubtitle": "Save a styled QR card with subscription name",
+  "subQrBadge": "SUBSCRIPTION",
+  "subQrThemeLight": "Light",
+  "subQrThemeDark": "Dark",
+  "subQrThemeAccent": "Accent",
+  "subQrShowHost": "Show host",
+  "subQrShowPlan": "Show plan & expiry",
+  "subQrEmbedName": "Embed name in QR",
+  "subQrEditName": "Edit card name",
+  "subQrSaveImage": "Save QR image",
+  "subQrSaveFile": "Save as file",
+  "subQrSavedGallery": "Saved QR card to Gallery ({location})",
+  "@subQrSavedGallery": {
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "subQrSavedFile": "Saved QR card image",
+  "subQrSaveFailed": "Could not save QR image",
+  "subQrScanHint": "Scan with FlClash or any Clash app to import",
+  "subQrScanHintNamed": "Clash URI · Includes subscription name",
+  "subQrTrafficLabel": "Data",
+  "subQrExpireLabel": "Expires",
+  "subQrUnlimited": "Unlimited",
+  "subQrNameHint": "Subscription name on card"
 }

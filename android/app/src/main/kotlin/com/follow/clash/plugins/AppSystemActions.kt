@@ -8,6 +8,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.security.KeyChain
@@ -35,6 +36,22 @@ internal fun parseShortcutLabels(arguments: Any?): Map<QuickAction, String>? {
     return QuickAction.entries.associateWith { action ->
         map[action.shortcutId] as? String ?: return null
     }
+}
+
+internal fun sanitizeGalleryPngName(raw: String): String {
+    val base = raw
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .replace(Regex("[\\x00-\\x1F<>:\"|?*]"), "_")
+        .trim()
+        .trim('.')
+    val stem = if (base.endsWith(".png", ignoreCase = true)) {
+        base.dropLast(4).trim().trim('.')
+    } else {
+        base
+    }
+    val safeStem = stem.ifEmpty { "FlClash_QR" }.take(64)
+    return "$safeStem.png"
 }
 
 internal class AppSystemActions(
@@ -77,6 +94,43 @@ internal class AppSystemActions(
         ) ?: throw IOException("Unable to create $fileName in Downloads")
         resolver.openOutputStream(uri, "wt")?.use { it.write(data) }
             ?: throw IOException("Unable to write $fileName in Downloads")
+    }
+
+    fun saveImageToGallery(pngBytes: ByteArray, fileName: String): Map<String, Any?> {
+        if (pngBytes.isEmpty()) {
+            return mapOf("saved" to false, "reason" to "empty_bytes")
+        }
+        val safeName = sanitizeGalleryPngName(fileName)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return mapOf("saved" to false, "reason" to "unsupported_sdk")
+        }
+        val resolver = application.contentResolver
+        val relativeDir = "${Environment.DIRECTORY_PICTURES}/FlClash"
+        val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, relativeDir)
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, values)
+            ?: throw IOException("Unable to create $safeName in Pictures/FlClash")
+        try {
+            resolver.openOutputStream(uri, "w")?.use { it.write(pngBytes) }
+                ?: throw IOException("Unable to write $safeName in Pictures/FlClash")
+            val ready = ContentValues().apply {
+                put(MediaStore.Images.Media.IS_PENDING, 0)
+            }
+            resolver.update(uri, ready, null, null)
+            return mapOf(
+                "saved" to true,
+                "location" to "$relativeDir/$safeName",
+                "uri" to uri.toString(),
+            )
+        } catch (error: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw error
+        }
     }
 
     // The list of user certificates is a Settings screen without a public

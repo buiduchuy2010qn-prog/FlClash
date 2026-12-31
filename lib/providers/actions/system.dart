@@ -731,4 +731,30 @@ class SystemAction extends _$SystemAction {
     await Future.delayed(commonDuration);
     ref.read(localIpProvider.notifier).value = await getLocalIpAddress();
   }
+
+  Future<({bool saved, String? location})> saveQrImageToGallery(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    final plugin = app;
+    if (!system.isAndroid || plugin == null || bytes.isEmpty) {
+      return (saved: false, location: null);
+    }
+    try {
+      final raw = await plugin.methodChannel.invokeMapMethod<String, Object?>(
+        'saveImageToGallery',
+        {'bytes': bytes, 'fileName': fileName},
+      );
+      if (raw != null && raw['saved'] == true) {
+        return (saved: true, location: raw['location']?.toString());
+      }
+      return (saved: false, location: null);
+    } catch (error) {
+      commonPrint.log(
+        'saveQrImageToGallery failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      return (saved: false, location: null);
+    }
+  }
 }

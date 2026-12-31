@@ -15376,6 +15376,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy info'**
   String get aboutQuickCopy;
+
+  /// No description provided for @subQrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription QR card'**
+  String get subQrTitle;
+
+  /// No description provided for @subQrSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a styled QR card with subscription name'**
+  String get subQrSubtitle;
+
+  /// No description provided for @subQrBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'SUBSCRIPTION'**
+  String get subQrBadge;
+
+  /// No description provided for @subQrThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get subQrThemeLight;
+
+  /// No description provided for @subQrThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get subQrThemeDark;
+
+  /// No description provided for @subQrThemeAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent'**
+  String get subQrThemeAccent;
+
+  /// No description provided for @subQrShowHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Show host'**
+  String get subQrShowHost;
+
+  /// No description provided for @subQrShowPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Show plan & expiry'**
+  String get subQrShowPlan;
+
+  /// No description provided for @subQrEmbedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Embed name in QR'**
+  String get subQrEmbedName;
+
+  /// No description provided for @subQrEditName.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit card name'**
+  String get subQrEditName;
+
+  /// No description provided for @subQrSaveImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Save QR image'**
+  String get subQrSaveImage;
+
+  /// No description provided for @subQrSaveFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as file'**
+  String get subQrSaveFile;
+
+  /// No description provided for @subQrSavedGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved QR card to Gallery ({location})'**
+  String subQrSavedGallery(String location);
+
+  /// No description provided for @subQrSavedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved QR card image'**
+  String get subQrSavedFile;
+
+  /// No description provided for @subQrSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save QR image'**
+  String get subQrSaveFailed;
+
+  /// No description provided for @subQrScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with FlClash or any Clash app to import'**
+  String get subQrScanHint;
+
+  /// No description provided for @subQrScanHintNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Clash URI · Includes subscription name'**
+  String get subQrScanHintNamed;
+
+  /// No description provided for @subQrTrafficLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get subQrTrafficLabel;
+
+  /// No description provided for @subQrExpireLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get subQrExpireLabel;
+
+  /// No description provided for @subQrUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get subQrUnlimited;
+
+  /// No description provided for @subQrNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription name on card'**
+  String get subQrNameHint;
 }
 
 class _AppLocalizationsDelegate

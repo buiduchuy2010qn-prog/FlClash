@@ -124,6 +124,12 @@ internal class AppNativeExtras(
                 result.success(true)
             }
 
+            "saveImageToGallery" -> reply(result) {
+                val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                val fileName = call.argument<String>("fileName").orEmpty()
+                systemActions.saveImageToGallery(bytes, fileName)
+            }
+
             else -> return false
         }
         return true

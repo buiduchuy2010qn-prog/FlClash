@@ -2,6 +2,12 @@
 
 Modified fork maintained by **Bùi Đức Huy (`@buiduchuy2010qn-prog`)** under GNU GPL-3.0 (see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
+## v0.9.104 (2026-12-31)
+
+- Thêm tính năng Thẻ QR gói đăng ký kèm tên gói sub nổi bật, tên miền sạch không lộ khóa bí mật, dải dung lượng cùng hạn sử dụng và 3 giao diện thẻ chọn trực tiếp (Sáng, Tối, Chủ đề) với nền mã QR trắng chuẩn quét nhanh.
+- Hỗ trợ xuất ảnh thẻ QR PNG độ nét cao 3x với tên tệp tự đặt theo tên gói sub: lưu thẳng vào Thư viện ảnh Pictures/FlClash trên Android 10 trở lên không cần cấp quyền bộ nhớ (kèm tùy chọn lưu thành tệp), hoặc lưu trực tiếp trên Windows, macOS và Linux.
+- Cho phép tùy chỉnh tên in trên thẻ QR, bật tắt hiển thị tên miền, dung lượng, tùy chọn nhúng tên gói vào liên kết Clash URI và mở nhanh từ cả menu Hồ sơ lẫn màn hình Chi tiết gói đăng ký trên đủ 8 ngôn ngữ.
+
 ## v0.9.103 (2026-12-31)
 
 - Nâng cấp toàn diện màn hình Giới thiệu theo ngôn ngữ Prism UI: thẻ Hero nổi tự thích ứng 2 cột trên máy tính và 1 cột trên điện thoại, hiển thị trực tiếp phiên bản, nền tảng kiến trúc, nhân Concord Rust, giấy phép GPL-3.0 và nút mở nhanh Chế độ nhà phát triển.

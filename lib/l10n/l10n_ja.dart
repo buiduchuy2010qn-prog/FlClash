@@ -8520,4 +8520,69 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => '情報をコピー';
+
+  @override
+  String get subQrTitle => 'サブスクリプションQRカード';
+
+  @override
+  String get subQrSubtitle => '名前付きのQRカード画像を保存';
+
+  @override
+  String get subQrBadge => 'サブスクリプション';
+
+  @override
+  String get subQrThemeLight => 'ライト';
+
+  @override
+  String get subQrThemeDark => 'ダーク';
+
+  @override
+  String get subQrThemeAccent => 'アクセント';
+
+  @override
+  String get subQrShowHost => 'ホストを表示';
+
+  @override
+  String get subQrShowPlan => '容量と期限を表示';
+
+  @override
+  String get subQrEmbedName => 'QRに名前を含める';
+
+  @override
+  String get subQrEditName => 'カード名を編集';
+
+  @override
+  String get subQrSaveImage => 'QR画像を保存';
+
+  @override
+  String get subQrSaveFile => 'ファイルとして保存';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return 'ギャラリーに保存しました ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'QRカード画像を保存しました';
+
+  @override
+  String get subQrSaveFailed => 'QR画像を保存できませんでした';
+
+  @override
+  String get subQrScanHint => 'FlClashまたはClash系アプリでスキャンして取り込み';
+
+  @override
+  String get subQrScanHintNamed => 'Clash URI · サブスク名を含む';
+
+  @override
+  String get subQrTrafficLabel => '通信量';
+
+  @override
+  String get subQrExpireLabel => '有効期限';
+
+  @override
+  String get subQrUnlimited => '無制限';
+
+  @override
+  String get subQrNameHint => 'カードに表示する名前';
 }

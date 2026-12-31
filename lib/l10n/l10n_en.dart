@@ -8927,4 +8927,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => 'Copy info';
+
+  @override
+  String get subQrTitle => 'Subscription QR card';
+
+  @override
+  String get subQrSubtitle => 'Save a styled QR card with subscription name';
+
+  @override
+  String get subQrBadge => 'SUBSCRIPTION';
+
+  @override
+  String get subQrThemeLight => 'Light';
+
+  @override
+  String get subQrThemeDark => 'Dark';
+
+  @override
+  String get subQrThemeAccent => 'Accent';
+
+  @override
+  String get subQrShowHost => 'Show host';
+
+  @override
+  String get subQrShowPlan => 'Show plan & expiry';
+
+  @override
+  String get subQrEmbedName => 'Embed name in QR';
+
+  @override
+  String get subQrEditName => 'Edit card name';
+
+  @override
+  String get subQrSaveImage => 'Save QR image';
+
+  @override
+  String get subQrSaveFile => 'Save as file';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return 'Saved QR card to Gallery ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'Saved QR card image';
+
+  @override
+  String get subQrSaveFailed => 'Could not save QR image';
+
+  @override
+  String get subQrScanHint => 'Scan with FlClash or any Clash app to import';
+
+  @override
+  String get subQrScanHintNamed => 'Clash URI · Includes subscription name';
+
+  @override
+  String get subQrTrafficLabel => 'Data';
+
+  @override
+  String get subQrExpireLabel => 'Expires';
+
+  @override
+  String get subQrUnlimited => 'Unlimited';
+
+  @override
+  String get subQrNameHint => 'Subscription name on card';
 }

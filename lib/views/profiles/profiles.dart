@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'add.dart';
 import 'edit.dart';
 import 'preview.dart';
+import 'profile_qr_sheet.dart';
 
 double get _profileItemHeight {
   final measure = globalState.measure;
@@ -507,11 +508,7 @@ class ProfileItem extends ConsumerWidget {
                 glyph: AppGlyphs.qrCode,
                 label: appLocalizations.qrcode,
                 onPressed: () {
-                  dialogs.showQrCode(
-                    title: profile.realLabel,
-                    data: profile.url,
-                    message: appLocalizations.shareQrcodeTip,
-                  );
+                  showProfileQrSheet(context, profile);
                 },
               ),
             PopupMenuItem(

@@ -8979,4 +8979,71 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => 'Copiar datos';
+
+  @override
+  String get subQrTitle => 'Tarjeta QR de suscripción';
+
+  @override
+  String get subQrSubtitle =>
+      'Guarda una tarjeta QR con el nombre de la suscripción';
+
+  @override
+  String get subQrBadge => 'SUSCRIPCIÓN';
+
+  @override
+  String get subQrThemeLight => 'Claro';
+
+  @override
+  String get subQrThemeDark => 'Oscuro';
+
+  @override
+  String get subQrThemeAccent => 'Tema';
+
+  @override
+  String get subQrShowHost => 'Mostrar dominio';
+
+  @override
+  String get subQrShowPlan => 'Mostrar plan y vencimiento';
+
+  @override
+  String get subQrEmbedName => 'Incluir nombre en QR';
+
+  @override
+  String get subQrEditName => 'Editar nombre';
+
+  @override
+  String get subQrSaveImage => 'Guardar imagen QR';
+
+  @override
+  String get subQrSaveFile => 'Guardar archivo';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return 'Tarjeta QR guardada en Galería ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => 'Imagen de tarjeta QR guardada';
+
+  @override
+  String get subQrSaveFailed => 'No se pudo guardar la imagen QR';
+
+  @override
+  String get subQrScanHint =>
+      'Escanea con FlClash u otra app Clash para importar';
+
+  @override
+  String get subQrScanHintNamed => 'URI Clash · Incluye nombre';
+
+  @override
+  String get subQrTrafficLabel => 'Datos';
+
+  @override
+  String get subQrExpireLabel => 'Vence';
+
+  @override
+  String get subQrUnlimited => 'Ilimitado';
+
+  @override
+  String get subQrNameHint => 'Nombre visible en la tarjeta';
 }

@@ -8369,4 +8369,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutQuickCopy => '复制信息';
+
+  @override
+  String get subQrTitle => '订阅二维码卡片';
+
+  @override
+  String get subQrSubtitle => '保存带有订阅名称的精美二维码图片';
+
+  @override
+  String get subQrBadge => '订阅配置';
+
+  @override
+  String get subQrThemeLight => '浅色';
+
+  @override
+  String get subQrThemeDark => '深色';
+
+  @override
+  String get subQrThemeAccent => '主题色';
+
+  @override
+  String get subQrShowHost => '显示域名';
+
+  @override
+  String get subQrShowPlan => '显示流量与到期时间';
+
+  @override
+  String get subQrEmbedName => '二维码内嵌名称';
+
+  @override
+  String get subQrEditName => '编辑卡片名称';
+
+  @override
+  String get subQrSaveImage => '保存二维码图片';
+
+  @override
+  String get subQrSaveFile => '另存为文件';
+
+  @override
+  String subQrSavedGallery(String location) {
+    return '已保存到相册 ($location)';
+  }
+
+  @override
+  String get subQrSavedFile => '二维码图片已保存';
+
+  @override
+  String get subQrSaveFailed => '无法保存二维码图片';
+
+  @override
+  String get subQrScanHint => '使用 FlClash 或其他 Clash 应用扫码导入';
+
+  @override
+  String get subQrScanHintNamed => 'Clash 链接 · 包含订阅名称';
+
+  @override
+  String get subQrTrafficLabel => '流量';
+
+  @override
+  String get subQrExpireLabel => '到期';
+
+  @override
+  String get subQrUnlimited => '不限';
+
+  @override
+  String get subQrNameHint => '卡片上显示的订阅名称';
 }
