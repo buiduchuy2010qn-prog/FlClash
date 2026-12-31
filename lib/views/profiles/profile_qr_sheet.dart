@@ -193,13 +193,18 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
               ExcludeSemantics(
                 child: GlyphIcon(glyph, size: 16, fill: 1, color: foreground),
               ),
-              Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: foreground),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(color: foreground),
+                  ),
+                ),
               ),
             ],
           ),

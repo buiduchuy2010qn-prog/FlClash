@@ -429,13 +429,18 @@ class AboutQuickActionsRow extends StatelessWidget {
                   color: colors.onSurface,
                 ),
               ),
-              Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: colors.onSurface),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(color: colors.onSurface),
+                  ),
+                ),
               ),
             ],
           ),
