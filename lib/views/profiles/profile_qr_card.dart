@@ -203,7 +203,7 @@ class ProfileQrPosterCard extends StatelessWidget {
     this.createdAt,
   });
 
-  static const cardWidth = 344.0;
+  static const cardWidth = 360.0;
 
   Widget _buildHeader(BuildContext context, _QrPosterPalette p) {
     final l = context.appLocalizations;
@@ -232,15 +232,23 @@ class ProfileQrPosterCard extends StatelessWidget {
                 .copyWith(color: p.title, letterSpacing: -0.2),
           ),
         ),
-        DecoratedBox(
-          decoration: ShapeDecoration(color: p.pillFill, shape: AppShape.full),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Text(
-              l.subQrBadge,
-              style: AppTextStyle.caption2
-                  .of(context, emphasized: true)
-                  .copyWith(color: p.pillForeground, letterSpacing: 0.6),
+        const SizedBox(width: 8),
+        Flexible(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: p.pillFill,
+              shape: AppShape.full,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Text(
+                l.subQrBadge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption2
+                    .of(context, emphasized: true)
+                    .copyWith(color: p.pillForeground, letterSpacing: 0.5),
+              ),
             ),
           ),
         ),
@@ -426,16 +434,21 @@ class ProfileQrPosterCard extends StatelessWidget {
     required String dateText,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          '$appName $ver',
-          style: AppTextStyle.caption2
-              .of(context, emphasized: true)
-              .copyWith(color: p.subtitle),
+        Expanded(
+          child: Text(
+            '$appName $ver',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.caption2
+                .of(context, emphasized: true)
+                .copyWith(color: p.subtitle),
+          ),
         ),
+        const SizedBox(width: 8),
         Text(
           dateText,
+          maxLines: 1,
           style: AppTextStyle.caption2
               .of(context)
               .copyWith(

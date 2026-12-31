@@ -251,9 +251,16 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
                 GlyphIcon(
                   AppGlyphs.cloudDownload,
                   size: 18,
+                  fill: 1,
                   color: colors.onPrimary,
                 ),
-              Text(l.subQrSaveImage),
+              Flexible(
+                child: Text(
+                  l.subQrSaveImage,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
