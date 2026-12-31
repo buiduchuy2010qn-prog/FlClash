@@ -106,44 +106,58 @@ void main() {
       return container;
     }
 
+    Future<void> expectAboutViewRendersCleanly(
+      WidgetTester tester, {
+      required Size size,
+      required ThemeMode themeMode,
+    }) async {
+      final container = setupContainer(tester, size: size);
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(themeMode: themeMode, child: const AboutView()),
+        ),
+      );
+      await tester.pump();
+      final l10n = currentAppLocalizations;
+
+      expect(find.byType(AboutRuntimeStrip), findsOneWidget);
+      expect(find.byType(AboutQuickActionsRow), findsOneWidget);
+      expect(find.text(l10n.aboutForkEdition), findsOneWidget);
+      expect(find.text(l10n.aboutCoreConnected), findsAtLeastNWidgets(1));
+      expect(find.text('#2026123023'), findsOneWidget);
+      expect(find.text(l10n.updateChannel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final scrollable = find.byType(Scrollable).first;
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(scrollable, const Offset(0, -350));
+        await tester.pump();
+      }
+      expect(find.text('Bùi Đức Huy'), findsOneWidget);
+      expect(find.text('concord-net & chen08209'), findsOneWidget);
+      expect(find.byType(AboutFooter), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+
     testWidgets(
-      'renders runtime strip, quick actions, system info, and credits on desktop and phone',
-      (tester) async {
-        for (final (size, themeMode) in const [
-          (Size(1400, 1000), ThemeMode.light),
-          (Size(375, 812), ThemeMode.dark),
-        ]) {
-          final container = setupContainer(tester, size: size);
-          container.read(coreStatusProvider.notifier).value =
-              CoreStatus.connected;
+      'renders runtime strip, quick actions, system info, and credits on desktop light',
+      (tester) => expectAboutViewRendersCleanly(
+        tester,
+        size: const Size(1400, 1000),
+        themeMode: ThemeMode.light,
+      ),
+    );
 
-          await tester.pumpWidget(
-            UncontrolledProviderScope(
-              container: container,
-              child: TestApp(themeMode: themeMode, child: const AboutView()),
-            ),
-          );
-          await tester.pump();
-          final l10n = currentAppLocalizations;
-
-          expect(find.byType(AboutRuntimeStrip), findsOneWidget);
-          expect(find.byType(AboutQuickActionsRow), findsOneWidget);
-          expect(find.text(l10n.aboutForkEdition), findsOneWidget);
-          expect(find.text(l10n.aboutCoreConnected), findsAtLeastNWidgets(1));
-          expect(find.text('#2026123023'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-
-          final scrollable = find.byType(Scrollable).first;
-          for (var i = 0; i < 6; i++) {
-            await tester.drag(scrollable, const Offset(0, -350));
-            await tester.pump();
-          }
-          expect(find.text('Bùi Đức Huy'), findsOneWidget);
-          expect(find.text('concord-net & chen08209'), findsOneWidget);
-          expect(find.byType(AboutFooter), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        }
-      },
+    testWidgets(
+      'renders runtime strip, quick actions, system info, and credits on phone dark',
+      (tester) => expectAboutViewRendersCleanly(
+        tester,
+        size: const Size(375, 812),
+        themeMode: ThemeMode.dark,
+      ),
     );
 
     testWidgets('copies diagnostics and unlocks Developer shortcut pill', (

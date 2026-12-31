@@ -189,8 +189,8 @@ class AboutRuntimeStrip extends StatelessWidget {
         ),
         Expanded(
           child: _RuntimeTile(
-            label: l.updateChannel,
-            value: updateChannel.label,
+            label: 'OTA',
+            value: '${updateChannel.label} · SHA-256',
             leading: GlyphIcon(
               AppGlyphs.verified,
               size: 13,
