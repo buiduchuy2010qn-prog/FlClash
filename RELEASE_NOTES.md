@@ -1,3 +1,3 @@
-- Thiết kế lại Thẻ QR gói đăng ký sang hộp thoại kính mờ nổi chuẩn Prism UI (AlertDialog), để giao diện thật phía sau xuyên mờ trực tiếp qua lớp kính với viền sáng 4 góc sắc nét và cặp nút hành động Đóng / Lưu ảnh QR đồng bộ hoàn toàn theo Cài đặt giao diện (Không có, Bình thường, Tối cao, Tối, Sáng và màu chủ đề).
-- Nâng cấp ảnh PNG xuất 3x khi lưu mã QR đồng nhất kiểu kính Alert Glass kèm ánh sáng màu chủ đề dịu sau kính, viền sáng 4 góc, khung mã QR nền trắng dễ quét và tự ẩn tên miền trùng lặp.
-- Đồng bộ thẻ thông tin đầu trang Giới thiệu sang đúng chất liệu kính Alert Glass với các ô thông số trong mờ gọn mượt, giữ nguyên chế độ phẳng sạch khi tắt hiệu ứng kính mờ.
+- Khắc phục lỗi ảnh PNG Thẻ QR xuất về Thư viện bị kéo dài thừa khoảng trống nửa dưới màn hình: chuẩn hóa kích thước khung xuất gọn đúng tỷ lệ thẻ 3x.
+- Khắc phục lỗi logo FlClash góc trên trái ảnh QR xuất ra bị trống khi lưu lần đầu bằng cách nạp trước biểu tượng vào bộ đệm trước khi chụp khung hình.
+- Tinh chỉnh ánh sáng màu chủ đề phía sau lớp kính mờ trên ảnh QR xuất ra để cân đối và sắc nét đồng nhất với hộp thoại Alert Glass và trang Giới thiệu.

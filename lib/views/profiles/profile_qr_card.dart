@@ -143,12 +143,12 @@ class _QrCardPalette {
               : Color.lerp(page, colors.surfaceContainerLow, 0.35)!)
         : page;
     final cardTint = glass
-        ? alertStyle.tint.withValues(alpha: dark ? 0.68 : 0.72)
+        ? alertStyle.tint.withValues(alpha: dark ? 0.64 : 0.68)
         : SurfaceLevel.floatingOf(colors).colorOf(colors);
     final orbAlpha = switch (glassMode) {
       LiquidGlassMode.none => 0.0,
-      LiquidGlassMode.standard => dark ? 0.34 : 0.20,
-      LiquidGlassMode.ultra => dark ? 0.48 : 0.28,
+      LiquidGlassMode.standard => dark ? 0.40 : 0.22,
+      LiquidGlassMode.ultra => dark ? 0.56 : 0.32,
     };
     return _QrCardPalette(
       canvas: canvas,
@@ -204,13 +204,13 @@ class _AlertPosterBackdropPainter extends CustomPainter {
       ..color = primary.withValues(alpha: orbAlpha * (dark ? 0.88 : 0.72))
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 50);
     canvas.drawCircle(
-      Offset(size.width * 0.76, size.height * 0.11),
-      size.width * 0.28,
+      Offset(size.width * 0.78, size.height * 0.16),
+      size.width * 0.30,
       topOrb,
     );
     canvas.drawCircle(
-      Offset(size.width * 0.44, size.height * 0.84),
-      size.width * 0.26,
+      Offset(size.width * 0.26, size.height * 0.84),
+      size.width * 0.28,
       bottomOrb,
     );
   }
@@ -326,10 +326,7 @@ class ProfileQrPosterCard extends StatelessWidget {
     this.versionLabel,
     this.createdAt,
     this.width = cardWidth,
-    this.outerPadding = const EdgeInsets.symmetric(
-      horizontal: 18,
-      vertical: 18,
-    ),
+    this.outerPadding = const EdgeInsets.all(16),
   });
 
   static const cardWidth = 376.0;
@@ -345,7 +342,12 @@ class ProfileQrPosterCard extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(6),
-            child: Image.asset('assets/images/icon.png', width: 22, height: 22),
+            child: Image.asset(
+              'assets/images/icon.png',
+              width: 22,
+              height: 22,
+              gaplessPlayback: true,
+            ),
           ),
         ),
         const SizedBox(width: 10),

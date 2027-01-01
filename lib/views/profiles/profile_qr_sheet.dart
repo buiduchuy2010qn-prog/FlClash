@@ -115,6 +115,16 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
     );
   }
 
+  Future<void> _precacheLogo() async {
+    try {
+      await precacheImage(
+        const AssetImage('assets/images/icon.png'),
+        context,
+        size: const Size(22, 22),
+      ).timeout(const Duration(milliseconds: 800));
+    } catch (_) {}
+  }
+
   Future<Uint8List?> _captureExportPoster(LiquidGlassMode glassMode) async {
     final exportKey = GlobalKey();
     final capture = widget.captureOverride ?? captureRepaintBoundaryPng;
@@ -122,11 +132,18 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
     if (overlay == null) {
       return capture(exportKey);
     }
+    if (widget.captureOverride == null) {
+      await _precacheLogo();
+      if (!mounted) return null;
+    }
     final entry = OverlayEntry(
       builder: (_) => IgnorePointer(
         child: Opacity(
           opacity: 0.01,
           child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: 0,
+            minHeight: 0,
             maxWidth: double.infinity,
             maxHeight: double.infinity,
             child: RepaintBoundary(
@@ -141,6 +158,10 @@ class _ProfileQrSheetState extends ConsumerState<ProfileQrSheet> {
     try {
       WidgetsBinding.instance.scheduleFrame();
       await WidgetsBinding.instance.endOfFrame;
+      if (widget.captureOverride == null && mounted) {
+        WidgetsBinding.instance.scheduleFrame();
+        await WidgetsBinding.instance.endOfFrame;
+      }
       if (!mounted) return null;
       return await capture(exportKey);
     } finally {

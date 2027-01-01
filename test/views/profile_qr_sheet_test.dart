@@ -291,6 +291,7 @@ void main() {
         Uint8List? savedBytes;
         String? copiedText;
         LiquidGlassMode? capturedPosterMode;
+        Size? capturedPosterSize;
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -322,6 +323,9 @@ void main() {
                     find.byType(ProfileQrPosterCard),
                   );
                   capturedPosterMode = poster.glassMode;
+                  capturedPosterSize =
+                      (key.currentContext!.findRenderObject()! as RenderBox)
+                          .size;
                   return fakePng;
                 },
                 saveFileOverride: (name, bytes) async {
@@ -340,6 +344,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(capturedPosterMode, LiquidGlassMode.ultra);
+        expect(capturedPosterSize, isNotNull);
+        expect(capturedPosterSize!.width, ProfileQrPosterCard.cardWidth);
+        expect(capturedPosterSize!.height, lessThan(700));
         expect(savedFileName, 'FlClash_QR_Viettel_VIP_4G.png');
         expect(savedBytes, fakePng);
         expect(find.byType(ProfileQrPosterCard), findsNothing);
