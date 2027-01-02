@@ -10,7 +10,7 @@
 
 [![下载门户](https://img.shields.io/badge/下载页面-GitHub_Pages-f04d13?style=flat-square&logo=githubpages&logoColor=white)](https://buiduchuy2010qn-prog.github.io/FlClash/zh/)
 [![Android 最新版](https://img.shields.io/github/v/release/buiduchuy2010qn-prog/FlClash?style=flat-square&label=Android&color=168039&logo=android&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
-[![Windows 稳定版](https://img.shields.io/badge/Windows-v0.9.80-2d7d9a?style=flat-square&logo=windows&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.80)
+[![Windows 最新版](https://img.shields.io/github/v/release/buiduchuy2010qn-prog/FlClash?style=flat-square&label=Windows&color=2d7d9a&logo=windows&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/buiduchuy2010qn-prog/FlClash/ci.yaml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white)](https://github.com/buiduchuy2010qn-prog/FlClash/actions/workflows/ci.yaml)
 [![总下载量](https://img.shields.io/github/downloads/buiduchuy2010qn-prog/FlClash/total?style=flat-square&logo=github)](https://github.com/buiduchuy2010qn-prog/FlClash/releases)
 [![16KB ELF](https://img.shields.io/badge/ARM64_ELF-16_KB_Aligned-00a741?style=flat-square)](https://github.com/buiduchuy2010qn-prog/FlClash/releases/latest)
@@ -37,14 +37,14 @@
 
 | 平台 | 最新稳定版 | 安装包 | 大小 | `SHA-256` |
 | --- | --- | --- | ---: | --- |
-| **Android（64 位）** | [`v0.9.101`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.101) | [`FlClash-0.9.101-android-arm64.apk`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/FlClash-0.9.101-android-arm64.apk) *（推荐 · 16 KB ELF）* | 48.3 MB | `c9f31e033f7f073818df4d797951e5de11aa15d5940d483de72b9cc3d9aec49f` |
-| **Android（32 位）** | [`v0.9.101`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.101) | [`FlClash-0.9.101-android-armv7.apk`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/FlClash-0.9.101-android-armv7.apk) *（老旧设备）* | 46.2 MB | `0f8298c21a1676b66b75088d8fa16254138eb8e3767fad794cee32af5585e1fb` |
-| **Windows x64（安装版）** | [`v0.9.80`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.80) | [`FlClash-0.9.80-windows-amd64-setup.exe`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.80/FlClash-0.9.80-windows-amd64-setup.exe) | 36.4 MB | `a7a9a0c498749a974f856fccfa04be0d217e611a101b455326153ce13ba0d8b4` |
-| **Windows x64（便携版）** | [`v0.9.80`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.80) | [`FlClash-0.9.80-windows-amd64-portable.zip`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.80/FlClash-0.9.80-windows-amd64-portable.zip) | 55.4 MB | `679386dd5b979f35dca44db266cdc92250d07faceea51bec19aeff92385ccadb` |
+| **Android（64 位）** | [`v0.9.108`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.108) | [`FlClash-0.9.108-android-arm64.apk`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.108/FlClash-0.9.108-android-arm64.apk) *（推荐 · 16 KB ELF）* | 48.4 MB | `41e55372c013962d843f169e059463be8c5f4c92b62a6847a5d8cf9859857ed4` |
+| **Android（32 位）** | [`v0.9.108`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.108) | [`FlClash-0.9.108-android-armv7.apk`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.108/FlClash-0.9.108-android-armv7.apk) *（老旧设备）* | 46.3 MB | `e86447bce84c4dd3c6dbb45ba17bc6368193ae59e1025a5c31bbbb532e12befb` |
+| **Windows x64（安装版）** | [`v0.9.108`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.108) | [`FlClash-0.9.108-windows-amd64-setup.exe`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.108/FlClash-0.9.108-windows-amd64-setup.exe) | 36.7 MB | `7a31b594aec5dd1de482b6da1d893ed0db00ac5b3a20c111aadeef78b2ef54ba` |
+| **Windows x64（便携版）** | [`v0.9.108`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/tag/v0.9.108) | [`FlClash-0.9.108-windows-amd64-portable.zip`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.108/FlClash-0.9.108-windows-amd64-portable.zip) | 55.9 MB | `5343d49df744ec3878ca439c77dbb487f3ef3819d1af6d825e77bb5c67baaac6` |
 | **macOS / Linux** | 源码 / 上游 | 从源码构建，或参考 [上游原仓库 Releases](https://github.com/concord-net/FlClash/releases) | — | — |
 
 - **固定 Android V2 签名证书 (SHA-256)：** `598f9a010b2ac49856a426b281e737c05735fc8877df665d787340eb905d81ce`
-- **校验清单：** [`FlClash-0.9.101-SHA256SUMS`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/FlClash-0.9.101-SHA256SUMS) · [`manifest.json`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.101/manifest.json) · [`min_version.json`](https://raw.githubusercontent.com/buiduchuy2010qn-prog/FlClash/main/min_version.json)
+- **校验清单：** [`FlClash-0.9.108-SHA256SUMS`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.108/FlClash-0.9.108-SHA256SUMS) · [`manifest.json`](https://github.com/buiduchuy2010qn-prog/FlClash/releases/download/v0.9.108/manifest.json) · [`min_version.json`](https://raw.githubusercontent.com/buiduchuy2010qn-prog/FlClash/main/min_version.json)
 
 ---
 
